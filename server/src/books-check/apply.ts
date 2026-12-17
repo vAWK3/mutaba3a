@@ -3,10 +3,11 @@ import { assertOpenPeriod } from '../close/period.js';
 import { ApiError } from '../errors.js';
 import { MAX_RECEIPTS_PER_EXPENSE } from '../expenses/compose.js';
 import { ownsProfile } from '../personal-profile.js';
-import type { BooksCheckFindingRecord, BooksCheckFixAllRecord, BooksCheckUndoStep, ExpenseRecord, LedgerStore, Organization, UpdateExpensePatch } from '../repositories/ports.js';
+import type { BooksCheckFindingRecord, BooksCheckFixAllRecord, BooksCheckUndoStep, ExpenseRecord, LedgerStore, Organization, PaymentMethod, UpdateExpensePatch } from '../repositories/ports.js';
 import { otherRecordIds } from './engine.js';
 import { dataFingerprint } from './fingerprint.js';
 import { siblingProfiles } from './siblings.js';
+import { assertAccountFits } from '../payment-accounts/rules.js';
 
 /**
  * MUT-1094 (plan D7, D8): applying a finding, Fix all exact, dismissing, and Undo. Every write goes through a store method
@@ -26,7 +27,10 @@ export const UNDO_WINDOW_MS = 30 * 24 * 60 * 60_000;
 /** Fix all takes only these: sure copies, sure pairs and sure receipt ↔ expense matches (plan D3). */
 export const FIX_ALL_RULES: ReadonlySet<string> = new Set(['R1', 'R2', 'R5']);
 
-export type ApplyStore = Pick<LedgerStore, 'booksCheck' | 'expenseReceipts' | 'expenses' | 'vendors' | 'audit' | 'organizations' | 'memberships'>;
+export type ApplyStore = Pick<LedgerStore, 'booksCheck' | 'expenseReceipts' | 'expenses' | 'vendors' | 'audit' | 'organizations' | 'memberships'> & { paymentAccounts?: Pick<LedgerStore['paymentAccounts'], 'getById'> };
+
+/** MUT-1795, MUT-1804: findings whose fix opens a screen; their fingerprint is their own parts, so they are refused before the freshness read. */
+const OPEN_ONLY: ReadonlySet<string> = new Set(['OPEN_NEEDS_RECEIPT', 'REVIEW_STATEMENT_ROW', 'REVIEW_EXPENSE_STATEMENT', 'REVIEW_CHEQUE', 'ADD_CHEQUE_IMAGE']);
 
 export interface ApplyContext {
   store: ApplyStore;
@@ -123,6 +127,20 @@ async function setField(ctx: ApplyContext, args: BooksCheckFindingRecord['action
       if (vat === null || rate === null || expense.vatTreatment !== null || vat >= expense.amountMinor) throw new ApiError('CONFLICT', 'Set the VAT in the expense', { reason: 'VAT_NEEDS_PERSON' });
       after = { vatTreatment: 'STANDARD_RATED', vatRateBasisPoints: rate, vatMinor: vat.toString(), netMinor: (expense.amountMinor - vat).toString() };
       before = { vatTreatment: null, vatRateBasisPoints: null, vatMinor: null, netMinor: null };
+      break;
+    }
+    case 'paidWith':
+    case 'paymentAccountId': {
+      // MUT-1804 (R20): the statement's method and account, through the expense rules (ADR-481, ADR-482): the account must fit the method and be live.
+      const paidWith = args.field === 'paidWith' ? String(args.value) : expense.paidWith ?? null;
+      const accountId = args.field === 'paidWith' ? (typeof args.paymentAccountId === 'string' ? args.paymentAccountId : null) : typeof args.value === 'string' ? args.value : null;
+      if (accountId !== null) {
+        const account = await ctx.store.paymentAccounts?.getById(ctx.organizationId, accountId);
+        if (!account) throw stale();
+        assertAccountFits('expense', paidWith as PaymentMethod, account);
+      }
+      after = { paidWith, paymentAccountId: accountId };
+      before = { paidWith: expense.paidWith ?? null, paymentAccountId: expense.paymentAccountId ?? null };
       break;
     }
     default:
@@ -270,6 +288,7 @@ function audit(ctx: ApplyContext, action: string, entityId: string, metadata: Re
 
 async function applyOne(ctx: ApplyContext, finding: BooksCheckFindingRecord, fixAllId: string | null): Promise<Applied> {
   if (finding.status !== 'OPEN') throw stale('NOT_OPEN');
+  if (OPEN_ONLY.has(finding.action)) throw notApplicable(finding.action);
   await assertFresh(ctx, finding);
   const steps = await runAction(ctx, finding);
   if (!(await ctx.store.booksCheck.markApplied(finding.id, { at: ctx.now, userId: ctx.userId, inverse: steps, fixAllId }))) {

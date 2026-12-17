@@ -564,6 +564,18 @@ const envSchema = z.object({
    */
   ACCOUNTING_EXPORT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1795 (epic MUT-1402, ADR-635): the VAT at risk on expenses still needing a receipt (GET /v1/expenses/vat-at-risk)
+   * and Books check R17. Off (the default): the route answers 404 FEATURE_OFF and R17 never runs. On with the portal and
+   * phone tickets (MUT-1796, MUT-1797).
+   */
+  VAT_AT_RISK_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1804 (epic MUT-1402, ADR-636): Books check R18–R21 (statements against expenses and cheques) and the scoped run
+   * on filing to To review (`findings` on its items). Off (the default) until Basel has read a month of dry-run counts
+   * (D2 (5)); R13 (cheque with no photo) runs either way.
+   */
+  BOOKS_RECONCILE_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1975 (ADR-627): quotes (הצעת מחיר): the QUOTE document type, its convert and `quotes` in /v1/me features. Off
    * (the default, D-B5: until the phone build that knows quotes is in the stores): issuing or converting a quote is 422
    * FEATURE_OFF and the rules read hides it. Quotes already issued stay readable.

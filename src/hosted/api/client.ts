@@ -369,6 +369,8 @@ export type StatementUnreadableRow = Schemas['StatementUnreadableRow'];
 export type StatementChoicesRequest = Schemas['StatementChoicesRequest'];
 export type StatementConfirmResult = Schemas['StatementConfirmResult'];
 export type NeedsReceiptPage = Schemas['NeedsReceiptPage'];
+/** MUT-1796 (MUT-1795): the VAT that might be lost on the period's Needs receipt rows. */
+export type VatAtRisk = Schemas['VatAtRisk'];
 export type NeedsInvoiceItem = Schemas['NeedsInvoiceItem'];
 export type ApproveReceiptRequest = Schemas['ApproveReceiptRequest'];
 export type ApproveReceiptResponse = Schemas['ApproveReceiptResponse'];
@@ -1710,6 +1712,10 @@ export const api = {
     request<unknown>('POST', `/v1/inbox/${encodeURIComponent(entryId)}/${direction === 'OUT' ? 'file-as-expense' : 'file-as-income'}`, { profileId, body: direction === 'OUT' ? {} : { kind: 'received' }, idempotencyKey }),
   /** MUT-1486: the VAT period the profile files for now (null: none), for the Date filter's VAT period preset. */
   expenseVatPeriod: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/expenses/vat-period'>>('GET', '/v1/expenses/vat-period', { profileId, signal }),
+  /** MUT-1796 (MUT-1795): the VAT that might be lost on the period's Needs receipt rows; Later hides the line for one period, per profile. */
+  vatAtRisk: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/expenses/vat-at-risk'>>('GET', '/v1/expenses/vat-at-risk', { profileId, signal }),
+  setVatAtRiskLater: (profileId: string, periodKey: string, later: boolean) =>
+    request<Schemas['VatAtRiskLaterResponse']>(later ? 'POST' : 'DELETE', '/v1/expenses/vat-at-risk/later', { profileId, body: { periodKey } }),
   setReceiptWaived: (profileId: string, expenseId: string, waived: boolean) =>
     request<Schemas['ReceiptWaivedResponse']>('POST', `/v1/expenses/${encodeURIComponent(expenseId)}/receipt-waived`, { profileId, body: { waived } }),
   // MUT-1652 (ADR-497): the document-first pages. A month of Needs receipt marked in one call and its undo; the two buckets.

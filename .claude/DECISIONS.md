@@ -11725,3 +11725,37 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 **Supersedes.** ADR-513 d5 (branding from Malafat's pack). Malafat ADR-287 (the push). **Why:** one business, one record, one answer on every document. **Reversible:** yes, the old tables stay until MAL-1704. **Cost:** none new.
 
+## ADR-635: VAT at risk: the VAT that might be lost on Needs receipt in the period whose return is next due, and Books check R17 (MUT-1795, epic MUT-1402), 2026-12-17
+
+**Status:** Active, dark behind `VAT_AT_RISK_ENABLED` (Basel D1 = A, 2026-12-17: the shown figure includes the estimate; plan `.claude/designs/mut-1402/vat-reconcile/plan.md` T1-T6).
+
+**Context.** MUT-1402 shows the expenses missing a receipt but not what they cost a VAT-registered business: input VAT is claimed only against a tax invoice, so an expense without one may lose its VAT.
+
+**Decision.**
+1. **What counts.** The expenses Needs receipt lists (ADR-620's one query) dated in the VAT period whose return is next due: from a period's end until its filing due day (`pack.vat.periods.dueDate`, the 15th for monthly and bimonthly, 31 March for yearly) the period that just ended, after that the one holding today. Without receipt (marked) never counts.
+2. **Per expense.** STANDARD_RATED with VAT above 0 → recorded VAT; ZERO_RATED, EXEMPT, OUT_OF_SCOPE or a VAT of 0 → not counted; no VAT recorded in shekels → estimated at the standard rate of the expense's day, VAT inside the gross (`computeVat`); no VAT recorded in a foreign currency → `unknownCount` (never guessed); a Salaries-category expense with no VAT recorded → not counted.
+3. **Foreign recorded VAT** converts to shekels at the official (BOI) rate of the expense's day (ADR-004) and the answer names each rate (`fx[]`); no rate for the day → `unknownCount`, never 0.
+4. **States.** `NOT_REGISTERED` (personal profile, exempt dealer, non-profit), `NO_PERIOD` (period kind NONE), `RATE_MISSING` (no standard rate where an estimate is needed: count given, amounts null), `OK`.
+5. **API.** `GET /v1/expenses/vat-at-risk` → `{state, period{key,start,end}, count, vatMinor, recordedMinor, estimatedMinor, unknownCount, fx[]}`, amounts in agorot as strings; recorded and estimated stay apart so a client can show either. Roles as Needs receipt (the accountant reads; a firm's submitter is refused). Flag off → 404 `FEATURE_OFF`.
+6. **Books check R17.** One SUGGESTED finding per profile and period (`R17:p:<periodKey>`, action `OPEN_NEEDS_RECEIPT {periodKey, from, to}`), none at count 0. Its fingerprint is the period and the counted ids without versions (`DraftFinding.fingerprintParts`), so Later holds while the same expenses are counted and re-opens when one joins. `ENGINE_VERSION` 8. Home never reads R17 (no totals on Home).
+
+7. **Later on the line** (amendment 2, Basel's pick A): a per-profile, per-period preference so every device agrees. `POST`/`DELETE /v1/expenses/vat-at-risk/later {periodKey}` (idempotent; owner and bookkeeper; an accountant reads only) store it in `BooksCheckDismissal` as `VATLINE:p:<periodKey>` with the periodKey's hash as fingerprint (no migration); the GET answers `later`. The engine never emits `VATLINE:` keys, so Later never hides R17, and the next period shows the line again.
+**Why:** the figure a business acts on before filing, kept honest: recorded and estimated apart, foreign never guessed, a missing rate never shown as 0. **Reversible:** yes, the flag; nothing is stored beyond the R17 findings.
+
+## ADR-636: Statement-to-books reconciliation in the Books check: R13 revised, R18-R21, findings on To review items (MUT-1804, epic MUT-1402), 2026-12-17
+
+**Status:** Active, dark behind `BOOKS_RECONCILE_ENABLED` (Basel D2 = A, 2026-12-17: on only after he has read one month of dry-run counts). Brief `.claude/designs/statement-books-reconciliation.md` (approved 2026-12-12); its R14-R17 are renumbered R18-R21 (R14-R16 were taken, R17 is ADR-635).
+
+**Decision.**
+1. **One engine.** `runBooksCheck` gains the rows of the profile's CONFIRMED statement reads in the 12-month window (with what Confirm did per row, `bank_statement_row_keys`), the months each account's statements cover, the live cheques, and `paymentAccountId` / the statement Confirms on each expense. Read from the existing stores (`books-check/reconcile-load.ts`): no migration, no new query method.
+2. **Matching once** (`books-check/reconcile.ts`): pairs taken best first, each row, expense and cheque once: the expense the row's own Confirm made or linked; then a cheque (ISSUED for money out, RECEIVED for money in) inside its window; then any expense of the same amount and currency (or the row's original amount for a foreign purchase), the same account first, then `similarity.ts`'s vendor rank, then the nearest date.
+3. **Rules, all SUGGESTED.** R18 a money-out row nothing stands for (a card's monthly total on a bank statement and an own transfer are never expected to; money in stays with income). R19 a CARD or BANK expense naming an account whose statements cover every month it could post in, with no row. R20 a pair whose method or account disagrees: `SET_FIELD` paidWith (with the statement's account) or paymentAccountId, applied through the expense rules (`assertAccountFits`, version check). R21 a CLEARED cheque (or a RECEIVED one DEPOSITED past its window) with no bank row, where bank statements cover the whole window. R13 a live cheque with no photo, whatever the flag says.
+4. **Constants** in `books-check/reconcile-config.ts`, Basel's D2: a cheque matches one bank row (no deposit-day sums); one expense per instalment charge; R21 window 30 days after the date on an issued cheque, 10 days after a received one was handed over (after its date when post-dated); ±3 days for bank rows, a card purchase may post in its month or the next.
+5. **Entry point 1.** A receipt filed to To review alone (no batch run of its own) starts one `ON_FILING` run of the profile through the batch job when its read ends; a run already going answers instead. `GET /v1/review` gives each receipt item `findings` (R18-R21 of the newest run about the expense its R5/R2 finding points at). Same findings, ids and dismissals as Books check (AC10, AC11): nothing is stored twice.
+6. **Privacy (AC8).** Findings carry ids, a kind and field values only: never an account number, tail or label, an amount or a row's description; logs carry counts.
+7. `ENGINE_VERSION` 9. Open-only actions (`OPEN_NEEDS_RECEIPT`, `REVIEW_*`, `ADD_CHEQUE_IMAGE`) are refused before the freshness read, since their fingerprints are their own parts.
+
+**Why:** the four records of one payment (document, expense, statement, cheque) checked against each other with the engine, keys and dismissals people already use. **Reversible:** yes, the flag; R13 alone stays.
+
+## MUT-1796: the VAT line is a read of MUT-1795 with no client-side maths (2026-12-17)
+**Decision:** the portal shows the server's `vatMinor` (recorded + estimated) in whole shekels, the count and the period; it never adds up expenses. `later` hides the line only; R17 stays in Books check, whose row reads the same query for its figure. The figure sits under the Needs receipt query key so every write that moves a row refetches both. Contract 2.179.0 (rules r14 to r17 added to the Books check events). **Why:** Basel's pick A; one source for the figure and the rows. **Reversible:** yes, the server flag hides it.

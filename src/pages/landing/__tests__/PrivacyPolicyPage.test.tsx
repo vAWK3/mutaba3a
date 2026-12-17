@@ -207,7 +207,7 @@ describe('PrivacyPolicyPage', () => {
     expect(others).toMatch(/Anthropic's AI model \(Claude\)/);
     expect(others).not.toMatch(/Vertex/);
     expect(others).toMatch(/does not use this data to train models/);
-    expect(others).toMatch(/We keep only the suggested fields\. Turn it off at any time and nothing more is sent/);
+    expect(others).toMatch(/We keep only the suggested fields\. Turn it off at any time and no more receipts are sent/);
   });
 
   it('says the same about reading receipts in Arabic (MUT-441, AC9)', () => {
@@ -322,7 +322,7 @@ describe('PrivacyPolicyPage accountant access and share links (MUT-382)', () => 
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     const sharing = headings.indexOf('Who else handles your data');
     expect(headings.slice(sharing + 1, sharing + 3)).toEqual(['Sharing with your accountant', 'Share links']);
-    expect(document.querySelector('main')?.textContent).toContain('Last updated December 13, 2026');
+    expect(document.querySelector('main')?.textContent).toContain('Last updated December 17, 2026');
   });
 
   it('says what an accountant reads, for how long an invite works, that they change nothing, and who ends it', () => {
@@ -374,7 +374,7 @@ describe('PrivacyPolicyPage accountant access and share links (MUT-382)', () => 
     expect(links).toContain('بعد مرور 30 يومًا على انتهاء الرابط، نحذف سجلات أجهزته');
     expect(sectionOf('من يتعامل مع بياناتك أيضًا')).toContain('رابط مشاركة ورمزه');
     expect(sectionOf('إحصاءات استخدام مجهولة')).toContain('صفحتا روابط المشاركة ودعوات المحاسبين');
-    expect(document.querySelector('main')?.textContent).toContain('آخر تحديث: 13 كانون الأول 2026');
+    expect(document.querySelector('main')?.textContent).toContain('آخر تحديث: 17 كانون الأول 2026');
   });
 });
 
@@ -601,7 +601,7 @@ describe('PrivacyPolicyPage moments and product news (MUT-1234)', () => {
       expect(hostedOf()).toContain('europe-west1 region (Belgium)');
       expect(hostedOf()).not.toContain('me-west1');
       expect(hostedOf()).not.toContain('il-central-1');
-      expect(document.querySelector('main')?.textContent).toContain('Last updated December 13, 2026');
+      expect(document.querySelector('main')?.textContent).toContain('Last updated December 17, 2026');
     });
 
     it('names me-west1, the weekly AWS copy in Tel Aviv and receipt AI by Anthropic (off by default), and never europe-west1, once staged (en)', () => {
@@ -643,8 +643,17 @@ describe('PrivacyPolicyPage writing to support (MUT-1238)', () => {
     expect(support).not.toMatch(/screenshot/i);
     expect(support).toContain('When your account is deleted, your threads are deleted with it');
     expect(support).toContain('holds no amount, name or document');
-    expect(support).toContain("Anthropic's AI model");
-    expect(support).toContain('your documents are never sent');
+    expect(support).toContain("our staff may use Anthropic's AI model to draft a reply from the text of a thread");
+    expect(support).toContain('we remove email addresses, bank account numbers and other long numbers from it');
+    expect(support).toContain('A person checks every draft before sending it, and your documents are never sent');
+  });
+
+  it('names support drafts beside receipt reading, outside AI reading, and keeps threads 24 months in retention (MUT-1512, en)', () => {
+    renderPage('en');
+    expect(sectionOf('Who else handles your data')).toContain('whether or not AI reading is on');
+    expect(sectionOf('Who else handles your data')).not.toContain('nothing more is sent');
+    expect(sectionOf('Information stored outside Israel')).toContain('Anthropic also processes the text of a support thread when our staff use it to draft a reply');
+    expect(sectionOf('How long we keep information')).toContain('Support threads: 24 months after the last message');
   });
 
   it('says the same in Arabic', () => {
@@ -654,6 +663,8 @@ describe('PrivacyPolicyPage writing to support (MUT-1238)', () => {
     expect(support).not.toContain('لقطة');
     expect(support).toContain('عند حذف حسابك');
     expect(support).toContain('Anthropic');
+    expect(support).toContain('نحذف منه عناوين البريد الإلكتروني وأرقام الحسابات المصرفية والأرقام الطويلة الأخرى');
+    expect(sectionOf('كم نحتفظ بالمعلومات')).toContain('محادثات الدعم: 24 شهرًا بعد آخر رسالة');
   });
 });
 

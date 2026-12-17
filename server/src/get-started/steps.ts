@@ -30,7 +30,7 @@ export interface GetStartedFacts {
   agentAccess: boolean;
   /** The per-person `accountant_access` feature. */
   accountantAccess: boolean;
-  /** The person owns at least one profile (the personal one counts). */
+  /** The person owns or co-owns at least one profile (the personal one counts; a Malafat firm they are a partner of too). */
   ownsProfile: boolean;
   issuingProfiles: IssuingProfileFacts[];
   /** This server has the Tax Authority connection configured. */

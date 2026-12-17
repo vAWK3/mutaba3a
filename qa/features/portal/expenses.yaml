@@ -10,6 +10,11 @@ paths:
   - src/hosted/components/ClientPicker.tsx
   - src/hosted/components/ProjectPicker.tsx
   - src/hosted/data/expenseQueries.ts
+  - src/hosted/pages/statements/VatAtRiskLine.tsx
+  - src/hosted/pages/statements/useVatLineText.ts
+  - src/hosted/data/vatAtRiskQueries.ts
+  - src/hosted/data/vatAtRiskRules.ts
+  - src/hosted/analytics/vatAtRisk.ts
 features:
   - id: vendor-typeahead
     title: The vendor field suggests the profile's saved vendors; a new one is kept as typed, and picking one prefills its last category (MUT-254)
@@ -801,3 +806,94 @@ features:
     expect:
       - "The first row has the Doesn't match: Amount badge"
       - The second row has no allocation check badge
+  - id: vat-at-risk-line
+    title: "Needs receipt opens with one butter line: what VAT might be missed, how many expenses and which period (MUT-1796)"
+    tier: secondary
+    tickets: [MUT-1796]
+    steps:
+      - Open Expenses › Needs receipt on a VAT-registered business that files every two months, with seven expenses without a receipt in Nov–Dec
+    expect:
+      - The line reads "You might miss ₪779 VAT" with "7 expenses · Nov–Dec", Add receipts and Later
+      - Nothing on the line is an expense total, and the two older expenses are not counted
+  - id: vat-at-risk-filter
+    title: "The figure narrows the list to the VAT period and the line stays (MUT-1796)"
+    tier: secondary
+    tickets: [MUT-1796]
+    steps:
+      - Open Needs receipt
+      - Press the figure
+    expect:
+      - The address carries from 2026-11-01 and to 2026-12-31 and the Dates chip shows the period
+      - The line is still there and the two older rows are not listed
+  - id: vat-at-risk-drops
+    title: "Attaching a receipt takes the row off and the figure follows the rows (MUT-1796)"
+    tier: secondary
+    tickets: [MUT-1796]
+    steps:
+      - Open Needs receipt
+      - Attach a receipt to Nazareth Paper
+    expect:
+      - The figure reads ₪419 and the meta "6 expenses · Nov–Dec"
+      - The row is gone and the "Receipt attached" toast is shown
+  - id: vat-at-risk-cleared
+    title: "When the last expense of the period leaves, the line closes with no done message (MUT-1796)"
+    tier: secondary
+    tickets: [MUT-1796]
+    steps:
+      - Open Needs receipt on a profile with one expense in the period
+      - Mark it Without receipt
+    expect:
+      - The line is gone and nothing says all done
+      - The older rows are still listed
+  - id: vat-at-risk-count-only
+    title: "Without a known VAT rate the line says how many expenses need a receipt, never ₪0 (MUT-1796)"
+    tier: secondary
+    tickets: [MUT-1796]
+    steps:
+      - Open Needs receipt when the server cannot price the VAT
+    expect:
+      - The line reads "7 expenses need a receipt · Nov–Dec"
+      - No ₪ figure appears
+  - id: vat-at-risk-exempt
+    title: "A profile that files no VAT sees no line (MUT-1796)"
+    tier: secondary
+    tickets: [MUT-1796]
+    steps:
+      - Open Needs receipt on a profile that is not VAT-registered
+    expect:
+      - The rows are listed and there is no VAT line
+  - id: vat-at-risk-add
+    title: "Add receipts offers Upload, Email in and Share list (MUT-1796)"
+    tier: secondary
+    tickets: [MUT-1796]
+    steps:
+      - Open Needs receipt
+      - Open Add receipts
+      - Choose Upload and pick two files
+      - Choose Email in
+      - Choose Share list
+    expect:
+      - The menu lists Upload, Email in and Share list
+      - The two files are sent to To review
+      - The receipts address is copied with "Address copied"
+      - The period’s list is copied as supplier · day · amount, with "List copied"
+  - id: vat-at-risk-later
+    title: "Later hides the line for the period on the server and Undo brings it back (MUT-1796)"
+    tier: secondary
+    tickets: [MUT-1796]
+    steps:
+      - Open Needs receipt
+      - Press Later
+      - Press Undo
+    expect:
+      - The line goes, the server is told the period, and the toast reads "Later" with Undo
+      - Undo clears it and the line returns
+  - id: vat-at-risk-read-only
+    title: "A person who only reads sees the figure and no Add receipts or Later (MUT-1796)"
+    tier: secondary
+    tickets: [MUT-1796]
+    steps:
+      - Open Needs receipt as an accountant on the client’s books
+    expect:
+      - The figure button is there and filters the list
+      - Add receipts and Later are not there

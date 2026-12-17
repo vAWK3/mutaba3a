@@ -10,7 +10,7 @@ export const KINDS = ['copy', 'profiles', 'match', 'unfiled', 'noreceipt', 'bill
 export type Kind = (typeof KINDS)[number];
 
 /** Severity order of the groups: doubles overstate costs and VAT, then matches, then the rest (ux §5 decision 3). */
-export const KIND_OF_RULE: Record<BooksCheckRule, Kind> = { R1: 'copy', R6: 'copy', R2: 'match', R5: 'match', R3: 'unfiled', R4: 'noreceipt', R7: 'detail', R8: 'profiles', R9: 'detail', R10: 'paywith', R11: 'billdue', R12: 'billproof', R13: 'cheque', R14: 'writtenoff', R15: 'detail', R16: 'noreceipt' };
+export const KIND_OF_RULE: Record<BooksCheckRule, Kind> = { R1: 'copy', R6: 'copy', R2: 'match', R5: 'match', R3: 'unfiled', R4: 'noreceipt', R7: 'detail', R8: 'profiles', R9: 'detail', R10: 'paywith', R11: 'billdue', R12: 'billproof', R13: 'cheque', R14: 'writtenoff', R15: 'detail', R16: 'noreceipt', R17: 'noreceipt', R18: 'detail', R19: 'detail', R20: 'detail', R21: 'detail' };
 
 /** Fix all takes only the sure copies, pairs and matches (the server's FIX_ALL_RULES, plan D3). */
 const FIX_ALL_RULES: ReadonlySet<BooksCheckRule> = new Set(['R1', 'R2', 'R5']);
@@ -60,6 +60,8 @@ export type RowAction =
   | { type: 'bill'; labelKey: string; billId: string; pane: 'pay' | null }
   /** MUT-1575 (R16): opens the profile's Employees, where the payslip is filed and its salary step finds this expense. */
   | { type: 'addPayslip'; labelKey: string; expenseId: string; month: string }
+  /** MUT-1796 (R17): opens Needs receipt narrowed to the VAT period. */
+  | { type: 'needsReceipt'; labelKey: string; from: string; to: string }
   /** Files a picked file onto the expense. */
   | { type: 'addReceipt'; labelKey: string; expenseId: string }
   | { type: 'none' };
@@ -230,9 +232,17 @@ export function rowOf(finding: BooksCheckFinding, subjects: BooksCheckSubjects =
       return { ...done(side, [side], { key: receiptId ? 'R8r' : 'R8e' }, { type: 'none' }), pair };
     }
     // MUT-1903: R15 (no accepted Form 101 this year) is drawn by the employer's Form 101 surfaces (MUT-1905); none here yet.
+    // MUT-1804: R13 and R18–R21 are drawn by MUT-2117 (Q2 pick A); none here yet.
     case 'R13':
     case 'R15':
+    case 'R18':
+    case 'R19':
+    case 'R20':
+    case 'R21':
       return done(null, [], null, { type: 'none' });
+    case 'R17':
+      // MUT-1796 (ADR-635): one finding per profile and VAT period; the row's words are the VAT line's (the figure comes from the same read), and Open lands on Needs receipt narrowed to the period.
+      return done(null, [], null, { type: 'needsReceipt', labelKey: 'act.R17', from: str(args.from) ?? '', to: str(args.to) ?? '' });
     case 'R14': {
       // MUT-1662: an owed item written off while its tax invoice stands: the finding carries what the row draws.
       const id = str(args.receivableId) ?? '';
@@ -314,9 +324,9 @@ export function pageStateOf(latest: Pick<BooksCheckLatest, 'access' | 'run' | 'r
   return (latest.findings ?? []).length === 0 ? 'empty' : 'report';
 }
 
-/** `{ruleLower}` for the contract's enum: r1…r7, r9, r10…r13. */
-export function ruleEvent(rule: BooksCheckRule): 'r1' | 'r2' | 'r3' | 'r4' | 'r5' | 'r6' | 'r7' | 'r8' | 'r9' | 'r10' | 'r11' | 'r12' | 'r13' {
-  return rule.toLowerCase() as 'r1' | 'r2' | 'r3' | 'r4' | 'r5' | 'r6' | 'r7' | 'r8' | 'r9' | 'r10' | 'r11' | 'r12' | 'r13';
+/** `{ruleLower}` for the contract's enum: r1…r17. */
+export function ruleEvent(rule: BooksCheckRule): 'r1' | 'r2' | 'r3' | 'r4' | 'r5' | 'r6' | 'r7' | 'r8' | 'r9' | 'r10' | 'r11' | 'r12' | 'r13' | 'r14' | 'r15' | 'r16' | 'r17' {
+  return rule.toLowerCase() as 'r1' | 'r2' | 'r3' | 'r4' | 'r5' | 'r6' | 'r7' | 'r8' | 'r9' | 'r10' | 'r11' | 'r12' | 'r13' | 'r14' | 'r15' | 'r16' | 'r17';
 }
 
 /** The contract's bucket for a Fix all's size. */

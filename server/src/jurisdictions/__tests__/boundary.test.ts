@@ -16,6 +16,8 @@ export const IL_IMPORT_ALLOWLIST: Readonly<Record<string, string>> = {
   'routes/allocation-check.ts': 'the Israel-only check of a received allocation number (/v1/allocation-numbers/check, MUT-574)',
   'repositories/memory.ts': 'models the Postgres CHECK on expenses.allocation_number (a schema rule of the Israeli column, not a pack rule)',
   'tax-identity/plan-write.ts': 'a business profile\'s tax identity is Israel\'s registration (ח.פ., ת.ז., תיק ניכויים; MUT-1406, ADR-474): its numbers are checked by Israel\'s rules until a second country brings its own identity fields',
+  'general-ledger/reader.ts': 'the derived journal reader adapts Israel\'s uniform-file journal (buildJournal, its account keys and VAT rates) until MUT-1289 adds the stored-books reader (MUT-1164)',
+  'accounting-export/card-map.ts': 'the accounting export targets Israeli bookkeeping software (חשבשבת, רווחית): its account keys are the uniform file\'s (MUT-1164, epic MUT-1162)',
 };
 
 /**

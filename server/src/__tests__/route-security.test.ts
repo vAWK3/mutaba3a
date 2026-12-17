@@ -128,6 +128,8 @@ const BANK_STATEMENT_OPERATIONS = ['POST /v1/bank-statements/reads', 'GET /v1/ba
   'GET /v1/bank-statements/reads/{readId}/file', 'GET /v1/bank-statements/reads/{readId}/thumbnail',
   // MUT-1472: which card or bank account the statement is from.
   'PATCH /v1/bank-statements/reads/{readId}', 'GET /v1/expenses/needs-receipt', 'GET /v1/expenses/vat-period', 'POST /v1/expenses/{expenseId}/receipt-waived',
+  // MUT-1795 (ADR-635): the VAT at risk on Needs receipt.
+  'GET /v1/expenses/vat-at-risk', 'POST /v1/expenses/vat-at-risk/later', 'DELETE /v1/expenses/vat-at-risk/later',
   // MUT-1651 (ADR-497): the month's "No receipt", its undo, and the Without receipt / Without document buckets.
   'POST /v1/expenses/needs-receipt/waive-month', 'POST /v1/expenses/needs-receipt/unwaive', 'GET /v1/expenses/without-receipt', 'GET /v1/income/without-document',
   // MUT-1060 (ADR-432): the books check reads the person's own expenses and receipts: sessions only, never an API key.
@@ -525,6 +527,10 @@ const ACCOUNTANT_OPERATIONS = [
   'PUT /v1/clients/{profileId}/tax-identity',
   'GET /v1/clients/{profileId}/tax-identity/id-number',
   'POST /v1/clients/{profileId}/tax-identity/seen',
+  // MUT-1164: the accounting export's card map (owner, co-owner, an accountant with an ACTIVE grant; the profile named in the path).
+  'GET /v1/profiles/{profileId}/accounting-export/card-map',
+  'PUT /v1/profiles/{profileId}/accounting-export/card-map',
+  'GET /v1/profiles/{profileId}/accounting-export/missing',
 ];
 
 /** MUT-560 (ADR-247): an owner's share links — session-only, no X-Mutaba3a-Profile. */
@@ -968,6 +974,8 @@ beforeAll(async () => {
     cheques: true,
     // MUT-1800: supplier credits mounted, so their routes are walked too (dark they answer 404 before authentication).
     supplierCredits: true,
+    // MUT-1164: the accounting export's card map mounted, so its routes are walked too.
+    accountingExport: true,
     store: new MemoryLedgerStore(),
     logger: pino({ level: 'silent' }),
     rateLimiter: new SlidingWindowRateLimiter(1_000_000),

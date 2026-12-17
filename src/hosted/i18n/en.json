@@ -923,6 +923,19 @@
       }
     },
     "expenses": {
+      "vatRisk": {
+        "line": "You might miss {amount} VAT",
+        "meta": { "one": "1 expense · {period}", "other": "{count} expenses · {period}" },
+        "countOnly": { "one": "1 expense needs a receipt · {period}", "other": "{count} expenses need a receipt · {period}" },
+        "a11y": { "one": "You might miss {amount} VAT on 1 expense, {periodLong}", "other": "You might miss {amount} VAT on {count} expenses, {periodLong}" },
+        "add": "Add receipts",
+        "upload": "Upload",
+        "email": "Email in",
+        "share": "Share list",
+        "later": "Later",
+        "shareTitle": "Receipts needed · {period}",
+        "toast": { "copied": "Address copied", "listCopied": "List copied", "later": "Later" }
+      },
       "title": "Expenses",
       "record": "Record expense",
       "columns": {
@@ -1773,6 +1786,7 @@
         "R16": "No payslip"
       },
       "act": {
+        "R17": "Open",
         "R10": "Answer",
         "R11": "Pay",
         "R12": "Add receipt",

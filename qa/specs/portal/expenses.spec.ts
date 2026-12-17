@@ -4,6 +4,7 @@ import { OFFICE_A, OFFICE_B, customer, office, type StubProfile } from '../../su
 import { switchLanguage } from '../../support/you';
 import { stubBill } from '../../support/billsApi';
 import { CREDIT_BILL, CREDIT_PARTY, OTHER_BILL, PROFILE as REVIEW_PROFILE, REVIEW, ReviewApi } from '../../support/reviewApi';
+import { ADDRESS as VAT_ADDRESS, PROFILE as VAT_PROFILE, VatAtRiskApi } from '../../support/vatAtRiskApi';
 import { FakeApi, STORAGE, apiError, category, ceilingOf, daysAfter, expense, libraryReceipt, project, todayInJerusalem, dmy } from '../../support/portalApi';
 
 /**
@@ -1298,5 +1299,159 @@ test('A credit note whose read lacks the supplier asks for it first', { tag: '@p
     await page.getByLabel('Supplier').fill(CREDIT_PARTY);
     await expect(page.getByRole('radio', { name: /Bill INV-4471/ })).toBeChecked();
     await expect(page.getByRole('button', { name: 'Keep as credit' })).toBeEnabled();
+  });
+});
+
+/**
+ * MUT-1796 (epic MUT-1402): the VAT line on Needs receipt, over qa/support/vatAtRiskApi.ts (MUT-1795's routes). Seven
+ * expenses without a receipt in Nov–Dec whose VAT is ₪779, Nazareth Paper's ₪360 the biggest; two older ones outside.
+ */
+const VAT_NEEDS = `/p/${VAT_PROFILE}/expenses?view=needs`;
+const vatLine = (page: Page) => page.getByTestId('vat-at-risk-line');
+const PDF_FILE = { mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 qa') };
+
+test('Needs receipt opens with the VAT that might be missed, the count and the period', { tag: '@portal.expenses.vat-at-risk-line' }, async ({ page, step }) => {
+  const api = new VatAtRiskApi();
+  await step('Open Expenses › Needs receipt', async () => {
+    await api.open(page, VAT_NEEDS);
+    await expect(page.getByTestId('needs-receipt-row')).toHaveCount(9);
+  });
+  await step('Read the line', async () => {
+    await expect(vatLine(page)).toContainText('You might miss');
+    await expect(page.getByTestId('vat-at-risk-figure')).toContainText('₪779');
+    await expect(page.getByTestId('vat-at-risk-meta')).toHaveText('7 expenses · Nov–Dec');
+    await expect(vatLine(page).getByRole('button', { name: /Add receipts/ })).toBeVisible();
+    await expect(vatLine(page).getByRole('button', { name: 'Later' })).toBeVisible();
+    await expect(vatLine(page)).not.toContainText('₪4,');
+  });
+});
+
+test('The figure narrows the list to the VAT period and the line stays', { tag: '@portal.expenses.vat-at-risk-filter' }, async ({ page, step }) => {
+  const api = new VatAtRiskApi();
+  await api.open(page, VAT_NEEDS);
+  await step('Press the figure', async () => {
+    await page.getByTestId('vat-at-risk-figure').click();
+    await expect(page).toHaveURL(/from=2026-11-01/);
+    await expect(page).toHaveURL(/to=2026-12-31/);
+  });
+  await step('The line stays on the narrowed list', async () => {
+    await expect(vatLine(page)).toBeVisible();
+    await expect(page.getByTestId('vat-at-risk-figure')).toContainText('₪779');
+  });
+});
+
+test('Attaching a receipt takes the row off and the figure follows the rows', { tag: '@portal.expenses.vat-at-risk-drops' }, async ({ page, step }) => {
+  const api = new VatAtRiskApi();
+  await api.open(page, VAT_NEEDS);
+  await step('Attach a receipt to Nazareth Paper', async () => {
+    const row = page.getByTestId('needs-receipt-row').filter({ hasText: 'Nazareth Paper' });
+    await row.getByTestId('needs-receipt-input').setInputFiles({ name: 'paper.pdf', ...PDF_FILE });
+    await expect(page.getByText('Receipt attached')).toBeVisible();
+  });
+  await step('The figure and the count follow', async () => {
+    await expect(page.getByTestId('vat-at-risk-figure')).toContainText('₪419');
+    await expect(page.getByTestId('vat-at-risk-meta')).toHaveText('6 expenses · Nov–Dec');
+    await expect(page.getByTestId('needs-receipt-row').filter({ hasText: 'Nazareth Paper' })).toHaveCount(0);
+  });
+});
+
+test('When the last expense of the period leaves, the line closes and nothing says all done', { tag: '@portal.expenses.vat-at-risk-cleared' }, async ({ page, step }) => {
+  const api = new VatAtRiskApi({ inPeriod: 1 });
+  await api.open(page, VAT_NEEDS);
+  await step('Mark the one expense of the period Without receipt', async () => {
+    await expect(vatLine(page)).toBeVisible();
+    await page.getByTestId('needs-receipt-row').filter({ hasText: 'Nazareth Paper' }).getByRole('button', { name: 'Without receipt' }).click();
+  });
+  await step('The line is gone and the older rows are still listed', async () => {
+    await expect(vatLine(page)).toHaveCount(0);
+    await expect(page.getByTestId('needs-receipt-row')).toHaveCount(2);
+    await expect(page.getByText(/all done/i)).toHaveCount(0);
+  });
+});
+
+test('Without a VAT rate the line says how many expenses need a receipt, never ₪0', { tag: '@portal.expenses.vat-at-risk-count-only' }, async ({ page, step }) => {
+  const api = new VatAtRiskApi({ countOnly: true });
+  await step('Open Needs receipt', async () => {
+    await api.open(page, VAT_NEEDS);
+  });
+  await step('The line gives the count and no figure', async () => {
+    await expect(vatLine(page)).toContainText('7 expenses need a receipt · Nov–Dec');
+    await expect(vatLine(page)).not.toContainText('₪');
+  });
+});
+
+test('A profile that files no VAT sees no line', { tag: '@portal.expenses.vat-at-risk-exempt' }, async ({ page, step }) => {
+  const api = new VatAtRiskApi({ exempt: true });
+  await step('Open Needs receipt on a profile that is not VAT-registered', async () => {
+    await api.open(page, VAT_NEEDS);
+    await expect(page.getByTestId('needs-receipt-row')).toHaveCount(9);
+  });
+  await step('There is no VAT line', async () => {
+    await expect(vatLine(page)).toHaveCount(0);
+  });
+});
+
+test('Add receipts offers Upload, Email in and Share list', { tag: '@portal.expenses.vat-at-risk-add' }, async ({ page, context, step }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }));
+  const api = new VatAtRiskApi({ address: true });
+  await api.open(page, VAT_NEEDS);
+  const menu = page.getByRole('menu', { name: 'Add receipts' });
+
+  await step('Open Add receipts', async () => {
+    await vatLine(page).getByRole('button', { name: /Add receipts/ }).click();
+    await expect(menu.getByRole('menuitem')).toHaveText(['Upload', 'Email in', 'Share list']);
+  });
+  await step('Upload two files', async () => {
+    const chooser = page.waitForEvent('filechooser');
+    await menu.getByRole('menuitem', { name: 'Upload' }).click();
+    await (await chooser).setFiles([{ name: 'a.pdf', ...PDF_FILE }, { name: 'b.pdf', ...PDF_FILE }]);
+    await expect.poll(() => api.calls('POST', /^\/v1\/receipts\/uploads$/).length).toBe(2);
+  });
+  await step('Email in copies the receipts address', async () => {
+    await vatLine(page).getByRole('button', { name: /Add receipts/ }).click();
+    await menu.getByRole('menuitem', { name: 'Email in' }).click();
+    await expect(page.getByText('Address copied')).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(VAT_ADDRESS);
+  });
+  await step('Share list copies the period’s rows', async () => {
+    await vatLine(page).getByRole('button', { name: /Add receipts/ }).click();
+    await menu.getByRole('menuitem', { name: 'Share list' }).click();
+    await expect(page.getByText('List copied')).toBeVisible();
+    const text = await page.evaluate(() => navigator.clipboard.readText());
+    expect(text.split('\n')[0]).toBe('Receipts needed · Nov–Dec');
+    expect(text).toContain('Nazareth Paper · Dec 5, 2026 · ₪2,360.00');
+    expect(text).not.toContain('HOT');
+  });
+});
+
+test('Later hides the line on the server and Undo brings it back', { tag: '@portal.expenses.vat-at-risk-later' }, async ({ page, step }) => {
+  const api = new VatAtRiskApi();
+  await api.open(page, VAT_NEEDS);
+  await step('Press Later', async () => {
+    await vatLine(page).getByRole('button', { name: 'Later' }).click();
+    await expect(vatLine(page)).toHaveCount(0);
+    expect(api.calls('POST', /vat-at-risk\/later$/).map((c) => c.body)).toEqual([{ periodKey: '2026-11' }]);
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+  });
+  await step('Press Undo', async () => {
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(vatLine(page)).toBeVisible();
+    expect(api.calls('DELETE', /vat-at-risk\/later$/)).toHaveLength(1);
+  });
+});
+
+test('Someone who only reads sees the figure and no way to add receipts or say Later', { tag: '@portal.expenses.vat-at-risk-read-only' }, async ({ page, step }) => {
+  const api = new VatAtRiskApi({ readOnly: true });
+  await step('Open the client’s Needs receipt', async () => {
+    await api.open(page, VAT_NEEDS);
+    await expect(vatLine(page)).toBeVisible();
+  });
+  await step('Only the figure is there', async () => {
+    await expect(page.getByTestId('vat-at-risk-figure')).toContainText('₪779');
+    await expect(vatLine(page).getByRole('button', { name: /Add receipts/ })).toHaveCount(0);
+    await expect(vatLine(page).getByRole('button', { name: 'Later' })).toHaveCount(0);
+    await page.getByTestId('vat-at-risk-figure').click();
+    await expect(page).toHaveURL(/from=2026-11-01/);
   });
 });

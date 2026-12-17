@@ -8,6 +8,7 @@ import type { ReviewScope } from '../review/types.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { ListReviewQuerySchema, ReviewCountsSchema, ReviewPageSchema } from '../schemas.js';
 import { PERSON } from './security.js';
+import { reviewFindingsByReceipt } from '../books-check/review-findings.js';
 import { errorResponses, validationResponse } from './shared.js';
 
 /**
@@ -30,6 +31,8 @@ export interface ReviewRouteOptions {
   statements?: boolean;
   /** Who the invoice inbox opens for. */
   invoiceInbox?: InvoiceInboxDoor;
+  /** MUT-1804 (BOOKS_RECONCILE_ENABLED): receipt items carry the reconciliation findings of the newest Books check run. */
+  reconcile?: boolean;
 }
 
 const TAG = ['To review'];
@@ -81,7 +84,11 @@ export function reviewRoutes(store: LedgerStore, options: ReviewRouteOptions = {
       const q = c.req.valid('query');
       const scope = await reviewScopeOf(c, store, options);
       const page = await listReview(scope, { filter: { ...(q.direction ? { direction: q.direction } : {}), ...(q.kind ? { kind: q.kind } : {}) }, limit: q.limit, cursor: q.cursor ? decodeReviewCursor(q.cursor) : null });
-      return c.json(page, 200);
+      // MUT-1804 (AC9): the reconciliation's findings on each receipt's item, from the newest run; none while off.
+      const receiptIds = page.items.filter((i) => i.opens.kind === 'RECEIPT').map((i) => i.opens.id);
+      const latest = options.reconcile && receiptIds.length > 0 ? await store.booksCheck.latest(sessionAuth(c).organization.id) : null;
+      const byReceipt = reviewFindingsByReceipt(receiptIds, latest?.findings ?? []);
+      return c.json({ ...page, items: page.items.map((i) => ({ ...i, findings: i.opens.kind === 'RECEIPT' ? (byReceipt.get(i.opens.id) ?? []) : [] })) }, 200);
     },
   );
 
