@@ -196,6 +196,9 @@
     "settings": {
       "title": "Settings",
       "language": "Language",
+      "landing": {
+        "title": "Logging starts in"
+      },
       "group": {
         "security": "Sign-in & security",
         "plan": "Plan",

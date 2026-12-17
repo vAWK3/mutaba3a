@@ -216,6 +216,9 @@
     "settings": {
       "title": "الإعدادات",
       "language": "اللغة",
+      "landing": {
+        "title": "التسجيل يبدأ في"
+      },
       "group": {
         "security": "الدخول والأمان",
         "plan": "الاشتراك",
