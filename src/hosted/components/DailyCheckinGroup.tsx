@@ -54,7 +54,7 @@ export function DailyCheckinGroup() {
   return (
     <RowGroup label={t('hosted.reminders.settings.checkinGroup')}>
       <RowSwitch label={t('hosted.checkin.emailSwitch')} on={emailOn} busy={update.isPending} onToggle={() => void toggleEmail()} />
-      <div className="hp-you-row hp-you-row--static">
+      <div className="hp-you-row hp-you-row--static hp-you-row--control">
         <label className="hp-you-row-text" htmlFor={timeId}>
           <span className="hp-you-row-label">{t('hosted.checkin.time')}</span>
         </label>
@@ -66,7 +66,7 @@ export function DailyCheckinGroup() {
           ))}
         </select>
       </div>
-      <div className="hp-you-row hp-you-row--static" role="group" aria-label={t('hosted.checkin.days')}>
+      <div className="hp-you-row hp-you-row--static hp-you-row--control" role="group" aria-label={t('hosted.checkin.days')}>
         <span className="hp-you-row-text">
           <span className="hp-you-row-label">{t('hosted.checkin.days')}</span>
         </span>
