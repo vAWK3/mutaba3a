@@ -38,7 +38,7 @@ takes R17, 2 takes R18–R21; whoever merges second rebases; the ENGINE_VERSION 
 ## Decisions taken by the planner (technical, RULES §3)
 
 - **T1** VAT at risk counts the expenses on today's **Needs receipt** list (`store.expenses.needsReceiptIds`, the one
-  rule body ADR-620 keeps) dated inside the profile's current VAT period. Not the "Without receipt" ones.
+  rule body ADR-620 keeps) dated inside the profile's VAT period whose return is next due: the just-ended period from its end until its filing due day (`pack.vat.periods.dueDate`, the 15th for monthly/bimonthly), otherwise the current one (ux-architect's recommendation, matches "the return"). Not the "Without receipt" ones.
 - **T2** Per expense: VAT recorded (`vatTreatment = STANDARD_RATED`, `vatMinor > 0`) → that VAT (`recordedMinor`).
   `vatTreatment` ZERO_RATED / EXEMPT / OUT_OF_SCOPE → excluded. No VAT recorded (all four columns null) and currency
   ILS → estimated at the pack's standard rate on that date, VAT inside the gross: `round(amount × r / (10000 + r))`
@@ -67,6 +67,9 @@ takes R17, 2 takes R18–R21; whoever merges second rebases; the ENGINE_VERSION 
   pick for them.
 
 ## Pending Basel (inbox)
+
+Wireframes: https://claude.ai/artifact/XJLqADZcicAKsyniZobae3 (private; inbox ids mut-1796-1217082033, mut-1804-1217082033; decisions mut-1795-1217081405, mut-1804-1217081405).
+
 
 - **Q1 pick** (wireframes, Q1): VAT-at-risk line, A/B/C. Unblocks MUT-1796, MUT-1797.
 - **Q2 pick** (same page, Q2): reconciliation suggestion on a To review item, A/B/C. Unblocks the 1804 portal ticket MUT-2117.
