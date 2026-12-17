@@ -6888,3 +6888,8 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Store contract: 300 + 305 + partial receipt on both stores; Prisma view parity (`test:db`).
 - Units: `requestCoverRefusal`, a 305 covering a request, share-305 settlement, flow rows and relation.
 - QA: owed with MUT-2169/2170.
+
+### 2026-12-18 - MUT-2171 the delivery note in the portal
+- `src/hosted/data/__tests__/deliveryNote.test.ts`: the offer split (chip, More types, hidden), quantities per unit as typed (exact, most used first, at most three), the unit bucket, the month's standing notes, the prefill mapping, the 24-hour clock in the profile's zone.
+- `src/hosted/components/__tests__/DeliveryNote.test.tsx`: the drawer by `offer` (S1-S5, More types outside the radiogroup, focus on the revealed chip, `issue_more_types_opened`), the note's body and request (no payment, VAT or due date; quantity error; unit; `document_issued` props), Add and Remove prices, the prefill with its mark, the footer number, the refusal banner, and the Document types switch (value, PATCH body, event, failure, feature off).
+- QA written, not run: `portal.delivery-note.switch-owner`, `offer-chip-more-hidden`, `issue-note`, `prefill-last-note`, `note-page-actions`, `lists-and-month` (`qa/features/portal/delivery-note.yaml`).

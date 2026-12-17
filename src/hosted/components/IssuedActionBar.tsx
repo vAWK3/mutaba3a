@@ -31,9 +31,9 @@ export function IssuedActionBar({ main, actions, statusRef, chip, owed }: { main
 
   return (
     <div className={`hp-issued-bar${statusVisible ? '' : ' hp-issued-bar--scrolled'}`} data-testid="issued-bar">
-      {!statusVisible && (
+      {!statusVisible && (chip.label || owed) && (
         <span className="hp-issued-bar-chip" data-testid="issued-bar-chip">
-          <StateChip tone={chip.tone}>{chip.label}</StateChip>
+          {chip.label && <StateChip tone={chip.tone}>{chip.label}</StateChip>}
           {owed && <span className="hp-issued-bar-owed">{owed}</span>}
         </span>
       )}

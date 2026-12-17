@@ -15,6 +15,7 @@ function overdueKey(language: string, days: number): string {
  * "Until <date>" (Levantine months in Arabic), a partly converted one "<percent>% converted".
  */
 export function stateLabel(t: (key: string, vars?: Record<string, string>) => string, language: string, chip: StatusLine['chip']): string {
+  if (chip.key === 'NOTE') return '';
   if (chip.key === 'OVERDUE') return t(`hosted.issue.state.${overdueKey(language, chip.days ?? 1)}`, { days: String(chip.days) });
   return t(`hosted.issue.state.${chip.key}`, { date: chip.date ? formatDayMonth(chip.date, language as Language) : '', percent: chip.percent ?? '' });
 }

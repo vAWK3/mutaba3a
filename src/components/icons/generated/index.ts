@@ -24,6 +24,8 @@ export { ConvertIcon } from './ConvertIcon';
 export { CopyIcon } from './CopyIcon';
 export { CreditNoteIcon } from './CreditNoteIcon';
 export { DeleteIcon } from './DeleteIcon';
+export { DeliveryNoteIcon } from './DeliveryNoteIcon';
+export { DeliveryNoteRtlIcon } from './DeliveryNoteRtlIcon';
 export { DownloadIcon } from './DownloadIcon';
 export { EditIcon } from './EditIcon';
 export { EmailIcon } from './EmailIcon';

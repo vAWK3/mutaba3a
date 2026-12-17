@@ -187,6 +187,8 @@ export type LetterheadPreviewRequest = Schemas['LetterheadPreviewRequest'];
 export type SignImageKind = 'signature' | 'stamp';
 export type IssuingNumberingRequest = Schemas['IssuingNumberingRequest'];
 export type IssuingSettings = Schemas['IssuingSettings'];
+export type IssuingSettingsPatch = Schemas['IssuingSettingsPatch'];
+export type DocumentTypeSetting = Schemas['DocumentTypeSetting'];
 export type IssuedDocument = Schemas['IssuedDocument'];
 export type IssuedDocumentPage = Schemas['IssuedDocumentPage'];
 /** MUT-1909 (epic MUT-1586): a document's log and its internal notes. */
@@ -1336,6 +1338,10 @@ export const api = {
   /** MUT-1883: a partial update of the brand's own fields; `version` is the record's (409 VERSION_MISMATCH when stale, BRAND_IMPORT_PENDING while a pack is kept). */
   saveBusinessBrand: (profileId: string, version: number, body: BusinessBrandUpdate) => request<BusinessBrand>('PUT', '/v1/business-brand', { profileId, body, ifMatchVersion: String(version) }),
   issuingSettings: (profileId: string, signal?: AbortSignal) => request<IssuingSettings>('GET', '/v1/issuing/settings', { profileId, signal }),
+  /** MUT-2171 (MUT-2143): the owner's Document types switches (null returns one to what the records say). */
+  patchIssuingSettings: (profileId: string, body: IssuingSettingsPatch) => request<IssuingSettings>('PATCH', '/v1/issuing/settings', { profileId, body }),
+  /** MUT-2171: the first number of a type, before any document of it exists (the footer's Change on a first delivery note). */
+  setStartingNumber: (profileId: string, docType: IssuedDocType, start: number) => request<unknown>('PUT', `/v1/issuing/starting-numbers/${docType}`, { profileId, body: { start } }),
   answerNumbering: (profileId: string, body: IssuingNumberingRequest) => request<IssuingSetup>('PUT', '/v1/issuing/numbering', { profileId, body }),
   /** The current logo's bytes; 404 when there is none. */
   issuerLogo: async (profileId: string, signal?: AbortSignal) => (await send('GET', '/v1/issuer/logo', { profileId, signal, accept: 'image/png, image/jpeg' })).blob(),
