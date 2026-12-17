@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { emptyProfileRoutes, fail, me, ok, profile, renderPortal, stubApi, type StubRequest } from '../../../__tests__/harness';
 import type { BusinessBrand, HostedProfile, IssuerDetails, IssuingSetup } from '../../../api/client';
 
@@ -120,6 +120,39 @@ describe('Branding (MUT-1883)', () => {
     const put = lastCall(api.calls, 'PUT /v1/business-brand')!;
     expect(put.body).toEqual({ brandColor: '#0f5c55', locales: { he: { firmName: 'ספא מוסך' } } });
     expect(put.headers.get('If-Match')).toBe('2');
+  });
+
+  it('picks the brand colour from swatches and a colour well, with no hex field', async () => {
+    const { user, api } = portal('?tab=identity', { routes: { 'PUT /v1/business-brand': () => ok(brandOf({ version: 3 })) } });
+    const page = await section();
+    expect(within(page).queryByRole('textbox', { name: 'Brand colour' })).toBeNull();
+    expect(within(page).queryByPlaceholderText(/#/)).toBeNull();
+    fireEvent.change(within(page).getByLabelText('Other colour'), { target: { value: '#a1b2c3' } });
+    await user.click(within(page).getByTestId('brand-save'));
+    await waitFor(() => expect(api.count('PUT /v1/business-brand')).toBe(1));
+    expect(lastCall(api.calls, 'PUT /v1/business-brand')!.body).toEqual({ brandColor: '#a1b2c3' });
+  });
+
+  it('clears a saved brand colour when its swatch is pressed again', async () => {
+    const { user, api } = portal('?tab=identity', { brand: brandOf({ brandColor: '#0f5c55' }), routes: { 'PUT /v1/business-brand': () => ok(brandOf({ version: 3 })) } });
+    const page = await section();
+    const green = within(page).getByTestId('brand-colour-green');
+    expect(green).toHaveAttribute('aria-pressed', 'true');
+    await user.click(green);
+    await user.click(within(page).getByTestId('brand-save'));
+    await waitFor(() => expect(api.count('PUT /v1/business-brand')).toBe(1));
+    expect(lastCall(api.calls, 'PUT /v1/business-brand')!.body).toEqual({ brandColor: null });
+  });
+
+  it('says to complete the business details first when contacts cannot save without them', async () => {
+    const { user, api } = portal('?tab=identity', { routes: { 'PUT /v1/issuer': () => fail(409, 'CONFLICT', { reason: 'ISSUING_SETUP_INCOMPLETE', missing: ['TAX_IDENTITY'], fields: [] }) } });
+    const page = await section();
+    const phone = within(page).getByLabelText('Phone');
+    await user.clear(phone);
+    await user.type(phone, '04-6111111');
+    await user.click(within(page).getByTestId('brand-save'));
+    expect(await within(page).findByTestId('brand-save-error')).toHaveTextContent('Complete the business details first.');
+    expect(api.count('PUT /v1/business-brand')).toBe(0);
   });
 
   it('saves the footer with the letterhead and the disclaimer as the brand’s, invoicing defaults as they stand', async () => {

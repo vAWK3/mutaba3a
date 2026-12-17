@@ -41,12 +41,13 @@ export function useSaveBusinessBrand(profileId: string) {
   });
 }
 
-/** The words for a refused branding save: the import still running, a stale version, a non-partner, anything else. */
+/** The words for a refused branding save: the import still running, a stale version, Business details still empty (the contacts save through the issuer details, 409), a non-partner, anything else. */
 export function brandSaveErrorKey(error: unknown): string | null {
   if (!error) return null;
   const reason = error instanceof ApiError ? apiErrorReason(error) : null;
   if (reason === 'BRAND_IMPORT_PENDING') return 'hosted.branding.importPending';
   if (reason === 'VERSION_MISMATCH') return 'hosted.invoicing.changedElsewhere';
+  if (reason === 'ISSUING_SETUP_INCOMPLETE') return 'hosted.invoicing.defaults.needsDetails';
   if (error instanceof ApiError && error.status === 403) return 'hosted.branding.readOnly';
   return 'hosted.invoicing.saveFailed';
 }

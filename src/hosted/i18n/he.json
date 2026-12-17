@@ -1551,6 +1551,7 @@
       "contact": "טלפון או אימייל",
       "contactHint": "לפחות אחד",
       "brandColor": "צבע המותג",
+      "colourOther": "צבע אחר",
       "languages": "שפות המסמכים",
       "locale": {"name": "השם ב{language}", "address": "הכתובת ב{language}", "tagline": "שורת תיאור"},
       "identityFromBusiness": "שם, סוג ומספר",
