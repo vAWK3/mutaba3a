@@ -7257,7 +7257,7 @@ export interface ExpenseReceiptRecord extends ReceiptReadState, ScanState {
 }
 
 /**
- * MUT-1421: the closed set of document kinds a receipt can be (a VARCHAR column, closed in code). BILL is a חשבון עסקה /
+ * MUT-1421: the closed set of document kinds a receipt can be (a VARCHAR column, closed in code). BILL is a חשבונית עסקה /
  * proforma: a request to pay, never proof of payment; RECEIPT, TAX_INVOICE_RECEIPT and CARD_SLIP are proof of payment;
  * a TAX_INVOICE is an expense, not proof of payment on its own. MUT-1799: a CREDIT_NOTE is a supplier's credit (חשבונית זיכוי):
  * never an expense, never proof, never a payment; its amount stays positive and the kind carries the sign.
@@ -8902,6 +8902,12 @@ export interface IssuingRepository {
    * due-date suggestion.
    */
   dueHistory(organizationId: string, customerId: string | null, limit: number): Promise<Array<{ documentDate: IsoDate; dueDate: IsoDate | null; receivableDueDate: IsoDate | null }>>;
+  /**
+   * MUT-2151 (epic MUT-2132): the types of the newest opening documents (newest issued first); `customerId` null = the whole
+   * profile. Opening = not a credit note, not issued against another document (`originalId`), not issued from a quote and
+   * not cancelled. Read-only, for the type suggestion.
+   */
+  openingTypeHistory(organizationId: string, customerId: string | null, limit: number): Promise<Array<{ docType: IssuedDocType }>>;
   /**
    * MUT-709: the first receipt or invoice-receipt issued for this payment (`IssuedDocument.paymentId`), or null. Only
    * what a refusal names, so any principal that may reverse a payment can ask, with or without issuing access.

@@ -34,9 +34,9 @@ const CREDIT_NOTE = boundary(
     'תעודת זיכוי', 'הודעת זיכוי', 'اشعار دائن', 'إشعار دائن', 'إشعار إضافة دائن', 'فاتورة دائنة', 'tax credit note', 'credit note', 'credit memo', 'credit invoice',
   )}`,
 );
-/** A request to pay: the Israeli «חשבון עסקה», a proforma. */
+/** A request to pay: a transaction invoice (חשבונית עסקה), a proforma. The older vendor spelling is matched by escape so a scan using it is still read; it is no longer our own wording (MUT-2153). */
 const BILL = boundary(
-  alt('חשבון עסקה', 'חשבון עיסקה', 'חשבונית עסקה', 'חשבונית עיסקה', 'חשבונית פרופורמה', 'פרופורמה', 'فاتورة صفقة', 'فاتورة عملية', 'proforma invoice', 'pro forma invoice', 'proforma', 'pro forma'),
+  alt('\u05D7\u05E9\u05D1\u05D5\u05DF \u05E2\u05E1\u05E7\u05D4', 'חשבון עיסקה', 'חשבונית עסקה', 'חשבונית עיסקה', 'חשבונית פרופורמה', 'פרופורמה', 'فاتورة صفقة', 'فاتورة عملية', 'proforma invoice', 'pro forma invoice', 'proforma', 'pro forma'),
 );
 const TAX_INVOICE = boundary(alt('חשבונית מס', 'فاتورة ضريبية', 'فاتورة ضريبة', 'tax invoice'));
 const RECEIPT = boundary(alt('קבלה', 'ايصال', 'إيصال', 'receipt'));

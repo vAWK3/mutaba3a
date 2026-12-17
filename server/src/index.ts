@@ -454,6 +454,8 @@ const app = createApp({
   businessTerms: config.BUSINESS_TERMS,
   // MUT-2043 (ADR-630): the phone's business Home, dark unless BUSINESS_HOME.
   businessHome: config.BUSINESS_HOME,
+  // MUT-2151 (ADR-637): Issue document leads, dark unless ISSUE_FIRST.
+  issueFirst: config.ISSUE_FIRST,
   // MUT-1962 (ADR-554): one business identity, dark unless ONE_BUSINESS_IDENTITY (needs CLIENT_IDENTITY).
   oneBusinessIdentity: config.ONE_BUSINESS_IDENTITY,
   // MUT-1443 (ADR-493): cheques, dark unless CHEQUES.

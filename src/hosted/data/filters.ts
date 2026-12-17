@@ -148,6 +148,9 @@ export const parseExpenses = (raw: Raw): ExpenseFilters =>
     anchor: id(raw.anchor)?.toLowerCase(),
   });
 
+/** MUT-1942: the one value of `by` (income drawer) and `paidBy` (expense drawer): the drawer opens on the Cheque method. */
+export const ADD_BY_CHEQUE = 'cheque' as const;
+
 /** The expense drawer's own URL state: `?expense=<id>` to edit, `?newExpense=1` to create, `?moveExpense=<id>` to move (MUT-589). */
 export interface ExpenseDrawerSearch {
   expense?: string;
@@ -157,6 +160,8 @@ export interface ExpenseDrawerSearch {
   withoutReceipt?: true;
   /** MUT-574: `?allocationCheck=1` opens the Check an allocation number drawer over the list (the ✦ row). */
   allocationCheck?: true;
+  /** MUT-1942: `?newExpense=1&paidBy=cheque` opens the new-expense drawer on Cheque (the ✦ corner's Cheque out). */
+  paidBy?: typeof ADD_BY_CHEQUE;
 }
 export const parseExpenseDrawer = (raw: Raw): ExpenseDrawerSearch =>
   compact({
@@ -165,6 +170,7 @@ export const parseExpenseDrawer = (raw: Raw): ExpenseDrawerSearch =>
     moveExpense: id(raw.moveExpense),
     withoutReceipt: raw.withoutReceipt === '1' || raw.withoutReceipt === true ? true : undefined,
     allocationCheck: raw.allocationCheck === '1' || raw.allocationCheck === true ? true : undefined,
+    paidBy: raw.newExpense !== undefined && raw.paidBy === ADD_BY_CHEQUE ? ADD_BY_CHEQUE : undefined,
   });
 
 /** The /expenses route's full search: the list's own filters plus the drawer's open/edit state. */
@@ -406,6 +412,8 @@ export interface IncomeDrawerSearch {
   payment?: string;
   /** MUT-1662: `?writeOff=<receivableId>` opens Won't be paid for that owed entry. */
   writeOff?: string;
+  /** MUT-1942: `?newIncome=received&by=cheque` opens Add income on the Cheque method (the ✦ corner's Cheque in). */
+  by?: typeof ADD_BY_CHEQUE;
 }
 export const parseIncomeDrawer = (raw: Raw): IncomeDrawerSearch =>
   compact({
@@ -416,6 +424,7 @@ export const parseIncomeDrawer = (raw: Raw): IncomeDrawerSearch =>
     income: id(raw.income),
     payment: id(raw.payment),
     writeOff: id(raw.writeOff),
+    by: raw.by === ADD_BY_CHEQUE ? ADD_BY_CHEQUE : undefined,
   });
 
 export type ReceivablesPageSearch = ReceivableFilters & IncomeDrawerSearch;
@@ -499,8 +508,8 @@ export function parseIncomePage(raw: Raw): IncomePageSearch {
 
 /** Splits a page's search into the list's filters and the drawer state, so the list never sees the latter. */
 export function splitIncomeDrawer<T extends IncomeDrawerSearch>(search: T): { filters: Omit<T, keyof IncomeDrawerSearch>; drawer: IncomeDrawerSearch } {
-  const { newIncome, settle, settleClient, applyPayment, income, payment, writeOff, ...filters } = search;
-  return { filters, drawer: compact({ newIncome, settle, settleClient, applyPayment, income, payment, writeOff }) };
+  const { newIncome, settle, settleClient, applyPayment, income, payment, writeOff, by, ...filters } = search;
+  return { filters, drawer: compact({ newIncome, settle, settleClient, applyPayment, income, payment, writeOff, by }) };
 }
 
 export const DOCUMENT_KINDS = ['INVOICE', 'RECEIPT', 'OTHER'] as const;
@@ -576,6 +585,8 @@ export interface ProfileDrawerSearch {
   special?: true | 1;
   /** MUT-1935: the issue drawer over any page of a profile (`?issueDocument=1`), the ✦ corner's Issue document tile. */
   issueDocument?: true;
+  /** MUT-1941: the Add invoices drawer over any page of a profile (`?addInvoices=1`), the ✦ corner's Invoice tile. */
+  addInvoices?: true;
   newProfile?: true;
   manageProfiles?: true;
   editProfile?: string;
@@ -655,7 +666,7 @@ export interface ProfileDrawerSearch {
   /** MUT-1106: the pilot-end mail (or WhatsApp link) that opened the portal, `?pilot_mail=<stage>`; counted once, never acted on. */
   pilot_mail?: 'd30' | 'd14' | 'd7' | 'd1' | 'end' | 'grace_over';
 }
-export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'issueDocument', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'businessDetails', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'help', 'askFeature', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'askSubject', 'thread', 'talk', 'talks', 'request'] as const;
+export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'issueDocument', 'addInvoices', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'businessDetails', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'help', 'askFeature', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'askSubject', 'thread', 'talk', 'talks', 'request'] as const;
 
 /** MUT-1384: the server's support categories (server/src/support/priority.ts), for `?askCategory=`. */
 const SUPPORT_CATEGORY_KEYS = ['signin', 'money', 'tax_authority', 'security', 'how_to', 'billing', 'idea', 'other'] as const;
@@ -741,6 +752,7 @@ export const parseProfileDrawer = (raw: Raw): ProfileDrawerSearch =>
     profiles: flag(raw.profiles),
     special: flag(raw.special),
     issueDocument: flag(raw.issueDocument),
+    addInvoices: flag(raw.addInvoices),
     newProfile: flag(raw.newProfile),
     manageProfiles: flag(raw.manageProfiles),
     editProfile: id(raw.editProfile),

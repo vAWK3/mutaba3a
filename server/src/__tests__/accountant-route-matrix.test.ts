@@ -101,6 +101,7 @@ const ALLOWED_GETS = [
   'GET /v1/issuing/settings',
   // MUT-1607 (due suggestion), the document-consent read, MUT-1486 (the VAT period that holds today): reads, never a write.
   'GET /v1/issuing/due-suggestion',
+  'GET /v1/issuing/type-suggestion',
   'GET /v1/issuing/document-consents',
   'GET /v1/expenses/vat-period',
   // MUT-1795: the VAT at risk on the client's Needs receipt (read, as Needs receipt).

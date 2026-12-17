@@ -10,7 +10,7 @@ vi.mock('../../../analytics/portalAnalytics', async (original) => ({ ...(await o
 /**
  * MUT-1975 (ADR-627, option A): the quote in the portal: its page (state, remaining, conversions, Cancel), Convert in the
  * issue drawer from convert-start (targets from the rules, How much, editable lines, Why did it change?), a converted
- * document's From quote, and issuing a quote (Valid until +30, Not a tax document, no meter).
+ * document's Issued from quote, and issuing a quote (Valid until +30, Not a tax document, no meter).
  */
 const QUOTE = '9c000000-0000-4000-8000-000000000007';
 const PR = '9c000000-0000-4000-8000-000000000013';
@@ -105,7 +105,7 @@ describe('a quote’s page (MUT-1975)', () => {
     expect(line).toHaveTextContent(/Until (9 January|January 9)/);
     expect(line.querySelector('.badge')).toBeNull();
     expect(screen.getByTestId('issued-valid-until')).toHaveTextContent('Valid until');
-    expect(screen.getByTestId('issued-main-action')).toHaveTextContent('Convert');
+    expect(screen.getByTestId('issued-main-action')).toHaveTextContent('Issue from quote');
   });
 
   it('partly converted: the chip, what remains, and the conversions with the share, outcome, note; a returned share is struck through', async () => {
@@ -119,7 +119,7 @@ describe('a quote’s page (MUT-1975)', () => {
       }),
     );
     const line = await screen.findByTestId('issued-status-line');
-    expect(within(line).getByTestId('issued-status')).toHaveTextContent('50% converted');
+    expect(within(line).getByTestId('issued-status')).toHaveTextContent('50% issued');
     expect(within(line).getByTestId('issued-quote-remaining')).toHaveTextContent('Remaining ₪6,195.00');
     const group = within(screen.getByTestId('quote-conversions'));
     const returned = group.getByRole('button', { name: /PR-0012/ });
@@ -136,7 +136,7 @@ describe('a quote’s page (MUT-1975)', () => {
     expect(await screen.findByTestId('issued-main-action')).toHaveTextContent('Download');
     await user.click(screen.getByRole('button', { name: 'Actions' }));
     const names = within(screen.getByRole('menu')).getAllByRole('menuitem').map((i) => i.textContent);
-    expect(names).not.toContain('Convert');
+    expect(names).not.toContain('Issue from quote');
     expect(names).not.toContain('Cancel quote…');
     expect(screen.getByTestId('quote-conversions')).toHaveTextContent('100% · As quoted');
   });
@@ -147,7 +147,7 @@ describe('a quote’s page (MUT-1975)', () => {
     await screen.findByTestId('issued-main-action');
     await user.click(screen.getByRole('button', { name: 'Actions' }));
     await user.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Cancel quote…' }));
-    expect(await screen.findByTestId('quote-cancel-panel')).toHaveTextContent("Quote QT-0007 is cancelled; the rest won't convert.");
+    expect(await screen.findByTestId('quote-cancel-panel')).toHaveTextContent("Quote QT-0007 is cancelled; the rest won't be issued.");
     await user.click(screen.getByTestId('quote-cancel-confirm'));
     await waitFor(() => expect(cancelled).toEqual({ reason: null }));
   });
@@ -157,12 +157,12 @@ describe('Convert (MUT-1975)', () => {
   it('offers only the rules’ targets, locks the client, starts from the quote’s lines and issues as quoted', async () => {
     const { user, issued, starts } = portal(quoteDoc());
     const drawer = await openConvert(user);
-    expect(drawer.getByTestId('issue-quote-source')).toHaveTextContent('From quote QT-0007 · Remaining ₪12,390.00');
+    expect(drawer.getByTestId('issue-quote-source')).toHaveTextContent('Issued from quote QT-0007 · Remaining ₪12,390.00');
     const types = within(drawer.getByRole('radiogroup', { name: 'Document type' })).getAllByRole('radio').map((r) => r.textContent);
     expect(types).toEqual(['Tax invoice', 'Transaction invoice', 'Tax invoice/receipt']);
     await waitFor(() => expect(drawer.getByLabelText('Price')).toHaveValue('4000.00'));
     expect(starts[0]!.get('mode')).toBe('FULL');
-    expect(drawer.getByTestId('issue-quote-remaining-after')).toHaveTextContent('Remaining after ₪0.00');
+    expect(drawer.getByTestId('issue-quote-remaining-after')).toHaveTextContent('Remaining after issue ₪0.00');
     expect(drawer.queryByTestId('issue-quote-why')).toBeNull();
     await user.click(drawer.getByTestId('issue-submit'));
     await waitFor(() => expect(issued).toHaveLength(1));
@@ -233,7 +233,7 @@ describe('a document issued from a quote (MUT-1975)', () => {
     });
     renderPortal(`/p/${ORG_A}/documents/issued/${PR}`);
     const fact = await screen.findByTestId('issued-from-quote');
-    expect(fact).toHaveTextContent('From quote QT-0007 · 50%');
+    expect(fact).toHaveTextContent('Issued from quote QT-0007 · 50%');
     expect(within(fact).getByRole('link')).toHaveAttribute('href', `/p/${ORG_A}/documents/issued/${QUOTE}`);
   });
 });

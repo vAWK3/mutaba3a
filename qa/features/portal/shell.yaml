@@ -80,23 +80,31 @@ features:
   - id: special-quick-entries
     title: "The ✦ corner's Add tiles: each opens its drawer; a personal profile has no Issue document, Invoice, Cheque in or Allocation number; the phone sheet has the same tiles (MUT-1935)"
     tier: secondary
-    tickets: [MUT-1935]
+    tickets: [MUT-1935, MUT-1941, MUT-1942]
     paths:
       - src/hosted/shell/quickEntries.ts
       - src/hosted/shell/useQuickEntryFacts.ts
       - src/hosted/shell/SpecialCorner.tsx
+      - src/hosted/shell/ProfileDrawers.tsx
       - src/hosted/analytics/quickEntryAnalytics.ts
       - src/hosted/components/IssueOffer.tsx
+      - src/hosted/components/invoices/AddInvoicesDrawer.tsx
+      - src/hosted/components/invoices/InvoiceReviewDrawer.tsx
+      - src/hosted/components/IncomeCaptureDrawer.tsx
+      - src/hosted/components/IncomeDrawerHost.tsx
+      - src/hosted/components/ExpenseDrawer.tsx
     steps:
       - On a business profile, press ✦ and Expense, then close the drawer
       - Press ✦ and Cheque in, then ✦ and Cheque out
+      - Press ✦ and Invoice, drop two PDFs, press Review, then Approve and next twice
       - Press ✦ and Issue a document on Expenses
       - Open the personal profile's ✦ menu, then press Escape
       - At 375 px in Arabic, open ✦
     expect:
       - The tiles sit three across above Reports, Currency exchange and Groups, in the phone's words
       - Expense opens Record expense on Expenses and the menu is gone
-      - Cheque in opens New income on Received; Cheque out opens Record expense
+      - Cheque in opens New income on Received with Cheque chosen and its drop zone showing; Cheque out opens Record expense on Cheque with its drop zone showing
+      - Invoice opens a drawer over the page with the drop strip; after two PDFs are read, Review opens the wide review on 1 of 2, Approve and next shows 2 of 2, and the second approval closes everything with two invoices recorded
       - Issue a document opens its drawer over Expenses (the address keeps /expenses)
       - The personal profile shows no Issue a document, Invoice, Cheque in or Allocation number, and nothing greyed; Escape returns focus to ✦
       - At 375 px the menu is the bottom sheet with the same tiles, right to left, with no horizontal overflow

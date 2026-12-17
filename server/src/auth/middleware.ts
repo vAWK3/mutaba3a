@@ -193,6 +193,8 @@ export type AppEnv = {
     businessTerms: boolean;
     /** MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): /v1/me names `business_home`; the Home payload route answers. */
     businessHome: boolean;
+    /** MUT-2151 (ISSUE_FIRST, epic MUT-2132, ADR-637): /v1/me names `issue_first`. */
+    issueFirst: boolean;
     /** MUT-2001 (app-shell.ts, from ACCOUNTANT_REQUESTS): /v1/me names `accountant_requests`. */
     accountantRequests: boolean;
     /** MUT-1962 (app-shell.ts, from ONE_BUSINESS_IDENTITY with CLIENT_IDENTITY, ADR-554): one business identity; off, none of it. */

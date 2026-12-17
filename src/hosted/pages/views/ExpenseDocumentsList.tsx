@@ -60,7 +60,7 @@ export function ExpenseDocumentsList({ search, state, setSearch }: ExpenseDocume
   }, [state, wantBills, wantPaid, bills.data, paid.data]);
 
   const patch = (change: Partial<ExpensesViewSearch>) => setSearch({ ...search, ...change });
-  const closeDrawers = () => patch({ bill: undefined, billPane: undefined, newBill: undefined, expense: undefined, newExpense: undefined, moveExpense: undefined });
+  const closeDrawers = () => patch({ bill: undefined, billPane: undefined, newBill: undefined, expense: undefined, newExpense: undefined, paidBy: undefined, moveExpense: undefined });
   const open = (row: DocumentRow) => (row.source === 'bill' ? patch({ bill: row.id, billPane: undefined, expense: undefined }) : patch({ expense: row.id, bill: undefined, billPane: undefined }));
   const activeQueries = [...(wantBills ? [bills] : []), ...(wantPaid ? [paid] : [])];
 
@@ -174,7 +174,7 @@ export function ExpenseDocumentsList({ search, state, setSearch }: ExpenseDocume
           timezone={profile.timezone}
           mode={search.expense ? 'edit' : 'create'}
           expenseId={search.expense}
-          onCreated={(id) => patch({ expense: id, newExpense: undefined })}
+          onCreated={(id) => patch({ expense: id, newExpense: undefined, paidBy: undefined })}
           onClose={closeDrawers}
           onDeleted={closeDrawers}
           canAddClient={canAddClient(profile, writable)}
@@ -183,6 +183,7 @@ export function ExpenseDocumentsList({ search, state, setSearch }: ExpenseDocume
           submitter={profile.role === 'SUBMITTER'}
           approvalOn={profile.requireApproval}
           defaultCurrency={profile.defaultCurrency}
+          startPaidBy={search.paidBy}
         />
       )}
     </>

@@ -14,8 +14,8 @@ describe('stateLabel for a quote', () => {
     expect(stateLabel(translator(ar as Tree), 'ar', { key: 'QUOTE_OPEN', tone: 'plain', days: null, date: '2027-01-13' })).toContain('كانون الثاني');
   });
   it('partly converted carries the percent; the rest are single words', () => {
-    expect(stateLabel(translator(en as Tree), 'en', { key: 'QUOTE_PARTLY', tone: 'neutral', days: null, percent: '50' })).toBe('50% converted');
-    expect(stateLabel(translator(ar as Tree), 'ar', { key: 'QUOTE_PARTLY', tone: 'neutral', days: null, percent: '50' })).toBe('حُوِّل 50%');
+    expect(stateLabel(translator(en as Tree), 'en', { key: 'QUOTE_PARTLY', tone: 'neutral', days: null, percent: '50' })).toBe('50% issued');
+    expect(stateLabel(translator(ar as Tree), 'ar', { key: 'QUOTE_PARTLY', tone: 'neutral', days: null, percent: '50' })).toBe('صدر 50%');
     expect(stateLabel(translator(en as Tree), 'en', { key: 'QUOTE_EXPIRED', tone: 'warning', days: null })).toBe('Expired');
   });
   it('the overdue forms are unchanged', () => {

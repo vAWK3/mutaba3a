@@ -1265,6 +1265,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2151 (ADR-637): Issue document leads; off = the apps keep today's entry points. The type-suggestion route answers either way.
+        dynamic "env" {
+          for_each = var.issue_first ? { ISSUE_FIRST = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1988 (ADR-562): the phone's section tools; off = nothing changes. On with the phone build that has them.
         dynamic "env" {
           for_each = var.section_tools ? { SECTION_TOOLS = "true" } : {}

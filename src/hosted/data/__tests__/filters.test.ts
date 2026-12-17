@@ -1,7 +1,30 @@
 import { describe, it, expect } from 'vitest';
-import { legacyOwedSearch, omitShellOverlay, parseClientDetail, parseHome, parseReports, parseGroupDetail, parseGroupsPage, parseConversionsPage, parseDeskSearch, parseGlance, parseIncomeDrawer, parsePaymentsPage, parseProfileDrawer, parseReceivablesPage, pickShellOverlay, splitIncomeDrawer } from '../filters';
+import { legacyOwedSearch, omitShellOverlay, parseClientDetail, parseHome, parseReports, parseGroupDetail, parseGroupsPage, parseConversionsPage, parseDeskSearch, parseGlance, parseExpenseDrawer, parseIncomeDrawer, parsePaymentsPage, parseProfileDrawer, parseReceivablesPage, pickShellOverlay, splitIncomeDrawer } from '../filters';
 
 const R = 'b1111111-1111-4111-8111-111111111111';
+
+describe('the cheque method keys (MUT-1942)', () => {
+  it('`by=cheque` rides with the Add income drawer and is split off with it', () => {
+    expect(parseIncomeDrawer({ newIncome: 'received', by: 'cheque' })).toEqual({ newIncome: 'received', by: 'cheque' });
+    expect(parseIncomeDrawer({ newIncome: 'received', by: 'cash' })).toEqual({ newIncome: 'received' });
+    expect(splitIncomeDrawer({ view: 'received' as const, newIncome: 'received' as const, by: 'cheque' as const })).toEqual({ filters: { view: 'received' }, drawer: { newIncome: 'received', by: 'cheque' } });
+  });
+
+  it('`paidBy=cheque` rides with the new-expense drawer only', () => {
+    expect(parseExpenseDrawer({ newExpense: '1', paidBy: 'cheque' })).toEqual({ newExpense: true, paidBy: 'cheque' });
+    expect(parseExpenseDrawer({ newExpense: true, paidBy: 'cheque' })).toEqual({ newExpense: true, paidBy: 'cheque' });
+    expect(parseExpenseDrawer({ paidBy: 'cheque' })).toEqual({});
+    expect(parseExpenseDrawer({ newExpense: '1', paidBy: 'cash' })).toEqual({ newExpense: true });
+  });
+});
+
+describe('the Add invoices overlay (MUT-1941)', () => {
+  it('`?addInvoices=1` is a shell overlay key: read by the shell, stripped before a page sees it', () => {
+    expect(parseProfileDrawer({ addInvoices: '1' })).toEqual({ addInvoices: true });
+    expect(omitShellOverlay({ addInvoices: '1', view: 'received' })).toEqual({ view: 'received' });
+    expect(pickShellOverlay({ addInvoices: '1', view: 'received' })).toEqual({ addInvoices: '1' });
+  });
+});
 
 describe('income drawer URL state (MUT-133)', () => {
   it('accepts only received or owed for newIncome', () => {

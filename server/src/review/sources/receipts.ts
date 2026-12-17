@@ -18,7 +18,7 @@ function sourceOf(r: ExpenseReceiptRecord): ReviewSourceKind {
   return r.captureHint === 'SCANNED' ? 'SCAN' : 'UPLOAD';
 }
 
-/** MUT-1421: what the reader or the person said the scan is: a bill (חשבון עסקה) and a tax invoice keep their own kind, every proof of payment is a RECEIPT. */
+/** MUT-1421: what the reader or the person said the scan is: a bill (חשבונית עסקה) and a tax invoice keep their own kind, every proof of payment is a RECEIPT. */
 function kindOf(r: ExpenseReceiptRecord): ReviewKind {
   return r.documentKind === 'BILL' ? 'BILL' : r.documentKind === 'TAX_INVOICE' ? 'TAX_INVOICE' : r.documentKind === 'CREDIT_NOTE' ? 'CREDIT_NOTE' : 'RECEIPT';
 }

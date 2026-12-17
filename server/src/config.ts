@@ -533,6 +533,12 @@ const envSchema = z.object({
    */
   BUSINESS_HOME: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-2151 (ISSUE_FIRST, epic MUT-2132, ADR-637): Issue document leads wherever income is added, on the type suggested for the client.
+   * On, /v1/me names `issue_first` and the portal and the phone switch together; GET /v1/issuing/type-suggestion answers either way
+   * (read-only). Off (the default): the apps keep today's entry points. No migration.
+   */
+  ISSUE_FIRST: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1962 (MUT-1949, ADR-554): one business identity. On, /v1/me names `one_business_identity`; Business details own
    * the legal name, business type and printed number, the profile owns its address (`PATCH /v1/profiles` takes it), and
    * the issuer details hold a copy the server writes in the owner's transaction; `PUT /v1/issuer` writes through to the
