@@ -821,7 +821,7 @@ variable "vat_at_risk_enabled" {
 }
 
 variable "books_reconcile_enabled" {
-  description = "MUT-1804 (epic MUT-1402, ADR-636): sets BOOKS_RECONCILE_ENABLED=true: Books check R18-R21 (bank and card statements against expenses and cheques) and `findings` on To review items. false (default) = those rules find nothing; R13 runs either way. Turn on after Basel has read one month of dry-run counts (D2 (5))."
+  description = "MUT-1804 (epic MUT-1402, ADR-636): sets BOOKS_RECONCILE_ENABLED=true: Books check R18-R21 (bank and card statements against expenses and cheques) and `findings` on To review items. false (default) = those rules find nothing; R13 runs either way. Production turns it on from the 2026-12-18 release (Basel, 2026-12-17, overriding D2 (5))."
   type        = bool
   default     = false
 }

@@ -11760,6 +11760,8 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 ## MUT-1796: the VAT line is a read of MUT-1795 with no client-side maths (2026-12-17)
 **Decision:** the portal shows the server's `vatMinor` (recorded + estimated) in whole shekels, the count and the period; it never adds up expenses. `later` hides the line only; R17 stays in Books check, whose row reads the same query for its figure. The figure sits under the Needs receipt query key so every write that moves a row refetches both. Contract 2.179.0 (rules r14 to r17 added to the Books check events). **Why:** Basel's pick A; one source for the figure and the rows. **Reversible:** yes, the server flag hides it.
 
+**Override (Basel, 2026-12-17):** D2 (5) said `BOOKS_RECONCILE_ENABLED` stays off until Basel has read one month of dry-run counts. Basel turned it on from the next release instead (`books_reconcile_enabled = true` in `production.tfvars`). What replaces it: the rules and To review findings (MUT-2117) ship live; the dry-run counts are watched after release. Everything else in this ADR stands.
+
 ## ADR-518: One partner registry: every connected app is a provider value with capabilities and a scope set per credential kind; a credential's scopes are requested ∩ the app's set for that kind ∩ what the owner approved (MUT-1750, MUT-1752; implements ADR-514 items 1–3), 2026-12-12
 
 **Status:** Proposed (epic-ops planner, MUT-1747; technical, RULES §3). Renumber at merge if taken.
