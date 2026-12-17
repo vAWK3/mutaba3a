@@ -17,7 +17,7 @@ test('An owner changes the phone and the footer; the letterhead and the next doc
 
   await step("As the owner of a business that issues, open the profile's Branding", async () => {
     await api.open(page, brandPath);
-    await expect(page.getByRole('heading', { name: 'Branding' })).toBeVisible();
+    await expect(brand).toBeVisible();
     await expect(tabs.getByRole('link')).toHaveText(['Identity', 'Documents', 'Mail', 'Invoicing']);
     await expect(tabs.getByRole('link', { name: 'Identity' })).toHaveAttribute('aria-current', 'page');
   });

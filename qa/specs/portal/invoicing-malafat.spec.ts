@@ -35,7 +35,7 @@ test("A Partner reads the managed setup and completes a missing address in MTB3A
   await step('Press Complete beside the address', async () => {
     await page.getByTestId('malafat-fix-address').click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/profiles/${OFFICE_A}/business$`));
-    await expect(page.getByRole('heading', { name: 'Business details' })).toBeVisible();
+    await expect(page.getByLabel('Legal name')).toBeVisible();
     expect(page.context().pages()).toHaveLength(1);
     expect(malafatOpened).toBe(false);
   });
@@ -106,7 +106,7 @@ test("A Bookkeeper reads the firm's Branding and can change nothing", { tag: '@p
     await api.open(page, `/p/${OFFICE_A}/profiles/${OFFICE_A}/brand`);
     await expect(brand.getByTestId('brand-read-only')).toHaveText('Only a partner can edit');
     await expect(brand.getByLabel('Phone')).toBeDisabled();
-    await expect(brand.getByLabel('Brand colour')).toBeDisabled();
+    await expect(brand.getByRole('textbox', { name: 'Brand colour' })).toBeDisabled();
     await expect(brand.getByTestId('brand-save')).toBeDisabled();
   });
   await step('Open the Documents and Mail tabs', async () => {
