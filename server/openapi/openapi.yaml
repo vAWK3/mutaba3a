@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.467.0-mut2143
+  version: 1.468.0-mut2143
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -5645,6 +5645,8 @@ components:
             - TAX_INVOICE_RECEIPT
             - CARD_SLIP
             - CREDIT_NOTE
+            - DELIVERY_NOTE
+            - ORDER
             - OTHER
             - null
         party:
@@ -10690,6 +10692,8 @@ components:
                   - TAX_INVOICE_RECEIPT
                   - CARD_SLIP
                   - CREDIT_NOTE
+                  - DELIVERY_NOTE
+                  - ORDER
                   - OTHER
                   - null
             required:
@@ -11317,6 +11321,8 @@ components:
         - TAX_INVOICE_RECEIPT
         - CARD_SLIP
         - CREDIT_NOTE
+        - DELIVERY_NOTE
+        - ORDER
         - OTHER
         - null
       description: "MUT-1421. CREDIT_NOTE (MUT-1799, since 1.398.0-mut1799): a supplier's credit note: never an expense (approving it answers 409 RECEIPT_IS_CREDIT_NOTE), never proof of payment; its amount stays positive and the kind carries the sign."
@@ -15905,6 +15911,12 @@ components:
         - $ref: "#/components/schemas/Expense"
         - type: object
           properties:
+            linked:
+              type: array
+              items:
+                $ref: "#/components/schemas/LinkedItem"
+              maxItems: 50
+              description: "MUT-2177 (ADR-643): the bill's or expense's linked documents, at most 50, in display order; absent while LINKED_PAPERS is off. A bill: its own files, the receipt on each payment's posted expense by payment date, each applied credit, then papers. An expense: applied credits, then papers (its own receipts stay in `receipts`). Since 1.467.0-mut2177."
             receipts:
               type: array
               items:
@@ -15945,6 +15957,64 @@ components:
               description: "MUT-1800: the live supplier credits set against it, oldest first; absent while SUPPLIER_CREDITS is off. Since 1.401.0-mut1800."
           required:
             - receipts
+    LinkedItem:
+      type: object
+      properties:
+        source:
+          type: string
+          enum:
+            - BILL_FILE
+            - PAYMENT_RECEIPT
+            - CREDIT
+            - PAPER
+          description: "BILL_FILE: a file filed on the bill itself. PAYMENT_RECEIPT: a file on the expense a payment of the bill posted (by payment date). CREDIT: an applied supplier credit note. PAPER: a delivery note, order or other paper filed beside it."
+        receiptId:
+          type: string
+          nullable: true
+          format: uuid
+          description: The file this row opens (GET /v1/receipts/{id}); null only for a credit with no file.
+        creditId:
+          type: string
+          nullable: true
+          format: uuid
+        billPaymentId:
+          type: string
+          nullable: true
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/ReceiptDocumentKind"
+        number:
+          type: string
+          nullable: true
+          description: The number the document prints, when read.
+        date:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        fileType:
+          type: string
+          nullable: true
+          enum:
+            - PDF
+            - IMAGE
+            - null
+        amount:
+          type: string
+          nullable: true
+          pattern: ^-?\d+(\.\d+)?$
+          description: "The applied amount, on a CREDIT row only: a paper never carries money."
+      required:
+        - source
+        - receiptId
+        - creditId
+        - billPaymentId
+        - kind
+        - number
+        - date
+        - fileType
+        - amount
+      description: "MUT-2177 (epic MUT-2175, ADR-643): one row of a bill's or expense's Linked documents, derived from links that already exist; never stored, never counted. Since 1.467.0-mut2177."
     ExpenseReceipt:
       type: object
       properties:
@@ -16442,6 +16512,8 @@ components:
                 - TAX_INVOICE_RECEIPT
                 - CARD_SLIP
                 - CREDIT_NOTE
+                - DELIVERY_NOTE
+                - ORDER
             source:
               type: string
               enum:
@@ -16580,6 +16652,31 @@ components:
         - failed
         - null
       description: "MUT-441: the server reading the receipt. 'pending' while it reads (poll the receipt); 'done' once what it read is merged into `suggested` (only fields that were absent); 'failed' when it gave up (type the fields). Null when it isn't reading this receipt. Since 1.84.0-mut441. MUT-1009: also 'pending' while the AI fallback reads it, for a person who turned AI reading on (since 1.233.0-mut1009)."
+    LinkMatches:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LinkMatch"
+          maxItems: 20
+      required:
+        - items
+    LinkMatch:
+      type: object
+      properties:
+        receipt:
+          $ref: "#/components/schemas/ExpenseReceipt"
+        matchedBy:
+          type: string
+          enum:
+            - number
+            - party_amount
+            - recent
+      required:
+        - receipt
+        - matchedBy
+      description: "MUT-2177: a To-review file that probably belongs to the target, best first. Only orders the picker; nothing links without a person's tap. Since 1.467.0-mut2177."
     CreateExpenseRequest:
       type: object
       properties:
@@ -19291,7 +19388,7 @@ components:
             - fromDocumentId
             - pricesShown
             - lines
-          description: "MUT-2143 (ADR-639, Basel's pick C): when the suggestion is a DELIVERY_NOTE for this client, the lines of the client's last delivery note that stands, to start from (quantities to check, never issued unread). Null otherwise; absent while `delivery_notes` is off. Since 1.467.0-mut2143."
+          description: "MUT-2143 (ADR-639, Basel's pick C): when the suggestion is a DELIVERY_NOTE for this client, the lines of the client's last delivery note that stands, to start from (quantities to check, never issued unread). Null otherwise; absent while `delivery_notes` is off. Since 1.468.0-mut2143."
       required:
         - docType
         - source
@@ -19306,7 +19403,7 @@ components:
         - PAYMENT_REQUEST
         - QUOTE
         - DELIVERY_NOTE
-      description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.467.0-mut2143). Clients skip types they don't know."
+      description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.468.0-mut2143). Clients skip types they don't know."
     IssuingRules:
       type: object
       properties:
@@ -19402,13 +19499,13 @@ components:
                     type: boolean
                   pricesOptional:
                     type: boolean
-                    description: "MUT-2143: lines may leave the price out (a delivery note): with none, no totals. Since 1.467.0-mut2143."
+                    description: "MUT-2143: lines may leave the price out (a delivery note): with none, no totals. Since 1.468.0-mut2143."
                   hasUnit:
                     type: boolean
-                    description: "MUT-2143: each line asks for a unit of measure. Since 1.467.0-mut2143."
+                    description: "MUT-2143: each line asks for a unit of measure. Since 1.468.0-mut2143."
                   hasExitTime:
                     type: boolean
-                    description: "MUT-2143: the form asks when the goods left (HH:mm, optional). Since 1.467.0-mut2143."
+                    description: "MUT-2143: the form asks when the goods left (HH:mm, optional). Since 1.468.0-mut2143."
                 required:
                   - type
                   - vatBearing
@@ -19517,7 +19614,7 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/DocumentTypeSetting"
-              description: "MUT-2143 (ADR-639, Basel's pick C): each switchable document type's switch and where the issue form offers it (CHIP, MORE behind More types, HIDDEN). `issues` lists a type whose offer is CHIP or MORE. Absent while the `delivery_notes` feature is off. Since 1.467.0-mut2143."
+              description: "MUT-2143 (ADR-639, Basel's pick C): each switchable document type's switch and where the issue form offers it (CHIP, MORE behind More types, HIDDEN). `issues` lists a type whose offer is CHIP or MORE. Absent while the `delivery_notes` feature is off. Since 1.468.0-mut2143."
             vatTreatments:
               type: array
               items:
@@ -19576,7 +19673,7 @@ components:
         - enabled
         - source
         - offer
-      description: MUT-2143 (ADR-639). Since 1.467.0-mut2143.
+      description: MUT-2143 (ADR-639). Since 1.468.0-mut2143.
     IssuingSettings:
       type: object
       properties:
@@ -19593,7 +19690,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DocumentTypeSetting"
-          description: "MUT-2143 (ADR-639, Basel's pick C): each switchable document type (today only DELIVERY_NOTE), as in the rules. Absent while the `delivery_notes` feature is off, and before the issuer details exist. Since 1.467.0-mut2143."
+          description: "MUT-2143 (ADR-639, Basel's pick C): each switchable document type (today only DELIVERY_NOTE), as in the rules. Absent while the `delivery_notes` feature is off, and before the issuer details exist. Since 1.468.0-mut2143."
       required:
         - counters
     IssuingCounter:
@@ -19626,7 +19723,7 @@ components:
       required:
         - documentTypes
       additionalProperties: false
-      description: MUT-2143 (ADR-639). Since 1.467.0-mut2143.
+      description: MUT-2143 (ADR-639). Since 1.468.0-mut2143.
     StartingNumberRequest:
       type: object
       properties:
@@ -19699,7 +19796,7 @@ components:
               unit:
                 type: string
                 nullable: true
-                description: "MUT-2143: a delivery-note line's unit of measure; null on every other line. Since 1.467.0-mut2143."
+                description: "MUT-2143: a delivery-note line's unit of measure; null on every other line. Since 1.468.0-mut2143."
             required:
               - index
               - description
@@ -20221,7 +20318,7 @@ components:
         exitTime:
           type: string
           pattern: ^([01]\d|2[0-3]):[0-5]\d$
-          description: "MUT-2143 (ADR-639): a delivery note only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): when the goods left, HH:mm 24-hour (Addendum 12: printed for the carrier). Optional. Since 1.467.0-mut2143."
+          description: "MUT-2143 (ADR-639): a delivery note only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): when the goods left, HH:mm 24-hour (Addendum 12: printed for the carrier). Optional. Since 1.468.0-mut2143."
         validUntil:
           type: string
           pattern: ^\d{4}-\d{2}-\d{2}$
@@ -20248,7 +20345,7 @@ components:
               unitPrice:
                 type: string
                 pattern: ^-?\d+(\.\d+)?$
-                description: "Required, except on a type whose rules say `pricesOptional` (MUT-2143: a delivery note, where a missing price is no price and the line counts 0); else 422 FIELD_NOT_ALLOWED_FOR_TYPE (field unitPrice). Optional Since 1.467.0-mut2143."
+                description: "Required, except on a type whose rules say `pricesOptional` (MUT-2143: a delivery note, where a missing price is no price and the line counts 0); else 422 FIELD_NOT_ALLOWED_FOR_TYPE (field unitPrice). Optional Since 1.468.0-mut2143."
               discount:
                 type: string
                 pattern: ^-?\d+(\.\d+)?$
@@ -20263,7 +20360,7 @@ components:
                 type: string
                 minLength: 1
                 maxLength: 20
-                description: "MUT-2143 (ADR-639): the unit of measure as typed (e.g. head, kg), on a type whose rules say `hasUnit` (a delivery note) only; else 422 FIELD_NOT_ALLOWED_FOR_TYPE (field unit). Absent: none printed (the uniform file writes יחידה). Since 1.467.0-mut2143."
+                description: "MUT-2143 (ADR-639): the unit of measure as typed (e.g. head, kg), on a type whose rules say `hasUnit` (a delivery note) only; else 422 FIELD_NOT_ALLOWED_FOR_TYPE (field unit). Absent: none printed (the uniform file writes יחידה). Since 1.468.0-mut2143."
             required:
               - description
               - kind
@@ -20746,7 +20843,7 @@ components:
         - pricesShown
         - status
         - cancellation
-      description: "MUT-2143 (ADR-639): a delivery note's facts; null for other types. Since 1.467.0-mut2143."
+      description: "MUT-2143 (ADR-639): a delivery note's facts; null for other types. Since 1.468.0-mut2143."
     IssuedDelivery:
       type: object
       properties:
@@ -20977,7 +21074,7 @@ components:
               unit:
                 type: string
                 nullable: true
-                description: "MUT-2143: a delivery-note line's unit of measure; null on every other line. Since 1.467.0-mut2143."
+                description: "MUT-2143: a delivery-note line's unit of measure; null on every other line. Since 1.468.0-mut2143."
             required:
               - index
               - description
@@ -21148,7 +21245,7 @@ components:
         exitTime:
           type: string
           nullable: true
-          description: "MUT-2143: when a delivery note's goods left (HH:mm); null when not given and on every other type. Since 1.467.0-mut2143."
+          description: "MUT-2143: when a delivery note's goods left (HH:mm); null when not given and on every other type. Since 1.468.0-mut2143."
         deliveryNote:
           $ref: "#/components/schemas/DeliveryNoteFacts"
         fromQuote:
@@ -28246,6 +28343,8 @@ components:
                   - TAX_INVOICE_RECEIPT
                   - CARD_SLIP
                   - CREDIT_NOTE
+                  - DELIVERY_NOTE
+                  - ORDER
                   - OTHER
                   - null
             required:
@@ -28358,6 +28457,12 @@ components:
         - $ref: "#/components/schemas/Bill"
         - type: object
           properties:
+            linked:
+              type: array
+              items:
+                $ref: "#/components/schemas/LinkedItem"
+              maxItems: 50
+              description: "MUT-2177 (ADR-643): the bill's or expense's linked documents, at most 50, in display order; absent while LINKED_PAPERS is off. A bill: its own files, the receipt on each payment's posted expense by payment date, each applied credit, then papers. An expense: applied credits, then papers (its own receipts stay in `receipts`). Since 1.467.0-mut2177."
             payments:
               type: array
               items:
@@ -28464,6 +28569,29 @@ components:
       required:
         - currency
         - amount
+    PaperLinked:
+      type: object
+      properties:
+        receipt:
+          $ref: "#/components/schemas/ExpenseReceipt"
+        linked:
+          type: array
+          items:
+            $ref: "#/components/schemas/LinkedItem"
+          maxItems: 50
+      required:
+        - receipt
+        - linked
+    LinkPaperRequest:
+      type: object
+      properties:
+        receiptId:
+          type: string
+          format: uuid
+          description: A READY To-review receipt of this profile.
+      required:
+        - receiptId
+      additionalProperties: false
     UpdateBillRequest:
       type: object
       properties:
@@ -57426,6 +57554,59 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/expenses/{expenseId}/link-matches:
+    get:
+      tags:
+        - Expenses
+      summary: To-review files that probably belong to this expense (MUT-2177)
+      description: READY To-review files of this profile (credit notes left out) whose supplier agrees and whose amount or date (within 14 days) agrees, best first, at most 20. It only orders the picker; nothing links without a person's tap (file it with POST /v1/receipts/{receiptId}/file). 404 while LINKED_PAPERS is off. Since 1.467.0-mut2177.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: expenseId
+          in: path
+      responses:
+        "200":
+          description: Ranked files
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LinkMatches"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/expenses/{expenseId}/move-preview:
     get:
       tags:
@@ -61372,7 +61553,7 @@ paths:
       tags:
         - Issuing
       summary: Turn document types on or off for this business (MUT-2143)
-      description: "MUT-2143 (ADR-639, Basel's pick C with the Document types switch): `documentTypes` maps a switchable type (today only DELIVERY_NOTE) to the person's choice: true or false wins for good over what MTB3A read from the records (source PERSON); null returns it to the reading (source INFERRED). The answer's `documentTypeSettings` (as in the rules) says each type's `enabled`, `source` and `offer`. Owner only (as the other invoicing settings). 422 FEATURE_OFF while DELIVERY_NOTES is off; 409 ISSUER_DETAILS_REQUIRED before the issuer details exist. Since 1.467.0-mut2143."
+      description: "MUT-2143 (ADR-639, Basel's pick C with the Document types switch): `documentTypes` maps a switchable type (today only DELIVERY_NOTE) to the person's choice: true or false wins for good over what MTB3A read from the records (source PERSON); null returns it to the reading (source INFERRED). The answer's `documentTypeSettings` (as in the rules) says each type's `enabled`, `source` and `offer`. Owner only (as the other invoicing settings). 422 FEATURE_OFF while DELIVERY_NOTES is off; 409 ISSUER_DETAILS_REQUIRED before the issuer details exist. Since 1.468.0-mut2143."
       security:
         - session: []
         - deviceSession: []
@@ -61440,7 +61621,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IssuedDocType"
           required: true
-          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.467.0-mut2143). Clients skip types they don't know."
+          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.468.0-mut2143). Clients skip types they don't know."
           name: docType
           in: path
       requestBody:
@@ -61626,7 +61807,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IssuedDocType"
           required: false
-          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.467.0-mut2143). Clients skip types they don't know."
+          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.468.0-mut2143). Clients skip types they don't know."
           name: docType
           in: query
         - schema:
@@ -61849,7 +62030,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IssuedDocType"
           required: false
-          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.467.0-mut2143). Clients skip types they don't know."
+          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.468.0-mut2143). Clients skip types they don't know."
           name: docType
           in: query
         - schema:
@@ -62009,7 +62190,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IssuedDocType"
           required: true
-          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.467.0-mut2143). Clients skip types they don't know."
+          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.468.0-mut2143). Clients skip types they don't know."
           name: docType
           in: query
         - schema:
@@ -69907,6 +70088,195 @@ paths:
       responses:
         "204":
           description: Deleted
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/bills/{billId}/link-matches:
+    get:
+      tags:
+        - Bills
+      summary: To-review files that probably belong to this bill (MUT-2177)
+      description: "The \"Matches\" group of the link picker: READY To-review files of this profile (credit notes left out) whose supplier agrees and whose number, or amount, or date (within 14 days) agrees, best first, at most 20. It only orders the choices; nothing links without a person's tap. 404 while LINKED_PAPERS is off. Since 1.467.0-mut2177."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: billId
+          in: path
+      responses:
+        "200":
+          description: Ranked files
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LinkMatches"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/bills/{billId}/papers:
+    post:
+      tags:
+        - Bills
+      summary: "Link a paper to a bill: file a To-review receipt on it (MUT-2177)"
+      description: "A delivery note, an order or any other file from outside MTB3A, filed beside the bill. It carries no money: the bill's amounts, state and VAT do not change, and it never counts as proof of payment. 409 USE_SUPPLIER_CREDIT while SUPPLIER_CREDITS is on and the file is a credit note (apply it instead); 409 RECEIPT_ALREADY_FILED; 404 RECEIPT_NOT_FOUND or BILL_NOT_FOUND; 422 ATTACHMENT_NOT_READY; 422 TOO_MANY_RECEIPTS past 10 files. 404 while LINKED_PAPERS is off. Audited as bill.paper_linked. Since 1.467.0-mut2177."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: billId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LinkPaperRequest"
+      responses:
+        "200":
+          description: Linked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaperLinked"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/bills/{billId}/papers/{receiptId}:
+    delete:
+      tags:
+        - Bills
+      summary: "Unlink a paper from a bill: the file goes back to To review (MUT-2177)"
+      description: The same file, the same row; nothing is deleted. Undo is linking it again (POST /v1/bills/{billId}/papers). 404 NOT_FOUND for a file that is not filed on this bill, and while LINKED_PAPERS is off. Audited as bill.paper_unlinked. Since 1.467.0-mut2177.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: billId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: receiptId
+          in: path
+      responses:
+        "200":
+          description: Unlinked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaperLinked"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:

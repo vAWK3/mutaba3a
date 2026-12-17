@@ -3132,6 +3132,7 @@ MUT-1883: an item with `fixIn: 'MTB3A'` (branding, Business details) renders as 
 
 `data/taxIdentityRules.ts` `isBusinessProfile(profile)`: a business as the server counts it, a profile typed Business or an owner-less firm Malafat syncs (type null, `business: true`). The Business details gates (`businessDetailsOpen`, `businessAddressOpen`, `taxIdentityApplies`) and the profile page's kind label read it; never test `type === 'BUSINESS'` alone for a business gate.
 
+- **Shared document matcher (MUT-2177, ADR-640)**: `server/src/matching/document-match.ts` (`sameNumber`, `sameParty`, `matchedBy`, `rankMatches`): supplier credits and the paper pickers rank through it. Papers list: `server/src/linked/linked-papers.ts` (`linkedOfBill`, `linkedOfExpense`).
 Server (MUT-2088, ADR-641): `server/src/bank-statements/statement-schedule.ts` `statementScheduleOf` (pure expected day and state of one account; constants `DEFAULT_DAY`, `LEARN_FROM_MONTHS`, `LATE_AFTER_DAYS`) and `schedule-load.ts` `loadStatementSchedule` (the one loader for `GET /v1/bank-statements/schedule` and Home `statements`). Reuse them for reminders; never recompute the day elsewhere.
 
 Server (MUT-2163): `server/src/home/sources/customers.ts` (`homeCustomers`, pure `mergeRecentCustomers`, `HOME_CUSTOMERS`) and `received.ts` (`homeReceived`, `HOME_RECEIVED`) feed the Home read's `customers` and `received` sections; `CustomerRepository.listRecent(org, limit)` is the newest ACTIVE customers.

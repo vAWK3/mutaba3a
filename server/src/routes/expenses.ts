@@ -19,6 +19,7 @@ import { PAID_ANSWER_IN_CLOSED_MONTH } from '../bills/from-expense.js';
 import { assertReceiptExpenseWritable } from '../expenses/receipt-lock.js';
 import { moveExpense, previewExpenseMove } from '../expenses/expense-move.js';
 import { completeExpenseReceipt, receiptAudit, startExpenseReceipt, type ReceiptActor, type ReceiptDeps } from '../expenses/receipts-compose.js';
+import { expenseSide, linkedOfExpenseLoad, matchesFor } from '../linked/linked-load.js';
 import { assertCategoryChoosable, expenseDate, expensePatch, learnedFromNew, learnedFromPatch, MAX_RECEIPTS_PER_EXPENSE, prepareExpenseCreate, requestedLinks, resolveLinks, touchExpenseVendor, withCategoryForeignKey, withResolvedVendor } from '../expenses/compose.js';
 import { decodeExpenseCursor, encodeExpenseCursor } from '../expenses/cursor.js';
 import { groupFilter } from '../expenses/groups.js';
@@ -42,6 +43,7 @@ import {
   ErrorEnvelopeSchema,
   ExpenseDetailSchema,
   ExpenseIdParamSchema,
+  LinkMatchesSchema,
   ExpenseMovePreviewQuerySchema,
   ExpenseMovePreviewSchema,
   MoveExpenseRequestSchema,
@@ -257,7 +259,29 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       // MUT-1800 (ADR-529): the supplier credits set against it, while SUPPLIER_CREDITS is on.
       const credits = c.get('supplierCredits') ? { credits: (await store.supplierCredits.ofExpense(organization.id, expense.id)).map(serializeSupplierCreditLine) } : {};
       const backing = await expenseBackingFor(store, organization, { expenses: [expense] });
-      return c.json({ ...serializeExpense(expense, await contextWithAccounts(organization)), ...backing.expense(expense), ...officeWriterField(writers, expense.id), cheque, receipts: receipts.map(serializeExpenseReceipt), ...credits }, 200);
+      return c.json({ ...serializeExpense(expense, await contextWithAccounts(organization)), ...backing.expense(expense), ...officeWriterField(writers, expense.id), cheque, receipts: receipts.map(serializeExpenseReceipt), ...credits, ...(c.get('linkedPapers') ? { linked: await linkedOfExpenseLoad(store, organization.id, expense.id, receipts, c.get('supplierCredits')) } : {}) }, 200);
+    },
+  );
+
+  // MUT-2177 (epic MUT-2175, ADR-643): the "Matches" group of the link picker. Linking itself is the existing file / refile.
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/expenses/{expenseId}/link-matches',
+      tags: ['Expenses'],
+      summary: 'To-review files that probably belong to this expense (MUT-2177)',
+      description: 'READY To-review files of this profile (credit notes left out) whose supplier agrees and whose amount or date (within 14 days) agrees, best first, at most 20. It only orders the picker; nothing links without a person\'s tap (file it with POST /v1/receipts/{receiptId}/file). 404 while LINKED_PAPERS is off. Since 1.467.0-mut2177.',
+      security: PERSON,
+      middleware: [requireScope('expenses:read')] as const,
+      request: { params: ExpenseIdParamSchema },
+      responses: { 200: { description: 'Ranked files', content: { 'application/json': { schema: LinkMatchesSchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      if (!c.get('linkedPapers')) throw new ApiError('NOT_FOUND', 'Not found');
+      const { organization } = sessionAuth(c);
+      const expense = await mustGet(organization.id, c.req.valid('param').expenseId);
+      const ranked = await matchesFor(store, organization.id, expenseSide(expense));
+      return c.json({ items: ranked.map((r) => ({ receipt: serializeExpenseReceipt(r.item), matchedBy: r.matchedBy })) }, 200);
     },
   );
 

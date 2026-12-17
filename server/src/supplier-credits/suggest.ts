@@ -1,6 +1,7 @@
 import { addDays, compareIsoDates, type IsoDate } from '../dates.js';
 import { billOutstanding } from '../bills/state.js';
 import type { BillRecord, ExpenseRecord } from '../repositories/ports.js';
+import { digitsOf, sameNumber } from '../matching/document-match.js';
 import { expenseLeft, sameVendorName } from './state.js';
 
 /**
@@ -38,17 +39,7 @@ export interface Suggestion {
   leftMinor: bigint;
 }
 
-/** Only the digits of a document number ("INV-0012345" → "0012345"); empty when it has none. */
-export function digitsOf(value: string | null | undefined): string {
-  return (value ?? '').replace(/\D/g, '');
-}
-
-/** Equal by digits, leading zeros ignored, and never on an empty number. */
-export function sameNumber(a: string | null | undefined, b: string | null | undefined): boolean {
-  const x = digitsOf(a).replace(/^0+/, '');
-  const y = digitsOf(b).replace(/^0+/, '');
-  return x !== '' && x === y;
-}
+export { digitsOf, sameNumber };
 
 /** The earliest issue date the window takes for a credit dated `issueDate`. */
 export function windowStart(issueDate: IsoDate): IsoDate {

@@ -1308,6 +1308,9 @@ resource "google_cloud_run_v2_service" "api" {
         # MUT-2143 (ADR-639): the delivery note; off = issuing one is 422 FEATURE_OFF and the rules hide it.
         dynamic "env" {
           for_each = var.delivery_notes ? { DELIVERY_NOTES = "true" } : {}
+        # MUT-2175 (ADR-643): papers linked from outside MTB3A; off = the fields are absent and the routes answer 404.
+        dynamic "env" {
+          for_each = var.linked_papers ? { LINKED_PAPERS = "true" } : {}
           content {
             name  = env.key
             value = env.value

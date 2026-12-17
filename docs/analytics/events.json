@@ -1,5 +1,5 @@
 {
-  "version": "2.187.0",
+  "version": "2.188.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -939,7 +939,7 @@
     },
     "document_types_setting_changed": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2143 (contract 2.187.0, epic MUT-2133, Basel's pick C): the owner turned a switchable document type on or off in Document types (PATCH /v1/issuing/settings answered 200). Once per change. Sent only while delivery_notes is on.",
+      "description": "MUT-2143 (contract 2.188.0, epic MUT-2133, Basel's pick C): the owner turned a switchable document type on or off in Document types (PATCH /v1/issuing/settings answered 200). Once per change. Sent only while delivery_notes is on.",
       "properties": {
         "doc_type": { "type": "enum", "values": ["delivery_note"], "description": "The switchable type (today only the delivery note)." },
         "on": { "type": "boolean", "description": "The switch's new value." },
@@ -974,9 +974,9 @@
         "quote_conversion_index": { "type": "enum", "values": ["first", "later"], "description": "MUT-1975 (contract 2.167.0): a conversion: the quote's first live conversion, or a later one. Absent otherwise." },
         "quote_age": { "type": "enum", "values": ["same_day", "under_7", "from_7_to_30", "over_30"], "description": "MUT-1975 (contract 2.167.0): a conversion: days from the quote's date to the conversion's, as a bucket. Absent otherwise." },
         "quote_expired": { "type": "boolean", "description": "MUT-1975 (contract 2.167.0): a conversion of a quote past its valid-until date (allowed, D-B4). Absent otherwise." },
-        "prices_shown": { "type": "boolean", "description": "MUT-2143 (contract 2.187.0, epic MUT-2133): a delivery note was issued with prices (they count nowhere). Absent on other types." },
-        "lines_prefilled": { "type": "boolean", "description": "MUT-2143 (contract 2.187.0): a delivery note started from the client's last note's lines (the type suggestion's prefill, Basel's pick C). Absent on other types." },
-        "unit_kind": { "type": "enum", "values": ["head", "weight", "other", "mixed", "none"], "description": "MUT-2143 (contract 2.187.0): a delivery note's units as a bucket: head (رأس/ראש/head), weight (kg, ton), other, mixed (several kinds), none (no unit typed). Never the typed text. Absent on other types." },
+        "prices_shown": { "type": "boolean", "description": "MUT-2143 (contract 2.188.0, epic MUT-2133): a delivery note was issued with prices (they count nowhere). Absent on other types." },
+        "lines_prefilled": { "type": "boolean", "description": "MUT-2143 (contract 2.188.0): a delivery note started from the client's last note's lines (the type suggestion's prefill, Basel's pick C). Absent on other types." },
+        "unit_kind": { "type": "enum", "values": ["head", "weight", "other", "mixed", "none"], "description": "MUT-2143 (contract 2.188.0): a delivery note's units as a bucket: head (رأس/ראש/head), weight (kg, ton), other, mixed (several kinds), none (no unit typed). Never the typed text. Absent on other types." },
         "type_source": { "type": "enum", "values": ["preference", "last_to_client", "last_by_business", "profile_preference", "default", "preset", "chosen", "next_step"], "description": "MUT-2151 (contract 2.181.0, epic MUT-2132): how the document's type was set: the form opened on it from the client's preference, the client's last document, the business's last or the pack default (the server's suggestion); preset = a place that fixes the type (a To issue row, a Received entry); chosen = the person picked it; next_step = it came from a document's next step. Absent from older senders." },
         "type_kept": { "type": "boolean", "description": "MUT-2151 (contract 2.181.0): the person issued the type the form opened on (true), or changed it first (false). The measure of the suggestion: at least 80% kept. Absent from older senders." },
         "suggested_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request", "quote", "delivery_note", "none"], "description": "MUT-2151 (contract 2.181.0): the type the server suggested when the form opened; none when it was not read. Absent from older senders." },
@@ -2034,6 +2034,37 @@
       "description": "MUT-2135 (epic MUT-2085, contract 2.184.0): a review group on Home was opened, by its Show all or by one of its rows. Never a name, an amount or a row.",
       "properties": {
         "group": { "type": "enum", "values": ["expenses", "income", "unknown", "statements"], "description": "Which group: expenses to review, income to review, income or expense?, statements to review." }
+      }
+    },
+    "paper_linked": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2175 (epic MUT-2175, contract 2.187.0): a paper from outside MTB3A was linked to an issued document, a bill or an expense (the link pane's primary succeeded, or Undo put a link back). Never a number, an amount or a file name.",
+      "properties": {
+        "target": { "type": "enum", "values": ["issued", "bill", "expense"], "description": "What it was linked to." },
+        "kind": { "type": "enum", "values": ["delivery_note", "order", "tax_invoice", "receipt", "credit_note", "other"], "description": "The paper's kind." },
+        "via": { "type": "enum", "values": ["page", "link_to", "drop", "undo"], "description": "page: the Link a document row on the target; link_to: Link to… from a file in To review or Documents; drop: a file dropped on the list; undo: Undo after an Unlink." },
+        "source": { "type": "enum", "values": ["upload", "to_review", "documents", "none"], "description": "Where the file came from; none for an Undo." },
+        "outcome": { "type": "enum", "values": ["linked", "attached_receipt", "attached_payment", "apply_credit"], "description": "linked: the paper link; attached_receipt: filed as the expense's or bill's receipt; attached_payment: filed on a payment's expense; apply_credit: the person left for the apply-credit pane (the credit itself is counted by its own event)." },
+        "reader_kind_kept": { "type": "enum", "values": ["yes", "no", "unread"], "description": "Whether the kind the reader preselected was kept; unread when nothing was read." },
+        "match_rank": { "type": "integer", "description": "The 1-based place in Matches when the file came from Matches; absent otherwise." }
+      }
+    },
+    "paper_unlinked": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2175 (epic MUT-2175, contract 2.187.0): Unlink was pressed on a paper. An Undo after it shows as paper_linked with via undo.",
+      "properties": {
+        "target": { "type": "enum", "values": ["issued", "bill", "expense"], "description": "What it was linked to." },
+        "kind": { "type": "enum", "values": ["delivery_note", "order", "tax_invoice", "receipt", "credit_note", "other"], "description": "The paper's kind." }
+      }
+    },
+    "linked_documents_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2175 (epic MUT-2175, contract 2.187.0): a row of Linked documents was opened on a bill or an expense, or a paper row on an issued document. Money rows on an issued document keep document_chain_opened.",
+      "properties": {
+        "target": { "type": "enum", "values": ["issued", "bill", "expense"], "description": "The list's owner." },
+        "row": { "type": "enum", "values": ["paper", "receipt", "credit_note", "bill_file"], "description": "Which kind of row." },
+        "kind": { "type": "enum", "values": ["delivery_note", "order", "tax_invoice", "receipt", "credit_note", "other", "bill", "unread"], "description": "The opened document's kind." },
+        "position": { "type": "integer", "description": "Its place in the list, 1 for the first row." }
       }
     },
     "personal_hidden": {

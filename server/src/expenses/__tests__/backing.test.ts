@@ -14,7 +14,9 @@ describe('expenseBackingOf (MUT-2029)', () => {
       ['TAX_INVOICE_RECEIPT', true, true],
       ['CARD_SLIP', true, false],
       ['CREDIT_NOTE', false, false],
-      ['OTHER', true, false],
+      ['DELIVERY_NOTE', false, false],
+      ['ORDER', false, false],
+      ['OTHER', false, false],
     ]);
     // An unread receipt proves the payment (Needs receipt's rule) but never makes VAT deductible.
     expect([isProofKind(null), isTaxInvoiceKind(null)]).toEqual([true, false]);
