@@ -12,7 +12,16 @@
 .hp-brand-languages { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .hp-brand-check { display: inline-flex; align-items: center; gap: var(--space-1-5); font-size: var(--text-body); }
 .hp-brand-locale { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
-.hp-brand-colour-chip { inline-size: 28px; block-size: 28px; border-radius: var(--radius-pill); border: 1px solid var(--border-strong); margin-inline-start: var(--space-2); }
+.hp-brand-form { max-inline-size: 880px; }
+.hp-brand-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-5); align-items: start; }
+.hp-brand-look { gap: var(--space-4); }
+.hp-brand-locale { padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); }
+/* The "other colour" swatch: the native colour well fills it, invisible; the swatch shows the chosen colour, or a spectrum while none is. */
+.hp-swatch-well { position: relative; --swatch: conic-gradient(red, yellow, lime, aqua, blue, magenta, red); }
+.hp-swatch-well::before { background: var(--swatch); }
+.hp-swatch-well[data-custom='true'] { box-shadow: inset 0 0 0 2px var(--accent); }
+.hp-swatch-well input { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; opacity: 0; cursor: pointer; }
+.hp-swatch-well:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 @media (max-width: 759px) {
-  .hp-brand-locale { grid-template-columns: 1fr; }
+  .hp-brand-grid, .hp-brand-locale { grid-template-columns: 1fr; }
 }

@@ -1507,6 +1507,7 @@
       "contact": "Phone or email",
       "contactHint": "At least one",
       "brandColor": "Brand colour",
+      "colourOther": "Other colour",
       "languages": "Document languages",
       "locale": {"name": "Name in {language}", "address": "Address in {language}", "tagline": "Tagline"},
       "identityFromBusiness": "Name, type and number",

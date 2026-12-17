@@ -1583,6 +1583,7 @@
       "contact": "الهاتف أو البريد",
       "contactHint": "واحد على الأقل",
       "brandColor": "لون العلامة التجارية",
+      "colourOther": "لون آخر",
       "languages": "لغات المستندات",
       "locale": {"name": "الاسم بـ{language}", "address": "العنوان بـ{language}", "tagline": "سطر تعريفي"},
       "identityFromBusiness": "الاسم والنوع والرقم",

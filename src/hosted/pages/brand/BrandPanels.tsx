@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import { useState, type ChangeEvent, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -124,6 +124,25 @@ function contactsBody(contacts: Contacts, issuer: IssuerDetails | null, oneIdent
   return { legalName: issuer.legalName, vatId: issuer.vatId, dealerType: issuer.dealerType as IssuerDetailsRequest['dealerType'], country: issuer.country, address: issuer.address, city: issuer.city, ...typed };
 }
 
+/**
+ * The brand colour as swatches, no hex: the letterhead's six colours and a native colour well for any other. Pressing the
+ * chosen one again clears it. A colour saved earlier that is none of the six shows in the well.
+ */
+function ColourPicker({ value, onChange, labelledBy }: { value: string | null; onChange: (next: string | null) => void; labelledBy: string }) {
+  const t = useT();
+  const custom = value !== null && !ACCENT_KEYS.some((key) => ACCENT_HEX[key] === value);
+  return (
+    <div className="hp-swatches" role="group" aria-labelledby={labelledBy}>
+      {ACCENT_KEYS.map((key) => (
+        <button key={key} type="button" className="hp-swatch" data-accent={key} aria-pressed={value === ACCENT_HEX[key]} aria-label={t(`hosted.invoicing.design.colours.${key}`)} data-testid={`brand-colour-${key}`} onClick={() => onChange(value === ACCENT_HEX[key] ? null : ACCENT_HEX[key])} />
+      ))}
+      <label className="hp-swatch hp-swatch-well" data-custom={custom} style={custom ? ({ '--swatch': value } as CSSProperties) : undefined} data-testid="brand-colour-other">
+        <input type="color" value={value ?? ACCENT_HEX.blue} aria-label={t('hosted.branding.colourOther')} onChange={(event) => onChange(normalizeHex(event.target.value))} />
+      </label>
+    </div>
+  );
+}
+
 /** Identity: Business details' row, the contacts (a phone or an email), the logo, the brand colour, the document languages. */
 export function IdentityPanel({ profile, brand, issuer, locked, businessPath }: BrandPanelProps & { businessPath: string }) {
   const t = useT();
@@ -148,8 +167,6 @@ export function IdentityPanel({ profile, brand, issuer, locked, businessPath }: 
   const noContact = !contacts.phone.trim() && !contacts.email.trim();
   const emailError = tried && contacts.email.trim() && !EMAIL_SHAPE.test(contacts.email.trim()) ? t('hosted.invoicing.details.emailInvalid') : undefined;
   const hex = colour.trim() ? normalizeHex(colour) : null;
-  const colourInvalid = colour.trim() !== '' && hex === null;
-  const refused = refusedField(save.error);
 
   const brandBody = (): { body: BusinessBrandUpdate; fields: number } => {
     const body: BusinessBrandUpdate = {};
@@ -176,7 +193,7 @@ export function IdentityPanel({ profile, brand, issuer, locked, businessPath }: 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
-    if (colourInvalid || (contactsChanged.length > 0 && noContact) || (contacts.email.trim() && !EMAIL_SHAPE.test(contacts.email.trim()))) return;
+    if ((contactsChanged.length > 0 && noContact) || (contacts.email.trim() && !EMAIL_SHAPE.test(contacts.email.trim()))) return;
     const { body, fields } = brandBody();
     const writes: Array<() => Promise<unknown>> = [];
     if (contactsChanged.length > 0) writes.push(() => saveIssuer.mutateAsync({ version: issuer?.version ?? null, body: contactsBody(contacts, issuer, me !== null && oneBusinessIdentityOn(me)) }));
@@ -205,37 +222,37 @@ export function IdentityPanel({ profile, brand, issuer, locked, businessPath }: 
         </Link>
       </div>
 
-      <fieldset className="hp-brand-fieldset hp-brand-group" data-testid="brand-contacts">
-        <legend className="hp-setup-label">
-          {t('hosted.branding.contact')} {tiers.essential.includes('contact') && <MissingBadge />}
-        </legend>
-        <div className="hp-setup-pair">
-          <Input id="brand-phone" label={t('hosted.invoicing.details.phone')} value={contacts.phone} dir="ltr" type="tel" maxLength={40} onChange={setContact('phone')} />
-          <Input id="brand-email" label={t('hosted.invoicing.details.email')} value={contacts.email} dir="ltr" type="email" maxLength={200} onChange={setContact('email')} error={emailError} />
-        </div>
-        <p className={tried && noContact ? 'input-error-message' : 'hp-muted'} role={tried && noContact ? 'alert' : undefined} data-testid="brand-contact-hint">
-          {t('hosted.branding.contactHint')}
-        </p>
-      </fieldset>
-      <Input id="brand-website" label={t('hosted.invoicing.details.website')} value={contacts.website} dir="ltr" type="url" maxLength={200} onChange={setContact('website')} />
+      <div className="hp-brand-grid">
+        <fieldset className="hp-brand-fieldset hp-brand-group" data-testid="brand-contacts">
+          <legend className="hp-setup-label">
+            {t('hosted.branding.contact')} {tiers.essential.includes('contact') && <MissingBadge />}
+          </legend>
+          <div className="hp-setup-pair">
+            <Input id="brand-phone" label={t('hosted.invoicing.details.phone')} value={contacts.phone} dir="ltr" type="tel" maxLength={40} onChange={setContact('phone')} />
+            <Input id="brand-email" label={t('hosted.invoicing.details.email')} value={contacts.email} dir="ltr" type="email" maxLength={200} onChange={setContact('email')} error={emailError} />
+          </div>
+          <p className={tried && noContact ? 'input-error-message' : 'hp-muted'} role={tried && noContact ? 'alert' : undefined} data-testid="brand-contact-hint">
+            {t('hosted.branding.contactHint')}
+          </p>
+          <Input id="brand-website" label={t('hosted.invoicing.details.website')} value={contacts.website} dir="ltr" type="url" maxLength={200} onChange={setContact('website')} />
+        </fieldset>
 
-      <div className="hp-brand-group" data-testid="brand-logo">
-        <span className="hp-setup-label">{t('hosted.malafat.item.logo')}</span>
-        {logoUrl && (
-          <span className="hp-mf-logo">
-            <img src={logoUrl} alt="" />
-          </span>
-        )}
-        <LogoPicker save={logo} hasLogo={brand.images.logo} onSaved={refresh} />
-      </div>
-
-      <div className="hp-brand-group">
-        <Input id="brand-colour" label={t('hosted.branding.brandColor')} value={colour} dir="ltr" maxLength={7} placeholder={ACCENT_HEX.blue} onChange={(event) => setColour(event.target.value)} aria-invalid={colourInvalid || refused === 'brandColor'} />
-        <div className="hp-swatches" role="group" aria-label={t('hosted.branding.brandColor')}>
-          {ACCENT_KEYS.map((key) => (
-            <button key={key} type="button" className="hp-swatch" data-accent={key} aria-pressed={hex === ACCENT_HEX[key]} aria-label={t(`hosted.invoicing.design.colours.${key}`)} data-testid={`brand-colour-${key}`} onClick={() => setColour(ACCENT_HEX[key])} />
-          ))}
-          {hex && <span className="hp-brand-colour-chip" style={{ background: hex }} aria-hidden="true" />}
+        <div className="hp-brand-group hp-brand-look">
+          <div className="hp-brand-group" data-testid="brand-logo">
+            <span className="hp-setup-label">{t('hosted.malafat.item.logo')}</span>
+            {logoUrl && (
+              <span className="hp-mf-logo">
+                <img src={logoUrl} alt="" />
+              </span>
+            )}
+            <LogoPicker save={logo} hasLogo={brand.images.logo} onSaved={refresh} />
+          </div>
+          <div className="hp-brand-group" data-testid="brand-colour">
+            <span className="hp-setup-label" id="brand-colour-label">
+              {t('hosted.branding.brandColor')}
+            </span>
+            <ColourPicker value={hex} onChange={(next) => setColour(next ?? '')} labelledBy="brand-colour-label" />
+          </div>
         </div>
       </div>
 
@@ -257,7 +274,7 @@ export function IdentityPanel({ profile, brand, issuer, locked, businessPath }: 
           </div>
         ))}
       </fieldset>
-      <SaveRow pending={save.pending} error={save.error} blocked={colourInvalid} />
+      <SaveRow pending={save.pending} error={save.error} />
     </PanelForm>
   );
 }
