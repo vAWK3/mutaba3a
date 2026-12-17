@@ -601,6 +601,7 @@ const envSchema = z.object({
    * absent from the rules, issuing one is 422 FEATURE_OFF, and the settings carry no switches.
    */
   DELIVERY_NOTES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-2177 / MUT-2176 (LINKED_PAPERS, epic MUT-2175, ADR-643): papers from outside MTB3A linked into a document's story
    * (`linked[]` on a bill and an expense, `papers[]` on an issued document, the link routes, `linked_papers` in /v1/me
    * features). Off (the default): the fields are absent and the link routes answer 404.
