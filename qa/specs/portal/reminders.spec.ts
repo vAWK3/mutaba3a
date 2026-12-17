@@ -56,7 +56,7 @@ test('An ended period shows as a card, and Send is the existing Done', { tag: '@
 });
 
 test('You › Notifications mirrors the phone switches', { tag: '@portal.reminders.phone-reminders' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [office(OFFICE_A, 'استوديو نور')], mailPrefs: {}, reminders: { rhythm: { kind: 'BIMONTHLY', recordsDueDay: 15, setBy: 'OWNER' } } });
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'استوديو نور')], mailPrefs: {}, dailyCheckin: { phones: 1 }, reminders: { rhythm: { kind: 'BIMONTHLY', recordsDueDay: 15, setBy: 'OWNER' } } });
 
   await step('Open You › Notifications', async () => {
     await api.open(page, `${HOME}/you/notifications`, 'en');
@@ -65,6 +65,14 @@ test('You › Notifications mirrors the phone switches', { tag: '@portal.reminde
     // MUT-1248: Tips is a four-part level in the same group, not a switch
     await expect(group.getByRole('radiogroup', { name: 'Tips' }).getByRole('radio', { name: 'Normal' })).toHaveAttribute('aria-checked', 'true');
     for (const sw of await group.getByRole('switch').all()) await expect(sw).toHaveAttribute('aria-checked', 'true');
+  });
+
+  await step('Every switch lines up at the end of its row, and the check-in time keeps its label on one line', async () => {
+    const lefts = await page.locator('.hp-you-switch').evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().left)));
+    expect(new Set(lefts).size).toBe(1);
+    const label = await page.getByRole('region', { name: 'Daily check-in' }).locator('label').boundingBox();
+    expect(label!.height).toBeLessThan(40);
+    await attachScreenshot(page, 'en-portal-notifications');
   });
 
   await step('Turn off Bank texts', async () => {

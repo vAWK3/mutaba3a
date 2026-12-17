@@ -198,7 +198,7 @@ describe('Income > Documents: quotes (MUT-1975)', () => {
     expect(rows[0]).toHaveTextContent('Quote QT-0008');
     expect(within(rows[0]!).getByTestId('issued-status')).toHaveTextContent(/Until (13 January|January 13)/);
     expect(within(rows[0]!).getByTestId('issued-status').className).not.toContain('badge');
-    expect(within(rows[1]!).getByTestId('issued-status')).toHaveTextContent('50% converted');
+    expect(within(rows[1]!).getByTestId('issued-status')).toHaveTextContent('50% issued');
     expect(within(rows[2]!).getByTestId('issued-status')).toHaveClass('badge-warning');
     await user.click(screen.getByTestId('issued-quote-chip-expired'));
     await waitFor(() => expect(stub.calls.filter((c) => c.url.pathname === '/v1/issued-documents').at(-1)!.url.searchParams.get('quoteState')).toBe('expired'));

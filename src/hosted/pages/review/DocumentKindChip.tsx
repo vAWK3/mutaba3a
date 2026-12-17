@@ -5,7 +5,7 @@ import type { ReceiptDocumentKind } from '../../api/client';
 const DOCUMENT_KINDS: readonly ReceiptDocumentKind[] = ['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'CREDIT_NOTE', 'OTHER'];
 
 /**
- * MUT-1421: what the reader (or the person) says a scan is, as a chip that is one tap from a correction: a bill (חשבון עסקה)
+ * MUT-1421: what the reader (or the person) says a scan is, as a chip that is one tap from a correction: a bill (חשבונית עסקה)
  * is a request to pay, a receipt is proof of payment. A native menu, so it is keyboard and screen-reader complete and RTL by
  * the platform; 44 px tall. Shown only where a kind was read.
  */

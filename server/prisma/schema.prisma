@@ -3378,7 +3378,7 @@ enum IssuedDocType {
   TAX_INVOICE_RECEIPT
   CREDIT_NOTE
   RECEIPT
-  /// MUT-662: חשבון עסקה (code 300), not a tax document.
+  /// MUT-662: חשבונית עסקה (code 300), not a tax document.
   PAYMENT_REQUEST
   /// MUT-1975 (ADR-627): הצעת מחיר, a price offer. No Tax Authority code: never allocated, never in VAT or any statutory file.
   QUOTE

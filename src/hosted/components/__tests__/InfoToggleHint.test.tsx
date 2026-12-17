@@ -50,4 +50,22 @@ describe('InfoToggleHint (MUT-1578)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Elsewhere' }));
     expect(info).toHaveAttribute('aria-expanded', 'false');
   });
+
+  it('hands the (i) to a function child, so a row with a wider control places it itself', async () => {
+    render(
+      <InfoToggleHint line="One line." label="What does this mean?">
+        {(info) => (
+          <div data-testid="row">
+            Tips {info}
+            <select aria-label="Level" />
+          </div>
+        )}
+      </InfoToggleHint>,
+    );
+    const info = screen.getByRole('button', { name: 'What does this mean?' });
+    expect(screen.getByTestId('row')).toContainElement(info);
+    await userEvent.click(info);
+    expect(info).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('note')).toHaveTextContent('One line.');
+  });
 });

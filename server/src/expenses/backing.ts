@@ -8,7 +8,7 @@ import type { ReceiptDocumentKind } from '../repositories/ports.js';
  *
  * Two rules, each defined once here:
  *  - **Proof of payment** is Needs receipt's rule (MUT-1421; `NO_PROOF_RECEIPT` in prisma.ts and the memory store read
- *    `NON_PROOF_KINDS`): any READY live receipt proves the payment unless it is a BILL (חשבון עסקה), a CREDIT_NOTE or,
+ *    `NON_PROOF_KINDS`): any READY live receipt proves the payment unless it is a BILL (חשבונית עסקה), a CREDIT_NOTE or,
  *    while `TAX_INVOICE_PROVES_PAYMENT` is false, a TAX_INVOICE alone (VAT law: a tax invoice bills, it does not say the
  *    money was paid; Books check R12 already reads it so). An unread kind or OTHER still proves it, as Needs receipt has
  *    always counted it; Books check doesn't (tech debt MUT-2040, ADR-620).
