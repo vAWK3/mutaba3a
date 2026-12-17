@@ -97,7 +97,8 @@ export function inShekels(doc: UniformFileDocument): UniformFileDocument {
  * Every writer (C100, D110, the documents report, the journal) reads the document through here, so none can leak one.
  */
 export function withoutAmounts(doc: UniformFileDocument): UniformFileDocument {
-  const { foreign: _foreign, ...rest } = doc;
+  const rest: UniformFileDocument = { ...doc };
+  delete rest.foreign;
   return {
     ...rest,
     subtotalMinor: 0n, discountMinor: 0n, netMinor: 0n, vatRateBasisPoints: 0, vatMinor: 0n, grossMinor: 0n,
