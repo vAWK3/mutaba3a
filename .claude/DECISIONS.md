@@ -11776,13 +11776,46 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 **Decision.**
 1. **The flow map is pack data.** `DealerRule.nextSteps: NextStepRule[]` (`from`, `when: OPEN`, `action: ISSUE | RECORD_PAYMENT | ISSUE_FROM_QUOTE`, `to`, `main: true | BY_PREFERENCE`), Israel pack 1.5.0. The pack contract refuses a step to a type outside `issues` or one the dealer rule refuses, an exempt dealer's step to any tax document, Issue from quote other than from a quote into its `quoteTargets` (each target must be reachable), Record payment into a document that takes no payment, and two fixed main steps from one type.
 2. **Israel's table (draft for the accountant).** Registered: quote → Issue from quote into tax invoice, transaction invoice, tax invoice/receipt, the one the client's documents preference names first (TAX_INVOICE_FIRST → 305, PAYMENT_REQUEST_FIRST → 300, else → 320); transaction invoice (300) open → Record payment → tax invoice/receipt (main); tax invoice (305) with money to collect → Record payment → receipt (main), credit note (other). Exempt: quote → transaction invoice or receipt by preference; 300 open → Record payment → receipt. 320, 400 and credit notes end their chain. An expired quote keeps its steps as others, no main (MUT-1975 D-B4).
-3. **Not offered, by design, until the accountant answers flow-map questions 1 and 2:** a tax invoice after a 300 (issuing links only a 320 or 400 to a 300, so the 300 would stay open and its 320 would report the VAT twice) and a tax invoice after a registered business's receipt (a 305 is issued only for an Owed; one for a Received would post the income twice). Each needs an issuing change before it can be a row.
+3. **Not offered, by design, until the accountant answers flow-map questions 1 and 2:** a tax invoice after a 300 (issuing links only a 320 or 400 to a 300, so the 300 would stay open and its 320 would report the VAT twice) and a tax invoice after a registered business's receipt (a 305 is issued only for an Owed; one for a Received would post the income twice). Each needs an issuing change before it can be a row. **Update 2026-12-17 (Basel answered Q1 and Q2: yes):** both rows are planned in MUT-2167 (receipt → tax invoice, main) and MUT-2168 (300 → tax invoice for the open amount, other; the 300 closes); see ADR-638.
 4. **Money recorded elsewhere comes from To issue.** A payment recorded without its document that `documentsDue` applies to the document (ADR-270) becomes the main step `ISSUE … fromEntry {received, shareOf}`; the pack's own main step follows it. A 300's money to collect subtracts those payments (its own state counts only documents issued against it). So the step and To issue never disagree and money is never documented twice.
 5. **Pure core, batched loader.** `issuing/document-flow.ts` (`nextStepsOf`, `chainOf`, `chainStateOf`) is pure; `issuing/document-flow-load.ts` reads one `dueInputs` per request and walks the stored links (`originalId`, quote conversions, `paidByOf`) up to the root and down, a level at a time for a whole page (depth 4, at most 50 documents a chain). No migration; no new store method.
 6. **API.** `GET /v1/issued-documents/{id}` and the list with `include=flow` carry `nextSteps {main, others}` (each step: action, docType, appliesToDocumentId, quoteId, fromEntry, amount, currency) and `chain[]` (id, docType, number, displayNumber, issuedAt, state, relation ROOT | ISSUED_FROM_QUOTE | PAYS | CREDITS | SETTLES_REQUEST, current) while the flag is on; absent otherwise. `/v1/issuing/rules` carries `dealerTypes[].nextSteps` (display only). Issue from quote rows only while QUOTES is on. A profile that issues elsewhere or has no business type gets no step.
 7. **Analytics contract 2.182.0:** `document_next_step_shown`, `document_next_step_taken`, `document_chain_opened` (types, action, main, via, counts; never amounts or ids). The portal (MUT-2142) and phone (MUT-2156) emit them.
 
 **Why:** one table, contract-tested, that both apps render; the law changes in one place. **Reversible:** yes, the flag; the pack rows are data.
+
+## ADR-638: A tax invoice may document a receipt or close a transaction invoice; it posts no second income and VAT counts once (MUT-2167, MUT-2168, epic MUT-2132; extends ADR-637, ADR-271, ADR-624, ADR-625), 2026-12-17
+
+**Status:** Proposed (epic-ops planner; technical, RULES §3). Written in full by MUT-2167's builder; MUT-2168 extends it. Renumber at merge if taken. Dark behind `DOCUMENT_FLOW`.
+
+**Context.** Basel, 2026-12-17, flow-map Q1 and Q2: yes. A registered business's receipt (400) with no tax document gets "Tax invoice for the receipt's amount" as its main step; a transaction invoice (300) gets "Tax invoice for the open amount" as an other step, and must then close so a later 320 can't report the VAT twice.
+
+**Decision.**
+1. A 305 may carry `appliesToDocumentId` (stored as `originalId`) when the original is a RECEIPT or a PAYMENT_REQUEST, registered businesses only. Readers that assumed `originalId` = credit-note original check the (type, original type) pair.
+2. **Receipt:** the 305 equals the receipt's total, same customer and currency, one per receipt; it links to the receipt's Received(s) and posts nothing. VAT counts once, from the 305, on its date (accountant to confirm the period). A full credit of the 305 makes the receipt undocumented again.
+3. **Transaction invoice:** the 305 equals the 300's open amount and bills the 300's Owed through the share link; no new Owed. The 300 is settled by it (`referringToRequest`, `settlementOf`, the `issued_document_states` view). Later payments are receipts against the 305; a 320/400 against the closed 300 is refused. A credit of the 305 reopens what it credits.
+4. Flow map (pack 1.6.0): `RECEIPT when WITHOUT_TAX_DOCUMENT → ISSUE TAX_INVOICE (main)`; `PAYMENT_REQUEST when OPEN → ISSUE TAX_INVOICE (other)`; chain relations `DOCUMENTS_RECEIPT`, `INVOICES_REQUEST`. Never for an exempt dealer (pack contract).
+
+**Why:** Basel's answers; one 305 per tax event keeps income and VAT counted once. **Reversible:** yes, the flag; no data rewritten.
+
+## ADR-639: The delivery note is an issued document with no money (MUT-2143, epic MUT-2133), 2026-12-17
+
+**Status:** Proposed (epic-ops planner). Written in full by MUT-2143's builder; renumber at merge if taken. Behind `DELIVERY_NOTES` (default off; on only after a phone release that knows the type, as quotes).
+
+**Decision.** `DELIVERY_NOTE` (uniform-file code 200) joins `IssuedDocType`: own gap-free series, immutable, cancelled like a quote, copy marks as every document; lines with quantity and unit, prices optional; no allocation number; posts nothing (no Owed, Received, income, VAT, To issue, statement). Offered only when the profile's `deliveryNotes` setting is on (how it turns on is Basel's pick). Uniform file: C100 code 200 with zero amounts, D110 lines. No next step until "tax invoice from delivery notes" (MUT-2173, waits for the accountant). Return notes (210) parked (MUT-2174): not in the bookkeeping directives. Rules and sources: `.claude/designs/mut-2133/delivery-note/rules.md`.
+
+**Why:** the bookkeeping directives (s.8, s.18, Addendum 12 for farmers) require delivery notes for goods leaving the business, with no price; the pilot farm needs them now. **Reversible:** yes, the flag.
+
+## ADR-640: Outside papers link to the record they belong to and carry no money (MUT-2176, MUT-2177, epic MUT-2175), 2026-12-17
+
+**Status:** Proposed (epic-ops planner). Written in full by the first server ticket to merge; renumber at merge if taken. Behind `LINKED_PAPERS` (default off).
+
+**Decision.**
+1. No generic link table. A paper keeps one link on the record it already uses: expense-side files stay `ExpenseReceipt` filed on one expense or bill (kinds gain DELIVERY_NOTE and ORDER); income-side papers are `Attachment` rows that gain `issuedDocumentId`.
+2. A paper never counts as money, never clears Needs receipt (DELIVERY_NOTE, ORDER, OTHER), never enters `chain[]` or a next step. Money links stay where they are (credit applications, bill payments, issued-document links); a credit note on a bill goes through apply-credit.
+3. Reads: issued documents carry `papers[]` beside `chain[]`; bills and expenses carry a derived `linked[]` (their files, the receipts filed on a bill's payments, applied credits). One shared matcher suggests targets; nothing links without a person's tap.
+
+**Why:** Basel, 2026-12-17: link papers from outside the system into a document's story, on income and expenses; reusing the existing links keeps one way to file a paper. **Reversible:** yes, the flag; the column is additive.
 
 ## MUT-1796: the VAT line is a read of MUT-1795 with no client-side maths (2026-12-17)
 **Decision:** the portal shows the server's `vatMinor` (recorded + estimated) in whole shekels, the count and the period; it never adds up expenses. `later` hides the line only; R17 stays in Books check, whose row reads the same query for its figure. The figure sits under the Needs receipt query key so every write that moves a row refetches both. Contract 2.179.0 (rules r14 to r17 added to the Books check events). **Why:** Basel's pick A; one source for the figure and the rows. **Reversible:** yes, the server flag hides it.
