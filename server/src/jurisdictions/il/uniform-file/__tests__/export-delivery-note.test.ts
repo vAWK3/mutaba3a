@@ -94,6 +94,7 @@ describe('a delivery note in the uniform file (MUT-2143)', () => {
     const out = records(buildUniformFile(input([d])).bkmv);
     const m100 = out.filter((l) => code(l) === 'M100');
     expect(m100).toHaveLength(1);
+    expect([BigInt(field(m100[0]!, 205, 12)), BigInt(field(m100[0]!, 217, 12))]).toEqual([0n, 0n]);
     const journal = buildJournal({ dealerType: 'LICENSED', documents: [inShekels(d)], expenses: [], categories: new Map(), originals: new Map(), settled: new Set(), refunds: new Map() });
     expect(journal.entries).toEqual([]);
   });

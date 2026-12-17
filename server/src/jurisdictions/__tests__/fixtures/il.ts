@@ -98,7 +98,8 @@ function uniformFileGolden() {
     {
       name: 'the uniform file: every document type in one file, INI.TXT and BKMVDATA.TXT bytes',
       actual: { ini: sha(file.ini), bkmv: sha(file.bkmv), records: file.totalRecords },
-      expected: { ini: '1834d9087f4e991931aa5b3e6c30756662822e70fddf5784aee8a7590f4eacdf', bkmv: '13ed4bb7105e5f5fdb8b40a189f081a9f38d36556b9dfc85a56630202ddfd342', records: 25 },
+      // MUT-2143: the delivery note (200, zero amounts) joins the file: 4 more records, the other documents' bytes as before.
+      expected: { ini: '1c311df1d15e20ff455d88351635fc7b545e8e7c6c351f8d936760cb46a43231', bkmv: 'ea7dfd1222eaecfdd553c089adab541664253d6d303342decfd7c39eac8ad447', records: 29 },
     },
   ];
 }

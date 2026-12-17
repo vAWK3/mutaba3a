@@ -257,6 +257,7 @@ const ISSUING_OPERATIONS = [
   'GET /v1/issued-documents/{documentId}/notes',
   'POST /v1/issued-documents/{documentId}/notes',
   'PATCH /v1/issued-documents/{documentId}/notes/{noteId}',
+  'PATCH /v1/issuing/settings',
   'DELETE /v1/issued-documents/{documentId}/notes/{noteId}',
   'POST /v1/issued-documents/{documentId}/notes/{noteId}/restore',
   // MUT-640: the PDF.

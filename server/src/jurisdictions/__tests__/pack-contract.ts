@@ -1,6 +1,6 @@
 import { composeDocument, type ComposeInput } from '../../issuing/compose.js';
 import { DOCUMENT_LANGUAGES } from '../../issuing/labels.js';
-import { DEALER_TYPES, ISSUED_DOC_TYPES, type IssuedDocType } from '../../issuing/types.js';
+import { DEALER_TYPES, isNoMoneyDocType, ISSUED_DOC_TYPES, type IssuedDocType } from '../../issuing/types.js';
 import type { JurisdictionPack } from '../pack.js';
 import type { PackFixture } from './fixtures/types.js';
 
@@ -121,6 +121,8 @@ const flowMap: PackCheck = {
         if (s.action === 'ISSUE_FROM_QUOTE' && (s.from !== 'QUOTE' || !d.quoteTargets.includes(s.to))) out.push(`${d.value}: Issue from quote from ${s.from} to ${s.to}, not a quote into one of its targets`);
         if (s.action !== 'ISSUE_FROM_QUOTE' && s.from === 'QUOTE') out.push(`${d.value}: a quote steps to ${s.to} other than by Issue from quote`);
         if (s.action === 'RECORD_PAYMENT' && !pack.documentTypes[s.to]?.takesPayment) out.push(`${d.value}: Record payment issues ${s.to}, which takes no payment`);
+        // MUT-2143 (ADR-639): a type with no money (a quote, a delivery note) is never paid, so it never takes Record payment.
+        if (s.action === 'RECORD_PAYMENT' && isNoMoneyDocType(s.from)) out.push(`${d.value}: Record payment from ${s.from}, which carries no money`);
         if (s.from === s.to) out.push(`${d.value}: ${s.from} steps to itself`);
       }
       for (const t of d.quoteTargets) if (!d.nextSteps.some((s) => s.action === 'ISSUE_FROM_QUOTE' && s.to === t)) out.push(`${d.value}: no step issues its quote into ${t}`);
