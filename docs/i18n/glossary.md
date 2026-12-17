@@ -35,7 +35,7 @@ Sources: planner settlements (`.claude/designs/mut-2025/settlements.md`), offici
 | Money basics (shared) | 18 |
 | Income on a business profile (S6, S7) | 13 |
 | Expenses and bills (S8) | 14 |
-| Documents (official names: S1 to S5) | 24 |
+| Documents (official names: S1 to S5) | 27 |
 | VAT and tax | 19 |
 | Business types | 6 |
 | Accountant register (accountant surfaces only: S9) | 13 |
@@ -45,7 +45,7 @@ Sources: planner settlements (`.claude/designs/mut-2025/settlements.md`), offici
 | Plans and billing | 13 |
 | Notifications and help | 10 |
 | Actions (buttons) | 42 |
-| **Total** | **251** |
+| **Total** | **254** |
 
 ## Settlements
 
@@ -92,7 +92,7 @@ Each conflict the housekeeper reported, and the ones the widened inventory added
 ## Questions for Basel
 
 1. **English: Customer for a business's customer, Client for an accountant's client?** The app ships both words for the same person (portal Client, phone Customer; the nav already says Customers). *Recommended: yes*, the same split as Arabic زبون / عميل. Hebrew stays לקוח for both (your 2026-12-12 call).
-2. **Quotes: "Issued from quote" instead of "Convert".** تحويل / המרה already mean currency conversion and bank transfer, and the vocabulary test bans تحويل/המרה on currency-exchange keys. *Recommended:* action **Issue from quote / إصدار من عرض السعر / הפקה מהצעת המחיר**, states **Partly issued / صدر جزئيًا / הופקה חלקית** and **Issued / صدر / הופקה**. This changes MUT-1975's Convert, Converted and Partly converted.
+2. **Quotes: "Issue from quote" instead of "Convert". Answered (Basel, 2026-12-17: "process should be clear"; MUT-2153).** تحويل / המרה already mean currency conversion and bank transfer. Action **Issue from quote / إصدار من عرض السعر / הפקה מהצעת המחיר**, states **Partly issued / صدر جزئيًا / הופקה חלקית** and **Issued / صدر / הופקה**. Rows `issue-from-quote`, `partly-issued`, `quote-issued`.
 3. **Needs receipt / Without receipt keep "receipt" while an unread scan is a "document".** *Recommended: keep* (your MUT-1650 names): those two ask for proof of payment, which is a receipt, a tax invoice/receipt or a card slip. MUT-1647's existing «قراءة الإيصالات بالذكاء الاصطناعي؟ / Read receipts with AI?» would then read «قراءة المستندات… / Read documents with AI?».
 
 ## Open items (official wording not confirmed)
@@ -114,7 +114,7 @@ gov.il refuses automated reads, so these rest on search extracts or secondary so
 
 ## Words that differ from in-flight tickets
 
-- **MUT-1975 (quotes):** Quote / عرض سعر / הצעת מחיר, Valid until, Expired, Not a tax document match. Differs: its conversion targets read **Transaction invoice / فاتورة صفقة / חשבונית עסקה** (S1) and **Tax invoice/receipt** (S2); Convert / Converted / Partly converted → Question 2; «ليس مستنداً ضريبياً» → «ليس مستندًا ضريبيًا» (one tanween spelling); «منتهي» kept (shipped «منتهٍ» retires).
+- **MUT-1975 (quotes):** Quote / عرض سعر / הצעת מחיר, Valid until, Expired, Not a tax document match. Differs: its conversion targets read **Transaction invoice / فاتورة صفقة / חשבונית עסקה** (S1) and **Tax invoice/receipt** (S2); Convert / Converted / Partly converted → Issue from quote / Issued / Partly issued (Question 2, answered 2026-12-17); «ليس مستنداً ضريبياً» → «ليس مستندًا ضريبيًا» (one tanween spelling); «منتهي» kept (shipped «منتهٍ» retires).
 - **MUT-1647 (AI reads):** its new strings already say مستند / מסמך (askHome). Differs: the existing agreement title «قراءة الإيصالات بالذكاء الاصطناعي؟ / Read receipts with AI? / לקרוא קבלות עם AI?» (Question 3), and "From the receipt — check it" (a document of unknown kind). Its «قراءات بالذكاء الاصطناعي» and «AI» in Hebrew match the ai-read row.
 
 ## Terms
@@ -241,7 +241,7 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | suggestion (P) | Suggestion | اقتراح | הצעה | common | - | none: product word | - | ar: ذكي, تلقائي · en: Recommendation, Prediction, AI (for suggestions) | Suggested supplier / category: المورّد المقترح / ספק מוצע. One tap takes it. |
 | ai-read (P) | AI read | قراءة بالذكاء الاصطناعي | קריאת AI | common | - | none: product word | - | - | Metered per week on Starter (MUT-1647). The thing read is a document. |
 
-### Documents (official names: S1 to S5) (24)
+### Documents (official names: S1 to S5) (27)
 
 | id | en | ar | he | register | ar source | official source | replaces (ships today) | avoid | note |
 |---|---|---|---|---|---|---|---|---|---|
@@ -267,7 +267,10 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | cancellation | Cancellation | إلغاء | ביטול | common | - | none: product word | - | - | A transaction invoice's cancellation record (CX-0002). |
 | valid-until | Valid until | ساري حتى | בתוקף עד | common | - | none: product word | - | - | Quotes (MUT-1975). |
 | expired | Expired | منتهي | פג תוקף | common | - | none: product word | ar: منتهٍ, انتهت | - | Quotes (MUT-1975). |
-| issued-from-quote | Issued from quote | صادر من عرض السعر | הופק מהצעת מחיר | common | - | none: product word | ar: تحويل, حُوِّل · he: המרה, הומרה · en: Convert, Converted | - | The line on an issued document. Action and states are Question 2: convert words already mean currency and bank transfer. |
+| issued-from-quote | Issued from quote | صادر من عرض السعر | הופק מהצעת מחיר | common | - | none: product word | - | - | The line on an issued document. |
+| issue-from-quote | Issue from quote | إصدار من عرض السعر | הפקה מהצעת המחיר | common | - | none: product word | ar: تحويل · he: המרה · en: Convert | - | The action on a quote (Basel, 2026-12-17). Convert words already mean currency and bank transfer, so they never appear on a quote key (the lint checks). |
+| partly-issued | Partly issued | صدر جزئيًا | הופקה חלקית | common | - | none: product word | ar: حُوِّل جزئيًا · he: הומרו חלקית · en: Partly converted | - | A quote with something left to issue. Hebrew filter chips take the plural: הופקו חלקית. |
+| quote-issued | Issued | صدر | הופקה | common | - | none: product word | ar: حُوِّل · he: הומרה, הומרו · en: Converted | - | A quote with nothing left to issue. Hebrew filter chips take the plural: הופקו. |
 | purchase-tax-invoice | Purchase tax invoice | فاتورة ضريبية للمشتريات | חשבונית מס רכש | accountant | - | uniform file code 700 <https://www.gov.il/BlobFolder/service/registration-software-designed-managing-computerized-accounting-system/he/Service_Pages_Income_tax_horaot-131.pdf> | - | - | Accountant exports only (S8). |
 
 ### VAT and tax (19)

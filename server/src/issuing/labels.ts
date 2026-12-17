@@ -42,7 +42,7 @@ export const PAYMENT_REQUEST_NOTICE: Readonly<Record<DocumentLanguage, string>> 
 };
 
 export const LEGACY_PAYMENT_REQUEST_NOTICE: Readonly<Record<DocumentLanguage, string>> = {
-  he: 'חשבון עסקה · אינו חשבונית מס',
+  he: 'חשבונית עסקה · אינו חשבונית מס',
   ar: 'طلب دفع · ليس فاتورة ضريبية',
   en: 'Payment request · not a tax invoice',
 };

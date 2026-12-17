@@ -36,7 +36,7 @@ export function ExpenseThumb({ profileId, receipt }: { profileId: string; receip
   );
 }
 
-/** MUT-1664 (D17): a neutral Bill chip on an expense whose only document is a bill (a חשבון עסקה, not proof of payment). */
+/** MUT-1664 (D17): a neutral Bill chip on an expense whose only document is a bill (a חשבונית עסקה, not proof of payment). */
 export function BillChip({ receipt }: { receipt: ExpenseFirstReceipt | null | undefined }) {
   const { t } = useLanguage();
   if (receipt?.kind !== 'BILL') return null;

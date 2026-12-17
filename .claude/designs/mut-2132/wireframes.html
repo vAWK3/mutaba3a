@@ -1,0 +1,730 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Issue First Wireframes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Tokens: MColors (mutaba3a_theme.dart) = the portal's --m-* primitives */
+:root{
+  --canvas:#FCF6ED;--surface:#FFFCF7;--line:#E6E2ED;--field:#F4F2FB;--ink:#392F4B;--ink2:#564E68;--muted:#746C86;
+  --primary:#795DBA;--primaryHover:#5E439E;--onPrimary:#FDF8F0;--focus:#866EC5;--lav:#E0D7FF;--lavInk:#4D387E;--mint:#BAEBD4;--mintInk:#00513E;
+  --rose:#FFCED5;--roseInk:#742B35;--peach:#FED4B9;--peachInk:#723300;--butter:#F6E8B3;--butterInk:#67450A;
+  --glass:rgba(255,252,247,.84);--scrim:rgba(57,47,75,.35);--page:#EFE9DF;--frame:#1d1726;--paper:#FFFFFF;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+  --canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--muted:#9A92A8;
+  --primary:#BCA9F7;--primaryHover:#BCA9F7;--onPrimary:#2B1F3F;--focus:#B39EF2;--lav:#453A64;--lavInk:#DBCEFF;--mint:#134E39;--mintInk:#A5E9CA;
+  --rose:#62313A;--roseInk:#FFC2CB;--peach:#5F371B;--peachInk:#FFCAA5;--butter:#57451E;--butterInk:#F0DE99;
+  --glass:rgba(46,39,60,.86);--scrim:rgba(0,0,0,.5);--page:#17121F;--frame:#000;--paper:#F4EEE4;}
+}
+:root[data-theme="dark"]{
+  --canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--muted:#9A92A8;
+  --primary:#BCA9F7;--primaryHover:#BCA9F7;--onPrimary:#2B1F3F;--focus:#B39EF2;--lav:#453A64;--lavInk:#DBCEFF;--mint:#134E39;--mintInk:#A5E9CA;
+  --rose:#62313A;--roseInk:#FFC2CB;--peach:#5F371B;--peachInk:#FFCAA5;--butter:#57451E;--butterInk:#F0DE99;
+  --glass:rgba(46,39,60,.86);--scrim:rgba(0,0,0,.5);--page:#17121F;--frame:#000;--paper:#F4EEE4;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--page);color:var(--ink);font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;font-size:15px;line-height:1.5;overflow-x:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+.mono{font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
+/* page chrome (for Basel, English) */
+.top{position:sticky;top:0;z-index:50;background:var(--page);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.top h1{font-size:17px;margin:0;margin-inline-end:auto;font-weight:700}
+.seg{display:inline-flex;background:var(--field);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;padding:6px 12px;border-radius:999px;font-size:13px;min-height:32px}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--primary);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+main.wf{padding:16px;max-width:1720px;margin:0 auto}
+.thesis{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-bottom:14px}
+.thesis h2{margin:0 0 6px;font-size:18px}
+.thesis p{margin:4px 0;color:var(--ink2);font-size:14px}
+.rec{display:inline-block;background:var(--mint);color:var(--mintInk);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;margin-inline-start:6px}
+.scenes{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.scenes button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 12px;font-size:12.5px;min-height:34px}
+.scenes button[aria-pressed=true]{background:var(--lav);color:var(--lavInk);border-color:transparent;font-weight:600}
+.scenes .grp{width:100%;font-size:11px;color:var(--muted);margin-top:4px;text-transform:uppercase;letter-spacing:.04em}
+.cap{font-size:13px;color:var(--ink2);margin:0 0 12px;background:var(--surface);border:1px dashed var(--line);border-radius:12px;padding:8px 12px}
+.stage{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+.deskwrap{flex:1 1 760px;min-width:320px}
+.fit{position:relative;overflow:hidden;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.12)}
+.fit>.desk{position:absolute;top:0;left:0;transform-origin:top left}
+.lbl{font-size:11px;color:var(--muted);margin:0 2px 6px;text-transform:uppercase;letter-spacing:.05em}
+/* placeholders */
+.ph{display:inline-grid;place-items:center;border:1px dashed var(--muted);border-radius:6px;color:var(--muted);font-size:7px;line-height:1.05;text-align:center;font-family:"IBM Plex Mono",monospace;overflow:hidden;flex:none;word-break:break-all;padding:1px;vertical-align:middle}
+.ph16{width:18px;height:18px}.ph20{width:22px;height:22px}.ph28{width:30px;height:30px}
+.tip{position:relative;display:inline-flex}
+.tip .tt{display:none;position:absolute;bottom:calc(100% + 6px);inset-inline-start:-8px;background:var(--ink);color:var(--canvas);font-size:12px;border-radius:8px;padding:4px 8px;white-space:nowrap;z-index:5}
+.tip:hover .tt,.tip.show .tt{display:block}
+/* ===== desktop portal ===== */
+.desk{width:1280px;height:800px;background:var(--canvas);color:var(--ink);position:relative;overflow:hidden;font-size:15px}
+.chrome{position:absolute;top:14px;inset-inline:20px;display:flex;align-items:center;gap:10px;z-index:3}
+.pchip{display:inline-flex;align-items:center;gap:8px;height:44px;border-radius:999px;background:var(--glass);border:1px solid var(--line);padding:0 14px;font-weight:500;font-size:14px}
+.pchip i{width:10px;height:10px;border-radius:50%;background:#F5AB77;display:inline-block}
+.pill{display:flex;gap:2px;background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:4px}
+.pill span{padding:8px 16px;border-radius:999px;font-size:14px;color:var(--ink2)}
+.pill span.on{background:var(--ink);color:var(--canvas);font-weight:600}
+.special{width:44px;height:44px;border-radius:50%;background:var(--butter);color:var(--butterInk);display:grid;place-items:center;font-size:18px}
+.you{width:44px;height:44px;border-radius:50%;background:var(--peach);color:var(--peachInk);display:grid;place-items:center;font-weight:600;margin-inline-start:auto}
+.pg{position:absolute;top:80px;bottom:0;inset-inline:0;padding:8px 40px 20px;overflow:hidden}
+.pghead{display:flex;align-items:center;gap:12px;margin:6px 0 12px}
+.pghead h2{font-size:20px;margin:0;margin-inline-end:auto}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.tabs span{padding:8px 14px;font-size:14px;color:var(--ink2);border-bottom:2px solid transparent}
+.tabs span.on{color:var(--primaryHover);border-color:var(--primary);font-weight:600}
+.tabs .n{font-size:11px;background:var(--field);border-radius:999px;padding:0 6px;margin-inline-start:4px}
+.b{border:0;border-radius:999px;font-weight:600;font-size:14px;padding:0 18px;min-height:44px;white-space:nowrap;display:inline-flex;align-items:center;gap:8px}
+.b.fill{background:var(--primaryHover);color:var(--onPrimary)}
+.b.sec{background:var(--surface);border:1px solid var(--line)}
+.b.ghost{background:none;color:var(--primaryHover)}
+.b.tonal{background:var(--lav);color:var(--lavInk)}
+.b[disabled]{opacity:.45;cursor:not-allowed}
+.split{display:inline-flex;border-radius:999px;overflow:visible;position:relative}
+.split .b{border-radius:0}
+.split .b:first-child{border-start-start-radius:999px;border-end-start-radius:999px}
+.split .b:last-child{border-start-end-radius:999px;border-end-end-radius:999px;border-inline-start:1px solid color-mix(in srgb,var(--onPrimary) 35%,transparent);padding:0 12px}
+.tbl{background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.tr{display:grid;grid-template-columns:120px 1fr 200px 140px 130px;align-items:center;gap:10px;padding:0 16px;min-height:52px;border-bottom:1px solid var(--line);font-size:14px}
+.tr:last-child{border-bottom:0}
+.tr.h{min-height:38px;font-size:12px;color:var(--muted)}
+.tr .sub{color:var(--muted);font-size:13px}
+.tr .amt{text-align:end}
+.badge{display:inline-block;border-radius:999px;padding:1px 9px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.badge.warn{background:var(--butter);color:var(--butterInk)}
+.badge.err{background:var(--rose);color:var(--roseInk)}
+.badge.neu{background:var(--field);color:var(--ink2)}
+.scrimd{position:absolute;inset:0;background:var(--scrim);z-index:6}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:480px;background:var(--surface);z-index:7;display:flex;flex-direction:column;box-shadow:0 0 40px rgba(0,0,0,.2)}
+.drawer .dh{display:flex;align-items:center;gap:10px;padding:18px 20px 10px}
+.drawer .dh h3{margin:0;font-size:17px;margin-inline-end:auto}
+.x{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;font-size:14px}
+.drawer .db{flex:1;overflow:hidden;padding:4px 20px 20px}
+.drawer .df{border-top:1px solid var(--line);background:var(--canvas);padding:12px 20px;display:flex;gap:10px;justify-content:flex-end}
+.fl{font-size:13px;color:var(--ink2);margin:14px 0 6px;display:flex;align-items:center;gap:6px}
+.field{display:flex;align-items:center;gap:8px;background:var(--field);border:1px solid color-mix(in srgb,var(--line) 60%,var(--muted));border-radius:12px;min-height:46px;padding:0 12px;font-size:15px}
+.field .ph{margin-inline-start:auto}
+.field.muted{color:var(--muted)}
+.cpick{display:inline-flex;align-items:center;gap:8px;background:var(--lav);color:var(--lavInk);border-radius:999px;padding:4px 6px 4px 12px;font-weight:600;font-size:14px}
+[dir=rtl] .cpick{padding:4px 12px 4px 6px}
+.cpick .x{width:24px;height:24px;font-size:11px;border:0;background:color-mix(in srgb,var(--surface) 60%,transparent)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.tc{border:1px solid var(--line);background:var(--surface);border-radius:999px;min-height:40px;padding:0 14px;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.tc[aria-pressed=true]{background:var(--lav);color:var(--lavInk);border-color:transparent;font-weight:600}
+.lines{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.ln{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);font-size:14px}
+.ln:last-child{border-bottom:0}
+.ln .q{color:var(--muted);font-size:13px}
+.ln .a{margin-inline-start:auto}
+.ln.tot{font-weight:600;background:var(--canvas)}
+.alloc{font-size:13px;color:var(--ink2)}
+.list{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.li{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);min-height:50px;font-size:14px}
+.li:last-child{border-bottom:0}
+.li .t{flex:1;min-width:0}
+.li .t b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li .t span{display:block;font-size:12.5px;color:var(--muted)}
+.li.act{color:var(--primaryHover);font-weight:600}
+.li.cur{background:color-mix(in srgb,var(--lav) 55%,transparent)}
+.li.dead .t b{color:var(--muted);text-decoration:line-through}
+.li[data-go]{cursor:pointer}
+.av{width:32px;height:32px;border-radius:50%;background:var(--peach);color:var(--peachInk);display:grid;place-items:center;font-size:13px;font-weight:600;flex:none}
+.pop{position:absolute;z-index:8;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 36px rgba(0,0,0,.18);padding:6px;width:330px}
+.pop .gh{font-size:11.5px;color:var(--muted);padding:8px 12px 2px}
+.pop .it{display:flex;align-items:center;gap:10px;padding:0 12px;min-height:44px;border-radius:12px;font-size:14px;width:100%;border:0;background:none;text-align:start}
+.pop .it:hover{background:var(--field)}
+.pop .it.sug{background:var(--lav);color:var(--lavInk);font-weight:600;min-height:52px}
+.pop hr{border:0;border-top:1px solid var(--line);margin:4px 8px}
+/* document page */
+.docpg{display:grid;grid-template-columns:1fr 340px;gap:28px;height:100%}
+.pdfcol{overflow:hidden;display:flex;justify-content:center;padding-top:4px}
+.paper{width:560px;height:700px;background:var(--paper);color:#392F4B;border-radius:6px;box-shadow:0 4px 18px rgba(0,0,0,.14);padding:36px 40px;font-size:12px;position:relative}
+.paper .pt{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:26px}
+.paper h4{font-size:18px;margin:0}
+.paper .pl{height:8px;border-radius:4px;background:#ECE7F2;margin:8px 0}
+.paper .pr{display:flex;justify-content:space-between;border-bottom:1px solid #ECE7F2;padding:8px 0}
+.paper .stamp{position:absolute;top:120px;inset-inline-end:40px;border:2px solid #D16B7A;color:#D16B7A;font-weight:700;padding:2px 10px;border-radius:6px;transform:rotate(-8deg);font-size:14px}
+.rail{overflow:hidden;display:flex;flex-direction:column;gap:12px;padding-bottom:84px}
+.back{font-size:13px;color:var(--primaryHover);font-weight:600}
+.rail h3{font-size:20px;margin:0}
+.sline{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--ink2)}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13.5px;margin:0}
+.facts dt{color:var(--muted)}
+.facts dd{margin:0}
+.sect h5{font-size:13px;color:var(--ink2);margin:6px 0 6px;font-weight:600;display:flex;align-items:center;gap:6px}
+.stepcard{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px}
+.stepcard .b{width:100%;justify-content:center}
+.stepmeta{font-size:12.5px;color:var(--muted);margin:6px 2px 0}
+.tlink{display:block;background:none;border:0;color:var(--primaryHover);font-weight:600;font-size:13.5px;padding:8px 2px;min-height:40px;text-align:start}
+.dbar{position:absolute;bottom:0;inset-inline:0;background:var(--glass);border-top:1px solid var(--line);padding:12px 40px;display:flex;gap:10px;justify-content:flex-end;align-items:center;z-index:4;backdrop-filter:blur(16px)}
+.dbar .meta{margin-inline-end:auto;font-size:13px;color:var(--muted)}
+.menu{position:absolute;bottom:68px;inset-inline-end:200px;z-index:9;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 36px rgba(0,0,0,.18);padding:6px;width:300px}
+.menu .it{display:block;width:100%;text-align:start;border:0;background:none;padding:0 12px;min-height:42px;border-radius:10px;font-size:14px}
+.menu .it small{display:block;color:var(--muted);font-size:12px;margin-top:-6px;padding-bottom:6px}
+.menu .it:hover{background:var(--field)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 8px}
+.menu .danger{color:var(--roseInk)}
+/* chain (C) */
+.chain{display:flex;align-items:flex-start;gap:0;margin:0 0 14px;overflow:hidden}
+.node{flex:1;min-width:0;position:relative;padding-top:26px;text-align:center;font-size:12.5px}
+.node::before{content:"";position:absolute;top:10px;inset-inline-start:50%;inset-inline-end:-50%;height:2px;background:var(--line)}
+.node:last-child::before{display:none}
+.node .dotn{position:absolute;top:2px;inset-inline-start:calc(50% - 9px);width:18px;height:18px;border-radius:50%;background:var(--primary);border:3px solid var(--canvas)}
+.node.cur .dotn{background:var(--canvas);border:4px solid var(--primary)}
+.node.next .dotn{background:var(--canvas);border:2px dashed var(--primary)}
+.node.dead .dotn{background:var(--muted)}
+.node b{display:block;font-weight:600;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.node span{display:block;color:var(--muted);font-size:11.5px}
+.node.dead b{text-decoration:line-through;color:var(--muted)}
+.node.next b{color:var(--primaryHover)}
+.node[data-go]{cursor:pointer}
+.branch{font-size:11px;color:var(--muted)}
+/* ===== phone ===== */
+.phonewrap{flex:none}
+.phone{width:375px;height:780px;border-radius:44px;background:var(--frame);padding:10px}
+.scr{position:relative;width:100%;height:100%;border-radius:36px;overflow:hidden;background:var(--canvas);display:flex;flex-direction:column}
+.status{height:40px;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font-size:13px;font-weight:600;flex:none}
+.phd{display:flex;align-items:center;gap:8px;padding:2px 16px 8px;flex:none}
+.phd .ttl{font-size:24px;font-weight:700;margin-inline-end:auto}
+.phd .ttl.sm{font-size:17px}
+.ib{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;padding:0;font-size:15px;flex:none}
+.pb{flex:1;overflow:hidden;padding:0 16px 120px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px;margin-bottom:10px}
+.card .ch{font-size:12.5px;color:var(--muted);margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.card .cv{font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px}
+.card .cv .tlink{margin-inline-start:auto;padding:0 4px;min-height:32px;font-size:13px}
+.pbar{position:absolute;bottom:16px;left:12px;right:12px;height:62px;border-radius:31px;background:var(--glass);backdrop-filter:blur(18px);border:1px solid var(--line);display:flex;align-items:center;justify-content:space-around;padding:0 6px;z-index:3}
+.pbar .bi{flex:1;text-align:center;font-size:10.5px;color:var(--ink2)}
+.pbar .bi.on{color:var(--primary);font-weight:600}
+.pbar .plus{width:56px;height:46px;border-radius:23px;background:var(--primaryHover);color:var(--onPrimary);display:grid;place-items:center;font-size:22px;flex:none}
+.pin{position:absolute;bottom:0;left:0;right:0;padding:10px 16px 30px;background:var(--glass);backdrop-filter:blur(16px);border-top:1px solid var(--line);display:flex;gap:8px;z-index:3}
+.pin .b{flex:1;justify-content:center}
+.pin .b.sec{flex:none}
+.pscrim{position:absolute;inset:0;background:var(--scrim);z-index:10}
+.psheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:28px 28px 0 0;z-index:11;padding:8px 16px 30px;max-height:90%;overflow:hidden;box-shadow:0 -8px 30px rgba(0,0,0,.18)}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+.psheet h5{font-size:18px;margin:0 0 10px;font-weight:700}
+.entry{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:var(--canvas);border-radius:16px;padding:0 14px;min-height:54px;font-size:15px;font-weight:500;margin-bottom:8px;width:100%;text-align:start}
+.entry.main{background:var(--primaryHover);color:var(--onPrimary);border-color:transparent}
+.entry.main .ph{border-color:var(--onPrimary);color:var(--onPrimary)}
+.entry.quiet{background:none;border-style:dashed;color:var(--ink2)}
+.pstrip{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2);padding:0 16px 8px;flex:none;flex-wrap:wrap}
+.mini{width:100%;height:210px;background:var(--paper);border-radius:6px;box-shadow:0 3px 12px rgba(0,0,0,.12);padding:16px;color:#392F4B;font-size:10px;margin-bottom:12px;position:relative}
+.mini .pl{height:6px;border-radius:3px;background:#ECE7F2;margin:6px 0}
+.mini .stamp{position:absolute;top:50px;inset-inline-end:16px;border:2px solid #D16B7A;color:#D16B7A;font-weight:700;padding:0 6px;border-radius:4px;transform:rotate(-8deg);font-size:11px}
+.pmenu{position:absolute;bottom:96px;inset-inline-start:16px;inset-inline-end:16px;z-index:12;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 36px rgba(0,0,0,.22);padding:6px}
+.pmenu .it{display:block;width:100%;text-align:start;border:0;background:none;padding:0 12px;min-height:44px;border-radius:10px;font-size:14px}
+.pmenu .it small{display:block;color:var(--muted);font-size:12px;margin-top:-8px;padding-bottom:6px}
+.pmenu hr{border:0;border-top:1px solid var(--line);margin:4px 8px}
+.search{display:flex;align-items:center;gap:8px;background:var(--field);border-radius:12px;min-height:44px;padding:0 12px;color:var(--muted);font-size:14px;margin-bottom:10px}
+.note{font-size:12px;color:var(--muted);margin:10px 2px}
+@media (max-width:860px){.deskwrap{flex-basis:100%}.phonewrap{margin:0 auto}}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>MUT-2132 · Issue first</h1>
+  <div class="seg" id="altSeg" role="group" aria-label="Alternative">
+    <button data-alt="A" aria-pressed="true">A · Issue + type chips</button>
+    <button data-alt="B" aria-pressed="false">B · Type launcher</button>
+    <button data-alt="C" aria-pressed="false">C · Customer first + chain</button>
+  </div>
+  <div class="seg" id="langSeg" role="group" aria-label="Language">
+    <button data-lang="ar" aria-pressed="true">عربي</button>
+    <button data-lang="en" aria-pressed="false">EN</button>
+    <button data-lang="he" aria-pressed="false">עב</button>
+  </div>
+  <div class="seg" id="themeSeg" role="group" aria-label="Theme">
+    <button data-theme="light" aria-pressed="true">Light</button>
+    <button data-theme="dark" aria-pressed="false">Dark</button>
+  </div>
+</div>
+<main class="wf">
+  <section class="thesis" id="thesis"></section>
+  <nav class="scenes" id="scenes" aria-label="Scenes"></nav>
+  <p class="cap" id="cap"></p>
+  <div class="stage">
+    <div class="deskwrap"><div class="lbl">Portal · desktop 1280</div><div class="fit" id="deskFit"><div class="desk" id="desk"></div></div></div>
+    <div class="phonewrap"><div class="lbl">Phone · iPhone 16</div><div class="phone"><div class="scr" id="phone"></div></div></div>
+  </div>
+</main>
+<script>
+(function(){
+  'use strict';
+  var L = {ar:0,en:1,he:2};
+  var S = {alt:'A',lang:'ar',theme:'light',scene:'entry',menu:false,launcher:false,linked:false,cstep:false,pick:null};
+  try{ var saved = JSON.parse(window.localStorage.getItem('mut2132wf')||'{}'); for(var k in saved){ if(k in S && k!=='menu' && k!=='launcher' && k!=='linked' && k!=='cstep' && k!=='pick') S[k]=saved[k]; } }catch(e){}
+  function save(){ try{ window.localStorage.setItem('mut2132wf', JSON.stringify({alt:S.alt,lang:S.lang,theme:S.theme,scene:S.scene})); }catch(e){} }
+
+  var T = {
+    income:['الدخل','Income','הכנסות'], home:['الرئيسية','Home','ראשי'], expenses:['المصاريف','Expenses','הוצאות'], customers:['الزبائن','Customers','לקוחות'], more:['المزيد','More','עוד'],
+    docs:['المستندات','Documents','מסמכים'], toCollect:['للتحصيل','To collect','לגבייה'], collected:['محصَّل','Collected','התקבל'], partlyCollected:['محصَّل جزئيًا','Partly collected','התקבל חלקית'],
+    toIssue:['للإصدار','To issue','להפקה'], toAttach:['للإرفاق','To attach','לצירוף'],
+    issueDoc:['إصدار مستند','Issue document','הפקת מסמך'], recordNoDoc:['تسجيل بلا مستند','Record without document','רישום ללא מסמך'], addIncome:['إضافة دخل','Add income','הוספת הכנסה'],
+    customer:['الزبون','Customer','לקוח'], docType:['نوع المستند','Document type','סוג מסמך'], lines:['البنود','Lines','שורות'], total:['المجموع','Total','סה״כ'],
+    issue:['إصدار','Issue','הפקה'], cancel:['إلغاء','Cancel','ביטול'], change:['تغيير','Change','שינוי'], choose:['اختر زبونًا','Choose a customer','בחרו לקוח'],
+    addCustomer:['إضافة زبون','Add customer','הוספת לקוח'], skip:['تجاوز (بيع خاص)','Skip (private sale)','דלגו (מכירה פרטית)'], privateSale:['بيع خاص','Private sale','מכירה פרטית'],
+    recent:['الأخيرة','Recent','אחרונים'], newCust:['زبون جديد','New customer','לקוח חדש'],
+    srcPref:['تفضيل الزبون','Customer’s preference','העדפת הלקוח'], srcLastCust:['آخر مستند لهذا الزبون','Last for this customer','האחרון ללקוח הזה'], srcLastBiz:['آخر مستند أصدرته','Your last document','המסמך האחרון שלכם'],
+    nextStep:['الخطوة التالية','Next step','השלב הבא'], linked:['مستندات مرتبطة','Linked documents','מסמכים קשורים'], otherSteps:['خطوات أخرى','Other steps','שלבים נוספים'],
+    actions:['الإجراءات','Actions','פעולות'], issueFromQuote:['إصدار من عرض السعر','Issue from quote','הפקה מהצעת המחיר'], partlyIssued:['صدر جزئيًا','Partly issued','הופקה חלקית'], issuedSt:['صدر','Issued','הופקה'],
+    recordPayment:['تسجيل دفعة','Record payment','רישום תשלום'], remaining:['المتبقي','Remaining','נותר'], cancelled:['ملغى','Cancelled','בוטל'],
+    issueForRecorded:['إصدار للدفعة المسجّلة','Issue for the recorded payment','הפקה לתשלום שנרשם'], creditNote:['إصدار إشعار دائن','Issue credit note','הפקת חשבונית מס זיכוי'],
+    cancelQuote:['إلغاء عرض السعر','Cancel quote','ביטול הצעת המחיר'], cancelTI:['إلغاء فاتورة الصفقة','Cancel transaction invoice','ביטול חשבונית העסקה'],
+    send:['إرسال','Send','שליחה'], download:['تنزيل','Download','הורדה'], share:['مشاركة','Share','שיתוף'], viewPdf:['عرض PDF','View the PDF','הצגת PDF'], similar:['إصدار مستند مشابه','Issue a similar document','הפקת מסמך דומה'],
+    record:['تسجيل','Record','רישום'], scan:['مسح','Scan','סריקה'], chequeIn:['شيك وارد','Cheque in','צ׳ק נכנס'], expense:['مصروف','Expense','הוצאה'],
+    backDocs:['المستندات','Documents','מסמכים'], date:['التاريخ','Date','תאריך'], amount:['المبلغ','Amount','סכום'], number:['الرقم','Number','מספר'],
+    sheep:['خروف بلدي','Local sheep','כבש מקומי'], lamb:['حمل','Lamb','טלה'], transport:['نقل','Transport','הובלה'],
+    vat:['ض.ق.م 18%','VAT 18%','מע״מ 18%'], issueFor:['إصدار لهذا الزبون','Issue for this customer','הפקה ללקוח הזה'], recordPaymentCust:['تسجيل دفعة','Record payment','רישום תשלום'],
+    creditedBy:['إشعار دائن','Credit note','זיכוי'], dueIn:['موعد الدفع','Due','לתשלום עד']
+  };
+  var TN = {
+    quote:['عرض سعر','Quote','הצעת מחיר'], ti:['فاتورة صفقة','Transaction invoice','חשבונית עסקה'], tax:['فاتورة ضريبية','Tax invoice','חשבונית מס'],
+    tir:['فاتورة ضريبية/إيصال','Tax invoice/receipt','חשבונית מס/קבלה'], rec:['إيصال','Receipt','קבלה'], cn:['إشعار دائن','Credit note','חשבונית מס זיכוי']
+  };
+  var MON = ['كانون الأول','Dec','בדצמבר'];
+  function t(k){ var v=T[k]; return v? v[L[S.lang]] : k; }
+  function tn(k){ return TN[k][L[S.lang]]; }
+  function money(n){ return '<bdi class="mono">₪ '+n.toLocaleString('en-US')+'</bdi>'; }
+  function d(day){ return day+' '+MON[L[S.lang]]; }
+  function ph(label,size){ return '<span class="ph '+(size||'ph20')+'" aria-hidden="true">[icon: '+label+']</span>'; }
+  function esc(s){ return String(s); }
+  function dno(n){ return '<bdi dir="ltr">'+n+'</bdi>'; }
+
+  var BIZ = {
+    licensed:{name:'مزرعة الوادي',kind:['مشتغل مرخّص','Licensed dealer','עוסק מורשה'],types:['quote','ti','tax','tir','rec']},
+    exempt:{name:'مزرعة أبو سليم',kind:['مشتغل معفى','Exempt dealer','עוסק פטור'],types:['quote','ti','rec']},
+    company:{name:'مواشي الجليل م.ض.',kind:['شركة','Company','חברה'],types:['quote','ti','tax','tir','rec']},
+    elsewhere:{name:'مزرعة التلّة',kind:['مشتغل مرخّص','Licensed dealer','עוסק מורשה'],types:[]}
+  };
+  var CUST = {
+    akh:{name:'ملحمة الأخوين',ini:'أ',usual:'ti'},
+    abu:{name:'ملحمة أبو أحمد',ini:'ب',usual:'tir'},
+    nur:{name:'ملحمة النور',ini:'ن',usual:null},
+    sha:{name:'ملحمة الشلبي',ini:'ش',usual:'tax'}
+  };
+
+  /* documents and chains */
+  var DOCS = {
+    QT7:{type:'quote',no:'QT-0007',cust:'akh',amt:58000,day:2,rem:29000,state:'partly'},
+    TI11:{type:'ti',no:'300-0011',cust:'akh',amt:29000,day:3,dead:true},
+    TI12:{type:'ti',no:'300-0012',cust:'akh',amt:29000,day:4,rem:19000,state:'partlyCollected'},
+    TIR31:{type:'tir',no:'320-0031',cust:'akh',amt:10000,day:9},
+    T40:{type:'tax',no:'305-0040',cust:'abu',amt:8700,day:1,rem:0,state:'collected'},
+    R55:{type:'rec',no:'400-0055',cust:'abu',amt:8700,day:8},
+    T44:{type:'tax',no:'305-0044',cust:'sha',amt:12400,day:5,rem:6000,state:'partlyCollected'},
+    R58:{type:'rec',no:'400-0058',cust:'sha',amt:4000,day:10},
+    CN3:{type:'cn',no:'330-0003',cust:'sha',amt:2400,day:12},
+    T46:{type:'tax',no:'305-0046',cust:'nur',amt:6500,day:11,rem:6500,state:'toCollect',recorded:6500},
+    E4:{type:'ti',no:'300-0004',cust:'akh',amt:9600,day:6,rem:9600,state:'toCollect',biz:'exempt'}
+  };
+  var CHAINS = {
+    QT7:['QT7','TI11','TI12','TIR31'], TI12:['QT7','TI11','TI12','TIR31'], T40:['T40','R55'], T44:['T44','R58','CN3'], T46:['T46'], E4:['E4']
+  };
+  var DOCSCENE = {QT7:'doc-quote',TI12:'doc-ti',T40:'doc-paid',T44:'doc-credit',T46:'doc-elsewhere',E4:'doc-exempt'};
+  /* next steps from flow-map.md */
+  function steps(id){
+    switch(id){
+      case 'QT7': return {main:{act:'issueFromQuote',to:'ti',amt:29000,go:'issue-pref'},others:[{act:'issueFromQuote',to:'tax',amt:29000},{act:'issueFromQuote',to:'tir',amt:29000},{act:'cancelQuote',danger:true}]};
+      case 'TI12': return {main:{act:'recordPayment',to:'tir',amt:19000},others:[{act:'issueTaxOpen',to:'tax',amt:19000},{act:'cancelTI',danger:true}]};
+      case 'T44': return {main:{act:'recordPayment',to:'rec',amt:6000},others:[{act:'creditNote',to:'cn'}]};
+      case 'T46': return {main:{act:'issueForRecorded',to:'rec',amt:6500},others:[{act:'creditNote',to:'cn'}]};
+      case 'E4': return {main:{act:'recordPayment',to:'rec',amt:9600},others:[{act:'cancelTI',danger:true}]};
+      default: return null;
+    }
+  }
+  function actLabel(s){
+    if(s.act==='issueTaxOpen') return [ 'إصدار فاتورة ضريبية','Issue tax invoice','הפקת חשבונית מס' ][L[S.lang]];
+    return t(s.act);
+  }
+  function stepMeta(s){ if(!s.to||s.act==='creditNote') return ''; return tn(s.to)+(s.amt? ' · '+money(s.amt):''); }
+
+  var SCENES = [
+    {id:'entry',g:'Start',label:'Income: where Issue sits',biz:'licensed',kind:'entry'},
+    {id:'client',g:'Start',label:'Customer page (returning)',biz:'licensed',kind:'client'},
+    {id:'issue-pref',g:'Issue: suggested type',label:'Returning · saved preference',biz:'licensed',kind:'issue',cust:'akh',sug:'ti',src:'srcPref'},
+    {id:'issue-last',g:'Issue: suggested type',label:'Returning · no preference',biz:'licensed',kind:'issue',cust:'abu',sug:'tir',src:'srcLastCust'},
+    {id:'issue-new',g:'Issue: suggested type',label:'New customer',biz:'licensed',kind:'issue',cust:'nur',isNew:true,sug:'tir',src:'srcLastBiz'},
+    {id:'issue-skip',g:'Issue: suggested type',label:'No customer (Skip)',biz:'licensed',kind:'issue',cust:null,skip:true,sug:'rec',src:null},
+    {id:'issue-exempt',g:'Issue: suggested type',label:'Exempt dealer',biz:'exempt',kind:'issue',cust:'akh',sug:'ti',src:'srcPref'},
+    {id:'issue-company',g:'Issue: suggested type',label:'Company · first document',biz:'company',kind:'issue',cust:'nur',isNew:true,sug:'tax',src:null},
+    {id:'doc-quote',g:'Next step + linked',label:'Quote partly issued',biz:'licensed',kind:'doc',doc:'QT7'},
+    {id:'doc-ti',g:'Next step + linked',label:'Transaction invoice, part paid',biz:'licensed',kind:'doc',doc:'TI12'},
+    {id:'doc-elsewhere',g:'Next step + linked',label:'Payment recorded elsewhere',biz:'licensed',kind:'doc',doc:'T46'},
+    {id:'doc-credit',g:'Next step + linked',label:'Credited + part paid',biz:'licensed',kind:'doc',doc:'T44'},
+    {id:'doc-paid',g:'Next step + linked',label:'Paid, nothing left',biz:'licensed',kind:'doc',doc:'T40'},
+    {id:'doc-exempt',g:'Next step + linked',label:'Exempt: transaction invoice',biz:'exempt',kind:'doc',doc:'E4'},
+    {id:'elsewhere',g:'No change',label:'Issues in another system',biz:'elsewhere',kind:'elsewhere'},
+    {id:'staff',g:'No change',label:'Staff without issuing',biz:'licensed',kind:'staff'}
+  ];
+  function scene(){ for(var i=0;i<SCENES.length;i++) if(SCENES[i].id===S.scene) return SCENES[i]; return SCENES[0]; }
+
+  var THESIS = {
+    A:{h:'A · One Issue button; the type is a row of chips with the suggestion already chosen',rec:true,
+       p:['Issue document is the single filled button wherever income starts; Record without document sits beside it as a quiet text button. The drawer asks for the customer first (MUT-1956), and the type chips below follow the customer until the person taps one. Why it was chosen sits behind a small icon (tooltip / long-press), never a line of text.',
+          'Document page: the bottom bar’s main button IS the next step, named with the document it makes; other legal steps open from Actions. Linked documents are one grouped list in the rail, rows bare, a state word only on a cancelled or credited row.',
+          'Best at: fewest new parts (drawer + bar from MUT-1584 B), groups instead of per-row chips. Costs: the full type list is always visible (5 chips for a licensed dealer). Learns from: Morning (follow-on carries details), Zoho (one Convert button + visible status).']},
+    B:{h:'B · The button names the document: a split button and a type launcher',rec:false,
+       p:['The split button’s face says the suggested document (“Issue transaction invoice”); its arrow opens a launcher: suggested on top, the others grouped, Record without document last. Picking the type comes before the customer.',
+          'Document page: a Next step card in the rail (main + Other steps as text buttons); Linked documents is one row with a count that opens a drawer.',
+          'Best at: one tap for the regular butcher from his page. Costs: the type is fixed before the customer is known on Income/Home, so the preference can’t help there; two surfaces for linked documents. Learns from: Morning’s type picker, iCount’s New pop-up.']},
+    C:{h:'C · Customer first: picking the customer sets the type; the document carries its chain as a stepper',rec:false,
+       p:['Issue opens straight on the customer step (search, recents, Add, Skip). Choosing a customer sets the type; the drawer title reads “Transaction invoice · ملحمة الأخوين” with Change.',
+          'Document page: a stepper across the top shows the chain in issue order (cancelled struck through) and a dashed node for the next document, which is also the bar’s main button.',
+          'Best at: reading where you are in quote → transaction invoice → tax invoice/receipt. Costs: a stepper is a straight line, but chains branch (a quote issued in parts, a credit); the customer list shows each customer’s usual type as a line (more text per row). Learns from: QuickBooks progress summary, Shopify order timeline.']}
+  };
+
+  /* ---------- desktop pieces ---------- */
+  function chromeD(biz){
+    return '<div class="chrome"><span class="pchip"><i></i>'+esc(BIZ[biz].name)+' ▾</span>'+
+      '<span class="pill"><span>'+t('home')+'</span><span class="on">'+t('income')+'</span><span>'+t('expenses')+'</span><span>'+t('customers')+'</span></span>'+
+      '<span class="special" aria-label="More">'+ph('special','ph20')+'</span><span class="you">ب</span></div>';
+  }
+  function incomeHeadActions(sc){
+    if(sc.kind==='elsewhere') return '<button class="b sec">'+t('toAttach')+'</button><button class="b fill">'+t('addIncome')+'</button>';
+    if(sc.kind==='staff') return '<button class="b fill">'+t('addIncome')+'</button>';
+    if(S.alt==='B'){
+      return '<div class="split"><button class="b fill" data-go="issue-new">'+t('issue')+' '+tn('tir')+'</button><button class="b fill" data-act="launcher" aria-label="'+t('docType')+'">▾</button>'+(S.launcher? launcherD(null,'tir'):'')+'</div>';
+    }
+    return '<button class="b ghost" data-act="noop">'+t('recordNoDoc')+'</button><button class="b fill" data-act="issue">'+ph('issue-document','ph16')+t('issueDoc')+'</button>';
+  }
+  function launcherD(cust,sug){
+    var biz='licensed', types=BIZ[biz].types, h='<div class="pop" style="top:52px;inset-inline-end:0">';
+    h+='<button class="it sug" data-go="'+(cust?'issue-pref':'issue-new')+'">'+ph(sug)+tn(sug)+'</button>';
+    h+='<div class="gh">'+t('docs')+'</div>';
+    types.forEach(function(k){ if(k!==sug) h+='<button class="it" data-go="issue-new">'+ph(k)+tn(k)+'</button>'; });
+    h+='<hr><button class="it" data-act="noop">'+t('recordNoDoc')+'</button></div>';
+    return h;
+  }
+  function rowsD(){
+    var ids=['TI12','QT7','T46','T44','TIR31','T40'];
+    var h='<div class="tbl"><div class="tr h"><span>'+t('number')+'</span><span>'+t('customer')+'</span><span>'+t('docType')+'</span><span>'+t('date')+'</span><span class="amt">'+t('amount')+'</span></div>';
+    ids.forEach(function(id){ var x=DOCS[id];
+      h+='<div class="tr" data-go="'+(DOCSCENE[id]||'')+'"><span class="mono">'+dno(x.no)+'</span><span dir="auto">'+CUST[x.cust].name+'</span><span class="sub">'+tn(x.type)+'</span><span class="sub">'+d(x.day)+'</span><span class="amt">'+money(x.amt)+'</span></div>';
+    });
+    return h+'</div>';
+  }
+  function incomePageD(sc){
+    return '<div class="pg"><div class="pghead"><h2>'+t('income')+'</h2>'+incomeHeadActions(sc)+'</div>'+
+      '<div class="tabs"><span class="on">'+t('docs')+'</span><span>'+t('toCollect')+'</span><span>'+t('collected')+'</span><span>'+(sc.kind==='elsewhere'?t('toAttach'):t('toIssue'))+'<span class="n mono">2</span></span></div>'+rowsD()+'</div>';
+  }
+  function clientPageD(){
+    var c=CUST.akh, acts;
+    if(S.alt==='B') acts='<div class="split"><button class="b fill" data-go="issue-pref">'+t('issue')+' '+tn('ti')+'</button><button class="b fill" data-act="launcher">▾</button>'+(S.launcher? launcherD('akh','ti'):'')+'</div>';
+    else acts='<button class="b ghost">'+t('recordNoDoc')+'</button><button class="b fill" data-go="issue-pref">'+ph('issue-document','ph16')+t('issueDoc')+'</button>';
+    var h='<div class="pg"><div class="pghead"><span class="av" style="width:44px;height:44px">'+c.ini+'</span><h2 dir="auto">'+c.name+'</h2>'+acts+'</div>';
+    h+='<div class="tabs"><span class="on">'+t('docs')+'</span><span>'+t('toCollect')+'</span><span>'+t('collected')+'</span></div><div class="tbl">';
+    ['TI12','QT7','TIR31'].forEach(function(id){ var x=DOCS[id]; h+='<div class="tr" data-go="'+(DOCSCENE[id]||'')+'"><span class="mono">'+dno(x.no)+'</span><span class="sub">'+tn(x.type)+'</span><span></span><span class="sub">'+d(x.day)+'</span><span class="amt">'+money(x.amt)+'</span></div>'; });
+    return h+'</div></div>';
+  }
+  function srcIcon(src){ if(!src) return ''; return '<span class="tip show">'+ph('suggested','ph16')+'<span class="tt">'+t(src)+'</span></span>'; }
+  function linesBlock(sc){
+    var exempt = sc.biz==='exempt', rows;
+    if(sc.skip) rows=[['lamb',1,1450]];
+    else rows=[['sheep',20,1450],['transport',1,600]];
+    var sum=0, h='<div class="lines">';
+    rows.forEach(function(r){ var a=r[1]*r[2]; sum+=a; h+='<div class="ln"><span>'+t(r[0])+'</span><span class="q mono">×'+r[1]+'</span><span class="a">'+money(a)+'</span></div>'; });
+    var type=curType(sc);
+    if(!exempt && (type==='tax'||type==='tir'||type==='ti')){ var v=Math.round(sum*0.18); h+='<div class="ln"><span class="q">'+t('vat')+'</span><span class="a">'+money(v)+'</span></div>'; sum+=v; }
+    h+='<div class="ln tot"><span>'+t('total')+'</span><span class="a">'+money(sum)+'</span></div></div>';
+    return h;
+  }
+  function curType(sc){ return (S.pick && S.pick.scene===sc.id)? S.pick.type : sc.sug; }
+  function allowedTypes(sc){ if(sc.skip) return ['rec']; return BIZ[sc.biz].types; }
+  function customerField(sc){
+    if(sc.skip) return '<div class="field"><span class="cpick">'+t('privateSale')+'<button class="x" aria-label="'+t('change')+'">✕</button></span></div>';
+    var c=CUST[sc.cust];
+    return '<div class="field"><span class="cpick" dir="auto">'+c.name+'<button class="x" aria-label="'+t('change')+'">✕</button></span></div>';
+  }
+  function typeChips(sc){
+    var cur=curType(sc), kept=!(S.pick&&S.pick.scene===sc.id), h='<div class="chips" role="radiogroup" aria-label="'+t('docType')+'">';
+    allowedTypes(sc).forEach(function(k){ h+='<button class="tc" role="radio" data-type="'+k+'" aria-pressed="'+(k===cur)+'">'+tn(k)+(k===cur&&kept&&sc.src?' '+srcIcon(sc.src):'')+'</button>'; });
+    return h+'</div>';
+  }
+  function customerStepD(){
+    var h='<div class="search">'+ph('search','ph16')+t('choose')+'</div><div class="fl">'+t('recent')+'</div><div class="list">';
+    [['akh','issue-pref'],['abu','issue-last'],['sha','issue-last']].forEach(function(p){ var c=CUST[p[0]];
+      h+='<div class="li" data-go="'+p[1]+'"><span class="av">'+c.ini+'</span><span class="t"><b dir="auto">'+c.name+'</b>'+(S.alt==='C'&&c.usual?'<span>'+tn(c.usual)+'</span>':'')+'</span></div>'; });
+    h+='<div class="li act" data-go="issue-new">'+ph('add','ph20')+t('addCustomer')+'</div></div>';
+    h+='<div style="margin-top:12px"><button class="b sec" data-go="issue-skip">'+t('skip')+'</button></div>';
+    return h;
+  }
+  function issueDrawerD(sc){
+    var type=curType(sc), title, body='';
+    if(S.alt==='A' && S.cstep){
+      var pre={id:'pre',biz:'licensed',sug:'tir',src:'srcLastBiz'};
+      title=t('issueDoc'); body='<div class="fl">'+t('customer')+'</div>'+customerStepD()+'<div class="fl">'+t('docType')+'</div>'+typeChips(pre);
+      return drawerD(title, body, '<button class="b sec">'+t('cancel')+'</button><button class="b fill" disabled>'+t('issue')+' '+tn('tir')+'</button>');
+    }
+    if(S.alt==='C' && S.cstep){
+      title=t('issueDoc'); body=customerStepD();
+      return drawerD(title, body, '<button class="b sec">'+t('cancel')+'</button>');
+    }
+    if(S.alt==='A'){
+      title=t('issueDoc');
+      body+='<div class="fl">'+t('customer')+'</div>'+customerField(sc);
+      body+='<div class="fl">'+t('docType')+'</div>'+typeChips(sc);
+    } else if(S.alt==='B'){
+      title=tn(type);
+      body+='<div class="fl">'+t('customer')+'</div>'+customerField(sc);
+    } else {
+      title=tn(type)+' · '+(sc.skip?t('privateSale'):'<span dir="auto">'+CUST[sc.cust].name+'</span>');
+      body+='<div style="display:flex;gap:4px;flex-wrap:wrap"><button class="tlink" data-act="cchange">'+t('change')+': '+t('docType')+'</button><button class="tlink" data-act="cstep">'+t('change')+': '+t('customer')+'</button></div>';
+      if(S.pick&&S.pick.scene===sc.id&&S.pick.open) body+=typeChips(sc);
+    }
+    if(sc.isNew && S.alt!=='C') body+='<div class="note">'+t('newCust')+'</div>';
+    body+='<div class="fl">'+t('lines')+'</div>'+linesBlock(sc);
+    var foot='<button class="b sec">'+t('cancel')+'</button><button class="b fill" data-act="issued">'+t('issue')+' '+tn(type)+'</button>';
+    var extra='';
+    if(S.alt==='B'){
+      extra='<span style="position:relative"><button class="tlink" data-act="launcher">'+t('change')+'</button>';
+      if(S.launcher){ extra+='<div class="pop" style="top:44px;inset-inline-start:0">'; allowedTypes(sc).forEach(function(k){ extra+='<button class="it'+(k===type?' sug':'')+'" data-type="'+k+'">'+ph(k)+tn(k)+'</button>'; }); extra+='</div>'; }
+      extra+='</span>';
+    }
+    return drawerD(title, body, foot, extra);
+  }
+  function drawerD(title, body, foot, extra){
+    return '<div class="scrimd"></div><div class="drawer" role="dialog" aria-label="'+t('issueDoc')+'"><div class="dh"><h3>'+title+'</h3>'+(extra||'')+'<button class="x" aria-label="close" data-go="entry">✕</button></div><div class="db">'+body+'</div><div class="df">'+foot+'</div></div>';
+  }
+  function paperD(x){
+    var stamp = x.dead? '<div class="stamp">'+t('cancelled')+'</div>' : '';
+    return '<div class="paper"><div class="pt"><div><b>'+BIZ[x.biz||'licensed'].name+'</b><div class="pl" style="width:140px"></div></div><div style="text-align:end"><h4>'+tn(x.type)+'</h4><div class="mono">'+dno(x.no)+'</div></div></div>'+stamp+
+      '<div dir="auto" style="margin-bottom:16px">'+CUST[x.cust].name+'</div><div class="pr"><span>'+t('sheep')+'</span><span class="mono">'+money(x.amt)+'</span></div><div class="pl" style="width:70%"></div><div class="pl" style="width:50%"></div><div class="pr" style="font-weight:700"><span>'+t('total')+'</span><span>'+money(x.amt)+'</span></div></div>';
+  }
+  function stateLine(x){
+    var h='';
+    if(x.state==='partly') h+='<span>'+t('partlyIssued')+'</span> · <span>'+t('remaining')+' '+money(x.rem)+'</span>';
+    else if(x.state==='partlyCollected') h+='<span>'+t('partlyCollected')+'</span> · <span>'+t('remaining')+' '+money(x.rem)+'</span>';
+    else if(x.state==='toCollect') h+='<span>'+t('toCollect')+' '+money(x.rem)+'</span>';
+    else if(x.state==='collected') h+='<span>'+t('collected')+'</span>';
+    return h;
+  }
+  function linkedListD(id, compact){
+    var ch=CHAINS[id]; if(!ch||ch.length<2) return '';
+    var h='<div class="list">';
+    ch.forEach(function(k){ var x=DOCS[k]; var cls='li'+(k===id?' cur':'')+(x.dead?' dead':'');
+      var go=DOCSCENE[k] && k!==id ? ' data-go="'+DOCSCENE[k]+'"' : '';
+      h+='<div class="'+cls+'"'+go+'>'+ph(x.type,'ph20')+'<span class="t"><b>'+tn(x.type)+' <span class="mono" style="display:inline">'+dno(x.no)+'</span></b><span>'+d(x.day)+' · '+money(x.amt)+'</span></span>'+(x.dead?'<span class="badge neu">'+t('cancelled')+'</span>':'')+'</div>';
+    });
+    return h+'</div>';
+  }
+  function chainC(id){
+    var ch=CHAINS[id]||[id], st=steps(id), h='<div class="chain" role="list" aria-label="'+t('linked')+'">';
+    ch.forEach(function(k){ var x=DOCS[k]; var cls='node'+(k===id?' cur':'')+(x.dead?' dead':'');
+      var go=DOCSCENE[k]&&k!==id?' data-go="'+DOCSCENE[k]+'"':'';
+      h+='<div class="'+cls+'" role="listitem"'+go+'><i class="dotn"></i><b>'+tn(x.type)+'</b><span class="mono">'+dno(x.no)+'</span><span>'+money(x.amt)+'</span></div>';
+    });
+    if(st && st.main.to && st.main.act!=='creditNote') h+='<div class="node next" role="listitem" data-act="issued"><i class="dotn"></i><b>'+tn(st.main.to)+'</b><span>'+money(st.main.amt)+'</span></div>';
+    return h+'</div>';
+  }
+  function menuD(id){
+    var st=steps(id), h='<div class="menu" role="menu">';
+    if(st){ st.others.forEach(function(o){ h+='<button class="it'+(o.danger?' danger':'')+'" role="menuitem">'+actLabel(o)+(o.to&&o.act==='issueFromQuote'?'<small>'+stepMeta(o)+'</small>':'')+'</button>'; }); h+='<hr>'; }
+    h+='<button class="it" role="menuitem">'+t('send')+'</button><button class="it" role="menuitem">'+t('viewPdf')+'</button><button class="it" role="menuitem">'+t('download')+'</button><button class="it" role="menuitem">'+t('similar')+'</button></div>';
+    return h;
+  }
+  function docPageD(sc){
+    var id=sc.doc, x=DOCS[id], st=steps(id), h='<div class="pg" style="padding-bottom:0">';
+    if(S.alt==='C') h+=chainC(id);
+    h+='<div class="docpg" style="height:'+(S.alt==='C'?'560px':'640px')+'"><div class="pdfcol">'+paperD(x)+'</div><div class="rail">';
+    h+='<span class="back">‹ '+t('backDocs')+'</span><h3>'+tn(x.type)+' <span class="mono">'+dno(x.no)+'</span></h3><div class="sline">'+stateLine(x)+'</div>';
+    h+='<dl class="facts"><dt>'+t('customer')+'</dt><dd dir="auto">'+CUST[x.cust].name+'</dd><dt>'+t('date')+'</dt><dd>'+d(x.day)+'</dd><dt>'+t('amount')+'</dt><dd>'+money(x.amt)+'</dd>'+(x.recorded?'<dt>'+t('collected')+'</dt><dd>'+money(x.recorded)+' '+srcIconRec()+'</dd>':'')+'</dl>';
+    if(S.alt==='A'){
+      if(st) h+='<div class="sect"><h5>'+t('nextStep')+'</h5><div class="stepmeta" style="margin:0">'+stepMeta(st.main)+'</div></div>';
+      var ll=linkedListD(id); if(ll) h+='<div class="sect"><h5>'+t('linked')+'</h5>'+ll+'</div>';
+    } else if(S.alt==='B'){
+      if(st){ h+='<div class="stepcard"><div class="sect"><h5 style="margin-top:0">'+t('nextStep')+'</h5></div><button class="b fill" data-act="issued">'+actLabel(st.main)+'</button><div class="stepmeta">'+stepMeta(st.main)+'</div>';
+        h+='<div class="fl" style="margin-top:10px">'+t('otherSteps')+'</div>';
+        st.others.forEach(function(o){ h+='<button class="tlink"'+(o.danger?' style="color:var(--roseInk)"':'')+'>'+actLabel(o)+(o.act==='issueFromQuote'?' · '+tn(o.to):'')+'</button>'; });
+        h+='</div>'; }
+      var ch=CHAINS[id]; if(ch&&ch.length>1) h+='<div class="list"><div class="li" data-act="linked">'+ph('linked','ph20')+'<span class="t"><b>'+t('linked')+'</b></span><span class="mono">'+(ch.length-1)+'</span> ›</div></div>';
+    } else {
+      if(st) h+='<div class="sect"><h5>'+t('nextStep')+'</h5><div class="stepmeta" style="margin:0">'+stepMeta(st.main)+'</div></div>';
+    }
+    h+='</div></div></div>';
+    /* bottom bar (MUT-1584 B) */
+    var main;
+    if(S.alt==='B' || !st) main='<button class="b fill">'+(x.state==='collected'||!st?t('download'):t('send'))+'</button>';
+    else main='<button class="b fill" data-act="issued">'+actLabel(st.main)+'</button>';
+    h+='<div class="dbar"><span class="meta">'+(st&&S.alt!=='B'?t('nextStep'):'')+'</span><button class="b sec" data-act="menu">'+t('actions')+' ▴</button>'+main+'</div>';
+    if(S.menu) h+=menuD(id);
+    if(S.linked && S.alt==='B') h+=drawerD(t('linked'), linkedListD(id), '<button class="b sec" data-act="linked">'+t('cancel')+'</button>');
+    return h;
+  }
+  function srcIconRec(){ return '<span class="tip">'+ph('cheque','ph16')+'<span class="tt">'+t('chequeIn')+' · '+d(11)+'</span></span>'; }
+
+  function renderDesk(){
+    var sc=scene(), h=chromeD(sc.biz);
+    if(sc.kind==='entry'||sc.kind==='elsewhere'||sc.kind==='staff'){ h+=incomePageD(sc); if(S.cstep) h+=issueDrawerD(SCENES[2]); }
+    else if(sc.kind==='client') h+=clientPageD();
+    else if(sc.kind==='issue'){
+      if(S.alt==='C' && (sc.id==='issue-new'||sc.id==='issue-company') && !S.cstep){ /* C shows the step result: new customer saved, type set */ }
+      h+=incomePageD(sc)+issueDrawerD(sc);
+    }
+    else if(sc.kind==='doc') h+=docPageD(sc);
+    document.getElementById('desk').innerHTML=h;
+  }
+
+  /* ---------- phone pieces ---------- */
+  function statusP(){ return '<div class="status"><span class="mono">09:41</span><span>●●●</span></div>'; }
+  function barP(on){ return '<div class="pbar"><span class="bi'+(on==='home'?' on':'')+'">'+t('home')+'</span><span class="bi'+(on==='income'?' on':'')+'">'+t('income')+'</span><span class="plus" data-act="sheet">+</span><span class="bi">'+t('expenses')+'</span><span class="bi">'+t('more')+'</span></div>'; }
+  function rowsP(){
+    var h='<div class="list">';
+    ['TI12','QT7','T46','T44'].forEach(function(id){ var x=DOCS[id]; h+='<div class="li" data-go="'+(DOCSCENE[id]||'')+'"><span class="t"><b dir="auto">'+CUST[x.cust].name+'</b><span>'+tn(x.type)+' · '+d(x.day)+'</span></span>'+money(x.amt)+'</div>'; });
+    return h+'</div>';
+  }
+  function recordSheetP(sc){
+    var h='<div class="pscrim" data-act="sheet"></div><div class="psheet"><div class="grab"></div><h5>'+t('record')+'</h5>';
+    if(sc.kind==='elsewhere'||sc.kind==='staff'){
+      h+='<button class="entry main">'+ph('income','ph20')+t('addIncome')+'</button><button class="entry">'+ph('scan','ph20')+t('scan')+'</button><button class="entry">'+ph('cheque','ph20')+t('chequeIn')+'</button>'+(sc.kind==='elsewhere'?'<button class="entry">'+ph('attach','ph20')+t('toAttach')+'</button>':'');
+    } else if(S.alt==='B' && S.launcher){
+      h+='<button class="entry main" data-go="issue-new">'+ph('tir','ph20')+tn('tir')+'</button>';
+      BIZ.licensed.types.forEach(function(k){ if(k!=='tir') h+='<button class="entry" data-go="issue-new">'+ph(k,'ph20')+tn(k)+'</button>'; });
+      h+='<button class="entry quiet">'+t('recordNoDoc')+'</button>';
+    } else {
+      var lbl = S.alt==='B' ? t('issue')+' '+tn('tir') : t('issueDoc');
+      h+='<div style="display:flex;gap:8px"><button class="entry main" style="flex:1" '+(S.alt==='B'?'data-go="issue-new"':'data-act="issue"')+'>'+ph('issue-document','ph20')+lbl+'</button>'+(S.alt==='B'?'<button class="entry main" style="flex:none;width:54px;justify-content:center" data-act="launcher">▾</button>':'')+'</div>';
+      h+='<button class="entry">'+ph('scan','ph20')+t('scan')+'</button><button class="entry">'+ph('cheque','ph20')+t('chequeIn')+'</button><button class="entry quiet">'+t('recordNoDoc')+'</button>';
+    }
+    return h+'</div>';
+  }
+  function incomeP(sc){
+    var h=statusP()+'<div class="phd"><span class="ttl">'+t('income')+'</span><span class="ib">'+ph('bell','ph16')+'</span></div><div class="pb">';
+    h+='<div class="tabs" style="font-size:13px"><span class="on">'+t('docs')+'</span><span>'+t('toCollect')+'</span><span>'+(sc.kind==='elsewhere'?t('toAttach'):t('toIssue'))+'</span></div>'+rowsP()+'</div>'+barP('income');
+    if(S.cstep && S.alt!=='B') return h+customerStepP();
+    return h+recordSheetP(sc);
+  }
+  function clientP(){
+    var c=CUST.akh, h=statusP()+'<div class="phd"><span class="ib">‹</span><span class="ttl sm" dir="auto">'+c.name+'</span></div><div class="pb">';
+    if(S.alt==='B') h+='<div style="display:flex;gap:8px;margin-bottom:12px"><button class="b fill" style="flex:1;justify-content:center" data-go="issue-pref">'+t('issue')+' '+tn('ti')+'</button><button class="b fill" data-act="launcher">▾</button></div>';
+    else h+='<div style="display:flex;gap:8px;margin-bottom:12px"><button class="b fill" style="flex:1;justify-content:center" data-go="issue-pref">'+t('issueDoc')+'</button><button class="b sec">'+t('recordPaymentCust')+'</button></div><button class="tlink" style="margin-top:-8px">'+t('recordNoDoc')+'</button>';
+    h+='<div class="list">';
+    ['TI12','QT7','TIR31'].forEach(function(id){ var x=DOCS[id]; h+='<div class="li" data-go="'+(DOCSCENE[id]||'')+'"><span class="t"><b>'+tn(x.type)+' <span class="mono" style="display:inline">'+dno(x.no)+'</span></b><span>'+d(x.day)+'</span></span>'+money(x.amt)+'</div>'; });
+    h+='</div></div>'+barP('');
+    if(S.alt==='B'&&S.launcher){ h+='<div class="pscrim" data-act="launcher"></div><div class="psheet"><div class="grab"></div><h5>'+t('issueDoc')+'</h5><button class="entry main" data-go="issue-pref">'+ph('ti','ph20')+tn('ti')+'</button>';
+      ['quote','tax','tir','rec'].forEach(function(k){ h+='<button class="entry" data-go="issue-pref">'+ph(k,'ph20')+tn(k)+'</button>'; }); h+='<button class="entry quiet">'+t('recordNoDoc')+'</button></div>'; }
+    return h;
+  }
+  function customerStepP(){
+    var h='<div class="pscrim"></div><div class="psheet" style="height:88%"><div class="grab"></div><h5>'+t('customer')+'</h5><div class="search">'+ph('search','ph16')+t('choose')+'</div><div class="list">';
+    [['akh','issue-pref'],['abu','issue-last'],['sha','issue-last']].forEach(function(p){ var c=CUST[p[0]]; h+='<div class="li" data-go="'+p[1]+'"><span class="av">'+c.ini+'</span><span class="t"><b dir="auto">'+c.name+'</b>'+(S.alt==='C'&&c.usual?'<span>'+tn(c.usual)+'</span>':'')+'</span></div>'; });
+    h+='<div class="li act" data-go="issue-new">'+ph('add','ph20')+t('addCustomer')+'</div></div><button class="b sec" style="margin-top:12px;width:100%;justify-content:center" data-go="issue-skip">'+t('skip')+'</button></div>';
+    return h;
+  }
+  function issueP(sc){
+    var type=curType(sc), h=statusP();
+    var title = S.alt==='A' ? t('issueDoc') : S.alt==='B' ? tn(type) : tn(type);
+    h+='<div class="phd"><span class="ib" data-go="entry">✕</span><span class="ttl sm">'+title+'</span>'+(S.alt==='B'?'<button class="tlink" data-act="launcher">'+t('change')+'</button>':'')+'</div><div class="pb">';
+    var cust = sc.skip? t('privateSale') : '<span dir="auto">'+CUST[sc.cust].name+'</span>';
+    h+='<div class="card"><div class="ch">'+t('customer')+'</div><div class="cv">'+cust+'<button class="tlink"'+(S.alt==='C'?' data-act="cstep"':'')+'>'+t('change')+'</button></div></div>';
+    if(S.alt==='A'||(S.alt==='C'&&S.pick&&S.pick.scene===sc.id&&S.pick.open)) h+='<div class="card"><div class="ch">'+t('docType')+'</div>'+typeChips(sc)+'</div>';
+    else if(S.alt==='C') h+='<div class="card"><div class="ch">'+t('docType')+'</div><div class="cv">'+tn(type)+' '+srcIcon(sc.src)+'<button class="tlink" data-act="cchange">'+t('change')+'</button></div></div>';
+    h+='<div class="card"><div class="ch">'+t('lines')+'</div>'+linesBlock(sc)+'</div></div>';
+    h+='<div class="pin"><button class="b fill" data-act="issued">'+t('issue')+' '+tn(type)+'</button></div>';
+    if(S.alt==='B'&&S.launcher){ h+='<div class="pscrim" data-act="launcher"></div><div class="psheet"><div class="grab"></div><h5>'+t('docType')+'</h5>';
+      allowedTypes(sc).forEach(function(k){ h+='<button class="entry'+(k===type?' main':'')+'" data-type="'+k+'">'+ph(k,'ph20')+tn(k)+'</button>'; }); h+='</div>'; }
+    if(S.cstep&&S.alt==='C') h+=customerStepP();
+    return h;
+  }
+  function docP(sc){
+    var id=sc.doc, x=DOCS[id], st=steps(id), h=statusP();
+    h+='<div class="phd"><span class="ib">‹</span><span class="ttl sm">'+tn(x.type)+' <span class="mono">'+dno(x.no)+'</span></span></div>';
+    h+='<div class="pstrip">'+stateLine(x)+'</div><div class="pb">';
+    if(S.alt==='C'){ h+='<div style="margin:0 -6px">'+chainC(id).replace('class="chain"','class="chain" style="margin-bottom:10px"')+'</div>'; }
+    h+='<div class="mini"><b>'+tn(x.type)+'</b> <span class="mono">'+dno(x.no)+'</span>'+(x.dead?'<div class="stamp">'+t('cancelled')+'</div>':'')+'<div dir="auto" style="margin:8px 0">'+CUST[x.cust].name+'</div><div class="pl" style="width:80%"></div><div class="pl" style="width:60%"></div><div class="pl" style="width:70%"></div><div style="display:flex;justify-content:space-between;margin-top:10px;font-weight:700"><span>'+t('total')+'</span><span>'+money(x.amt)+'</span></div></div>';
+    if(S.alt==='A'){
+      if(st) h+='<div class="sect"><h5>'+t('nextStep')+'</h5><div class="stepmeta" style="margin:0 0 8px">'+stepMeta(st.main)+'</div></div>';
+      var ll=linkedListD(id); if(ll) h+='<div class="sect"><h5>'+t('linked')+'</h5>'+ll+'</div>';
+    } else if(S.alt==='B'){
+      if(st){ h+='<div class="stepcard" style="margin-bottom:10px"><h5 style="margin:0 0 8px;font-size:13px;color:var(--ink2)">'+t('nextStep')+'</h5><button class="b fill" data-act="issued">'+actLabel(st.main)+'</button><div class="stepmeta">'+stepMeta(st.main)+'</div>';
+        st.others.slice(0,2).forEach(function(o){ h+='<button class="tlink">'+actLabel(o)+(o.act==='issueFromQuote'?' · '+tn(o.to):'')+'</button>'; }); h+='</div>'; }
+      var ch=CHAINS[id]; if(ch&&ch.length>1) h+='<div class="list"><div class="li" data-act="linked">'+ph('linked','ph20')+'<span class="t"><b>'+t('linked')+'</b></span><span class="mono">'+(ch.length-1)+'</span> ›</div></div>';
+    }
+    h+='</div>';
+    var main;
+    if(S.alt==='B'||!st) main='<button class="b fill">'+t('share')+'</button>';
+    else main='<button class="b fill" data-act="issued">'+actLabel(st.main)+'</button>';
+    h+='<div class="pin"><button class="b sec" data-act="menu">'+t('actions')+'</button>'+main+'</div>';
+    if(S.menu){ h+='<div class="pmenu" role="menu">'; if(st){ st.others.forEach(function(o){ h+='<button class="it" role="menuitem"'+(o.danger?' style="color:var(--roseInk)"':'')+'>'+actLabel(o)+(o.act==='issueFromQuote'?'<small>'+stepMeta(o)+'</small>':'')+'</button>'; }); h+='<hr>'; } h+='<button class="it">'+t('send')+'</button><button class="it">'+t('viewPdf')+'</button><button class="it">'+t('similar')+'</button></div>'; }
+    if(S.linked&&S.alt==='B') h+='<div class="pscrim" data-act="linked"></div><div class="psheet"><div class="grab"></div><h5>'+t('linked')+'</h5>'+linkedListD(id)+'</div>';
+    return h;
+  }
+  function renderPhone(){
+    var sc=scene(), h;
+    if(sc.kind==='entry'||sc.kind==='elsewhere'||sc.kind==='staff') h=incomeP(sc);
+    else if(sc.kind==='client') h=clientP();
+    else if(sc.kind==='issue') h=issueP(sc);
+    else h=docP(sc);
+    document.getElementById('phone').innerHTML=h;
+  }
+
+  var CAPS = {
+    'entry':'Licensed dealer, Income. Click the main button (A/C: opens on the MUT-1956 customer step; A already shows the type chips with the business\u2019s last type) or the arrow (B). Phone: the + Record sheet, Issue first; Record without document last and quiet.',
+    'client':'Returning customer ملحمة الأخوين (preference: transaction invoice first). Issue starts with customer known, so the type is already right.',
+    'issue-pref':'Saved preference PAYMENT_REQUEST_FIRST → Transaction invoice preselected. Hover/tap the [suggested] icon for the source. Tap another type: the icon goes (type_source = chosen).',
+    'issue-last':'No preference: the last opening document to this customer (Tax invoice/receipt).',
+    'issue-new':'New customer saved from the Add view (MUT-1951 form): the business’s last opening type.',
+    'issue-skip':'Skip (private sale), MUT-1956: only types that allow no customer remain (Receipt). Above the allocation threshold the approved MUT-1951 line would show.',
+    'issue-exempt':'Exempt dealer: Quote, Transaction invoice, Receipt only; no VAT line. Never a tax invoice.',
+    'issue-company':'Company, first document ever: the pack default (Tax invoice). No source icon: a default is not a suggestion.',
+    'doc-quote':'QT-0007 partly issued (50% as 300-0012; 300-0011 cancelled, share returned). Main: Issue from quote → Transaction invoice for the remaining ₪ 29,000. Click Actions for the other targets.',
+    'doc-ti':'300-0012, ₪ 10,000 paid by 320-0031. Main: Record payment → Tax invoice/receipt for the open amount.',
+    'doc-elsewhere':'305-0046: a cheque was recorded on Owed without a document. Main step becomes Issue for the recorded payment (fromEntry, nothing counted twice).',
+    'doc-credit':'305-0044 with a receipt and a partial credit note: the chain shows them as they are; Record payment for the ₪ 6,000 still to collect.',
+    'doc-paid':'305-0040 collected in full by 400-0055: no next step; the bar falls back to Download (phone: Share).',
+    'doc-exempt':'Exempt dealer’s transaction invoice: Record payment → Receipt. No tax invoice anywhere in the menu.',
+    'elsewhere':'Business that issues in another system: no change in any alternative. Add income stays primary; To attach replaces To issue.',
+    'staff':'Staff without issuing rights: today’s Add income; no Issue button. On a document they see Linked documents, not the next step.'
+  };
+
+  function renderChrome(){
+    var th=THESIS[S.alt];
+    document.getElementById('thesis').innerHTML='<h2>'+th.h+(th.rec?'<span class="rec">Recommended</span>':'')+'</h2>'+th.p.map(function(p){return '<p>'+p+'</p>';}).join('');
+    var sc=document.getElementById('scenes'), h='', g='';
+    SCENES.forEach(function(s){ if(s.g!==g){ g=s.g; h+='<span class="grp">'+g+'</span>'; } h+='<button data-scene="'+s.id+'" aria-pressed="'+(s.id===S.scene)+'">'+s.label+'</button>'; });
+    sc.innerHTML=h;
+    document.getElementById('cap').textContent=CAPS[S.scene]||'';
+    ['altSeg','langSeg','themeSeg'].forEach(function(id){ var bs=document.getElementById(id).querySelectorAll('button'); for(var i=0;i<bs.length;i++){ var b=bs[i]; var v=b.getAttribute('data-alt')||b.getAttribute('data-lang')||b.getAttribute('data-theme'); b.setAttribute('aria-pressed', String(v===S.alt||v===S.lang||v===S.theme)); } });
+  }
+  function applyLang(){
+    var dir = S.lang==='en'?'ltr':'rtl';
+    document.getElementById('desk').setAttribute('dir',dir); document.getElementById('phone').setAttribute('dir',dir);
+    document.getElementById('desk').setAttribute('lang',S.lang); document.getElementById('phone').setAttribute('lang',S.lang);
+    document.documentElement.setAttribute('data-theme',S.theme);
+  }
+  function fit(){
+    var f=document.getElementById('deskFit'), desk=document.getElementById('desk');
+    var w=f.clientWidth||900, s=Math.min(1,w/1280);
+    desk.style.transform='scale('+s+')'; f.style.height=Math.round(800*s)+'px';
+  }
+  function render(){ applyLang(); renderChrome(); renderDesk(); renderPhone(); fit(); save(); }
+
+  function go(id){ if(!id) return; S.scene=id; S.menu=false; S.launcher=false; S.linked=false; S.cstep=false; S.pick=null; render(); }
+  document.addEventListener('click', function(e){
+    var el=e.target; while(el && el!==document && !(el.getAttribute && (el.getAttribute('data-go')!==null||el.getAttribute('data-act')||el.getAttribute('data-alt')||el.getAttribute('data-lang')||el.getAttribute('data-theme')||el.getAttribute('data-scene')||el.getAttribute('data-type')))) el=el.parentNode;
+    if(!el||el===document) return;
+    var a;
+    if((a=el.getAttribute('data-alt'))){ S.alt=a; S.menu=S.launcher=S.linked=S.cstep=false; S.pick=null; render(); return; }
+    if((a=el.getAttribute('data-lang'))){ S.lang=a; render(); return; }
+    if((a=el.getAttribute('data-theme'))){ S.theme=a; render(); return; }
+    if((a=el.getAttribute('data-scene'))){ go(a); return; }
+    if((a=el.getAttribute('data-type'))){ var sc=scene(); if(sc.kind==='issue'){ S.pick={scene:sc.id,type:a,open:true}; S.launcher=false; render(); } return; }
+    if(el.getAttribute('data-go')!==null){ go(el.getAttribute('data-go')); return; }
+    a=el.getAttribute('data-act');
+    if(a==='menu'){ S.menu=!S.menu; render(); }
+    else if(a==='launcher'){ S.launcher=!S.launcher; render(); }
+    else if(a==='linked'){ S.linked=!S.linked; render(); }
+    else if(a==='issue'){ S.cstep=true; render(); }
+    else if(a==='cstep'){ S.cstep=true; render(); }
+    else if(a==='cchange'){ var s2=scene(); S.pick={scene:s2.id,type:curType(s2),open:true}; render(); }
+    else if(a==='issued'){ var s3=scene(); if(s3.kind==='issue') go('doc-ti'); }
+    else if(a==='sheet'){ /* sheet stays open in the wireframe */ }
+  });
+  window.addEventListener('resize', fit);
+  render();
+})();
+</script>
+</body>
+</html>

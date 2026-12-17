@@ -175,7 +175,7 @@ export function reviewActionRoutes(store: LedgerStore, rawStore: LedgerStore, op
       const receipt: ExpenseReceiptRecord | null = await store.expenseReceipts.getById(organization.id, found.uuid);
       if (!receipt || receipt.status !== 'READY') return refused('NOT_FOUND');
       if (receipt.filingStatus !== 'TO_REVIEW' || receipt.version !== item.version) return refused('REVIEW_ITEM_CHANGED', { currentVersion: receipt.version });
-      // A bill (חשבון עסקה) is not paid yet: it becomes a Bill with its due date and supplier, which a person chooses in its own review.
+      // A bill (חשבונית עסקה) is not paid yet: it becomes a Bill with its due date and supplier, which a person chooses in its own review.
       if (receipt.documentKind === 'BILL') return refused('REVIEW_ITEM_OPENS_ONLY', { why: 'BILL' });
       // MUT-1799: a supplier's credit note is never a purchase; it opens its own review.
       if (receipt.documentKind === 'CREDIT_NOTE') return refused('REVIEW_ITEM_OPENS_ONLY', { why: 'CREDIT_NOTE' });
