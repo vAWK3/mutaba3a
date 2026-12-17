@@ -170,6 +170,8 @@ export const ERROR_CODES = {
   STATEMENT_TOO_LONG: 422,
   ORGANIZATION_MISMATCH: 409,
   CONFLICT: 409,
+  /** MUT-2121 (ADR-638): hiding Personal needs another profile the person owns; show one first. */
+  NO_OTHER_PROFILE: 409,
   /** MUT-1164: an If-Match that names a stale version of the accounting-export card map; `details.currentVersion`. */
   PRECONDITION_FAILED: 412,
   /**

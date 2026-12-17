@@ -172,6 +172,8 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   // MUT-762 (desk v2): a phone number is the person's own; billing never gates it.
   'PATCH /v1/clients/:profileId': 'open',
   'PUT /v1/me/phone': 'open',
+  // MUT-2121: where logging starts and hiding Personal are the person's own preferences; billing never gates them.
+  'PATCH /v1/me': 'open',
   // MUT-1151: dismissing a security alert is never held back by billing.
   'POST /v1/me/security-alerts/seen': 'open',
   // MUT-764 (accountant channel): the accountant never pays, so creating a customer's account is never gated by their own billing; the customer's plan is theirs.

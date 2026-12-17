@@ -1109,6 +1109,12 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(u, { booksCheckWindow: window, updatedAt: at });
       return { ...u };
     },
+    setProfilePreferences: async (id, prefs, at) => {
+      const u = this.people.get(id);
+      if (!u) return null;
+      Object.assign(u, { ...(prefs.defaultProfileId !== undefined ? { defaultProfileId: prefs.defaultProfileId } : {}), ...(prefs.personalHidden !== undefined ? { personalHidden: prefs.personalHidden } : {}), updatedAt: at });
+      return { ...u };
+    },
     setLocale: async (id, locale, at) => {
       const u = this.people.get(id);
       if (!u) return null;

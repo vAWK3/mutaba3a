@@ -129,7 +129,7 @@ export async function verdictProfilesOf(
   });
 }
 
-async function memberProfilesOf(store: Pick<LedgerStore, 'memberships' | 'organizations'>, userId: string): Promise<{ organization: Organization; role: MembershipRole }[]> {
+export async function memberProfilesOf(store: Pick<LedgerStore, 'memberships' | 'organizations'>, userId: string): Promise<{ organization: Organization; role: MembershipRole }[]> {
   const memberships = await store.memberships.listByUser(userId);
   const organizations = await Promise.all(memberships.map((membership) => store.organizations.getById(membership.organizationId)));
   return organizations.flatMap((organization, i) => (organization ? [{ organization, role: memberships[i]!.role }] : []));
