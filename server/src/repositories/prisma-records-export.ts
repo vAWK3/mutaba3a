@@ -143,7 +143,7 @@ const REFUND = { id: true, organizationId: true, customerId: true, currency: tru
 // MUT-1472: a card or bank account, last 4 digits only; MUT-1606 (ADR-488): the printed account's full transfer details.
 const PAYMENT_ACCOUNT = cols<PaymentAccountRecord>()({
   id: true, organizationId: true, kind: true, label: true, issuer: true, tail: true, bankCode: true, currency: true, isDefault: true, archivedAt: true, createdByUserId: true, version: true, createdAt: true, updatedAt: true,
-  bankName: true, branchCode: true, accountNumber: true, holderName: true, iban: true, onDocuments: true,
+  bankName: true, branchCode: true, accountNumber: true, holderName: true, iban: true, onDocuments: true, statementDay: true,
 });
 // MUT-1443 (ADR-493): a cheque on its payment, whole (the receipt and the uniform file print its account).
 const CHEQUE = cols<ChequeRecord>()({

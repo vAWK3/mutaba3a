@@ -1,5 +1,5 @@
 {
-  "version": "2.184.0",
+  "version": "2.185.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2016,9 +2016,16 @@
         "position": { "type": "integer", "description": "Its place in the list, 1 for the first document of the chain." }
       }
     },
+    "home_review_group_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-2135 (epic MUT-2085, contract 2.184.0): a review group on Home was opened, by its Show all or by one of its rows. Never a name, an amount or a row.",
+      "properties": {
+        "group": { "type": "enum", "values": ["expenses", "income", "unknown", "statements"], "description": "Which group: expenses to review, income to review, income or expense?, statements to review." }
+      }
+    },
     "paper_linked": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2175 (epic MUT-2175, contract 2.184.0): a paper from outside MTB3A was linked to an issued document, a bill or an expense (the link pane's primary succeeded, or Undo put a link back). Never a number, an amount or a file name.",
+      "description": "MUT-2175 (epic MUT-2175, contract 2.185.0): a paper from outside MTB3A was linked to an issued document, a bill or an expense (the link pane's primary succeeded, or Undo put a link back). Never a number, an amount or a file name.",
       "properties": {
         "target": { "type": "enum", "values": ["issued", "bill", "expense"], "description": "What it was linked to." },
         "kind": { "type": "enum", "values": ["delivery_note", "order", "tax_invoice", "receipt", "credit_note", "other"], "description": "The paper's kind." },
@@ -2031,7 +2038,7 @@
     },
     "paper_unlinked": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2175 (epic MUT-2175, contract 2.184.0): Unlink was pressed on a paper. An Undo after it shows as paper_linked with via undo.",
+      "description": "MUT-2175 (epic MUT-2175, contract 2.185.0): Unlink was pressed on a paper. An Undo after it shows as paper_linked with via undo.",
       "properties": {
         "target": { "type": "enum", "values": ["issued", "bill", "expense"], "description": "What it was linked to." },
         "kind": { "type": "enum", "values": ["delivery_note", "order", "tax_invoice", "receipt", "credit_note", "other"], "description": "The paper's kind." }
@@ -2039,7 +2046,7 @@
     },
     "linked_documents_opened": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2175 (epic MUT-2175, contract 2.184.0): a row of Linked documents was opened on a bill or an expense, or a paper row on an issued document. Money rows on an issued document keep document_chain_opened.",
+      "description": "MUT-2175 (epic MUT-2175, contract 2.185.0): a row of Linked documents was opened on a bill or an expense, or a paper row on an issued document. Money rows on an issued document keep document_chain_opened.",
       "properties": {
         "target": { "type": "enum", "values": ["issued", "bill", "expense"], "description": "The list's owner." },
         "row": { "type": "enum", "values": ["paper", "receipt", "credit_note", "bill_file"], "description": "Which kind of row." },

@@ -1,9 +1,11 @@
 import type { IssueStart } from '../../components/IssueDocumentDrawer';
 import type { DueItem } from '../../api/client';
+import type { IssueFrom } from '../../data/issueFirst';
 
 /** The Issue drawer's start for one due entry: its document type, the entry it takes over and one line for its amount. */
-export function issueStartForDue(item: DueItem, t: (key: string) => string): IssueStart {
+export function issueStartForDue(item: DueItem, t: (key: string) => string, from?: IssueFrom): IssueStart {
   return {
+    ...(from ? { from } : {}),
     ...(item.customerId ? { customerId: item.customerId } : {}),
     docType: item.kind as IssueStart['docType'],
     fromEntry: { kind: item.entry.kind, id: item.entry.id },

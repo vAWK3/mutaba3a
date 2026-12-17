@@ -17,6 +17,7 @@ import { CopyField } from './CopyField';
 import { Drawer } from './Drawer';
 import { Skeleton, Unreachable } from './QueryView';
 import { useToast } from './Toast';
+import { visibleProfiles } from '../data/visibleProfiles';
 
 /**
  * Receipts by email (MUT-1075, epic MUT-1067, layout B "Where receipts land"): one drawer with three sections, Address,
@@ -133,7 +134,7 @@ function Senders({ data, profileId }: { data: ReceiptEmail; profileId: string | 
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const pending = useRef(new Map<string, ReceiptEmailSender>());
-  const profiles = me.profiles;
+  const profiles = visibleProfiles(me, me.profiles);
   // The profiles an address can point at: the ones the person owns (the server refuses the rest).
   const choices = profiles.some((p) => p.owned) ? profiles.filter((p) => p.owned) : profiles;
   const nameOf = (id: string) => profiles.find((p) => p.id === id)?.name ?? '';

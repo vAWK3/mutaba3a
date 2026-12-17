@@ -299,7 +299,7 @@ export async function buildMe(
   issueFirstOn = false,
   /** MUT-2152 (DOCUMENT_FLOW, ADR-637): `document_flow` in features: documents carry their next steps and chain. */
   documentFlowOn = false,
-  /** MUT-2175 (LINKED_PAPERS, ADR-640): `linked_papers` in features. */
+  /** MUT-2175 (LINKED_PAPERS, ADR-642): `linked_papers` in features. */
   linkedPapersOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
@@ -451,7 +451,7 @@ export async function buildMe(
   if (issueFirstOn && !features.includes('issue_first')) features.push('issue_first');
   // MUT-2152 (ADR-637): next steps and linked documents, for everyone at once (after the accountant's review).
   if (documentFlowOn && !features.includes('document_flow')) features.push('document_flow');
-  // MUT-2175 (ADR-640): papers linked from outside, for everyone at once.
+  // MUT-2175 (ADR-642): papers linked from outside, for everyone at once.
   if (linkedPapersOn && !features.includes('linked_papers')) features.push('linked_papers');
   // MUT-1962 (ADR-554): one business identity, for everyone at once.
   if (oneBusinessIdentityOn && !features.includes('one_business_identity')) features.push('one_business_identity');

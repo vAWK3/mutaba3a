@@ -140,6 +140,7 @@ export function paymentAccountRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const patch: UpdatePaymentAccountPatch = {};
       if (body.label !== undefined) patch.label = checkedLabel(body.label);
       if (body.issuer !== undefined) patch.issuer = checkedIssuer(existing.kind, body.issuer);
+      if (body.statementDay !== undefined) patch.statementDay = body.statementDay;
       if (body.bankCode !== undefined) patch.bankCode = checkedBankCode(existing.kind, body.bankCode);
       if (body.currency !== undefined) patch.currency = body.currency;
       if (body.isDefault !== undefined) patch.isDefault = body.isDefault;

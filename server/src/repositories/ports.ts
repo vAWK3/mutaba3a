@@ -6957,6 +6957,8 @@ export interface PaymentAccountRecord {
   isDefault: boolean;
   /** MUT-1639: CARD only, who issued the card; absent on a device's older records (reads none). */
   issuer?: string | null;
+  /** MUT-2088 (ADR-640): the day (1 to 28) the person chose for the statement; null or absent = learning. */
+  statementDay?: number | null;
   /** MUT-1606 (ADR-488): a bank outside the Israeli list, by name. BANK only. */
   bankName: string | null;
   /** MUT-1606 (ADR-488): the full transfer details, non-null only while `onDocuments` (CHECK). Never logged. */
@@ -7030,6 +7032,8 @@ export interface UpdatePaymentAccountPatch {
   label?: string | null;
   /** MUT-1639: CARD only (the route checks). */
   issuer?: string | null;
+  /** MUT-2088 (ADR-640): 1 to 28 chooses the statement day; null goes back to learning. */
+  statementDay?: number | null;
   bankCode?: string | null;
   currency?: string | null;
   isDefault?: boolean;
@@ -9832,7 +9836,7 @@ export interface BillRepository {
   /** The live receipts filed to the bill. */
   receipts(organizationId: string, billId: string): Promise<ExpenseReceiptRecord[]>;
   /**
-   * MUT-2177 (ADR-640): link a paper: file a READY To-review receipt onto a live bill, under the receipt's and the bill's
+   * MUT-2177 (ADR-642): link a paper: file a READY To-review receipt onto a live bill, under the receipt's and the bill's
    * locks. The bill's money is untouched. At most `maxReceipts` READY files on a bill.
    */
   fileReceipt(organizationId: string, billId: string, receiptId: string, maxReceipts: number): Promise<FileOntoBillResult>;
@@ -10255,6 +10259,18 @@ export type UndoStatementConfirmResult =
   | { kind: 'not_confirmed'; record: BankStatementReadRecord }
   | { kind: 'not_found' };
 
+/** MUT-2088: one statement read as the schedule sees it. */
+export interface StatementScheduleReadRecord {
+  id: string;
+  paymentAccountId: string;
+  status: 'DONE' | 'REVIEW' | 'CONFIRMED';
+  createdAt: Date;
+  periodTo: string | null;
+}
+
+/** MUT-2088: the most reads the schedule looks at (the newest). */
+export const SCHEDULE_READS_LIMIT = 500;
+
 export interface BankStatementReadRepository {
   /**
    * MUT-1135: Confirm, one transaction under the read's row lock. Only while the read is DONE or REVIEW at
@@ -10293,6 +10309,11 @@ export interface BankStatementReadRepository {
   get(organizationId: string, id: string): Promise<BankStatementReadRecord | null>;
   /** MUT-793: the profile's stored reads, newest first, at most `limit` (the portal's Statements list and Home group). */
   listFor(organizationId: string, limit: number): Promise<BankStatementReadRecord[]>;
+  /**
+   * MUT-2088 (ADR-640): what the statement schedule needs of the profile's reads, newest upload first, at most 500: only
+   * those linked to an account and DONE, REVIEW or CONFIRMED. Never the rows (`result`) or the file.
+   */
+  scheduleReads(organizationId: string): Promise<StatementScheduleReadRecord[]>;
   /** The job's claim: a PENDING read whose lease is free gets one more attempt and a lease until `at + leaseMs`. */
   claim(id: string, at: Date, leaseMs: number): Promise<BankStatementReadClaim>;
   /** Adds a read window and moves `pagesDone`; the attempts, the lease and the give-up clock start over. */

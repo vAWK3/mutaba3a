@@ -1,7 +1,7 @@
 import { daysBetween, type IsoDate } from '../dates.js';
 
 /**
- * MUT-2177 / MUT-2176 (epic MUT-2175, ADR-640): the one matcher that orders choices for a person. Supplier credits
+ * MUT-2177 / MUT-2176 (epic MUT-2175, ADR-642): the one matcher that orders choices for a person. Supplier credits
  * (MUT-1800) and the "Matches" group of both link pickers read it. Pure. It never links anything and is never shown
  * unprompted: it only ranks, best first, and says why.
  *

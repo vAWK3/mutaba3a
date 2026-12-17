@@ -15,6 +15,7 @@ import { accountantsKey } from '../../data/sharingQueries';
 import { useMe } from '../../session/me';
 import { isolate, shortDay } from '../sharing/sharingRules';
 import { pickableProfiles, pickState, preticked, type PickState } from './acceptRequestRules';
+import { visibleProfiles } from '../../data/visibleProfiles';
 
 /**
  * MUT-2002 (MUT-1425 R2, wireframe B): the accept drawer, over whatever page is open (`?request=<id>`: the Home card, the push,
@@ -67,7 +68,7 @@ function RequestBody({ request, title, onClose }: { request: ReceivedAccountantR
   const accept = useAcceptRequest();
   const decline = useDeclineRequest();
   const headingId = useId();
-  const owned = useMemo(() => pickableProfiles(me.profiles), [me.profiles]);
+  const owned = useMemo(() => pickableProfiles(visibleProfiles(me, me.profiles)), [me]);
   const lists = useQueries({
     queries: owned.map((profile) => ({ queryKey: accountantsKey(profile.id), queryFn: ({ signal }: { signal: AbortSignal }) => api.listAccountants(profile.id, signal), staleTime: 30_000 })),
   });

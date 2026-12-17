@@ -142,7 +142,7 @@ export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, 
               data-testid={`issue-receipt-${r.id}`}
               onClick={(event) => {
                 event.stopPropagation();
-                setIssueStart(issueStartForDue(item, t));
+                setIssueStart(issueStartForDue(item, t, 'received_row'));
               }}
             >
               {t(`hosted.issue.offer.${item.kind === 'TAX_INVOICE_RECEIPT' ? 'TAX_INVOICE_RECEIPT' : 'RECEIPT'}`)}

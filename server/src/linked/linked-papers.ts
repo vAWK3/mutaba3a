@@ -2,7 +2,7 @@ import type { ExpenseReceiptRecord, ReceiptDocumentKind, SupplierCreditOnTarget 
 import { formatMoney, type Currency } from '../money.js';
 
 /**
- * MUT-2177 (epic MUT-2175, ADR-640): the derived `linked[]` of a bill and an expense: the papers around it, read from the
+ * MUT-2177 (epic MUT-2175, ADR-642): the derived `linked[]` of a bill and an expense: the papers around it, read from the
  * links that already exist (its files, the receipts on its payments, the credits applied to it). Pure, never stored, no
  * money maths: a paper carries no money, a credit row shows the amount the application already holds.
  *

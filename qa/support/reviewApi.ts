@@ -54,7 +54,7 @@ export class ReviewApi {
   /** MUT-1809: `credits` turns on supplier credits (the server switch, bills on the profile) and adds the credit note with a bill it names. */
   private credit: { exists: boolean; applied: boolean; appliedMinor: number; liveApplication: boolean} = { exists: false, applied: false, appliedMinor: 0, liveApplication: false };
   /** MUT-1826: `askSupplier` makes the scan's read lack the supplier (the drawer asks for it first); `otherBill` adds a second open bill of the supplier. */
-  constructor(private readonly options: { off?: boolean; claude?: boolean; alsoIn?: boolean; creditNote?: boolean; credits?: boolean; askSupplier?: boolean; otherBill?: boolean; reconcile?: boolean } = {}) {
+  constructor(private readonly options: { off?: boolean; claude?: boolean; alsoIn?: boolean; creditNote?: boolean; credits?: boolean; askSupplier?: boolean; otherBill?: boolean; reconcile?: boolean; statement?: boolean } = {}) {
     if (options.credits) options = { ...options, creditNote: true };
     // MUT-1799: a supplier's credit note the reader recognised: its row opens, never confirms.
     if (options.creditNote) this.items.push(receipt(6, CREDIT_PARTY, { kind: 'CREDIT_NOTE', documentKind: 'CREDIT_NOTE', read: { party: CREDIT_PARTY, amountMinor: '23400', currency: 'ILS', date: '2026-12-03' } }));
@@ -64,6 +64,8 @@ export class ReviewApi {
       this.items[1] = { ...this.items[1]!, findings: [{ id: FINDING_R20, rule: 'R20', action: 'SET_FIELD', actionArgs: { expenseId: uuid(3), field: 'paidWith', value: 'CARD', paymentAccountId: CARD_ACCOUNT } }] } as Item;
       this.items[2] = { ...this.items[2]!, findings: [{ id: FINDING_R13, rule: 'R13', action: 'ADD_CHEQUE_IMAGE', actionArgs: { chequeId: uuid(4) } }, { id: FINDING_R21, rule: 'R21', action: 'REVIEW_CHEQUE', actionArgs: { chequeId: uuid(4) } }] } as Item;
     }
+    // MUT-2135: a statement read waiting: it holds both directions, so it counts in the total only.
+    if (options.statement) this.items.push({ id: `statement:${uuid(5)}`, source: 'STATEMENT', kind: 'STATEMENT', direction: 'UNKNOWN', profileId: PROFILE, read: { party: 'Isracard 4821', amountMinor: null, currency: 'ILS', date: null }, readState: 'READ', missing: [], alsoIn: null, rows: 12, expiresOn: '2026-12-16', arrivedAt: STAMP, opens: { kind: 'STATEMENT', id: uuid(5) }, documentKind: null, version: 1 } as Item);
     if (options.alsoIn) this.items[1] = { ...this.items[1]!, alsoIn: ALSO_IN } as Item;
     if (options.claude) {
       this.items.push({
@@ -103,8 +105,8 @@ export class ReviewApi {
   }
 
   private counts() {
-    const out = this.items.filter((i) => i.direction === 'OUT').length;
-    return { total: this.items.length, unknownDirection: this.items.filter((i) => i.direction === 'UNKNOWN').length, byDirection: { IN: this.items.filter((i) => i.direction === 'IN').length, OUT: out } };
+    const rows = this.items.filter((i) => i.kind !== 'STATEMENT');
+    return { total: this.items.length, unknownDirection: rows.filter((i) => i.direction === 'UNKNOWN').length, byDirection: { IN: rows.filter((i) => i.direction === 'IN').length, OUT: rows.filter((i) => i.direction === 'OUT').length } };
   }
 
   private creditBody() {
@@ -204,7 +206,11 @@ export class ReviewApi {
     if (method === 'GET' && url.pathname === '/v1/review/counts') return json(this.counts());
     if (method === 'GET' && url.pathname === '/v1/review') {
       const want = url.searchParams.get('direction');
-      return json({ items: this.items.filter((i) => !want || i.direction === want), nextCursor: null });
+      const kind = url.searchParams.get('kind');
+      const limit = Number(url.searchParams.get('limit') ?? 50);
+      // A statement holds both directions: it answers no direction filter, only its own kind.
+      const rows = this.items.filter((i) => (!want || (i.direction === want && i.kind !== 'STATEMENT')) && (!kind || i.kind === kind));
+      return json({ items: rows.slice(0, limit), nextCursor: null });
     }
     if (method === 'POST' && url.pathname === '/v1/review/confirm') {
       const ids = ((body?.items ?? []) as { id: string }[]).map((i) => i.id);

@@ -2,7 +2,7 @@ import { rankMatches, type MatchSide, type Ranked } from '../matching/document-m
 import type { BillRecord, ExpenseReceiptRecord, ExpenseRecord, LedgerStore } from '../repositories/ports.js';
 import { linkedOfBill, linkedOfExpense, type LinkedItem } from './linked-papers.js';
 
-/** MUT-2177 (ADR-640): the loads behind `linked[]` and the picker's Matches group. Reads only; behind LINKED_PAPERS. */
+/** MUT-2177 (ADR-642): the loads behind `linked[]` and the picker's Matches group. Reads only; behind LINKED_PAPERS. */
 
 /** A To-review file is a match within this many days of the target's date (plan MUT-2177 item 5). */
 export const MATCH_WINDOW_DAYS = 14;

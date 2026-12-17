@@ -29,6 +29,26 @@ features:
       - The Add lane has Drop receipts here, Add receipt and Add income; the Waiting lane has To review (2) as a strip of cards and Clients overdue (2) with the most late client first and "N days late"
       - No amount shows anywhere on the page (no totals on home)
       - A receipt card opens its review page; a client opens its page; See all opens Owed at /owed
+  - id: review-groups
+    title: Home's To review is four groups by what the row is (expenses, income, income or expense?, statements), each with its count, Show all and the newest two rows, and no amount (MUT-2135)
+    tier: secondary
+    tickets: [MUT-2135]
+    # Written, not yet run: sprint 2026-12-17, one QA pass runs before the release.
+    paths:
+      - src/hosted/pages/home/ReviewGroup.tsx
+      - src/hosted/pages/home/HomeGroup.tsx
+      - src/hosted/data/reviewRows.ts
+      - src/hosted/data/reviewQueries.ts
+    steps:
+      - Sign in on a profile with receipts to review, one that asks Income or expense? and a statement waiting
+      - Look at Home's Waiting lane
+      - Choose Show all under Income or expense?
+      - Go back to Home and open a row under Statements to review
+    expect:
+      - The Waiting lane has Expenses to review (3), Income or expense? (1) and Statements to review (1); Income to review is not drawn
+      - Each group shows its newest rows with the name, the first missing word and the day; no amount shows
+      - Show all opens To review with Income or expense? lit and only that row listed
+      - A statement row opens To review on Statements to review
   - id: clear
     title: With nothing waiting, home says one calm sentence; the old ?currency= address still opens Owed (MUT-657)
     tier: secondary

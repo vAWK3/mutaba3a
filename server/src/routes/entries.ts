@@ -5,6 +5,7 @@ import { lapsedError } from '../billing/gate.js';
 import { ownOnlyProfilesOf } from '../auth/firm-roles.js';
 import { feedPage } from '../entries/feed-page.js';
 import { decodeFeedCursor } from '../entries/merge.js';
+import { visibleProfileIds } from '../profile-visibility.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { EntryPageSchema, ListEntriesQuerySchema } from '../schemas.js';
 import { errorResponses, notFoundResponse, validationResponse } from './shared.js';
@@ -72,7 +73,8 @@ export function entriesRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const locked = new Set([...(entitlements ?? [])].filter(([, e]) => e.state === 'LOCKED').map(([id]) => id));
       const lockedAsked = requested.find((id) => locked.has(id));
       if (lockedAsked) throw lapsedError(lockedAsked, entitlements!.get(lockedAsked)!);
-      const organizationIds = (requested.length > 0 ? requested : mine).filter((id) => !locked.has(id));
+      // MUT-2122: with no profile named, the feed spans the person's visible profiles (not a hidden Personal); naming one asks for it.
+      const organizationIds = (requested.length > 0 ? requested : await visibleProfileIds(store, c.get('identity').user, mine)).filter((id) => !locked.has(id));
       // MUT-305 (§2.5): on a firm where the person is a SUBMITTER, only their own expenses.
       const ownOnly = await ownOnlyProfilesOf(store, memberships.filter((m) => organizationIds.includes(m.organizationId)));
 

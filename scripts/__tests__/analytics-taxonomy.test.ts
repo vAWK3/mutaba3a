@@ -382,8 +382,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.182.0': 'c6cc22a3e9331015ca740eed84eb14e7d59ed87a86a732d59a61a71b2f2f53bc',
   // MUT-2121 (epic MUT-2120): personal_hidden, personal_shown and default_profile_chosen (kind, source); portal, ios, android.
   '2.183.0': '2601153dfe4813c032b8fb5affb2e3388180f123bc8ecbc2741969e4cbd3ace7',
+  // MUT-2135 (epic MUT-2085): home_review_group_opened (group), portal.
+  '2.184.0': 'd8cd0587fe53e0763a615f4e7c388d3a42760c83f2f747caecc0e20784e4a4dc',
   // MUT-2175 (epic MUT-2175): paper_linked, paper_unlinked and linked_documents_opened; portal, ios, android.
-  '2.184.0': '88dcbf39bd77514d688578f61b7b0e1ea9c1a76bb7e74035b5040c9514ef4bd3',
+  '2.185.0': '16a8edacfedf57cddfab2b28e3c3c4e887d16c5cca63de8e64cb0461d28e34d6',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -596,11 +598,13 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       document_next_step_shown: ['portal', 'ios', 'android'],
       document_next_step_taken: ['portal', 'ios', 'android'],
       document_chain_opened: ['portal', 'ios', 'android'],
+      // MUT-2135 (contract 2.184.0): a Home review group opened.
+      home_review_group_opened: ['portal'],
       // MUT-2121 (contract 2.183.0): the default profile and Hide Personal.
       personal_hidden: ['portal', 'ios', 'android'],
       personal_shown: ['portal', 'ios', 'android'],
       default_profile_chosen: ['portal', 'ios', 'android'],
-      // MUT-2175 (contract 2.184.0): papers linked from outside MTB3A.
+      // MUT-2175 (contract 2.185.0): papers linked from outside MTB3A.
       paper_linked: ['portal', 'ios', 'android'],
       paper_unlinked: ['portal', 'ios', 'android'],
       linked_documents_opened: ['portal', 'ios', 'android'],

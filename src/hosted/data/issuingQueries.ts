@@ -1,8 +1,15 @@
+import { useCallback } from 'react';
+import { useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, api, type SignImageKind, type HostedProfile, type IssuerDefaultsRequest, type IssuerDetails, type IssuerDetailsRequest, type IssuingNumberingRequest, type IssuingSetup, type Me } from '../api/client';
-import { profileKey, useMeOrNull } from '../session/me';
+import { profileKey, useMeOrNull, useOptionalProfile, useWriteGate } from '../session/me';
 import { useIsLocalMode } from '../session/mode';
 import { mayAskOnMalafatFirm, onMalafatFirm, returnToSetup } from './malafatFirm';
+import { canIssueOn } from './issuingAccess';
+import { issueFirstOn, type IssueFrom } from './issueFirst';
+import { trackPortal } from '../analytics/portalAnalytics';
+import { useOfferIssue } from '../components/IssueOffer';
+import type { IssuedDocType } from '../api/client';
 
 /**
  * MUT-646: the invoicing setup's data. The setup answer is the source of truth for progress: every step's save
@@ -219,4 +226,64 @@ export function useAnswerNumbering(profileId: string) {
 export function useIntroSeen(profileId: string) {
   const refresh = useRefresh(profileId);
   return useMutation({ mutationFn: () => api.issuingIntroSeen(profileId), onSuccess: (setup) => refresh(setup) });
+}
+
+const suggestionKey = (profileId: string, customerId: string) => profileKey(profileId, 'issuing', 'type-suggestion', customerId || 'business');
+const SUGGESTION_STALE_MS = 30_000;
+
+/**
+ * MUT-2141: the type the issue form opens on, for a client (none: the business's own). A failure is not retried: the form
+ * stays on its default and the person can still issue.
+ */
+export function useTypeSuggestion(profileId: string, customerId: string, enabled: boolean) {
+  return useQuery({
+    enabled,
+    queryKey: suggestionKey(profileId, customerId),
+    queryFn: ({ signal }) => api.typeSuggestion(profileId, customerId || undefined, signal),
+    staleTime: SUGGESTION_STALE_MS,
+    retry: false,
+  });
+}
+
+export interface IssueStartApi {
+  /** The role may issue here, on a business profile with invoicing on that does not issue elsewhere. False while it loads. */
+  canIssue: boolean;
+  loading: boolean;
+  /** Opens the issue drawer: on the customer step without `customerId`, past it with one; `docType` presets the type. */
+  start: (opts: { from: IssueFrom; customerId?: string; docType?: IssuedDocType }) => void;
+  /** Opens today's Add income drawer. */
+  recordWithoutDocument: (opts: { from: IssueFrom; customerId?: string }) => void;
+}
+
+/**
+ * MUT-2141 (contract kept stable for MUT-2085's Home Add lane, MUT-2132 ux-refined section 5): the one way a surface starts
+ * an issue. Home passes `from: 'home'`. With `issue_first` off the drawer opens blank, as the corner's tile always did.
+ */
+export function useIssueStart(): IssueStartApi {
+  const profile = useOptionalProfile();
+  const me = useMeOrNull();
+  const local = useIsLocalMode();
+  const offer = useOfferIssue();
+  const navigate = useNavigate();
+  const asking = invoicingWorthAsking(profile, me, local);
+  const setup = useIssuingSetup(profile?.id ?? '', asking && !!profile);
+  const { writable } = useWriteGate();
+  const loading = !me || !profile || (asking && setup.isLoading);
+  const canIssue = !loading && !!profile && !!setup.data && profile.type === 'BUSINESS' && !issuesElsewhere(profile) && canIssueOn(profile) && writable;
+  const on = issueFirstOn(me?.user.features);
+  const start = useCallback<IssueStartApi['start']>(
+    ({ from, customerId, docType }) => {
+      if (!offer) return;
+      offer(on ? { from, ...(customerId ? { customerId } : {}), ...(docType ? { docType } : {}) } : { from });
+    },
+    [offer, on],
+  );
+  const recordWithoutDocument = useCallback<IssueStartApi['recordWithoutDocument']>(
+    ({ from }) => {
+      void trackPortal('record_without_document_tapped', { from });
+      if (profile) void navigate({ to: `/p/${profile.id}/owed`, search: { newIncome: 'owed' } } as never);
+    },
+    [navigate, profile],
+  );
+  return { canIssue, loading, start, recordWithoutDocument };
 }

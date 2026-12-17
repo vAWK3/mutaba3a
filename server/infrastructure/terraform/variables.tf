@@ -845,7 +845,7 @@ variable "document_flow" {
 }
 
 variable "linked_papers" {
-  description = "MUT-2175 (epic MUT-2175, ADR-640): sets LINKED_PAPERS=true: bills and expenses carry `linked[]`, issued documents `papers[]`, the paper link routes answer, /v1/me names `linked_papers`. MUT-2176 adds one migration (attachments.issued_document_id). false (default) = the fields are absent and the routes answer 404."
+  description = "MUT-2175 (epic MUT-2175, ADR-642): sets LINKED_PAPERS=true: bills and expenses carry `linked[]`, issued documents `papers[]`, the paper link routes answer, /v1/me names `linked_papers`. MUT-2176 adds one migration (attachments.issued_document_id). false (default) = the fields are absent and the routes answer 404."
   type        = bool
   default     = false
 }
