@@ -390,6 +390,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.186.0': '9e61f80b162790283e3397014dfe3367148009ae5b2e73c348f8a17226975005',
   // MUT-2175 (epic MUT-2175): paper_linked, paper_unlinked and linked_documents_opened; portal, ios, android.
   '2.187.0': '644e42eeaf3c2e815808a3415b019943eed0bdf5f2497ca039470e994b59c59e',
+  // MUT-2143 (epic MUT-2133): the delivery note; document_types_setting_changed; delivery_note doc_type; prices_shown, lines_prefilled, unit_kind; refusal code document_type_off.
+  '2.188.0': '4a2df62daa12c4290e21a10dc814fc0a717d78f05b31545956be4f73f1bd7602',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -653,6 +655,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       documents_list_filtered: ['portal', 'ios', 'android'],
       document_preview_opened: ['portal', 'ios', 'android'],
       documents_bulk_sent: ['portal', 'ios', 'android'],
+      // MUT-2143 (2.188.0): the Document types switch.
+      document_types_setting_changed: ['portal', 'ios', 'android'],
       documents_zip_downloaded: ['portal', 'ios', 'android'],
       letterhead_style_changed: ['portal'],
       letterhead_accent_changed: ['portal'],
@@ -1043,7 +1047,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
 
   it('2.145.0: the document history and notes events carry buckets and kinds, never text, names or amounts (MUT-1598)', () => {
     const shape = (event: string) => Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, (p as { values?: string[] }).values ?? null]));
-    const types = ['tax_invoice', 'tax_invoice_receipt', 'receipt', 'credit_note', 'payment_request', 'quote'];
+    const types = ['tax_invoice', 'tax_invoice_receipt', 'receipt', 'credit_note', 'payment_request', 'quote', 'delivery_note'];
     expect(shape('document_history_opened')).toEqual({ doc_type: types, from: ['page', 'panel'], via: ['delivery', 'row'] });
     expect(shape('document_note_added')).toEqual({ doc_type: types, length_bucket: ['up_to_50', 'from_51_to_200', 'over_200'], by: ['owner', 'member', 'accountant'] });
     expect(shape('document_note_edited')).toEqual({});
@@ -1083,7 +1087,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
 describe('MUT-1695: the pilot read events and the API own event', () => {
   const shape = (event: string) =>
     Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, p.type === 'enum' ? p.values : p.type]));
-  const DOC_TYPES = ['tax_invoice', 'tax_invoice_receipt', 'receipt', 'credit_note', 'payment_request', 'quote'];
+  const DOC_TYPES = ['tax_invoice', 'tax_invoice_receipt', 'receipt', 'credit_note', 'payment_request', 'quote', 'delivery_note'];
 
   it('document_issued, document_issue_refused, receipt_filed and uniform_file_downloaded carry closed lists only', () => {
     expect(shape('document_issued')).toEqual({
@@ -1123,7 +1127,13 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
       buyer_step: ['chosen', 'added', 'skipped', 'preset'],
       // MUT-2167/MUT-2168 (2.185.0, ADR-642): a tax invoice for a receipt or for a transaction invoice's open amount.
       applies_to_type: ['receipt', 'transaction_invoice'],
+      // MUT-2143 (2.188.0): a delivery note's prices, prefill and units, as flags and a bucket.
+      prices_shown: 'boolean',
+      lines_prefilled: 'boolean',
+      unit_kind: ['head', 'weight', 'other', 'mixed', 'none'],
     });
+    expect(shape('document_types_setting_changed')).toEqual({ doc_type: ['delivery_note'], on: 'boolean', was_source: ['inferred', 'person'] });
+    expect(shape('document_issue_refused').code).toContain('document_type_off');
     expect(shape('issue_document_started').from).toContain('customer_page');
     expect(shape('issue_document_started').suggested_source).toEqual(['preference', 'last_to_client', 'last_by_business', 'profile_preference', 'default', 'none']);
     expect(shape('record_without_document_tapped').from).toEqual(shape('issue_document_started').from);
