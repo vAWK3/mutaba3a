@@ -33160,7 +33160,70 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Set the profile logging starts in, and hide or show your Personal profile (MUT-2121)
+         * @description `defaultProfileId`: one of your visible profiles (a profile you belong to; your own Personal only while it is shown), or null to clear. `personalHidden`: true hides your own Personal profile from every list, pick, total and count (it stays, with its records and billing; `/v1/me` still lists it so a client can offer Show Personal), false shows it. A key left out is unchanged. Hiding needs another profile you own (409 NO_OTHER_PROFILE) and clears a default that points at Personal. A default that is not yours, or is a hidden Personal, is 422 VALIDATION_FAILED (`details.reason` DEFAULT_NOT_FOUND or DEFAULT_NOT_VISIBLE). Idempotent by construction, so no Idempotency-Key. Writes no audit row: a preference is not an event a firm sees. Not open to a delegated token. Since 1.462.0-mut2121.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateProfilePreferencesRequest"];
+                };
+            };
+            responses: {
+                /** @description The two settings now, the default read as /v1/me reads it */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProfilePreferences"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NO_OTHER_PROFILE: Personal is the only profile you own */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: an empty body, an unknown key, or a default that is not one of your visible profiles */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/v1/me/signup-choice": {
@@ -65897,6 +65960,9 @@ export interface components {
                 partner?: true;
                 twoFactor: components["schemas"]["TwoFactorState"];
                 roles: components["schemas"]["AccountRoles"];
+                /** Format: uuid */
+                defaultProfileId: string | null;
+                personalHidden: boolean;
             };
             profiles: components["schemas"]["HostedProfile"][];
             limits: components["schemas"]["ProfileLimits"];
@@ -75130,6 +75196,16 @@ export interface components {
                 IN: number;
                 OUT: number;
             };
+        };
+        ProfilePreferences: {
+            /** Format: uuid */
+            defaultProfileId: string | null;
+            personalHidden: boolean;
+        };
+        UpdateProfilePreferencesRequest: {
+            /** Format: uuid */
+            defaultProfileId?: string | null;
+            personalHidden?: boolean;
         };
         SignupChoiceRequest: {
             /** @enum {string} */

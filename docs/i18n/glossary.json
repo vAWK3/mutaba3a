@@ -1063,6 +1063,69 @@
     "personal": "shared"
   },
   {
+    "id": "hide-personal",
+    "en": "Hide Personal",
+    "ar": "إخفاء شخصي",
+    "he": "הסתר אישי",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Profiles and account",
+    "personal": "shared",
+    "note": "The switch on Personal's settings page (MUT-2121, copy approved by Basel 2026-12-17). Hidden Personal is omitted from every list, pick, total and count."
+  },
+  {
+    "id": "show-personal",
+    "en": "Show Personal",
+    "ar": "إظهار شخصي",
+    "he": "הצג אישי",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Profiles and account",
+    "personal": "shared",
+    "note": "Last row of the profile sheet while Personal is hidden (MUT-2121)."
+  },
+  {
+    "id": "personal-hidden",
+    "en": "Personal hidden",
+    "ar": "تم إخفاء شخصي",
+    "he": "אישי הוסתר",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Profiles and account",
+    "personal": "shared",
+    "note": "The toast after hiding, with Undo (MUT-2121)."
+  },
+  {
     "id": "account",
     "en": "Account",
     "ar": "الحساب",

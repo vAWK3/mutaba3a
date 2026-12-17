@@ -31,7 +31,7 @@ Sources: planner settlements (`.claude/designs/mut-2025/settlements.md`), offici
 |---|---|
 | Brand and places | 32 |
 | People | 10 |
-| Profiles and account | 13 |
+| Profiles and account | 16 |
 | Money basics (shared) | 18 |
 | Income on a business profile (S6, S7) | 13 |
 | Expenses and bills (S8) | 14 |
@@ -45,7 +45,7 @@ Sources: planner settlements (`.claude/designs/mut-2025/settlements.md`), offici
 | Plans and billing | 13 |
 | Notifications and help | 10 |
 | Actions (buttons) | 42 |
-| **Total** | **264** |
+| **Total** | **267** |
 
 ## Settlements
 
@@ -173,7 +173,7 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | employee | Employee | موظف | עובד | common | - | none: market word | en: Staff, Team member (payroll) | - | Plural الموظفون / עובדים. |
 | support-team (P) | Support team | فريق الدعم | צוות התמיכה | common | - | none: product word | - | - | Staff show as the team, never by name (ADR-470). |
 
-### Profiles and account (13)
+### Profiles and account (16)
 
 | id | en | ar | he | register | ar source | official source | replaces (ships today) | avoid | note |
 |---|---|---|---|---|---|---|---|---|---|
@@ -181,6 +181,9 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | business-profile (P) | Business | أعمال | עסקי | common | - | none: product word | - | - | The profile kind. The plan named Business is plan-business. |
 | opens-on | Opens on | يفتح على | נפתח במסך | common | - | none: product word | - | - | Settings › Ways to log: Home or Keypad. Not "Home page": two Home words in one row (MUT-2047, draft). |
 | personal-profile (P) | Personal | شخصي | אישי | common | - | none: product word | - | - |  |
+| hide-personal (P) | Hide Personal | إخفاء شخصي | הסתר אישי | common | - | none: product word | - | - | The switch on Personal's settings page (MUT-2121, copy approved by Basel 2026-12-17). Hidden Personal is omitted from every list, pick, total and count. |
+| show-personal (P) | Show Personal | إظهار شخصي | הצג אישי | common | - | none: product word | - | - | Last row of the profile sheet while Personal is hidden (MUT-2121). |
+| personal-hidden (P) | Personal hidden | تم إخفاء شخصي | אישי הוסתר | common | - | none: product word | - | - | The toast after hiding, with Undo (MUT-2121). |
 | account (P) | Account | الحساب | חשבון | common | - | none: product word | - | - | The person's sign-in only. A bank account is bank-account. |
 | business | Business | مصلحة | עסק | common | - | none: gov.il ar uses صاحب مصلحة | ar: العمل, منشأة, نشاط تجاري, مكتب (as any business) · en: Company (as any business) | he: משרד, חברה, פירמה | Any business. Firm stays a plan name. Company is a legal form (company). |
 | matter | Matter | الملف | עניין | common | - | none: MUT-1051 | he: תיק | ar: القضية, ملف قضائي | Until projects_v2 ships. Then project replaces it. |
