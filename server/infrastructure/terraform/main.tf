@@ -1708,6 +1708,12 @@ resource "google_cloud_run_v2_service" "api" {
     }
 
     precondition {
+      # 2026-12-17 Mthool outage: a release must not drop a partner door's token (partner_apps.tf). Production only.
+      condition     = !local.is_production_project || length(local.partner_tokens_missing) == 0
+      error_message = "The production project needs ${join(" and ", local.partner_tokens_missing)} in its tfvars (production: \"mthool-service-token\" and \"malafat-service-token\"). Without it the service loses that partner's service token and the door answers 503 PARTNER_SERVICE_NOT_CONFIGURED (Mthool outage 2026-12-17)."
+    }
+
+    precondition {
       # MUT-1297: config.ts refuses INVOICE_COPIES without INVOICE_INBOX (copies become inbox items).
       condition     = !var.invoice_copies || (var.invoice_inbox_enabled && var.server_ocr_enabled)
       error_message = "invoice_copies needs invoice_inbox_enabled (and server_ocr_enabled): copies become invoice-inbox items (MUT-1297)."
