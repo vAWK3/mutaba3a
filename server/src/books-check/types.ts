@@ -7,10 +7,10 @@ import type { VatAtRisk } from '../expenses/vat-at-risk.js';
  */
 
 /** Bump when a rule changes what it finds: a new version re-emits findings; dismissals hold while the fingerprint does. */
-export const ENGINE_VERSION = 8;
+export const ENGINE_VERSION = 9;
 
 /** R8 is MUT-1364's (copies across the person's own profiles, ADR-502); R9 is MUT-1409's (the business type is missing). */
-export const RULES = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13', 'R14', 'R15', 'R16', 'R17'] as const;
+export const RULES = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13', 'R14', 'R15', 'R16', 'R17', 'R18', 'R19', 'R20', 'R21'] as const;
 export type Rule = (typeof RULES)[number];
 
 /** Plan D3: EXACT only when nothing else could be meant; everything else is SUGGESTED, one at a time. */
@@ -51,6 +51,12 @@ export type FindingAction =
   | 'ADD_PAYSLIP'
   /** R17 (MUT-1795): open Needs receipt narrowed to the VAT period (`from`, `to`, `periodKey`); nothing to apply here. */
   | 'OPEN_NEEDS_RECEIPT'
+  /** R18 (MUT-1804): open the statement read at the row (`readId`, `rowKey`); nothing to apply here. */
+  | 'REVIEW_STATEMENT_ROW'
+  /** R19 (MUT-1804): open the expense to check its card or bank account (`expenseId`); nothing to apply here. */
+  | 'REVIEW_EXPENSE_STATEMENT'
+  /** R21 (MUT-1804): open the cheque (`chequeId`); nothing to apply here. */
+  | 'REVIEW_CHEQUE'
   /**
    * R8 (MUT-1364): one copy of a pair across two of the person's profiles goes; the person picks the side to keep
    * (`keepIn: here | other`). Args: `otherProfileId` and `thisReceiptId`/`otherReceiptId` or `thisExpenseId`/`otherExpenseId`.
@@ -141,6 +147,58 @@ export interface SnapExpense {
   createdAt: string;
   /** MUT-1468: how it was paid (CASH, BANK, CARD, CHEQUE); null = not answered. */
   paidWith: string | null;
+  /** MUT-1804 (ADR-482): the card or bank account that paid; null = none named. Optional: fixtures before MUT-1804. */
+  paymentAccountId?: string | null;
+  /** MUT-1804: the statement Confirms that made it or linked it to a row (`statementConfirmId`, `statementLinkConfirmId`). */
+  statementConfirmIds?: readonly string[];
+}
+
+/**
+ * MUT-1804 (R18–R20): one row of a CONFIRMED statement read that belongs to this profile. Never logged; `vendor` (the
+ * row's description) only ranks a match and never reaches a finding.
+ */
+export interface SnapStatementRow {
+  /** `<readId>:<rowKey>`. */
+  id: string;
+  readId: string;
+  rowKey: string;
+  /** The read's account (ADR-482); null when the statement was linked to none. */
+  accountId: string | null;
+  kind: 'CARD' | 'BANK';
+  date: IsoDate;
+  /** Unsigned, minor units of `currency`: what was charged. */
+  amountMinor: bigint;
+  currency: string;
+  /** A foreign or instalment purchase's own amount, before it was charged. */
+  original: { amountMinor: bigint; currency: string } | null;
+  direction: 'OUT' | 'IN';
+  /** What Confirm did with the row (`bank_statement_row_keys.entryKind`). */
+  entryKind: 'expense' | 'income' | 'link' | 'skip';
+  /** The Confirm that took it: its expenses carry it as `statementConfirmIds`. */
+  confirmId: string | null;
+  /** False for a row no books record is expected for: a card's monthly total on a bank statement, a transfer between own accounts. */
+  expected: boolean;
+  vendor: string | null;
+}
+
+/** MUT-1804: the months (YYYY-MM) a confirmed statement covers for an account; `accountId` null = an account not linked. */
+export interface SnapCoverage {
+  accountId: string | null;
+  kind: 'CARD' | 'BANK';
+  months: readonly string[];
+}
+
+/** MUT-1804 (R13, R21): a live cheque. Never its number, bank or account in a finding. */
+export interface SnapCheque {
+  id: string;
+  version: number;
+  direction: 'RECEIVED' | 'ISSUED';
+  amountMinor: bigint;
+  currency: string;
+  state: string;
+  maturityOn: IsoDate;
+  handedOn: IsoDate;
+  hasImage: boolean;
 }
 
 /** MUT-1422: a bill as R11 and R12 read it. */
@@ -232,6 +290,13 @@ export interface Snapshot {
   salaryNoPayslipIds?: ReadonlySet<string>;
   /** MUT-1795 (R17, VAT_AT_RISK_ENABLED on): the VAT at risk in the period whose return is next due. Absent or null when off. */
   vatAtRisk?: VatAtRisk | null;
+  /** MUT-1804 (R13): the profile's live cheques in the window. Read whatever BOOKS_RECONCILE_ENABLED says. */
+  cheques?: readonly SnapCheque[];
+  /** MUT-1804 (BOOKS_RECONCILE_ENABLED on): R18–R21 run. Absent or false: they find nothing. */
+  reconcile?: boolean;
+  /** MUT-1804: the rows of the profile's confirmed statements in the window, and what they cover. Empty when off. */
+  statementRows?: readonly SnapStatementRow[];
+  coverage?: readonly SnapCoverage[];
   /** MUT-1651 (ADR-497, D2): the ids Needs receipt lists in the R4 window (`expenses.needsReceiptIds`); R4 reads nothing else. Empty on a personal profile. */
   needsReceiptIds: ReadonlySet<string>;
   /** MUT-1422 (BOOKS_CHECK_PAID_WITH_SINCE): R10 looks at expenses entered on or after this day; null = R10 is off. */

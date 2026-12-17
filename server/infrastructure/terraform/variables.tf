@@ -814,6 +814,12 @@ variable "vat_at_risk_enabled" {
   default     = false
 }
 
+variable "books_reconcile_enabled" {
+  description = "MUT-1804 (epic MUT-1402, ADR-636): sets BOOKS_RECONCILE_ENABLED=true: Books check R18-R21 (bank and card statements against expenses and cheques) and `findings` on To review items. false (default) = those rules find nothing; R13 runs either way. Turn on after Basel has read one month of dry-run counts (D2 (5))."
+  type        = bool
+  default     = false
+}
+
 variable "quotes" {
   description = "MUT-1975 (epic MUT-1588, ADR-627): sets QUOTES=true: the quote (הצעת מחיר) document type, its convert and `quotes` in /v1/me features. Needs the mut1975 migrations. false (default) = issuing or converting a quote is 422 FEATURE_OFF and the rules hide it. Turn on once the phone build with quotes is in the stores (D-B5)."
   type        = bool

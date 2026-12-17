@@ -463,6 +463,8 @@ const app = createApp({
   supplierCredits: config.SUPPLIER_CREDITS,
   // MUT-1795 (ADR-635): the VAT at risk and Books check R17, dark unless VAT_AT_RISK_ENABLED.
   vatAtRisk: config.VAT_AT_RISK_ENABLED,
+  // MUT-1804 (ADR-636): Books check R18–R21 and the scoped run on filing, dark unless BOOKS_RECONCILE_ENABLED.
+  booksReconcile: config.BOOKS_RECONCILE_ENABLED,
   // MUT-1975 (ADR-627): quotes, dark unless QUOTES (D-B5: on once the phone build is in the stores).
   quotes: config.QUOTES,
   // MUT-1662 (ADR-537): Won't be paid, on unless WRITE_OFF=false.

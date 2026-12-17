@@ -129,6 +129,15 @@ function isOwnTransfer(description: string, accountTail: string | null, ownTails
   return false;
 }
 
+/**
+ * MUT-1804 (R18): whether a confirmed row is one no books record stands for by design: a bank row paying a card issuer
+ * (the card's own statement holds the purchases) or a transfer between the profile's own accounts. Rules 2 and 3 above.
+ */
+export function noBooksRecordExpected(row: { description: string; direction: 1 | -1 }, kind: StatementKind, accountTail: string | null, ownTails: ReadonlySet<string>): boolean {
+  if (kind === 'bank' && row.direction === -1 && wordsIn(row.description, CARD_PAYMENT)) return true;
+  return isOwnTransfer(row.description, accountTail, ownTails);
+}
+
 /** The vendor's last category by a fuzzy name match (vendor memory). MUT-1361 also runs it on the AI's clean name. */
 export function vendorCategoryOf(description: string, vendors: SuggestContext['vendors']): string | null {
   const key = vendorNameKey(description);
