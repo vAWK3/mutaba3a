@@ -75892,6 +75892,12 @@ export interface components {
                 amountMinor: string;
                 currency: string;
             } | null;
+            /** @description MUT-2090: a statement's linked card or bank account (kind, its name, last four digits); null while none is linked; absent for every other row. Since 1.469.0-mut2090. */
+            account?: {
+                kind: components["schemas"]["PaymentAccountKind"];
+                label: string | null;
+                tail: string;
+            } | null;
             /** @description The record's version, the If-Match of route and confirm. */
             version: number;
             /** @description MUT-1804 (BOOKS_RECONCILE_ENABLED): on GET /v1/review only (absent on the route and confirm answers). The Books check’s reconciliation findings (R18-R21) about this receipt’s expense, from the newest run: the same findings, ids and dismissals as Books check (apply and dismiss them there). Empty when none, for every other source, and while off: show nothing then. */
