@@ -97,6 +97,16 @@ describe('list_profiles (AC1)', () => {
   });
 });
 
+describe('list_profiles with Personal hidden (MUT-2122)', () => {
+  it('leaves the person\'s hidden Personal off the list', async () => {
+    const { h, p, bearer } = await setup();
+    const studio = await business(h, p);
+    await h.store.users.setProfilePreferences(p.userId, { personalHidden: true }, new Date());
+    const out = await tool(h, bearer, 'list_profiles');
+    expect((out.items as Loose[]).map((i) => i.id)).toEqual([studio]);
+  });
+});
+
 describe('profile-scoped tools refuse a profile the agent may not see (AC1)', () => {
   it('answers "not found" alike for a member-only profile, someone else’s profile and an unknown id', async () => {
     const { h, p, bearer } = await setup();

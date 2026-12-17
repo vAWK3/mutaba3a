@@ -1,4 +1,4 @@
-import { isBusinessProfile, memberProfilesOf, ownsProfile } from './personal-profile.js';
+import { isBusinessProfile, memberProfilesOf, ownsProfile, verdictProfilesOf } from './personal-profile.js';
 import type { LedgerStore, MembershipRole, Organization, UserRecord } from './repositories/ports.js';
 
 /**
@@ -48,4 +48,33 @@ export function resolveLandingProfile(user: VisibilityUser, entries: readonly Vi
 /** The landing profile of a person, from their memberships (server callers: the email intake, MUT-2123). */
 export async function landingProfileOf(store: Pick<LedgerStore, 'memberships' | 'organizations'>, user: VisibilityUser, lastUsedId: string | null = null): Promise<string | null> {
   return resolveLandingProfile(user, await memberProfilesOf(store, user.id), lastUsedId);
+}
+
+/**
+ * MUT-2122: the profiles an aggregate (a total, a count, a cross-profile list) reads: `isVisibleProfile` over the set.
+ * When that would leave none (Personal hidden and nothing else left), the set stays whole: a person is never shown nothing.
+ */
+export function visibleOnly<T>(user: VisibilityUser, items: readonly T[], organizationOf: (item: T) => Pick<Organization, 'personalOwnerUserId'>): T[] {
+  if (user.personalHidden !== true) return [...items];
+  const shown = items.filter((item) => isVisibleProfile(user, organizationOf(item)));
+  return shown.length > 0 ? shown : [...items];
+}
+
+/** `visibleOnly` for ids: reads the profiles only while Personal is hidden, so everyone else pays no query. */
+export async function visibleProfileIds(store: Pick<LedgerStore, 'organizations'>, user: VisibilityUser, ids: readonly string[]): Promise<string[]> {
+  if (user.personalHidden !== true || ids.length === 0) return [...ids];
+  const loaded = await Promise.all(ids.map((id) => store.organizations.getById(id)));
+  const hiddenIds = new Set(ids.filter((_, i) => loaded[i] && !isVisibleProfile(user, loaded[i]!)));
+  const shown = ids.filter((id) => !hiddenIds.has(id));
+  return shown.length > 0 ? shown : [...ids];
+}
+
+/** The person's visibility fields, for a caller that holds only the id (a job, a source); a missing user reads as not hidden. */
+export async function visibilityUserOf(store: Pick<LedgerStore, 'users'>, userId: string): Promise<VisibilityUser> {
+  return (await store.users.getById(userId)) ?? { id: userId };
+}
+
+/** The profiles Reports' verdict and the monthly summary read (`verdictProfilesOf`), without a hidden Personal. */
+export async function visibleVerdictProfilesOf(store: Pick<LedgerStore, 'memberships' | 'organizations'>, user: VisibilityUser) {
+  return visibleOnly(user, await verdictProfilesOf(store, user.id), (p) => p.organization);
 }

@@ -12,6 +12,7 @@ import { decodeInboxCursor, encodeInboxCursor } from '../inbox/cursor.js';
 import { SUPPORTED_CURRENCIES, formatMoney, type Currency } from '../money.js';
 import { decodeCursor, encodeCursor } from '../pagination.js';
 import { profileOwnerOf, profileTypeOf } from '../personal-profile.js';
+import { visibleOnly } from '../profile-visibility.js';
 import type { ExpenseCursor, ExpenseRecord, Organization } from '../repositories/ports.js';
 import { serializeInboxEntry } from '../serializers.js';
 import { assertAgentMayWrite, TOOL_PAGE_DEFAULT, agentProfile, agentProfiles, hasScope, inboxReadable, pageOf, pagingInput, readableProfiles, runTool, type McpContext } from './context.js';
@@ -135,7 +136,8 @@ export async function findLookAlikes(
 ): Promise<{ items: LookAlike[]; truncated: boolean }> {
   const userId = ctx.agent.user.id;
   // One named profile answers its own refusal; across all of them, a LOCKED profile is left out.
-  const profiles = options.profileId ? [await agentProfile(ctx, options.profileId)] : await readableProfiles(ctx, await agentProfiles(ctx));
+  // MUT-2122: with no profile named, the read spans the visible profiles; naming one reads it.
+  const profiles = options.profileId ? [await agentProfile(ctx, options.profileId)] : visibleOnly(ctx.agent.user, await readableProfiles(ctx, await agentProfiles(ctx)), (o) => o);
   // The database narrows to the rule's currency, amount and window (MUT-437); rankMatches still applies the whole rule.
   const filter = { ...dateWindow(probe.occurredOn), currency: probe.currency, amountMinor: probe.amountMinor };
 
@@ -189,7 +191,8 @@ export function registerReadTools(server: McpServer, ctx: McpContext): void {
     },
     ({ limit, cursor }) =>
       runTool(ctx, 'list_profiles', PROFILES_OUTPUT, async () => {
-        const profiles = await agentProfiles(ctx);
+        // MUT-2122: the list is a pick, so a hidden Personal is not on it (agentProfiles stays whole: it is also the access check).
+        const profiles = visibleOnly(ctx.agent.user, await agentProfiles(ctx), (o) => o);
         return pageOf(profiles.map((o) => profileView(o, userId)), 'list_profiles', cursor, limit);
       }),
   );
@@ -335,7 +338,7 @@ export function registerReadTools(server: McpServer, ctx: McpContext): void {
         async () => {
           if (lines.length > SUGGEST_LINES_MAX) throw new ApiError('VALIDATION_FAILED', `lines: at most ${SUGGEST_LINES_MAX} per call`, { field: 'lines' });
           // Only profiles the person writes expenses in, and the agent may act on: never a read-only book.
-          const writable = new Set((await writableExpenseProfiles(ctx.store, userId)).map((o) => o.id));
+          const writable = new Set((await writableExpenseProfiles(ctx.store, ctx.agent.user)).map((o) => o.id));
           const reachable = (await readableProfiles(ctx, await agentProfiles(ctx))).filter((o) => writable.has(o.id));
           const targets: Organization[] = [];
           for (const o of reachable) {
