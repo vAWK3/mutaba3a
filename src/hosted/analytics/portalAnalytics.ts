@@ -44,7 +44,9 @@ export type MoneyNextStepEvent = 'money_next_step_shown' | 'money_next_step_acte
 /** MUT-574 (contract 2.163.0): the allocation number check. */
 export type AllocationCheckEvent = 'allocation_number_checked' | 'allocation_number_filled';
 /** MUT-2141 (contract 2.181.0): Issue document leads; the types and the starts it counts. */
-export type IssueFirstEvent = 'issue_document_started' | 'issue_type_changed' | 'record_without_document_tapped' | DocumentFlowEvent;
+/** MUT-2171 (contract 2.189.0, epic MUT-2133): the Document types switch and More types. Closed lists and booleans only. */
+export type DocumentTypesEvent = 'document_types_setting_changed' | 'issue_more_types_opened';
+export type IssueFirstEvent = DocumentTypesEvent | 'issue_document_started' | 'issue_type_changed' | 'record_without_document_tapped' | DocumentFlowEvent;
 /** MUT-2142 (contract 2.182.0): the document page's next step and linked documents. */
 export type DocumentFlowEvent = 'document_next_step_shown' | 'document_next_step_taken' | 'document_chain_opened';
 export type IssueHelpEvent = 'issue_refusal_action' | 'issue_help_opened' | 'issue_help_sent' | 'issue_help_not_sent' | 'issue_allocation_decision' | 'issue_held_panel_opened';
@@ -709,7 +711,7 @@ export function trackSaveMoment(kind: 'expense' | 'income', outcome: SaveMomentO
  */
 /** MUT-2084 (contract 2.172.0): the bell's list opened, and a row of it opened (bellAnalytics.ts). */
 export type BellEvent = 'bell_opened' | 'bell_item_opened';
-/** MUT-2145 (contract 2.186.0, epic MUT-2131): the business Home on the portal; MUT-2146 (contract 2.189.0, ADR-641): its This month reveal, `home_figures_hidden` carrying how it was hidden, never an amount. Counts and closed lists only; never a name, a number or an amount. */
+/** MUT-2145 (contract 2.186.0, epic MUT-2131): the business Home on the portal; MUT-2146 (contract 2.190.0, ADR-641): its This month reveal, `home_figures_hidden` carrying how it was hidden, never an amount. Counts and closed lists only; never a name, a number or an amount. */
 export type HomeEvent = 'home_viewed' | 'home_document_opened' | 'home_customer_opened' | 'home_figures_revealed' | 'home_figures_hidden';
 export type SupportEvent = 'support_ask_opened' | 'support_message_sent' | 'support_reply_seen' | 'support_call_picked' | 'support_call_link_opened';
 export function trackSupport(event: SupportEvent, properties: Record<string, string | boolean> = {}): void {

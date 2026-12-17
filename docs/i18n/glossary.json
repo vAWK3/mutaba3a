@@ -6585,5 +6585,89 @@
     "section": "Actions (buttons)",
     "personal": "shared",
     "note": "Copies text. A document's copy mark is copy-mark."
+  },
+  {
+    "id": "document-types",
+    "en": "Document types",
+    "ar": "أنواع المستندات",
+    "he": "סוגי מסמכים",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "personal": "business",
+    "note": "The settings group of switchable document types (Profile settings › Invoicing). MUT-2171."
+  },
+  {
+    "id": "more-types",
+    "en": "More types",
+    "ar": "أنواع أخرى",
+    "he": "סוגים נוספים",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "personal": "business",
+    "note": "The issue form's chip that reveals a type behind it; not the ✦ «المزيد». MUT-2171."
+  },
+  {
+    "id": "exit-time",
+    "en": "Exit time",
+    "ar": "ساعة الخروج",
+    "he": "שעת יציאה",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "personal": "business",
+    "note": "When the goods left, on a delivery note (Addendum 12). The Hebrew word «יציאה» is avoided alone (sign out); «שעת יציאה» is the term. MUT-2171."
+  },
+  {
+    "id": "quantity",
+    "en": "Quantity",
+    "ar": "الكمية",
+    "he": "כמות",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "personal": "business",
+    "note": "A line's quantity; with a unit on a delivery note (head رأس / ראש, kg كغم / ק״ג). MUT-2171."
   }
 ]

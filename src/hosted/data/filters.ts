@@ -456,6 +456,8 @@ export interface DocumentsListSearch {
   /** MUT-1975: the Quotes chip (quotes only; the payment chips don't apply), and a quote state within it. */
   quotes?: true;
   quoteState?: QuoteState;
+  /** MUT-2171: the Delivery notes chip (only the type DELIVERY_NOTE; the payment chips don't apply to a note). */
+  notes?: true;
   notSent?: true;
   q?: string;
   sort?: Exclude<DocSort, 'date_desc'>;
@@ -470,6 +472,7 @@ export const parseDocumentsList = (raw: Raw): DocumentsListSearch =>
     state: oneOf(raw.state, DOC_STATES) ?? oneOf(raw.state, ['to-collect', 'collected'] as const),
     quotes: flag(raw.quotes),
     quoteState: flag(raw.quotes) ? oneOf(raw.quoteState, QUOTE_STATES) : undefined,
+    notes: flag(raw.quotes) ? undefined : flag(raw.notes),
     notSent: flag(raw.notSent),
     q: typeof raw.q === 'string' && raw.q.trim() ? raw.q.trim().slice(0, 100) : undefined,
     sort: oneOf(raw.sort, DOC_SORTS.slice(1) as readonly Exclude<DocSort, 'date_desc'>[]),
