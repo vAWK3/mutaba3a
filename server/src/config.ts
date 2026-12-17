@@ -559,6 +559,11 @@ const envSchema = z.object({
    */
   SUPPLIER_CREDITS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1164 (epic MUT-1162): the accounting-software export: a business profile's card map (`/v1/profiles/{profileId}/accounting-export/*`).
+   * Off (the default): every one of its routes answers 404 before authentication.
+   */
+  ACCOUNTING_EXPORT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1795 (epic MUT-1402, ADR-635): the VAT at risk on expenses still needing a receipt (GET /v1/expenses/vat-at-risk)
    * and Books check R17. Off (the default): the route answers 404 FEATURE_OFF and R17 never runs. On with the portal and
    * phone tickets (MUT-1796, MUT-1797).

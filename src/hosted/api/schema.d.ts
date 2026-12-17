@@ -62131,6 +62131,230 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/profiles/{profileId}/accounting-export/card-map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The business profile’s card map
+         * @description Every account the profile can post to, each with its card code or null, its names (ar, en, he) and its group (income, vat, money, customers, suppliers, expenses), plus the template override, the template in force (the business type’s, unless overridden) and the movement-type codes. A new expense category or customer shows as unmapped without any write. MUT-1164 (epic MUT-1162). Additive since 1.458.0-mut1164.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The card map */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CardMap"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE: a firm’s bookkeeper or submitter (reason NOT_OWNER), or an accountant whose access ended (reason ACCESS_ENDED) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description A personal profile, not a profile of yours, or this is off on this server (ACCOUNTING_EXPORT) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Set cards, the template override and movement types
+         * @description Any subset. Cards are trimmed; an empty or null card is unmapped; a card is at most 15 characters. If-Match: the version read (absent, or 0, when nothing is saved yet); a stale one is 412 PRECONDITION_FAILED (details.currentVersion). A save that changes nothing keeps the version. Audited accounting_export.card_map_changed with the account keys and settings changed, never the codes. MUT-1164 (epic MUT-1162). Additive since 1.458.0-mut1164.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CardMapPut"];
+                };
+            };
+            responses: {
+                /** @description Saved; the whole map */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CardMap"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE: a firm’s bookkeeper or submitter (reason NOT_OWNER), or an accountant whose access ended (reason ACCESS_ENDED) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description A personal profile, not a profile of yours, or this is off on this server (ACCOUNTING_EXPORT) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRECONDITION_FAILED, details.reason VERSION_MISMATCH (details.currentVersion): the map changed meanwhile; read again */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, details.reason CARD_CODE_TOO_LONG | UNKNOWN_ACCOUNT_KEY, details.field */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/accounting-export/missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a period still needs before an export can be made
+         * @description The account keys the period’s journal lines use that have no card, plus `MOVEMENT_TYPE:<kind>` for a movement type the format needs and the period has no code for. An empty list means ready. One read for the export, the period download and the portal. MUT-1164 (epic MUT-1162). Additive since 1.458.0-mut1164.
+         */
+        get: {
+            parameters: {
+                query: {
+                    from: string;
+                    to: string;
+                    /** @description The export format: what it needs beyond the cards (movein needs a movement type per kind of movement). */
+                    format: "movein" | "excel";
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What is missing */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MissingCards"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE: a firm’s bookkeeper or submitter (reason NOT_OWNER), or an accountant whose access ended (reason ACCESS_ENDED) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description A personal profile, not a profile of yours, or this is off on this server (ACCOUNTING_EXPORT) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, details.reason PERIOD_RANGE */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/clients/{profileId}/tax-identity": {
         parameters: {
             query?: never;
@@ -81575,6 +81799,62 @@ export interface components {
                     balance: string;
                 }[] | null;
             }[];
+        };
+        CardMap: {
+            /** @description The If-Match of the next PUT; 0 before the first save. */
+            version: number;
+            /**
+             * @description Set by the accountant; null = follow the business type.
+             * @enum {string|null}
+             */
+            templateOverride: "DOUBLE" | "ONE_SIDED" | null;
+            /**
+             * @description The template in force: the override, else the business type’s (company DOUBLE; licensed, exempt and partnership ONE_SIDED); null when neither says.
+             * @enum {string|null}
+             */
+            template: "DOUBLE" | "ONE_SIDED" | null;
+            movementTypes: components["schemas"]["CardMapMovementTypes"];
+            accounts: components["schemas"]["CardMapRow"][];
+        };
+        CardMapMovementTypes: {
+            expense: string | null;
+            document: string | null;
+            creditNote: string | null;
+        };
+        CardMapRow: {
+            /** @description The journal reader’s account key: a general-ledger account code with books open, else the derived key (CASH, BANK, VATOUT, VATIN, EXPPAY, INC1800, EXP…, 0 for the generic customer, a customer’s own key). */
+            key: string;
+            names: components["schemas"]["AccountNames"];
+            /** @enum {string} */
+            group: "income" | "vat" | "money" | "customers" | "suppliers" | "expenses";
+            /** @description The accountant’s card for this account; null = unmapped. */
+            cardCode: string | null;
+        };
+        AccountNames: {
+            ar: string;
+            en: string;
+            he: string;
+        };
+        CardMapPut: {
+            /** @description Account key → card code (trimmed, at most 15 characters; empty or null = unmapped). Keys left out keep their card. */
+            cards?: {
+                [key: string]: string | null;
+            };
+            /** @enum {string|null} */
+            templateOverride?: "DOUBLE" | "ONE_SIDED" | null;
+            /** @description The accountant’s own movement-type codes, per kind; a kind left out keeps its code. */
+            movementTypes?: {
+                expense?: string | null;
+                document?: string | null;
+                creditNote?: string | null;
+            };
+        };
+        MissingCards: {
+            from: string;
+            to: string;
+            format: string;
+            /** @description Account keys the period’s journal lines use that have no card (sorted), then `MOVEMENT_TYPE:<expense|document|creditNote>` for a movement type the format needs and the period has no code for. Empty = ready. */
+            missing: string[];
         };
         ClientTaxIdentity: components["schemas"]["TaxIdentity"] & {
             /** @description Registration fields the client changed since you last opened this client (POST …/seen clears them), else since you took the client on. The trade name never marks; your own edits never do. */

@@ -4,7 +4,7 @@ import { OFFICE_A, OFFICE_B, customer, office, type StubProfile } from '../../su
 import { switchLanguage } from '../../support/you';
 import { stubBill } from '../../support/billsApi';
 import { CREDIT_BILL, CREDIT_PARTY, OTHER_BILL, PROFILE as REVIEW_PROFILE, REVIEW, ReviewApi } from '../../support/reviewApi';
-import { PROFILE as VAT_PROFILE, VatAtRiskApi } from '../../support/vatAtRiskApi';
+import { ADDRESS as VAT_ADDRESS, PROFILE as VAT_PROFILE, VatAtRiskApi } from '../../support/vatAtRiskApi';
 import { FakeApi, STORAGE, apiError, category, ceilingOf, daysAfter, expense, libraryReceipt, project, todayInJerusalem, dmy } from '../../support/portalApi';
 
 /**
@@ -1412,7 +1412,7 @@ test('Add receipts offers Upload, Email in and Share list', { tag: '@portal.expe
     await vatLine(page).getByRole('button', { name: /Add receipts/ }).click();
     await menu.getByRole('menuitem', { name: 'Email in' }).click();
     await expect(page.getByText('Address copied')).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('receipts-nour@in.mtb3a.com');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(VAT_ADDRESS);
   });
   await step('Share list copies the period’s rows', async () => {
     await vatLine(page).getByRole('button', { name: /Add receipts/ }).click();

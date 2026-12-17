@@ -77,6 +77,7 @@ live_label          = false
 # tax_details_required = false    # MUT-1853 (ADR-541): tax details required; on only after the phone build with MUT-1857/1858 is live
 # business_details = false        # MUT-1606 (ADR-488): the business's transfer details and answer; on with MUT-1578/1580 and the phone twins
 # cheques = false                 # MUT-1443 (ADR-493): cheques received and paid with; on after QA with MUT-1415/MUT-1480
+# accounting_export = false       # MUT-1164 (epic MUT-1162): accounting-software export card map; on after QA with MUT-1166
 # supplier_credits = false        # MUT-1800 (ADR-529): supplier credits; on after QA with MUT-1809
 # vat_at_risk_enabled = false     # MUT-1795 (ADR-635): VAT at risk on Needs receipt and Books check R17; on with MUT-1796/1797
 books_reconcile_enabled = true # MUT-1804 (ADR-636): Books check R18-R21 and To review findings; on from the 2026-12-18 release (Basel, 2026-12-17)

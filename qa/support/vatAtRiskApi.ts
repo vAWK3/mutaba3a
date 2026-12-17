@@ -9,7 +9,7 @@ import { OFFICE_A, meBody, openSignedInPortal, type StubProfile } from './portal
  */
 
 export const PROFILE = OFFICE_A;
-export const ADDRESS = 'receipts-nour@in.mtb3a.com';
+export const ADDRESS = 'receipts-nour@in.example.test';
 const STORAGE_ORIGIN = 'https://storage.googleapis.com';
 const CATEGORY = 'c0000000-0000-4000-8000-00000000000a';
 const STAMP = '2026-12-17T09:00:00.000Z';

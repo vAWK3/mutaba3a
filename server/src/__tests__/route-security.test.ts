@@ -527,6 +527,10 @@ const ACCOUNTANT_OPERATIONS = [
   'PUT /v1/clients/{profileId}/tax-identity',
   'GET /v1/clients/{profileId}/tax-identity/id-number',
   'POST /v1/clients/{profileId}/tax-identity/seen',
+  // MUT-1164: the accounting export's card map (owner, co-owner, an accountant with an ACTIVE grant; the profile named in the path).
+  'GET /v1/profiles/{profileId}/accounting-export/card-map',
+  'PUT /v1/profiles/{profileId}/accounting-export/card-map',
+  'GET /v1/profiles/{profileId}/accounting-export/missing',
 ];
 
 /** MUT-560 (ADR-247): an owner's share links — session-only, no X-Mutaba3a-Profile. */
@@ -970,6 +974,8 @@ beforeAll(async () => {
     cheques: true,
     // MUT-1800: supplier credits mounted, so their routes are walked too (dark they answer 404 before authentication).
     supplierCredits: true,
+    // MUT-1164: the accounting export's card map mounted, so its routes are walked too.
+    accountingExport: true,
     store: new MemoryLedgerStore(),
     logger: pino({ level: 'silent' }),
     rateLimiter: new SlidingWindowRateLimiter(1_000_000),

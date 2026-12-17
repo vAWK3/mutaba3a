@@ -188,6 +188,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/statements/NeedsReceiptPage.tsx': { auto: 2 }, // MUT-794: a vendor and a description
   'src/hosted/pages/statements/StatementAccountLine.tsx': { ltr: 1 }, // MUT-1473: the card's last 4 digits
   'src/hosted/pages/statements/StatementPage.tsx': { auto: 4 }, // MUT-793: a row's description, vendor and file name // MUT-1800: a vendor name beside a credit note row (D)
+  'src/hosted/pages/statements/VatAtRiskLine.tsx': { ltr: 1 }, // MUT-1796: the ₪ figure inside the VAT line's sentence (B)
   'src/hosted/components/invoices/InvoiceSheet.tsx': { ltr: 1 }, // MUT-509: an invoice number, as issued (B)
   'src/hosted/components/invoices/InvoiceCell.tsx': { ltr: 1 }, // MUT-509: the invoice number's input (B)
   'src/hosted/components/invoices/InvoiceCopiesRow.tsx': { ltr: 1 }, // MUT-1297: the copies address (B)

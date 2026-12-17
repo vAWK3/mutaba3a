@@ -170,6 +170,8 @@ export const ERROR_CODES = {
   STATEMENT_TOO_LONG: 422,
   ORGANIZATION_MISMATCH: 409,
   CONFLICT: 409,
+  /** MUT-1164: an If-Match that names a stale version of the accounting-export card map; `details.currentVersion`. */
+  PRECONDITION_FAILED: 412,
   /**
    * MUT-736/731 (ADR-282): the payer's plan doesn't include this (`details.limit`: taxAuthority; MUT-731 adds the
    * monthly meters and counts). `details.nextPlan` names the plan that does; `details.canUpgrade` says whether it can be

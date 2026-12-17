@@ -34,6 +34,7 @@ import type { BrandPackRecord, BrandPackRepository, BusinessBrandRecord, Busines
 import type { AccountantClientRequestRecord, AccountantRequestRepository } from './ports.js';
 import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditTarget, SupplierCreditView } from './ports.js';
 import { creditLeft, creditStatusFor, leavesReview, sameVendorName, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
+import { MemoryAccountingExport } from './memory-accounting-export.js';
 import { MemoryTaxIdentities } from './memory-tax-identities.js';
 import { MemoryPartnerEvents } from './memory-partner-events.js';
 import { MemoryClientRecords } from './memory-client-records.js';
@@ -8476,6 +8477,8 @@ export class MemoryLedgerStore implements LedgerStore {
 
   /** MUT-1738 (ADR-513 d3): Malafat's step-up keys and spent assertion ids. */
   readonly stepUp: MemoryStepUp = new MemoryStepUp((rows, at) => this.pushEvents(rows, at));
+  /** MUT-1164: a business profile's accounting-export card map. */
+  readonly accountingExport: MemoryAccountingExport = new MemoryAccountingExport();
   readonly taxIdentities: MemoryTaxIdentities = new MemoryTaxIdentities({
     vatIdOf: (organizationId) => this.issuerMap.get(organizationId)?.vatId ?? null,
     mirror: (organizationId, legalName, dealerType, at) => {
@@ -9257,6 +9260,8 @@ export class MemoryLedgerStore implements LedgerStore {
     this.form101.dropProfiles(deleted);
     // MUT-1406: the deleted profiles' tax identities (ON DELETE CASCADE).
     this.taxIdentities.dropProfiles(deleted);
+    // MUT-1164: their accounting-export card maps (ON DELETE CASCADE).
+    this.accountingExport.dropProfiles(deleted);
     // MUT-1970: their business identity version and partner events.
     this.partnerEventRows.dropProfiles(deleted);
     // MUT-1740 / MUT-1883: their brand pack and brand.

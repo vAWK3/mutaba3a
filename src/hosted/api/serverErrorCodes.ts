@@ -58,6 +58,8 @@ export const SERVER_ERROR_CODES = [
   'STATEMENT_TOO_LONG',
   'ORGANIZATION_MISMATCH',
   'CONFLICT',
+  // MUT-1164: a stale If-Match on the accounting export's card map.
+  'PRECONDITION_FAILED',
   'PLAN_LIMIT',
   'PLAN_REQUIRED',
   // MUT-1094: the books check's apply and undo.

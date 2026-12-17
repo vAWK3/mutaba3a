@@ -461,6 +461,8 @@ const app = createApp({
   chequeDirectionThresholds: { issued: config.CHEQUE_DIRECTION_ISSUED, received: config.CHEQUE_DIRECTION_RECEIVED },
   // MUT-1800 (ADR-529): supplier credits, dark unless SUPPLIER_CREDITS.
   supplierCredits: config.SUPPLIER_CREDITS,
+  // MUT-1164 (epic MUT-1162): the accounting-software export, dark unless ACCOUNTING_EXPORT.
+  accountingExport: config.ACCOUNTING_EXPORT,
   // MUT-1795 (ADR-635): the VAT at risk and Books check R17, dark unless VAT_AT_RISK_ENABLED.
   vatAtRisk: config.VAT_AT_RISK_ENABLED,
   // MUT-1804 (ADR-636): Books check R18–R21 and the scoped run on filing, dark unless BOOKS_RECONCILE_ENABLED.
