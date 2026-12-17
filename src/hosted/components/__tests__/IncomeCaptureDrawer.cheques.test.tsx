@@ -53,7 +53,7 @@ function stub() {
   return posts;
 }
 
-function renderDrawer(chequesOn = true, defaultCustomerId?: string) {
+function renderDrawer(chequesOn = true, defaultCustomerId?: string, initialMethod?: 'cheque', initialKind: 'received' | 'owed' = 'received') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const onClose = vi.fn();
   const person = me([BUSINESS]);
@@ -63,7 +63,7 @@ function renderDrawer(chequesOn = true, defaultCustomerId?: string) {
       <HostedLanguageProvider>
         <MeProvider me={person}>
           <ToastProvider>
-            <IncomeCaptureDrawer profile={BUSINESS} initialKind="received" onClose={onClose} {...(defaultCustomerId ? { defaultCustomerId } : {})} />
+            <IncomeCaptureDrawer profile={BUSINESS} initialKind={initialKind} onClose={onClose} {...(defaultCustomerId ? { defaultCustomerId } : {})} {...(initialMethod ? { initialMethod } : {})} />
           </ToastProvider>
         </MeProvider>
       </HostedLanguageProvider>
@@ -105,6 +105,29 @@ async function typeCheque(user: ReturnType<typeof userEvent.setup>, index: numbe
   if (fields.due) fireEvent.change(within(line).getByLabelText(/^Due date/), { target: { value: fields.due } });
   await put(/^Amount/, fields.amount);
 }
+
+describe('Add income opened on Cheque (`?by=cheque`, MUT-1942)', () => {
+  it('opens a Received on the Cheque method with the drop zone showing, no More details click', async () => {
+    stub();
+    renderDrawer(true, undefined, 'cheque');
+    expect(within(screen.getByRole('radiogroup', { name: 'Method' })).getByRole('radio', { name: 'Cheque' })).toBeChecked();
+    expect(screen.getByTestId('cheque-drop')).toBeInTheDocument();
+  });
+
+  it('opens on Cash when CHEQUES is off', async () => {
+    stub();
+    const { user } = renderDrawer(false, undefined, 'cheque');
+    await user.click(screen.getByRole('button', { name: /More details/ }));
+    expect(within(screen.getByRole('radiogroup', { name: 'Method' })).getByRole('radio', { name: 'Cash' })).toBeChecked();
+    expect(screen.queryByTestId('cheque-drop')).toBeNull();
+  });
+
+  it('keeps an Owed entry on its own method', async () => {
+    stub();
+    renderDrawer(true, undefined, 'cheque', 'owed');
+    expect(screen.queryByTestId('cheque-drop')).toBeNull();
+  });
+});
 
 describe('Record income by cheque (MUT-1415)', () => {
   it('offers Cheque only while CHEQUES is on, in the order Cash · Card · Cheque · Bank transfer', async () => {

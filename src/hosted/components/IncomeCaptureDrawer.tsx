@@ -87,6 +87,8 @@ export interface IncomeCaptureDrawerProps {
   initialKind: IncomeKind;
   /** Prefilled from Client detail. */
   defaultCustomerId?: string;
+  /** MUT-1942 (`?by=cheque`): opens a Received on the Cheque method, when the person's switches offer it. */
+  initialMethod?: 'cheque';
   onClose: () => void;
   /** Called after a successful save, before the drawer closes; the page decides where focus goes (review #4). */
   /** MUT-1777: the saved income, so a client's book can flash its row. */
@@ -105,7 +107,7 @@ function defaultCurrency(profile: HostedProfile): Currency {
   return (INCOME_CURRENCIES as readonly string[]).includes(profile.defaultCurrency) ? profile.defaultCurrency : 'USD';
 }
 
-export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, onClose, onSaved, onOfferIssue, onSetUpInvoicing, writable = true }: IncomeCaptureDrawerProps) {
+export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, initialMethod, onClose, onSaved, onOfferIssue, onSetUpInvoicing, writable = true }: IncomeCaptureDrawerProps) {
   const { t, language } = useLanguage();
   const tp = useTp();
   const showToast = useToast();
@@ -128,7 +130,11 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
   // MUT-361 (review): the host opens this only on a writable profile (`writable` from it); the gate still shapes Add client.
   const { kinds, customer: customerRule, owedNeedsMatter } = incomeAffordancesFor(profile, writable);
   const today = todayInZone(profile.timezone);
-  const [detailsToggled, setDetailsToggled] = useState<boolean | null>(null);
+  const methods = useIncomeMethods();
+  const firstKind = kinds.includes(initialKind) ? initialKind : kinds[0];
+  // MUT-1942: `?by=cheque` (the ✦ corner's Cheque in) opens a Received on Cheque, while the person's switches offer it; the method lives under More details, so they start open.
+  const startsOnCheque = initialMethod === 'cheque' && firstKind === 'received' && methods.includes('CHEQUE');
+  const [detailsToggled, setDetailsToggled] = useState<boolean | null>(startsOnCheque ? true : null);
   // MUT-2028: an Owed on a profile that charges VAT is VAT included or Before VAT; the profile's setting is the start.
   const vatAsked = profile.income.owedVatDefault ?? null;
   const [vatPick, setVatPick] = useState<boolean | null>(null);
@@ -139,7 +145,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
   const form = useForm<IncomeFormValues>({
     resolver: zodResolver(incomeFormSchema({ today, customerRule, owedNeedsMatter })),
     defaultValues: {
-      kind: kinds.includes(initialKind) ? initialKind : kinds[0],
+      kind: firstKind,
       amount: '',
       currency: defaultCurrency(profile),
       occurredOn: today,
@@ -147,14 +153,13 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
       projectId: '',
       title: '',
       dueDate: '',
-      method: 'CASH',
+      method: startsOnCheque ? 'CHEQUE' : 'CASH',
       notes: '',
     },
   });
   const { control, handleSubmit, setError, formState } = form;
   // MUT-1473: the bank account received money goes into (card income settles into one too, rule 4).
   const [accountId, setAccountId] = useState<string | null>(null);
-  const methods = useIncomeMethods();
   // MUT-1415: a Received paid by cheque takes its cheques (photos read first, typing last); several become one bundle.
   const local = useIsLocalMode();
   const [drafts, setDrafts] = useState<ChequeDraft[]>([]);

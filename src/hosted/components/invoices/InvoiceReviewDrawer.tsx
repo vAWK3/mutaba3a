@@ -22,6 +22,7 @@ import { Skeleton } from '../QueryView';
 import { RadioCards } from '../RadioCards';
 import { ReceiptPreview } from '../ReceiptPreview';
 import { useToast } from '../Toast';
+import { markQuickEntrySaved } from '../../analytics/quickEntryAnalytics';
 
 /**
  * MUT-509 (AC5, AC6, §5.4): one invoice beside its original, in a wide drawer (`?invoice=<id>`). The fields as read,
@@ -37,6 +38,8 @@ export interface InvoiceReviewDrawerProps {
   onClose: () => void;
   /** The item as the list holds it, shown at once while it is read fresh. */
   initial?: IncomeInvoice;
+  /** MUT-1941: a fixed batch (the Add invoices drawer's drop): "next" after the last one ends the walk instead of going back to the first. */
+  batch?: boolean;
 }
 
 export function InvoiceReviewDrawer(props: InvoiceReviewDrawerProps) {
@@ -102,7 +105,7 @@ function changedFields(read: Values, now: Values): UpdateIncomeInvoiceRequest | 
 
 const naturalKind = (item: IncomeInvoice): 'owed' | 'received' => (item.fields.docType === 'TAX_INVOICE' || item.fields.docType === null ? 'owed' : 'received');
 
-function ReviewOf({ item, queue, onNavigate, onClose }: InvoiceReviewDrawerProps & { item: IncomeInvoice }) {
+function ReviewOf({ item, queue, onNavigate, onClose, batch = false }: InvoiceReviewDrawerProps & { item: IncomeInvoice }) {
   const profile = useProfile();
   const { t } = useLanguage();
   const showToast = useToast();
@@ -139,7 +142,8 @@ function ReviewOf({ item, queue, onNavigate, onClose }: InvoiceReviewDrawerProps
   const title = t(item.billToYou ? 'hosted.invoices.review.billTitle' : 'hosted.invoices.review.title');
 
   const goNext = () => {
-    const next = nextInvoiceId(queue, item.id);
+    const at = queue.findIndex((q) => q.id === item.id);
+    const next = batch ? queue[at + 1]?.id : nextInvoiceId(queue, item.id);
     if (next) onNavigate(next);
     else onClose();
   };
@@ -168,7 +172,11 @@ function ReviewOf({ item, queue, onNavigate, onClose }: InvoiceReviewDrawerProps
     const result = run.results[0];
     if (run.error || !result) return setBanner({ text: t('hosted.invoices.refusal.general'), tone: 'error' });
     if (result.status !== 'refused') {
-      if (result.status === 'approved') showToast(t(`hosted.invoices.toast.${toastOf(choice, kind)}`), { tone: 'info', action: showEntry(result.outcome) });
+      if (result.status === 'approved') {
+        // MUT-1941: the ✦ Invoice entry counts as saved once an invoice is approved (not at the upload).
+        markQuickEntrySaved();
+        showToast(t(`hosted.invoices.toast.${toastOf(choice, kind)}`), { tone: 'info', action: showEntry(result.outcome) });
+      }
       return goNext();
     }
     const reason = result.reason ?? 'general';

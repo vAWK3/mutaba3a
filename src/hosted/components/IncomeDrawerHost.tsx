@@ -133,7 +133,7 @@ export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, 
   }
   if (drawer.newIncome && kinds.length > 0) {
     return (
-      <IncomeCaptureDrawer profile={profile} initialKind={drawer.newIncome} defaultCustomerId={defaultCustomerId} onClose={onClose} onSaved={(saved) => {
+      <IncomeCaptureDrawer profile={profile} initialKind={drawer.newIncome} initialMethod={drawer.by} defaultCustomerId={defaultCustomerId} onClose={onClose} onSaved={(saved) => {
           focusAfterAdd();
           onIncomeSaved?.(saved.id);
         }} onOfferIssue={onOfferIssue} onSetUpInvoicing={(step) => void navigate({ to: `/p/${profile.id}/you/invoicing`, search: { step } } as never)} writable={writable} />

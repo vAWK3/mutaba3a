@@ -113,6 +113,8 @@ export interface ExpenseDrawerProps {
   startUnpaid?: boolean;
   /** MUT-2070: the expense became a bill (To pay offered on Needs receipt). */
   onBilled?: () => void;
+  /** MUT-1942 (`?paidBy=cheque`): a new expense opens on Cheque, where the profile asks how it was paid and CHEQUES is on. */
+  startPaidBy?: 'cheque';
 }
 
 /** A new expense's currency (MUT-319): the profile's, when the drawer offers it, else USD (as the income drawer's). */
@@ -120,7 +122,7 @@ function newExpenseCurrency(profileCurrency: Currency | undefined): Currency {
   return profileCurrency && (HOSTED_CURRENCIES as readonly string[]).includes(profileCurrency) ? profileCurrency : 'USD';
 }
 
-export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, onDeleted, canAddClient = false, readOnly = false, onCreated, firm = false, startTyping = false, defaultCurrency, onMove, submitter = false, approvalOn = false, officeReopen = false, startUnpaid = false, onBilled }: ExpenseDrawerProps) {
+export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, onDeleted, canAddClient = false, readOnly = false, onCreated, firm = false, startTyping = false, defaultCurrency, onMove, submitter = false, approvalOn = false, officeReopen = false, startUnpaid = false, onBilled, startPaidBy }: ExpenseDrawerProps) {
   // After-save feedback (R1 via HP1, MUT-91): always from the drawer, the one
   // place that knows a save happened (ADR-057 §4). Delete marks nothing.
   const markSaved = (id: string, confirmed = false) => useSavedFlashStore.getState().markSaved({ kind: 'expense', ids: [id], profileId, ...(confirmed ? { confirmed } : {}) });
@@ -150,10 +152,13 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   useEffect(() => {
     if (prefill) clearExpensePrefill();
   }, [prefill]);
+  const chequesOn = useChequesOn();
+  const paidProfile = useOptionalProfile();
+  const startOnCheque = mode === 'create' && startPaidBy === 'cheque' && chequesOn && !!paidProfile && paidHowAsked(paidProfile);
   const expenseForm = useHostedExpenseForm({
     profileId,
     timezone,
-    initialValues: mode === 'create' ? { currency: handed?.currency ?? newExpenseCurrency(defaultCurrency), ...(handed ? { amount: handed.draft.amount, vendor: handed.draft.drawerName, paidWith: 'CHEQUE' as const } : {}), ...(prefill ? prefill.values : {}) } : undefined,
+    initialValues: mode === 'create' ? { currency: handed?.currency ?? newExpenseCurrency(defaultCurrency), ...(startOnCheque ? { paidWith: 'CHEQUE' as const } : {}), ...(handed ? { amount: handed.draft.amount, vendor: handed.draft.drawerName, paidWith: 'CHEQUE' as const } : {}), ...(prefill ? prefill.values : {}) } : undefined,
     ...(handed ? { initialCheque: [handed.draft] } : {}),
   });
   const attachCheque = useAttachExpenseCheque(profileId);
@@ -163,7 +168,6 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   const chequeProfile = useOptionalProfile();
   const chequeAccountOf = useChequeAccount(chequeProfile ?? { id: profileId, role: null, owned: false });
   const { form, categoriesLoading, errorLabels, picks, unpaid, vendorOrigin } = expenseForm;
-  const chequesOn = useChequesOn();
   const { handleSubmit, reset, setError } = form;
   // Read while rendering, so react-hook-form tracks it (its formState is a proxy that only updates what was read).
   const { isDirty } = form.formState;

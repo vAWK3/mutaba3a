@@ -90,6 +90,25 @@ describe('A new expense opened by the own-cheque card', () => {
   });
 });
 
+describe('A new expense opened on Cheque (`?paidBy=cheque`, MUT-1942)', () => {
+  it('starts on Cheque with its block showing, and saves the expense with its cheque', async () => {
+    mount({ startPaidBy: 'cheque' });
+    expect(await screen.findByRole('button', { name: 'Cheque' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByTestId('cheque-drop')).toBeInTheDocument();
+  });
+
+  it('does nothing without the key', async () => {
+    mount({});
+    expect(await screen.findByRole('button', { name: 'Cheque' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('does not apply to an existing expense', async () => {
+    mount({ mode: 'edit', expenseId: 'e1', startPaidBy: 'cheque' });
+    await screen.findByLabelText('Supplier');
+    expect(screen.queryByTestId('cheque-drop')).toBeNull();
+  });
+});
+
 describe('Add cheque details on an older CHEQUE expense', () => {
   it('is offered when the expense was paid by cheque and has none, and saves one against the expense\'s version', async () => {
     const user = mount({ mode: 'edit', expenseId: 'e1' });
