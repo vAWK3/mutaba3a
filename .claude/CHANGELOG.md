@@ -1,3 +1,8 @@
+## 2026-12-17 - MUT-1812 (analytics): the phone emits the five supplier-credit events (contract 2.177.0)
+- Why: the phone applies a supplier credit note like the portal (MUT-1809); the contract must list ios and android as emitters before the phone ships.
+- Changed: `supplier_credit_suggested`, `supplier_credit_applied`, `credit_note_kept`, `supplier_credit_unapplied`, `supplier_credit_refused` gain emitters ios and android; contract 2.177.0 pinned.
+- Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`.
+
 ## 2026-12-17 - MUT-1804 (server): statements reconciled against expenses and cheques in the Books check, dark (ADR-636, epic MUT-1402)
 - Why: documents, expenses, statements and cheques describe the same money and nothing checked that they agree (brief `.claude/designs/statement-books-reconciliation.md`). Basel D2 = A: the five recommended constants.
 - Server (API 1.459.0-mut1804): `books-check/reconcile.ts` (one matcher), `rules/reconcile-rules.ts` (R18-R21), `rules/r13-cheque-no-image.ts` (revised), `reconcile-config.ts`, `reconcile-load.ts`, `review-findings.ts`; `batch.ts` starts an `ON_FILING` run when a lone receipt's read ends; `GET /v1/review` items carry `findings`; R20 applies paidWith/paymentAccountId through `assertAccountFits`; `ENGINE_VERSION` 9; `bank-statements/suggest.ts` exports `noBooksRecordExpected`.
