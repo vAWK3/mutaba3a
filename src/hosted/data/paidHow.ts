@@ -1,5 +1,5 @@
 import type { Expense, HostedProfile } from '../api/client';
-import { billsVisible, billsWritable, defaultDueDate } from './billRules';
+import { billsVisible, billsWritable, defaultDueDate, isIsoDate } from './billRules';
 
 /**
  * MUT-1420 (ADR-481): "How was it paid?", pure. The four paid answers an expense keeps as `paidWith`; "Not paid yet" is
@@ -45,7 +45,11 @@ export function makeBillRefusalKey(reason: string | undefined): string {
   return (MAKE_BILL_REFUSALS as readonly string[]).includes(reason ?? '') ? `hosted.paidHow.errors.${reason}` : 'hosted.paidHow.errors.generic';
 }
 
-/** The due date a Not paid yet answer saves: the one picked, else the expense's date plus the profile's days. */
+/**
+ * The due date a Not paid yet answer saves: the one picked, else the expense's date plus the profile's days. Empty while
+ * the expense date is cleared or half typed: the form renders on every keystroke and must not throw (MUTABA3A-WEB-D).
+ */
 export function effectiveDueOn(picked: string, occurredOn: string, termDays: number): string {
-  return picked || defaultDueDate(occurredOn, termDays);
+  if (picked) return picked;
+  return isIsoDate(occurredOn) && Number.isFinite(termDays) ? defaultDueDate(occurredOn, termDays) : '';
 }
