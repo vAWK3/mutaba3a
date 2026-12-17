@@ -61,6 +61,12 @@
       "signIn": "Sign in",
       "dismiss": "Dismiss"
     },
+    "personalVisibility": {
+      "hide": "Hide Personal",
+      "show": "Show Personal",
+      "hidden": "Personal hidden",
+      "undo": "Undo"
+    },
     "profilePage": {
       "sections": {
         "details": "Details",

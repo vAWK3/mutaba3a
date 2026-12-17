@@ -61,6 +61,12 @@
       "signIn": "כניסה",
       "dismiss": "סגירה"
     },
+    "personalVisibility": {
+      "hide": "הסתר אישי",
+      "show": "הצג אישי",
+      "hidden": "אישי הוסתר",
+      "undo": "ביטול"
+    },
     "profilePage": {
       "sections": {
         "details": "פרטים",

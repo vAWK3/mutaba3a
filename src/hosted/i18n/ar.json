@@ -61,6 +61,12 @@
       "signIn": "تسجيل الدخول",
       "dismiss": "إغلاق"
     },
+    "personalVisibility": {
+      "hide": "إخفاء شخصي",
+      "show": "إظهار شخصي",
+      "hidden": "تم إخفاء شخصي",
+      "undo": "تراجع"
+    },
     "profilePage": {
       "sections": {
         "details": "التفاصيل",
