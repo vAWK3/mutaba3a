@@ -2556,7 +2556,8 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-home-lead .hp-link-button { color: var(--on-accent-subtle); }
 .hp-home-page { display: flex; flex-direction: column; gap: var(--space-5); container-type: inline-size; }
 .hp-home-figures-slot:empty { display: none; }
-.hp-home-section-title { margin: 0 0 var(--space-2-5); font-size: var(--text-body); font-family: inherit; font-weight: var(--weight-bold); }
+/* Under .hp-home-page so it outranks theme.css's `:lang(ar) h2` / `:lang(he) h2` display faces, as `.hp-home-group-head h2` does. */
+.hp-home-page .hp-home-section-title { margin: 0 0 var(--space-2-5); font-size: var(--text-body); font-family: inherit; font-weight: var(--weight-bold); }
 .hp-home-needs > .hp-home-box + .hp-home-box { margin-top: var(--space-3); }
 .hp-home-box { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); padding-inline: var(--space-4); }
 .hp-home-box > * + * { border-top: 1px solid var(--divider); }

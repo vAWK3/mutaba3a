@@ -91,8 +91,8 @@ function OtherLines({ profile, w }: { profile: HostedProfile; w: Waiting }) {
 function NeedsLine({ to, title, count, label }: { to: string; title: string; count?: number | string; label?: string }): ReactNode {
   return (
     <Link to={to} className="hp-home-line">
-      <span className="hp-home-line-title" dir="auto">
-        {title}
+      <span className="hp-home-line-title">
+        <bdi>{title}</bdi>
       </span>
       {count !== undefined && (
         <>

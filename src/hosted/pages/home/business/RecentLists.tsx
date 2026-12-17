@@ -87,8 +87,8 @@ function DocumentRow({ profileId, row }: { profileId: string; row: RecentDocumen
     return (
       <li>
         <Link to={`/p/${profileId}/documents/issued/${item.id}`} className="hp-home-recent-row" onClick={opened(problemKey !== null)}>
-          <span className="hp-home-recent-name" dir="auto">
-            {item.customerName ?? t('hosted.review.unnamed')}
+          <span className="hp-home-recent-name">
+            <bdi>{item.customerName ?? t('hosted.review.unnamed')}</bdi>
           </span>
           <span className="hp-home-recent-sub">
             {t(`hosted.issue.types.${item.kind}`)} <bdi dir="ltr">{item.number}</bdi>
@@ -103,8 +103,8 @@ function DocumentRow({ profileId, row }: { profileId: string; row: RecentDocumen
   return (
     <li>
       <Link to={`/p/${profileId}/expenses/receipts/${item.id}`} className="hp-home-recent-row" onClick={opened(false)}>
-        <span className="hp-home-recent-name" dir="auto">
-          {item.party ?? t('hosted.review.unnamed')}
+        <span className="hp-home-recent-name">
+          <bdi>{item.party ?? t('hosted.review.unnamed')}</bdi>
         </span>
         <span className="hp-home-recent-sub">{[t('hosted.home.recent.fromSupplier'), item.kind ? t(`hosted.review.kind.${item.kind}`) : null, day].filter(Boolean).join(' · ')}</span>
       </Link>
@@ -127,8 +127,8 @@ function RecentCustomers({ profileId, home }: { profileId: string; home: HomeRea
           {items.map((customer) => (
             <li key={customer.id}>
               <Link to={`/p/${profileId}/clients/${customer.id}`} className="hp-home-recent-row" onClick={() => void trackPortal('home_customer_opened', {})}>
-                <span className="hp-home-recent-name" dir="auto">
-                  {customer.name}
+                <span className="hp-home-recent-name">
+                  <bdi>{customer.name}</bdi>
                 </span>
                 <span className="hp-home-recent-sub">{formatDay(customer.lastActivityOn, language)}</span>
               </Link>
