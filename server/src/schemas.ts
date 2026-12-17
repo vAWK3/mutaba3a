@@ -11151,3 +11151,34 @@ export const ChequeChangeResponseSchema = z
 export const ChequeTransitionQuerySchema = z.object({
   dueDate: IsoDateSchema.optional().openapi({ description: 'Return of a direct expense only: the new bill’s due date (default the return day).' }),
 });
+
+// ---- MUT-2178 (epic MUT-2175, ADR-643): the portal's two server gaps ----
+
+export const PaperFromReceiptRequestSchema = z
+  .object({
+    receiptId: uuid.openapi({ description: 'A READY To-review file of this profile (an expense receipt or an outside paper waiting in the library).' }),
+    kind: IssuedPaperKindSchema,
+    number: z.string().trim().min(1).max(80).nullable().optional(),
+    date: IsoDateSchema.nullable().optional(),
+  })
+  .strict()
+  .openapi('PaperFromReceiptRequest');
+
+export const LinkTargetsQuerySchema = z.object({ q: z.string().trim().max(120).optional().openapi({ description: 'Name, number or amount.' }) }).openapi('LinkTargetsQuery');
+export const LinkTargetSchema = z
+  .object({
+    type: z.enum(['bill', 'expense', 'issued']),
+    id: uuid,
+    title: z.string().nullable().openapi({ description: 'The supplier or customer, or the expense title.' }),
+    number: z.string().nullable().openapi({ description: 'The bill reference or the document number.' }),
+    docType: IssuedDocTypeSchema.nullable(),
+    date: IsoDateSchema,
+    amount: AmountSchema,
+    currency: CurrencySchema,
+  })
+  .openapi('LinkTarget');
+export const LinkTargetsSchema = z
+  .object({ matches: LinkTargetSchema.array().max(20), bills: LinkTargetSchema.array().max(20), expenses: LinkTargetSchema.array().max(20), issued: LinkTargetSchema.array().max(20) })
+  .openapi('LinkTargets', {
+    description: 'MUT-2178: where a To-review file could be linked, for the Link to… picker. `matches` is the shared matcher\'s ranking over the other three (a copy of those rows, best first); nothing links without a person\'s tap. Bills and issued documents are empty on a profile that has none. Since 1.471.0-mut2178.',
+  });
