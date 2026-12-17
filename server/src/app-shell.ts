@@ -64,6 +64,8 @@ export interface ApiShellDependencies {
   businessTerms?: boolean;
   /** MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): `business_home` in /v1/me features and GET /v1/profiles/{id}/home. Absent = off. */
   businessHome?: boolean;
+  /** MUT-2151 (ISSUE_FIRST, epic MUT-2132, ADR-637): `issue_first` in /v1/me features; the apps lead with Issue document. Absent = off. */
+  issueFirst?: boolean;
   /** MUT-2001 (ACCOUNTANT_REQUESTS): /v1/me names `accountant_requests`. */
   accountantRequests?: boolean;
   /** MUT-1962 (ONE_BUSINESS_IDENTITY, ADR-554): one business identity. Absent = off. */
@@ -178,6 +180,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('sectionTools', deps.sectionTools ?? false);
     c.set('businessTerms', deps.businessTerms ?? false);
     c.set('businessHome', deps.businessHome ?? false);
+    c.set('issueFirst', deps.issueFirst ?? false);
     c.set('accountantRequests', deps.accountantRequests ?? false);
     c.set('oneBusinessIdentity', deps.oneBusinessIdentity ?? false);
     c.set('cheques', deps.cheques ?? false);

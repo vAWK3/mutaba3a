@@ -27252,6 +27252,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/issuing/type-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The document type the issue form opens on (MUT-2151)
+         * @description In order: the client's documents preference (TAX_INVOICE_FIRST: tax invoice, PAYMENT_REQUEST_FIRST: transaction invoice, ON_PAYMENT: tax invoice/receipt; NO_DOCUMENT is skipped), the last opening document issued to the client, the last one this profile issued, the profile's default documents preference, the jurisdiction pack's default for the dealer type. Never a type the dealer type may not issue (an exempt dealer's tax invoice becomes a transaction invoice, its tax invoice/receipt a receipt); a quote only while QUOTES is on. Another profile's customer is 404. Read-only; answers whatever ISSUE_FIRST says. Cacheable for 30 seconds.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The client being issued to; without one, the business's last opening document, then the default. */
+                    customerId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The suggestion */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TypeSuggestion"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/issuing/setup": {
         parameters: {
             query?: never;
@@ -73207,6 +73294,20 @@ export interface components {
              */
             source: "CUSTOMER" | "PROFILE" | "TERMS" | "NONE";
         };
+        /** @description MUT-2151: the type a new document starts on (`docType` is always one the profile's dealer type may issue; a quote only while QUOTES is on). An opening document is not a credit note, not issued against another document, not issued from a quote and not cancelled. Read-only; the route answers whatever the ISSUE_FIRST flag says. */
+        TypeSuggestion: {
+            docType: components["schemas"]["IssuedDocType"];
+            /**
+             * @description PREFERENCE: the client's documents preference. LAST_TO_CLIENT: the last opening document issued to this client. LAST_BY_BUSINESS: the last one this profile issued. PROFILE_PREFERENCE: the profile's default documents preference (issuer details). DEFAULT: the jurisdiction pack's default for the dealer type. Clients show the suggested mark for the first three only.
+             * @enum {string}
+             */
+            source: "PREFERENCE" | "LAST_TO_CLIENT" | "LAST_BY_BUSINESS" | "PROFILE_PREFERENCE" | "DEFAULT";
+        };
+        /**
+         * @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know.
+         * @enum {string}
+         */
+        IssuedDocType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE";
         /** @description MUT-743 (ADR-287): what the clients show and ask for in the invoicing setup and the issue drawer, from the issuer’s jurisdiction pack. Since 1.149.0-mut743. */
         IssuingRules: {
             country: string;
@@ -73278,11 +73379,6 @@ export interface components {
                 }[];
             } | null;
         };
-        /**
-         * @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know.
-         * @enum {string}
-         */
-        IssuedDocType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE";
         IssuingSettings: {
             counters: components["schemas"]["IssuingCounter"][];
             /**
