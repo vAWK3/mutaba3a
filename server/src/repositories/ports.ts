@@ -8903,6 +8903,12 @@ export interface IssuingRepository {
    */
   dueHistory(organizationId: string, customerId: string | null, limit: number): Promise<Array<{ documentDate: IsoDate; dueDate: IsoDate | null; receivableDueDate: IsoDate | null }>>;
   /**
+   * MUT-2151 (epic MUT-2132): the types of the newest opening documents (newest issued first); `customerId` null = the whole
+   * profile. Opening = not a credit note, not issued against another document (`originalId`), not issued from a quote and
+   * not cancelled. Read-only, for the type suggestion.
+   */
+  openingTypeHistory(organizationId: string, customerId: string | null, limit: number): Promise<Array<{ docType: IssuedDocType }>>;
+  /**
    * MUT-709: the first receipt or invoice-receipt issued for this payment (`IssuedDocument.paymentId`), or null. Only
    * what a refusal names, so any principal that may reverse a payment can ask, with or without issuing access.
    */

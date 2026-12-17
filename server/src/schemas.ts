@@ -7996,6 +7996,15 @@ export const DueSuggestionSchema = z
   })
   .openapi('DueSuggestion', { description: 'MUT-1607: the due date a new tax invoice or payment request starts with. Since 1.345.0-mut1607.' });
 
+/** MUT-2151 (epic MUT-2132, ADR-637): the document type the issue form opens on. */
+export const TypeSuggestionQuerySchema = z.object({ customerId: uuid.optional().openapi({ description: 'The client being issued to; without one, the business\'s last opening document, then the default.' }) });
+export const TypeSuggestionSchema = z
+  .object({
+    docType: IssuedDocTypeSchema,
+    source: z.enum(['PREFERENCE', 'LAST_TO_CLIENT', 'LAST_BY_BUSINESS', 'DEFAULT']).openapi({ description: 'PREFERENCE: the client\'s documents preference. LAST_TO_CLIENT: the last opening document issued to this client. LAST_BY_BUSINESS: the last one this profile issued. DEFAULT: the jurisdiction pack\'s default for the dealer type. Clients show the suggested mark for the first three only.' }),
+  })
+  .openapi('TypeSuggestion', { description: 'MUT-2151: the type a new document starts on (`docType` is always one the profile\'s dealer type may issue; a quote only while QUOTES is on). An opening document is not a credit note, not issued against another document, not issued from a quote and not cancelled. Read-only; the route answers whatever the ISSUE_FIRST flag says.' });
+
 const SetupStepSchema = z.enum(['done', 'todo', 'later']);
 /** MUT-1853: a tax identity field issuing needs (the setup's and the 409's `taxIdentityFields`). */
 export const TaxIdentityFieldSchema = z.enum(['businessType', 'legalName', 'companyNumber', 'idNumber']).openapi('TaxIdentityIssuingField');

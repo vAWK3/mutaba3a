@@ -778,6 +778,12 @@ variable "business_home" {
   default     = false
 }
 
+variable "issue_first" {
+  description = "MUT-2151 (epic MUT-2132, ADR-637): sets ISSUE_FIRST=true: `issue_first` in /v1/me features; the portal and the phone lead with Issue document wherever income is added, opening on the type GET /v1/issuing/type-suggestion answers. The route answers either way. No migration. false (default) = the apps keep today's entry points. Turn on with the web build that has MUT-2141 and the phone build that has MUT-2155 (docs/operations/before-release.md)."
+  type        = bool
+  default     = false
+}
+
 variable "section_tools" {
   description = "MUT-1988 (epic MUT-1986, ADR-562): sets SECTION_TOOLS=true: `section_tools` in /v1/me features; the phone's Expenses and Income pages show search, filters and their own Add tiles. No migration; the list filters themselves are always on. false (default) = the apps keep their pages. Turn on with the phone build that has MUT-1989/1991 (docs/operations/before-release.md)."
   type        = bool
