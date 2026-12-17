@@ -70,3 +70,35 @@ An account that never had a statement is never late, and one left alone for 13 m
 **Analytics.** None here; MUT-2090 sends the event when a day is chosen.
 **Risks.** Migration restarts the shared dev server: warn before merge. `contract version`, snapshot and ADR numbers collide with parallel branches: take the next free at merge.
 **Cost.** One indexed query and one account list per read.
+
+## New server ticket · Home read gains recent customers and received documents
+
+**Repo** mini-crm (`server/`). **Parent** MUT-2131. **Size** S. **Build** sonnet. **Flag** `BUSINESS_HOME` (already on). **Depends on** nothing; lands before or after MUT-2088 (both add one section to `home/payload.ts`).
+
+### Contract (additive, minor bump)
+`GET /v1/profiles/{id}/home` gains:
+```
+received:  { status: ok|error, items: [{ id, kind: ReceiptDocumentKind|null, party|null, receivedOn }] }   // ≤ 5
+customers: { status: ok|error, items: [{ id, name, lastActivityOn }] }                                        // ≤ 5
+```
+`documents` (issued) doesn't change: the phone parses it. No amount in either.
+
+### Where
+- `home/sources/received.ts`: `store.expenseReceipts.list(org, { filed only }, { limit: 5, cursor: null })`, newest upload first. Party = `approved.vendor`, else the suggested one. **Filed only**: one still to review is already under To review, and would show twice.
+- `home/sources/customers.ts`: a customer is recent by its latest of: created, named on a newly issued document, named on a newly recorded income. Candidates, read at once: the newest 5 ACTIVE customers (new `customers.listRecent(org, limit)`, prisma and memory, served backwards by the existing `(organizationId, createdAt, id)` index), and the customers of the newest 50 issued documents and newest 50 income entries (existing lists, newest first; drop voided and deleted). Pure merge: latest date per customer, archived dropped, newest 5. No migration.
+- Both through `guarded` in `buildHome`, schemas in `routes/profile-home.ts`.
+- Roles as the route has them; issued documents feed `customers` only where `ctx.canIssue`.
+
+### Acceptance criteria
+1. The newest 5 filed received documents, newest upload first, with supplier name and kind; one to review never appears.
+2. The 5 most recently active customers; issuing to or recording income from an old customer brings it to the top; archived ones are absent.
+3. Empty lists, not errors, on a new business.
+4. One section failing or running late leaves the rest intact.
+5. Personal 409, submitter and accountant 403, flag off 404, as today.
+6. No amount, tax number, email or phone in the payload.
+7. The phone's existing Home parser still reads the payload (its fixture plus the new keys).
+8. `openapi:check` passes; generated types updated.
+
+### Tests
+Pure merge (ties, same customer in all three, archived); `listRecent` store contract; route per role; failing source; payload has no `Minor` key.
+**QA.** None visible; `portal.home.business` (MUT-2145) records it. **Analytics.** None.
