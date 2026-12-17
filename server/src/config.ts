@@ -559,6 +559,11 @@ const envSchema = z.object({
    */
   SUPPLIER_CREDITS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1164 (epic MUT-1162): the accounting-software export: a business profile's card map (`/v1/profiles/{profileId}/accounting-export/*`).
+   * Off (the default): every one of its routes answers 404 before authentication.
+   */
+  ACCOUNTING_EXPORT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1975 (ADR-627): quotes (הצעת מחיר): the QUOTE document type, its convert and `quotes` in /v1/me features. Off
    * (the default, D-B5: until the phone build that knows quotes is in the stores): issuing or converting a quote is 422
    * FEATURE_OFF and the rules read hides it. Quotes already issued stay readable.

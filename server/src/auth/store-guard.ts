@@ -1206,6 +1206,12 @@ export const STORE_ACCESS: StoreAccess = {
     listIdBackfill: 'operator',
     setBackfilledId: 'operator',
   },
+  // MUT-1164 (epic MUT-1162): a business profile's accounting-export card map. Session only, whoever's door: the routes
+  // (/v1/profiles/{id}/accounting-export, owner, co-owner or an ACTIVE accountant grant) check who may act before any call.
+  accountingExport: {
+    getCardMap: 'sessionOnly',
+    putCardMap: 'sessionOnly',
+  },
   // MUT-1407 (epic MUT-1400, ADR-474): an accountant's client numbers, notes and ranges. Session only; the routes check the
   // ACTIVE grant (clientReadable) before any call. markIdentitySeen is MUT-1410's.
   // MUT-1725 (ADR-512 d5): the office writer of record. `note` runs only beneath the guard (the accountant guard's

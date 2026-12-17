@@ -802,6 +802,12 @@ variable "cheques" {
   default     = false
 }
 
+variable "accounting_export" {
+  description = "MUT-1164 (epic MUT-1162): sets ACCOUNTING_EXPORT=true: the accounting-software export (the card map at /v1/profiles/{profileId}/accounting-export/*; the export itself follows with MUT-1165). Needs the mut1164 migration. false (default) = the routes answer 404. Turn on after QA with the portal ticket (MUT-1166)."
+  type        = bool
+  default     = false
+}
+
 variable "supplier_credits" {
   description = "MUT-1800 (epic MUT-1402, ADR-529): sets SUPPLIER_CREDITS=true: supplier credits set against bills and expenses (/v1/supplier-credits*, credits on bill and expense detail, `supplier_credits` in /v1/me features). Needs the mut1800 migration. false (default) = the routes answer 404. Turn on after QA with the portal ticket (MUT-1809)."
   type        = bool

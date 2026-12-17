@@ -6,6 +6,7 @@ import type { Form101Repository } from '../payroll/form101/repository.js';
 import type { OfficeEntryRepository } from '../office-writes/entries.js';
 import type { SupportRepository } from '../support/records.js';
 import type { BooksCheckWindow } from '../books-check/window.js';
+import type { AccountingExportRepository } from '../accounting-export/records.js';
 import type { TaxIdentityRepository } from '../tax-identity/records.js';
 import type { ClientRecordRepository } from '../client-records/records.js';
 import type { ReceiptAiState } from '../receipts/ai/consent.js';
@@ -4097,6 +4098,8 @@ export interface LedgerStore {
   form101: Form101Repository;
   /** MUT-1406 (ADR-474): business profiles' tax identities (session only, like payroll; the backfill job beneath the guard). */
   taxIdentities: TaxIdentityRepository;
+  /** MUT-1164 (epic MUT-1162): a business profile's accounting-export card map (session only; the routes check who may act first). */
+  accountingExport: AccountingExportRepository;
   /** MUT-1407 (ADR-474): an accountant's client numbers, private notes and numbering ranges (session only; the routes check the grant first). */
   clientRecords: ClientRecordRepository;
   /** MUT-1725 (ADR-512 d5): the writer of record for what an office wrote in a client's books. */

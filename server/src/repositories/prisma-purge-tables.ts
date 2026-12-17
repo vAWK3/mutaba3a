@@ -118,6 +118,9 @@ export const PURGE_PROFILE_TABLES = [
   'directory_employees',
   // MUT-1406 (ADR-474): the business profile's tax identity (also ON DELETE CASCADE).
   'profile_tax_identities',
+  // MUT-1164: the profile's accounting-export cards and card map (also ON DELETE CASCADE).
+  'accounting_cards',
+  'accounting_card_maps',
   // MUT-1407: every accountant's number, notes and identity-seen stamp for the deleted profile (also ON DELETE CASCADE).
   'accountant_client_records',
   // MUT-791: statements being read, and what they read (also ON DELETE CASCADE; files under the profile's prefix).
@@ -384,6 +387,8 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'payslips.uploadedByUserId',
   // MUT-1406: who first gave a business profile's type; a plain id.
   'profile_tax_identities.answeredByUserId',
+  // MUT-1164: who last set a card; a plain id.
+  'accounting_cards.updatedBy',
   // MUT-1599: who wrote an internal note on an issued document; a plain id (the note stays, without its author).
   'issued_document_notes.createdByUserId',
   // MUT-2043: who last reminded a customer to pay; a plain id (the date stays, without who).

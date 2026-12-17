@@ -1,5 +1,4 @@
 import { grantedAllocator } from '../issuing/allocation-grant.js';
-import { COUNTED } from '../expenses/approval.js';
 import { requestUsage } from '../usage/request.js';
 import { readShortLinkToken } from '../issuing/sms-text.js';
 import type { SmsTransport } from '../sms/ports.js';
@@ -24,9 +23,10 @@ import { assertLive, DEFAULT_COUNTRY } from '../issuing/jurisdictions.js';
 import { taxAuthorityPlanOf } from '../issuing/tax-authority-plan.js';
 import { suggestDue } from '../issuing/due-suggestion.js';
 import { resolveTransfer } from '../issuing/transfer.js';
-import { defaultPack, packFor, type JurisdictionPack, type StatutoryFileBuild, type TaxAuthorityDeps, type UniformFileExpense, type UniformFileHouse, type UniformFileStreamBooks } from '../jurisdictions/index.js';
+import { defaultPack, packFor, type JurisdictionPack, type StatutoryFileBuild, type TaxAuthorityDeps, type UniformFileHouse } from '../jurisdictions/index.js';
 import { collectBytes } from '../http/collect-bytes.js';
 import { pullStream } from '../http/pull-stream.js';
+import { uniformFileBooksOf } from '../issuing/uniform-file-books.js';
 import { EARLIEST_ISSUING_DATE, storeUniformFileSource } from '../issuing/uniform-file-source.js';
 import { idempotent } from '../idempotency.js';
 import { pastMoneyDate } from '../income/compose.js';
@@ -208,7 +208,6 @@ export async function creditedOriginalsOf(store: LedgerStore, organizationId: st
   return new Map(found.flatMap((d) => (d ? [[d.id, { docType: d.docType, number: d.number }] as const] : [])));
 }
 
-const DAY_MS = 86_400_000;
 /** MUT-1975: the PDF's «per quote» row of a document issued from a quote. */
 export const fromQuoteMeta = (f: FromQuoteView) => ({ number: documentNumberLabel('QUOTE', f.quoteNumber), percent: percentOfBasisPoints(f.conversion.percentBasisPoints) });
 /** MUT-1975: a quantity in milli as the request types it ("1", "1.5"). */
@@ -217,46 +216,6 @@ const quantityText = (milli: bigint) => {
   const fraction = (milli % 1000n).toString().padStart(3, '0').replace(/0+$/, '');
   return fraction ? `${whole}.${fraction}` : String(whole);
 };
-const dayBefore = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) - DAY_MS).toISOString().slice(0, 10);
-const BOOKS_PAGE = 500;
-
-/** MUT-1156: a profile's live expenses dated in the range (either end open), every page. */
-async function expensesForBooks(store: LedgerStore, organizationId: string, range: { from?: string; to: string }): Promise<UniformFileExpense[]> {
-  const out: UniformFileExpense[] = [];
-  let cursor = null as Parameters<LedgerStore['expenses']['list']>[2]['cursor'];
-  do {
-    // MUT-307 (§5.2): the books carry approved expenses only.
-    const page = await store.expenses.list(organizationId, { ...(range.from ? { from: range.from } : {}), to: range.to, ...COUNTED }, { limit: BOOKS_PAGE, cursor });
-    for (const e of page.items) {
-      out.push({ id: e.id, occurredOn: e.occurredOn, amountMinor: e.amountMinor, currency: e.currency, title: e.title, vendor: e.vendor, categoryId: e.categoryId, netMinor: e.netMinor, vatMinor: e.vatMinor, createdAt: e.createdAt });
-    }
-    cursor = page.nextCursor;
-  } while (cursor);
-  return out;
-}
-
-/**
- * MUT-1156 (ADR-397): what the uniform file's journal needs beyond the documents: the range's expenses and categories,
- * the expenses before the range (opening balances) and the refunds credit notes paid out. MUT-875: the documents
- * themselves (the range's, and everything before it) and which tax invoices are settled come a page at a time from
- * `storeUniformFileSource`; the expenses are small rows, held whole.
- */
-async function uniformFileBooksOf(store: LedgerStore, organizationId: string, range: { from: string; to: string }): Promise<UniformFileStreamBooks> {
-  const before = dayBefore(range.from);
-  const hasHistory = range.from > EARLIEST_ISSUING_DATE;
-  const [expenses, historyExpenses, categories, refunds] = await Promise.all([
-    expensesForBooks(store, organizationId, range),
-    hasHistory ? expensesForBooks(store, organizationId, { to: before }) : [],
-    store.expenseCategories.list(organizationId, { includeArchived: true }),
-    store.refunds.list(organizationId, {}),
-  ]);
-  return {
-    expenses,
-    categories: new Map(categories.map((c) => [c.id, c.name])),
-    historyExpenses,
-    refunds: new Map(refunds.map((r) => [r.id, { amountMinor: r.amountMinor, method: r.method }])),
-  };
-}
 
 /**
  * MUT-569: the uniform file for the documents of a range. MUT-644: also the operator's archive of a closed profile.

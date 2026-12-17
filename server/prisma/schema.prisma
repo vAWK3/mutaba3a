@@ -307,6 +307,8 @@ model Organization {
   vatPeriodRecords           VatPeriodRecord[]
   /// MUT-1406 (ADR-474): a business profile's tax identity (ON DELETE CASCADE); personal profiles have none.
   taxIdentity                ProfileTaxIdentity?
+  accountingCardMap          AccountingCardMap?
+  accountingCards            AccountingCard[]
   /// MUT-1407: each accountant's number, notes and identity-seen stamp for this profile.
   accountantClientRecords    AccountantClientRecord[]    @relation("ClientRecordProfile")
   /// MUT-992: the business's employees and their checklist items (ON DELETE CASCADE).
@@ -3425,6 +3427,40 @@ enum IncomeTaxTrack {
   REGULAR
   SMALL_BUSINESS
   COMPANY
+}
+
+/// MUT-1164 (epic MUT-1162): the template an accountant's export uses when the business type is not the one they want.
+enum AccountingTemplate {
+  DOUBLE
+  ONE_SIDED
+}
+
+/// MUT-1164: a business profile's accounting-export settings, one row per profile (created on the first write). `version`
+/// is the If-Match of PUT /v1/profiles/{profileId}/accounting-export/card-map. `movementTypes` is { expense, document,
+/// creditNote } as the accountant's own codes.
+model AccountingCardMap {
+  organizationId   String              @id @db.Uuid
+  organization     Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  templateOverride AccountingTemplate?
+  movementTypes    Json                @default("{}")
+  version          Int                 @default(1)
+  updatedAt        DateTime
+
+  @@map("accounting_card_maps")
+}
+
+/// MUT-1164: the accountant's card (כרטיס חשבון) for one account key of the profile. The code is the accountant's data:
+/// never logged, never in analytics, never in an audit row. `updatedBy` is a plain id (PURGE_UNKEYED_USER_COLUMNS).
+model AccountingCard {
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  accountKey     String       @db.VarChar(64)
+  cardCode       String       @db.VarChar(15)
+  updatedBy      String?      @db.Uuid
+  updatedAt      DateTime
+
+  @@id([organizationId, accountKey])
+  @@map("accounting_cards")
 }
 
 /// MUT-1406 (ADR-474): a business profile's tax identity, the source of truth for its business type and legal name
