@@ -5090,6 +5090,16 @@
         "infoLabel": "מה זה אומר?"
       }
     },
+    "issueFirst": {
+      "issueDocument": "הפקת מסמך",
+      "recordWithoutDocument": "רישום ללא מסמך",
+      "suggestedName": "{type}, מוצע: {why}",
+      "source": {
+        "preference": "העדפת הלקוח",
+        "lastToCustomer": "האחרון ללקוח הזה",
+        "lastByBusiness": "המסמך האחרון שלכם"
+      }
+    },
     "issue": {
       "quote": {
         "notTax": "אינו מסמך מס.",

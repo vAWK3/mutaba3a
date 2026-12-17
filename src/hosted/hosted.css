@@ -4040,3 +4040,10 @@ button.hp-conv-file-open { cursor: pointer; }
 .hp-held-line { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; }
 .hp-held-actions { display: flex; flex-direction: column; gap: var(--space-2); }
 .hp-held-action { width: 100%; justify-content: center; min-height: 44px; }
+
+/* MUT-2141: Issue document leads (layout A): the primary, then Record without document as a text button; both 44 px, the text button wraps under at narrow widths. */
+.hp-issue-first-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.hp-issue-first-actions .btn { min-height: 2.75rem; }
+.hp-issue-first-record { min-height: 2.75rem; padding-inline: var(--space-1); }
+.hp-issue-first-skeleton { display: inline-block; inline-size: 7rem; block-size: 2.75rem; border-radius: var(--radius-md); background: var(--surface-2); }
+.hp-issue-first-label { display: inline-flex; align-items: center; gap: var(--space-2); }

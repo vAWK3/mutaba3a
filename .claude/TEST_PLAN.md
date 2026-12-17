@@ -6832,6 +6832,9 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Analytics contract 2.181.0: `analytics-taxonomy.test.ts` (new events, new properties, pinned hash).
 - Release-QA: none (API only); the flows are in MUT-2141 (portal) and MUT-2155 (phone).
 
+## MUT-2141 (portal issue first)
+- `IssueFirst.test.tsx`: header pair on/off, suggested chip and start event, exempt dealer chips, re-ask until tapped then keep, failed suggestion, `document_issued` props. `SegmentedControl.test.tsx`: chips layout.
+- Release-QA: `qa/features/portal/issue-first.yaml` (income-header, record-without-document, preference-wins, personal-unchanged; exempt manual); specs written, not run (sprint).
 ## MUT-2152: next steps and the chain (server)
 - Unit: `issuing/__tests__/document-flow.test.ts` (one case per flow-map row; exempt dealer never a tax document; part payment; partly issued and expired quote; paid elsewhere on a 305 and a 300; lump-sum share; quotes off; chain order, relations, states, cap of 50, cycles). Pack contract: `flow map` check with 8 broken packs (`pack.contract.test.ts`).
 - Routes: `routes-document-flow.test.ts` (flag off: fields absent everywhere; quote → transaction invoice → tax invoice/receipt; part payment and credit; list `include=flow`; paid elsewhere agrees with To issue; exempt; accountant read; other profile 404).
