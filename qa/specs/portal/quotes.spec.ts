@@ -46,10 +46,10 @@ test('Issue a quote with two lines: not a tax document, valid for 30 days', { ta
     await drawer.getByLabel('Client').fill('Al-Nour');
     await drawer.getByRole('option', { name: /Al-Nour Development/ }).click();
     await drawer.getByLabel('Description').fill('Brand identity');
-    await drawer.getByLabel('Price').fill('4000');
+    await drawer.getByRole('textbox', { name: 'Price' }).fill('4000');
     await drawer.getByRole('button', { name: '+ Add a line' }).click();
     await drawer.getByLabel('Description').nth(1).fill('Five-page website');
-    await drawer.getByLabel('Price').nth(1).fill('6500');
+    await drawer.getByRole('textbox', { name: 'Price' }).nth(1).fill('6500');
     await expect(drawer.getByTestId('issue-usage')).toHaveCount(0);
   });
 
@@ -75,7 +75,7 @@ test('On Starter at 3 of 3, quotes are still issued and never counted', { tag: '
     await drawer.getByLabel('Client').fill('Al-Nour');
     await drawer.getByRole('option', { name: /Al-Nour Development/ }).click();
     await drawer.getByLabel('Description').fill(what);
-    await drawer.getByLabel('Price').fill('1000');
+    await drawer.getByRole('textbox', { name: 'Price' }).fill('1000');
     await drawer.getByTestId('issue-submit').click();
     await expect(page.getByTestId('issued-doc-title')).toContainText('Quote QT-');
   };
@@ -135,7 +135,7 @@ test('Issue 50% as a payment request, then the rest as a tax invoice', { tag: '@
   await step('Open quote QT-0007, choose Issue from quote, Payment request, Percent 50, and Issue the payment request', async () => {
     await api.open(page, quotePage);
     await page.getByTestId('issued-main-action').click();
-    await drawer.getByRole('radio', { name: 'Payment request' }).click();
+    await drawer.getByRole('radio', { name: 'Transaction invoice' }).click();
     await drawer.getByRole('radio', { name: 'Percent' }).click();
     await drawer.getByTestId('issue-quote-share-value').fill('50');
     await expect(drawer.getByLabel('Description')).toHaveValue('50% of quote QT-0007');
@@ -164,12 +164,12 @@ test('A lowered price asks why; Negotiated and a note are kept on the issued doc
   await step('Open quote QT-0007 and choose Issue from quote', async () => {
     await api.open(page, quotePage);
     await page.getByTestId('issued-main-action').click();
-    await expect(drawer.getByLabel('Price').first()).toHaveValue('4000.00');
+    await expect(drawer.getByRole('textbox', { name: 'Price' }).first()).toHaveValue('4000.00');
     await expect(drawer.getByTestId('issue-quote-why')).toHaveCount(0);
   });
 
   await step('Lower the first line’s price, choose Negotiated and write "Discount for early payment"', async () => {
-    await drawer.getByLabel('Price').first().fill('3600');
+    await drawer.getByRole('textbox', { name: 'Price' }).first().fill('3600');
     await expect(drawer.getByTestId('issue-quote-why')).toContainText('Why did it change?');
     await drawer.getByTestId('issue-submit').click();
     await expect(drawer.getByText('Choose why it changed.')).toBeVisible();
@@ -198,7 +198,7 @@ test('Cancelling a 50% payment request returns its share to the quote', { tag: '
   await step('Issue 50% of quote QT-0007 into a payment request', async () => {
     await api.open(page, quotePage);
     await page.getByTestId('issued-main-action').click();
-    await drawer.getByRole('radio', { name: 'Payment request' }).click();
+    await drawer.getByRole('radio', { name: 'Transaction invoice' }).click();
     await drawer.getByRole('radio', { name: 'Percent' }).click();
     await drawer.getByTestId('issue-quote-share-value').fill('50');
     await expect(drawer.getByLabel('Description')).toHaveValue('50% of quote QT-0007');
@@ -208,7 +208,7 @@ test('Cancelling a 50% payment request returns its share to the quote', { tag: '
 
   await step('Cancel the payment request, then open the quote', async () => {
     await page.getByRole('button', { name: 'Actions' }).click();
-    await page.getByRole('menuitem', { name: 'Cancel payment request…' }).click();
+    await page.getByRole('menuitem', { name: 'Cancel transaction invoice…' }).click();
     await page.getByTestId('payment-request-cancel-confirm').click();
     await expect(page.getByTestId('payment-request-cancel-panel')).toHaveCount(0);
     await page.getByTestId('issued-from-quote').getByRole('link').click();
