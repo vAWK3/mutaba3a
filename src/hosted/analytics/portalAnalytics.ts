@@ -44,7 +44,9 @@ export type MoneyNextStepEvent = 'money_next_step_shown' | 'money_next_step_acte
 /** MUT-574 (contract 2.163.0): the allocation number check. */
 export type AllocationCheckEvent = 'allocation_number_checked' | 'allocation_number_filled';
 /** MUT-2141 (contract 2.181.0): Issue document leads; the types and the starts it counts. */
-export type IssueFirstEvent = 'issue_document_started' | 'issue_type_changed' | 'record_without_document_tapped';
+export type IssueFirstEvent = 'issue_document_started' | 'issue_type_changed' | 'record_without_document_tapped' | DocumentFlowEvent;
+/** MUT-2142 (contract 2.182.0): the document page's next step and linked documents. */
+export type DocumentFlowEvent = 'document_next_step_shown' | 'document_next_step_taken' | 'document_chain_opened';
 export type IssueHelpEvent = 'issue_refusal_action' | 'issue_help_opened' | 'issue_help_sent' | 'issue_help_not_sent' | 'issue_allocation_decision' | 'issue_held_panel_opened';
 
 /** MUT-1909 (contract 2.147.0, epic MUT-1586): a document's history and internal notes. Closed lists only; never the text, a name, a number or an amount. */

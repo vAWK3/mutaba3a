@@ -5171,6 +5171,11 @@
     "issueFirst": {
       "issueDocument": "إصدار مستند",
       "recordWithoutDocument": "تسجيل بلا مستند",
+      "nextStep": "الخطوة التالية",
+      "linkedDocuments": "مستندات مرتبطة",
+      "issueForRecordedPayment": "إصدار للدفعة المسجّلة",
+      "issueType": "إصدار {type}",
+      "stepMeta": "{type} · {amount}",
       "suggestedName": "{type}، مقترح: {why}",
       "source": {
         "preference": "تفضيل الزبون",

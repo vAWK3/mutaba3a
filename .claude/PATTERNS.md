@@ -3212,3 +3212,6 @@ What a document leads to (its next legal step) is a row of the jurisdiction pack
 
 ## A profile is visible through one predicate (MUT-2121, ADR-638)
 Every list, pick, total and count that spans a person's profiles asks `isVisibleProfile(user, profile)` (`server/src/profile-visibility.ts`); nobody tests `personalHidden` or Personal by hand. A profile a person must land on is `resolveLandingProfile` (default, last used, first owned business, Personal). A per-person preference that names a profile stores the bare id with no foreign key and reads through `effectiveDefaultProfileId`, so a gone profile reads as none.
+
+## The document page renders the server's steps (MUT-2142)
+`nextSteps` and `chain` on an issued document are display data from the jurisdiction pack's flow map. A client names a step (`stepText`) and maps it to the drawer that takes it (`stepStart`); it never decides which step exists, its amount or its order. With them present `issuedActions` drops its own Record payment, Issue from quote and credit note items (`ctx.flow`); absent (an old server, the flag off) the table is as before.

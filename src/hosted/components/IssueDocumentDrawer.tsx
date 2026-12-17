@@ -85,7 +85,7 @@ export interface IssueStart {
   /** The original's "prices include VAT" (a credit note or a similar document keeps it). */
   pricesIncludeVat?: boolean;
   /** MUT-648 (I1-a): the recorded Owed or Received this document is for; it takes the entry over (no second one). */
-  fromEntry?: { kind: 'owed' | 'received'; id: string } | { kind: 'bundle'; bundleId: string };
+  fromEntry?: { kind: 'owed' | 'received'; id: string; /** MUT-2142: a payment shared across documents: the document whose share it is. */ shareOf?: string } | { kind: 'bundle'; bundleId: string };
   /**
    * MUT-1580: the transfer details a similar document starts with (MUT-1584): undefined = the printed account, null = none,
    * an account id of the profile (the printed one, or another with its details typed again), or details alone.

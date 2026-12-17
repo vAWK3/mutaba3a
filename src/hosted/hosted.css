@@ -4047,3 +4047,15 @@ button.hp-conv-file-open { cursor: pointer; }
 .hp-issue-first-record { min-height: 2.75rem; padding-inline: var(--space-1); }
 .hp-issue-first-skeleton { display: inline-block; inline-size: 7rem; block-size: 2.75rem; border-radius: var(--radius-md); background: var(--surface-2); }
 .hp-issue-first-label { display: inline-flex; align-items: center; gap: var(--space-2); }
+
+/* MUT-2142: a next step's second line in the Actions menu, and the divider after the steps. */
+.hp-menu-item-text { display: grid; gap: 2px; text-align: start; }
+.hp-menu-item-detail { font-size: var(--text-label); color: var(--muted); }
+.hp-menu-divider { border: 0; border-block-start: 1px solid var(--divider); margin: var(--space-1) 0; }
+/* MUT-2142: Next step and Linked documents in the document page's rail. */
+.hp-next-step { display: grid; gap: var(--space-1); }
+.hp-next-step h2 { margin: 0; font-size: var(--text-body); font-weight: 700; }
+.hp-next-step p { margin: 0; font-size: var(--text-label); color: var(--muted); }
+.hp-linked-title { text-decoration: line-through; }
+.hp-linked-row-tail { display: inline-flex; align-items: center; gap: var(--space-2); }
+.hp-linked-below { margin-block-start: var(--space-4); }
