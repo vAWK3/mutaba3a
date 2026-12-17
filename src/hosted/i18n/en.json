@@ -4869,6 +4869,15 @@
         "infoLabel": "What does this mean?"
       }
     },
+    "issueFirst": {
+      "issueDocument": "Issue document",
+      "recordWithoutDocument": "Record without document",
+      "source": {
+        "preference": "Customer's preference",
+        "lastToCustomer": "Last for this customer",
+        "lastByBusiness": "Your last document"
+      }
+    },
     "issue": {
       "quote": {
         "notTax": "Not a tax document.",

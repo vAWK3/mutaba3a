@@ -18,7 +18,7 @@ import { IssueHelpPane } from './issuing/IssueHelpPane';
 import { formatMonth } from '../format/ledger';
 import { canAddClient } from '../data/incomeAffordances';
 import { issuedKey, openPdf, useConvertStart, useDocumentPreview, useDueSuggestion, useIssueDocument } from '../data/issuedQueries';
-import { setupKey, useIssuer, useIssuingSetup } from '../data/issuingQueries';
+import { setupKey, useIssuer, useIssuingSetup, useTypeSuggestion } from '../data/issuingQueries';
 import { formatDecimal } from '../format/DecimalAmount';
 import { todayInZone } from '../format/dates';
 import { profileKey, useMeOrNull, useWritableFor } from '../session/me';
@@ -34,6 +34,7 @@ import { TRANSFER_LINE_TYPES, formReady, transferLineAsked, printsIban, transfer
 import { EMPTY_TRANSFER_FORM, OTHER_BANK, answerOf, businessDetailsOn, isPrinted, transferAccountsOf, transferFields } from '../data/transferRules';
 import { TransferLine } from './TransferLine';
 import { ClientPicker } from './ClientPicker';
+import { defaultTypeFor, defaultTypeOf, issuableTypesOf, issueFirstOn, sourceOf, typeProp, type IssueFrom, type TypeSource } from '../data/issueFirst';
 import { AddClientView } from './AddClientView';
 import { issueClientInitial, type CustomerFormValues } from './customerFormValues';
 import { ProjectPicker } from './ProjectPicker';
@@ -102,6 +103,10 @@ export interface IssueStart {
   quote?: QuoteSource;
   /** MUT-1975: a quote's valid-until as days after its date (a similar quote keeps the original's). */
   validDays?: number;
+  /** MUT-2141: the place that started it (`issue_document_started.from`). Absent where no start event is counted. */
+  from?: IssueFrom;
+  /** MUT-2141: a type preset by a next step says so (`type_source: next_step`); any other preset is `preset`. */
+  typeSource?: 'next_step';
 }
 
 /** MUT-1967: the drawer's second view: what opened it, the client it updates (null creates one), and the new client's start. */
@@ -163,6 +168,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const attempt = useAttemptKey();
   const today = todayInZone(profile.timezone);
   const exempt = issuer.data?.dealerType === 'EXEMPT';
+  const me = useMeOrNull();
   // MUT-1868 (ADR-544): the document's currency is the entry's (or the original's); the pack's rules say whether foreign ones are on.
   const rules = useIssuingRules(profile.id);
   const foreignOn = foreignCurrenciesOf(rules.data).length > 0;
@@ -186,11 +192,42 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     if (owner) setCustomerId(owner);
   };
   const pickClient = (id: string) => {
+    buyerHow.current = 'chosen';
     setCustomerId(id);
     if (matterId && matters.data?.get(matterId)?.customerId !== id) setMatterId('');
   };
   useMalafatReturn(profile.id, managed);
-  const [docType, setDocType] = useState<IssuedDocType>(start.docType ?? (quote && targets[0] ? targets[0] : exempt ? 'RECEIPT' : 'TAX_INVOICE'));
+  // Linked to an entry (I1-a): an Owed takes a tax invoice, a Received an invoice-receipt or a receipt (review fix).
+  // MUT-662: an Owed may also take a payment request (an exempt dealer's only document for one).
+  const entryTypes: IssuedDocType[] | null = start.fromEntry ? (start.fromEntry.kind === 'owed' ? (exempt ? ['PAYMENT_REQUEST'] : ['TAX_INVOICE', 'PAYMENT_REQUEST']) : start.fromEntry.kind === 'bundle' ? ['RECEIPT'] : exempt ? ['RECEIPT'] : ['TAX_INVOICE_RECEIPT', 'RECEIPT']) : null;
+  // MUT-1975: Quote is one more type while /v1/me names quotes and this business type issues them; a conversion offers its targets only.
+  const quoteType: IssuedDocType[] = quotesOn(me?.user.features) && quoteIssuable(rules.data, issuer.data?.dealerType) && !start.originalId && !start.appliesToDocumentId ? ['QUOTE'] : [];
+  // MUT-2141: with issue first on, the types are the business type's own (the rules' `issues`), not a list of ours; a credit note only from a document.
+  const issueFirst = issueFirstOn(me?.user.features) && !quote;
+  const ruleTypes = issueFirst ? issuableTypesOf(rules.data, issuer.data?.dealerType).filter((type) => type !== 'CREDIT_NOTE' || start.originalId) : [];
+  const allowedTypes = quote ? targets : (entryTypes ?? (ruleTypes.length > 0 ? ruleTypes : [...(exempt ? (['RECEIPT', 'PAYMENT_REQUEST'] as IssuedDocType[]) : TYPES.filter((type) => type !== 'CREDIT_NOTE' || start.originalId)), ...quoteType]));
+  // MUT-2141 (D-1): the suggestion is asked again on each client change until the person taps a type; a preset type is never asked.
+  const [chosenType, setChosenType] = useState<IssuedDocType | null>(null);
+  const typeSuggestion = useTypeSuggestion(profile.id, customerId, issueFirst && !start.docType);
+  const suggestedType = typeSuggestion.data && allowedTypes.includes(typeSuggestion.data.docType) ? typeSuggestion.data.docType : null;
+  const baseType: IssuedDocType = quote && targets[0] ? targets[0] : exempt ? 'RECEIPT' : 'TAX_INVOICE';
+  const fallbackType = issueFirst ? (defaultTypeOf(allowedTypes, defaultTypeFor(rules.data, issuer.data?.dealerType)) ?? baseType) : baseType;
+  const openedType = start.docType ?? suggestedType ?? fallbackType;
+  const docType = chosenType ?? openedType;
+  const openedSource: TypeSource = start.docType ? (start.typeSource ?? 'preset') : suggestedType && typeSuggestion.data ? sourceOf(typeSuggestion.data) : 'default';
+  const suggestedTypeProp = suggestedType && !start.docType ? typeProp(suggestedType) : 'none';
+  const buyerHow = useRef<'chosen' | 'added'>('chosen');
+  const startedSent = useRef(false);
+  useEffect(() => {
+    if (startedSent.current || !start.from || typeSuggestion.isLoading) return;
+    startedSent.current = true;
+    void trackPortal('issue_document_started', { from: start.from, suggested_source: start.docType || !typeSuggestion.data ? 'none' : sourceOf(typeSuggestion.data) });
+  }, [start.from, start.docType, typeSuggestion.isLoading, typeSuggestion.data]);
+  const pickType = (type: IssuedDocType) => {
+    if (type === docType) return;
+    setChosenType(type);
+    if (issueFirst) void trackPortal('issue_type_changed', { suggested_type: suggestedTypeProp, to_type: typeProp(type), type_source: openedSource });
+  };
   const [lines, setLines] = useState<Line[]>(start.lines ?? [{ ...EMPTY_LINE, unitPrice: start.amount ?? '' }]);
   const [openLine, setOpenLine] = useState<number | null>(null);
   const [vatIncluded, setVatIncluded] = useState<boolean | null>(start.pricesIncludeVat ?? null);
@@ -233,6 +270,11 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   // MUT-660 (N1): money received with no client takes its invoice-receipt with no client (linked to the entry).
   const noClientEntry = start.fromEntry?.kind === 'received' && !start.customerId;
   const needsCustomer = (docType !== 'RECEIPT' && !noClientEntry) || needsMatter;
+  // MUT-2141: opened from an Issue document start with no client yet, the drawer opens on the client field (the customer step).
+  const focusClient = issueFirst && !!start.from && !start.customerId && needsCustomer;
+  useEffect(() => {
+    if (focusClient) document.getElementById(`${formId}-client`)?.focus();
+  }, [focusClient, formId]);
 
   // MUT-1975: a quote stands until its valid-until; a conversion starts from the server's lines for the type and share.
   const isQuote = docType === 'QUOTE';
@@ -277,7 +319,6 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const asLast = dueOverride === null && start.dueDays === undefined && suggestion.data?.source === 'CUSTOMER' && suggestedDue !== '';
 
   // MUT-1580 (ADR-488): the transfer line, while the business's details are on. `choice` null = untouched (the start's, else the printed account).
-  const me = useMeOrNull();
   const detailsOn = businessDetailsOn(me);
   const accountsQuery = usePaymentAccounts(profile.id, detailsOn);
   const accounts = transferAccountsOf(accountsQuery.data);
@@ -481,7 +522,10 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const clientSaved = (saved: Customer) => {
     setClientView(null);
     if (needsMatter) pickClient(saved.id);
-    else setCustomerId(saved.id);
+    else {
+      buyerHow.current = 'added';
+      setCustomerId(saved.id);
+    }
     queryClient.setQueryData(profileKey(profile.id, 'customer', saved.id), saved);
     // The preview's body names only the client, so a number just added would keep the cached allocationSkipped line.
     void queryClient.invalidateQueries({ queryKey: issuedKey(profile.id, 'preview') });
@@ -551,6 +595,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           attempt.succeeded();
           void trackPortal('document_issued', {
             doc_type: doc.docType.toLowerCase(),
+            // MUT-2141 (contract 2.181.0): how the type and the customer were set; never the customer.
+            ...(issueFirst ? { type_source: chosenType && chosenType !== openedType ? 'chosen' : openedSource, type_kept: !chosenType || chosenType === openedType, suggested_type: suggestedTypeProp, buyer_step: start.customerId ? 'preset' : !customerId ? 'skipped' : buyerHow.current } : {}),
             allocation: doc.allocationSource === 'API' ? 'api' : doc.allocationSource === 'MANUAL' ? 'manual' : 'none',
             // MUT-1966 (contract 2.152.0): why no allocation number was requested, from the preview the person saw.
             allocation_skipped: allocationSkipped === null || doc.allocationSource ? 'none' : allocationSkipped.reason === 'NO_CUSTOMER' ? 'no_customer' : 'customer_no_number',
@@ -623,12 +669,6 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   };
 
   const typeLabel = (type: IssuedDocType) => t(`hosted.issue.types.${type}`);
-  // Linked to an entry (I1-a): an Owed takes a tax invoice, a Received an invoice-receipt or a receipt (review fix).
-  // MUT-662: an Owed may also take a payment request (an exempt dealer's only document for one).
-  const entryTypes: IssuedDocType[] | null = start.fromEntry ? (start.fromEntry.kind === 'owed' ? (exempt ? ['PAYMENT_REQUEST'] : ['TAX_INVOICE', 'PAYMENT_REQUEST']) : start.fromEntry.kind === 'bundle' ? ['RECEIPT'] : exempt ? ['RECEIPT'] : ['TAX_INVOICE_RECEIPT', 'RECEIPT']) : null;
-  // MUT-1975: Quote is one more type while /v1/me names quotes and this business type issues them; a conversion offers its targets only.
-  const quoteType: IssuedDocType[] = quotesOn(me?.user.features) && quoteIssuable(rules.data, issuer.data?.dealerType) && !start.originalId && !start.appliesToDocumentId ? ['QUOTE'] : [];
-  const allowedTypes = quote ? targets : (entryTypes ?? [...(exempt ? (['RECEIPT', 'PAYMENT_REQUEST'] as IssuedDocType[]) : TYPES.filter((type) => type !== 'CREDIT_NOTE' || start.originalId)), ...quoteType]);
   // The entry fixes the client and the amount: those stay as they are (the server refuses a mismatch).
   const linked = !!start.fromEntry;
   const blocked = setup.data ? !setup.data.canIssue : false;
@@ -947,7 +987,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                 id={`${formId}-client`}
                 profileId={profile.id}
                 value={customerId}
-                onChange={needsMatter ? pickClient : setCustomerId}
+                onChange={needsMatter ? pickClient : (id) => { buyerHow.current = 'chosen'; setCustomerId(id); }}
                 disabled={linked || quote !== null}
                 placeholder={t('hosted.issue.clientPlaceholder')}
                 {...(canAdd ? { onCreateDeferred: openNewClient } : {})}
@@ -988,7 +1028,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             <span id={`${formId}-type`} className="hp-issue-label">
               {t('hosted.issue.type')}
             </span>
-            <SegmentedControl labelledBy={`${formId}-type`} value={docType} options={allowedTypes.map((type) => ({ value: type, label: typeLabel(type) }))} onChange={setDocType} />
+            <SegmentedControl labelledBy={`${formId}-type`} {...(issueFirst ? { layout: 'chips' as const } : {})} value={docType} options={allowedTypes.map((type) => ({ value: type, label: typeLabel(type) }))} onChange={pickType} />
             {docType === 'PAYMENT_REQUEST' && (
               <p className="hp-muted" data-testid="issue-payment-request-note">
                 {t('hosted.issue.paymentRequestNote')}

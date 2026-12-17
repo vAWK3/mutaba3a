@@ -6831,3 +6831,7 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Store contract: `openingTypeHistory` in `store-contract-issuing.ts` (memory, and Prisma under `test:db`).
 - Analytics contract 2.181.0: `analytics-taxonomy.test.ts` (new events, new properties, pinned hash).
 - Release-QA: none (API only); the flows are in MUT-2141 (portal) and MUT-2155 (phone).
+
+## MUT-2141 (portal issue first)
+- `IssueFirst.test.tsx`: header pair on/off, suggested chip and start event, exempt dealer chips, re-ask until tapped then keep, failed suggestion, `document_issued` props. `SegmentedControl.test.tsx`: chips layout.
+- Release-QA: `qa/features/portal/issue-first.yaml` (income-header, record-without-document, preference-wins, personal-unchanged; exempt manual); specs written, not run (sprint).

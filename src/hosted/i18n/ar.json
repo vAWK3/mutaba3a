@@ -5168,6 +5168,15 @@
         "infoLabel": "ما معنى هذا؟"
       }
     },
+    "issueFirst": {
+      "issueDocument": "إصدار مستند",
+      "recordWithoutDocument": "تسجيل بلا مستند",
+      "source": {
+        "preference": "تفضيل الزبون",
+        "lastToCustomer": "آخر مستند لهذا الزبون",
+        "lastByBusiness": "آخر مستند أصدرته"
+      }
+    },
     "issue": {
       "quote": {
         "notTax": "ليس مستندًا ضريبيًا.",

@@ -23,6 +23,11 @@ export interface SegmentedControlProps<T extends string> {
   /** id of the element that labels the group (the settings row label). */
   labelledBy?: string;
   className?: string;
+  /**
+   * `chips` (MUT-2141): separate wrapping chips for a choice of document, not a sliding switch; the selected one takes the
+   * Selected colours with no tick, labels are never cut. Same radiogroup and keys.
+   */
+  layout?: 'segmented' | 'chips';
 }
 
 /**
@@ -42,7 +47,9 @@ export function SegmentedControl<T extends string>({
   ariaLabel,
   labelledBy,
   className,
+  layout = 'segmented',
 }: SegmentedControlProps<T>) {
+  const chips = layout === 'chips';
   const groupRef = useRef<HTMLDivElement>(null);
   const thumbRef = useRef<HTMLSpanElement>(null);
 
@@ -51,13 +58,14 @@ export function SegmentedControl<T extends string>({
   // directly (TruncatedTitle's pattern), never through setState, which is
   // what react-hooks/set-state-in-effect actually polices.
   useLayoutEffect(() => {
+    if (chips) return;
     const el = groupRef.current?.querySelector<HTMLElement>('[data-selected="true"]');
     const thumb = thumbRef.current;
     if (el && thumb) {
       thumb.style.transform = `translateX(${el.offsetLeft}px)`;
       thumb.style.width = `${el.offsetWidth}px`;
     }
-  }, [value, options]);
+  }, [value, options, chips]);
 
   const choose = (option: SegmentedControlOption<T>) => {
     if (option.disabled) onDisabledChoice?.(option.value);
@@ -87,9 +95,9 @@ export function SegmentedControl<T extends string>({
       role="radiogroup"
       aria-label={ariaLabel}
       aria-labelledby={labelledBy}
-      className={['segmented-control', className].filter(Boolean).join(' ')}
+      className={['segmented-control', chips && 'segmented-control-chips', className].filter(Boolean).join(' ')}
     >
-      <span ref={thumbRef} className="segmented-control-thumb" aria-hidden="true" />
+      {!chips && <span ref={thumbRef} className="segmented-control-thumb" aria-hidden="true" />}
       {options.map((option, index) => {
         const selected = option.value === value;
         return (
