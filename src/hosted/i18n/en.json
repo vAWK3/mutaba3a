@@ -1486,7 +1486,7 @@
       "limitUsed": "AI reads are used up",
       "askHome": { "one": "1 document was missing fields in the last 30 days", "other": "{count} documents were missing fields in the last 30 days" }
     },
-    "brand": {
+    "branding": {
       "title": "Branding",
       "tab": {"identity": "Identity", "documents": "Documents", "mail": "Mail", "invoicing": "Invoicing"},
       "tabMissing": "Something is missing",

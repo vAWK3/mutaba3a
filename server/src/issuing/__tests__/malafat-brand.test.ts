@@ -64,13 +64,13 @@ describe('withFixUrls', () => {
     { item: 'footer', source: 'brand', required: false, fixIn: 'MTB3A' },
     { item: 'numbering', source: 'invoicing', required: true, fixIn: 'MALAFAT' },
   ];
-  const base = { malafat: pack().links, partner: true, returnTo: null, portalOrigin: 'https://app.mtb3a.com', profileId: 'p-1' };
+  const base = { malafat: pack().links, partner: true, returnTo: null, portalOrigin: 'https://portal.test', profileId: 'p-1' };
 
   it('links MTB3A items to the portal page and Malafat items to Malafat’s field', () => {
     expect(withFixUrls(items, base).map((i) => i.fixUrl)).toEqual([
-      'https://app.mtb3a.com/p/p-1/profiles/p-1/business',
-      'https://app.mtb3a.com/p/p-1/profiles/p-1/brand?tab=identity',
-      'https://app.mtb3a.com/p/p-1/profiles/p-1/brand?tab=documents',
+      'https://portal.test/p/p-1/profiles/p-1/business',
+      'https://portal.test/p/p-1/profiles/p-1/brand?tab=identity',
+      'https://portal.test/p/p-1/profiles/p-1/brand?tab=documents',
       'https://m.app/i?f=numbering',
     ]);
   });
@@ -80,7 +80,7 @@ describe('withFixUrls', () => {
       { item: 'vatId', source: 'invoicing', required: true, fixIn: 'MTB3A' },
       { item: 'dealerType', source: 'invoicing', required: true, fixIn: 'MTB3A' },
     ];
-    expect(withFixUrls(mtb3a, base).map((i) => i.fixUrl)).toEqual(['https://app.mtb3a.com/p/p-1/profiles/p-1/business', 'https://app.mtb3a.com/p/p-1/profiles/p-1/business']);
+    expect(withFixUrls(mtb3a, base).map((i) => i.fixUrl)).toEqual(['https://portal.test/p/p-1/profiles/p-1/business', 'https://portal.test/p/p-1/profiles/p-1/business']);
   });
 
   it('a Malafat item keeps its link from the connection’s templates once the pack is gone', () => {

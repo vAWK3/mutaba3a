@@ -22,8 +22,8 @@ type RecommendedItem = NonNullable<BusinessBrand['tiers']['next']>;
 /** The tab each recommended item is set on, and the words that name it (existing labels where they exist). */
 const NEXT_OF: Readonly<Record<RecommendedItem, { tab: BrandTab; label: string }>> = {
   logo: { tab: 'identity', label: 'hosted.malafat.item.logo' },
-  brandColor: { tab: 'identity', label: 'hosted.brand.brandColor' },
-  languages: { tab: 'identity', label: 'hosted.brand.languages' },
+  brandColor: { tab: 'identity', label: 'hosted.branding.brandColor' },
+  languages: { tab: 'identity', label: 'hosted.branding.languages' },
   signature: { tab: 'documents', label: 'hosted.malafat.item.signature' },
   stamp: { tab: 'documents', label: 'hosted.malafat.item.stamp' },
   letterhead: { tab: 'documents', label: 'hosted.invoicing.defaults.style' },
@@ -51,7 +51,7 @@ export function brandEditable(profile: Pick<HostedProfile, 'owned' | 'role' | 'm
   return profile.owned === true;
 }
 
-/** `#rrggbb`, the only colour the server takes; a typed `1E3A8A` or `#1E3A8A` reads as `#1e3a8a`. Null when it isn't one. */
+/** `#rrggbb`, the only colour the server takes: six hex digits, with or without `#`, any case, read lower case. Null when it isn't one. */
 export function normalizeHex(value: string): string | null {
   const bare = value.trim().replace(/^#/, '');
   return /^[0-9a-fA-F]{6}$/.test(bare) ? `#${bare.toLowerCase()}` : null;

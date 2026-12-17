@@ -60,30 +60,30 @@ export function BrandSection({ work, profile, tab, back, step }: { work: HostedP
     <div className="hp-brand" data-testid="brand-section">
       {!editable && (
         <p className="hp-readonly" role="note" data-testid="brand-read-only">
-          {t('hosted.brand.readOnly')}
+          {t('hosted.branding.readOnly')}
         </p>
       )}
       {editable && record.importPending && (
         <p className="hp-banner hp-banner-warning" role="status" data-testid="brand-import-pending">
-          {t('hosted.brand.importPending')}
+          {t('hosted.branding.importPending')}
         </p>
       )}
       {next && (
         <p className="hp-brand-next" data-testid="brand-next">
           <Link className="hp-link-button" to={path} search={{ ...kept, tab: next.tab } as never}>
-            {t('hosted.brand.next', { item: t(next.label) })}
+            {t('hosted.branding.next', { item: t(next.label) })}
           </Link>
         </p>
       )}
       <div className="hp-brand-tabs">
         <SectionTabs
-          label={t('hosted.brand.title')}
+          label={t('hosted.branding.title')}
           tabs={BRAND_TABS.map((id) => ({
             to: path,
             search: { ...kept, tab: id },
-            label: t(`hosted.brand.tab.${id}`),
+            label: t(`hosted.branding.tab.${id}`),
             current: id === tab,
-            ...(missing.has(id) ? { dot: { phase: 'in' as const, label: t('hosted.brand.tabMissing') } } : {}),
+            ...(missing.has(id) ? { dot: { phase: 'in' as const, label: t('hosted.branding.tabMissing') } } : {}),
           }))}
         />
       </div>

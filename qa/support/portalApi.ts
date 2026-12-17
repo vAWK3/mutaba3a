@@ -3036,7 +3036,7 @@ export class FakeApi {
     const missingItems = () =>
       [...(managed ?? [])].map((item) =>
         inMtb3a(item)
-          ? { item, source: 'brand', required: true, fixIn: 'MTB3A', fixUrl: `https://app.mtb3a.com/p/${profileId}/profiles/${profileId}/business` }
+          ? { item, source: 'brand', required: true, fixIn: 'MTB3A', fixUrl: `https://portal.test/p/${profileId}/profiles/${profileId}/business` }
           : { item, source: 'invoicing', required: true, fixIn: 'MALAFAT', ...(partner ? { fixUrl: `https://haddad.malafat.app/admin/settings/invoicing?tab=invoicing&focus=${item}&returnTo=${encodeURIComponent(e.query.get('returnTo') ?? '')}` } : {}) },
       );
     const setup = () => {
@@ -3155,15 +3155,14 @@ export class FakeApi {
     if (e.method === 'PUT') {
       if (!(stub.role === 'OWNER' || (stub.role === undefined && stub.owned !== false))) return json({ error: { code: 'FORBIDDEN', message: 'Only an owner', details: { reason: 'READ_ONLY_PROFILE' } } }, 403);
       if (ifMatch !== brand.version) return conflict('VERSION_MISMATCH');
-      const body = (e.body ?? {}) as Record<string, Json>;
-      if (body.brandColor !== undefined) brand.brandColor = body.brandColor as string | null;
-      if (body.documentLanguages !== undefined) brand.documentLanguages = body.documentLanguages as string[];
-      if (body.replyToEmail !== undefined) brand.replyToEmail = body.replyToEmail as string | null;
-      if (body.disclaimer !== undefined) brand.disclaimer = body.disclaimer as string | null;
-      if (body.socialLinks) brand.socialLinks = { ...brand.socialLinks, ...(body.socialLinks as Record<string, string | null>) };
-      for (const [language, fields] of Object.entries((body.locales ?? {}) as Record<string, Record<string, string | null> | null>)) {
-        brand.locales[language] = fields === null ? { firmName: null, address: null, tagline: null } : { firmName: null, address: null, tagline: null, ...brand.locales[language], ...fields };
-      }
+      const body = (e.body ?? {}) as unknown as Partial<Omit<StubBrand, 'version' | 'locales' | 'socialLinks'>> & { socialLinks?: Partial<StubBrand['socialLinks']>; locales?: Record<string, Partial<StubBrand['locales'][string]> | null> };
+      const blank = { firmName: null, address: null, tagline: null };
+      if (body.brandColor !== undefined) brand.brandColor = body.brandColor;
+      if (body.documentLanguages !== undefined) brand.documentLanguages = body.documentLanguages;
+      if (body.replyToEmail !== undefined) brand.replyToEmail = body.replyToEmail;
+      if (body.disclaimer !== undefined) brand.disclaimer = body.disclaimer;
+      if (body.socialLinks) brand.socialLinks = { ...brand.socialLinks, ...body.socialLinks };
+      for (const [language, fields] of Object.entries(body.locales ?? {})) brand.locales[language] = fields === null ? blank : { ...blank, ...brand.locales[language], ...fields };
       brand.version += 1;
     }
     const issuer = state.issuer;

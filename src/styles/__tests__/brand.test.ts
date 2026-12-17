@@ -961,6 +961,8 @@ const ALLOWED_LITERAL_FILES: Record<string, string> = {
   'src/hosted/pages/invoicing/letterheadDesign.css': 'the accent presets, as the printed page shows them',
   // MUT-646: BLACK and BLUE are the issuing API's ink values, not colours the portal paints with.
   'src/hosted/pages/invoicing/setupSteps.ts': "the API's ink values (BLACK, BLUE)",
+  // MUT-1883: the same accent presets as #rrggbb, offered as brand colour suggestions (what the brand colour stores).
+  'src/hosted/pages/invoicing/letterheadAccents.ts': 'the accent presets as #rrggbb, the brand colour suggestions',
 };
 
 /**

@@ -67,7 +67,7 @@ function useTabSave(profileId: string, tab: BrandTabSaved) {
     try {
       for (const write of writes) await write();
       trackBrandSaved(tab, fields);
-      showToast(t('hosted.brand.saved'), { tone: 'info' });
+      showToast(t('hosted.branding.saved'), { tone: 'info' });
       refresh();
     } catch (refusal) {
       setError(refusal);
@@ -90,7 +90,7 @@ function SaveRow({ pending, error, blocked = false }: { pending: boolean; error:
       )}
       <div className="hp-setup-actions">
         <Button type="submit" variant="primary" disabled={pending || blocked} data-testid="brand-save">
-          {pending ? t('common.saving') : t('hosted.brand.save')}
+          {pending ? t('common.saving') : t('hosted.branding.save')}
         </Button>
       </div>
     </>
@@ -195,26 +195,26 @@ export function IdentityPanel({ profile, brand, issuer, locked, businessPath }: 
     <PanelForm locked={locked} onSubmit={submit}>
       <div className="hp-brand-row" data-testid="brand-identity-row">
         <div className="hp-brand-row-main">
-          <span className="hp-setup-label">{t('hosted.brand.identityFromBusiness')}</span>
+          <span className="hp-setup-label">{t('hosted.branding.identityFromBusiness')}</span>
           <bdi className="hp-brand-row-value">{summary || t('hosted.malafat.notSet')}</bdi>
           {place && <bdi className="hp-brand-row-value hp-muted">{place}</bdi>}
           {identityMissing && <MissingBadge />}
         </div>
         <Link className="hp-link-button" to={businessPath} data-testid="brand-identity-edit">
-          {t('hosted.brand.edit')}
+          {t('hosted.branding.edit')}
         </Link>
       </div>
 
       <fieldset className="hp-brand-fieldset hp-brand-group" data-testid="brand-contacts">
         <legend className="hp-setup-label">
-          {t('hosted.brand.contact')} {tiers.essential.includes('contact') && <MissingBadge />}
+          {t('hosted.branding.contact')} {tiers.essential.includes('contact') && <MissingBadge />}
         </legend>
         <div className="hp-setup-pair">
           <Input id="brand-phone" label={t('hosted.invoicing.details.phone')} value={contacts.phone} dir="ltr" type="tel" maxLength={40} onChange={setContact('phone')} />
           <Input id="brand-email" label={t('hosted.invoicing.details.email')} value={contacts.email} dir="ltr" type="email" maxLength={200} onChange={setContact('email')} error={emailError} />
         </div>
         <p className={tried && noContact ? 'input-error-message' : 'hp-muted'} role={tried && noContact ? 'alert' : undefined} data-testid="brand-contact-hint">
-          {t('hosted.brand.contactHint')}
+          {t('hosted.branding.contactHint')}
         </p>
       </fieldset>
       <Input id="brand-website" label={t('hosted.invoicing.details.website')} value={contacts.website} dir="ltr" type="url" maxLength={200} onChange={setContact('website')} />
@@ -230,8 +230,8 @@ export function IdentityPanel({ profile, brand, issuer, locked, businessPath }: 
       </div>
 
       <div className="hp-brand-group">
-        <Input id="brand-colour" label={t('hosted.brand.brandColor')} value={colour} dir="ltr" maxLength={7} placeholder={ACCENT_HEX.blue} onChange={(event) => setColour(event.target.value)} aria-invalid={colourInvalid || refused === 'brandColor'} />
-        <div className="hp-swatches" role="group" aria-label={t('hosted.brand.brandColor')}>
+        <Input id="brand-colour" label={t('hosted.branding.brandColor')} value={colour} dir="ltr" maxLength={7} placeholder={ACCENT_HEX.blue} onChange={(event) => setColour(event.target.value)} aria-invalid={colourInvalid || refused === 'brandColor'} />
+        <div className="hp-swatches" role="group" aria-label={t('hosted.branding.brandColor')}>
           {ACCENT_KEYS.map((key) => (
             <button key={key} type="button" className="hp-swatch" data-accent={key} aria-pressed={hex === ACCENT_HEX[key]} aria-label={t(`hosted.invoicing.design.colours.${key}`)} data-testid={`brand-colour-${key}`} onClick={() => setColour(ACCENT_HEX[key])} />
           ))}
@@ -240,7 +240,7 @@ export function IdentityPanel({ profile, brand, issuer, locked, businessPath }: 
       </div>
 
       <fieldset className="hp-brand-fieldset hp-brand-group" data-testid="brand-languages">
-        <legend className="hp-setup-label">{t('hosted.brand.languages')}</legend>
+        <legend className="hp-setup-label">{t('hosted.branding.languages')}</legend>
         <div className="hp-brand-languages">
           {BRAND_LANGUAGES.map((language) => (
             <label key={language} className="hp-brand-check">
@@ -251,9 +251,9 @@ export function IdentityPanel({ profile, brand, issuer, locked, businessPath }: 
         </div>
         {languages.map((language) => (
           <div key={language} className="hp-brand-locale" data-testid={`brand-locale-${language}`}>
-            <Input id={`brand-${language}-name`} label={t('hosted.brand.locale.name', { language: languageName(language) })} value={locales[language].firmName} dir="auto" maxLength={200} onChange={setLocale(language, 'firmName')} />
-            <Input id={`brand-${language}-address`} label={t('hosted.brand.locale.address', { language: languageName(language) })} value={locales[language].address} dir="auto" maxLength={300} onChange={setLocale(language, 'address')} />
-            <Input id={`brand-${language}-tagline`} label={`${t('hosted.brand.locale.tagline')} · ${languageName(language)}`} value={locales[language].tagline} dir="auto" maxLength={200} onChange={setLocale(language, 'tagline')} />
+            <Input id={`brand-${language}-name`} label={t('hosted.branding.locale.name', { language: languageName(language) })} value={locales[language].firmName} dir="auto" maxLength={200} onChange={setLocale(language, 'firmName')} />
+            <Input id={`brand-${language}-address`} label={t('hosted.branding.locale.address', { language: languageName(language) })} value={locales[language].address} dir="auto" maxLength={300} onChange={setLocale(language, 'address')} />
+            <Input id={`brand-${language}-tagline`} label={`${t('hosted.branding.locale.tagline')} · ${languageName(language)}`} value={locales[language].tagline} dir="auto" maxLength={200} onChange={setLocale(language, 'tagline')} />
           </div>
         ))}
       </fieldset>
@@ -343,7 +343,7 @@ export function DocumentsPanel({ profile, brand, issuer, locked }: BrandPanelPro
         </>
       )}
       {issuer && <Textarea id="brand-footer" label={t('hosted.invoicing.defaults.footerNote')} value={look.footer} dir="auto" maxLength={300} rows={2} onChange={(event) => setLook({ ...look, footer: event.target.value })} />}
-      <Textarea id="brand-disclaimer" label={t('hosted.brand.disclaimer')} value={disclaimer} dir="auto" maxLength={5000} rows={4} onChange={(event) => setDisclaimer(event.target.value)} />
+      <Textarea id="brand-disclaimer" label={t('hosted.branding.disclaimer')} value={disclaimer} dir="auto" maxLength={5000} rows={4} onChange={(event) => setDisclaimer(event.target.value)} />
       <SaveRow pending={save.pending} error={save.error} />
     </PanelForm>
   );
@@ -394,12 +394,12 @@ export function MailPanel({ profile, brand, locked }: BrandPanelProps) {
 
   return (
     <PanelForm locked={locked} onSubmit={submit}>
-      <Input id="brand-reply-to" label={t('hosted.brand.replyTo')} value={replyTo} dir="ltr" type="email" maxLength={254} onChange={(event) => setReplyTo(event.target.value)} error={tried && replyInvalid ? t('hosted.invoicing.details.emailInvalid') : undefined} />
+      <Input id="brand-reply-to" label={t('hosted.branding.replyTo')} value={replyTo} dir="ltr" type="email" maxLength={254} onChange={(event) => setReplyTo(event.target.value)} error={tried && replyInvalid ? t('hosted.invoicing.details.emailInvalid') : undefined} />
       {SOCIALS.map((key) => (
         <Input
           key={key}
           id={`brand-social-${key}`}
-          label={t(`hosted.brand.social.${key}`)}
+          label={t(`hosted.branding.social.${key}`)}
           value={links[key]}
           dir="ltr"
           type="url"

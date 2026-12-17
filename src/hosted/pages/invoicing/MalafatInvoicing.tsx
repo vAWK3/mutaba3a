@@ -118,7 +118,7 @@ export function MalafatInvoicing({ profile, setup, issuer }: { profile: HostedPr
         brand,
         'mf-brand',
         <Link className="hp-link hp-mf-edit" to={profilePagePath(profile.id, profile.id, 'brand')} search={{ tab: 'identity' } as never} data-testid="malafat-brand-edit">
-          {t('hosted.brand.edit')}
+          {t('hosted.branding.edit')}
         </Link>,
       )}
       {group(t('hosted.malafat.groupInvoicing'), invoicing, 'mf-invoicing')}

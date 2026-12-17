@@ -43,14 +43,14 @@ describe('MUT-727 Malafat firm rules', () => {
     const mtb3a = (name: string, over: Record<string, unknown> = {}) => item(name, { fixIn: 'MTB3A', ...over });
 
     it('never opens an MTB3A item’s link in a new tab, and every MTB3A item is fixable', () => {
-      expect(fixUrlOf(mtb3a('address', { fixUrl: 'https://app.mtb3a.com/p/p1/profiles/p1/business' }))).toBeNull();
+      expect(fixUrlOf(mtb3a('address', { fixUrl: 'https://portal.test/p/p1/profiles/p1/business' }))).toBeNull();
       expect(fixable(mtb3a('contact'))).toBe(true);
       expect(fixable(item('numbering', { fixIn: 'MALAFAT' }))).toBe(false);
       expect(firstFix([item('numbering', { fixIn: 'MALAFAT' }), mtb3a('contact')])?.item).toBe('contact');
     });
 
     it('drops the portal origin from the server’s link, keeping its tab', () => {
-      const fix = appFixOf(mtb3a('contact', { fixUrl: 'https://app.mtb3a.com/p/p1/profiles/p1/brand?tab=identity' }), 'p1');
+      const fix = appFixOf(mtb3a('contact', { fixUrl: 'https://portal.test/p/p1/profiles/p1/brand?tab=identity' }), 'p1');
       expect(fix).toEqual({ to: '/p/p1/profiles/p1/brand', search: { tab: 'identity' } });
       expect(hrefOfAppFix(fix!)).toBe('/p/p1/profiles/p1/brand?tab=identity');
     });

@@ -45,9 +45,9 @@ export function useSaveBusinessBrand(profileId: string) {
 export function brandSaveErrorKey(error: unknown): string | null {
   if (!error) return null;
   const reason = error instanceof ApiError ? apiErrorReason(error) : null;
-  if (reason === 'BRAND_IMPORT_PENDING') return 'hosted.brand.importPending';
+  if (reason === 'BRAND_IMPORT_PENDING') return 'hosted.branding.importPending';
   if (reason === 'VERSION_MISMATCH') return 'hosted.invoicing.changedElsewhere';
-  if (error instanceof ApiError && error.status === 403) return 'hosted.brand.readOnly';
+  if (error instanceof ApiError && error.status === 403) return 'hosted.branding.readOnly';
   return 'hosted.invoicing.saveFailed';
 }
 

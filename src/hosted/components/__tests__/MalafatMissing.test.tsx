@@ -24,7 +24,7 @@ beforeEach(() => {
 
 describe('MalafatMissing (MUT-1883)', () => {
   it('links a missing address to MTB3A’s Business details in this tab, never to Malafat', () => {
-    const banner = show([item({ fixUrl: 'https://app.mtb3a.com/p/p1/profiles/p1/business' })]);
+    const banner = show([item({ fixUrl: 'https://portal.test/p/p1/profiles/p1/business' })]);
     const link = within(banner).getByTestId('malafat-fix-address');
     expect(link).toHaveTextContent('Complete');
     expect(link).toHaveAttribute('href', '/p/p1/profiles/p1/business');
