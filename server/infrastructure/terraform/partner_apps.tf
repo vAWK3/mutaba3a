@@ -40,3 +40,24 @@ resource "google_secret_manager_secret_iam_member" "api_reads_malafat_service_to
   role      = "roles/secretmanager.secretAccessor"
   member    = "serviceAccount:${google_service_account.api.email}"
 }
+
+# 2026-12-17 Mthool outage: the production project must never apply without its partner doors' tokens. A tfvars that lacks one drops the
+# env var from the next revision and the door answers 503 (Mthool, 2026-12-15 to 2026-12-17: production.tfvars never
+# carried mthool_service_token_secret, so the release apply removed the hand-attached MTHOOL_SERVICE_TOKEN). The project
+# comes from config/gcp.json (the one file the release guards read), so a move's C3 step carries the rule to the new
+# project. Other stacks (legacy, previous, a dev project) keep the secrets optional. Used by the precondition in main.tf.
+
+variable "gcp_config_file" {
+  description = "2026-12-17 Mthool outage: the GCP projects config, relative to this module. Tests point it at config/fixtures/."
+  type        = string
+  default     = "../../../config/gcp.json"
+}
+
+locals {
+  production_project_id = jsondecode(file("${path.module}/${var.gcp_config_file}")).production.project
+  is_production_project = var.project_id == local.production_project_id
+  partner_tokens_missing = compact([
+    var.mthool_service_token_secret == "" ? "mthool_service_token_secret" : "",
+    var.malafat_service_token_secret == "" ? "malafat_service_token_secret" : "",
+  ])
+}

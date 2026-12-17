@@ -1,0 +1,9 @@
+{
+  "$comment": "Terraform test fixture (tests/partner_tokens_required.tftest.hcl): names test-project as the production project, so the partner-token precondition applies to it.",
+  "production": {
+    "project": "test-project",
+    "region": "europe-west1",
+    "cutover": "done",
+    "legacy": []
+  }
+}
