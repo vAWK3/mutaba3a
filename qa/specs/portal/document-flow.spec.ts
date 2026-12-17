@@ -70,3 +70,40 @@ test('With document flow off the page is as it was', { tag: '@portal.document-fl
     await expect(page.getByTestId('linked-documents')).toHaveCount(0);
   });
 });
+
+const taxStep = (appliesToDocumentId: string, amount: string) => ({ action: 'ISSUE', docType: 'TAX_INVOICE', appliesToDocumentId, quoteId: null, fromEntry: null, amount, currency: 'ILS' });
+
+test('A receipt with no tax document offers Tax invoice and issues it for the receipt', { tag: '@portal.document-flow.receipt-then-tax-invoice' }, async ({ page, step }) => {
+  const api = world([doc({ docType: 'RECEIPT', number: 12, settlement: null, gross: '590.00', flow: { nextSteps: { main: taxStep('$self', '590.00'), others: [] }, chain: [] } })]);
+  await step('Open a receipt that has no tax document, with document flow on', async () => {
+    await api.open(page, page0);
+    await expect(page.getByTestId('next-step')).toContainText('590.00');
+  });
+  await step('Choose the Tax invoice button', async () => {
+    await expect(page.getByTestId('issued-main-action')).toContainText('Tax invoice');
+    await page.getByTestId('issued-main-action').click();
+    await expect(page.getByRole('dialog', { name: 'Issue a document' })).toBeVisible();
+  });
+  await step('Issue', async () => {
+    await page.getByTestId('issue-submit').click();
+    await expect.poll(() => api.calls('POST', /\/issued-documents$/).some((c) => JSON.stringify(c.body).includes('appliesToDocumentId'))).toBe(true);
+  });
+});
+
+test('A transaction invoice offers Tax invoice in Actions and issues it for the open amount', { tag: '@portal.document-flow.transaction-invoice-then-tax-invoice' }, async ({ page, step }) => {
+  const api = world([doc({ flow: { nextSteps: { main: null, others: [taxStep('$self', '1180.00')] }, chain: [] } })]);
+  await step('Open a transaction invoice with an open amount, with document flow on', async () => {
+    await api.open(page, page0);
+    await expect(page.getByTestId('issued-doc-title')).toContainText('1007');
+  });
+  await step('Choose Actions, then Tax invoice', async () => {
+    await page.getByRole('button', { name: 'Actions' }).click();
+    await expect(page.getByRole('menuitem').first()).toContainText('Tax invoice');
+    await page.getByRole('menuitem').first().click();
+    await expect(page.getByRole('dialog', { name: 'Issue a document' })).toBeVisible();
+  });
+  await step('Issue', async () => {
+    await page.getByTestId('issue-submit').click();
+    await expect.poll(() => api.calls('POST', /\/issued-documents$/).some((c) => JSON.stringify(c.body).includes('appliesToDocumentId'))).toBe(true);
+  });
+});

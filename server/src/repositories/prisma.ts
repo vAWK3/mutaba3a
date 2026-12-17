@@ -1,3 +1,4 @@
+import { storageKey } from '../attachments/rules.js';
 import type { IsoDate } from '../dates.js';
 import { NON_PROOF_KINDS } from '../expenses/backing.js';
 import { allocationCheckColumns, clearsAllocationCheck } from './allocation-check-columns.js';
@@ -4265,7 +4266,7 @@ export class PrismaLedgerStore implements LedgerStore {
 
   // MUT-992 (ADR-396): payroll's files share the table; `attachments` never reads or changes a payroll kind (API_FILE).
   readonly attachments: AttachmentRepository = {
-    create: async (input: Omit<CreateAttachmentInput, 'storageKey'>, at) => asAttachment(await this.prisma.attachment.create({ data: { ...input, storageKey: '', status: 'PENDING_UPLOAD', createdAt: at } })),
+    create: async (input: Omit<CreateAttachmentInput, 'storageKey'>, at) => asAttachment(await this.prisma.attachment.create({ data: { ...input, storageKey: '', status: 'PENDING_UPLOAD', createdAt: at } as Prisma.AttachmentUncheckedCreateInput })),
     setKey: async (organizationId, id, storageKey) => {
       const { count } = await this.prisma.attachment.updateMany({ where: { id, organizationId, ...API_FILE }, data: { storageKey } });
       return count === 1 ? asAttachmentOrNull(await this.prisma.attachment.findUnique({ where: { id } })) : null;
@@ -4278,6 +4279,8 @@ export class PrismaLedgerStore implements LedgerStore {
           ...API_FILE,
           status: 'READY',
           deletedAt: null,
+          // MUT-2176: a paper belongs to an issued document, never to this list.
+          paperKind: null,
           ...(filter.customerId ? { customerId: filter.customerId } : {}),
           ...(filter.projectId ? { projectId: filter.projectId } : {}),
           ...(filter.paymentId ? { paymentId: filter.paymentId } : {}),
@@ -4297,6 +4300,30 @@ export class PrismaLedgerStore implements LedgerStore {
     softDelete: async (organizationId, id, at) => {
       await this.prisma.attachment.updateMany({ where: { id, organizationId, deletedAt: null, ...API_FILE }, data: { deletedAt: at } });
       return asAttachmentOrNull(await this.prisma.attachment.findFirst({ where: { id, organizationId, ...API_FILE } }));
+    },
+    createPaper: async (input, at) => {
+      const created = await this.attachments.create(input, at);
+      return (await this.attachments.setKey(created.organizationId, created.id, storageKey(created.organizationId, created.id))) ?? created;
+    },
+    completePaper: (organizationId, id, at, generation) => this.attachments.complete(organizationId, id, at, generation),
+    papersOf: async (organizationId, issuedDocumentId, limit) =>
+      (await this.prisma.attachment.findMany({ where: { organizationId, issuedDocumentId, deletedAt: null, ...API_FILE }, orderBy: [{ linkedAt: 'asc' }, { id: 'asc' }], take: limit })).map(asAttachment),
+    countPapers: (organizationId, issuedDocumentId) => this.prisma.attachment.count({ where: { organizationId, issuedDocumentId, deletedAt: null, ...API_FILE } }),
+    linkPaper: async (organizationId, id, link) => {
+      const { count } = await this.prisma.attachment.updateMany({
+        where: { id, organizationId, deletedAt: null, issuedDocumentId: null, paperKind: { not: null }, ...API_FILE },
+        data: { issuedDocumentId: link.issuedDocumentId, paperKind: link.paperKind, invoiceNumber: link.number, invoiceDate: link.date, linkedAt: link.at, linkedByUserId: link.userId },
+      });
+      const row = count === 1 ? await this.prisma.attachment.findUnique({ where: { id } }) : null;
+      return row ? { kind: 'linked' as const, paper: asAttachment(row) } : { kind: 'not_found' as const };
+    },
+    unlinkPaper: async (organizationId, id, issuedDocumentId) => {
+      const { count } = await this.prisma.attachment.updateMany({
+        where: { id, organizationId, issuedDocumentId, deletedAt: null, ...API_FILE },
+        data: { issuedDocumentId: null, linkedAt: null, linkedByUserId: null },
+      });
+      const row = count === 1 ? await this.prisma.attachment.findUnique({ where: { id } }) : null;
+      return row ? { kind: 'unlinked' as const, paper: asAttachment(row) } : { kind: 'not_found' as const };
     },
   };
 

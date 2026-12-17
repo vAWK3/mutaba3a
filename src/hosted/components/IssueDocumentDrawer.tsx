@@ -77,7 +77,7 @@ export interface IssueStart {
   docType?: IssuedDocType;
   /** A credit note: the tax invoice it credits (its lines come too). */
   originalId?: string;
-  /** A receipt: the open tax invoice it pays; a receipt or invoice-receipt: the payment request it settles (MUT-662). */
+  /** A receipt: the open tax invoice it pays; a receipt or invoice-receipt: the payment request it settles (MUT-662). A tax invoice (MUT-2167/2168): the receipt it documents, or the transaction invoice whose open amount it bills. */
   appliesToDocumentId?: string;
   lines?: Line[];
   /** A receipt paying an invoice: the remaining amount. */
@@ -358,7 +358,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           ...(hasDueDate && dueDate ? { dueDate } : {}),
           ...(transferRequest !== undefined ? { transfer: transferRequest } : {}),
           ...(start.originalId && docType === 'CREDIT_NOTE' ? { originalId: start.originalId } : {}),
-          ...(start.appliesToDocumentId && takesPayment ? { appliesToDocumentId: start.appliesToDocumentId } : {}),
+          ...(start.appliesToDocumentId && (takesPayment || docType === 'TAX_INVOICE') ? { appliesToDocumentId: start.appliesToDocumentId } : {}),
           // A Received this document takes over already says how the money came in.
           ...(takesPayment && start.fromEntry?.kind !== 'received' && start.fromEntry?.kind !== 'bundle' ? { payment: { method, reference: reference.trim() || null, receivedOn } } : {}),
           ...(start.fromEntry ? { fromEntry: start.fromEntry } : {}),

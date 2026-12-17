@@ -501,6 +501,13 @@ export const STORE_ACCESS: StoreAccess = {
     list: 'read',
     complete: { write: 'attachments' },
     softDelete: { write: 'attachments' },
+    // MUT-2176 (ADR-643): papers on an issued document.
+    createPaper: { write: 'issuing' },
+    completePaper: { write: 'issuing' },
+    papersOf: 'read',
+    countPapers: 'read',
+    linkPaper: { write: 'issuing' },
+    unlinkPaper: { write: 'issuing' },
   },
   // MUT-56: the scan sweep's and the operator's: jobs run on the unguarded store, so no key or session ever reaches these.
   scans: { claimNext: 'operator', failExhausted: 'operator', pinGeneration: 'operator', applyVerdict: 'operator', markFailed: 'operator', rescan: 'operator', report: 'operator' },
