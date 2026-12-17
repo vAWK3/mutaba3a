@@ -7280,6 +7280,7 @@ export class PrismaLedgerStore implements LedgerStore {
             data: {
               id: input.id, organizationId: input.organizationId, uploadedByUserId: input.uploadedByUserId, storageKey: input.storageKey, fileSha256: input.fileSha256,
               mimeType: input.mimeType, sizeBytes: input.sizeBytes, expiresAt: input.expiresAt, createdAt: input.at, updatedAt: input.at,
+              paymentAccountId: input.paymentAccountId ?? null,
             },
           });
           return { kind: 'created' as const, record: toStatementRead(row) };

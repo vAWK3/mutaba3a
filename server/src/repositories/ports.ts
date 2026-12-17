@@ -10084,6 +10084,8 @@ export interface CreateBankStatementReadInput {
   sizeBytes: number;
   expiresAt: Date;
   at: Date;
+  /** MUT-2180: the live account the person pressed Add on; the job keeps it only when the statement prints no digits. */
+  paymentAccountId?: string | null;
 }
 
 export type CreateBankStatementReadResult =
