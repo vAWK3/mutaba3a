@@ -6889,6 +6889,7 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Store contract: 300 + 305 + partial receipt on both stores; Prisma view parity (`test:db`).
 - Units: `requestCoverRefusal`, a 305 covering a request, share-305 settlement, flow rows and relation.
 - QA: owed with MUT-2169/2170.
+- **MUT-2125 (epic MUT-2120, ADR-638): Hide and show Personal.** `HidePersonal.test.tsx`: the rules (`canHidePersonal`, `firstOwnedBusiness`); the switch saves `{personalHidden:true}`, toasts Personal hidden with Undo, moves to the business and emits `personal_hidden`; Undo shows it again with `personal_shown`; no switch with only Personal or on a business; a stale 409 reloads and sends no event; the switch reads on while hidden and turns it off; the sheet lists Personal while shown, omits it while hidden and ends with Show Personal (restores it, event), keeps the open hidden Personal, and reads in ar and he. QA specs (written, not run): `hide-personal.spec.ts` (hide-and-show-personal, hidden-personal-omitted-from-glance, no-hide-with-only-personal, hiding-clears-default-on-personal).
 
 ### 2026-12-18 - MUT-2171 the delivery note in the portal
 - `src/hosted/data/__tests__/deliveryNote.test.ts`: the offer split (chip, More types, hidden), quantities per unit as typed (exact, most used first, at most three), the unit bucket, the month's standing notes, the prefill mapping, the 24-hour clock in the profile's zone.

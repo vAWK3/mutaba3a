@@ -11,6 +11,7 @@ import type { HostedProfile, Me } from '../../api/client';
 import { trackProfileSettingsOpened, type ProfileSettingsEntry } from '../../analytics/profileSettingsAnalytics';
 import { CategoriesDrawer } from '../../components/CategoriesDrawer';
 import { BusinessDetailsPane } from '../../components/BusinessDetailsDrawer';
+import { HidePersonalRow } from '../../components/HidePersonalRow';
 import { MalafatMembersSection } from '../../components/MalafatMembersSection';
 import { ProfileBanner } from '../../components/ProfileBanner';
 import type { ProfileBanner as ProfileBannerValue } from '../../components/profileApiErrors';
@@ -169,7 +170,12 @@ function PageRow({ row, work, edited, kept, current, value, taxMissing }: { row:
 function Pane({ section, work, edited, search }: { section: ProfileSection; work: HostedProfile; edited: HostedProfile; search: ProfilePageSearch }) {
   switch (section) {
     case 'details':
-      return <DetailsPane edited={edited} />;
+      return (
+        <>
+          <DetailsPane edited={edited} />
+          {edited.isPersonalDefault && <HidePersonalRow />}
+        </>
+      );
     case 'business':
       return <BusinessDetailsPane profileId={edited.id} />;
     case 'brand':
