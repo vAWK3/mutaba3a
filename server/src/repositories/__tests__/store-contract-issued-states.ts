@@ -134,6 +134,13 @@ export async function seedStatusFixtures(store: LedgerStore): Promise<{ org: Org
   const invForReceipt = await issue({ docType: 'TAX_INVOICE', appliesToDocumentId: rcptFirst.id, dueDate: null });
   docs.rcptFirst = fixture(rcptFirst.id, 'PAID');
   docs.invForReceipt = fixture(invForReceipt.id, 'PAID');
+  // MUT-2168 (ADR-642): a transaction invoice, the tax invoice for its open amount (it closes the 300), a receipt for part.
+  const prInvoiced = await issue({ docType: 'PAYMENT_REQUEST', amount: 1_000 });
+  const invForRequest = await issue({ docType: 'TAX_INVOICE', amount: 1_000, appliesToDocumentId: prInvoiced.id, dueDate: null });
+  const rcptOnShare = await issue({ docType: 'RECEIPT', amount: 500, appliesToDocumentId: invForRequest.id });
+  docs.prInvoiced = fixture(prInvoiced.id, 'PAID');
+  docs.invForRequest = fixture(invForRequest.id, 'PARTLY_PAID');
+  docs.rcptOnShare = fixture(rcptOnShare.id, 'PAID');
 
   // Payment requests: open (downloaded only), partly paid by a 320, paid by two 320s,
   // cancelled.
@@ -230,7 +237,7 @@ export function describeLedgerStoreIssuedStatesContract(name: string, makeStore:
       const store = await makeStore();
       const { org, docs } = await seedStatusFixtures(store);
       const page = await store.issuing.list(org.id, { docType: 'TAX_INVOICE', status: { today: '2026-12-10', state: 'unpaid' } }, { limit: 50, cursor: null });
-      expect(page.items.map((d) => d.id)).toEqual([docs.invBounced!.id, docs.invPart!.id, docs.invOpen!.id]);
+      expect(page.items.map((d) => d.id)).toEqual([docs.invForRequest!.id, docs.invBounced!.id, docs.invPart!.id, docs.invOpen!.id]);
       expect(page.nextCursor).toBeNull();
       expect(await store.issuing.list(org.id, { from: '2026-11-23', status: { today: '2026-12-10', state: 'unpaid' } }, { limit: 50, cursor: null })).toEqual({ items: [], nextCursor: null });
     });
@@ -249,7 +256,7 @@ export function describeLedgerStoreIssuedStatesContract(name: string, makeStore:
           expect(counts, JSON.stringify({ filter, notSent })).toEqual({ ...totals, quotes });
         }
       }
-      expect(await store.issuing.counts(org.id, {}, { today: '2026-12-10', notSent: true, withNotSent: false })).toMatchObject({ all: 25, notSent: null });
+      expect(await store.issuing.counts(org.id, {}, { today: '2026-12-10', notSent: true, withNotSent: false })).toMatchObject({ all: 28, notSent: null });
       expect(await store.issuing.counts(other.id, {}, { today: '2026-12-10', withNotSent: true })).toEqual({ all: 1, unpaid: 0, overdue: 0, paid: 1, cancelled: 0, notSent: 1, quotes: { open: 0, partly: 0, converted: 0, expired: 0, cancelled: 0 } });
     });
 
@@ -322,7 +329,7 @@ export function describeLedgerStoreIssuedStatesContract(name: string, makeStore:
         } while (cursor);
         return [...out].sort(([a], [b]) => b.localeCompare(a)).map(([month, count]) => ({ month, count }));
       };
-      expect(await store.issuing.months(org.id, {}, { today: '2026-12-10', notSent: false })).toEqual([{ month: '2026-11', count: 25 }]);
+      expect(await store.issuing.months(org.id, {}, { today: '2026-12-10', notSent: false })).toEqual([{ month: '2026-11', count: 28 }]);
       for (const q of ['acme', '680', 'zzz']) expect(await store.issuing.months(org.id, { q }, { today: '2026-12-10', notSent: false }), q).toEqual(await byMonth({ q }));
       expect(await store.issuing.months(org.id, {}, { today: '2026-12-10', notSent: true })).toEqual(await byMonth({ status: { today: '2026-12-10', notSent: true } }));
       expect(await store.issuing.months(org.id, { docType: 'PAYMENT_REQUEST' }, { today: '2026-12-10', notSent: false })).toEqual(await byMonth({ docType: 'PAYMENT_REQUEST' }));

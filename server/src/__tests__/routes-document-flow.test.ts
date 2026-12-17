@@ -80,7 +80,8 @@ describe('DOCUMENT_FLOW on (MUT-2152)', () => {
     expect((await w.get(quote.id)).nextSteps).toEqual({ main: null, others: [] });
     const requestRead = await w.get(request.id);
     expect(requestRead.nextSteps.main).toEqual({ action: 'RECORD_PAYMENT', docType: 'TAX_INVOICE_RECEIPT', appliesToDocumentId: request.id, quoteId: null, fromEntry: null, amount: '2360.00', currency: 'ILS' });
-    expect(requestRead.nextSteps.others).toEqual([]);
+    // MUT-2168: a tax invoice for the open amount, as an other step.
+    expect(requestRead.nextSteps.others).toEqual([{ action: 'ISSUE', docType: 'TAX_INVOICE', appliesToDocumentId: request.id, quoteId: null, fromEntry: null, amount: '2360.00', currency: 'ILS' }]);
 
     const settles = await w.issue({ docType: 'TAX_INVOICE_RECEIPT', appliesToDocumentId: request.id, payment: paid, lines: line('2000.00') });
     for (const id of [quote.id, request.id, settles.id]) {
@@ -146,7 +147,8 @@ describe('DOCUMENT_FLOW on (MUT-2152)', () => {
 
     const res = await h.app.request('/v1/issued-documents', json({ docType: 'TAX_INVOICE_RECEIPT', documentDate: '2026-11-05', currency: 'ILS', language: 'en', customerId: w.customer.id, lines: line('423.73'), appliesToDocumentId: request.id, fromEntry: { kind: 'received', id: doc.nextSteps.main.fromEntry.received } }, { ...w.on, ...idem() }));
     expect(res.status, await res.clone().text()).toBe(201);
-    expect(kinds((await w.get(request.id)).nextSteps)).toEqual({ main: 'RECORD_PAYMENT TAX_INVOICE_RECEIPT', others: [] });
+    // MUT-2168: once the payment has its document, the tax invoice for what is open is offered too.
+    expect(kinds((await w.get(request.id)).nextSteps)).toEqual({ main: 'RECORD_PAYMENT TAX_INVOICE_RECEIPT', others: ['ISSUE TAX_INVOICE'] });
   });
 
   it('an exempt dealer: a transaction invoice is settled by a receipt; never a tax document step', async () => {

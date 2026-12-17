@@ -113,7 +113,7 @@ function openMinorOf(doc: FlowDocument, receivedElsewhereMinor: bigint): bigint 
  * MUT-2168 (ADR-642): rows the issue would refuse now. A 300's tax invoice waits while a payment on it still waits for
  * its own document (that comes first); a credit note credits only a tax invoice with an Owed of its own.
  */
-function withheld(input: NextStepsInput, doc: FlowDocument, to: string, receivedElsewhereMinor: bigint): boolean {
+function withheld(doc: FlowDocument, to: string, receivedElsewhereMinor: bigint): boolean {
   if (doc.docType === 'PAYMENT_REQUEST' && to === 'TAX_INVOICE') return receivedElsewhereMinor > 0n;
   if (doc.docType === 'TAX_INVOICE' && to === 'CREDIT_NOTE') return doc.ownsOwed === false;
   return false;
@@ -124,7 +124,7 @@ function packStepsOf(input: NextStepsInput, openMinor: bigint, receivedElsewhere
   const { doc, rule } = input;
   if (openMinor <= 0n) return NO_NEXT_STEPS;
   const when = doc.docType === 'RECEIPT' ? 'WITHOUT_TAX_DOCUMENT' : 'OPEN';
-  const rows = rule!.nextSteps.filter((r) => r.from === doc.docType && r.when === when && rule!.issues.includes(r.to) && (input.quotesOn || r.action !== 'ISSUE_FROM_QUOTE') && !withheld(input, doc, r.to, receivedElsewhereMinor));
+  const rows = rule!.nextSteps.filter((r) => r.from === doc.docType && r.when === when && rule!.issues.includes(r.to) && (input.quotesOn || r.action !== 'ISSUE_FROM_QUOTE') && !withheld(doc, r.to, receivedElsewhereMinor));
   const preferred = preferredOf(input.preference, rows.filter((r) => r.main === 'BY_PREFERENCE').map((r) => r.to));
   // MUT-1975 D-B4: an expired quote may still be issued from, but nothing is pressed on the person: no main step.
   const expired = doc.docType === 'QUOTE' && doc.quote?.status === 'EXPIRED';
