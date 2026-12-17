@@ -10519,7 +10519,7 @@ components:
           description: Every READY receipt filed to it, oldest first.
         proof:
           type: boolean
-          description: "Needs receipt's rule: a document proves the payment unless it is a bill (חשבון עסקה), a credit note or a tax invoice on its own."
+          description: "Needs receipt's rule: a document proves the payment unless it is a bill (חשבונית עסקה), a credit note or a tax invoice on its own."
         vatDeductible:
           type: boolean
           description: "Its VAT may be deducted: a tax invoice or tax invoice/receipt is filed to it. Which VAT is claimed stays the accountant's call."
@@ -19235,7 +19235,7 @@ components:
         - RECEIPT
         - PAYMENT_REQUEST
         - QUOTE
-      description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know."
+      description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know."
     IssuingSettings:
       type: object
       properties:
@@ -60748,7 +60748,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IssuedDocType"
           required: true
-          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know."
+          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know."
           name: docType
           in: path
       requestBody:
@@ -60934,7 +60934,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IssuedDocType"
           required: false
-          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know."
+          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know."
           name: docType
           in: query
         - schema:
@@ -61148,7 +61148,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IssuedDocType"
           required: false
-          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know."
+          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know."
           name: docType
           in: query
         - schema:
@@ -61308,7 +61308,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IssuedDocType"
           required: true
-          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know."
+          description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don't know."
           name: docType
           in: query
         - schema:

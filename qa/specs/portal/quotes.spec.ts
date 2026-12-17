@@ -4,7 +4,7 @@ import { FakeApi, uid } from '../../support/portalApi';
 
 /**
  * MUT-1975 (ADR-627, option A, approved 2026-12-14): a quote in the portal. Quote is one more type in the issue drawer;
- * Convert opens the same drawer from convert-start; the quote's page lists its conversions. The fake API plays the
+ * Issue from quote opens the same drawer from convert-start; the quote's page lists its issued documents. The fake API plays the
  * server's quote rules (shares, the start lines, amended, returned shares, the Starter cap that never counts a quote).
  * Written with the build, not run yet: the next QA step runs them.
  */
@@ -60,7 +60,7 @@ test('Issue a quote with two lines: not a tax document, valid for 30 days', { ta
     expect(sent).toMatchObject({ docType: 'QUOTE', customerId: C1 });
     expect(sent.validUntil).toBe(new Date(Date.parse(`${String(sent.documentDate)}T00:00:00Z`) + 30 * 86_400_000).toISOString().slice(0, 10));
     await expect(page.getByTestId('issued-status-line')).toContainText('Until');
-    await expect(page.getByTestId('issued-main-action')).toHaveText('Convert');
+    await expect(page.getByTestId('issued-main-action')).toHaveText('Issue from quote');
     expect(api.log.some((l) => l.method === 'POST' && l.path.startsWith('/v1/receivables'))).toBe(false);
   });
 });
@@ -103,14 +103,14 @@ test('On Starter at 3 of 3, quotes are still issued and never counted', { tag: '
   });
 });
 
-test('Convert a whole quote into a tax invoice as quoted', { tag: '@portal.issuing.quote-convert-full' }, async ({ page, step }) => {
+test('Issue a whole quote as a tax invoice, as quoted', { tag: '@portal.issuing.quote-convert-full' }, async ({ page, step }) => {
   const api = world();
   const drawer = page.getByRole('dialog', { name: 'Issue a document' });
 
-  await step('Open quote QT-0007 and choose Convert', async () => {
+  await step('Open quote QT-0007 and choose Issue from quote', async () => {
     await api.open(page, quotePage);
     await page.getByTestId('issued-main-action').click();
-    await expect(drawer.getByTestId('issue-quote-source')).toContainText('From quote QT-0007');
+    await expect(drawer.getByTestId('issue-quote-source')).toContainText('Issued from quote QT-0007');
     await expect(drawer.getByLabel('Description').first()).toHaveValue('Brand identity');
     await expect(drawer.getByTestId('issue-quote-remaining-after')).toContainText('₪0.00');
     await expect(drawer.getByLabel('Client')).toBeDisabled();
@@ -119,20 +119,20 @@ test('Convert a whole quote into a tax invoice as quoted', { tag: '@portal.issui
   await step('Keep All and Tax invoice, then Issue the tax invoice', async () => {
     await expect(drawer.getByTestId('issue-quote-why')).toHaveCount(0);
     await drawer.getByTestId('issue-submit').click();
-    await expect(page.getByTestId('issued-from-quote')).toContainText('From quote QT-0007');
+    await expect(page.getByTestId('issued-from-quote')).toContainText('Issued from quote QT-0007');
     expect(issued(api).at(-1)).toMatchObject({ docType: 'TAX_INVOICE', fromQuote: { share: { mode: 'FULL' } } });
     await page.getByTestId('issued-from-quote').getByRole('link').click();
-    await expect(page.getByTestId('issued-status')).toHaveText('Converted');
+    await expect(page.getByTestId('issued-status')).toHaveText('Issued');
     await expect(page.getByTestId('quote-conversions')).toContainText('100% · As quoted');
-    await expect(page.getByTestId('issued-main-action')).not.toHaveText('Convert');
+    await expect(page.getByTestId('issued-main-action')).not.toHaveText('Issue from quote');
   });
 });
 
-test('Convert 50% into a payment request, then the rest into a tax invoice', { tag: '@portal.issuing.quote-convert-partial' }, async ({ page, step }) => {
+test('Issue 50% as a payment request, then the rest as a tax invoice', { tag: '@portal.issuing.quote-convert-partial' }, async ({ page, step }) => {
   const api = world();
   const drawer = page.getByRole('dialog', { name: 'Issue a document' });
 
-  await step('Open quote QT-0007, choose Convert, Payment request, Percent 50, and Issue the payment request', async () => {
+  await step('Open quote QT-0007, choose Issue from quote, Payment request, Percent 50, and Issue the payment request', async () => {
     await api.open(page, quotePage);
     await page.getByTestId('issued-main-action').click();
     await drawer.getByRole('radio', { name: 'Payment request' }).click();
@@ -141,27 +141,27 @@ test('Convert 50% into a payment request, then the rest into a tax invoice', { t
     await expect(drawer.getByLabel('Description')).toHaveValue('50% of quote QT-0007');
     await expect(drawer.getByTestId('issue-quote-remaining-after')).toContainText('₪6,195.00');
     await drawer.getByTestId('issue-submit').click();
-    await expect(page.getByTestId('issued-from-quote')).toContainText('From quote QT-0007 · 50%');
+    await expect(page.getByTestId('issued-from-quote')).toContainText('Issued from quote QT-0007 · 50%');
     await page.getByTestId('issued-from-quote').getByRole('link').click();
-    await expect(page.getByTestId('issued-status')).toHaveText('50% converted');
+    await expect(page.getByTestId('issued-status')).toHaveText('50% issued');
     await expect(page.getByTestId('issued-quote-remaining')).toContainText('₪6,195.00');
   });
 
-  await step('Open the quote again, choose Convert, keep All and Tax invoice, and Issue the tax invoice', async () => {
+  await step('Open the quote again, choose Issue from quote, keep All and Tax invoice, and Issue the tax invoice', async () => {
     await page.getByTestId('issued-main-action').click();
     await expect(drawer.getByLabel('Description')).toHaveValue('Remaining balance of quote QT-0007');
     await drawer.getByTestId('issue-submit').click();
     await page.getByTestId('issued-from-quote').getByRole('link').click();
-    await expect(page.getByTestId('issued-status')).toHaveText('Converted');
+    await expect(page.getByTestId('issued-status')).toHaveText('Issued');
     await expect(page.getByTestId('quote-conversions').getByRole('button')).toHaveCount(2);
   });
 });
 
-test('A lowered price asks why; Negotiated and a note are kept on the conversion', { tag: '@portal.issuing.quote-convert-negotiated' }, async ({ page, step }) => {
+test('A lowered price asks why; Negotiated and a note are kept on the issued document', { tag: '@portal.issuing.quote-convert-negotiated' }, async ({ page, step }) => {
   const api = world();
   const drawer = page.getByRole('dialog', { name: 'Issue a document' });
 
-  await step('Open quote QT-0007 and choose Convert', async () => {
+  await step('Open quote QT-0007 and choose Issue from quote', async () => {
     await api.open(page, quotePage);
     await page.getByTestId('issued-main-action').click();
     await expect(drawer.getByLabel('Price').first()).toHaveValue('4000.00');
@@ -187,7 +187,7 @@ test('A lowered price asks why; Negotiated and a note are kept on the conversion
     await expect(conversions).toContainText('Negotiated');
     await expect(conversions).toContainText('%');
     await expect(conversions).toContainText('Discount for early payment');
-    await expect(page.getByTestId('issued-status')).toHaveText('Converted');
+    await expect(page.getByTestId('issued-status')).toHaveText('Issued');
   });
 });
 
@@ -195,7 +195,7 @@ test('Cancelling a 50% payment request returns its share to the quote', { tag: '
   const api = world();
   const drawer = page.getByRole('dialog', { name: 'Issue a document' });
 
-  await step('Convert 50% of quote QT-0007 into a payment request', async () => {
+  await step('Issue 50% of quote QT-0007 into a payment request', async () => {
     await api.open(page, quotePage);
     await page.getByTestId('issued-main-action').click();
     await drawer.getByRole('radio', { name: 'Payment request' }).click();
@@ -216,15 +216,15 @@ test('Cancelling a 50% payment request returns its share to the quote', { tag: '
     await expect(row).toHaveClass(/hp-quote-conversion--returned/);
     await expect(row).toContainText('Returned');
     await expect(page.getByTestId('issued-status-line')).toContainText('Until');
-    await expect(page.getByTestId('issued-main-action')).toHaveText('Convert');
+    await expect(page.getByTestId('issued-main-action')).toHaveText('Issue from quote');
   });
 });
 
-test('On Starter at 3 of 3, converting meets the usual cap notice and leaves the quote as it was', { tag: '@portal.issuing.quote-starter-cap-convert' }, async ({ page, step }) => {
+test('On Starter at 3 of 3, issuing from a quote meets the usual cap notice and leaves the quote as it was', { tag: '@portal.issuing.quote-starter-cap-convert' }, async ({ page, step }) => {
   const api = world({ starterAt: 3 });
   const drawer = page.getByRole('dialog', { name: 'Issue a document' });
 
-  await step('On a Starter profile with 3 documents this month, open quote QT-0007 and choose Convert', async () => {
+  await step('On a Starter profile with 3 documents this month, open quote QT-0007 and choose Issue from quote', async () => {
     await api.open(page, quotePage);
     await page.getByTestId('issued-main-action').click();
     await expect(drawer.getByTestId('plan-limit-notice')).toBeVisible();

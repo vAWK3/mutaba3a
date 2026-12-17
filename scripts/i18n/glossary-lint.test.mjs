@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { arabicVocabularyProblems, lintFile, loadGlossary, pronounHits, stringsOf, FAIL_SURFACES } from './glossary-lint.mjs';
+import { arabicVocabularyProblems, lintFile, loadGlossary, pronounHits, quoteKeyProblems, stringsOf, FAIL_SURFACES } from './glossary-lint.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const glossary = loadGlossary();
@@ -177,4 +177,27 @@ test('MUT-2038: help pages, guides and landing strings hold no swept variant', (
   const files = execFileSync('git', ['ls-files', 'src/content/help/pages', 'src/content/guides', 'src/lib/i18n/translations'], { cwd: root }).toString().split('\n').filter((f) => f.endsWith('.json'));
   const hits = files.flatMap((f) => lintFile(path.join(root, f), glossary)).filter((h) => ids.includes(h.id));
   assert.deepEqual(hits.map((h) => h.message), []);
+});
+
+test('MUT-2153: a quote key never says Convert, in ar, en or he', () => {
+  const bad = {
+    en: { hosted: { issue: { quote: { convert: 'Convert' }, list: { quoteChip: { converted: 'Partly converted' } } } } },
+    ar: { hosted: { issue: { quote: { convert: 'تحويل' }, list: { quoteChip: { converted: 'حُوِّل' } } } } },
+    he: { hosted: { issue: { quote: { convert: 'המרה' }, state: { QUOTE_CONVERTED: 'הומרה' } } } },
+  };
+  for (const [l, body] of Object.entries(bad)) assert.ok(quoteKeyProblems(write(`${l}.json`, JSON.stringify(body))).length >= 2, l);
+  const ok = { en: { hosted: { currency: { convert: 'Convert' }, issue: { quote: { convert: 'Issue from quote' } } } }, ar: { hosted: { bank: { transfer: 'تحويل بنكي' }, issue: { quote: { convert: 'إصدار من عرض السعر' } } } }, he: { hosted: { bank: { x: 'המרה' }, issue: { quote: { convert: 'הפקה מהצעת המחיר' } } } } };
+  for (const [l, body] of Object.entries(ok)) assert.deepEqual(quoteKeyProblems(write(`ok-${l}.json`, JSON.stringify(body))), [], l);
+});
+
+test('MUT-2153: the shipped dictionaries have no Convert on a quote key', () => {
+  const root = path.join(here, '../..');
+  for (const l of ['ar', 'en', 'he']) assert.deepEqual(quoteKeyProblems(path.join(root, `src/hosted/i18n/${l}.json`)), [], l);
+});
+
+test('MUT-2153: the quote rows are in the glossary', () => {
+  const byId = Object.fromEntries(loadGlossary().rows.map((r) => [r.id, r]));
+  assert.deepEqual([byId['issue-from-quote'].en, byId['issue-from-quote'].ar, byId['issue-from-quote'].he], ['Issue from quote', 'إصدار من عرض السعر', 'הפקה מהצעת המחיר']);
+  assert.deepEqual([byId['partly-issued'].ar, byId['partly-issued'].he], ['صدر جزئيًا', 'הופקה חלקית']);
+  assert.deepEqual([byId['quote-issued'].ar, byId['quote-issued'].he], ['صدر', 'הופקה']);
 });

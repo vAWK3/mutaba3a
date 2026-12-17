@@ -89,7 +89,7 @@ export interface Journal {
   foreignExpenses: number;
 }
 
-const LABELS = { TAX_INVOICE: 'חשבונית מס', TAX_INVOICE_RECEIPT: 'חשבונית מס קבלה', CREDIT_NOTE: 'חשבונית זיכוי', RECEIPT: 'קבלה', PAYMENT_REQUEST: 'חשבון עסקה' } as const;
+const LABELS = { TAX_INVOICE: 'חשבונית מס', TAX_INVOICE_RECEIPT: 'חשבונית מס קבלה', CREDIT_NOTE: 'חשבונית זיכוי', RECEIPT: 'קבלה', PAYMENT_REQUEST: 'חשבונית עסקה' } as const;
 const EXPENSE_LABEL = 'הוצאה';
 const DETAILS_WIDTH = 50;
 const BASE_CURRENCY = 'ILS';

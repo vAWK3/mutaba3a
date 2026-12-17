@@ -11,7 +11,7 @@ import type { ExpenseDocState } from '../../data/filters';
 export type DocumentKind = NonNullable<NonNullable<ExpenseListItem['backing']>['documents'][number]['kind']>;
 export type DocumentState = 'TO_PAY' | 'PARTLY_PAID' | 'PAID';
 
-/** Which of a row's documents names it: the one that proves most first, a bill (חשבון עסקה) last of the real ones. */
+/** Which of a row's documents names it: the one that proves most first, a bill (חשבונית עסקה) last of the real ones. */
 const KIND_ORDER: readonly DocumentKind[] = ['TAX_INVOICE_RECEIPT', 'TAX_INVOICE', 'RECEIPT', 'CARD_SLIP', 'BILL', 'OTHER'];
 
 export function documentKindOf(documents: ReadonlyArray<{ kind: DocumentKind | null }> | undefined): DocumentKind | null {

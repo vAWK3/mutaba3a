@@ -282,7 +282,7 @@ describe('MUT-1486: Supplier and Date filters are the server\'s', () => {
 });
 
 describe('MUT-1421: a bill\'s own document never clears Needs receipt', () => {
-  it('a receipt attached to a paid expense counts as proof, unless its kind is BILL (a חשבון עסקה)', async () => {
+  it('a receipt attached to a paid expense counts as proof, unless its kind is BILL (a חשבונית עסקה)', async () => {
     const { store, needs, addBill, pay, attach } = await setup();
     const bill = await addBill();
     const paid = await pay(bill.body.id, '585.00');

@@ -5172,8 +5172,8 @@
       "quote": {
         "notTax": "ليس مستندًا ضريبيًا.",
         "validUntil": "ساري حتى",
-        "convert": "تحويل",
-        "fromQuote": "من عرض السعر {number}",
+        "convert": "إصدار من عرض السعر",
+        "fromQuote": "صادر من عرض السعر {number}",
         "remaining": "المتبقي {amount}",
         "howMuch": "كم؟",
         "share": {
@@ -5181,7 +5181,7 @@
           "PERCENT": "نسبة",
           "AMOUNT": "مبلغ"
         },
-        "remainingAfter": "المتبقي بعد التحويل {amount}",
+        "remainingAfter": "المتبقي بعد الإصدار {amount}",
         "why": "ما سبب التغيير؟",
         "outcome": {
           "AS_QUOTED": "كما في العرض",
@@ -5189,11 +5189,11 @@
           "COUNTER_OFFER": "عرض مقابل من الزبون"
         },
         "note": "ملاحظة (اختياري)",
-        "conversions": "التحويلات",
+        "conversions": "المستندات الصادرة",
         "returned": "أُعيد",
         "cancel": "إلغاء عرض السعر…",
         "cancelTitle": "إلغاء {number}؟",
-        "cancelBody": "يُلغى {number}، ولا يُحوَّل المتبقي.",
+        "cancelBody": "يُلغى {number}، ولا يُصدر المتبقي.",
         "cancelAction": "إلغاء عرض السعر",
         "cancelled": "أُلغي {number}",
         "edited": "معدَّل"
@@ -5202,8 +5202,8 @@
         "quoteChip": {
           "group": "تصفية عروض الأسعار",
           "open": "ساري",
-          "partly": "حُوِّل جزئيًا",
-          "converted": "حُوِّل",
+          "partly": "صدر جزئيًا",
+          "converted": "صدر",
           "expired": "منتهي",
           "cancelled": "ملغى"
         },
@@ -5401,7 +5401,7 @@
       "refusals": {
         "VALID_UNTIL_INVALID": "اختر تاريخًا خلال سنة من تاريخ العرض.",
         "NOT_A_QUOTE": "هذا ليس عرض سعر.",
-        "QUOTE_FULLY_CONVERTED": "حُوِّل بالكامل.",
+        "QUOTE_FULLY_CONVERTED": "صدر بالكامل.",
         "QUOTE_CANCELLED": "عرض السعر ملغى.",
         "QUOTE_TARGET_NOT_ALLOWED": "لا يُصدَر هذا النوع من عرض سعر.",
         "QUOTE_MISMATCH": "تغيّر عرض السعر. أعد فتحه.",
@@ -5574,8 +5574,8 @@
       },
       "state": {
         "QUOTE_OPEN": "حتى {date}",
-        "QUOTE_PARTLY": "حُوِّل {percent}%",
-        "QUOTE_CONVERTED": "حُوِّل",
+        "QUOTE_PARTLY": "صدر {percent}%",
+        "QUOTE_CONVERTED": "صدر",
         "QUOTE_EXPIRED": "منتهي",
         "QUOTE_CANCELLED": "ملغى",
         "UNPAID": "لم يُدفع",

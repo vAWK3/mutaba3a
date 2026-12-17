@@ -233,7 +233,7 @@ describe('converting a quote', () => {
   });
   const start = async (h: AccountantHarness, w: Awaited<ReturnType<typeof world>>, quoteId: string, query: string) => read(await h.app.request(`/v1/issued-documents/${quoteId}/convert-start?${query}`, { headers: w.on }));
 
-  it('FULL, as quoted: a tax invoice with the same lines; the record keeps the quote’s totals; the quote reads Converted', async () => {
+  it('FULL, as quoted: a tax invoice with the same lines; the record keeps the quote’s totals; the quote reads Issued', async () => {
     const h = harness();
     const w = await world(h);
     const quote = await read(await w.issueQuote());
@@ -261,7 +261,7 @@ describe('converting a quote', () => {
     expect(invoiceLog.find((e: { kind: string }) => e.kind === 'FROM_QUOTE')).toMatchObject({ docType: 'QUOTE', number: quote.number });
   });
 
-  it('FULL, amended: refused without an outcome; with NEGOTIATED and a note both are kept and the quote is Converted (N3)', async () => {
+  it('FULL, amended: refused without an outcome; with NEGOTIATED and a note both are kept and the quote is Issued (N3)', async () => {
     const h = harness();
     const w = await world(h);
     const quote = await read(await w.issueQuote());

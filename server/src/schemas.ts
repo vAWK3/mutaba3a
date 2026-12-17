@@ -6001,7 +6001,7 @@ export const ExpenseBackingSchema = z
   .object({
     state: z.literal('PAID').openapi({ description: 'An expense is money already spent.' }),
     documents: z.array(SupplierDocumentSchema).openapi({ description: 'Every READY receipt filed to it, oldest first.' }),
-    proof: z.boolean().openapi({ description: "Needs receipt's rule: a document proves the payment unless it is a bill (חשבון עסקה), a credit note or a tax invoice on its own." }),
+    proof: z.boolean().openapi({ description: "Needs receipt's rule: a document proves the payment unless it is a bill (חשבונית עסקה), a credit note or a tax invoice on its own." }),
     vatDeductible: z.boolean().openapi({ description: 'Its VAT may be deducted: a tax invoice or tax invoice/receipt is filed to it. Which VAT is claimed stays the accountant\'s call.' }),
     awaiting: z.enum(EXPENSE_AWAITING).nullable().openapi({ description: 'With no proof: NEEDS_RECEIPT (on Needs receipt), WITHOUT_RECEIPT (marked No receipt); null when proved, or rejected.' }),
   })
@@ -7643,7 +7643,7 @@ export const ShareLinkDownloadTicketRequestSchema = z.object({ viewerToken, type
 const QUOTE_SINCE = 'Since 1.450.0-mut1975.';
 export const IssuedDocTypeSchema = z
   .enum(['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST', 'QUOTE'])
-  .openapi('IssuedDocType', { description: '305, 320, 330, 400 and 300 (MUT-662: payment request, חשבון עסקה, not a tax document) in the Tax Authority\'s codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don\'t know.' });
+  .openapi('IssuedDocType', { description: '305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority\'s codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). Clients skip types they don\'t know.' });
 export const DealerTypeSchema = z.enum(['LICENSED', 'EXEMPT', 'COMPANY', 'NONPROFIT']).openapi('DealerType', { description: 'עוסק מורשה, עוסק פטור (receipts only), חברה, עמותה' });
 export const DocumentLanguageSchema = z.enum(['ar', 'he', 'en']).openapi('DocumentLanguage');
 
