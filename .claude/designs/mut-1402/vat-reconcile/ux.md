@@ -1,251 +1,335 @@
-# MUT-1402 rest: VAT at risk (MUT-1796 portal, MUT-1797 phone) and suggestions on To review (MUT-1804 entry point 1). UX
+# MUT-1402 rest: VAT at risk (MUT-1796 portal, MUT-1797 phone) and suggestions on To review (MUT-2117 portal, MUT-2118 phone; engine MUT-1804). UX
 
-ux-architect, 2026-12-17. Status: **wireframes for Basel's pick**, with no code before he picks (see feedback-ui-approval-before-code). Page: `wireframes.html` in this folder. Research: `research.md`.
-All Arabic and Hebrew below is a **draft for `arabic-copy-pass`** and the Review Desk.
+ux-architect, 2026-12-17. **Status: Basel picked Q1 = A and Q2 = A (2026-12-17 08:55) and "go with recommendations on all".** This file is the refined A for both questions. B and C stay below as *not chosen*. Page: `wireframes.html` (A is the default; B and C are still reachable). Research: `research.md`. Plan: `plan.md`.
+All Arabic and Hebrew is a **draft for `arabic-copy-pass`** and the Review Desk.
+
+Basel's answers applied here:
+- **D1:** the figure includes the 18% estimate on ILS expenses with no VAT recorded. It's one figure with no "≈".
+- **D2:** the five MUT-1804 constants as recommended (plan.md).
+- **Share** is Share list: the period's missing-receipt list, sent through the share sheet.
+- **Period:** the just-ended VAT period is shown until its filing due day, then the current one.
+- **Later:** lasts until the next VAT period. Books check keeps the finding meanwhile.
+
+Rule ids follow plan.md T5/T7. **R17** is VAT at risk (one Books check finding per profile and period). Reconciliation is **R18** (statement row with no books record), **R19** (card or bank expense not on its statement), **R20** (method or account disagrees with its statement row) and **R21** (cheque cleared, no bank row), plus **R13** revised (cheque with no photo).
 
 ---
 
-## 0. Rules this design keeps (from memory and the brief)
+## 0. Rules this design keeps
 
 | Rule | Where it bites |
 |---|---|
-| The VAT figure only, never the expense total (vat-missing-receipt-nudge) | Q1 shows ₪ VAT. Needs receipt rows keep each expense's own amount, which is single-record detail, as today. |
-| Hedge with "might" (claimability is the accountant's call) | Q1 headline verb. |
-| Never on Home (feedback-no-totals-on-home) | Q1 appears only on Expenses › Needs receipt, the phone's Out › Needs receipt, and Books check. |
-| Current VAT period, monthly or bimonthly | Q1 period label from the server's `period` (key, start, end). |
-| No new intake | Q1 actions are the existing Attach per row, the upload, the scan, the email-in address, and the share sheet. |
-| Minimal copy, no explainers (feedback-minimal-ui-copy, no-explainer-hints) | Each line is a status, a number and an action. There's no "why" text anywhere. |
-| Status only when wrong (feedback-status-only-when-wrong) | Q2 shows nothing when no suggestion exists. Q1 shows nothing when N = 0. |
-| No clutter, grouping over per-row chips (feedback-no-clutter) | Q1 C and Q2 C are the grouped options. No alternative puts a new chip on every row. |
-| Levantine months, 24-hour times | تشرين الثاني–كانون الأول; no times are shown. |
-| Card last 4 only (ADR-482) | «بطاقة ··4821», "Card ··4821", «כרטיס ··4821». Bank accounts show their label only, never a number. |
-| Glossary | Needs receipt / ينقصها إيصال / חסרה קבלה (not "No document", which is the income side's بلا مستند). Books check / فحص الدفاتر / בדיקת הספרים. To review / للمراجعة / לבדיקה. Statement / كشف حساب / דף חשבון. Card / بطاقة / כרטיס. Cheque / شيك / שיק. Later / لاحقًا / אחר כך. Scan / مسح / סריקה. Upload / رفع / העלאה. Share / مشاركة / שיתוף. VAT short form inside a VAT line: الضريبة / מע״מ. |
-| Books check pane is being redesigned (MUT-2091, wireframes pending) | The Q1 finding and the Q2 findings (R13–R17) in Books check **use whatever finding row MUT-2091 picks**. This design draws only a stand-in row and does **not** redesign the pane. |
+| VAT figure only, never the expense total | The line shows ₪ VAT. Needs receipt rows keep each expense's own amount (single-record detail, as today). |
+| Hedge with "might" | The headline verb. There's no "≈" (D1). |
+| Never on Home | The line appears only on Expenses › Needs receipt (portal), Out › Needs receipt (phone) and Books check (R17). Home's sources don't read R17 (plan T5). |
+| VAT period that the return counts | Server `period`: the just-ended period until its due day, then the current one. Monthly → "Dec"; bimonthly → "Nov–Dec". |
+| No new intake | Add receipts opens the existing channels: upload, scan, email-in address, plus Share list. Row Attach is unchanged. |
+| Minimal copy | A status, a number, an action. No sentence explains anything. |
+| Status only when wrong | No line at N = 0. No suggestion line, no icon and no panel when an item has no finding. |
+| No clutter | One line above the list. On a To review item, one line per finding under its field. Tiles carry one small icon at most. |
+| Levantine months, Latin digits, 24-hour | «تشرين الثاني–كانون الأول». No times shown. |
+| Card last 4 only (ADR-482) | «بطاقة ··4821», "Card ··4821", «כרטיס ··4821». A bank account shows its label only. The shared list carries no account data. |
+| Glossary | Needs receipt / ينقصها إيصال / חסרה קבלה. "Without receipt" (person-marked, MUT-1651) is not counted. Books check / فحص الدفاتر / בדיקת הספרים. To review / للمراجعة / לבדיקה. Statement / كشف حساب / דף חשבון. Card / بطاقة / כרטיס. Cheque / شيك / שיק. Later / لاحقًا / אחר כך. Scan / مسح / סריקה. Upload / رفع / העלאה. Share / مشاركة / שיתוף. VAT inside a VAT line: الضريبة / מע״מ. |
+| **Books check pane is MUT-2091's** (wireframes pending) | The R17 finding and the R13/R18–R21 findings in Books check use **whatever finding row MUT-2091 picks**. This design draws only a labelled stand-in row and does not redesign the pane. |
 
 ---
 
 ## 1. Information architecture
 
-### Objects and names
-
-| Object | en | ar (draft) | he (draft) | Source |
-|---|---|---|---|---|
-| VAT at risk (the figure) | VAT you might miss | ضريبة قد تفوتك | מע״מ שעלול להתפספס | New. Server MUT-1795 `vatMinor` |
-| The expenses behind it | Needs receipt | ينقصها إيصال | חסרה קבלה | Glossary `needs-receipt` |
-| The period | VAT period (label only: "Nov–Dec") | فترة التقرير (label: تشرين الثاني–كانون الأول) | תקופת מע״מ (label: נובמבר–דצמבר) | Glossary `vat-period`. The word itself is never shown, only the months |
-| A reconciliation suggestion | (no noun shown, just the line) | — | — | Books check finding R13–R17, SUGGESTED |
-| Ignore a suggestion | Ignore | تجاهل | התעלמות | Same action and dismissal as Books check (AC11) |
-
-### Where it lives
-
-| Surface | Q1 VAT at risk | Q2 suggestions |
-|---|---|---|
-| Portal Home `/p/$id/` | **never** | never |
-| Portal Expenses `?view=needs` | **yes** (A/B/C differ in where) | — |
-| Portal Expenses `?view=review` | — | **yes**, on the item: on its tile and in its review drawer |
-| Portal Books check `/p/$id/check` | one finding: "You might miss ₪X VAT · N · period" → Open | the same R13–R17 findings, shared keys |
-| Phone Out › Needs receipt | **yes** | — |
-| Phone Out › To review | — | **yes**, on the item and its review sheet |
-| Phone Books check (MUT-2094) | one finding row (MUT-2091/2094 row) | R13–R17 rows |
-| Push, mail | none. This epic adds no new reminder; Books check already has its cadence | none |
-
-### Entry points and links
-
-- Q1 headline tap → Needs receipt **filtered to the period** (`?view=needs&from=<start>&to=<end>`; the existing `SupplierDateBar` VAT-period preset). The filter chip shows the period and can be cleared as today.
-- Q1 Books check finding → the same filtered view.
-- Q1 **Later** → hidden on Needs receipt for this period on this profile (stored per profile and period key). The Books check finding stays until N = 0. A new period shows the line again.
-- Q2 fix button → the Books check action (`LINK`, `SET_FIELD paidWith/paymentAccountId`, `REVIEW_STATEMENT_ROW` opens the statement read, `REVIEW_CHEQUE`, `ADD_CHEQUE_IMAGE` opens scan/upload for the cheque). Ignore → dismissal shared with Books check.
-
----
-
-## 2. Journeys
-
-**Rana (graphic studio, VAT-registered, bimonthly), the first time.** On 17 Dec she opens Expenses because the Needs receipt chip reads 7. The top of the list says she might miss ₪779 VAT on 7 expenses in Nov–Dec. She taps it, and the list narrows to Nov–Dec. Two receipts are in WhatsApp. On the phone she shares them into MTB3A (an existing channel: they land in To review and match), and she scans the Paz receipt that's in her wallet. Each match drops the figure: ₪779 → ₪419 → ₪372. The rest are in the accountant's hands, so she taps Later. The line leaves Needs receipt, and Books check still lists it.
-
-**The hundredth time.** The line is a habit check at the end of the period. When Needs receipt is empty, the chip is gone and so is the line: no "all done" banner.
-
-**Q2, Yossi files a receipt.** He uploads the Office Depot receipt. It sits in To review matched to his ₪642 expense. Under the payment method the item says "The statement says Card ··4821" with [Set to Card ··4821]. He taps it, the method changes, and the line leaves with Undo in the toast. Nothing else appears on the item. Another receipt with no suggestion looks exactly as To review looks today.
-
----
-
-## 3. Flows and states
-
-### Q1 states (server `state`, `count`, `vatMinor`)
-
-| # | Condition | Shows | Wireframe state |
+| Object | en | ar (draft) | he (draft) |
 |---|---|---|---|
-| S1 | OK, count ≥ 2 | figure + count + period + action | "Many (7)" |
-| S2 | OK, count = 1 | figure + "1 expense" | "One" |
-| S3 | after a receipt is attached or matched | the figure and count update in place; the number rolls down (150 ms, reduced motion = cross-fade); the row leaves; existing toast + Undo | "Receipt added" |
-| S4 | the last one cleared (count = 0) | the line is **gone**, the Needs receipt chip hides (existing rule), the page shows its existing empty text | "Last one cleared" |
-| S5 | RATE_MISSING (no VAT rate for the period, MUT-1778) | **count only**: "7 expenses need a receipt · Nov–Dec". Never ₪0 | "Rate missing" |
-| S6 | OK but `vatMinor` = 0 (e.g. all foreign currency with no VAT recorded) | treated like S5: count only, never ₪0 | (same as S5) |
-| S7 | NOT_REGISTERED (exempt dealer, personal profile) | nothing; Needs receipt as today | "Exempt / personal" |
-| S8 | NO_PERIOD (no VAT period known) | nothing; Needs receipt as today | (same as S7) |
-| S9 | Later tapped | hidden on Needs receipt until the next period; Books check finding remains | "Later → Books check" |
-| S10 | monthly filer | period label is one month: "Dec" / «كانون الأول» / «דצמבר» | "Monthly" toggle |
-| S11 | offline (phone) | last known figure, unchanged; actions that need the network say "Offline" (existing banner) | phone "Offline" |
-| S12 | accountant viewing client books (read-only) | figure shown, no actions except Open | noted |
+| VAT at risk | You might miss ₪X VAT | قد يفوتك ₪X من الضريبة | ייתכן שיתפספס לך מע״מ של ₪X |
+| Its expenses | Needs receipt | ينقصها إيصال | חסרה קבלה |
+| Period label | Nov–Dec / Dec | تشرين الثاني–كانون الأول / كانون الأول | נובמבר–דצמבר / דצמבר |
+| A suggestion on an item | (no noun, only the line) | — | — |
+| Dismiss a suggestion | Ignore | تجاهل | התעלמות |
 
-The figure is shown in **whole shekels** (`₪779`): it's an estimate, hedged, and the rows keep exact amounts. One figure, no split. The server's `recordedMinor` / `estimatedMinor` split goes to analytics and is an open question for Basel (whether to mark the estimate, see §7).
+| Surface | Q1 VAT line (A) | Q2 suggestions (A) |
+|---|---|---|
+| Portal Home | never | never |
+| Portal Expenses `?view=needs` | the line above the list | — |
+| Portal Expenses `?view=review` | — | a small icon on the tile; lines under fields in the review drawer |
+| Portal Books check | R17 finding (MUT-2091 row) → Open → Needs receipt filtered | R13/R18–R21 findings, the same keys and dismissals (AC11) |
+| Phone Out › Needs receipt | the line under the view chips | — |
+| Phone Out › To review | — | a small icon on the row; lines under fields in the review sheet |
+| Phone Books check (MUT-2094) | R17 row | R13/R18–R21 rows |
+| Push / mail | none | none |
 
-### Q2 states (per To review item)
+Links:
+- Figure → `?view=needs&from=<start>&to=<end>` (the existing Dates filter, VAT-period preset).
+- R17 Open → the same place.
+- Fix → the Books check action (`SET_FIELD`, `LINK`, `REVIEW_STATEMENT_ROW`, `REVIEW_EXPENSE_STATEMENT`, `REVIEW_CHEQUE`, `ADD_CHEQUE_IMAGE`).
+- Ignore → the shared dismissal.
+
+---
+
+## 2. Refined A: Q1, the VAT line
+
+### Anatomy (portal and phone)
+
+`[figure button: "You might miss ₪779 VAT"] [meta: "7 expenses · Nov–Dec"] ··· [Add receipts ▾] [Later]`
+
+- **Figure button:** the whole headline is one target. It sets the Dates filter to the period, and the filter chip shows "Nov–Dec" with Clear (existing). Once filtered, the line stays, since it already describes these rows.
+- **Add receipts:**
+  - Portal: a menu anchored under the button, with Upload, Email in and Share list.
+  - Phone: a sheet from the bottom with Scan, Upload, Email in and Share list. Each row is 52 pt.
+  - What each channel does:
+    - **Upload:** the existing multi-file picker. Files land in To review and match as today.
+    - **Scan (phone):** the existing system scanner. Same path.
+    - **Email in:** copies the profile's receipts address. Toast: "Address copied".
+    - **Share list:** the period's rows as plain text (title line, then "supplier · date · amount" per row). Phone: the system share sheet. Portal: the Web Share API where the browser has it, otherwise copy, with the toast "List copied". No account data, no VAT figure, no profile id.
+- **Later:** hides the line for this profile and period (server preference, so all devices agree). The toast says "Later" with Undo. The R17 finding stays in Books check until N = 0. A new period shows the line again.
+- **Tone:** butter (warning). Never rose (it isn't an error) and never mint.
+
+### How the figure moves
+- It drops only when an expense leaves Needs receipt: Attach on a row, or a receipt from To review filed against it. A file uploaded from the menu sits in To review until it's filed, so the figure doesn't move on upload alone. That's on purpose: the figure always equals the rows shown.
+- On the drop, the number rolls to the new value (150 ms, critically damped). The row collapses in place, and the existing "Receipt attached" toast shows with Undo. Undo rolls it back up.
+- At N = 0 the line collapses away. If Needs receipt has nothing else, the chip hides (existing rule) and the page shows its existing empty text. There's no "all done" message.
+
+### State inventory (final)
+
+| # | Server / context | Portal shows | Phone shows |
+|---|---|---|---|
+| S1 | OK, N ≥ 2 | full line | full line (wraps: figure / meta / actions) |
+| S2 | OK, N = 1 | "1 expense" | same |
+| S3 | an expense leaves the list | figure rolls down, row collapses, toast + Undo | same + lightImpact on the row leaving (existing Attach haptic) |
+| S4 | N = 0 in period | line gone; older rows still listed | same |
+| S5 | RATE_MISSING, or OK with a ₪0 figure (only foreign or unknown) | count only: "7 expenses need a receipt · Nov–Dec". Never ₪0 | same |
+| S6 | NOT_REGISTERED / NO_PERIOD | nothing | nothing |
+| S7 | Later set for this period | nothing on Needs receipt; R17 in Books check | same |
+| S8 | monthly filer | period "Dec" | same |
+| S9 | the 1st to the due day after a period ends | the just-ended period ("Nov–Dec" on 9 Jan) | same |
+| S10 | accountant in client books / bookkeeper without write | figure button only (filtering is fine). No Add receipts, no Later (Later is the owner's preference) | (accountant desk on the phone: same) |
+| S11 | offline (phone) | — | last known line from cache. Scan and Upload queue as today. Email in and Share list work. **Later disabled** (a server preference) |
+| S12 | loading | nothing until the answer arrives. No skeleton line, no layout jump: the line slides the list down (height spring) | same |
+| S13 | request failed | nothing (the list still works). Retry on next visit | same |
+| S14 | flag `VAT_AT_RISK_ENABLED` off | nothing | nothing |
+
+---
+
+## 3. Refined A: Q2, suggestions on a To review item
+
+### Anatomy
+- **Tile (portal gallery) and row (phone list):** one small icon (`needs suggestion icon`) at the tile's top end when the item has ≥ 1 finding. Its label, on hover or long-press and for VoiceOver, is "{n} to check". No chip, no text on the tile.
+- **Review drawer (portal) and review sheet (phone):** each finding is one butter line **directly under the field it concerns**:
+
+| Rule | Under | Line | Fix | Fix does |
+|---|---|---|---|---|
+| R20 method or account disagrees | Paid with | The statement says Card ··4821 | Set to Card ··4821 | `SET_FIELD paidWith + paymentAccountId`, applied at once |
+| R19 not on its statement | Amount | Not on the Nov statement · Card ··4821 | Open statement | opens the statement read over the drawer |
+| R18 statement row, no expense | Amount | On the Nov statement · no expense | Link | `LINK` the item's expense to that row, applied at once |
+| R21 cheque cleared, no bank row | Cheque block | Cheque 004812 · not on the bank statement | Open statement | opens the bank statement read |
+| R13 cheque with no photo | Cheque block | Cheque 004812 · no photo | Add photo | the cheque block's existing scan/upload slot |
+
+- Every line ends with **Ignore** (a text button), which is the shared dismissal.
+- **At most 3 lines** per item. A fourth or more shows "+1" / "+2" after the last line, opening Books check filtered to this item's records. It's rare: the engine runs only on the item's records.
+
+### Behaviour
+- **Fixes apply at once**, the same call as Books check (`POST /v1/books-check/apply`), not on the drawer's Save. The field updates in the same frame, flashes mint for 600 ms (*status* feedback), and the line collapses in place. The toast says "Updated" with Undo. Unsaved edits in other fields of the drawer are kept. If the person had edited *the same* field, the fix replaces that draft value, and Undo restores the draft.
+- **Open statement** stacks the statement read over the drawer (portal: a second drawer from the same edge, parent dimmed; phone: a pushed sheet). Closing it returns to the item where it was.
+- **The engine runs after filing** (scoped run, plan MUT-1804). Lines that arrive while the drawer is open fade in under their field (200 ms). There's no spinner and no placeholder, and the drawer doesn't jump: the space opens with a height spring.
+- **No finding:** the item is exactly as To review is today.
+
+### State inventory (final)
 
 | # | Condition | Shows |
 |---|---|---|
-| T1 | no suggestion | **nothing** (no panel, no "all clear", no icon) |
-| T2 | one suggestion | one line + fix + Ignore |
-| T3 | two or more | one line each (max 3 visible; a fourth folds under "+1") |
-| T4 | the engine is still running after filing | nothing yet; the line fades in when ready (never a spinner on the item) |
-| T5 | fix tapped | line leaves on the press frame, toast "Updated" + Undo; any record the fix opens (a statement read) opens over the page |
-| T6 | Ignore | line leaves, toast + Undo; Books check shows it dismissed (shared) |
-| T7 | read-only (accountant, closed month) | lines without fix buttons; closed month: fix disabled with the existing closed-month note |
-| T8 | offline (phone) | lines shown from cache; fix buttons disabled |
+| T1 | no finding | nothing |
+| T2 | one | one line under its field + icon on the tile/row |
+| T3 | two or three | one line each, under their fields |
+| T4 | four or more | three lines + "+N" |
+| T5 | engine still running | nothing; lines fade in when ready |
+| T6 | fix applied | field updates + mint flash; line collapses; toast Updated + Undo; phone lightImpact on the same frame |
+| T7 | Ignore | line collapses; toast Ignored + Undo; dismissed in Books check too |
+| T8 | fix failed (version conflict, closed month) | line stays; the existing error toast; closed month disables the fix with the existing closed-month mark |
+| T9 | accountant / no write | lines without Fix and Ignore |
+| T10 | offline (phone) | lines from cache; Fix and Ignore disabled |
+| T11 | flag `BOOKS_RECONCILE_ENABLED` off | nothing |
 
-Suggestion lines (what each rule says on the item):
+---
 
-| Rule | Line | Fix |
+## 4. apple-design pass on the refined A (each finding names its principle)
+
+| # | Finding | Principle | Done in the refinement |
+|---|---|---|---|
+| 1 | The Add receipts menu floated at a fixed spot | Spatial consistency (§7): anchor to the trigger | Menu anchored under the button, scaling from it. The phone sheet rises from the bottom and returns there. |
+| 2 | Changing the figure only at the end of a refetch felt like a jump | Response (§1), continuous feedback | The number rolls on the same frame the row leaves, critically damped (damping 1.0, response 0.3). Reduced motion: cross-fade. |
+| 3 | A fix changed a value with no sign of what changed | Feedback, *status* kind (§16) | The changed field flashes mint for 600 ms. VoiceOver announces "Paid with: Card ··4821". |
+| 4 | The suggestion's relation to its field was visual only | Grouping and mapping (§16); Accessibility | The line sits under its field, and the field gets `aria-describedby` to the line, so VoiceOver reads field then suggestion. |
+| 5 | Lines arriving after filing would push content | Interruptibility (§3); Craft | Space opens with a height spring from the current layout. Nothing is locked while it animates. |
+| 6 | "Are you sure?" on Later or Ignore would be friction | Agency (§16): undo over confirmation | No dialog anywhere. Undo in the toast. |
+| 7 | Butter vs rose | Feedback kinds: warning, not error | All lines and the VAT line are butter. Rose is kept for real errors. |
+| 8 | Phone fix buttons were 32 pt | Flexibility / Accessibility: 44 pt targets | Phone fix, Ignore, Add receipts and Later are 44 pt. |
+| 9 | Haptics on every update would be noise | Multimodal Utility and Harmony (§13) | lightImpact only on a fix applying and a row leaving, on the same frame. Nothing on the figure rolling or on Later. |
+| 10 | Opening a statement from the drawer lost the item | Wayfinding (§16); Spatial consistency | Stacked drawer or pushed sheet; closing returns to the item. |
+| 11 | Long Arabic period label on a 375 pt phone | Arabic first; size-specific typography (§15) | The line wraps into figure / meta / actions. The figure stays first and is never truncated. Months are full Levantine names. |
+| 12 | A dashboard-like figure risks becoming a "total" | Purpose (§16); Basel's no-totals rule | One line, body size + semibold, no big numerals, never sticky, never on Home. |
+
+---
+
+## 5. Changes from the A that Basel saw (go back to him once, together)
+
+1. **Q2: a fix applies at once, with Undo**, instead of waiting for the drawer's Save. The wireframe didn't say either way; this matches Books check (one engine, AC11).
+2. **Q2: the changed field flashes mint** after a fix (new feedback, 600 ms).
+3. **Q2: two more line placements shown**: R19 and R18 under Amount (the page showed only Paid with and the cheque block). Also a "+N" link when an item has more than 3 findings (new string).
+4. **Q1: accountant and read-only view** shows the figure only, with no Add receipts and no Later (new state).
+5. **Q1: Later is disabled offline on the phone** (new state).
+6. **Q1: Share list on the portal** uses the browser's share or copies the list, toast "List copied" (new string).
+7. **Q1: the figure drops only when an expense leaves the list.** An upload waits in To review until it's filed (behaviour clarification).
+8. Visual only: the menu is anchored under Add receipts, and phone buttons are 44 pt.
+
+None of these changes the layout or the place he picked.
+
+---
+
+## 6. Copy deck (final draft; ar/he for arabic-copy-pass, en for /slopmonster)
+
+### Q1 (keys under `hosted.expenses.vatRisk.*` portal; ARB `vatRisk*` phone)
+
+| Key | en | ar | he |
+|---|---|---|---|
+| line | You might miss {amount} VAT | قد يفوتك {amount} من الضريبة | ייתכן שיתפספס לך מע״מ של {amount} |
+| meta | {count, plural, one {1 expense} other {# expenses}} · {period} | {count, plural, one {مصروف واحد} two {مصروفان} few {# مصاريف} many {# مصروفًا} other {# مصروف}} · {period} | {count, plural, one {הוצאה אחת} other {# הוצאות}} · {period} |
+| countOnly | {count, plural, one {1 expense needs a receipt} other {# expenses need a receipt}} · {period} | {count, plural, one {مصروف واحد ينقصه إيصال} two {مصروفان ينقصهما إيصال} few {# مصاريف ينقصها إيصال} many {# مصروفًا ينقصه إيصال} other {# مصروف ينقصه إيصال}} · {period} | {count, plural, one {להוצאה אחת חסרה קבלה} other {ל-# הוצאות חסרה קבלה}} · {period} |
+| a11y | You might miss {amount} VAT on {count} expenses, {periodLong} | قد يفوتك {amount} من الضريبة على {count} مصاريف، {periodLong} | ייתכן שיתפספס לך מע״מ של {amount} על {count} הוצאות, {periodLong} |
+| add | Add receipts | إضافة إيصالات | הוספת קבלות |
+| upload | Upload | رفع | העלאה |
+| scan | Scan | مسح | סריקה |
+| email | Email in | إرسال بالبريد | שליחה במייל |
+| share | Share list | مشاركة القائمة | שיתוף הרשימה |
+| later | Later | لاحقًا | אחר כך |
+| toast.copied | Address copied | نُسخ العنوان | הכתובת הועתקה |
+| toast.listCopied | List copied | نُسخت القائمة | הרשימה הועתקה |
+| toast.later | Later | لاحقًا | אחר כך |
+| shareList.title | Receipts needed · {period} | إيصالات مطلوبة · {period} | קבלות חסרות · {period} |
+| shareList.row | {supplier} · {date} · {amount} | {supplier} · {date} · {amount} | {supplier} · {date} · {amount} |
+| period.two | {from}–{to} (Nov–Dec) | تشرين الثاني–كانون الأول | נובמבר–דצמבר |
+| period.one | {month} (Dec) | كانون الأول | דצמבר |
+| check.r17 (Books check finding) | You might miss {amount} VAT · {count} · {period} | قد يفوتك {amount} من الضريبة · {count} · {period} | ייתכן שיתפספס לך מע״מ של {amount} · {count} · {period} |
+| check.r17.countOnly | {count} need a receipt · {period} | {count} ينقصها إيصال · {period} | ל-{count} חסרה קבלה · {period} |
+| check.open | Open | فتح | פתיחה |
+
+### Q2 (keys under `hosted.booksCheck.onItem.*`; ARB `reconOnItem*`)
+
+| Key | en | ar | he |
+|---|---|---|---|
+| r20 | The statement says {account} | في الكشف: {account} | בדף החשבון: {account} |
+| r20.fix | Set to {account} | تغيير إلى {account} | שינוי ל{account} |
+| r19 | Not on the {month} statement · {account} | غير موجود في كشف {month} · {account} | לא מופיע בדף החשבון של {month} · {account} |
+| r18 | On the {month} statement · no expense | في كشف {month} · بلا مصروف | בדף החשבון של {month} · אין הוצאה |
+| r18.fix | Link | ربط | קישור |
+| r21 | Cheque {no} · not on the bank statement | شيك {no} · غير موجود في كشف البنك | שיק {no} · לא מופיע בדף חשבון הבנק |
+| r13 | Cheque {no} · no photo | شيك {no} · بلا صورة | שיק {no} · אין צילום |
+| r13.fix | Add photo | إضافة صورة | הוספת צילום |
+| openStatement | Open statement | فتح الكشف | פתיחת דף החשבון |
+| ignore | Ignore | تجاهل | התעלמות |
+| more | +{count} | +{count} | +{count} |
+| iconLabel | {count} to check | {count} للفحص | {count} לבדיקה |
+| toast.updated | Updated | تم التحديث | עודכן |
+| toast.ignored | Ignored | تم التجاهل | ההצעה הוסרה |
+| undo | Undo (existing key) | تراجع | ביטול |
+| account.card | Card ··{last4} (existing) | بطاقة ··{last4} | כרטיס ··{last4} |
+
+`{month}` is the statement's month, in Levantine form in Arabic («تشرين الثاني»).
+
+---
+
+## 7. Analytics events (docs/analytics/events.json; contract bump in each ticket)
+
+None carries an amount, vendor, account, tail or month. Each fires once the server has confirmed it, where there's a write.
+
+| Event | Emitters | Properties | Fires | Ticket |
+|---|---|---|---|---|
+| `vat_at_risk_shown` | portal, ios, android | `state` enum ok, count_only · `count_bucket` enum one, two_to_five, six_to_twenty, over_twenty · `period_kind` enum monthly, bimonthly | once per Needs receipt page view or screen visit when the line shows | 1796 / 1797 |
+| `vat_at_risk_opened` | portal, ios, android | `place` enum line, books_check | figure tapped, or R17's Open | 1796 / 1797 |
+| `vat_at_risk_add` | portal, ios, android | `channel` enum upload, scan, email, share_list | a channel chosen from Add receipts | 1796 / 1797 |
+| `vat_at_risk_later` | portal, ios, android | — | Later confirmed by the server | 1796 / 1797 |
+| `vat_at_risk_cleared` | portal, ios, android | — | the last expense of the period left the list while the line was on screen | 1796 / 1797 |
+| `review_suggestion_shown` | portal, ios, android | `rule` enum r13, r18, r19, r20, r21 | once per item open per rule shown | 2117 / 2118 |
+| `books_check_finding_applied` (existing) | portal, ios, android | `rule` gains r17–r21 (and r14–r16 if absent) · **new** `place` enum report, review | a fix applied | 1795 adds r17; 1804 adds r18–r21; 2117 adds `place` |
+| `books_check_finding_dismissed` (existing) | portal, ios, android | same additions | Ignore / Later via R17 | same |
+
+R17's Later is the same dismissal (plan T5), so `vat_at_risk_later` and `books_check_finding_dismissed{rule:r17, place:review}` would double count. **Decision:** the line sends only `vat_at_risk_later`, and Books check's dismiss of R17 sends `books_check_finding_dismissed{rule:r17, place:report}`.
+
+---
+
+## 8. QA scenarios (ids, steps)
+
+### Portal (release-QA; `qa/features/portal/<area>.yaml`, specs `qa/specs/portal/<area>.spec.ts`, tag `@portal.<area>.<id>`)
+
+Seed: business profile "Rana Studio", VAT-registered, bimonthly; Nov–Dec 2026 expenses without a receipt:
+
+| Supplier | Date | Amount |
 |---|---|---|
-| R16 method/account disagrees | The statement says Card ··4821 | Set to Card ··4821 |
-| R15 card/bank expense not on its statement | Not on the Nov statement · Card ··4821 | Open statement |
-| R14 statement row with no books record (the filed receipt's likely row) | On the Nov statement · no expense | Link |
-| R17 cheque cleared, no bank row | Cheque 004812 · not on the bank statement | Open statement |
-| R13 cheque with no photo | Cheque 004812 · no photo | Add photo |
+| Nazareth Paper | 5 Dec | ₪2,360 |
+| Partner | 10 Dec | ₪129 |
+| Paz Yellow | 3 Dec | ₪310 |
+| Office Depot | 28 Nov | ₪642 |
+| ACE | 21 Nov | ₪1,180 |
+| Bezeq | 15 Nov | ₪389 |
+| Cellcom | 2 Nov | ₪99 |
+
+Also HOT (18 Oct, ₪249) and Super-Pharm (9 Oct, ₪87.90) outside the period.
+
+| Area file | id | Steps | Expect |
+|---|---|---|---|
+| expenses | `vat-at-risk-line` | open Expenses › Needs receipt | line "You might miss ₪779 VAT · 7 expenses · Nov–Dec"; no expense total anywhere on the line |
+| expenses | `vat-at-risk-filter` | tap the figure | Dates filter = Nov–Dec; the October rows are gone; the line stays |
+| expenses | `vat-at-risk-drops` | Attach a receipt to Nazareth Paper | figure ₪419, count 6, toast with Undo; Undo restores ₪779 |
+| expenses | `vat-at-risk-cleared` | attach receipts to all 7 | line gone; October rows remain; no "all done" text |
+| expenses | `vat-at-risk-count-only` | profile with no VAT rate for the period | "7 expenses need a receipt · Nov–Dec"; no ₪ |
+| expenses | `vat-at-risk-exempt` | exempt-dealer profile with the same expenses | no line |
+| expenses | `vat-at-risk-add` | Add receipts › Email in; then Share list | toast "Address copied"; then share or "List copied" |
+| expenses | `vat-at-risk-later` | Later | line gone, toast Later + Undo; Books check lists R17; its Open lands on Needs receipt filtered to Nov–Dec |
+| expenses | `vat-at-risk-read-only` | accountant opens the client's Needs receipt | figure only; no Add receipts, no Later |
+| home | `no-vat-at-risk` | open Home with the same seed | no VAT figure, no R17 text |
+| books-check | `r17-vat-at-risk` | open Books check | one R17 finding with ₪779 · 7 · Nov–Dec (MUT-2091 row) |
+| receipts | `review-suggestion-method` | upload the Office Depot receipt (card slip ··4821) for the Cash expense, open it in To review | under Paid with: "The statement says Card ··4821" with Set to Card ··4821 |
+| receipts | `review-suggestion-fix-undo` | tap Set to Card ··4821, then Undo | Paid with = Card ··4821, line gone, toast Updated; Undo restores Cash and the line |
+| receipts | `review-suggestion-none` | file the Partner receipt that matches its statement row | no line, no icon on the tile |
+| receipts | `review-suggestion-cheque` | file the Nazareth Paper cheque payment with no photo, cleared with no bank row | two lines under the cheque block: no photo (Add photo), not on the bank statement (Open statement) |
+| receipts | `review-suggestion-ignore-shared` | Ignore a suggestion, then open Books check | the finding is dismissed there too |
+| books-check | `reconcile-same-as-review` | run Books check by hand on the same seed | the same finding keys as To review showed (brief scenario 10) |
+
+### Phone (Flutter release-QA; `mutaba3a/qa/features/ios/<area>.yaml`, scenarios `mutaba3a/integration_test/qa/<area>_<id>_scenario.dart`)
+
+| Area file | id | Steps | Expect |
+|---|---|---|---|
+| expenses | `vat-at-risk-line` | Out › Needs receipt (same seed) | the line with ₪779 · 7 expenses · Nov–Dec, wrapped onto lines, 44 pt actions |
+| expenses | `vat-at-risk-add-sheet` | Add receipts | sheet: Scan, Upload, Email in, Share list; Share list opens the system share sheet with the list text |
+| expenses | `vat-at-risk-drops` | Attach on Nazareth Paper | ₪419 · 6 |
+| expenses | `vat-at-risk-later` | Later | line gone; Books check shows R17 |
+| expenses | `vat-at-risk-offline` | airplane mode | line from cache; Later disabled; Scan queues |
+| expenses | `vat-at-risk-arabic` | Arabic | «قد يفوتك ‎₪779 من الضريبة» · «7 مصاريف · تشرين الثاني–كانون الأول» |
+| review | `suggestion-method` | open the Office Depot item in To review | line under Paid with with Set to Card ··4821 (44 pt) |
+| review | `suggestion-fix-undo` | fix, then Undo | as portal; lightImpact on the fix |
+| review | `suggestion-none` | open the Partner item | no line, no icon |
+| review | `suggestion-offline` | offline | lines shown, fix disabled |
 
 ---
 
-## 4. The alternatives
+## 9. Technical defaults taken
 
-### Q1: VAT at risk line
+- Later is a server profile preference keyed by period (`vatRiskLaterPeriodKey`), the same as R17's dismissal (plan T5). One record, both surfaces.
+- "Without receipt" expenses are not counted (plan T1).
+- The figure is in whole shekels (`Math.round(vatMinor / 100)`), shown LTR-isolated in RTL.
+- Q1 refetches with the Needs receipt list (same invalidation as Attach / No receipt / filing), so the figure and the rows never disagree.
+- Q2 lines read `findings` on the To review read model (plan MUT-1804). The fix goes through `POST /v1/books-check/apply`, and Ignore through the dismiss endpoint. There's no new endpoint.
+- The Share list text is built on the device from the rows already loaded, with no server call.
 
-**A. One quiet line atop the list.** *Thesis: the figure is a status of the list, so it sits at the top of the list.* Portal: a single line above the month groups. It holds the figure (semibold), "7 expenses · Nov–Dec" muted, an **Add receipts** button that opens the existing upload picker (multi-file; files match like To review) with Email in and Share list in its menu, and **Later**. Tapping the figure filters to the period. Phone: the same line under the Needs receipt chip. Add receipts opens the existing Add sheet: Scan · Upload · Email in · Share list.
-- *Best at:* calm. One line, one action, the rows below unchanged. Fits Purpose and Simplicity (apple-design §16): the list is the work, and the line only says what it costs.
-- *Costs:* small, so it's easy to scroll past on a long list (it isn't sticky).
-- *Learns from:* Xero's status line on a bank line, Expensify's one-line violation.
+## 10. Memory-rule check on the refined A
 
-**B. Summary card with the intake actions inline.** *Thesis: the moment of seeing the figure is the moment to act, so the three ways in are right there.* Portal: a card above the list with the figure large, count and period, and three buttons: Upload · Email in (copies the address) · Share list. Later sits in the card's corner. Phone: a card at the top of Needs receipt with Scan · Email in · Share list as three equal tiles (44 pt+).
-- *Best at:* conversion. Every channel is one tap away, and it teaches the email-in address without a sentence.
-- *Costs:* heavier. A card with a big number reads like a dashboard total and draws the eye more than the list does, and it repeats actions the rows already have. Simplicity: an extra surface. Risk: drifts toward the "total" feeling Basel dislikes.
-- *Learns from:* Dext's Missing Paperwork report and Request paperwork (bulk ask).
-
-**C. Folded into the period group header.** *Thesis: group by what the return counts.* Needs receipt groups by **VAT period** instead of statement month while VAT-registered. The current period's group header carries the figure: "Nov–Dec · 7 · ₪779 VAT you might miss". Rows keep their own Attach. Older periods' headers show their count only. Later collapses the group header's figure. Phone: a sticky section header with the same text, and rows with Scan per row.
-- *Best at:* organisation (feedback-no-clutter): no new element, and the grouping does the work. The figure is plainly tied to the rows under it (grouping and mapping, §16).
-- *Costs:* changes the list's grouping, which is shared with statements' Needs receipt (MUT-794), from statement month to VAT period. It's a bigger change and touches the waive-month action (MUT-1652 waives a *month*, so a bimonthly group needs two month waives or a period waive). The channels other than Attach are less visible.
-- *Learns from:* QBO's grouped For review, the Israeli bookkeeper's period view.
-
-**Recommendation: A.** It answers the ticket with the least new surface. The figure stays a status of the list, not a dashboard number, and the actions are the existing ones behind one button (one obvious next step, *Simplicity*). B's card is the closest to a "total" and the loudest. C is the most organised but reshapes a list other tickets own (MUT-794, MUT-1652). Take C only if Basel wants the list to group by VAT period anyway.
-
-### Q2: suggestion on a To review item
-
-**A. Inline line under the field it concerns.** *Thesis: put the suggestion where the mismatch is.* In the review drawer (portal) and the review sheet (phone), each suggestion is a butter line right under the field it's about (Method for R16, Amount/date for R15/R14, the cheque block for R13/R17), with the fix button at the end of the line and Ignore as a small text button. The gallery tile and the phone list row show a **small icon only** when the item has a suggestion (`needs suggestion icon`), with its tooltip or long-press label "1 to check".
-- *Best at:* mapping. The line sits next to the control it changes (*grouping and mapping*, §16), and the fix is one tap. Nothing when fine.
-- *Costs:* with three suggestions the drawer's field area gets busier. Lines spread across the form, so they don't read as one list.
-- *Learns from:* Xero and QBO suggestions beside the line. Expensify's icon on the row with words on hover.
-
-**B. A chip that expands.** *Thesis: one quiet marker, the detail on demand.* The tile/row and the drawer header carry a chip "2 to check". Tapping it expands a small list under the header (spring from the chip, back into it, §7), one line per suggestion with its fix.
-- *Best at:* the quietest drawer when closed. One marker for any number of suggestions.
-- *Costs:* one extra tap on every item that has one. It's a chip whose meaning the person must learn (Basel asked "what's مؤكد?" about a chip once; feedback-minimal-ui-copy). Hidden behind a disclosure, which is what research.md lists under Avoid (QBO's expand row).
-- *Learns from:* QBO's expandable row.
-
-**C. A grouped "Check" section at the bottom of the drawer.** *Thesis: one place, like Books check, in the item.* A section above the drawer's footer, headed "Check" with its count, lists the suggestions, one line each with fix and Ignore. Phone: the same section at the bottom of the sheet, above Save. The tile and row show the same small icon as in A.
-- *Best at:* organisation (feedback-no-clutter). One grouped list that reads like a mini Books check. Easy to scan.
-- *Costs:* far from the field it changes. On the phone it's below the fold, after the form, so the person may Save before seeing it. It adds a section header ("Check"), a new word on the item.
-- *Learns from:* Expensify's detail block below the expense list. Dext's Paperwork column.
-
-**Recommendation: A.** The suggestion is about one field. Putting it under that field makes the fix obvious without a heading (*Familiarity*, *Simplicity*), and it costs no tap. It's visible on the phone without scrolling past the form. Rows stay bare apart from one small icon (status-only-when-wrong). C is the fallback if Basel prefers one grouped block (feedback-no-clutter), but put it **above** the form on the phone, not under Save.
+The refined A shows no expense total, nothing on Home, no explainer sentence, no "all clear", no account number beyond the last 4 digits, and no new chip with a learned meaning. The tile icon is a status-when-wrong mark, with its words on hover or long-press.
 
 ---
 
-## 5. apple-design pass (all alternatives)
-
-- **Response (§1):** fix buttons and Later act on press; the line leaves on the same frame, and Undo is in the toast (*Agency*: undo instead of "are you sure?").
-- **Spatial consistency (§7):** Add receipts' menu (A) and the phone sheet come from the button and return to it. B's expanded list grows from the chip and folds back into it. A removed line collapses in place (height spring, damping 1.0) and doesn't fade elsewhere.
-- **Feedback kinds (§16):** Q1 is a *warning* (butter tone, never rose); a dropping figure is *status*; the line leaving is *completion*. Q2 lines are *warnings*, one tone. No *error* styling for a SUGGESTED finding.
-- **Haptics (§13):** phone, lightImpact on a fix applying, on the same frame as the line leaving; nothing on the figure changing (*Utility*).
-- **Reduced motion (§14):** number roll → cross-fade; collapses → fade.
-- **Accessibility:** the figure's accessible label reads the whole status ("You might miss 779 shekels VAT on 7 expenses, November to December"); targets are 44 pt on the phone; the icon on tiles has an accessible label; Dynamic Type wraps the line onto two lines (figure first) instead of truncating.
-- **Arabic first (§7 of human-usable):** the figure is LTR-isolated inside RTL; period months are Levantine; the line reads right to left with the action at the inline end.
-
----
-
-## 6. Copy deck (draft; ar for arabic-copy-pass, en for /slopmonster)
+## Appendix: the alternatives as offered (B and C not chosen)
 
 ### Q1
-
-| Key | en | ar | he |
-|---|---|---|---|
-| vatRisk.line | You might miss {amount} VAT | قد يفوتك {amount} من الضريبة | ייתכן שיתפספס לך מע״מ של {amount} |
-| vatRisk.meta | {count, plural, one {1 expense} other {# expenses}} · {period} | {count, plural, one {مصروف واحد} two {مصروفان} few {# مصاريف} many {# مصروفًا} other {# مصروف}} · {period} | {count, plural, one {הוצאה אחת} other {# הוצאות}} · {period} |
-| vatRisk.countOnly (RATE_MISSING) | {count, plural, one {1 expense needs a receipt} other {# expenses need a receipt}} · {period} | {count, plural, one {مصروف واحد ينقصه إيصال} other {# مصاريف ينقصها إيصال}} · {period} | {count, plural, one {להוצאה אחת חסרה קבלה} other {ל-# הוצאות חסרה קבלה}} · {period} |
-| vatRisk.add | Add receipts | إضافة إيصالات | הוספת קבלות |
-| vatRisk.later | Later | لاحقًا | אחר כך |
-| vatRisk.upload | Upload | رفع | העלאה |
-| vatRisk.scan | Scan | مسح | סריקה |
-| vatRisk.email | Email in | إرسال بالبريد | שליחה במייל |
-| vatRisk.emailCopied | Address copied | نُسخ العنوان | הכתובת הועתקה |
-| vatRisk.share | Share list | مشاركة القائمة | שיתוף הרשימה |
-| vatRisk.check.finding (Books check) | You might miss {amount} VAT · {count} · {period} | قد يفوتك {amount} من الضريبة · {count} · {period} | ייתכן שיתפספס לך מע״מ של {amount} · {count} · {period} |
-| vatRisk.check.open | Open | فتح | פתיחה |
-| period (bimonthly) | Nov–Dec | تشرين الثاني–كانون الأول | נובמבר–דצמבר |
-| period (monthly) | Dec | كانون الأول | דצמבר |
-| shareList.title (share sheet text) | Receipts needed · {period} | إيصالات مطلوبة · {period} | קבלות חסרות · {period} |
-| shareList.row | {supplier} · {date} · {amount} | same order | same order |
-
-The shared list carries supplier, date and amount per expense: no account numbers, no card tails, no VAT figure.
+- **A. One quiet line atop the list. CHOSEN** (refined in §2).
+- **B. Summary card with the intake actions inline. NOT CHOSEN.** A card with a large figure and Upload (or Scan) · Email in · Share list, with Later in a corner. Best at conversion. It was the heaviest option and read like a dashboard total.
+- **C. Folded into the VAT-period group header. NOT CHOSEN.** Needs receipt regrouped by VAT period, with the figure in the current period's header. Best at organisation. It would have changed grouping that MUT-794 and MUT-1652 own.
 
 ### Q2
-
-| Key | en | ar | he |
-|---|---|---|---|
-| recon.r16 | The statement says {account} | في الكشف: {account} | בדף החשבון: {account} |
-| recon.r16.fix | Set to {account} | تغيير إلى {account} | שינוי ל{account} |
-| recon.r15 | Not on the {month} statement · {account} | غير موجود في كشف {month} · {account} | לא מופיע בדף החשבון של {month} · {account} |
-| recon.r14 | On the {month} statement · no expense | في كشف {month} · بلا مصروف | בדף החשבון של {month} · אין הוצאה |
-| recon.r14.fix | Link | ربط | קישור |
-| recon.r17 | Cheque {no} · not on the bank statement | شيك {no} · غير موجود في كشف البنك | שיק {no} · לא מופיע בדף חשבון הבנק |
-| recon.r13 | Cheque {no} · no photo | شيك {no} · بلا صورة | שיק {no} · אין צילום |
-| recon.r13.fix | Add photo | إضافة صورة | הוספת צילום |
-| recon.openStatement | Open statement | فتح الكشف | פתיחת דף החשבון |
-| recon.ignore | Ignore | تجاهل | התעלמות |
-| recon.updated (toast) | Updated | تم التحديث | עודכן |
-| recon.undo | Undo | تراجع | ביטול |
-| recon.count (B chip, icon label) | {count} to check | {count} للفحص | {count} לבדיקה |
-| recon.section (C only) | Check | فحص | בדיקה |
-| account.card | Card ··{last4} | بطاقة ··{last4} | כרטיס ··{last4} |
-
----
-
-## 7. Open questions for Basel (product, through the planner)
-
-1. **Pick Q1 A / B / C** (recommended A) and **Q2 A / B / C** (recommended A).
-2. **Mark the estimate?** Part of the figure is estimated at the standard rate (expenses with no VAT recorded). Recommended: no mark, since "might" already hedges. The alternative is a "≈" before the figure when `estimatedMinor > 0`.
-3. **After the period ends:** 1–15 January is when the Nov–Dec return is filed. Recommended: the server keeps the **just-ended** period until its filing day (15th), then moves on. That matches "to match the return". It's a server choice (MUT-1795) that changes what the person sees.
-4. **"Share" on the phone** is read here as **Share list** (send the period's missing receipts through the system share sheet to whoever holds the paper, after Dext's Request paperwork). Sharing receipts *into* MTB3A from WhatsApp or Photos already works and needs no button. Confirm the reading.
-5. **Later's duration:** recommended until the next VAT period starts. Books check keeps it meanwhile.
-
-## 8. Technical defaults taken (no question needed)
-
-- Later is stored per profile and period key on the server (profile preference), so it holds across devices. A local-only Later would reappear on the other device (*Survives interruptions*).
-- Expenses marked No receipt (waived, MUT-1652) are **not** counted. They've left Needs receipt, so the figure matches the list.
-- Q1 refetches with Needs receipt (same query invalidation as Attach and No receipt), so the figure drops in the same frame the row leaves.
-- Q2 lines come from the same `GET /v1/books-check` findings, filtered to the item's record ids. There's no second engine (AC11).
-- Analytics (feedback-never-skip-analytics-events): `vat_risk_shown {state, count_bucket, period_kind}`, `vat_risk_opened`, `vat_risk_later`, `vat_risk_add {channel}`, `recon_suggestion_shown {rule}`, `recon_suggestion_fixed {rule}`, `recon_suggestion_ignored {rule}`. No amounts, no tails.
-
-## 9. Flows that would break a memory rule (checked)
-
-- **Q1 B** comes closest to *no totals on Home* in spirit: a big ₪ card. It isn't on Home, so it doesn't break the rule, but it's the riskiest. Never port it to Home or to a widget.
-- **Q2 B** adds a chip with a learned meaning ("2 to check"), which is the pattern Basel rejected in MUT-1400 (feedback-minimal-ui-copy, "No status states a person can't read at a glance"). It's flagged in the alternative's costs.
-- **Q2 C** adds a section header word ("Check"). It's minor, but it's new copy on the item.
-- No alternative shows the expense total, a Home figure, an explainer sentence, a full account number, or an "all clear" state.
-
-## 10. QA scenarios (for release-QA, portal and phone)
-
-1. `portal.expenses.vat-risk-shown`: a VAT-registered profile with 7 ILS expenses without a receipt in Nov–Dec → Needs receipt shows "You might miss ₪779 VAT · 7 expenses · Nov–Dec".
-2. `portal.expenses.vat-risk-drops`: attach a receipt to the ₪2,360 expense → the figure reads ₪419 and the count 6.
-3. `portal.expenses.vat-risk-cleared`: attach the last → the line and the chip are gone.
-4. `portal.expenses.vat-risk-rate-missing`: no rate for the period → count only, no ₪.
-5. `portal.expenses.vat-risk-exempt`: an exempt dealer → no line.
-6. `portal.expenses.vat-risk-later`: Later → the line is gone and Books check lists the finding; it opens the filtered view.
-7. `portal.expenses.vat-risk-never-home`: Home shows no VAT figure.
-8. `portal.expenses.review-suggestion-shown`, `…-none` (no line, no panel), `…-fix-undo`, `…-ignore-shared` (dismissed in Books check too). These are the brief's scenarios 8–10, placed on the chosen layout.
-9. Phone twins under the Flutter repo's QA kit (MUT-1797 and the MUT-1804 phone part).
+- **A. Inline line under the field it concerns. CHOSEN** (refined in §3).
+- **B. A chip that expands. NOT CHOSEN.** "2 to check" on the tile and the drawer header, expanding to the lines. It cost a tap every time and added a chip whose meaning had to be learned.
+- **C. A grouped "Check" section at the bottom. NOT CHOSEN.** One section above the footer. It was organised, but far from the field it changes and below Save on the phone.

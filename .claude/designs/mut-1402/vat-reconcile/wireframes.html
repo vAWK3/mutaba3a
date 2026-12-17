@@ -114,7 +114,8 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .vcard .corner { position: absolute; top: 8px; inset-inline-end: 8px; }
 .tiles3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
 .tile3 { border: 1px solid var(--line); border-radius: 14px; background: var(--field); min-height: 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; }
-.menu { position: absolute; top: 46px; inset-inline-end: 80px; z-index: 8; border-radius: 14px; padding: 6px; display: flex; flex-direction: column; min-width: 200px; }
+.anchor { position: relative; display: inline-flex; }
+.menu { position: absolute; top: calc(100% + 6px); inset-inline-end: 0; z-index: 8; border-radius: 14px; padding: 6px; display: flex; flex-direction: column; min-width: 200px; }
 .menu button { font: inherit; text-align: start; border: 0; background: none; color: var(--ink); padding: 8px 10px; border-radius: 10px; cursor: pointer; display: flex; gap: 8px; align-items: center; }
 .menu button:hover { background: var(--field); }
 
@@ -146,6 +147,9 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .sug { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--butter); color: var(--butter-ink); border-radius: 10px; padding: 6px 10px; margin-top: 6px; font-size: 13px; }
 .sug .btn { background: var(--surface); }
 .sug .lnk { color: var(--butter-ink); font-weight: 500; }
+.phone .sug .btn, .phone .sug .lnk { min-height: 44px; }
+.inp.flash { background: var(--mint); color: var(--mint-ink); border-color: var(--mint-ink); }
+.more { font: inherit; font-size: 12px; border: 0; background: none; color: var(--primary-solid); font-weight: 600; cursor: pointer; padding: 2px 4px; }
 .sugs { border-radius: 12px; padding: 8px 10px; background: var(--field); margin: 0 0 10px; }
 .sec { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
 .sec h6 { margin: 0 0 4px; font-size: 13px; color: var(--ink2); }
@@ -182,15 +186,16 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 <div class="wrap" id="app"></div>
 <script>
 (function () {
-  var S = { lang: 'ar', theme: 'light', q: 'q1', alt: 'A', st1: 'many', st2: 'one', filtered: false, menu: false, expanded: false, sheet: true };
+  var S = { lang: 'ar', theme: 'light', q: 'q1', alt: 'A', st1: 'many', st2: 'one', toastMsg: '', filtered: false, menu: false, expanded: false, sheet: true };
 
   var T = {
     en: {
       title: 'VAT Nudge Wireframes',
-      sub: 'MUT-1796 / MUT-1797 (VAT you might miss on expenses that need a receipt) and MUT-1804 entry point 1 (suggestions on a To review item). Pick a question, then an alternative and a state. Desktop portal and phone side by side.',
+      sub: 'Basel picked A for both questions (2026-12-17). This is the refined A; B and C stay reachable, not chosen. MUT-1796 / MUT-1797 (VAT you might miss on expenses that need a receipt) and MUT-2117 / MUT-2118 (suggestions on a To review item; engine MUT-1804).',
       lang: 'Language', theme: 'Theme', light: 'Light', dark: 'Dark', question: 'Question', alt: 'Alternative', state: 'State',
       q1: 'Q1 VAT-at-risk line', q2: 'Q2 Suggestion on To review',
       s_many: 'Many (7)', s_one: 'One', s_added: 'Receipt added', s_cleared: 'Last one cleared', s_rate: 'Rate missing', s_exempt: 'Exempt / personal', s_later: 'Later → Books check', s_monthly: 'Monthly filer',
+      s_readonly: 'Accountant (read-only)', s_offline: 'Offline (phone)', s2_r19: 'Not on statement (Amount)', s2_four: 'Four findings (+1)', listCopied: 'List copied', more: '+{n}',
       s2_one: 'One suggestion', s2_two: 'Two (cheque)', s2_none: 'No suggestion', s2_fixed: 'After fix', s2_readonly: 'Accountant (read-only)', s2_offline: 'Offline (phone)',
       desk: 'Portal, desktop (1120)', phone: 'Phone (375 pt)',
       pHome: 'Home', pIn: 'Income', pOut: 'Expenses', pCust: 'Customers', pSpecial: 'Special', profile: 'Rana Studio', out: 'Expenses',
@@ -215,10 +220,11 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
     },
     ar: {
       title: 'VAT Nudge Wireframes',
-      sub: 'MUT-1796 / MUT-1797 (ضريبة قد تفوتك على مصاريف ينقصها إيصال) وMUT-1804 نقطة الدخول 1 (اقتراحات على عنصر للمراجعة). اختر سؤالًا ثم بديلًا وحالة. البوابة والهاتف جنبًا إلى جنب. النص العربي مسودة لـ arabic-copy-pass.',
+      sub: 'اختار باسل البديل أ للسؤالين (17 كانون الأول 2026). هذا البديل أ بعد التحسين؛ ب وج للعرض فقط. النص العربي مسودة لـ arabic-copy-pass.',
       lang: 'اللغة', theme: 'المظهر', light: 'فاتح', dark: 'داكن', question: 'السؤال', alt: 'البديل', state: 'الحالة',
       q1: 'س1 سطر الضريبة', q2: 'س2 اقتراح على للمراجعة',
       s_many: 'كثيرة (7)', s_one: 'واحد', s_added: 'أُضيف إيصال', s_cleared: 'آخر واحد', s_rate: 'لا نسبة ضريبة', s_exempt: 'معفى / شخصي', s_later: 'لاحقًا ← فحص الدفاتر', s_monthly: 'تقرير شهري',
+      s_readonly: 'محاسب (قراءة فقط)', s_offline: 'بلا اتصال (الهاتف)', s2_r19: 'غير موجود في الكشف (المبلغ)', s2_four: 'أربعة اقتراحات (+1)', listCopied: 'نُسخت القائمة', more: '+{n}',
       s2_one: 'اقتراح واحد', s2_two: 'اقتراحان (شيك)', s2_none: 'بلا اقتراح', s2_fixed: 'بعد الإصلاح', s2_readonly: 'محاسب (قراءة فقط)', s2_offline: 'بلا اتصال (الهاتف)',
       desk: 'البوابة، الحاسوب (1120)', phone: 'الهاتف (375 نقطة)',
       pHome: 'الرئيسية', pIn: 'الدخل', pOut: 'المصاريف', pCust: 'الزبائن', pSpecial: 'ميزات خاصة', profile: 'استوديو رنا', out: 'المصاريف',
@@ -316,13 +322,13 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   }
   function addMenu() {
     if (!S.menu) return '';
-    return '<div class="menu glass fade" role="menu"><button role="menuitem">' + ph('upload', 18, 18) + t('upload') + '</button><button role="menuitem" data-act="copied">' + ph('mail', 18, 18) + t('email') + '</button><button role="menuitem">' + ph('share', 18, 18) + t('share') + '</button></div>';
+    return '<div class="menu glass fade" role="menu"><button role="menuitem">' + ph('upload', 18, 18) + t('upload') + '</button><button role="menuitem" data-act="copied">' + ph('mail', 18, 18) + t('email') + '</button><button role="menuitem" data-act="listcopied">' + ph('share', 18, 18) + t('share') + '</button></div>';
   }
   function q1LineA() {
     var r = risk(); if (!r.show) return '';
+    var acts = S.st1 === 'readonly' ? '' : '<span class="anchor"><button class="btn sm" data-act="menu" aria-expanded="' + S.menu + '">' + t('add') + ' ▾</button>' + addMenu() + '</span><button class="lnk" data-act="later">' + t('later') + '</button>';
     return '<div class="vline fade"><button class="fig" data-act="filter" aria-label="' + t('line', { a: whole(r.vat) }) + '">' + headText(r) + '</button>' +
-      '<span class="meta">' + (r.countOnly ? '' : metaText(r.n) + ' · ') + r.period + '</span><span class="grow"></span>' +
-      '<button class="btn sm" data-act="menu">' + t('add') + ' ▾</button><button class="lnk" data-act="later">' + t('later') + '</button>' + addMenu() + '</div>';
+      '<span class="meta">' + (r.countOnly ? '' : metaText(r.n) + ' · ') + r.period + '</span><span class="grow"></span>' + acts + '</div>';
   }
   function q1CardB(phone) {
     var r = risk(); if (!r.show) return '';
@@ -372,7 +378,7 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
     }
     var top = S.alt === 'A' ? q1LineA() : S.alt === 'B' ? q1CardB(false) : '';
     content = '<div class="head"><h4>' + t('out') + '</h4></div>' + viewChips('needs') + (needsCount() ? filterBar() + top + deskNeedsTable() : '<div class="empty">' + t('emptyNeeds') + '</div>');
-    var ov = S.st1 === 'added' ? toast(t('toastAttached') + ' · ' + nm(ROWS[0]), '<b>' + t('undo') + '</b>') : S.copied ? toast(t('copied')) : '';
+    var ov = S.st1 === 'added' ? toast(t('toastAttached') + ' · ' + nm(ROWS[0]), '<b>' + t('undo') + '</b>') : S.toastMsg ? toast(t(S.toastMsg)) : '';
     return '<div class="desk" dir="' + dir() + '" lang="' + S.lang + '">' + deskChrome() + '<div class="pg">' + content + '</div>' + ov + '</div>';
   }
 
@@ -385,7 +391,7 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   function phoneLineA() {
     var r = risk(); if (!r.show) return '';
     return '<div class="vline fade" style="flex-wrap:wrap"><button class="fig" data-act="filter">' + headText(r) + '</button><span class="meta" style="flex-basis:100%">' + (r.countOnly ? '' : metaText(r.n) + ' · ') + r.period + '</span>' +
-      '<button class="btn sm" data-act="menu" style="min-height:44px">' + t('add') + '</button><span class="grow"></span><button class="lnk" data-act="later" style="min-height:44px">' + t('later') + '</button></div>';
+      (S.st1 === 'readonly' ? '' : '<button class="btn sm" data-act="menu" style="min-height:44px">' + t('add') + '</button><span class="grow"></span><button class="lnk" data-act="later" style="min-height:44px"' + (S.st1 === 'offline' ? ' disabled' : '') + '>' + t('later') + '</button>') + '</div>';
   }
   function phoneNeedsList() {
     var rows = rowsNow(); if (S.filtered) rows = rows.filter(inPeriod);
@@ -406,7 +412,7 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   function phoneAddSheet() {
     if (!S.menu || S.alt !== 'A') return '';
     var it = [['camera', 'scan'], ['upload', 'upload'], ['mail', 'email'], ['share', 'share']];
-    return '<div class="scrim" data-act="menu"></div><div class="sheet low fade"><div class="grab"></div><div class="sb">' + it.map(function (x) { return '<div class="sheetrow"' + (x[1] === 'email' ? ' data-act="copied"' : '') + '>' + ph(x[0], 28, 28) + '<b>' + t(x[1]) + '</b></div>'; }).join('') + '</div></div>';
+    return '<div class="scrim" data-act="menu"></div><div class="sheet low fade"><div class="grab"></div><div class="sb">' + it.map(function (x) { return '<div class="sheetrow"' + (x[1] === 'email' ? ' data-act="copied"' : '') + (x[1] === 'share' ? ' data-act="menu"' : '') + '>' + ph(x[0], 28, 28) + '<b>' + t(x[1]) + '</b></div>'; }).join('') + '</div></div>';
   }
   function phoneQ1() {
     var inner, ov = '';
@@ -417,14 +423,16 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
       var top = S.alt === 'A' ? phoneLineA() : S.alt === 'B' ? q1CardB(true) : '';
       inner = phoneChips('needs') + (S.filtered ? '<div class="fbarx"><span class="fchip on">' + risk().period + '</span><button class="lnk quiet" data-act="unfilter">' + t('clear') + '</button></div>' : '') + top + phoneNeedsList();
       if (S.st1 === 'added') ov = toast(t('toastAttached'), '<b>' + t('undo') + '</b>');
-      else if (S.copied) ov = toast(t('copied'));
+      else if (S.toastMsg) ov = toast(t(S.toastMsg));
     }
-    return '<div class="phone" dir="' + dir() + '" lang="' + S.lang + '">' + phoneChrome() + '<div class="ppg"><h3 style="margin:0 0 8px;font-size:22px">' + t('out') + '</h3>' + inner + '</div>' + fbar() + ov + phoneAddSheet() + '</div>';
+    var offl = S.st1 === 'offline' ? '<div class="offl banner warn" style="margin:0">' + t('offline') + '</div>' : '';
+    return '<div class="phone" dir="' + dir() + '" lang="' + S.lang + '">' + phoneChrome() + offl + '<div class="ppg"' + (offl ? ' style="top:120px"' : '') + '><h3 style="margin:0 0 8px;font-size:22px">' + t('out') + '</h3>' + inner + '</div>' + fbar() + ov + phoneAddSheet() + '</div>';
   }
 
   /* ---------- Q2 data ---------- */
   function item() {
     if (S.st2 === 'two') return { id: 'naz', s: ROWS[0].s, a: 236000, d: 5, m: 12, method: 'cheque' };
+    if (S.st2 === 'r19') return { id: 'paz', s: ROWS[2].s, a: 31000, d: 3, m: 12, method: 'card' };
     if (S.st2 === 'none') return { id: 'partner', s: ROWS[1].s, a: 12900, d: 10, m: 12, method: 'card' };
     return { id: 'depot', s: ROWS[3].s, a: 64200, d: 28, m: 11, method: S.st2 === 'fixed' ? 'card' : 'cash' };
   }
@@ -434,28 +442,37 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
       { at: 'cheque', text: t('r13', { no: '<span class="n">004812</span>' }), fix: t('addPhoto') },
       { at: 'cheque', text: t('r17', { no: '<span class="n">004812</span>' }), fix: t('openSt') }
     ];
+    if (S.st2 === 'r19') return [{ at: 'amount', text: t('r15', { m: t('nov'), acc: '<span class="n">' + t('card') + '</span>' }), fix: t('openSt') }];
+    if (S.st2 === 'four') return [
+      { at: 'amount', text: t('r15', { m: t('nov'), acc: '<span class="n">' + t('card') + '</span>' }), fix: t('openSt') },
+      { at: 'method', text: t('r16', { acc: '<span class="n">' + t('card') + '</span>' }), fix: t('r16fix', { acc: t('card') }) },
+      { at: 'cheque', text: t('r13', { no: '<span class="n">004812</span>' }), fix: t('addPhoto') },
+      { at: 'cheque', text: t('r17', { no: '<span class="n">004812</span>' }), fix: t('openSt'), extra: true }
+    ];
     return [{ at: 'method', text: t('r16', { acc: '<span class="n">' + t('card') + '</span>' }), fix: t('r16fix', { acc: t('card') }) }];
   }
   function sugLine(s) {
     var ro = S.st2 === 'readonly', off = S.st2 === 'offline';
     return '<div class="sug fade" role="note">' + ph('suggestion', 16, 16) + '<span>' + s.text + '</span><span class="grow"></span>' +
-      (ro ? '' : '<button class="btn sm" data-act="fix"' + (off ? ' disabled' : '') + '>' + s.fix + '</button><button class="lnk" data-act="fix"' + (off ? ' disabled' : '') + '>' + t('ignore') + '</button>') + '</div>';
+      (ro ? '' : '<button class="btn sm" data-act="fix"' + (off ? ' disabled' : '') + '>' + s.fix + '</button><button class="lnk" data-act="ignore"' + (off ? ' disabled' : '') + '>' + t('ignore') + '</button>') + '</div>';
   }
-  function linesAt(where) { if (S.alt !== 'A') return ''; return sugs().filter(function (s) { return s.at === where; }).map(sugLine).join(''); }
+  function shown() { return sugs().filter(function (s) { return !s.extra; }); }
+  function moreLink() { var n = sugs().length - shown().length; return n > 0 ? '<button class="more">' + t('more', { n: n }) + '</button>' : ''; }
+  function linesAt(where) { if (S.alt !== 'A') return ''; var l = shown().filter(function (s) { return s.at === where; }); var h = l.map(sugLine).join(''); var last = shown()[shown().length - 1]; return h + (last && last.at === where ? moreLink() : ''); }
   function chipB() { var n = sugs().length; if (S.alt !== 'B' || !n) return ''; return '<button class="tchip" data-act="expand" aria-expanded="' + S.expanded + '">' + t('toCheck', { n: '<span class="n">' + n + '</span>' }) + ' ' + (S.expanded ? '▴' : '▾') + '</button>'; }
   function listB() { if (S.alt !== 'B' || !S.expanded || !sugs().length) return ''; return '<div class="sugs fade">' + sugs().map(sugLine).join('') + '</div>'; }
   function secC() { var s = sugs(); if (S.alt !== 'C' || !s.length) return ''; return '<div class="sec fade"><h6>' + t('checkSec') + ' · <span class="n">' + s.length + '</span></h6>' + s.map(sugLine).join('') + '</div>'; }
   function methodText(it) { return it.method === 'cash' ? t('cash') : it.method === 'card' ? '<span class="n">' + t('card') + '</span>' : t('chequeM'); }
   function fields(it) {
     var h = '<div class="f"><div class="lab">' + t('supplier') + '</div><div class="inp">' + (it.s[S.lang] || it.s.en) + '</div></div>' +
-      '<div class="row2"><div class="f"><div class="lab">' + t('date') + '</div><div class="inp">' + day(it.d, it.m) + ' <span class="n">2026</span></div></div><div class="f"><div class="lab">' + t('total') + '</div><div class="inp">' + amt(money(it.a)) + '</div></div></div>' +
+      '<div class="row2"><div class="f"><div class="lab">' + t('date') + '</div><div class="inp">' + day(it.d, it.m) + ' <span class="n">2026</span></div></div><div class="f"><div class="lab">' + t('total') + '</div><div class="inp">' + amt(money(it.a)) + '</div></div></div>' + linesAt('amount') +
       '<div class="f"><div class="lab">' + t('vat') + ' <span class="n">18%</span></div><div class="inp">' + amt(money(vatOf(it.a))) + '</div></div>' +
-      '<div class="f"><div class="lab">' + t('method') + '</div><div class="inp">' + methodText(it) + ' ▾</div>' + linesAt('method') + '</div>';
-    if (it.method === 'cheque') h += '<div class="f"><div class="row2"><div><div class="lab">' + t('chequeNo') + '</div><div class="inp"><span class="n">004812</span></div></div><div><div class="lab">' + t('photo') + '</div><div class="inp muted">' + t('none') + '</div></div></div>' + linesAt('cheque') + '</div>';
+      '<div class="f"><div class="lab">' + t('method') + '</div><div class="inp' + (S.st2 === 'fixed' ? ' flash' : '') + '">' + methodText(it) + ' ▾</div>' + linesAt('method') + '</div>';
+    if (it.method === 'cheque' || S.st2 === 'four') h += '<div class="f"><div class="row2"><div><div class="lab">' + t('chequeNo') + '</div><div class="inp"><span class="n">004812</span></div></div><div><div class="lab">' + t('photo') + '</div><div class="inp muted">' + t('none') + '</div></div></div>' + linesAt('cheque') + '</div>';
     return h + secC();
   }
   function tileMark(id) {
-    var has = (S.st2 === 'one' || S.st2 === 'readonly' || S.st2 === 'offline') ? id === 'depot' : S.st2 === 'two' ? id === 'naz' : false;
+    var has = (S.st2 === 'one' || S.st2 === 'readonly' || S.st2 === 'offline' || S.st2 === 'four') ? id === 'depot' : S.st2 === 'two' ? id === 'naz' : S.st2 === 'r19' ? id === 'paz' : false;
     if (!has) return '';
     if (S.alt === 'B') return '<span class="mark tchip">' + t('toCheck', { n: '<span class="n">' + (S.st2 === 'two' ? 2 : 1) + '</span>' }) + '</span>';
     return '<span class="mark">' + ph('suggestion', 22, 22) + '</span>';
@@ -470,21 +487,21 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
     var drawer = '<div class="scrim"></div><div class="drawer"><div class="dh"><h5>' + t('reviewOf') + ' · ' + (it.s[S.lang] || it.s.en) + '</h5>' + chipB() + '<span class="grow"></span><span class="muted">' + day(it.d, it.m) + '</span></div>' +
       '<div class="db"><div class="paper">' + (it.s.en).toUpperCase() + '<br>' + it.d + '/' + it.m + '/2026<br>------------------<br>TOTAL ILS ' + (it.a / 100).toFixed(2) + '<br>VAT 18% ' + (vatOf(it.a) / 100).toFixed(2) + (it.method === 'card' || it.id === 'depot' ? '<br>VISA ****4821' : '') + '</div><div>' + listB() + fields(it) + '</div></div>' +
       '<div class="df">' + (S.st2 === 'readonly' ? '' : '<button class="btn pri">' + t('save') + '</button>') + '</div></div>';
-    var ov = S.st2 === 'fixed' ? toast(t('updated'), '<b>' + t('undo') + '</b>') : '';
+    var ov = S.st2 === 'fixed' ? toast(t('updated'), '<b>' + t('undo') + '</b>') : S.toastMsg ? toast(t(S.toastMsg), '<b>' + t('undo') + '</b>') : '';
     return '<div class="desk" dir="' + dir() + '" lang="' + S.lang + '">' + deskChrome() + '<div class="pg"><div class="head"><h4>' + t('out') + '</h4></div>' + viewChips('review') + '<div class="gal">' + tiles + '</div></div>' + drawer + ov + '</div>';
   }
 
   /* ---------- Q2 phone ---------- */
   function phoneQ2() {
     var it = item();
-    var list = [ROWS[3], ROWS[0], ROWS[1]].map(function (r) {
+    var list = [ROWS[3], ROWS[0], ROWS[2], ROWS[1]].map(function (r) {
       return '<div class="prow" data-act="opensheet" style="cursor:pointer"><span class="ph" style="width:44px;height:56px;background:var(--paper)"></span><div class="body"><div class="top"><b>' + nm(r) + '</b>' + amt(money(r.a)) + '</div><div class="muted">' + day(r.d, r.m) + '</div></div>' + tileMark(r.id).replace('class="mark', 'class="') + '</div>';
     }).join('');
     var sheet = !S.sheet ? '' : '<div class="scrim" data-act="closesheet"></div><div class="sheet"><div class="grab"></div><div style="padding:0 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:17px">' + (it.s[S.lang] || it.s.en) + '</b>' + chipB() + '<span class="grow"></span>' + amt(money(it.a)) + '</div>' +
       '<div class="sb">' + listB() + '<div class="paper" style="min-height:90px;margin-bottom:10px">' + it.s.en.toUpperCase() + ' · TOTAL ILS ' + (it.a / 100).toFixed(2) + '</div>' + fields(it) + '</div>' +
       (S.st2 === 'readonly' ? '' : '<div class="sf"><button class="btn pri wide">' + t('save') + '</button></div>') + '</div>';
     var off = S.st2 === 'offline' ? '<div class="offl banner warn" style="margin:0">' + t('offline') + '</div>' : '';
-    var ov = S.st2 === 'fixed' ? toast(t('updated'), '<b>' + t('undo') + '</b>') : '';
+    var ov = S.st2 === 'fixed' ? toast(t('updated'), '<b>' + t('undo') + '</b>') : S.toastMsg ? toast(t(S.toastMsg), '<b>' + t('undo') + '</b>') : '';
     return '<div class="phone" dir="' + dir() + '" lang="' + S.lang + '">' + phoneChrome() + off + '<div class="ppg"><h3 style="margin:0 0 8px;font-size:22px">' + t('out') + '</h3>' + phoneChips('review') + list + '</div>' + fbar() + sheet + ov + '</div>';
   }
 
@@ -496,26 +513,30 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
       C: { name: 'C · Folded into the VAT-period group header', thesis: 'Group Needs receipt by VAT period (while VAT-registered); the current period\'s header carries the figure; rows keep Attach.', best: 'No new element; grouping carries it (feedback-no-clutter; grouping and mapping).', cost: 'Changes the list\'s grouping from statement month to VAT period (touches MUT-794 list and MUT-1652 month waive); other channels less visible.', learns: 'QBO grouped For review; bookkeeper period view.' }
     },
     q2: {
-      A: { name: 'A · Inline line under the field it concerns', rec: true, thesis: 'Put the suggestion where the mismatch is: under Paid with (R16), under the cheque block (R13/R17), under the amount (R14/R15). Tile/row get a small icon only.', best: 'Mapping; one-tap fix; nothing when fine; visible on the phone without scrolling.', cost: 'With 3 suggestions the form gets busier; lines spread, not one list.', learns: 'Xero / QBO suggestion beside the line; Expensify icon on the row.' },
+      A: { name: 'A · Inline line under the field it concerns', rec: true, thesis: 'Put the suggestion where the mismatch is: under Paid with (R20), under the cheque block (R13/R21), under Amount (R18/R19). Tile/row get a small icon only.', best: 'Mapping; one-tap fix; nothing when fine; visible on the phone without scrolling.', cost: 'With 3 suggestions the form gets busier; lines spread, not one list.', learns: 'Xero / QBO suggestion beside the line; Expensify icon on the row.' },
       B: { name: 'B · A chip that expands', thesis: 'One marker ("2 to check") on the tile and the drawer header; tap expands the lines from the chip.', best: 'Quietest drawer when closed; one marker for any count.', cost: 'One extra tap every time; a chip with a learned meaning (Basel rejected that pattern in MUT-1400).', learns: 'QBO expandable row (listed under Avoid).' },
       C: { name: 'C · Grouped Check section at the bottom', thesis: 'One section above the footer lists every suggestion, like a mini Books check.', best: 'Organised; scannable (feedback-no-clutter).', cost: 'Far from the field it changes; on the phone below the form, so Save may come first; new word "Check" on the item.', learns: 'Expensify detail block; Dext Paperwork column.' }
     }
   };
   var STATE_NOTES = {
-    many: 'OK, 7 expenses in Nov–Dec (bimonthly). Figure = VAT in whole shekels (₪779), never the expense total. Tap the figure: list filters to the period (existing Dates filter). October rows stay outside the period.',
-    one: 'OK, count 1 (Cellcom ₪99 → ₪15 VAT).',
-    added: 'Nazareth Paper\'s receipt attached: row leaves, figure drops ₪779 → ₪419, count 6, existing toast + Undo. Number roll 150 ms; reduced motion cross-fades.',
-    cleared: 'Last one in the period cleared: the line is gone (no "all done"). Older rows still show; the chip counts them.',
-    rate: 'RATE_MISSING (MUT-1778): count only, never ₪0. Same when vatMinor = 0.',
-    exempt: 'NOT_REGISTERED / NO_PERIOD (exempt dealer, personal profile): nothing; Needs receipt as today.',
-    later: 'Later: gone from Needs receipt until the next period (stored per profile and period). Desktop shows Books check with a stand-in row (MUT-2091 picks the real row); Open goes back to Needs receipt filtered to the period.',
-    monthly: 'Monthly filer: period is Dec; 3 expenses, ₪427. November rows fall outside the period.',
-    one2: 'R16: the expense says Cash; the matched card-statement row says Card ··4821. Fix = SET_FIELD paidWith + paymentAccountId (same action as Books check). Ignore = shared dismissal.',
-    two: 'Cheque 004812 for Nazareth Paper: R13 no photo (Add photo opens scan/upload) and R17 cleared with no bank row (Open statement).',
-    none: 'No suggestion: the item looks exactly like To review today. No panel, no icon, no "all clear".',
-    fixed: 'After Set to Card ··4821: Paid with shows the card, the line is gone, toast Updated + Undo. lightImpact on the phone on the same frame.',
-    readonly: 'Accountant in client books: lines shown without fix or Ignore; no Save.',
-    offline: 'Phone offline: lines from cache; fix and Ignore disabled.'
+    q1_many: 'R17 OK, 7 expenses in Nov–Dec (bimonthly). Figure = VAT in whole shekels (₪779), 18% estimate included as one figure, no "≈" (D1). Never the expense total. Tap the figure: Dates filter = the period. Add receipts: menu anchored under the button (Upload · Email in · Share list).',
+    q1_one: 'OK, count 1 (Cellcom ₪99 → ₪15 VAT).',
+    q1_added: 'Nazareth Paper\'s receipt attached: the row collapses, the figure rolls ₪779 → ₪419 on the same frame (critically damped; reduced motion cross-fades), count 6, existing toast + Undo. An upload from the menu waits in To review; the figure drops only when it is filed.',
+    q1_cleared: 'Last one in the period cleared: the line collapses away (no "all done"). Older rows still show; the chip counts them.',
+    q1_rate: 'RATE_MISSING (MUT-1778), or a ₪0 figure: count only, never ₪0.',
+    q1_exempt: 'NOT_REGISTERED / NO_PERIOD (exempt dealer, personal profile), or the flag off: nothing.',
+    q1_later: 'Later: gone from Needs receipt until the next VAT period (server preference per profile and period; toast Later + Undo). Books check keeps R17 (desk: stand-in row, MUT-2091 picks the real row); Open lands on Needs receipt filtered to the period.',
+    q1_monthly: 'Monthly filer: period Dec; 3 expenses, ₪427. From the 1st until the due day (15th) the just-ended period stays.',
+    q1_readonly: 'NEW since the pick: accountant in client books (or no write): figure only; filtering works; no Add receipts, no Later (Later is the owner\'s).',
+    q1_offline: 'NEW since the pick: phone offline: last line from cache; Later disabled (server preference); Scan and Upload queue as today; Email in and Share list work.',
+    q2_one: 'R20: the expense says Cash; the matched card-statement row says Card ··4821. Fix applies at once (Books check apply), not on Save. Ignore = the shared dismissal. Field gets aria-describedby to the line.',
+    q2_r19: 'NEW placement since the pick: R19 under Amount: "Not on the Nov statement · Card ··4821" → Open statement (stacked drawer / pushed sheet; closing returns to the item). R18 ("On the Nov statement · no expense" → Link) sits in the same place.',
+    q2_two: 'Cheque 004812 for Nazareth Paper: R13 no photo (Add photo: the cheque block\'s scan/upload) and R21 cleared with no bank row (Open statement), both under the cheque block.',
+    q2_four: 'NEW since the pick: at most 3 lines per item; the rest is "+N" after the last line, opening Books check filtered to this item. Layout demo only (rare: the engine runs on the item\'s records).',
+    q2_none: 'No finding: the item looks exactly like To review today. No panel, no icon, no "all clear".',
+    q2_fixed: 'NEW feedback since the pick: after Set to Card ··4821 the field flashes mint (600 ms), the line collapses in place, toast Updated + Undo; phone lightImpact on the same frame.',
+    q2_readonly: 'Accountant in client books: lines without Fix or Ignore; no Save.',
+    q2_offline: 'Phone offline: lines from cache; Fix and Ignore disabled (44 pt targets kept).'
   };
 
   /* ---------- page ---------- */
@@ -526,8 +547,8 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
     document.documentElement.lang = S.lang; document.documentElement.dir = dir();
     document.documentElement.setAttribute('data-theme', S.theme);
     var st = S.q === 'q1'
-      ? seg('st1', ['many', 'one', 'added', 'cleared', 'rate', 'exempt', 'later', 'monthly'].map(function (k) { return [k, t('s_' + k)]; }))
-      : seg('st2', ['one', 'two', 'none', 'fixed', 'readonly', 'offline'].map(function (k) { return [k, t('s2_' + k)]; }));
+      ? seg('st1', ['many', 'one', 'added', 'cleared', 'rate', 'exempt', 'later', 'monthly', 'readonly', 'offline'].map(function (k) { return [k, t('s_' + k)]; }))
+      : seg('st2', ['one', 'r19', 'two', 'four', 'none', 'fixed', 'readonly', 'offline'].map(function (k) { return [k, t('s2_' + k)]; }));
     var bar = '<div class="bar"><div class="grp"><span>' + t('lang') + '</span>' + seg('lang', [['ar', 'العربية'], ['en', 'English']]) + '</div>' +
       '<div class="grp"><span>' + t('theme') + '</span>' + seg('theme', [['light', t('light')], ['dark', t('dark')]]) + '</div>' +
       '<div class="grp"><span>' + t('question') + '</span>' + seg('q', [['q1', t('q1')], ['q2', t('q2')]]) + '</div>' +
@@ -536,17 +557,17 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
     var alts = ALTS[S.q];
     var opts = '<div class="opts" dir="ltr" lang="en">' + ['A', 'B', 'C'].map(function (k) {
       var a = alts[k];
-      return '<button class="opt" data-set="alt" data-val="' + k + '" aria-pressed="' + (S.alt === k) + '"><b>' + a.name + (a.rec ? '<span class="rec">recommended</span>' : '') + '</b><p>' + a.thesis + '</p><p><b>Best at:</b> ' + a.best + '</p><p><b>Costs:</b> ' + a.cost + '</p><p><b>Learns from:</b> ' + a.learns + '</p></button>';
+      return '<button class="opt" data-set="alt" data-val="' + k + '" aria-pressed="' + (S.alt === k) + '"><b>' + a.name + (a.rec ? '<span class="rec">picked · refined</span>' : '<span class="tag t-none" style="margin-inline-start:6px">not chosen</span>') + '</b><p>' + a.thesis + '</p><p><b>Best at:</b> ' + a.best + '</p><p><b>Costs:</b> ' + a.cost + '</p><p><b>Learns from:</b> ' + a.learns + '</p></button>';
     }).join('') + '</div>';
     var stage = '<div class="stage"><div class="scroller"><p class="cap">' + t('desk') + '</p>' + (S.q === 'q1' ? deskQ1() : deskQ2()) + '</div><div><p class="cap">' + t('phone') + '</p>' + (S.q === 'q1' ? phoneQ1() : phoneQ2()) + '</div></div>';
-    var key = S.q === 'q1' ? S.st1 : (S.st2 === 'one' ? 'one2' : S.st2);
-    var notes = '<div class="notes" dir="ltr" lang="en"><h3>State</h3>' + STATE_NOTES[key] + '<ul><li>Never on Home. Never the expense total. Card last 4 only.</li><li>Icon slots are labelled boxes ("needs … icon"); the icons come from our set or Claude Design after the pick.</li><li>Books check rows (Q1 finding, R13–R17) use the row MUT-2091 picks.</li></ul></div>';
+    var key = S.q === 'q1' ? 'q1_' + S.st1 : 'q2_' + S.st2;
+    var notes = '<div class="notes" dir="ltr" lang="en"><h3>State</h3>' + STATE_NOTES[key] + '<ul><li>Never on Home. Never the expense total. Card last 4 only.</li><li>Icon slots are labelled boxes ("needs … icon"); the icons come from our set or Claude Design after the pick.</li><li>Books check rows (R17 VAT at risk; R13, R18–R21 reconciliation) use the row MUT-2091 picks.</li></ul></div>';
     document.getElementById('app').innerHTML = '<h1>' + t('title') + '</h1><p class="sub">' + t('sub') + '</p>' + bar + opts + stage + notes;
   }
   document.addEventListener('click', function (e) {
     var el = e.target.closest ? e.target.closest('[data-set],[data-act],[data-q]') : null;
     if (!el || el.disabled) return;
-    S.copied = false;
+    S.toastMsg = '';
     if (el.hasAttribute('data-set')) {
       var g = el.getAttribute('data-set'); S[g] = el.getAttribute('data-val');
       if (g === 'alt' || g === 'q' || g === 'st1' || g === 'st2') { S.menu = false; S.filtered = false; S.expanded = false; S.sheet = true; }
@@ -557,8 +578,10 @@ button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
       else if (a === 'menu') S.menu = !S.menu;
       else if (a === 'later') { S.st1 = 'later'; S.menu = false; }
       else if (a === 'fromcheck') { S.st1 = 'many'; S.filtered = true; }
-      else if (a === 'copied') { S.copied = true; S.menu = false; }
+      else if (a === 'copied') { S.toastMsg = 'copied'; S.menu = false; }
+      else if (a === 'listcopied') { S.toastMsg = 'listCopied'; S.menu = false; }
       else if (a === 'fix') { S.st2 = S.st2 === 'one' ? 'fixed' : 'none'; S.expanded = false; }
+      else if (a === 'ignore') { S.st2 = 'none'; S.toastMsg = 'ignored'; S.expanded = false; }
       else if (a === 'expand') S.expanded = !S.expanded;
       else if (a === 'opensheet') S.sheet = true;
       else if (a === 'closesheet') S.sheet = false;
