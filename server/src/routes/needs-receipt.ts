@@ -16,6 +16,7 @@ import { vatPackFor } from '../vat-periods/pack.js';
 import { effectiveKind } from './vat-periods.js';
 import { loadVatAtRisk, type VatAtRiskRates } from '../expenses/vat-at-risk-load.js';
 import { VAT_AT_RISK_STATES } from '../expenses/vat-at-risk.js';
+import { dataFingerprint } from '../books-check/fingerprint.js';
 import { PERSON } from './security.js';
 import { conflictResponse, errorResponses, notFoundResponse, validationResponse } from './shared.js';
 import { assertProfileMatches, assertRange, decodeDateCursor, encodeDateCursor, serializeWithoutCurrencies, WithoutBucketCurrencySchema } from './without-bucket.js';
@@ -73,8 +74,19 @@ const VatAtRiskSchema = z
     fx: z
       .array(z.object({ currency: z.enum(['USD', 'EUR', 'JOD']), date: z.string().openapi({ format: 'date' }), rate: z.string(), source: z.string(), publishedOn: z.string().openapi({ format: 'date' }) }))
       .openapi({ description: 'The official rates the recorded VAT was converted at (ADR-004): shekels per 1 unit, the source (BOI) and the day it was published for the expense\u2019s day.' }),
+    later: z.boolean().openapi({ description: 'The profile chose Later for this period\u2019s VAT line (POST /v1/expenses/vat-at-risk/later): clients hide the line until the next period. Books check R17 is not affected.' }),
   })
   .openapi('VatAtRisk');
+
+const VatAtRiskLaterSchema = z
+  .object({ periodKey: z.string().max(16).openapi({ description: 'The `period.key` the GET answered (e.g. 2026-M11, 2026-B6, 2026-Y).' }) })
+  .strict()
+  .openapi('VatAtRiskLaterRequest');
+const VatAtRiskLaterResponseSchema = z.object({ periodKey: z.string(), later: z.boolean() }).openapi('VatAtRiskLaterResponse');
+
+/** MUT-1795 (amendment 2): Later on the VAT line, per profile and period; a namespace the Books check engine never emits. */
+export const vatLineLaterKey = (periodKey: string): string => `VATLINE:p:${periodKey}`;
+const vatLineLaterFingerprint = (periodKey: string): string => dataFingerprint([{ id: periodKey, version: 0 }]);
 
 const NeedsInvoiceItemSchema = z
   .object({
@@ -380,6 +392,7 @@ export function needsReceiptRoutes(store: LedgerStore, vatAtRisk: NeedsReceiptVa
       assertRole(c);
       const { organization } = sessionAuth(c);
       const risk = await loadVatAtRisk(store, vatAtRisk.rates, organization, c.get('now')());
+      const later = risk.period ? (await store.booksCheck.dismissals(organization.id)).some((d) => d.subjectKey === vatLineLaterKey(risk.period!.key) && d.dataFingerprint === vatLineLaterFingerprint(risk.period!.key)) : false;
       const str = (v: bigint | null) => (v === null ? null : v.toString());
       return c.json(
         {
@@ -391,9 +404,60 @@ export function needsReceiptRoutes(store: LedgerStore, vatAtRisk: NeedsReceiptVa
           estimatedMinor: str(risk.estimatedMinor),
           unknownCount: risk.unknownCount,
           fx: risk.fx.map((f) => ({ ...f, currency: f.currency as 'USD' | 'EUR' | 'JOD' })),
+          later,
         },
         200,
       );
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/expenses/vat-at-risk/later',
+      tags: ['Expenses'],
+      summary: 'Set Later on the VAT line for one VAT period (MUT-1795)',
+      description:
+        'Hides the VAT-at-risk line for `periodKey` on every device of the profile. Idempotent. A preference only: Books check R17 is not affected. 422 VALIDATION_FAILED for a key that names no period. 403 ROLE_NOT_PERMITTED for a firm\u2019s submitter; an accountant reads only (403). 404 NOT_FOUND (reason FEATURE_OFF) while VAT_AT_RISK_ENABLED is off.',
+      security: PERSON,
+      middleware: [requireScope('expenses:write')] as const,
+      request: { body: { required: true, content: { 'application/json': { schema: VatAtRiskLaterSchema } } } },
+      responses: { 200: { description: 'Set', content: { 'application/json': { schema: VatAtRiskLaterResponseSchema } } }, ...validationResponse, ...notFoundResponse, ...errorResponses },
+    }),
+    async (c) => {
+      if (!vatAtRisk) throw new ApiError('NOT_FOUND', 'Not found', { reason: 'FEATURE_OFF' });
+      assertRole(c);
+      const { organization, user } = sessionAuth(c);
+      const { periodKey } = c.req.valid('json');
+      const view = (await store.vatPeriods.viewsOf([organization.id])).get(organization.id);
+      if (!vatPackFor(view?.country ?? null).vat.periods.fromKey(periodKey)) throw new ApiError('VALIDATION_FAILED', 'Not a VAT period', { field: 'periodKey', reason: 'PERIOD_KEY_INVALID' });
+      await store.booksCheck.dismiss(organization.id, vatLineLaterKey(periodKey), vatLineLaterFingerprint(periodKey), user.id, c.get('now')());
+      return c.json({ periodKey, later: true }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'delete',
+      path: '/v1/expenses/vat-at-risk/later',
+      tags: ['Expenses'],
+      summary: 'Clear Later on the VAT line for one VAT period (MUT-1795)',
+      description:
+        'Shows again the VAT-at-risk line for `periodKey` on every device of the profile (the Undo of Later). Idempotent. A preference only: Books check R17 is not affected. 422 VALIDATION_FAILED for a key that names no period. 403 ROLE_NOT_PERMITTED for a firm\u2019s submitter; an accountant reads only (403). 404 NOT_FOUND (reason FEATURE_OFF) while VAT_AT_RISK_ENABLED is off.',
+      security: PERSON,
+      middleware: [requireScope('expenses:write')] as const,
+      request: { body: { required: true, content: { 'application/json': { schema: VatAtRiskLaterSchema } } } },
+      responses: { 200: { description: 'Clear', content: { 'application/json': { schema: VatAtRiskLaterResponseSchema } } }, ...validationResponse, ...notFoundResponse, ...errorResponses },
+    }),
+    async (c) => {
+      if (!vatAtRisk) throw new ApiError('NOT_FOUND', 'Not found', { reason: 'FEATURE_OFF' });
+      assertRole(c);
+      const { organization } = sessionAuth(c);
+      const { periodKey } = c.req.valid('json');
+      const view = (await store.vatPeriods.viewsOf([organization.id])).get(organization.id);
+      if (!vatPackFor(view?.country ?? null).vat.periods.fromKey(periodKey)) throw new ApiError('VALIDATION_FAILED', 'Not a VAT period', { field: 'periodKey', reason: 'PERIOD_KEY_INVALID' });
+      await store.booksCheck.undismiss(organization.id, vatLineLaterKey(periodKey));
+      return c.json({ periodKey, later: false }, 200);
     },
   );
 

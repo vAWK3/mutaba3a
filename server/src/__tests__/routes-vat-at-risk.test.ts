@@ -65,7 +65,7 @@ describe('GET /v1/expenses/vat-at-risk (MUT-1795)', () => {
   it('NO_PERIOD until the profile has a rhythm', async () => {
     const { risk, addExpense } = await setup(true);
     await addExpense({ amount: '118.00' });
-    expect(await read(await risk())).toEqual({ state: 'NO_PERIOD', period: null, count: 0, vatMinor: null, recordedMinor: null, estimatedMinor: null, unknownCount: 0, fx: [] });
+    expect(await read(await risk())).toEqual({ state: 'NO_PERIOD', period: null, count: 0, vatMinor: null, recordedMinor: null, estimatedMinor: null, unknownCount: 0, fx: [], later: false });
   });
 
   it('counts recorded and estimated VAT on Needs receipt in the period; Without receipt and other periods are left out', async () => {
@@ -79,7 +79,7 @@ describe('GET /v1/expenses/vat-at-risk (MUT-1795)', () => {
     expect((await app.request(`/v1/expenses/${waived}/receipt-waived`, json({ waived: true }, as))).status).toBe(200);
     const res = await risk();
     expect(res.status).toBe(200);
-    expect(await read(res)).toEqual({ state: 'OK', period: { key: '2026-M11', start: '2026-11-01', end: '2026-11-30' }, count: 2, vatMinor: '10800', recordedMinor: '1800', estimatedMinor: '9000', unknownCount: 0, fx: [] });
+    expect(await read(res)).toEqual({ state: 'OK', period: { key: '2026-M11', start: '2026-11-01', end: '2026-11-30' }, count: 2, vatMinor: '10800', recordedMinor: '1800', estimatedMinor: '9000', unknownCount: 0, fx: [], later: false });
   });
 
   it('until the 15th the period that just ended is counted (its return is next due)', async () => {
@@ -100,5 +100,42 @@ describe('GET /v1/expenses/vat-at-risk (MUT-1795)', () => {
   it('a personal profile is NOT_REGISTERED', async () => {
     const { risk, on, personal } = await setup(true);
     expect(await read(await risk(on(personal)))).toMatchObject({ state: 'NOT_REGISTERED', period: null, count: 0 });
+  });
+});
+
+describe('Later on the VAT line (MUT-1795 amendment 2)', () => {
+  const later = (app: Awaited<ReturnType<typeof setup>>['app'], headers: Record<string, string>, periodKey: string, method: 'POST' | 'DELETE' = 'POST') => app.request('/v1/expenses/vat-at-risk/later', json({ periodKey }, headers, method));
+
+  it('sets and clears per period, idempotent; R17 is not a Later', async () => {
+    const { app, as, store, business, risk, addExpense, setKind } = await setup(true);
+    await setKind('MONTHLY');
+    await addExpense({ amount: '118.00' });
+    for (let i = 0; i < 2; i += 1) {
+      const res = await later(app, as, '2026-M11');
+      expect(res.status).toBe(200);
+      expect(await read(res)).toEqual({ periodKey: '2026-M11', later: true });
+    }
+    expect((await read(await risk())).later).toBe(true);
+    expect((await store.booksCheck.dismissals(business)).map((d) => d.subjectKey)).toEqual(['VATLINE:p:2026-M11']);
+    for (let i = 0; i < 2; i += 1) expect(await read(await later(app, as, '2026-M11', 'DELETE'))).toEqual({ periodKey: '2026-M11', later: false });
+    expect((await read(await risk())).later).toBe(false);
+  });
+
+  it('the next period shows the line again', async () => {
+    const { app, as, clock, risk, setKind } = await setup(true);
+    await setKind('MONTHLY');
+    await later(app, as, '2026-M11');
+    expect((await read(await risk())).later).toBe(true);
+    clock.now = new Date('2026-12-16T09:00:00Z');
+    expect(await read(await risk())).toMatchObject({ period: { key: '2026-M12' }, later: false });
+  });
+
+  it('refuses a key that names no period (422) and answers 404 FEATURE_OFF while off', async () => {
+    const on = await setup(true);
+    expect((await later(on.app, on.as, 'soon')).status).toBe(422);
+    const off = await setup(false);
+    const res = await later(off.app, off.as, '2026-M11');
+    expect(res.status).toBe(404);
+    expect((await read(res)).error.details).toMatchObject({ reason: 'FEATURE_OFF' });
   });
 });

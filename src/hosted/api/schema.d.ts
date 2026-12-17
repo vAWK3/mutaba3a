@@ -16337,6 +16337,166 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/expenses/vat-at-risk/later": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Later on the VAT line for one VAT period (MUT-1795)
+         * @description Hides the VAT-at-risk line for `periodKey` on every device of the profile. Idempotent. A preference only: Books check R17 is not affected. 422 VALIDATION_FAILED for a key that names no period. 403 ROLE_NOT_PERMITTED for a firm’s submitter; an accountant reads only (403). 404 NOT_FOUND (reason FEATURE_OFF) while VAT_AT_RISK_ENABLED is off.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VatAtRiskLaterRequest"];
+                };
+            };
+            responses: {
+                /** @description Set */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VatAtRiskLaterResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Clear Later on the VAT line for one VAT period (MUT-1795)
+         * @description Shows again the VAT-at-risk line for `periodKey` on every device of the profile (the Undo of Later). Idempotent. A preference only: Books check R17 is not affected. 422 VALIDATION_FAILED for a key that names no period. 403 ROLE_NOT_PERMITTED for a firm’s submitter; an accountant reads only (403). 404 NOT_FOUND (reason FEATURE_OFF) while VAT_AT_RISK_ENABLED is off.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VatAtRiskLaterRequest"];
+                };
+            };
+            responses: {
+                /** @description Clear */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VatAtRiskLaterResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/expenses/{expenseId}/receipt-waived": {
         parameters: {
             query?: never;
@@ -69728,6 +69888,16 @@ export interface components {
                 /** Format: date */
                 publishedOn: string;
             }[];
+            /** @description The profile chose Later for this period’s VAT line (POST /v1/expenses/vat-at-risk/later): clients hide the line until the next period. Books check R17 is not affected. */
+            later: boolean;
+        };
+        VatAtRiskLaterResponse: {
+            periodKey: string;
+            later: boolean;
+        };
+        VatAtRiskLaterRequest: {
+            /** @description The `period.key` the GET answered (e.g. 2026-M11, 2026-B6, 2026-Y). */
+            periodKey: string;
         };
         ReceiptWaivedResponse: {
             /** Format: uuid */

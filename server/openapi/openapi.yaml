@@ -11350,6 +11350,9 @@ components:
               - source
               - publishedOn
           description: "The official rates the recorded VAT was converted at (ADR-004): shekels per 1 unit, the source (BOI) and the day it was published for the expense’s day."
+        later:
+          type: boolean
+          description: "The profile chose Later for this period’s VAT line (POST /v1/expenses/vat-at-risk/later): clients hide the line until the next period. Books check R17 is not affected."
       required:
         - state
         - period
@@ -11359,6 +11362,27 @@ components:
         - estimatedMinor
         - unknownCount
         - fx
+        - later
+    VatAtRiskLaterResponse:
+      type: object
+      properties:
+        periodKey:
+          type: string
+        later:
+          type: boolean
+      required:
+        - periodKey
+        - later
+    VatAtRiskLaterRequest:
+      type: object
+      properties:
+        periodKey:
+          type: string
+          maxLength: 16
+          description: The `period.key` the GET answered (e.g. 2026-M11, 2026-B6, 2026-Y).
+      required:
+        - periodKey
+      additionalProperties: false
     ReceiptWaivedResponse:
       type: object
       properties:
@@ -52135,6 +52159,109 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/expenses/vat-at-risk/later:
+    post:
+      tags:
+        - Expenses
+      summary: Set Later on the VAT line for one VAT period (MUT-1795)
+      description: "Hides the VAT-at-risk line for `periodKey` on every device of the profile. Idempotent. A preference only: Books check R17 is not affected. 422 VALIDATION_FAILED for a key that names no period. 403 ROLE_NOT_PERMITTED for a firm’s submitter; an accountant reads only (403). 404 NOT_FOUND (reason FEATURE_OFF) while VAT_AT_RISK_ENABLED is off."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VatAtRiskLaterRequest"
+      responses:
+        "200":
+          description: Set
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VatAtRiskLaterResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Expenses
+      summary: Clear Later on the VAT line for one VAT period (MUT-1795)
+      description: "Shows again the VAT-at-risk line for `periodKey` on every device of the profile (the Undo of Later). Idempotent. A preference only: Books check R17 is not affected. 422 VALIDATION_FAILED for a key that names no period. 403 ROLE_NOT_PERMITTED for a firm’s submitter; an accountant reads only (403). 404 NOT_FOUND (reason FEATURE_OFF) while VAT_AT_RISK_ENABLED is off."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VatAtRiskLaterRequest"
+      responses:
+        "200":
+          description: Clear
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VatAtRiskLaterResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
           content:
             application/json:
               schema:
