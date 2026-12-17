@@ -480,6 +480,8 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-636 | Statement-to-books reconciliation in the Books check: R13 revised, R18-R21, findings on To review items (MUT-1804, epic MUT-1402), 2026-12-17 | Active, dark behind `BOOKS_RECONCILE_ENABLED` (Basel D2 = A, 2026-12-17: on only after he has read one month of dry-run counts). Brief `.claude/designs/stateme… | 2026-12-17 |
 | ADR-637 | A document's next steps and its chain are derived on the server from the jurisdiction pack's flow map; clients render, never decide (MUT-2152, epic MUT-2132; builds on ADR-287, ADR-271, ADR-627, ADR-270), 2026-12-17 | Active, dark behind `DOCUMENT_FLOW` (Terraform `document_flow`, default false). On only after the pilot accountant has reviewed `.claude/designs/mut-2132/flow-… | 2026-12-17 |
 | ADR-638 | One default profile per person on the server, Personal can be hidden, and one predicate decides what is visible (MUT-2121, epic MUT-2120; overrides MUT-68 and MUT-121's cold-launch order), 2026-12-17 | Active. Server fields shipped with MUT-2121; clients follow in MUT-2124, MUT-2125 and MUT-2126; the audit of aggregates is MUT-2122. | 2026-12-17 |
+| ADR-640 | A payment account's expected statement day is chosen by the person or learned from their confirmed uploads; only the chosen day is stored (MUT-2088, epic MUT-2085; keeps ADR-445's no-analytics rule), 2026-12-17 | Proposed (plan; Basel's D1 to D3 of 2026-12-16 decided). Renumber at merge if taken. | 2026-12-17 |
+| ADR-641 | On a business profile's Home, this month's income and expenses may be shown behind a reveal, hidden by default (MUT-2146, MUT-2166, epic MUT-2131; overrides "no totals on Home" of MUT-657 and ADR-630's "no amounts" for this block only), 2026-12-17 | Decided by Basel 2026-12-17; not built. Renumber at merge if taken. | 2026-12-17 |
 <!-- index:end -->
 
 ---
@@ -11882,3 +11884,36 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 7. **API:** `GET /v1/me` `user.defaultProfileId` and `user.personalHidden`; `PATCH /v1/me` writes either or both, idempotent, no audit row (a preference, like the Books check period). `/v1/me` still lists a hidden Personal in `profiles` so a client can offer Show Personal; clients leave it out of every other surface.
 
 **Why:** the setting a person reads as "starts in" must win, and "hidden" must mean the same on the portal, the phone, the mail and the reports. **Reversible:** yes; two columns.
+
+**Addendum (MUT-2122, 2026-12-17): the audit of aggregates.** Sites that ask the predicate: Reports' verdict and the monthly summary mail's covered profiles (`visibleVerdictProfilesOf`), `GET /v1/entries` with no profile named, `featureCountsOf` (missing receipts, hand-entered, shared-in), accountant unread counts (`unreadFromThreads`, `/v1/me` `unreadAccountantMessages` and `accountantUnread`, the moments' count, the deprecated received-messages list), the bell's thread items and its reminders (`profileNameFor`), `writableExpenseProfiles` (statement-row targets, the agent's suggestions), MCP `list_profiles` and the no-profile expense reads. Rules: the filter is `visibleOnly` / `visibleProfileIds` (ids are read only while Personal is hidden); **a hidden Personal that is all that is left stays in the set** (a person is never shown nothing); naming a profile (a query, a link, a thread id) always reaches it. Left unfiltered on purpose: `limits.ownedProfiles` (it is the plan cap's numerator), `ladderOf` (adoption facts, not a shown total), the daily check-in's "logged today" (logging on Personal is still logging), access checks (`ownedOrganizationsOf`, `agentProfiles`), billing and entitlements, close account, data export, receipt-email senders (MUT-2123). The portal mirrors the predicate in `src/hosted/data/visibleProfiles.ts` for Reports' other profiles, the conversation door, Move to profile, the review drawer's profile select, the accept-request drawer, the Glance shell profile and the receipt-email drawer; the chip sheet and landing are MUT-2124 and MUT-2125.
+## ADR-640: A payment account's expected statement day is chosen by the person or learned from their confirmed uploads; only the chosen day is stored (MUT-2088, epic MUT-2085; keeps ADR-445's no-analytics rule), 2026-12-17
+
+**Status:** Proposed (epic-ops planner; the product rule is Basel's, 2026-12-16). Renumber at merge if taken.
+
+**Context.** Home says when each card's or bank account's statement is due. Nothing stores a cadence, and the printed period is not read from the PDF.
+
+**Decision.**
+1. Cadence belongs to the payment account, monthly, a day from 1 to 28. Day 1 until something better is known.
+2. After 2 confirmed statements on the account, the day is the median upload day of the newest 6, on a 28-day ring so month ends don't average to the middle. Only statements in the same profile count, whichever member uploaded them. No PostHog, no consent lookup.
+3. `payment_accounts.statementDay` holds a chosen day only and always wins; null means learning. The learned day is worked out on each read, so Undo and Delete correct it by themselves.
+4. The state (added, to confirm, due, late) is derived on read by one pure module. A statement uploaded but not confirmed is never late; an account that never had one is never late.
+5. Served by `GET /v1/bank-statements/schedule` (any profile) and as `statements` on the business Home read, from one loader. Dates only, never an amount (ADR-630).
+
+**Rejected.** Storing the learned day (goes stale on Undo); learning from transaction dates (a quiet card teaches the wrong day); a plain median (uploads on the 28th and the 1st would give the 15th).
+
+**Consequences.** Reads with no linked account teach nothing. Reminders can reuse the module later.
+
+## ADR-641: On a business profile's Home, this month's income and expenses may be shown behind a reveal, hidden by default (MUT-2146, MUT-2166, epic MUT-2131; overrides "no totals on Home" of MUT-657 and ADR-630's "no amounts" for this block only), 2026-12-17
+
+**Status:** Decided (Basel, 2026-12-17). Not built. Renumber at merge if taken.
+
+**Override log.** MUT-657 and ADR-630 kept every amount off Home. A pilot business owner asked to see how the month is going from Home. This replaces that rule for one block, on business profiles only.
+
+**Decision.**
+1. The figures are hidden every time Home opens and again when the person leaves it or the app goes to the background. One tap hides them.
+2. One line says they are hidden for privacy.
+3. They are fetched when revealed and dropped when hidden. The Home read (`GET /v1/profiles/{id}/home`) still never carries an amount.
+4. Per currency, never added together, from the same source as the Income and Expenses pages.
+5. Only for roles that can read income. Analytics never carry an amount.
+
+**Consequences.** Every other part of Home stays without amounts. Personal profiles are unchanged.

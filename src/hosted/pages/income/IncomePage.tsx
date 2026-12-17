@@ -5,6 +5,8 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { Skeleton } from '../../components/QueryView';
 import { ADD_BUTTON_ATTR, IncomeDrawerHost } from '../../components/IncomeDrawerHost';
 import { IssueDocumentDrawer } from '../../components/IssueDocumentDrawer';
+import { IssueFirstActions, IssueFirstActionsSkeleton } from '../../components/IssueFirstActions';
+import { useIssueFirstLead } from '../../data/useIssueFirstLead';
 import { INCOME_DOC_STATES, splitIncomeDrawer, type DocumentFilters, type DocumentsListSearch, type IncomePageSearch, type IncomeView, type PaymentFilters, type ReceivableFilters } from '../../data/filters';
 import { incomeAffordancesFor, redateAffordancesFor } from '../../data/incomeAffordances';
 import { useCanIssue } from '../../data/issuingAccess';
@@ -59,6 +61,8 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
   const redate = redateAffordancesFor(profile, writable);
   const canIssue = useCanIssue(profile) && facts.issuing && !facts.issuesElsewhere;
   const [issuing, setIssuing] = useState(false);
+  // MUT-2141: with issue first on, Issue document leads the header and Record without document is the text button beside it.
+  const first = useIssueFirstLead();
   const local = useIsLocalMode();
   useIncomeViewOpened(view, local);
 
@@ -77,12 +81,21 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
     <>
       <PageHeader help={view === 'owed' ? 'owed' : 'income'} title={t('hosted.destinations.income')}>
         <span className="hp-page-header-actions">
-          {canIssue && (
-            <Button variant="secondary" size="sm" onClick={() => setIssuing(true)} data-testid="issue-open">
-              {t('hosted.issue.open')}
-            </Button>
+          {first.loading && <IssueFirstActionsSkeleton />}
+          {first.lead && canIssue ? (
+            <IssueFirstActions from="income_header" onRecord={() => { if (kinds.length > 0) openAdd(); }} />
+          ) : (
+            !first.loading && (
+              <>
+                {canIssue && (
+                  <Button variant="secondary" size="sm" onClick={() => setIssuing(true)} data-testid="issue-open">
+                    {t('hosted.issue.open')}
+                  </Button>
+                )}
+                {addButton(true)}
+              </>
+            )
           )}
-          {addButton(true)}
         </span>
       </PageHeader>
       <IncomeViewSwitch active={layoutC && view === 'to-issue' ? 'documents' : view} />

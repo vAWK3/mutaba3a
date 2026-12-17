@@ -4869,6 +4869,16 @@
         "infoLabel": "What does this mean?"
       }
     },
+    "issueFirst": {
+      "issueDocument": "Issue document",
+      "recordWithoutDocument": "Record without document",
+      "suggestedName": "{type}, suggested: {why}",
+      "source": {
+        "preference": "Customer's preference",
+        "lastToCustomer": "Last for this customer",
+        "lastByBusiness": "Your last document"
+      }
+    },
     "issue": {
       "quote": {
         "notTax": "Not a tax document.",
@@ -5403,6 +5413,7 @@
         "title": "Waiting for you"
       },
       "seeAll": "See all",
+      "showAll": "Show all",
       "toReview": {
         "title": "To review",
         "seeAll": "See all documents to review",
@@ -8461,6 +8472,12 @@
           "expenses": "Expenses"
         },
         "question": "Income or expense?",
+        "groups": {
+          "expenses": "Expenses to review",
+          "income": "Income to review",
+          "unknown": "Income or expense?",
+          "statements": "Statements to review"
+        },
         "chip": {
           "reading": "Reading…",
           "failed": "Couldn't read",

@@ -8,7 +8,7 @@ import { trackPortal } from '../../analytics/portalAnalytics';
 import type { ReviewItem } from '../../api/client';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
-import { REVIEW_VIEWS, afterConfirm, groupReview, isConfirmable, walkTo, type ReviewView } from '../../data/reviewRows';
+import { REVIEW_VIEWS, afterConfirm, groupCounts, groupReview, isConfirmable, walkTo, type ReviewView } from '../../data/reviewRows';
 import { useConfirmItems, useFileEntry, useRemoveItem, useReview, useReviewCounts, useReviewInbox, useRouteItem, useSetDocumentKind } from '../../data/reviewQueries';
 import { useCheckAfterApprove } from '../../data/allocationCheckQueries';
 import { useOnline } from '../../data/useOnline';
@@ -156,8 +156,8 @@ function ReviewBody({ view, open, setView, setOpen }: { view: ReviewView; open: 
 
   const chips = REVIEW_VIEWS.map((value) => ({
     value,
-    label: t(`hosted.review.views.${value}`),
-    count: counts.data ? (value === 'all' ? counts.data.total : value === 'income' ? counts.data.byDirection.IN : counts.data.byDirection.OUT) : undefined,
+    label: value === 'unknown' || value === 'statements' ? t(`hosted.review.groups.${value}`) : t(`hosted.review.views.${value}`),
+    count: counts.data ? (value === 'all' ? counts.data.total : value === 'income' ? counts.data.byDirection.IN : value === 'expenses' ? counts.data.byDirection.OUT : groupCounts(counts.data)[value]) : undefined,
   }));
 
   return (

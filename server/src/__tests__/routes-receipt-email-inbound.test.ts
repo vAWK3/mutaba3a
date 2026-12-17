@@ -492,3 +492,78 @@ describe('MUT-1143 the original email behind a receipt', () => {
     expect((await original(off.h, id, p)).status).toBe(404);
   });
 });
+
+describe('MUT-2123 mail files on the landing profile, not on a hidden or unchosen Personal', () => {
+  /** A person on a Solo grant with a verified sign-in email, a session, and `n` businesses made through the API. */
+  async function owner(h: Harness, email: string, businesses: string[]) {
+    const created = await provisionUser(h.app, { email, displayName: 'Alice', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
+    const id = created.user.id as string;
+    expect((await h.app.request('/admin/v1/billing/grants', json({ userId: id, tier: 'SOLO', reason: 'MUT-2123 test' }, ADMIN))).status).toBe(201);
+    (h.store as unknown as { people: Map<string, { emailVerifiedAt: Date | null }> }).people.get(id)!.emailVerifiedAt = h.clock.now;
+    const token = await passwordSignIn(h, email, created.password);
+    const ids: string[] = [];
+    for (const name of businesses) {
+      const res = await h.app.request('/v1/profiles', json({ name, type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, withSession(token, { ...SAME_ORIGIN, 'Idempotency-Key': randomUUID() })));
+      expect(res.status).toBe(201);
+      ids.push((await read(res)).id);
+    }
+    const patch = (body: unknown) => h.app.request('/v1/me', json(body, withSession(token, SAME_ORIGIN), 'PATCH'));
+    return { id, token, personalId: created.personalProfile.id as string, businessIds: ids, patch };
+  }
+  /** The profile the one mailed receipt filed on. */
+  async function filedOn(h: Harness, store: MemoryLedgerStore, dispatcher: InlineInboundDispatcher, id: string) {
+    await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' });
+    await dispatcher.drain();
+    const rows = await store.inboundEmails.listForUser(id, 20);
+    expect(rows).toHaveLength(1);
+    return rows[0]!.organizationId;
+  }
+
+  it('a business and no default: the first business, on the first mail and on an existing Personal sender', async () => {
+    const { h, dispatcher, store } = setup();
+    const p = await owner(h, 'alice@gmail.com', ['Studio']);
+    expect(await filedOn(h, store, dispatcher, p.id)).toBe(p.businessIds[0]);
+    const [sender] = await store.receiptEmailSenders.listForUser(p.id);
+    expect(sender).toMatchObject({ isAccountEmail: true, organizationId: p.businessIds[0] });
+  });
+
+  it('an account sender already made on Personal follows the landing profile at intake, the row unchanged', async () => {
+    const { h, dispatcher, store } = setup();
+    const p = await owner(h, 'alice@gmail.com', ['Studio']);
+    await store.receiptEmailSenders.add({ userId: p.id, organizationId: p.personalId, email: 'alice@gmail.com', emailKey: 'alice@gmail.com', locale: 'en', verified: true, tokenDigest: null, tokenExpiresAt: null, isAccountEmail: true, at: h.clock.now, max: 10 });
+    expect(await filedOn(h, store, dispatcher, p.id)).toBe(p.businessIds[0]);
+    expect((await store.receiptEmailSenders.listForUser(p.id))[0]!.organizationId).toBe(p.personalId);
+  });
+
+  it('a default beats the first business; a default on Personal keeps Personal', async () => {
+    const a = setup();
+    const pa = await owner(a.h, 'alice@gmail.com', ['One', 'Two']);
+    expect((await pa.patch({ defaultProfileId: pa.businessIds[1] })).status).toBe(200);
+    expect(await filedOn(a.h, a.store, a.dispatcher, pa.id)).toBe(pa.businessIds[1]);
+    const b = setup();
+    const pb = await owner(b.h, 'alice@gmail.com', ['One']);
+    expect((await pb.patch({ defaultProfileId: pb.personalId })).status).toBe(200);
+    expect(await filedOn(b.h, b.store, b.dispatcher, pb.id)).toBe(pb.personalId);
+  });
+
+  it('Personal the only profile: Personal', async () => {
+    const { h, dispatcher, store } = setup();
+    const p = await owner(h, 'alice@gmail.com', []);
+    expect(await filedOn(h, store, dispatcher, p.id)).toBe(p.personalId);
+  });
+
+  it('a stale default (a profile the person left or lost) is ignored: the first business', async () => {
+    const { h, dispatcher, store } = setup();
+    const p = await owner(h, 'alice@gmail.com', ['One', 'Two']);
+    await store.users.setProfilePreferences(p.id, { defaultProfileId: randomUUID() }, h.clock.now);
+    expect(await filedOn(h, store, dispatcher, p.id)).toBe(p.businessIds[0]);
+  });
+
+  it('hidden Personal with a business: the business; a sender the person added for another profile is left alone', async () => {
+    const { h, dispatcher, store } = setup();
+    const p = await owner(h, 'alice@gmail.com', ['One', 'Two']);
+    expect((await p.patch({ personalHidden: true })).status).toBe(200);
+    await store.receiptEmailSenders.add({ userId: p.id, organizationId: p.businessIds[1]!, email: 'alice@gmail.com', emailKey: 'alice@gmail.com', locale: 'en', verified: true, tokenDigest: null, tokenExpiresAt: null, isAccountEmail: false, at: h.clock.now, max: 10 });
+    expect(await filedOn(h, store, dispatcher, p.id)).toBe(p.businessIds[1]);
+  });
+});

@@ -19,7 +19,7 @@ import { DocumentsPreferenceAsk, type PreferenceAsk } from './DocumentsPreferenc
 const OfferIssueContext = createContext<((start: IssueStart) => void) | null>(null);
 const PreferenceAskContext = createContext<((ask: PreferenceAsk) => void) | null>(null);
 /** The ✦ tile's issue drawer starts blank: the person picks the client and the type. */
-const BLANK_START: IssueStart = {};
+const BLANK_START: IssueStart = { from: 'special_corner' };
 
 export function IssueOfferProvider({ profile, children }: { profile: HostedProfile; children: ReactNode }) {
   const [start, setStart] = useState<IssueStart | null>(null);

@@ -5090,6 +5090,16 @@
         "infoLabel": "מה זה אומר?"
       }
     },
+    "issueFirst": {
+      "issueDocument": "הפקת מסמך",
+      "recordWithoutDocument": "רישום ללא מסמך",
+      "suggestedName": "{type}, מוצע: {why}",
+      "source": {
+        "preference": "העדפת הלקוח",
+        "lastToCustomer": "האחרון ללקוח הזה",
+        "lastByBusiness": "המסמך האחרון שלכם"
+      }
+    },
     "issue": {
       "quote": {
         "notTax": "אינו מסמך מס.",
@@ -5624,6 +5634,7 @@
         "title": "ממתין לטיפול"
       },
       "seeAll": "הצגת הכול",
+      "showAll": "הצגת הכל",
       "toReview": {
         "title": "לבדיקה",
         "seeAll": "הצגת כל המסמכים לבדיקה",
@@ -8609,6 +8620,12 @@
           "expenses": "הוצאות"
         },
         "question": "הכנסה או הוצאה?",
+        "groups": {
+          "expenses": "הוצאות לבדיקה",
+          "income": "הכנסות לבדיקה",
+          "unknown": "הכנסה או הוצאה?",
+          "statements": "דפי חשבון לבדיקה"
+        },
         "chip": {
           "reading": "קורא…",
           "failed": "לא ניתן לקרוא",

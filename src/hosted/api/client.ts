@@ -229,6 +229,8 @@ export type StatementDocumentTag = Schemas['StatementDocumentTag'];
 export type IssuedDocumentPreview = Schemas['IssuedDocumentPreview'];
 export type IssueDocumentRequest = Schemas['IssueDocumentRequest'];
 export type IssuedDocType = Schemas['IssuedDocType'];
+/** MUT-2151/2141: the type the issue form opens on, and where it came from. */
+export type TypeSuggestion = Schemas['TypeSuggestion'];
 /** MUT-1868 (ADR-544): what the issue drawer shows and asks for; `currency.foreign` and `vatTreatments` carry the foreign-currency gate. */
 export type IssuingRules = Schemas['IssuingRules'];
 export type IssuedFx = Schemas['IssuedFx'];
@@ -1318,6 +1320,9 @@ export const api = {
   issuer: (profileId: string, signal?: AbortSignal) => request<IssuerDetails>('GET', '/v1/issuer', { profileId, signal }),
   /** MUT-1868: the jurisdiction pack's rules for the issue drawer (404 where issuing is off). */
   issuingRules: (profileId: string, signal?: AbortSignal) => request<IssuingRules>('GET', '/v1/issuing/rules', { profileId, signal }),
+  /** MUT-2141: the document type the issue form opens on, for a client or (none) the business. */
+  typeSuggestion: (profileId: string, customerId: string | undefined, signal?: AbortSignal) =>
+    request<TypeSuggestion>('GET', '/v1/issuing/type-suggestion', { profileId, signal, ...(customerId ? { query: { customerId } } : {}) }),
   /** No version creates the details; a version replaces them (409 VERSION_MISMATCH when stale). */
   saveIssuer: (profileId: string, version: number | null, body: IssuerDetailsRequest) =>
     request<IssuerDetails>('PUT', '/v1/issuer', { profileId, body, ...(version === null ? {} : { ifMatchVersion: String(version) }) }),

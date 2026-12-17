@@ -5168,6 +5168,16 @@
         "infoLabel": "ما معنى هذا؟"
       }
     },
+    "issueFirst": {
+      "issueDocument": "إصدار مستند",
+      "recordWithoutDocument": "تسجيل بلا مستند",
+      "suggestedName": "{type}، مقترح: {why}",
+      "source": {
+        "preference": "تفضيل الزبون",
+        "lastToCustomer": "آخر مستند لهذا الزبون",
+        "lastByBusiness": "آخر مستند أصدرته"
+      }
+    },
     "issue": {
       "quote": {
         "notTax": "ليس مستندًا ضريبيًا.",
@@ -5702,6 +5712,7 @@
         "title": "بانتظارك"
       },
       "seeAll": "عرض الكل",
+      "showAll": "عرض الكل",
       "toReview": {
         "title": "للمراجعة",
         "seeAll": "عرض كل المستندات التي تنتظر المراجعة",
@@ -9057,6 +9068,12 @@
           "expenses": "المصروفات"
         },
         "question": "دخل أم مصروف؟",
+        "groups": {
+          "expenses": "مصاريف للمراجعة",
+          "income": "دخل للمراجعة",
+          "unknown": "دخل أم مصروف؟",
+          "statements": "كشوف الحساب للمراجعة"
+        },
         "chip": {
           "reading": "قيد القراءة…",
           "failed": "تعذّرت القراءة",

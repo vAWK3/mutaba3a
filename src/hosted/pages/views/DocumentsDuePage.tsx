@@ -173,7 +173,7 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
     );
   };
 
-  const openIssue = (item: DueItem) => setDrawer(issueStartForDue(item, t));
+  const openIssue = (item: DueItem) => setDrawer(issueStartForDue(item, t, 'to_issue'));
 
   const heldOf = (g: Group) => g.items.filter(isHeld);
   const openHeld = (g: Group, at: number, via: 'chip' | 'row') => {

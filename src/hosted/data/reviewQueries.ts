@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ReceiptDocumentKind, type ReviewItem } from '../api/client';
 import { useMeOrNull, profileKey } from '../session/me';
 import { useIsLocalMode } from '../session/mode';
-import { directionOfView, type ReviewView } from './reviewRows';
+import { directionOfView, kindOfView, type ReviewGroupKey, type ReviewView } from './reviewRows';
 import { useCursorList } from './queries';
 
 /**
@@ -35,7 +35,22 @@ export function useReviewWaiting(profileId: string | undefined, hide: boolean): 
 
 export function useReview(profileId: string, view: ReviewView, enabled = true) {
   const direction = directionOfView(view);
-  return useCursorList<ReviewItem>(reviewKey(profileId, 'list', view), (cursor) => api.review(profileId, { limit: PAGE_LIMIT, ...(direction ? { direction } : {}), ...(cursor ? { cursor } : {}) }), undefined, enabled);
+  const kind = kindOfView(view);
+  return useCursorList<ReviewItem>(reviewKey(profileId, 'list', view), (cursor) => api.review(profileId, { limit: PAGE_LIMIT, ...(direction ? { direction } : {}), ...(kind ? { kind } : {}), ...(cursor ? { cursor } : {}) }), undefined, enabled);
+}
+
+/** MUT-2135: the newest rows of one Home group, only while the group has any. Under `reviewKey`, so every write refreshes it. */
+export const HOME_GROUP_ROWS = 2;
+export function useReviewNewest(profileId: string, group: ReviewGroupKey, enabled: boolean) {
+  // A group's key is its view's name, so its filters are the view's.
+  const direction = directionOfView(group);
+  const kind = kindOfView(group);
+  return useQuery({
+    queryKey: reviewKey(profileId, 'newest', group),
+    queryFn: ({ signal }) => api.review(profileId, { limit: HOME_GROUP_ROWS, ...(direction ? { direction } : {}), ...(kind ? { kind } : {}) }, signal),
+    enabled,
+    staleTime: STALE_MS,
+  });
 }
 
 export function useReviewCounts(profileId: string, enabled: boolean) {

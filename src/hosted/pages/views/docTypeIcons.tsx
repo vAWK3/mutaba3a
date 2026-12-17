@@ -1,4 +1,5 @@
-import { CreditNoteIcon, FileIcon, IssuedReceiptIcon, TaxInvoiceIcon, TaxInvoiceReceiptIcon } from '../../../components/icons/generated';
+import { CreditNoteIcon, IssuedReceiptIcon, TaxInvoiceIcon, TaxInvoiceReceiptIcon } from '../../../components/icons/generated';
+import { QuoteGlyph, TransactionInvoiceGlyph } from '../../components/DirectionalIcons';
 import { useDirection } from '../../../lib/i18n/core';
 import { useTheme } from '../../../lib/theme';
 import type { IssuedDocType } from '../../api/client';
@@ -18,12 +19,11 @@ export function DocTypeIcon({ type }: { type: IssuedDocType }) {
       return <IssuedReceiptIcon className="hp-doc-icon" />;
     case 'CREDIT_NOTE':
       return <CreditNoteIcon className="hp-doc-icon hp-doc-icon--mirror" />;
-    // MUT-662: the tax invoice's sheet until Claude Design draws the payment request's own icon (follow-up).
+    // MUT-2141 (Claude Design): the transaction invoice's and the quote's own icons.
     case 'PAYMENT_REQUEST':
-      return <TaxInvoiceIcon className="hp-doc-icon" />;
-    // MUT-1975: the file icon until Claude Design draws the quote's own (follow-up, not debt).
+      return <TransactionInvoiceGlyph className="hp-doc-icon" />;
     case 'QUOTE':
-      return <FileIcon className="hp-doc-icon" />;
+      return <QuoteGlyph className="hp-doc-icon" />;
   }
 }
 

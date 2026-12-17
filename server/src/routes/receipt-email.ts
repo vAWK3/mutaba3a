@@ -14,7 +14,7 @@ import type { Logger } from '../logger.js';
 import { ownedProfilesOf, ownsProfile } from '../personal-profile.js';
 import type { RateLimiter } from '../rate-limit.js';
 import { reconcileSender, targetAccessOf } from '../receipt-email/access.js';
-import { ensureAccountEmailSender } from '../receipt-email/account-sender.js';
+import { ensureAccountEmailSender, landingOrganizationOf, senderProfileOf } from '../receipt-email/account-sender.js';
 import { gmailConfirmationViews, type GmailConfirmationBox } from '../receipt-email/gmail-confirmations.js';
 import {
   displaySenderEmail,
@@ -179,10 +179,6 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
     if (!(await hasFeature(store, user.id, 'email_receipts'))) throw new ApiError('NOT_FOUND', 'Not found');
   }
 
-  async function personalProfileOf(userId: string): Promise<Organization | null> {
-    return (await ownedProfilesOf(store, userId)).find((p) => p.personalOwnerUserId === userId) ?? null;
-  }
-
   async function planFacts(organization: Organization, now: Date): Promise<{ plan: UsagePlan; used: number; cap: number }> {
     const [plan, limits, counters] = await Promise.all([payerPlanOf(store, organization, now), limitsOf(store, now), store.usage.countersFor(subjectKeyOf(organization), [usageMonthOf(now)])]);
     const used = counters.find((c) => c.meter === 'EMAIL_RECEIPTS')?.count ?? 0;
@@ -246,10 +242,11 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
   async function senderView(sender: ReceiptEmailSenderRecord, callerId: string, now: Date) {
     const mine = sender.userId === callerId;
     const owner = mine ? null : await store.users.getById(sender.userId);
+    const profileId = sender.isAccountEmail ? ((await senderProfileOf(store, sender, accessOptions))?.id ?? sender.organizationId) : sender.organizationId;
     return {
       id: sender.id,
       email: sender.email,
-      profileId: sender.organizationId,
+      profileId,
       status: senderViewOf(sender, now),
       pausedReason: sender.status === 'DISABLED' ? (sender.disabledReason === 'READ_ONLY' ? ('read_only' as const) : ('no_access' as const)) : null,
       verifiedAt: sender.verifiedAt?.toISOString() ?? null,
@@ -299,12 +296,12 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
         shown = organization;
         asAccountant = access === 'accountant';
       }
-      const personal = await personalProfileOf(user.id);
+      const landing = await landingOrganizationOf(store, user);
       const before = await store.receiptEmailSenders.listForUser(user.id);
-      await ensureAccountEmail(user, before, shown && !asAccountant ? shown : personal, now);
+      await ensureAccountEmail(user, before, shown && !asAccountant ? shown : landing, now);
       const own = await Promise.all((await store.receiptEmailSenders.listForUser(user.id)).map((s) => reconcileSender(store, s, now, accessOptions)));
       const accountEmail = own.find((s) => s.isAccountEmail);
-      const monthProfile = shown ?? (accountEmail ? await store.organizations.getById(accountEmail.organizationId) : null) ?? personal;
+      const monthProfile = shown ?? (accountEmail ? await senderProfileOf(store, accountEmail, accessOptions) : null) ?? landing;
       let senders: ReceiptEmailSenderRecord[];
       if (shown && asAccountant) {
         senders = own.filter((s) => s.organizationId === shown.id);

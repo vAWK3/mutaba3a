@@ -1,5 +1,5 @@
 {
-  "version": "2.183.0",
+  "version": "2.184.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2026,6 +2026,13 @@
         "from_type": { "type": "enum", "values": ["quote", "payment_request", "tax_invoice", "tax_invoice_receipt", "receipt", "credit_note"], "description": "The type of the document whose list it was." },
         "to_type": { "type": "enum", "values": ["quote", "payment_request", "tax_invoice", "tax_invoice_receipt", "receipt", "credit_note"], "description": "The type of the document opened." },
         "position": { "type": "integer", "description": "Its place in the list, 1 for the first document of the chain." }
+      }
+    },
+    "home_review_group_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-2135 (epic MUT-2085, contract 2.184.0): a review group on Home was opened, by its Show all or by one of its rows. Never a name, an amount or a row.",
+      "properties": {
+        "group": { "type": "enum", "values": ["expenses", "income", "unknown", "statements"], "description": "Which group: expenses to review, income to review, income or expense?, statements to review." }
       }
     },
     "personal_hidden": {

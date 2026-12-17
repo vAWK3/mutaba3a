@@ -77,6 +77,11 @@ export interface StubStatementLink {
   revokedAt: string | null;
 }
 
+export interface TypeSuggestionStub {
+  docType: 'TAX_INVOICE' | 'TAX_INVOICE_RECEIPT' | 'RECEIPT' | 'PAYMENT_REQUEST' | 'QUOTE';
+  source: 'PREFERENCE' | 'LAST_TO_CLIENT' | 'LAST_BY_BUSINESS' | 'PROFILE_PREFERENCE' | 'DEFAULT';
+}
+
 export interface Logged {
   method: string;
   path: string;
@@ -577,6 +582,8 @@ export interface FakeApiSeed {
   payroll?: boolean;
   /** MUT-1580: GET /v1/issuing/due-suggestion answers this (days after the document date and its source); none when absent. */
   dueSuggestion?: { days: number | null; source: 'CUSTOMER' | 'PROFILE' | 'TERMS' | 'NONE' };
+  /** MUT-2141 (ISSUE_FIRST, pair with `extraFeatures: ['issue_first']`): GET /v1/issuing/type-suggestion answers `byCustomer[customerId]`, else `business`. Absent: the pack default. */
+  typeSuggestion?: { business?: TypeSuggestionStub; byCustomer?: Record<string, TypeSuggestionStub> };
   /** MUT-783 (MUT-782): the owner's VAT period on home, which turns the feature on. Absent: every vat-periods call answers 404, as with VAT_PERIOD_REMINDERS off. */
   vatPeriod?: StubVatPeriod;
   /**
@@ -1363,6 +1370,7 @@ export class FakeApi {
   private readonly documentLook: boolean;
   private readonly payroll: boolean;
   private readonly dueSuggestion: { days: number | null; source: string };
+  private readonly typeSuggestions: NonNullable<FakeApiSeed['typeSuggestion']>;
   /** MUT-1868: the foreign-currency gate and the official rates it freezes. */
   private readonly foreign: { rates: Partial<Record<string, string>>; rateDate: string } | null;
   private readonly issuerBankDetails: string | null;
@@ -1395,6 +1403,7 @@ export class FakeApi {
     this.documentLook = seed.documentLook === true;
     this.payroll = seed.payroll === true;
     this.dueSuggestion = seed.dueSuggestion ?? { days: null, source: 'NONE' };
+    this.typeSuggestions = seed.typeSuggestion ?? {};
     // MUT-1053/1054: a fix moves the library the way the server does: a match files the receipt, a copy leaves, Undo reverses both.
     if (this.booksCheck) {
       const removed = new Map<string, StubLibraryReceipt>();
@@ -3076,6 +3085,7 @@ export class FakeApi {
       }
       if (id === 'letterhead' && sub === 'preview' && subId === 'pdf' && method === 'POST') return this.documentLook ? { status: 200, contentType: 'application/pdf', body: LETTERHEAD_PDF } : notFound();
       if (id === 'due-suggestion' && method === 'GET') return json(this.dueSuggestion);
+      if (id === 'type-suggestion' && method === 'GET') return json((e.query.get('customerId') ? this.typeSuggestions.byCustomer?.[e.query.get('customerId')!] : undefined) ?? this.typeSuggestions.business ?? { docType: 'TAX_INVOICE', source: 'DEFAULT' });
       // MUT-864: the owner's one choice on a held number: Cancel the invoice. The item is an ordinary row again.
       if (id === 'allocation-decisions' && method === 'POST') {
         const heldKey = String((body as { heldKey?: unknown }).heldKey ?? '');
