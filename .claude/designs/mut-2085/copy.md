@@ -92,7 +92,7 @@ Same forms as the shipped `rowsToReview` (the Arabic word is أسطر, as shippe
 | recent.customers | Recent customers | آخر الزبائن | לקוחות אחרונים | new |
 | recent.fromSupplier | From a supplier | من مورّد | מספק | new. Not "Received": Received means money in |
 | month.title | This month | هذا الشهر | החודש הזה | exists |
-| month.private | Hidden so people near you don't see it | مخفي كي لا يراه من بجانبك | מוסתר כדי שאנשים לידכם לא יראו | new; he is Basel's; ADR-639 |
+| month.private | Hidden so people near you don't see it | مخفي كي لا يراه من بجانبك | מוסתר כדי שאנשים לידכם לא יראו | new; he is Basel's; ADR-641 |
 | month.show / hide | Show / Hide | إظهار / إخفاء | הצגה / הסתרה | exists |
 
 ## 5. The seven phone "To review" places (`code-survey-phone.md` §3)

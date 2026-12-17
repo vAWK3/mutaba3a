@@ -345,7 +345,7 @@ Issued / To issue / Bills due / Needs receipt / Books check and the missing-fiel
 Not checked: VoiceOver or TalkBack, a real iPad, a real device at the largest text.
 
 ## 10. Rules this design touches
-- **No totals on Home:** holds in every first frame; the reveal is the exception (ADR-639). `DESIGN.md:141` and `home.yaml` `waiting` need it written in.
+- **No totals on Home:** holds in every first frame; the reveal is the exception (ADR-641). `DESIGN.md:141` and `home.yaml` `waiting` need it written in.
 - **No explainer hints:** the privacy line is the approved exception and leaves once the figures show.
 - **One space and one purpose line per action:** Record without document has neither, because MUT-2140 makes it text beside Issue.
 - **Breakpoints:** none added.

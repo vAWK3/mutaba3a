@@ -29,7 +29,7 @@ Constants in one place, each commented: `DEFAULT_DAY = 1`, `LEARN_FROM_MONTHS = 
 An account that never had a statement is never late, and one left alone for 13 months stops being late.
 `lastAddedOn` = the newest CONFIRMED read's uploadedOn, or null.
 
-Basel's answer (option A, 2026-12-17, relayed by the board): late 5 days after the expected day, and the day is learned only from uploads in two different months. Due on the 10th: `DUE` from the 10th to the 14th, `LATE` from the 15th. ADR-638's wording belongs to MUT-2088's builder.
+Basel's answer (option A, 2026-12-17, relayed by the board): late 5 days after the expected day, and the day is learned only from uploads in two different months. Due on the 10th: `DUE` from the 10th to the 14th, `LATE` from the 15th. ADR-640's wording belongs to MUT-2088's builder.
 
 ### Storage
 - Migration `<date>_mut2088_statement_day`: `payment_accounts."statementDay" SMALLINT NULL`, CHECK `BETWEEN 1 AND 28`; index `bank_statement_reads ("organizationId", "paymentAccountId", "createdAt")`. Additive, template `20261211100000_mut1639_payment_account_issuer`. Learned days are never stored.
@@ -172,7 +172,7 @@ Event `home_review_group_opened {group}`. QA: `portal.home.review-groups` new; `
 Events `home_viewed`, `home_document_opened {direction, problem}`, `home_customer_opened`. QA: `portal.home.business`, `business-new`, `section-error` new. Depends on MUT-2163, MUT-2135, MUT-2092. Doesn't wait for MUT-2141 or MUT-2090.
 
 ### MUT-2146 · Portal reveal. M, sonnet
-`ux.md` §4.6, §4.7, §5; ADR-639. `pages/home/business/FiguresReveal.tsx`, in the space MUT-2145 leaves. No server work, no new art.
+`ux.md` §4.6, §4.7, §5; ADR-641. `pages/home/business/FiguresReveal.tsx`, in the space MUT-2145 leaves. No server work, no new art.
 1. **Its own read.** `GET /v1/summaries/activity` for this month, only on Show. Not `useReportActivity`: its key is shared with Reports and In & out, and its `placeholderData` shows the last period's figures while loading. Own key (`profileKey(id, 'home-figures', month)`), no placeholder, `gcTime: 0`, removed on hide. Needs `summaries:read` and `expenses:read`.
 2. Income = `received`, Expenses = `spent`, per currency, `DecimalAmount`, never summed. Each figure links to its page for the month.
 3. Hides on the button, Escape (top thing only), leaving Home, profile change, `visibilitychange` to hidden, `pagehide` (and `pageshow` from the back-forward cache starts hidden). A reply that arrives after hiding is dropped.
@@ -180,7 +180,7 @@ Events `home_viewed`, `home_document_opened {direction, problem}`, `home_custome
 5. Reversible halfway. Reduced motion: one 150 ms cross-fade for all, set by the component (`--duration-fade` is 0 there, `theme.css:144`), no rise, no stagger.
 6. Over 400 ms: covers stay still, the Button's spinner shows. Failure: one row with Try again.
 7. A new business gets no block: absent when the Home read's `documents`, `received` and `customers` are all empty and ok. That says so without asking for a figure. Any failed section: the block shows.
-Events `home_figures_revealed {surface}`, `home_figures_hidden {how}`. QA: `portal.home.figures-reveal` new. `DESIGN.md:141` and `home.yaml` `waiting` get the ADR-639 exception.
+Events `home_figures_revealed {surface}`, `home_figures_hidden {how}`. QA: `portal.home.figures-reveal` new. `DESIGN.md:141` and `home.yaml` `waiting` get the ADR-641 exception.
 
 ### MUT-2164 · Phone statements. M, sonnet
 `ux.md` §3.3, §3.4, §4.2, §4.8. Waits for icons D1 `card` and D2 `bank`.
@@ -195,7 +195,7 @@ Events `home_figures_revealed {surface}`, `home_figures_hidden {how}`. QA: `port
 ARB keys only, split by meaning: `expensesViewToReview`, `invoiceInboxSegmentToReview*`, `reviewTitle` on Capture, `receiptReviewCheck` (he). Places in `code-survey-phone.md` §3. One shared key that serves two meanings becomes two. A chip on a receipt that already shows what it is stays a short status. Golden or widget test per place at the largest text.
 
 ### MUT-2166 · Phone reveal. M, sonnet
-`ux.md` §4.6 to §4.8; ADR-639. No new art. Doesn't need MUT-2164.
+`ux.md` §4.6 to §4.8; ADR-641. No new art. Doesn't need MUT-2164.
 1. `home/sections/month_section.dart` with its own `autoDispose` provider over `/v1/summaries/activity`, memory only, never the Home cache. Same role rule as the portal.
 2. Hides through the lifecycle hook at `app.dart:425` (`inactive` on iOS is when the app switcher takes its picture, so hide there too, with `hidden` and `paused`), on leaving Home and on a profile change. A late reply is dropped.
 3. `ExcludeSemantics` isn't enough: while hidden the figures aren't in the tree.
