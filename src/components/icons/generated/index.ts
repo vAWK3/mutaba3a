@@ -64,6 +64,7 @@ export { PasswordIcon } from './PasswordIcon';
 export { PendingIcon } from './PendingIcon';
 export { PeopleIcon } from './PeopleIcon';
 export { PersonIcon } from './PersonIcon';
+export { PhotoIcon } from './PhotoIcon';
 export { PinIcon } from './PinIcon';
 export { PrintIcon } from './PrintIcon';
 export { PrivacyIcon } from './PrivacyIcon';
