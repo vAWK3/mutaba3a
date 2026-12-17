@@ -467,3 +467,12 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | turn-off (P) | Turn off | إيقاف | כיבוי | common | - | none: product word | ar: أوقفه | - |  |
 | fewer-like-this (P) | Fewer like this | أقل من هذا النوع | פחות מסוג זה | common | - | none: product word | ar: أقل من هذا · he: פחות כאלה | - |  |
 | copy-action (P) | Copy | نسخ | העתקה | common | - | none: product word | ar: انسخ | - | Copies text. A document's copy mark is copy-mark. |
+| linked-documents (P) | Linked documents | مستندات مرتبطة | מסמכים קשורים | common | - | none: product word |  | - | Approved with MUT-2132. The list on a document, a bill and an expense. |
+| link-document (P) | Link a document | ربط مستند | קישור מסמך | common | - | none: product word |  | - | Action row and pane title. Verbal noun. |
+| link-to (P) | Link to… | ربط بـ… | קישור ל… | common | - | none: product word |  | - | Action on a To review file. |
+| unlink (P) | Unlink | إزالة الربط | הסרת הקישור | common | - | none: product word |  | - | Avoid «إلغاء الربط»: إلغاء is the cancelled-document word (ملغى). |
+| unlinked (P) | Unlinked | أُزيل الربط | הקישור הוסר | common | - | none: product word |  | - | Toast after Unlink. |
+| linked-state (P) | Linked | مرتبط | מקושר | common | - | none: product word |  | - | A file already linked to this target. |
+| attach-as-receipt (P) | Attach as receipt | إرفاق كإيصال | צירוף כקבלה | common | - | none: product word |  | - | Filing; clears Needs receipt. Uses attach (إرفاق). |
+| matches (P) | Matches | يطابق | תואם | common | - | none: product word |  | - | Picker group heading. |
+| order (P) | Order | طلبية | הזמנה | common | - | none: product word |  | ar: أمر شراء | A buyer's order (purchase order). Avoid «أمر شراء» (formal, rare) and «طلب» (also request). |

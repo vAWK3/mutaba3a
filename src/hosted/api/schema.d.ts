@@ -32855,7 +32855,7 @@ export interface paths {
         put?: never;
         /**
          * Link a To-review file to an issued document as a paper (MUT-2178)
-         * @description Copies a READY To-review file into a paper of this document (its kind, number and date as given); the original stays in To review, so Unlink and Undo behave as on any paper. 404 RECEIPT_NOT_FOUND for a file that is not this profile's or is already filed; 422 ATTACHMENT_NOT_READY; 422 TOO_MANY_PAPERS. Needs the right to issue; 404 while LINKED_PAPERS is off. Audited as issued_document.paper_linked. Since 1.471.0-mut2178.
+         * @description Copies a READY file of this profile's receipts library (waiting in To review, or filed) into a paper of this document (its kind, number and date as given); the original stays where it is, so Unlink and Undo behave as on any paper. 404 RECEIPT_NOT_FOUND for a file that is not this profile's; 422 ATTACHMENT_NOT_READY; 422 TOO_MANY_PAPERS. Needs the right to issue; 404 while LINKED_PAPERS is off. Audited as issued_document.paper_linked. Since 1.471.0-mut2178.
          */
         post: {
             parameters: {

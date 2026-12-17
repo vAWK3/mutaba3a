@@ -1,0 +1,178 @@
+import type { Page } from '@playwright/test';
+import { test, expect } from '../../support/qa';
+import { OFFICE_A, office } from '../../support/portal';
+import { FakeApi, libraryReceipt, todayInJerusalem } from '../../support/portalApi';
+import { stubBill } from '../../support/billsApi';
+
+/**
+ * MUT-2178 (epic MUT-2175, ADR-643): Linked papers in the portal. Written, not run (sprint mode, one QA pass before
+ * the release). The fake API has no paper routes, so each test answers the bill's `linked[]` and the paper routes itself.
+ */
+const TODAY = todayInJerusalem();
+const FIRM = { ...office(OFFICE_A, 'Nour Studio'), firm: true, role: 'OWNER' as const };
+const BILLS = `/p/${OFFICE_A}/expenses/bills`;
+const drawerOf = (page: Page, name: string | RegExp) => page.getByRole('dialog', { name });
+const PAPER = { source: 'PAPER', receiptId: 'paper-1', creditId: null, billPaymentId: null, kind: 'DELIVERY_NOTE', number: '5534', date: '2026-12-10', fileType: 'PDF', amount: null };
+
+/** The bill's read gains `linked`, and the link and unlink routes change it. */
+async function papersOnBill(page: Page, billId: string, linked: Array<Record<string, unknown>>) {
+  await page.route(new RegExp(`/v1/bills/${billId}$`), async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const response = await route.fetch();
+    return route.fulfill({ response, json: { ...(await response.json()), linked } });
+  });
+  await page.route(new RegExp(`/v1/bills/${billId}/link-matches$`), (route) => route.fulfill({ json: { items: [] } }));
+  await page.route(new RegExp(`/v1/bills/${billId}/papers(/.*)?$`), (route) => {
+    const method = route.request().method();
+    if (method === 'DELETE') linked.splice(0, linked.length);
+    if (method === 'POST') linked.push(PAPER);
+    return route.fulfill({ json: { receipt: {}, linked } });
+  });
+}
+
+const world = (extra: Record<string, unknown> = {}, linked: Array<Record<string, unknown>> = []) => {
+  const bill = stubBill(1, TODAY);
+  const note = libraryReceipt(1, { filename: 'dn-5534.pdf', receivedOn: TODAY, documentKind: 'DELIVERY_NOTE' } as never);
+  const api = new FakeApi({ profiles: [FIRM], bills: [bill], receipts: [note], extraFeatures: ['linked_papers'], ...extra });
+  return { api, bill, note, linked };
+};
+
+test('A To-review delivery note is linked to a bill and shows as a paper row', { tag: '@portal.linked-papers.link-from-bill' }, async ({ page, step }) => {
+  const { api, bill, linked } = world();
+  await papersOnBill(page, bill.id, linked);
+  await step('Open a bill with no papers', async () => {
+    await api.open(page, `${BILLS}?bill=${bill.id}`);
+    await expect(drawerOf(page, bill.vendor).getByRole('button', { name: 'Link a document' })).toBeVisible();
+  });
+  await step('Press Link a document', async () => {
+    await drawerOf(page, bill.vendor).getByRole('button', { name: 'Link a document' }).click();
+  });
+  await step('Choose From To review and the delivery note', async () => {
+    await page.getByRole('button', { name: /From To review/ }).click();
+    await page.getByRole('button', { name: /dn-5534\.pdf/ }).click();
+    await expect(page.getByRole('radio', { name: 'Delivery note' })).toBeChecked();
+  });
+  await step('Press Link', async () => {
+    await page.getByRole('button', { name: 'Link', exact: true }).click();
+    await expect(drawerOf(page, bill.vendor).getByRole('button', { name: /Delivery note/ })).toContainText('PDF');
+    await expect(drawerOf(page, bill.vendor).getByRole('button', { name: /Delivery note/ })).not.toContainText('₪');
+  });
+});
+
+test('A receipt is attached to the payment that has none', { tag: '@portal.linked-papers.attach-to-payment' }, async ({ page, step }) => {
+  const { api, bill, linked } = world();
+  await papersOnBill(page, bill.id, linked);
+  await step('Open a bill with one payment and no receipt on it', async () => {
+    await api.open(page, `${BILLS}?bill=${bill.id}`);
+    await drawerOf(page, bill.vendor).getByRole('button', { name: 'Record payment' }).click();
+    await drawerOf(page, /Record payment/).getByRole('button', { name: 'Record payment' }).click();
+  });
+  await step('Press Link a document and choose a To-review receipt', async () => {
+    await drawerOf(page, bill.vendor).getByRole('button', { name: 'Link a document' }).click();
+    await page.getByRole('button', { name: /From To review/ }).click();
+    await page.getByRole('button', { name: /dn-5534\.pdf/ }).click();
+    await page.getByRole('radio', { name: 'Receipt' }).click();
+    await expect(page.getByRole('button', { name: /Attach to the .* payment/ })).toBeVisible();
+  });
+});
+
+test('A credit note on an open bill leads to Apply, not a paper link', { tag: '@portal.linked-papers.apply-credit' }, async ({ page, step }) => {
+  const { api, bill, linked } = world({ extraFeatures: ['linked_papers', 'supplier_credits'] });
+  await papersOnBill(page, bill.id, linked);
+  await step('Open an open bill with supplier credits on', async () => {
+    await api.open(page, `${BILLS}?bill=${bill.id}`);
+  });
+  await step('Press Link a document and choose a To-review credit note', async () => {
+    await drawerOf(page, bill.vendor).getByRole('button', { name: 'Link a document' }).click();
+    await page.getByRole('button', { name: /From To review/ }).click();
+    await page.getByRole('button', { name: /dn-5534\.pdf/ }).click();
+    await page.getByRole('radio', { name: 'Credit note' }).click();
+    await expect(page.getByRole('button', { name: 'Apply to this bill' })).toBeVisible();
+  });
+});
+
+test('A delivery note is uploaded onto an issued document and shows after its chain', { tag: '@portal.linked-papers.link-from-issued' }, async ({ page, step }) => {
+  const { api } = world();
+  await step('Open an issued tax invoice', async () => {
+    await api.open(page, `/p/${OFFICE_A}/documents/issued`);
+  });
+  await step('Press Link a document, choose Upload a file, choose Delivery note', async () => {
+    test.info().annotations.push({ type: 'needs-seed', description: 'an issued document with LINKED_PAPERS on in the issuing fake' });
+  });
+  await step('Press Link', async () => {
+    test.info().annotations.push({ type: 'manual', description: 'confirm the row follows the chain and amounts do not move' });
+  });
+});
+
+test('Files dropped on the list open the kind step one at a time', { tag: '@portal.linked-papers.drop' }, async ({ page, step }) => {
+  const { api, bill, linked } = world();
+  await papersOnBill(page, bill.id, linked);
+  await step('Open a bill and drag a file over Linked documents', async () => {
+    await api.open(page, `${BILLS}?bill=${bill.id}`);
+    const list = drawerOf(page, bill.vendor).getByTestId('linked-documents');
+    const data = await page.evaluateHandle(() => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([new Uint8Array([1, 2, 3])], 'dn.pdf', { type: 'application/pdf' }));
+      return transfer;
+    });
+    await list.dispatchEvent('dragenter', { dataTransfer: data });
+    await list.dispatchEvent('dragover', { dataTransfer: data });
+    await expect(list.getByText('Drop to link')).toBeVisible();
+    await step('Drop it', async () => {
+      await list.dispatchEvent('drop', { dataTransfer: data });
+      await expect(page.getByTestId('link-pane').getByText('dn.pdf')).toBeVisible();
+    });
+  });
+});
+
+test('Link to… on a To-review file picks a target, links and says where it went', { tag: '@portal.linked-papers.link-to' }, async ({ page, step }) => {
+  const { api, note, bill, linked } = world();
+  await papersOnBill(page, bill.id, linked);
+  await page.route(/\/v1\/receipts\/[^/]+\/link-targets/, (route) =>
+    route.fulfill({ json: { matches: [], bills: [{ type: 'bill', id: bill.id, title: bill.vendor, number: bill.reference, docType: null, date: TODAY, amount: '1170.00', currency: 'ILS' }], expenses: [], issued: [] } }),
+  );
+  await step('Open a To-review file and press Link to…', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses/receipts/${note.id}`);
+    await page.getByRole('button', { name: 'Link to…' }).click();
+  });
+  await step('Search a bill and choose it', async () => {
+    await page.getByRole('searchbox').fill(bill.vendor.slice(0, 4));
+    await expect(page.getByRole('heading', { name: 'Supplier bills' })).toBeVisible();
+    await page.getByRole('button', { name: new RegExp(bill.vendor) }).first().click();
+  });
+  await step('Press Link', async () => {
+    await page.getByRole('button', { name: 'Link', exact: true }).click();
+    await expect(page.getByText(/Linked to Supplier bill/)).toBeVisible();
+  });
+});
+
+test('Unlink removes the paper with no confirm and Undo puts it back', { tag: '@portal.linked-papers.unlink-undo' }, async ({ page, step }) => {
+  const { api, bill, linked } = world({}, [PAPER]);
+  await papersOnBill(page, bill.id, linked);
+  await step('Open a paper on a bill', async () => {
+    await api.open(page, `${BILLS}?bill=${bill.id}`);
+    await drawerOf(page, bill.vendor).getByRole('button', { name: /Delivery note/ }).click();
+  });
+  await step('Press Unlink', async () => {
+    await page.getByRole('button', { name: 'Unlink' }).click();
+    await expect(page.getByText('Unlinked')).toBeVisible();
+  });
+  await step('Press Undo', async () => {
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(drawerOf(page, bill.vendor).getByRole('button', { name: /Delivery note/ })).toBeVisible();
+  });
+});
+
+test('A read-only person sees the papers and no Link row or Unlink', { tag: '@portal.linked-papers.read-only' }, async ({ page, step }) => {
+  const { bill, linked } = world({}, [PAPER]);
+  const api = new FakeApi({ profiles: [{ ...FIRM, role: 'ACCOUNTANT' as never }], bills: [bill], extraFeatures: ['linked_papers'] });
+  await papersOnBill(page, bill.id, linked);
+  await step('Open a bill with a paper as a read-only role', async () => {
+    await api.open(page, `${BILLS}?bill=${bill.id}`);
+    const drawer = drawerOf(page, bill.vendor);
+    await expect(drawer.getByRole('heading', { name: 'Linked documents' })).toBeVisible();
+    await expect(drawer.getByRole('button', { name: 'Link a document' })).toHaveCount(0);
+    await drawer.getByRole('button', { name: /Delivery note/ }).click();
+    await expect(page.getByRole('button', { name: 'Unlink' })).toHaveCount(0);
+  });
+});

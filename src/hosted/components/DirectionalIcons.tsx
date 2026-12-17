@@ -1,4 +1,4 @@
-import { IssueDocumentIcon, IssueDocumentRtlIcon, QuoteIcon, QuoteRtlIcon, SuggestedIcon, SuggestedRtlIcon, TransactionInvoiceIcon, TransactionInvoiceRtlIcon } from '../../components/icons/generated';
+import { DeliveryNoteIcon, DeliveryNoteRtlIcon, OrderIcon, OrderRtlIcon, IssueDocumentIcon, IssueDocumentRtlIcon, QuoteIcon, QuoteRtlIcon, SuggestedIcon, SuggestedRtlIcon, TransactionInvoiceIcon, TransactionInvoiceRtlIcon } from '../../components/icons/generated';
 import type { IconProps } from '../../components/icons/generated/types';
 import { useDirection } from '../../lib/i18n/core';
 
@@ -17,4 +17,12 @@ export function TransactionInvoiceGlyph(props: IconProps) {
 
 export function SuggestedGlyph(props: IconProps) {
   return useDirection() === 'rtl' ? <SuggestedRtlIcon {...props} /> : <SuggestedIcon {...props} />;
+}
+
+/** MUT-2178 (epic MUT-2175): the kinds of paper a delivery note and an order carry; wired once every row of Linked documents can show one. */
+export function DeliveryNoteGlyph(props: IconProps) {
+  return useDirection() === 'rtl' ? <DeliveryNoteRtlIcon {...props} /> : <DeliveryNoteIcon {...props} />;
+}
+export function OrderGlyph(props: IconProps) {
+  return useDirection() === 'rtl' ? <OrderRtlIcon {...props} /> : <OrderIcon {...props} />;
 }

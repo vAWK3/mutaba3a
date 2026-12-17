@@ -1,0 +1,100 @@
+app: portal
+area: linked-papers
+title: "Linked papers: link a delivery note, order or receipt to a bill, an expense or an issued document (مستندات مرتبطة)"
+tier: secondary
+# MUT-2178 (epic MUT-2175, ADR-643; server MUT-2176/2177/2178): Linked documents holds outside papers beside the money rows.
+# Design: .claude/designs/linked-papers/ux-refined.md (A). Behind LINKED_PAPERS (`linked_papers` in /v1/me features).
+paths:
+  - src/hosted/components/linked/**
+  - src/hosted/data/linkedPapers.ts
+  - src/hosted/data/linkedPapersQueries.ts
+  - src/hosted/pages/views/issued/LinkedDocuments.tsx
+  - src/hosted/pages/views/ReceiptReview.tsx
+  - src/hosted/pages/views/ReceiptsGallery.tsx
+features:
+  - id: link-from-bill
+    title: A To-review delivery note is linked to a bill from Link a document and shows as a paper row
+    tier: secondary
+    tickets: [MUT-2178]
+    steps:
+      - Open a bill with no papers
+      - Press Link a document
+      - Choose From To review and the delivery note
+      - Press Link
+    expect:
+      - The delivery note's kind is already chosen and the primary reads Link
+      - The bill's list shows "Delivery note" with its date and PDF, and no amount
+      - The bill's total and Left are unchanged
+  - id: attach-to-payment
+    title: A receipt is attached to the payment that has none
+    tier: secondary
+    tickets: [MUT-2178]
+    steps:
+      - Open a bill with one payment and no receipt on it
+      - Press Link a document and choose a To-review receipt
+    expect:
+      - The primary reads Attach to the payment of that date
+      - Pressing it files the receipt on the payment's expense
+  - id: apply-credit
+    title: A credit note on an open bill leads to Apply, not a paper link
+    tier: secondary
+    tickets: [MUT-2178]
+    steps:
+      - Open an open bill with supplier credits on
+      - Press Link a document and choose a To-review credit note
+    expect:
+      - The primary reads Apply to this bill
+      - Pressing it opens the credit pane
+  - id: link-from-issued
+    title: A delivery note is uploaded onto an issued document and shows after its chain
+    tier: secondary
+    manual: true # the issuing fake has no LINKED_PAPERS seed yet; the spec only opens the page
+    tickets: [MUT-2178]
+    steps:
+      - Open an issued tax invoice
+      - Press Link a document, choose Upload a file, choose Delivery note
+      - Press Link
+    expect:
+      - The row shows after the chain rows with the kind, date and file type
+      - The document's amounts and next step are unchanged
+  - id: drop
+    title: Files dropped on the list open the kind step one at a time
+    tier: secondary
+    tickets: [MUT-2178]
+    steps:
+      - Open a bill and drag a file over Linked documents
+      - Drop it
+    expect:
+      - The list shows the dashed outline and "Drop to link"
+      - The kind step opens with the file
+  - id: link-to
+    title: Link to… on a To-review file picks a target, links and says where it went
+    tier: secondary
+    tickets: [MUT-2178]
+    steps:
+      - Open a To-review file and press Link to…
+      - Search a bill and choose it
+      - Press Link
+    expect:
+      - Matches come first, then Supplier bills, Expenses and Issued documents
+      - The notice reads Linked to the bill with Show
+  - id: unlink-undo
+    title: Unlink removes the paper with no confirm and Undo puts it back
+    tier: secondary
+    tickets: [MUT-2178]
+    steps:
+      - Open a paper on a bill
+      - Press Unlink
+      - Press Undo
+    expect:
+      - The row leaves and the notice offers Undo
+      - Undo restores the row; the file was never deleted
+  - id: read-only
+    title: A read-only person sees the papers and no Link row or Unlink
+    tier: secondary
+    tickets: [MUT-2178]
+    steps:
+      - Open a bill with a paper as a read-only role
+    expect:
+      - The heading and the paper row show
+      - There is no Link a document row and the paper's viewer has no Unlink

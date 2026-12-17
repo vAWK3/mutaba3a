@@ -45,7 +45,7 @@ export function paperLinkRoutes(store: LedgerStore, options: AttachmentOptions):
       path: '/v1/issued-documents/{documentId}/papers/from-receipt',
       tags: ['Issuing'],
       summary: 'Link a To-review file to an issued document as a paper (MUT-2178)',
-      description: `Copies a READY To-review file into a paper of this document (its kind, number and date as given); the original stays in To review, so Unlink and Undo behave as on any paper. 404 RECEIPT_NOT_FOUND for a file that is not this profile's or is already filed; 422 ATTACHMENT_NOT_READY; 422 TOO_MANY_PAPERS. Needs the right to issue; 404 while LINKED_PAPERS is off. Audited as issued_document.paper_linked. ${SINCE}`,
+      description: `Copies a READY file of this profile's receipts library (waiting in To review, or filed) into a paper of this document (its kind, number and date as given); the original stays where it is, so Unlink and Undo behave as on any paper. 404 RECEIPT_NOT_FOUND for a file that is not this profile's; 422 ATTACHMENT_NOT_READY; 422 TOO_MANY_PAPERS. Needs the right to issue; 404 while LINKED_PAPERS is off. Audited as issued_document.paper_linked. ${SINCE}`,
       security: PERSON,
       middleware: [requireScope('issuing:write')] as const,
       request: { params: IssuedDocumentIdParamSchema, body: jsonBody(PaperFromReceiptRequestSchema) },
@@ -59,7 +59,7 @@ export function paperLinkRoutes(store: LedgerStore, options: AttachmentOptions):
       const organization = await issuingProfileOf(store, c, 'issue');
       if (!(await store.issuing.getById(organization.id, documentId))) throw new ApiError('NOT_FOUND', 'No such document');
       const receipt = await store.expenseReceipts.getById(organization.id, body.receiptId);
-      if (!receipt || receipt.filingStatus !== 'TO_REVIEW') throw new ApiError('NOT_FOUND', 'No such receipt', { reason: 'RECEIPT_NOT_FOUND' });
+      if (!receipt) throw new ApiError('NOT_FOUND', 'No such receipt', { reason: 'RECEIPT_NOT_FOUND' });
       if (receipt.status !== 'READY') throw validationError('ATTACHMENT_NOT_READY', 'The upload has not been completed');
       if ((await store.attachments.countPapers(organization.id, documentId)) >= MAX_ISSUED_PAPERS) throw validationError('TOO_MANY_PAPERS', `A document holds at most ${MAX_ISSUED_PAPERS} papers`);
       const now = c.get('now')();
@@ -141,7 +141,7 @@ export function paperLinkRoutes(store: LedgerStore, options: AttachmentOptions):
         if (!(error instanceof ApiError)) throw error;
       }
       const searchable = (r: Row) => hit([r.title, r.number, r.amount]);
-      const strip = ({ side: _side, ...row }: Row) => row;
+      const strip = (row: Row) => ({ type: row.type, id: row.id, title: row.title, number: row.number, docType: row.docType, date: row.date, amount: row.amount, currency: row.currency });
       const matches = rankMatches(target, [...bills, ...expenses, ...issued], (r) => ({ ...r.side, id: r.id }), MATCH_WINDOW_DAYS, GROUP_MAX).map((m) => strip(m.item));
       const group = (rows: Row[]) => rows.filter(searchable).slice(0, GROUP_MAX).map(strip);
       return c.json({ matches: q === '' ? matches : matches.filter((m) => hit([m.title, m.number, m.amount])), bills: group(bills), expenses: group(expenses), issued: group(issued) }, 200);

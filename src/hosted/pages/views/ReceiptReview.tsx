@@ -34,6 +34,8 @@ import { vendorDefaultFills } from '../../lib/vendorDefaults';
 import { useMe, useProfile, useWriteGate } from '../../session/me';
 import { mayMoveReceiptsFrom } from '../../data/roleAccess';
 import { MoveReceiptDrawerHost } from '../../components/MoveReceiptDrawer';
+import { LinkToDrawer } from '../../components/linked/LinkToDrawer';
+import { useLinkedPapersOn } from '../../data/linkedPapersQueries';
 import { hasOtherProfiles, useMovedToast } from '../../components/useMovedToast';
 import type { ReceiptReviewSearch } from '../../data/filters';
 import { ReceiptsUnavailable } from './ReceiptsGallery';
@@ -104,6 +106,8 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
   const local = useIsLocalMode();
   const queue = useReceipts(profile.id, 'to_review');
   const movedToast = useMovedToast();
+  const papersOn = useLinkedPapersOn();
+  const [linkTo, setLinkTo] = useState(false);
   // MUT-503 (DR2): Move only where there is somewhere to move to and this profile may be written.
   // MUT-305: a firm submitter's receipts stay on the firm.
   const canMove = writable && hasOtherProfiles(me, profile.id) && mayMoveReceiptsFrom(profile);
@@ -111,6 +115,11 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
   const onMoved = (target: HostedProfile) => {
     const next = nextReceiptId(queue.data, receiptId);
     movedToast(target, receiptId);
+    void navigate({ to: next ? `/p/${profile.id}/expenses/receipts/${next}` : `/p/${profile.id}/expenses/receipts` });
+  };
+
+  const onLinkedTo = () => {
+    const next = nextReceiptId(queue.data, receiptId);
     void navigate({ to: next ? `/p/${profile.id}/expenses/receipts/${next}` : `/p/${profile.id}/expenses/receipts` });
   };
 
@@ -159,6 +168,11 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
             {t('hosted.receipts.move.action')}
           </Button>
         )}
+        {!filed && papersOn && writable && (
+          <Button variant="secondary" size="sm" onClick={() => setLinkTo(true)}>
+            {t('hosted.linkedDocs.linkTo')}
+          </Button>
+        )}
       </PageHeader>
       {/* MUT-1075: it came in by email; the day it arrived (the sender's address is not kept) */}
       {/* MUT-1080: only the email icon; its words show on hover, focus or tap. MUT-1143: a press opens the original email. */}
@@ -167,6 +181,7 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
           <EmailSourceMark interactive label={t('hosted.emailIn.filedFrom')} onPress={() => setShowEmail((on) => !on)} testId="receipt-original-email-open" />
         </p>
       )}
+      {linkTo && papersOn && writable && <LinkToDrawer profileId={profile.id} receipt={receipt.data} onClose={() => setLinkTo(false)} onLinked={onLinkedTo} />}
       {search.move && canMove && <MoveReceiptDrawerHost profile={profile} receiptId={receiptId} onClose={() => setSearch({ ...search, move: undefined })} onMoved={onMoved} />}
       <div className="hp-receipt-review" data-filing-status={receipt.data.filingStatus}>
         <section className="hp-receipt-review-preview">

@@ -1914,6 +1914,52 @@
         "starterPair": "Another document for this payment"
       }
     },
+    "linkedDocs": {
+      "add": "Link a document",
+      "linkTo": "Link to…",
+      "link": "Link",
+      "unlink": "Unlink",
+      "unlinked": "Unlinked",
+      "undo": "Undo",
+      "linkedTo": "Linked to {type} {number}",
+      "show": "Show",
+      "source": {
+        "upload": "Upload a file",
+        "toReview": "From To review · {count}",
+        "documents": "From Documents"
+      },
+      "matches": "Matches",
+      "already": "Linked",
+      "kind": "Document type",
+      "number": "Number",
+      "date": "Date",
+      "payment": "Payment",
+      "attachAsReceipt": "Attach as receipt",
+      "attachToPayment": "Attach to the {date} payment",
+      "applyToBill": "Apply to this bill",
+      "applyToExpense": "Apply to this expense",
+      "fileType": {
+        "label": "File type",
+        "pdf": "PDF",
+        "photo": "Photo"
+      },
+      "uploadFailed": "Didn't upload",
+      "linkFailed": "Couldn't link. Try again.",
+      "search": "Search by name, number or amount",
+      "noResults": "No results",
+      "more": "Show more",
+      "groups": {
+        "bills": "Supplier bills",
+        "expenses": "Expenses",
+        "issued": "Issued documents"
+      },
+      "drop": "Drop to link",
+      "dropCount": "{n} of {total}",
+      "untitled": "Document",
+      "results": "{count} results",
+      "billWord": "Supplier bill",
+      "expenseWord": "Expense"
+    },
     "receipts": {
       "kind": {
           "label": "Kind",
@@ -1923,6 +1969,8 @@
           "TAX_INVOICE_RECEIPT": "Tax invoice/receipt",
           "CARD_SLIP": "Card slip",
           "CREDIT_NOTE": "Credit note",
+          "DELIVERY_NOTE": "Delivery note",
+          "ORDER": "Order",
           "OTHER": "Other"
         },
       "listLabel": "Documents",

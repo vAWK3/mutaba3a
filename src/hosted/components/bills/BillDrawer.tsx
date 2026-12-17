@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { BrandLoader } from '../../../components/brand/BrandLoader';
 import { useLanguage } from '../../../lib/i18n/core';
@@ -28,6 +28,9 @@ import { CreditLineRow } from '../credits/CreditLineRow';
 import { CreditNoteIcon } from '../../../components/icons/generated';
 import { useSupplierCreditsOn } from '../../data/supplierCreditQueries';
 import { BillStatePill } from './BillStatePill';
+import { LinkedPapers } from '../linked/LinkedPapers';
+import { paperRowOf, waitingPayments, type LinkedRowModel } from '../../data/linkedPapers';
+import { useLinkedPapersOn } from '../../data/linkedPapersQueries';
 
 /**
  * One bill (MUT-309, S3), `?bill=<id>`. Its panes swap inside this one drawer (DESIGN.md: no drawer on a drawer):
@@ -170,6 +173,8 @@ function BillDetails({ profile, bill, canWrite, readOnly, open, recorded, byCred
   const [banner, setBanner] = useState<string | null>(null);
   const [closedMonth, setClosedMonth] = useState<string | null>(null);
   const today = todayInZone(profile.timezone);
+  const papersOn = useLinkedPapersOn();
+  const navigate = useNavigate();
   // MUT-1424: the cheque each CHEQUE payment was paid with (the bill's own read carries none).
   const chequesOn = useChequesOn();
   const withCheques = useBillPaymentCheques(profile.id, bill.id, chequesOn && bill.payments.some((p) => p.method === 'CHEQUE'));
@@ -331,7 +336,18 @@ function BillDetails({ profile, bill, canWrite, readOnly, open, recorded, byCred
           </ul>
         </section>
       )}
-      {bill.receipts.length > 0 && (
+      {papersOn && bill.linked ? (
+        <LinkedPapers
+          profileId={profile.id}
+          target={{ type: 'bill', id: bill.id }}
+          rows={bill.linked.map((item) => paperRowOf(item.source, item))}
+          context={{ creditsOn, billOpen: open, waiting: waitingPayments(bill), expenseNeedsReceipt: false }}
+          canWrite={canWrite}
+          onOpenMoney={(row: LinkedRowModel) => row.fileId && void navigate({ to: `/p/${profile.id}/expenses/receipts/${row.fileId}` as never })}
+          onApply={() => onPane('credit')}
+          onReread={onReread}
+        />
+      ) : bill.receipts.length > 0 ? (
         <section className="hp-bill-section">
           <h3>{t('hosted.bills.detail.receipt')}</h3>
           <ul className="hp-bill-receipts">
@@ -345,7 +361,7 @@ function BillDetails({ profile, bill, canWrite, readOnly, open, recorded, byCred
             ))}
           </ul>
         </section>
-      )}
+      ) : null}
     </Drawer>
   );
 }

@@ -6887,3 +6887,8 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Store contract: 300 + 305 + partial receipt on both stores; Prisma view parity (`test:db`).
 - Units: `requestCoverRefusal`, a 305 covering a request, share-305 settlement, flow rows and relation.
 - QA: owed with MUT-2169/2170.
+
+## MUT-2178 — Linked papers (portal, server gaps)
+- Units: `linkedPapers.test.ts` (outcome table, waiting payments, visibility matrix); `LinkedPapers.test.tsx` (Link row alone, read-only, paper row without an amount, Unlink with Undo, the link pane from To review).
+- Server: `routes-paper-links.test.ts`, `routes-paper-from-receipt.test.ts`.
+- QA: `qa/features/portal/linked-papers.yaml`, `qa/specs/portal/linked-papers.spec.ts` written, not run (sprint); `link-from-issued` is manual until the issuing fake has papers.

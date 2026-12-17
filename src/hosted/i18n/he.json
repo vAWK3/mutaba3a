@@ -1961,6 +1961,52 @@
         "starterPair": "מסמך נוסף לאותו תשלום"
       }
     },
+    "linkedDocs": {
+      "add": "קישור מסמך",
+      "linkTo": "קישור ל…",
+      "link": "קישור",
+      "unlink": "הסרת הקישור",
+      "unlinked": "הקישור הוסר",
+      "undo": "ביטול פעולה",
+      "linkedTo": "קושר ל{type} {number}",
+      "show": "הצגה",
+      "source": {
+        "upload": "העלאת קובץ",
+        "toReview": "מ«לבדיקה» · {count}",
+        "documents": "ממסמכים"
+      },
+      "matches": "תואם",
+      "already": "מקושר",
+      "kind": "סוג מסמך",
+      "number": "מספר",
+      "date": "תאריך",
+      "payment": "תשלום",
+      "attachAsReceipt": "צירוף כקבלה",
+      "attachToPayment": "צירוף לתשלום מ־{date}",
+      "applyToBill": "קיזוז מהחשבונית הזו",
+      "applyToExpense": "קיזוז מההוצאה הזו",
+      "fileType": {
+        "label": "סוג קובץ",
+        "pdf": "PDF",
+        "photo": "תמונה"
+      },
+      "uploadFailed": "לא הועלה",
+      "linkFailed": "הקישור נכשל. נסו שוב.",
+      "search": "חיפוש לפי שם, מספר או סכום",
+      "noResults": "אין תוצאות",
+      "more": "הצגת עוד",
+      "groups": {
+        "bills": "חשבוניות ספקים",
+        "expenses": "הוצאות",
+        "issued": "מסמכים שהופקו"
+      },
+      "drop": "שחררו לקישור",
+      "dropCount": "{n} מתוך {total}",
+      "untitled": "מסמך",
+      "results": "{count} תוצאות",
+      "billWord": "חשבונית ספק",
+      "expenseWord": "הוצאה"
+    },
     "receipts": {
       "kind": {
           "label": "סוג",
@@ -1970,6 +2016,8 @@
           "TAX_INVOICE_RECEIPT": "חשבונית מס/קבלה",
           "CARD_SLIP": "שובר אשראי",
           "CREDIT_NOTE": "חשבונית מס זיכוי",
+          "DELIVERY_NOTE": "תעודת משלוח",
+          "ORDER": "הזמנה",
           "OTHER": "אחר"
         },
       "listLabel": "מסמכים",
