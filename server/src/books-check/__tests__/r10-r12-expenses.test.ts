@@ -92,8 +92,8 @@ describe('R12 paid bill with no קבלה', () => {
 });
 
 describe('R13 cheque with no image', () => {
-  it('is dark until the cheque model: it finds nothing', () => {
-    expect(r13Findings()).toEqual([]);
+  it('finds nothing without cheques (MUT-1804 gives it the cheques; reconcile.test.ts covers it)', () => {
+    expect(r13Findings([])).toEqual([]);
   });
 });
 

@@ -49,11 +49,32 @@ export async function maybeStartBatchRun(deps: BooksCheckBatchDeps, organization
 export async function afterReceiptSettled(deps: BooksCheckBatchDeps, receiptId: string): Promise<void> {
   try {
     const receipt = await deps.store.expenseReceipts.getForJob(receiptId);
-    if (!receipt?.uploadBatchId || receipt.deletedAt) return;
-    await maybeStartBatchRun(deps, receipt.organizationId, receipt.uploadBatchId);
+    if (!receipt || receipt.deletedAt) return;
+    const batch = receipt.uploadBatchId ? await maybeStartBatchRun(deps, receipt.organizationId, receipt.uploadBatchId) : 'none';
+    // MUT-1804 (entry point 1, BOOKS_RECONCILE_ENABLED on): a receipt filed to To review alone (no batch run of its own)
+    // checks the profile once its read ends, so its item shows what the reconciliation found.
+    if (deps.reconcile?.on && receipt.filingStatus === 'TO_REVIEW' && (batch === 'small' || batch === 'none')) await startFilingRun(deps, receipt.organizationId);
   } catch (err) {
     deps.logger.warn({ code: 'books_check_batch_failed', receiptId, err: err instanceof Error ? err.name : 'error' }, 'books check for a batch not started');
   }
+}
+
+/**
+ * MUT-1804 (entry point 1): one ON_FILING run of the whole profile through the same job (same engine, keys and dismissals
+ * as the manual run, AC10–AC11). A run already going is the one that answers (no second run, no second copy).
+ */
+export async function startFilingRun(deps: BooksCheckBatchDeps, organizationId: string): Promise<boolean> {
+  const organization = await deps.store.organizations.getById(organizationId);
+  if (!organization) return false;
+  const { run, created } = await beginRun(deps, organization, { trigger: 'ON_FILING' });
+  if (!created) return false;
+  try {
+    await deps.dispatcher.enqueue(run.id, 0);
+  } catch {
+    deps.logger.warn({ code: 'books_check_enqueue_failed', runId: run.id }, 'books check job not queued; checking now');
+    await executeRun(deps, organization, run).catch(() => undefined);
+  }
+  return true;
 }
 
 /** The job: check a batch's RUNNING run. A redelivered task finds it DONE and does nothing (`none`). */

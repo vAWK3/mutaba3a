@@ -70,6 +70,8 @@ export interface BooksCheckRouteOptions {
   form101?: Form101Source | null;
   /** MUT-1795 (VAT_AT_RISK_ENABLED on): R17 reads the VAT at risk; `rates` = the official rates. Absent = off. */
   vatAtRisk?: { rates: VatAtRiskRates } | null;
+  /** MUT-1804 (BOOKS_RECONCILE_ENABLED): R18–R21 run; R13 reads the cheques either way. */
+  reconcile?: boolean;
 }
 
 const CountsByRuleSchema = z.object(Object.fromEntries(RULES.map((r) => [r, z.number().int()])) as Record<Rule, z.ZodNumber>).openapi('BooksCheckCountsByRule');
@@ -77,7 +79,7 @@ const CountsByRuleSchema = z.object(Object.fromEntries(RULES.map((r) => [r, z.nu
 const BooksCheckRunSchema = z
   .object({
     id: z.string().uuid(),
-    trigger: z.enum(['BATCH', 'ON_DEMAND', 'MONTH_CLOSE']),
+    trigger: z.enum(['BATCH', 'ON_DEMAND', 'MONTH_CLOSE', 'ON_FILING']),
     status: z.enum(['RUNNING', 'DONE', 'FAILED']),
     startedAt: z.string().datetime(),
     finishedAt: z.string().datetime().nullable(),
@@ -89,7 +91,7 @@ const NewestRunSchema = z
   .object({
     id: z.string().uuid(),
     status: z.enum(['RUNNING', 'DONE', 'FAILED']).openapi({ description: 'A RUNNING run older than 5 minutes died with its process and reads FAILED (reason STALE).' }),
-    trigger: z.enum(['BATCH', 'ON_DEMAND', 'MONTH_CLOSE']),
+    trigger: z.enum(['BATCH', 'ON_DEMAND', 'MONTH_CLOSE', 'ON_FILING']),
     startedAt: z.string().datetime(),
     finishedAt: z.string().datetime().nullable(),
     failure: z.object({ reason: z.enum(['STALE', 'ERROR']) }).nullable().openapi({ description: 'Only on a FAILED run: STALE = abandoned past the stale limit, ERROR = the check threw.' }),
@@ -264,7 +266,7 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
 
   function runDeps(c: Context<AppEnv>): BooksCheckRunDeps {
     const now = c.get('now');
-    return { store, paidWithSince: options.paidWithSince ?? null, writeOff: options.writeOff ?? false, form101: options.form101 ?? null, vatAtRisk: options.vatAtRisk ? { store, rates: options.vatAtRisk.rates } : null, taxIdentities: options.clientIdentity ? store.taxIdentities : null, fx: options.fx ? { store: options.fx.store, url: options.fx.url, timeoutMs: options.fx.timeoutMs, logger: options.logger, now } : null, logger: options.logger, now };
+    return { store, paidWithSince: options.paidWithSince ?? null, writeOff: options.writeOff ?? false, form101: options.form101 ?? null, vatAtRisk: options.vatAtRisk ? { store, rates: options.vatAtRisk.rates } : null, reconcile: { store, on: options.reconcile ?? false }, taxIdentities: options.clientIdentity ? store.taxIdentities : null, fx: options.fx ? { store: options.fx.store, url: options.fx.url, timeoutMs: options.fx.timeoutMs, logger: options.logger, now } : null, logger: options.logger, now };
   }
 
   app.openapi(

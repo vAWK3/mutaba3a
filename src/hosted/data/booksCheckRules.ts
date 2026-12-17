@@ -10,7 +10,7 @@ export const KINDS = ['copy', 'profiles', 'match', 'unfiled', 'noreceipt', 'bill
 export type Kind = (typeof KINDS)[number];
 
 /** Severity order of the groups: doubles overstate costs and VAT, then matches, then the rest (ux §5 decision 3). */
-export const KIND_OF_RULE: Record<BooksCheckRule, Kind> = { R1: 'copy', R6: 'copy', R2: 'match', R5: 'match', R3: 'unfiled', R4: 'noreceipt', R7: 'detail', R8: 'profiles', R9: 'detail', R10: 'paywith', R11: 'billdue', R12: 'billproof', R13: 'cheque', R14: 'writtenoff', R15: 'detail', R16: 'noreceipt', R17: 'noreceipt' };
+export const KIND_OF_RULE: Record<BooksCheckRule, Kind> = { R1: 'copy', R6: 'copy', R2: 'match', R5: 'match', R3: 'unfiled', R4: 'noreceipt', R7: 'detail', R8: 'profiles', R9: 'detail', R10: 'paywith', R11: 'billdue', R12: 'billproof', R13: 'cheque', R14: 'writtenoff', R15: 'detail', R16: 'noreceipt', R17: 'noreceipt', R18: 'detail', R19: 'detail', R20: 'detail', R21: 'detail' };
 
 /** Fix all takes only the sure copies, pairs and matches (the server's FIX_ALL_RULES, plan D3). */
 const FIX_ALL_RULES: ReadonlySet<BooksCheckRule> = new Set(['R1', 'R2', 'R5']);
@@ -232,8 +232,13 @@ export function rowOf(finding: BooksCheckFinding, subjects: BooksCheckSubjects =
       return { ...done(side, [side], { key: receiptId ? 'R8r' : 'R8e' }, { type: 'none' }), pair };
     }
     // MUT-1903: R15 (no accepted Form 101 this year) is drawn by the employer's Form 101 surfaces (MUT-1905); none here yet.
+    // MUT-1804: R13 and R18–R21 are drawn by MUT-2117 (Q2 pick A); none here yet.
     case 'R13':
     case 'R15':
+    case 'R18':
+    case 'R19':
+    case 'R20':
+    case 'R21':
       return done(null, [], null, { type: 'none' });
     case 'R17':
       // MUT-1796 (ADR-635): one finding per profile and VAT period; the row's words are the VAT line's (the figure comes from the same read), and Open lands on Needs receipt narrowed to the period.
