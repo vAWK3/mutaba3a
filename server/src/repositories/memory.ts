@@ -413,7 +413,7 @@ import { billOutstanding, billStatusFor, changesPaidMoney } from '../bills/state
 import { COPY_REPLAY_MS } from '../issuing/copies.js';
 import { BILL_DOC_TYPES, MONEY_DOC_TYPES, owedPaidBy, paidByOf, standsForAmount, type MoneyDocument } from '../issuing/billing-documents.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, shareEntryState, type EntryState } from '../issuing/ledger-plan.js';
-import { invoicesEarlierDocument, receiptInvoiceRefusal, receiptPaymentIds } from '../issuing/receipt-invoice.js';
+import { invoicesEarlierDocument, owedOf, receiptInvoiceRefusal, receiptPaymentIds, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
 import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/payment-lines.js';
 import { planRelease, splitCredit } from '../issuing/credit-split.js';
 import { currentConsent } from '../issuing/consent.js';
@@ -425,7 +425,7 @@ import { stateOf } from '../issuing/settlement.js';
 import { lockedShareOf, quoteFacts } from '../issuing/quote.js';
 import { inAmountRange, textMatches, type ListSearch } from '../search/list-search.js';
 import { compareIssued, cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, matchesSearch, parseSearch, type SearchableDocument } from '../issuing/list-filter.js';
-import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
+import { blocksCancel, paymentRequestFacts, referringToRequest, requestCoverRefusal, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DueReceivableInput } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
 import { clearanceOf } from '../issuing/clearance.js';
@@ -3435,7 +3435,23 @@ export class MemoryLedgerStore implements LedgerStore {
     let originalReceivable: ReceivableRecord | null = null;
     /** MUT-2167 (ADR-642): the receipt's Received a 305 for that receipt links to (it posts nothing). */
     let documentsPaymentId: string | null = null;
-    if (originalId && invoicesEarlierDocument(input)) {
+    /** MUT-2168 (ADR-642): the request's Owed a 305 for its open amount bills. */
+    let billsShareOf: string | null = null;
+    const requestFirst = originalId && invoicesEarlierDocument(input) ? docs.find((d) => d.id === originalId && d.docType === 'PAYMENT_REQUEST') : undefined;
+    if (requestFirst) {
+      const owed = requestFirst.receivableId ? this.recs.get(requestFirst.receivableId) : undefined;
+      const refusal = requestInvoiceRefusal(
+        {
+          request: requestFirst,
+          cancelled: this.issuedCancellations.has(requestFirst.id),
+          coveredMinor: paymentRequestFacts(requestFirst.grossMinor, this.referringDocuments(organizationId, requestFirst.id), null).coveredMinor,
+          owedOutstandingMinor: owed ? (owed.status === 'OPEN' ? outstanding(owed) : 0n) : null,
+        },
+        input,
+      );
+      if (refusal) return refusal;
+      billsShareOf = requestFirst.receivableId;
+    } else if (originalId && invoicesEarlierDocument(input)) {
       const receipt = docs.find((d) => d.id === originalId) ?? null;
       const paymentIds = receipt ? receiptPaymentIds(receipt) : [];
       const refusal = receiptInvoiceRefusal(
@@ -3454,8 +3470,16 @@ export class MemoryLedgerStore implements LedgerStore {
       // invoice-receipt.
       const credits = (d: IssuedDocumentRecord) => d.docType === 'TAX_INVOICE' || d.docType === 'TAX_INVOICE_RECEIPT';
       const original = docs.find((d) => d.id === originalId && (input.docType === 'CREDIT_NOTE' ? credits(d) : d.docType === 'TAX_INVOICE' || (d.docType === 'PAYMENT_REQUEST' && !this.issuedCancellations.has(d.id))));
-      const r = original?.receivableId ? this.recs.get(original.receivableId) : undefined;
+      // MUT-2168: a 400 may pay a 305 that bills a request's share (its money lands on the request's Owed); a credit note
+      // credits only a document with an Owed of its own.
+      const owedId = original ? (input.docType === 'CREDIT_NOTE' ? original.receivableId : owedOf(original)) : null;
+      const r = owedId ? this.recs.get(owedId) : undefined;
       if (!original || !r || original.customerId !== input.customerId) return { kind: 'original_not_found' };
+      if (original.docType === 'PAYMENT_REQUEST') {
+        // MUT-2168: never more than its documents leave uncovered; nothing once a 305 billed the rest.
+        const refusal = requestCoverRefusal(original.grossMinor, paymentRequestFacts(original.grossMinor, this.referringDocuments(organizationId, original.id), null).coveredMinor, input.composed.grossMinor);
+        if (refusal) return refusal;
+      }
       // MUT-660: a linked receipt names the invoice its payment already paid; nothing is allocated, so no outstanding check.
       if (linked) return this.issueLinked(input, at, entry!);
       const outstandingMinor = r.status === 'OPEN' ? outstanding(r) : 0n;
@@ -3559,7 +3583,7 @@ export class MemoryLedgerStore implements LedgerStore {
       settle(originalReceivable);
       creditId = credit.id;
     }
-    const document = this.writeIssued(input, at, id, number, { receivableId, paymentId, creditId, refundId, lineLinks });
+    const document = this.writeIssued(input, at, id, number, { receivableId, paymentId, creditId, refundId, lineLinks, shareReceivableId: billsShareOf });
     // MUT-735 (ADR-281): metered after the document, with no await in between (the memory store's transaction).
     this.meterIssued(input, id, document, at);
     if (input.fromQuote && quoteCovers !== null) this.writeQuoteConversion(input, id, quoteCovers, at);

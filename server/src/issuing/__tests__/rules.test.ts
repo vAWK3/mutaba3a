@@ -6,7 +6,7 @@ import { rulesFor } from '../rules.js';
 describe('rulesFor', () => {
   it('an Israeli profile gets Israel\'s rules, with the pack version', () => {
     const rules = rulesFor('IL', ['IL']);
-    expect(rules).toMatchObject({ country: 'IL', live: true, rulesVersion: '1.7.0' });
+    expect(rules).toMatchObject({ country: 'IL', live: true, rulesVersion: '1.8.0' });
     expect(rules.rules).toMatchObject({
       currency: { base: 'ILS', issuing: ['ILS'], foreign: [], rateSource: null },
       languages: { available: ['he', 'ar', 'en'], default: 'he' },

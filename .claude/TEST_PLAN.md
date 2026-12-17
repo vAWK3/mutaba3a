@@ -6880,3 +6880,9 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `src/hosted/pages/__tests__/BusinessHome.test.tsx`: the lane's lead (Issue document, Record without document, Add income gone, flag off keeps it), no switch and `?view=in-out`, recent documents merged by day with their links and events, recent customers, no amount, a new business draws no empty section, a failed section and a failed read, Needs you's two boxes, personal and flag-off keep today's page.
 - `src/hosted/data/__tests__/homeRecent.test.ts`: the merge (order, ties, limit, one list).
 - QA written, not run: `portal.home.business`, `business-new`, `section-error` (`qa/features/portal/home.yaml`).
+
+## MUT-2168: a tax invoice for a transaction invoice's open amount (server, ADR-642)
+- `routes-receipt-tax-invoice.test.ts`: 300 → 305 (no new Owed, 300 PAID, VAT once on the 305's date) → receipts against the 305 (PARTLY_PAID → PAID, no VAT); 300 → 320 part → 305 rest → 400 (VAT rows 45 + 45 = the 300's 90 once); a second 305 and a 320 after it are 409 REQUEST_SETTLED; cancel refused; a payment on the 300 waiting for its document withholds the step and refuses the 305; flag off; another client; exempt; flow (other step, chain INVOICES_REQUEST, 300 ISSUED, 305 offers Record payment and no credit note).
+- Store contract: 300 + 305 + partial receipt on both stores; Prisma view parity (`test:db`).
+- Units: `requestCoverRefusal`, a 305 covering a request, share-305 settlement, flow rows and relation.
+- QA: owed with MUT-2169/2170.

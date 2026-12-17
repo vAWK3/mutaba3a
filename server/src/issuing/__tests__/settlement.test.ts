@@ -19,6 +19,14 @@ describe('settlementOf (MUT-664, D22)', () => {
     expect(stateOf(forReceipt, null, [], null, '2026-12-10')).toMatchObject({ outstandingMinor: 0n, overdue: false });
   });
 
+  it('MUT-2168: a tax invoice billing a request\'s share is settled by what was paid past the part earlier documents covered', () => {
+    const share = doc({ receivableId: null, shareReceivableId: 'o1', paymentId: null, grossMinor: 300_000n });
+    const owedOf300 = (paidMinor: bigint) => ({ grossMinor: 1_000_000n, paidMinor, creditedMinor: 0n }) as ReceivableRecord;
+    expect(settlementOf(share, owedOf300(700_000n), [])).toEqual({ settledMinor: 0n, settlement: 'OPEN' });
+    expect(settlementOf(share, owedOf300(800_000n), [])).toEqual({ settledMinor: 100_000n, settlement: 'PARTLY_PAID' });
+    expect(settlementOf(share, owedOf300(1_000_000n), [])).toEqual({ settledMinor: 300_000n, settlement: 'PAID' });
+  });
+
   it('is cancelled when credit notes cover its gross', () => {
     expect(settlementOf(doc({}), owed(0n, 600_000n), [doc({ id: 'c1', docType: 'CREDIT_NOTE', originalId: 'd1', grossMinor: 600_000n })]).settlement).toBe('CANCELLED');
   });

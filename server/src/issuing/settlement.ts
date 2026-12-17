@@ -1,7 +1,7 @@
 import { isNoMoneyDocType } from './types.js';
 import type { IssuedDocumentRecord, ReceivableRecord } from '../repositories/ports.js';
 import type { PaymentRequestFacts } from './payment-request.js';
-import { documentsReceipt } from './receipt-invoice.js';
+import { billsRequestShare, documentsReceipt } from './receipt-invoice.js';
 
 /**
  * MUT-1641 (ADR-496): Postgres mirrors this file, `deliveryOf` and `paymentRequestFacts` in the view
@@ -22,6 +22,8 @@ import { documentsReceipt } from './receipt-invoice.js';
  * |                     |                                          | else PAID / PARTLY_PAID / OPEN                 |
  * | tax invoice for a   | gross                                    | PAID (MUT-2167: the receipt's money came       |
  * | receipt (MUT-2167)  |                                          | first; `documentsReceipt`)                     |
+ * | tax invoice for a   | paid + credited on the request's Owed     | PAID / PARTLY_PAID / OPEN (MUT-2168,           |
+ * | request's open part | past its earlier part, ≤ gross            | `billsRequestShare`)                           |
  * | payment request     | what its 320s/400s cover (MUT-662), ≤ gross | its MUT-662 status, UNPAID shown as OPEN     |
  */
 export type Settlement = 'OPEN' | 'PARTLY_PAID' | 'PAID' | 'CANCELLED';
@@ -41,7 +43,11 @@ export function settlementOf(doc: IssuedDocumentRecord, owed: ReceivableRecord |
   if (credited >= doc.grossMinor) return { settledMinor: doc.grossMinor, settlement: 'CANCELLED' };
   if (doc.docType === 'TAX_INVOICE_RECEIPT') return { settledMinor: doc.grossMinor, settlement: 'PAID' };
   if (documentsReceipt(doc)) return { settledMinor: doc.grossMinor, settlement: 'PAID' };
-  const covered = owed ? owed.paidMinor + owed.creditedMinor : credited;
+  // MUT-2168: a 305 for a request's open amount bills the last part of the request's Owed: what was paid past the part
+  // its earlier documents covered is its own.
+  const before = billsRequestShare(doc) && owed ? owed.grossMinor - doc.grossMinor : 0n;
+  const paid = owed ? owed.paidMinor + owed.creditedMinor - before : credited;
+  const covered = paid < 0n ? 0n : paid;
   const settledMinor = covered > doc.grossMinor ? doc.grossMinor : covered;
   return { settledMinor, settlement: settledMinor >= doc.grossMinor ? 'PAID' : settledMinor > 0n ? 'PARTLY_PAID' : 'OPEN' };
 }

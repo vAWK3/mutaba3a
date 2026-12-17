@@ -388,7 +388,7 @@ export interface IssuedPdf {
 }
 
 /** MUT-572: an allocation that didn't come back, as the answer the person can act on. Nothing was issued in any case. */
-/** MUT-2167 (ADR-642): a tax invoice the receipt it names can't take. A second one for the same receipt is a conflict. */
+/** MUT-2167/2168 (ADR-642): a tax invoice the receipt or transaction invoice it names can't take; a 320/400 against a closed 300. */
 function originalRefusedError(reason: OriginalRefusal): ApiError {
   switch (reason) {
     case 'RECEIPT_ALREADY_DOCUMENTED':
@@ -398,9 +398,12 @@ function originalRefusedError(reason: OriginalRefusal): ApiError {
     case 'RECEIPT_REVERSED':
       return validationError(reason, "This receipt's payment was reversed", { field: 'appliesToDocumentId' });
     case 'CURRENCY_MISMATCH':
-      return validationError(reason, "A tax invoice for a receipt is in the receipt's currency", { field: 'currency' });
+      return validationError(reason, "A tax invoice for an earlier document is in that document's currency", { field: 'currency' });
     case 'AMOUNT_MISMATCH':
-      return validationError(reason, "A tax invoice for a receipt is for the receipt's amount", { field: 'lines' });
+      return validationError(reason, "A tax invoice for an earlier document is for the receipt's amount, or what is left of the transaction invoice", { field: 'lines' });
+    case 'REQUEST_SETTLED':
+      // MUT-2168 (ADR-642): a tax invoice billed what was left of this transaction invoice: payments go against the tax invoice.
+      return new ApiError('CONFLICT', 'A tax invoice closed this transaction invoice; issue the receipt against the tax invoice', { field: 'appliesToDocumentId', reason });
   }
 }
 
@@ -1217,8 +1220,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     // MUT-662: an invoice-receipt may settle a payment request (the store refuses any other original for it).
     // MUT-2167 (ADR-642): a tax invoice may document a receipt (the money came first); `invoicesEarlierOn` checks the flag.
     const invoicesEarlier = invoicesEarlierDocument({ docType: body.docType, appliesToDocumentId: body.appliesToDocumentId ?? null });
-    needs(body.docType === 'RECEIPT' || body.docType === 'TAX_INVOICE_RECEIPT' || invoicesEarlier || !body.appliesToDocumentId, 'appliesToDocumentId', 'only a receipt or an invoice-receipt pays an earlier document, and a tax invoice documents a receipt');
-    needs(!invoicesEarlier || (!body.fromEntry && !body.dueDate), invoicesEarlier && body.fromEntry ? 'fromEntry' : 'dueDate', 'a tax invoice for a receipt stands on the receipt: no entry and no due date');
+    needs(body.docType === 'RECEIPT' || body.docType === 'TAX_INVOICE_RECEIPT' || invoicesEarlier || !body.appliesToDocumentId, 'appliesToDocumentId', 'only a receipt or an invoice-receipt pays an earlier document, and a tax invoice documents a receipt or a transaction invoice');
+    needs(!invoicesEarlier || (!body.fromEntry && !body.dueDate), invoicesEarlier && body.fromEntry ? 'fromEntry' : 'dueDate', 'a tax invoice for an earlier document stands on it: no entry and no due date');
     // MUT-1481: `payment` or `payments[]`, never both; a recorded entry or a bundle says how it was paid itself.
     if (body.payment && body.payments) throw validationError('PAYMENT_OR_PAYMENTS', 'Send payment or payments, not both', { field: 'payments' });
     const saysHowPaid = !!body.payment || !!body.payments || body.fromEntry?.kind === 'received' || !!body.fromBundle;

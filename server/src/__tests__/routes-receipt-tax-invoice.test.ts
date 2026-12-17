@@ -184,3 +184,122 @@ describe('the flow map: a receipt without its tax document (MUT-2167)', () => {
     expect(exempt.nextSteps.some((s: { from: string }) => s.from === 'RECEIPT')).toBe(false);
   });
 });
+
+/**
+ * MUT-2168 (ADR-642, flow-map question 2, Basel 2026-12-17): a transaction invoice (300) then a tax invoice (305) for its
+ * open amount. The 305 bills the 300's Owed and closes the 300: no second Owed, VAT once over the whole chain, and no
+ * tax invoice/receipt against the 300 after it. 500.00 net = 590.00 gross, 90.00 VAT.
+ */
+describe('a tax invoice for a transaction invoice\'s open amount (MUT-2168)', () => {
+  const forRequest = (w: Awaited<ReturnType<typeof world>>, requestId: string, gross: string, over: Record<string, unknown> = {}) =>
+    w.post({ appliesToDocumentId: requestId, pricesIncludeVat: true, lines: line(gross), documentDate: '2026-11-05', ...over });
+
+  it('300 → 305 for all of it → receipts: no new Owed, the 300 closes, VAT once on the 305\'s date, the 305 is collected by receipts', async () => {
+    const h = harness();
+    const w = await world(h);
+    const request = await w.issue({ docType: 'PAYMENT_REQUEST', documentDate: '2026-11-01' });
+    const before = await w.money();
+    expect(await w.vat()).toBe('0.00');
+    const res = await forRequest(w, request.id, '590.00');
+    expect(res.status, await res.clone().text()).toBe(201);
+    const invoice = (await read(res)) as { id: string; receivableId: string | null };
+    expect(invoice.receivableId).toBeNull();
+    expect(await w.money()).toEqual(before);
+    expect(await w.vat()).toBe('90.00');
+    expect(await w.vatRows()).toEqual([['2026-11-05', '90.00']]);
+    expect(await w.get(request.id)).toMatchObject({ settlement: 'PAID' });
+    expect(await w.get(invoice.id)).toMatchObject({ settlement: 'OPEN', outstanding: '590.00' });
+    // A tax invoice/receipt against the closed 300 would report the VAT again: refused.
+    const again = await w.post({ docType: 'TAX_INVOICE_RECEIPT', appliesToDocumentId: request.id, payment: paid('2026-11-05'), lines: line('590.00'), pricesIncludeVat: true });
+    expect(again.status).toBe(409);
+    expect(await reasonOf(again)).toBe('REQUEST_SETTLED');
+    // Payments are receipts against the 305; they add no VAT.
+    await w.issue({ docType: 'RECEIPT', documentDate: '2026-11-05', appliesToDocumentId: invoice.id, payment: paid('2026-11-05'), lines: line('300.00') });
+    expect(await w.get(invoice.id)).toMatchObject({ settlement: 'PARTLY_PAID', outstanding: '290.00' });
+    await w.issue({ docType: 'RECEIPT', documentDate: '2026-11-05', appliesToDocumentId: invoice.id, payment: paid('2026-11-05'), lines: line('290.00') });
+    expect(await w.get(invoice.id)).toMatchObject({ settlement: 'PAID', outstanding: '0.00' });
+    expect(await w.vat()).toBe('90.00');
+    expect(await w.books()).toBe('90.00');
+  });
+
+  it('300 → 320 for part → 305 for the rest → 400: the VAT rows add up to the 300\'s VAT once', async () => {
+    const h = harness();
+    const w = await world(h);
+    const request = await w.issue({ docType: 'PAYMENT_REQUEST', documentDate: '2026-11-01' });
+    await w.issue({ docType: 'TAX_INVOICE_RECEIPT', documentDate: '2026-11-02', appliesToDocumentId: request.id, payment: paid('2026-11-02'), lines: line('250.00') });
+    expect(await w.vat()).toBe('45.00');
+    // What is left: 590.00 − 295.00.
+    const short = await forRequest(w, request.id, '590.00');
+    expect(short.status).toBe(422);
+    expect(await reasonOf(short)).toBe('AMOUNT_MISMATCH');
+    const res = await forRequest(w, request.id, '295.00');
+    expect(res.status, await res.clone().text()).toBe(201);
+    const invoice = (await read(res)) as { id: string };
+    expect(await w.vat()).toBe('90.00');
+    expect((await w.vatRows()).sort()).toEqual([['2026-11-02', '45.00'], ['2026-11-05', '45.00']]);
+    await w.issue({ docType: 'RECEIPT', documentDate: '2026-11-05', appliesToDocumentId: invoice.id, payment: paid('2026-11-05'), lines: line('295.00') });
+    expect(await w.vat()).toBe('90.00');
+    expect(await w.get(invoice.id)).toMatchObject({ settlement: 'PAID' });
+    expect(await w.get(request.id)).toMatchObject({ settlement: 'PAID' });
+  });
+
+  it('nothing left is 409 REQUEST_SETTLED; a second 305 too; the 300 can no longer be cancelled', async () => {
+    const h = harness();
+    const w = await world(h);
+    const request = await w.issue({ docType: 'PAYMENT_REQUEST' });
+    expect((await forRequest(w, request.id, '590.00')).status).toBe(201);
+    const again = await forRequest(w, request.id, '590.00');
+    expect(again.status).toBe(409);
+    expect(await reasonOf(again)).toBe('REQUEST_SETTLED');
+    const cancel = await h.app.request(`/v1/issued-documents/${request.id}/cancel`, json({}, { ...w.on, ...idem() }));
+    expect(cancel.status).toBeGreaterThanOrEqual(400);
+    expect(await w.vat()).toBe('90.00');
+  });
+
+  it('refused while a payment on the 300 waits for its own document, while the flag is off, and for another client', async () => {
+    const h = harness();
+    const w = await world(h);
+    const request = (await w.issue({ docType: 'PAYMENT_REQUEST' })) as { id: string; receivableId: string | null };
+    const settled = await h.app.request('/v1/receivables/settle', json({ customerId: w.customerId, currency: 'ILS', issue: false, allocations: [{ receivableId: request.receivableId, amount: '100.00' }] }, { ...w.on, ...idem() }));
+    expect(settled.status, await settled.clone().text()).toBe(201);
+    const res = await forRequest(w, request.id, '590.00');
+    expect(res.status).toBe(422);
+    expect(await reasonOf(res)).toBe('AMOUNT_MISMATCH');
+    // The step is not offered then: the payment's own document comes first.
+    expect((await w.get(request.id)).nextSteps.others.some((s: { docType: string }) => s.docType === 'TAX_INVOICE')).toBe(false);
+    const other = await w.newCustomer('Other Ltd.');
+    expect((await forRequest(w, request.id, '490.00', { customerId: other })).status).toBe(404);
+
+    const off = harness(false);
+    const v = await world(off);
+    const r2 = await v.issue({ docType: 'PAYMENT_REQUEST' });
+    const refused = await forRequest(v, r2.id, '590.00');
+    expect(refused.status).toBe(422);
+    expect(await reasonOf(refused)).toBe('FIELD_NOT_ALLOWED_FOR_TYPE');
+  });
+
+  it('the flow map: an open 300 offers the 305 for its open amount (other); after it the chain reads INVOICES_REQUEST and the 300 ISSUED; the 305 offers Record payment, no credit note', async () => {
+    const h = harness();
+    const w = await world(h);
+    const request = await w.issue({ docType: 'PAYMENT_REQUEST' });
+    const open = await w.get(request.id);
+    expect(open.nextSteps.main).toMatchObject({ action: 'RECORD_PAYMENT', docType: 'TAX_INVOICE_RECEIPT' });
+    expect(open.nextSteps.others).toContainEqual({ action: 'ISSUE', docType: 'TAX_INVOICE', appliesToDocumentId: request.id, quoteId: null, fromEntry: null, amount: '590.00', currency: 'ILS' });
+    const invoice = (await read(await forRequest(w, request.id, '590.00'))) as { id: string };
+    expect((await w.get(request.id)).nextSteps).toEqual({ main: null, others: [] });
+    const doc = await w.get(invoice.id);
+    expect(doc.nextSteps.main).toMatchObject({ action: 'RECORD_PAYMENT', docType: 'RECEIPT', appliesToDocumentId: invoice.id, amount: '590.00' });
+    expect(doc.nextSteps.others).toEqual([]);
+    expect(doc.chain.map((i: { id: string; relation: string; state: string }) => [i.id, i.relation, i.state])).toEqual([
+      [request.id, 'ROOT', 'ISSUED'],
+      [invoice.id, 'INVOICES_REQUEST', 'OPEN'],
+    ]);
+  });
+
+  it('never for an exempt dealer', async () => {
+    const h = harness();
+    const w = await world(h, EXEMPT);
+    const request = await w.issue({ docType: 'PAYMENT_REQUEST' });
+    expect((await forRequest(w, request.id, '500.00')).status).toBe(422);
+  });
+});
