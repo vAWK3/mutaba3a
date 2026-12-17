@@ -113,9 +113,9 @@ Ready now: one deck serves A, B and C. Source: `ux.md` §6. Output: the final ta
 5. Send the table to the Review Desk. UI tickets may build on the draft; they don't merge before it is approved.
 Depends on nothing. If the pick changes words, only those rows change.
 
-## Tickets that wait for the pick (MUT-2144)
+## Screen tickets: layout A · Lane and page (Basel, 2026-12-17)
 
-What holds under every alternative. Layout, order and motion are filled in after the pick.
+Order, spacing, components and states: `ux.md`. Motion and icons: the moments pass.
 
 ### Issuing on Home follows MUT-2140's layout A (Basel, 2026-12-17)
 Source: `plan/mut-2132`, `.claude/designs/mut-2132/ux.md`.
@@ -141,7 +141,9 @@ Places the lane, the waiting groups, recent documents (issued and received merge
 ### MUT-2146 · Portal reveal. M, sonnet
 `pages/home/FiguresReveal.tsx`. No server work: `GET /v1/summaries/activity` for the month is **fetched on reveal only**, so a hidden figure is never in the page or the cache (`gcTime: 0`, dropped on hide). Same source as In & out. Hides on leaving Home, `visibilitychange` to hidden, `pagehide`, and its own button. Hidden state has no numbers, masked digits or aria values; covers have one fixed size. Under reduced motion `--duration-fade` is 0 (`theme.css:144`), so the cross-fade sets its own 150 ms, as `CountingAmount` does. Shown only where the role can read income. Per currency, `DecimalAmount`, never summed. Event `home_figures_revealed {surface}` and `home_figures_hidden {how}`. QA: `portal.home.figures-reveal` new. ADR-639.
 
-If Basel accepts the default, the In & out switch leaves the business Home (MUT-2145) and `?view=in-out` keeps working. `DESIGN.md:141` and `home.yaml` `waiting` get the ADR-639 exception.
+**Its own read.** Don't reuse `useReportActivity`: its key is shared with Reports and In & out, and its `placeholderData` shows the last period's figures while loading. Use a separate key (`profileKey(id, 'home-figures', month)`), `placeholderData` off, `gcTime: 0`, `enabled` only while shown, and remove the query on hide. Needs `summaries:read` and `expenses:read`.
+
+The In & out switch leaves the business Home (MUT-2145) and `?view=in-out` keeps working. `DESIGN.md:141` and `home.yaml` `waiting` get the ADR-639 exception.
 
 ### MUT-2164 · Phone statements. M, sonnet
 `HomePayload.statements` parsed leniently; section in `home/sections/`; Statement in `record_entries.dart:38` using the existing Statement entry. Day picker in `payment_accounts_sheet.dart`. `DUE` with a past date has no mark; only the server's `LATE` does. Absent when the key is missing.
@@ -151,6 +153,14 @@ ARB keys only, split by meaning: `expensesViewToReview`, `invoiceInboxSegmentToR
 
 ### MUT-2166 · Phone reveal. M, sonnet
 Own provider over `/v1/summaries/activity`, `autoDispose`, memory only. Hides through the lifecycle hook at `app.dart:425` (`hidden` and `paused`) and on leaving Home. `ExcludeSemantics` isn't enough: while hidden the figures aren't in the tree. Reduced motion: `MMotion.reduceMotionFade`.
+
+### Analytics, one contract for portal and phone
+- `home_viewed` and `home_document_opened` exist for ios and android (2.172.0). Add the emitter `portal`; never define them twice. `home_viewed` keeps `profile_kind, cards, nudges, partial` and gains optional `late_statements` (bool). `home_document_opened` keeps `problem` and gains optional `direction` (issued | received).
+- New: `home_add_action`, `statement_day_set`, `home_review_group_opened`, `home_customer_opened`, `home_figures_revealed`, `home_figures_hidden`, `home_statement_tapped`. Never a name, number, tail, day or amount.
+- The first ticket to merge in each group bumps the contract; the phone copies it.
+
+### Flag
+`business_home` (on). Where it is off, for personal profiles and signed out, today's Home stays. MUT-2135 is the one change that also reaches it.
 
 ### Build order
 MUT-2088 and MUT-2163 now · MUT-2092 · then MUT-2135 → MUT-2090 → MUT-2145 → MUT-2146, and on the phone MUT-2165 → MUT-2164 → MUT-2166 after MUT-2092. One portal builder at a time: all four touch `HomeTodo.tsx` or its styles.
