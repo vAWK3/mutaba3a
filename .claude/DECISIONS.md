@@ -471,6 +471,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-630 | The business Home payload is one server route with ranked cards, no amounts and fail-soft per source; Remind keeps only the last reminder date (MUT-2043, epic MUT-2041; builds on ADR-601, ADR-532, ADR-487), 2026-12-16 | Active. | 2026-12-16 |
 | ADR-631 | The bell lists accountant messages, document inquiries, accountant requests and pushed reminders, derived per source; a dot, not a count (MUT-2083, epic MUT-2041; amends ADR-601 d3 "open"; builds on ADR-630, ADR-531, ADR-508), 2026-12-16 | Active. | 2026-12-16 |
 | ADR-634 | One business record holds the branding: MTB3A has every field of Malafat's brand pack, edited in MTB3A only, in three tiers; the brand-pack push is retired (MUT-1883, epic MUT-1747; builds on ADR-542, ADR-557; supersedes ADR-513 d5), 2026-12-17 | Active. | 2026-12-17 |
+| ADR-638 | A payment account's expected statement day is chosen by the person or learned from their confirmed uploads; only the chosen day is stored (MUT-2088, epic MUT-2085; keeps ADR-445's no-analytics rule), 2026-12-17 | Proposed (plan; Basel's D1 to D3 of 2026-12-16 decided). Renumber at merge if taken. | 2026-12-17 |
 <!-- index:end -->
 
 ---
@@ -11806,3 +11807,20 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 5. Sign in with Malafat into MTB3A stays for existing users (no longer the default); retired for new users once MAL-1691 ships (later ticket).
 6. **A valid MTB3A account comes first** (Basel, 2026-12-12): the OIDC flow never creates an account. A person without one is sent to MTB3A's normal quick sign-up (Starter plan step and the usual steps) with the pending authorize request kept; when sign-up finishes they return to it and finish signing in to the app. An expired request returns `login_required` to the app, which starts again.
 7. **Profile choice** (Basel's pick, 2026-12-12: "A with B's hint"): MTB3A asks which profile after sign-in, only when two or more qualify; the sign-in card already shows the profile the app will get, with a way to change it. Before sign-in the name comes only from the client's signed request object (RFC 9101, `profile_hint` + `profile_hint_name`, verified against its JWKS); MTB3A never looks up a profile name for a signed-out visitor. After sign-in the hint is checked against eligible profiles.
+
+## ADR-638: A payment account's expected statement day is chosen by the person or learned from their confirmed uploads; only the chosen day is stored (MUT-2088, epic MUT-2085; keeps ADR-445's no-analytics rule), 2026-12-17
+
+**Status:** Proposed (epic-ops planner; the product rule is Basel's, 2026-12-16). Renumber at merge if taken.
+
+**Context.** Home says when each card's or bank account's statement is due. Nothing stores a cadence, and the printed period is not read from the PDF.
+
+**Decision.**
+1. Cadence belongs to the payment account, monthly, a day from 1 to 28. Day 1 until something better is known.
+2. After 2 confirmed statements on the account, the day is the median upload day of the newest 6, on a 28-day ring so month ends don't average to the middle. Only statements in the same profile count, whichever member uploaded them. No PostHog, no consent lookup.
+3. `payment_accounts.statementDay` holds a chosen day only and always wins; null means learning. The learned day is worked out on each read, so Undo and Delete correct it by themselves.
+4. The state (added, to confirm, due, late) is derived on read by one pure module. A statement uploaded but not confirmed is never late; an account that never had one is never late.
+5. Served by `GET /v1/bank-statements/schedule` (any profile) and as `statements` on the business Home read, from one loader. Dates only, never an amount (ADR-630).
+
+**Rejected.** Storing the learned day (goes stale on Undo); learning from transaction dates (a quiet card teaches the wrong day); a plain median (uploads on the 28th and the 1st would give the 15th).
+
+**Consequences.** Reads with no linked account teach nothing. Reminders can reuse the module later.
