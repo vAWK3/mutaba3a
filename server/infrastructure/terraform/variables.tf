@@ -815,7 +815,7 @@ variable "supplier_credits" {
 }
 
 variable "vat_at_risk_enabled" {
-  description = "MUT-1795 (epic MUT-1402, ADR-635): sets VAT_AT_RISK_ENABLED=true: the VAT at risk on expenses still needing a receipt (GET /v1/expenses/vat-at-risk) and Books check R17. false (default) = the route answers 404 FEATURE_OFF and R17 never runs. Turn on with the portal and phone tickets (MUT-1796, MUT-1797)."
+  description = "MUT-1795 (epic MUT-1402, ADR-635): sets VAT_AT_RISK_ENABLED=true: the VAT at risk on expenses still needing a receipt (GET /v1/expenses/vat-at-risk) and Books check R17. false (default) = the route answers 404 FEATURE_OFF and R17 never runs. Production turns it on from the 2026-12-18 release with the portal (MUT-1796); the phone (MUT-1797) follows (Basel, 2026-12-17)."
   type        = bool
   default     = false
 }

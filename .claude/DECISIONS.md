@@ -11742,6 +11742,8 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 7. **Later on the line** (amendment 2, Basel's pick A): a per-profile, per-period preference so every device agrees. `POST`/`DELETE /v1/expenses/vat-at-risk/later {periodKey}` (idempotent; owner and bookkeeper; an accountant reads only) store it in `BooksCheckDismissal` as `VATLINE:p:<periodKey>` with the periodKey's hash as fingerprint (no migration); the GET answers `later`. The engine never emits `VATLINE:` keys, so Later never hides R17, and the next period shows the line again.
 **Why:** the figure a business acts on before filing, kept honest: recorded and estimated apart, foreign never guessed, a missing rate never shown as 0. **Reversible:** yes, the flag; nothing is stored beyond the R17 findings.
 
+**Update (Basel, 2026-12-17):** on from the next release with the portal alone (`vat_at_risk_enabled = true` in `production.tfvars`); the phone line (MUT-1797) is not built yet and follows in a later phone release.
+
 ## ADR-636: Statement-to-books reconciliation in the Books check: R13 revised, R18-R21, findings on To review items (MUT-1804, epic MUT-1402), 2026-12-17
 
 **Status:** Active, dark behind `BOOKS_RECONCILE_ENABLED` (Basel D2 = A, 2026-12-17: on only after he has read one month of dry-run counts). Brief `.claude/designs/statement-books-reconciliation.md` (approved 2026-12-12); its R14-R17 are renumbered R18-R21 (R14-R16 were taken, R17 is ADR-635).
