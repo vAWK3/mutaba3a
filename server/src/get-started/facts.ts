@@ -2,7 +2,7 @@ import { agentAccessOf } from '../features.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { taxAuthorityPlanOf } from '../issuing/tax-authority-plan.js';
 import { defaultPack, packFor } from '../jurisdictions/index.js';
-import { ownedProfilesOf } from '../personal-profile.js';
+import { ownedOrCoOwnedProfilesOf, ownedProfilesOf } from '../personal-profile.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
 import { setupMissing } from '../routes/issuing.js';
 import { userSubjectKey } from '../usage/subject.js';
@@ -44,7 +44,13 @@ export async function getStartedFactsOf(input: GetStartedInput): Promise<GetStar
   const asAccountant = await store.accountantGrants.listActiveByAccountant(userId);
   if (asAccountant.length > 0) return { ...NOTHING, accountantWithGrant: true };
 
-  const [features, owned, firsts, user] = await Promise.all([store.features.activeFor(userId), ownedProfilesOf(store, userId), store.usage.firstEventsOf([userSubjectKey(userId)], ['SCAN']), store.users.getById(userId)]);
+  const [features, owned, held, firsts, user] = await Promise.all([
+    store.features.activeFor(userId),
+    ownedProfilesOf(store, userId),
+    ownedOrCoOwnedProfilesOf(store, userId),
+    store.usage.firstEventsOf([userSubjectKey(userId)], ['SCAN']),
+    store.users.getById(userId),
+  ]);
   const agentAccess = agentAccessOf(features, input.agentAccessForAll ?? false);
   const accountantAccess = features.includes('accountant_access');
 
@@ -54,7 +60,9 @@ export async function getStartedFactsOf(input: GetStartedInput): Promise<GetStar
 
   const [issuingProfiles, accountantInvited, claudeConnected, hasClient, hasExpense] = await Promise.all([
     issuingProfilesOf(input, owned),
-    accountantAccess ? accountantInviteOn(store, owned, now) : false,
+    // The accountant step reads every profile the person may share: co-owned ones and a Malafat firm they're a partner of
+    // included, so an invite another owner sent counts.
+    accountantAccess ? accountantInviteOn(store, held, now) : false,
     agentAccess ? liveAgentOf(store, userId, now) : false,
     business ? anyClientOn(store, businesses) : false,
     business ? anyExpenseOn(store, businesses) : false,
@@ -64,7 +72,7 @@ export async function getStartedFactsOf(input: GetStartedInput): Promise<GetStar
     accountantWithGrant: false,
     agentAccess,
     accountantAccess,
-    ownsProfile: owned.length > 0,
+    ownsProfile: held.length > 0,
     issuingProfiles,
     taxAuthorityConfigured: input.taxEnvironment !== null,
     scanned: firsts.length > 0,
@@ -109,7 +117,7 @@ async function issuingProfilesOf(input: GetStartedInput, owned: readonly Organiz
   );
 }
 
-/** A pending (not yet expired) or active invite on a profile the person owns. */
+/** A pending (not yet expired) or active invite on a profile the person owns or co-owns. */
 async function accountantInviteOn(store: LedgerStore, owned: readonly Organization[], now: Date): Promise<boolean> {
   const lists = await Promise.all(owned.map((organization) => store.accountantGrants.listByOrganization(organization.id)));
   return lists.some((grants) => grants.some((g) => g.status === 'ACTIVE' || (g.status === 'PENDING' && g.inviteExpiresAt.getTime() > now.getTime())));
