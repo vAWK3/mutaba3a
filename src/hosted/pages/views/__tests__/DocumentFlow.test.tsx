@@ -35,7 +35,7 @@ const base = (o: Record<string, unknown> = {}) => ({
   ...o,
 });
 
-function portal(doc: Record<string, unknown>, features: string[] = []) {
+function portal(doc: Record<string, unknown>, features: string[] = [], extra: Record<string, Handler> = {}) {
   const routes: Record<string, Handler> = {
     'GET /v1/me': () => ok(meWith(features)),
     ...emptyProfileRoutes(),
@@ -47,6 +47,7 @@ function portal(doc: Record<string, unknown>, features: string[] = []) {
     [`GET /v1/issued-documents/${PR}`]: () => ok(doc),
     [`GET /v1/issued-documents/${CN}`]: () => ok({ ...base({ id: CN, docType: 'CREDIT_NOTE', displayNumber: 'CN-0001', settlement: null, outstanding: null, receivableId: null }) }),
     [`GET /v1/receivables/${RID}`]: () => ok({ id: RID, origin: 'ISSUED_DOCUMENT', originId: PR, outstanding: '500.00', credited: '0.00', gross: '590.00', status: 'OPEN', currency: 'ILS', customerId: CLIENT, version: 1 }),
+    ...extra,
     'POST /v1/issued-documents/preview': () => ok({ lines: [{ net: '1.00', vat: '0.00', gross: '1.00' }], net: '1.00', vat: '0.00', gross: '1.00', vatRateBasisPoints: 1800, fx: null, vatTreatment: 'STANDARD', allocation: null, creditNote: null, warnings: [], validUntil: null, fromQuote: null }),
   };
   stubApi(routes);
@@ -110,6 +111,39 @@ describe('the document page renders the server\'s steps (MUT-2142)', () => {
     expect(await screen.findByTestId('issued-main-action')).toHaveTextContent('Record payment');
     expect(screen.queryByTestId('next-step')).not.toBeInTheDocument();
     expect(screen.queryByTestId('linked-documents')).not.toBeInTheDocument();
+  });
+});
+
+describe('a tax invoice for an earlier document (MUT-2169, ADR-642)', () => {
+  const t = (key: string) => key;
+  const none = { t, from: 'next_step' as const, quoteStart: () => null, creditStart: () => ({}) };
+  it('maps the receipt step: the receipt is the original, the client and the receipt\'s amount come with it', () => {
+    const open = stepStart({ id: RID, customerId: CLIENT, currency: 'ILS', receivableId: null }, step({ action: 'ISSUE', docType: 'TAX_INVOICE', appliesToDocumentId: RID, amount: '590.00' }), none);
+    expect(open).toMatchObject({ docType: 'TAX_INVOICE', appliesToDocumentId: RID, customerId: CLIENT, pricesIncludeVat: true, lines: [expect.objectContaining({ unitPrice: '590.00', pricesIncludeVat: true })] });
+  });
+  it('maps the transaction invoice step with its open amount and a foreign currency', () => {
+    const open = stepStart({ id: PR, customerId: CLIENT, currency: 'USD', receivableId: RID }, step({ action: 'ISSUE', docType: 'TAX_INVOICE', appliesToDocumentId: PR, amount: '120.00', currency: 'USD' }), none);
+    expect(open).toMatchObject({ docType: 'TAX_INVOICE', appliesToDocumentId: PR, currency: 'USD', lines: [expect.objectContaining({ unitPrice: '120.00' })] });
+  });
+  it('the drawer sends appliesToDocumentId with the tax invoice', async () => {
+    let sent: Record<string, unknown> | null = null;
+    const main = step({ action: 'ISSUE', docType: 'TAX_INVOICE', appliesToDocumentId: PR, amount: '590.00' });
+    const { user } = portal(base({ nextSteps: { main, others: [] }, chain: [] }), [], {
+      'POST /v1/issued-documents': (r) => {
+        sent = r.body as Record<string, unknown>;
+        return ok({ id: 'doc-9', ...sent, docType: 'TAX_INVOICE' }, 201);
+      },
+    });
+    await user.click(await screen.findByTestId('issued-main-action'));
+    const drawer = within(await screen.findByRole('dialog', { name: 'Issue a document' }));
+    await waitFor(() => expect(drawer.getByTestId('issue-submit')).toBeEnabled());
+    await user.click(drawer.getByTestId('issue-submit'));
+    await waitFor(() => expect(sent).toMatchObject({ docType: 'TAX_INVOICE', appliesToDocumentId: PR, customerId: CLIENT }));
+  });
+  it('Linked documents shows a tax invoice that documents a receipt or closes a transaction invoice', async () => {
+    portal(base({ nextSteps: { main: null, others: [] }, chain: [chainItem(PR, 'PAYMENT_REQUEST', 'TI-0020', 'OPEN', true), chainItem('t2', 'TAX_INVOICE', 'TX-0003', 'ISSUED', false, 'INVOICES_REQUEST'), chainItem('t3', 'TAX_INVOICE', 'TX-0004', 'ISSUED', false, 'DOCUMENTS_RECEIPT')] }));
+    const rows = within(await screen.findByTestId('linked-documents')).getAllByRole('button');
+    expect(rows.map((r) => r.textContent)).toEqual([expect.stringContaining('TI-0020'), expect.stringMatching(/Tax invoice.*TX-0003/), expect.stringMatching(/Tax invoice.*TX-0004/)]);
   });
 });
 
