@@ -80,6 +80,8 @@ export interface ApiShellDependencies {
   quotes?: boolean;
   /** MUT-2152 (DOCUMENT_FLOW, ADR-637): each document's next steps and chain, and `document_flow` in /v1/me. Absent = off: the fields are absent. */
   documentFlow?: boolean;
+  /** MUT-2143 (DELIVERY_NOTES, ADR-639): the delivery note. Absent = off: issuing one is 422 FEATURE_OFF and the rules hide it. */
+  deliveryNotes?: boolean;
   /** MUT-2175 (LINKED_PAPERS, ADR-643): linked papers, and `linked_papers` in /v1/me. Absent = off. */
   linkedPapers?: boolean;
   /** MUT-1662 (WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. Absent = ON. */
@@ -194,6 +196,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('supplierCredits', deps.supplierCredits ?? false);
     c.set('quotes', deps.quotes ?? false);
     c.set('documentFlow', deps.documentFlow ?? false);
+    c.set('deliveryNotes', deps.deliveryNotes ?? false);
     c.set('linkedPapers', deps.linkedPapers ?? false);
     c.set('writeOff', deps.writeOff ?? true);
     c.set('serverEvents', logger);

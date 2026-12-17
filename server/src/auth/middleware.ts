@@ -209,6 +209,8 @@ export type AppEnv = {
     quotes: boolean;
     /** MUT-2152 (app-shell.ts, from DOCUMENT_FLOW, ADR-637): documents carry `nextSteps` and `chain`; off, both are absent. */
     documentFlow: boolean;
+    /** MUT-2143 (app-shell.ts, from DELIVERY_NOTES, ADR-639): the delivery note; off, issuing one is 422 FEATURE_OFF. */
+    deliveryNotes: boolean;
     /** MUT-2175 (app-shell.ts, from LINKED_PAPERS, ADR-643): bills and expenses carry `linked[]`, issued documents `papers[]`; off, they are absent. */
     linkedPapers: boolean;
     /** MUT-1662 (app-shell.ts, from WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. */

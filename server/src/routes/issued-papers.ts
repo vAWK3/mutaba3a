@@ -17,7 +17,7 @@ import { errorResponses, notFoundResponse, validationResponse } from './shared.j
 
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
 const json = <T>(description: string, schema: T) => ({ description, content: { 'application/json': { schema } } });
-const SINCE = 'Since 1.468.0-mut2176.';
+const SINCE = 'Since 1.470.0-mut2176.';
 /** How far a paper's date may sit from a document's to count as recent. */
 const MATCH_WINDOW_DAYS = 14;
 const MATCH_READ = 100;

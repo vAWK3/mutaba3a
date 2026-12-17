@@ -10,12 +10,12 @@ Names per the glossary (ADR-567): 300 Transaction invoice / فاتورة صفق�
 |---|---|---|---|
 | Quote, open or partly issued | Issue from quote → the client's preferred target (preference TAX_INVOICE_FIRST → Tax invoice; PAYMENT_REQUEST_FIRST → Transaction invoice; ON_PAYMENT or none → Tax invoice/receipt) | the other `quoteTargets` (Tax invoice, Transaction invoice, Tax invoice/receipt). Cancel stays in the document's menu (not a document step) | client, lines or the share line (MUT-1975 `proposalOf`), the remaining amount |
 | Quote, issued in full / cancelled / expired with nothing issued | none | (expired: Issue from quote stays allowed, MUT-1975 answer 4: shown as an other step) | |
-| Transaction invoice (300), open | Record payment → Tax invoice/receipt for the amount paid | **Tax invoice for the open amount** (Basel Q2 = yes, 2026-12-17; **MUT-2168**: the 305 bills the 300's Owed share, the 300 closes, VAT counts once; until it merges: not offered). Cancel request stays in the menu | client, lines, open amount, `appliesToDocumentId` = the 300 |
+| Transaction invoice (300), open | Record payment → Tax invoice/receipt for the amount paid | **Tax invoice for the open amount** (Basel Q2 = yes, 2026-12-17; **MUT-2168**, built: the 305 bills the 300's Owed share, the 300 closes, VAT counts once; withheld while a payment on the 300 waits for its own document). Cancel request stays in the menu | client, lines, open amount, `appliesToDocumentId` = the 300 |
 | Transaction invoice, settled or cancelled | none | | |
 | Tax invoice (305), something still to collect | Record payment → Receipt for the amount paid | Credit note | client, open amount |
 | Tax invoice, collected in full | none | (Credit note stays in the menu, not as a next step) | |
 | Tax invoice/receipt (320) | none | | |
-| Receipt (400) with no tax document, registered business | **Tax invoice for the receipt's amount** (Basel Q1 = yes, 2026-12-17; §47; **MUT-2167**: the 305 links to the receipt and its Received, posts no second income, VAT once from the 305; until it merges: not offered) | | client, amount = receipt total, `appliesToDocumentId` = the receipt |
+| Receipt (400) with no tax document, registered business | **Tax invoice for the receipt's amount** (Basel Q1 = yes, 2026-12-17; §47; **MUT-2167**, built: the 305 links to the receipt and its Received, posts no second income, VAT once from the 305 on its date) | | client, amount = receipt total, `appliesToDocumentId` = the receipt |
 | Receipt against an invoice | none | | |
 | Credit note (330) | none | | |
 | Delivery note (200), open (MUT-2143) | none until MUT-2173 (planned: Tax invoice, or tax invoice/receipt by the client's preference, from one or several of the client's open notes; waits Q3) | | |

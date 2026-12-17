@@ -281,6 +281,7 @@ describe('buildUniformFile', () => {
   it('totals each document type for the documents report', () => {
     const file = buildUniformFile(input([doc('TAX_INVOICE', 1), doc('TAX_INVOICE', 2), doc('RECEIPT', 1)]));
     expect(file.byType).toEqual([
+      { docType: 'DELIVERY_NOTE', count: 0, grossMinor: 0n },
       { docType: 'PAYMENT_REQUEST', count: 0, grossMinor: 0n },
       { docType: 'TAX_INVOICE', count: 2, grossMinor: shekels(1180) * 2n },
       { docType: 'TAX_INVOICE_RECEIPT', count: 0, grossMinor: 0n },

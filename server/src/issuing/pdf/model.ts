@@ -2,7 +2,7 @@ import type { IssuedDocumentRecord, IssuedPaymentLine } from '../../repositories
 import { israeliBankByCode } from '../../banking/israeli-banks.js';
 import { roundHalfUpDiv } from '../../vat.js';
 import { HOME_COUNTRY } from '../export.js';
-import { CANCELLED_MARK, DOCUMENT_LANGUAGES, docTypeTitle, documentNumberLabel, EXPIRED_MARK, LEGACY_PAYMENT_REQUEST_NOTICE, packBefore, PAYMENT_REQUEST_NOTICE, QUOTE_NOTICE, TITLES_RENAMED_IN_PACK, type DocumentLanguage } from '../labels.js';
+import { CANCELLED_MARK, DELIVERY_NOTE_NOTICE, DOCUMENT_LANGUAGES, docTypeTitle, documentNumberLabel, EXPIRED_MARK, LEGACY_PAYMENT_REQUEST_NOTICE, packBefore, PAYMENT_REQUEST_NOTICE, QUOTE_NOTICE, TITLES_RENAMED_IN_PACK, type DocumentLanguage } from '../labels.js';
 import { PDF_LABELS, type PdfLabels } from './labels.js';
 import { accentOf, type AccentKey } from '../types.js';
 import { changeMinorOf, linesOfDocument } from '../payment-lines.js';
@@ -43,6 +43,8 @@ export interface PdfLine {
   unitPrice: string;
   amount: string;
   exempt: boolean;
+  /** MUT-2143: a delivery-note line's unit as typed (empty when none); '' on every other line. */
+  unit: string;
 }
 
 /**
@@ -55,6 +57,8 @@ export interface PdfSignature {
   signerName: string | null;
   stamp: Buffer | null;
   handLine: { label: string } | null;
+  /** MUT-2143 (ADR-639): a delivery note's second hand line, for whoever receives the goods (our choice; the law asks only the issuer's). */
+  receiverLine: { label: string } | null;
 }
 
 export interface PdfViewModel {
@@ -81,7 +85,10 @@ export interface PdfViewModel {
   lines: PdfLine[];
   /** Subtotal, discount, net, VAT: shown above the grand total when they say something. */
   totals: LabelValue[];
-  grand: LabelValue;
+  /** MUT-2143: null on a delivery note issued without prices (no totals at all). */
+  grand: LabelValue | null;
+  /** MUT-2143 (ADR-639): a delivery note: the lines carry a unit column, and its prices columns only when it has prices. */
+  delivery: { pricesShown: boolean } | null;
   pricesIncludeVat: boolean;
   /** MUT-1867 (MUT-667): a foreign-currency document's shekel figures and the rate line, under the grand total; null in ILS. */
   shekel: { heading: string; rows: LabelValue[]; rate: string } | null;
@@ -208,7 +215,9 @@ function signatureBlock(doc: IssuedDocumentRecord, l: PdfLabels, options: PdfRen
     image,
     signerName: image ? str(issuer['signerName']) : null,
     stamp: options.stampImage && str(issuer['stampId']) ? Buffer.from(options.stampImage) : null,
-    handLine: issuer['signLine'] === true ? { label: l.signHere } : null,
+    // MUT-2143: a delivery note always prints the issuer's line to sign (directives s.8) and one for the receiver.
+    handLine: doc.docType === 'DELIVERY_NOTE' ? { label: l.issuerSignature } : issuer['signLine'] === true ? { label: l.signHere } : null,
+    receiverLine: doc.docType === 'DELIVERY_NOTE' ? { label: l.receivedBy } : null,
   };
 }
 
@@ -231,6 +240,8 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
   if (doc.dueDate && (doc.docType === 'TAX_INVOICE' || doc.docType === 'PAYMENT_REQUEST')) meta.push({ label: l.due, value: formatDate(doc.dueDate) });
   // MUT-1975 (ADR-627): until when a quote stands.
   if (doc.docType === 'QUOTE' && doc.validUntil) meta.push({ label: l.validUntil, value: formatDate(doc.validUntil) });
+  // MUT-2143 (ADR-639, Addendum 12): when the goods left, for the carrier's copy.
+  if (doc.docType === 'DELIVERY_NOTE' && doc.exitTime) meta.push({ label: l.exitTime, value: doc.exitTime });
   if (doc.allocationNumber) meta.push({ label: l.allocation, value: doc.allocationNumber });
   // MUT-725 (ADR-513 d4): the matter, as frozen in the customer snapshot at issue.
   const matter = str(customer['matter']);
@@ -264,7 +275,11 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
       ? [(packBefore(doc.jurisdictionPackVersion, TITLES_RENAMED_IN_PACK) ? LEGACY_PAYMENT_REQUEST_NOTICE : PAYMENT_REQUEST_NOTICE)[language], ...cancelled].join(' · ')
       : doc.docType === 'QUOTE'
         ? [QUOTE_NOTICE[language], ...(options.expired ? [EXPIRED_MARK[language]] : []), ...cancelled].join(' · ')
-        : null;
+        : doc.docType === 'DELIVERY_NOTE'
+          ? [DELIVERY_NOTE_NOTICE[language], ...cancelled].join(' · ')
+          : null;
+  // MUT-2143: a delivery note prints prices only when it was issued with them; then a total, never VAT.
+  const delivery = doc.docType === 'DELIVERY_NOTE' ? { pricesShown: doc.grossMinor > 0n } : null;
   const payment = paymentRows(doc, l, money);
   return {
     language,
@@ -296,9 +311,11 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
       // The line as typed: quantity × price less its own discount, in its own terms (VAT included or not).
       amount: formatAmount(typed[line.index - 1] ?? 0n, exponent),
       exempt: line.vatRateBasisPoints === 0 && doc.vatRateBasisPoints > 0,
+      unit: line.unit ?? '',
     })),
-    totals,
-    grand: { label: grandLabel, value: money(doc.grossMinor) },
+    totals: delivery && !delivery.pricesShown ? [] : totals,
+    grand: delivery && !delivery.pricesShown ? null : { label: grandLabel, value: money(doc.grossMinor) },
+    delivery,
     pricesIncludeVat: doc.pricesIncludeVat,
     shekel: foreign ? shekelBlock(doc, l, language) : null,
     legend: doc.vatTreatment === 'ZERO_RATED_EXPORT' ? l.fx.exportLegend : null,
