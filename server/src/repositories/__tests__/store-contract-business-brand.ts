@@ -36,6 +36,17 @@ export function describeBusinessBrandStoreContract(name: string, makeStore: () =
       expect(await store.businessBrand.changed(organizationId, at(4))).toBe(identity + 3);
     });
 
+    it('keeps Malafat’s link templates on the profile’s Malafat connection', async () => {
+      const store = await makeStore();
+      const organizationId = await profile(store);
+      expect(await store.integrations.fixLinksOf(organizationId, 'MALAFAT')).toBeNull();
+      const integration = await store.integrations.connect({ organizationId, provider: 'MALAFAT', externalTenantId: `t-${unique()}`, displayName: 'Sader', connectedByApiKeyId: null, at: at(1) });
+      const links = { brand: 'https://m.app/b?tab={tab}', invoicing: 'https://m.app/i?f={field}' };
+      expect(await store.integrations.setFixLinks({ id: integration.id, links, at: at(2) })).toBe(true);
+      expect(await store.integrations.fixLinksOf(organizationId, 'MALAFAT')).toEqual(links);
+      expect(await store.integrations.fixLinksOf(organizationId, 'MTHOOL')).toBeNull();
+    });
+
     it('brandPacks.remove answers false when there is none', async () => {
       const store = await makeStore();
       expect(await store.brandPacks.remove(await profile(store))).toBe(false);

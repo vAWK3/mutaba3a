@@ -9,11 +9,12 @@ const issuer = (over: Partial<IssuerDetailsRecord> = {}) => ({ legalName: 'Sader
 const pack = (over: Partial<BrandPackRecord> = {}) => ({ organizationId: 'org', firmName: 'Sader', address: 'Main St 1', phone: '050', email: null, website: null, footerNote: null, footerTooLong: false, documentStyle: null, signatoryName: null, links: { brand: 'https://m.app/b?tab={tab}&f={field}', invoicing: 'https://m.app/i?f={field}' }, locales: [], ...over }) as unknown as BrandPackRecord;
 const answered = { numberingAnsweredAt: new Date() };
 
-describe('hasContact (D4)', () => {
-  it('needs one of phone, email, website; blanks do not count', () => {
+describe('hasContact (D4, MUT-1617’s rule for every profile)', () => {
+  it('needs a phone or an email; a website alone does not count; blanks do not count', () => {
     expect(hasContact(null)).toBe(false);
-    expect(hasContact({ phone: ' ', email: null, website: '' })).toBe(false);
-    expect(hasContact({ phone: null, email: null, website: 'https://x.example' })).toBe(true);
+    expect(hasContact({ phone: ' ', email: null })).toBe(false);
+    expect(hasContact({ phone: null, email: null, website: 'https://x.example' } as never)).toBe(false);
+    expect(hasContact({ phone: null, email: 'a@b.co' })).toBe(true);
   });
 });
 
@@ -33,12 +34,26 @@ describe('missingItems', () => {
   });
 
   it('marks Malafat’s invoicing items fixIn MALAFAT and the tax identity MTB3A', () => {
-    const items = missingItems(issuer({ vatId: '', phone: '050' } as Partial<IssuerDetailsRecord>), null, null, 'he', ['legalName']);
+    const items = missingItems(issuer({ vatId: '', dealerType: null, phone: '050' } as unknown as Partial<IssuerDetailsRecord>), null, null, 'he', ['legalName']);
     expect(items.map((i) => [i.item, i.fixIn])).toEqual([
       ['vatId', 'MALAFAT'],
+      ['dealerType', 'MALAFAT'],
       ['numbering', 'MALAFAT'],
       ['taxIdentity', 'MTB3A'],
     ]);
+  });
+
+  it('with one business identity, the VAT number and dealer type are Business details’: fixIn MTB3A; numbering stays Malafat’s', () => {
+    const items = missingItems(issuer({ vatId: '', dealerType: null, phone: '050' } as unknown as Partial<IssuerDetailsRecord>), null, null, 'he', [], true);
+    expect(items.map((i) => [i.item, i.fixIn])).toEqual([
+      ['vatId', 'MTB3A'],
+      ['dealerType', 'MTB3A'],
+      ['numbering', 'MALAFAT'],
+    ]);
+  });
+
+  it('a website alone is still a missing contact', () => {
+    expect(missingItems(issuer({ website: 'https://s.law' }), answered, null, 'he').map((i) => i.item)).toEqual(['contact']);
   });
 });
 
@@ -58,6 +73,19 @@ describe('withFixUrls', () => {
       'https://app.mtb3a.com/p/p-1/profiles/p-1/brand?tab=documents',
       'https://m.app/i?f=numbering',
     ]);
+  });
+
+  it('links vatId and dealerType fixed in MTB3A to Business details', () => {
+    const mtb3a: MissingItem[] = [
+      { item: 'vatId', source: 'invoicing', required: true, fixIn: 'MTB3A' },
+      { item: 'dealerType', source: 'invoicing', required: true, fixIn: 'MTB3A' },
+    ];
+    expect(withFixUrls(mtb3a, base).map((i) => i.fixUrl)).toEqual(['https://app.mtb3a.com/p/p-1/profiles/p-1/business', 'https://app.mtb3a.com/p/p-1/profiles/p-1/business']);
+  });
+
+  it('a Malafat item keeps its link from the connection’s templates once the pack is gone', () => {
+    const kept = withFixUrls([{ item: 'numbering', source: 'invoicing', required: true, fixIn: 'MALAFAT' }], { ...base, malafat: { brand: 'https://m.app/b', invoicing: 'https://m.app/settings/invoicing?focus={field}' } });
+    expect(kept[0]?.fixUrl).toBe('https://m.app/settings/invoicing?focus=numbering');
   });
 
   it('gives a non-Partner the MTB3A links only', () => {

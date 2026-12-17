@@ -18743,7 +18743,7 @@ components:
             - numbering
             - footer
             - taxIdentity
-          description: "MUT-1853 (since 1.419.0-mut1853): taxIdentity = the firm’s tax identity in MTB3A’s Business details lacks what issuing needs (`taxIdentityFields`). MUT-1883 (since 1.457.0-mut1883): contact = none of phone, email and website is set (one is required to issue)."
+          description: "MUT-1853 (since 1.419.0-mut1853): taxIdentity = the firm’s tax identity in MTB3A’s Business details lacks what issuing needs (`taxIdentityFields`). MUT-1883 (since 1.457.0-mut1883): contact = neither a phone nor an email is set (one is required to issue; a website alone does not count, MUT-1617)."
         source:
           type: string
           enum:
@@ -18758,10 +18758,10 @@ components:
           enum:
             - MTB3A
             - MALAFAT
-          description: "MUT-1883 (since 1.457.0-mut1883): where it is fixed: MTB3A (branding and Business details: firmName, address, contact, footer, taxIdentity) or Malafat (its invoicing items: vatId, dealerType, numbering). Show the MTB3A label for MTB3A."
+          description: "MUT-1883 (since 1.457.0-mut1883): where it is fixed: MTB3A (branding and Business details: firmName, address, contact, footer, taxIdentity; and vatId and dealerType with ONE_BUSINESS_IDENTITY on) or Malafat (its invoicing items: numbering, and vatId and dealerType while it is off). Show the MTB3A label for MTB3A."
         fixUrl:
           type: string
-          description: "Where to fix it. MTB3A: the portal page (Business details, or the brand editor’s tab), for every role that opens it, when this server knows its portal origin. MALAFAT: Malafat’s page, for a Partner only, while Malafat’s link templates are kept."
+          description: "Where to fix it. MTB3A: the portal page (Business details, or the brand editor’s tab), for every role that opens it, when this server knows its portal origin. MALAFAT: Malafat’s page, for a Partner only, from the link templates kept on the firm’s Malafat connection."
       required:
         - item
         - source
@@ -31058,7 +31058,7 @@ components:
         - phone
         - email
         - website
-      description: "The issuer details’ contacts (PUT /v1/issuer sets them). D4: one is required to issue."
+      description: "The issuer details’ contacts (PUT /v1/issuer sets them). D4: a phone or an email is required to issue."
     BrandLetterhead:
       type: object
       nullable: true
@@ -39937,7 +39937,7 @@ components:
               - number
               - address
               - contact
-          description: Required to issue, still missing, in order. `contact` = none of phone, email, website.
+          description: Required to issue, still missing, in order. `contact` = neither a phone nor an email (a website alone does not count, MUT-1617).
         recommended:
           type: array
           items:

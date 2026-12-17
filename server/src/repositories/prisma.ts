@@ -394,6 +394,7 @@ import type {
   PilotEndNoticeRecord,
   PilotEndNoticeStage,
   ScanRepository,
+  FixLinkTemplates,
 } from './ports.js';
 import { CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, definedTransferFields, EXTERNAL_INVOICE_DOC_TYPES, STATEMENT_CAPTURE_SOURCE, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, pickFirstReceipts, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES } from './ports.js';
 import { FEATURES, isFeature } from '../features.js';
@@ -4051,6 +4052,12 @@ export class PrismaLedgerStore implements LedgerStore {
         if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows([...audit], at) });
         return integration;
       }),
+    fixLinksOf: async (organizationId, provider) => {
+      const row = await this.prisma.integration.findUnique({ where: { organizationId_provider: { organizationId, provider } }, select: { malafatFixLinks: true } });
+      const links = row?.malafatFixLinks as FixLinkTemplates | null | undefined;
+      return links && typeof links.brand === 'string' && typeof links.invoicing === 'string' ? { brand: links.brand, invoicing: links.invoicing } : null;
+    },
+    setFixLinks: async ({ id, links }) => (await this.prisma.integration.updateMany({ where: { id }, data: { malafatFixLinks: { brand: links.brand, invoicing: links.invoicing } } })).count > 0,
   };
 
   readonly externalIdentities: ExternalIdentityRepository = {

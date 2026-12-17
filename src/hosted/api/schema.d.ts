@@ -72624,7 +72624,7 @@ export interface components {
         TaxIdentityIssuingField: "businessType" | "legalName" | "companyNumber" | "idNumber";
         IssuingMissingItem: {
             /**
-             * @description MUT-1853 (since 1.419.0-mut1853): taxIdentity = the firm’s tax identity in MTB3A’s Business details lacks what issuing needs (`taxIdentityFields`). MUT-1883 (since 1.457.0-mut1883): contact = none of phone, email and website is set (one is required to issue).
+             * @description MUT-1853 (since 1.419.0-mut1853): taxIdentity = the firm’s tax identity in MTB3A’s Business details lacks what issuing needs (`taxIdentityFields`). MUT-1883 (since 1.457.0-mut1883): contact = neither a phone nor an email is set (one is required to issue; a website alone does not count, MUT-1617).
              * @enum {string}
              */
             item: "firmName" | "address" | "contact" | "vatId" | "dealerType" | "numbering" | "footer" | "taxIdentity";
@@ -72636,11 +72636,11 @@ export interface components {
             /** @description false for what does not stop issuing (a footer too long to print) */
             required: boolean;
             /**
-             * @description MUT-1883 (since 1.457.0-mut1883): where it is fixed: MTB3A (branding and Business details: firmName, address, contact, footer, taxIdentity) or Malafat (its invoicing items: vatId, dealerType, numbering). Show the MTB3A label for MTB3A.
+             * @description MUT-1883 (since 1.457.0-mut1883): where it is fixed: MTB3A (branding and Business details: firmName, address, contact, footer, taxIdentity; and vatId and dealerType with ONE_BUSINESS_IDENTITY on) or Malafat (its invoicing items: numbering, and vatId and dealerType while it is off). Show the MTB3A label for MTB3A.
              * @enum {string}
              */
             fixIn: "MTB3A" | "MALAFAT";
-            /** @description Where to fix it. MTB3A: the portal page (Business details, or the brand editor’s tab), for every role that opens it, when this server knows its portal origin. MALAFAT: Malafat’s page, for a Partner only, while Malafat’s link templates are kept. */
+            /** @description Where to fix it. MTB3A: the portal page (Business details, or the brand editor’s tab), for every role that opens it, when this server knows its portal origin. MALAFAT: Malafat’s page, for a Partner only, from the link templates kept on the firm’s Malafat connection. */
             fixUrl?: string;
         };
         /** @description MUT-1962 (ADR-554): what Business details and the profile hold, shown as done in the Invoicing step. Present only with `one_business_identity` on a business profile not managed in Malafat. Since 1.427.0-mut1962. */
@@ -77665,7 +77665,7 @@ export interface components {
                 stamp: components["schemas"]["BrandImageRef"];
             };
         };
-        /** @description The issuer details’ contacts (PUT /v1/issuer sets them). D4: one is required to issue. */
+        /** @description The issuer details’ contacts (PUT /v1/issuer sets them). D4: a phone or an email is required to issue. */
         BrandContacts: {
             phone: string | null;
             email: string | null;
@@ -81057,7 +81057,7 @@ export interface components {
             tiers: components["schemas"]["BusinessBrandTiers"];
         };
         BusinessBrandTiers: {
-            /** @description Required to issue, still missing, in order. `contact` = none of phone, email, website. */
+            /** @description Required to issue, still missing, in order. `contact` = neither a phone nor an email (a website alone does not count, MUT-1617). */
             essential: ("legalName" | "businessType" | "number" | "address" | "contact")[];
             /** @description Recommended, still missing, in order: logo, brandColor, languages (name and address in each document language), signature (image and signer), stamp, letterhead (style chosen). */
             recommended: ("logo" | "brandColor" | "languages" | "signature" | "stamp" | "letterhead")[];

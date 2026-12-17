@@ -94,6 +94,9 @@ describe('missing items say where they are fixed (MUT-1883 AC2, D4)', () => {
     expect(refused.status).toBe(409);
     expect(await read(refused)).toMatchObject({ error: { details: { reason: 'ISSUING_SETUP_INCOMPLETE', missingItems: [expect.objectContaining({ item: 'contact', fixIn: 'MTB3A' })] } } });
     await brandFromPortal(ctx.h, ctx.f, ctx.partner, { address: 'Main St 1', city: 'Nazareth', website: 'https://sader.law' });
+    // MUT-1617's rule for every profile: a website alone is no contact.
+    expect((await setupOf(ctx)).missingItems.map((i: { item: string }) => i.item)).toEqual(['contact']);
+    await brandFromPortal(ctx.h, ctx.f, ctx.partner, { address: 'Main St 1', city: 'Nazareth', email: 'office@sader.law' });
     expect(await setupOf(ctx)).toMatchObject({ canIssue: true, missingItems: [] });
     expect((await issue(ctx, 'en')).status).toBe(201);
   });
@@ -121,6 +124,18 @@ describe('missing items say where they are fixed (MUT-1883 AC2, D4)', () => {
     const theirs = (await read(await h.app.request('/v1/issuing/setup?language=en', { headers: session(bookkeeper) }))).missingItems;
     expect(theirs.find((i: { item: string }) => i.item === 'vatId')).toEqual({ item: 'vatId', source: 'invoicing', required: true, fixIn: 'MALAFAT' });
     expect(MALAFAT_LINKS.invoicing).toContain('{field}');
+  });
+
+  it('after the import the connection keeps Malafat’s templates: numbering still links to Malafat for a Partner', async () => {
+    const h = await delegatedHarness({ app: { malafatFirmIssuing: true, invoicingForAll: true } });
+    const f = await malafatFirm(h);
+    const partner = await lawyer(h, f, 'PARTNER');
+    seedBrandPack(h, f);
+    const { runImportBrandPack } = await import('../scripts/import-brand-pack.js');
+    expect(await runImportBrandPack({ store: h.store, now: h.now, out: () => {}, err: () => {} }, { profileId: f.organizationId, apply: true })).toBe(0);
+    expect(await h.store.brandPacks.get(f.organizationId)).toBeNull();
+    const items = (await read(await h.app.request('/v1/issuing/setup?language=en', { headers: { ...partner.cookie, 'x-mutaba3a-profile': f.organizationId } }))).missingItems;
+    expect(items.find((i: { item: string }) => i.item === 'numbering')).toMatchObject({ fixIn: 'MALAFAT', fixUrl: expect.stringContaining('https://sader.malafat.app/admin/settings/invoicing?focus=numbering') });
   });
 
   it('a kept pack’s footer too long is not printed and is named, fixed in MTB3A, without stopping issuing', async () => {

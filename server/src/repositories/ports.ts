@@ -459,6 +459,16 @@ export interface IntegrationRepository {
   setDelegation(input: { id: string; enabled: boolean; by: string | null; at: Date; audit: AuditEventInput[] }): Promise<{ integration: IntegrationRecord; grantsRevoked: number } | null>;
   /** MUT-726: the operator sets the origins a Tax Authority connect from Malafat may return to, with `audit`. */
   setReturnHosts(input: { id: string; hosts: string[]; at: Date; audit: AuditEventInput[] }): Promise<IntegrationRecord | null>;
+  /** MUT-1883: Malafat's "Fix in Malafat" link templates kept on the profile's connection to `provider`; null = none. */
+  fixLinksOf(organizationId: string, provider: IntegrationProvider): Promise<FixLinkTemplates | null>;
+  /** MUT-1883: the import script keeps a pack's link templates on the connection before it deletes the pack. */
+  setFixLinks(input: { id: string; links: FixLinkTemplates; at: Date }): Promise<boolean>;
+}
+
+/** MUT-1740: Malafat's link templates for "Fix in Malafat": https URLs with `{tab}` and `{field}` filled in. */
+export interface FixLinkTemplates {
+  brand: string;
+  invoicing: string;
 }
 
 // ---- MUT-1738 (ADR-513 d3): Malafat's step-up keys and spent assertion ids ------------------------------------
@@ -8042,7 +8052,7 @@ export interface BrandPackRecord {
   documentStyle: string | null;
   signatoryName: string | null;
   /** Malafat's link templates for "Fix in Malafat": `{tab}` and `{field}` are filled in. */
-  links: { brand: string; invoicing: string };
+  links: FixLinkTemplates;
   locales: Array<{ locale: BrandLocale; firmName: string | null; address: string | null }>;
   updatedAt: Date;
 }

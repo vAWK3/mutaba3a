@@ -900,7 +900,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
    */
   async function fixLinksFor(c: Context<AppEnv>, items: readonly MissingItem[], pack: BrandPackRecord | null, returnTo: string | null = null): Promise<MissingItem[]> {
     const { organization, user, membershipRole } = sessionAuth(c);
-    return withFixUrls(items, { malafat: pack?.links ?? null, partner: ownsProfile(organization, user.id, membershipRole), returnTo: portalPage(c, returnTo), portalOrigin: tax.portalOrigin, profileId: organization.id });
+    // MUT-1883: Malafat's templates outlive the pack on the profile's Malafat connection (the import copies them there).
+    const malafat = pack?.links ?? (items.some((i) => i.fixIn === 'MALAFAT') ? await store.integrations.fixLinksOf(organization.id, 'MALAFAT') : null);
+    return withFixUrls(items, { malafat, partner: ownsProfile(organization, user.id, membershipRole), returnTo: portalPage(c, returnTo), portalOrigin: tax.portalOrigin, profileId: organization.id });
   }
 
   /**

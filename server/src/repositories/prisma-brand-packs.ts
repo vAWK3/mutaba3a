@@ -16,7 +16,7 @@ const toPack = (row: PackRow, locales: LocaleRow[]): BrandPackRecord => ({
   footerTooLong: row.footerTooLong,
   documentStyle: row.documentStyle,
   signatoryName: row.signatoryName,
-  links: row.links as BrandPackRecord['links'],
+  links: row.links as unknown as BrandPackRecord['links'],
   locales: locales.map((l) => ({ locale: l.locale as BrandLocale, firmName: l.firmName, address: l.address })),
   updatedAt: row.updatedAt,
 });

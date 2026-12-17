@@ -51,7 +51,7 @@ export const BrandLetterheadSchema = z
   })
   .openapi('BrandLetterhead', { description: 'The issuer details’ letterhead (PUT /v1/issuer/defaults sets it).' });
 
-const BrandContactsSchema = z.object({ phone: z.string().nullable(), email: z.string().nullable(), website: z.string().nullable() }).openapi('BrandContacts', { description: 'The issuer details’ contacts (PUT /v1/issuer sets them). D4: one is required to issue.' });
+const BrandContactsSchema = z.object({ phone: z.string().nullable(), email: z.string().nullable(), website: z.string().nullable() }).openapi('BrandContacts', { description: 'The issuer details’ contacts (PUT /v1/issuer sets them). D4: a phone or an email is required to issue.' });
 
 export const BusinessBrandSchema = z
   .object({
@@ -80,7 +80,7 @@ export const BusinessBrandSchema = z
     importPending: z.boolean().openapi({ description: 'A brand pack from Malafat’s retired push is still kept: branding writes are 409 BRAND_IMPORT_PENDING until the import moves it (minutes).' }),
     tiers: z
       .object({
-        essential: z.array(z.enum(ESSENTIAL_ITEMS)).openapi({ description: 'Required to issue, still missing, in order. `contact` = none of phone, email, website.' }),
+        essential: z.array(z.enum(ESSENTIAL_ITEMS)).openapi({ description: 'Required to issue, still missing, in order. `contact` = neither a phone nor an email (a website alone does not count, MUT-1617).' }),
         recommended: z.array(z.enum(RECOMMENDED_ITEMS)).openapi({ description: 'Recommended, still missing, in order: logo, brandColor, languages (name and address in each document language), signature (image and signer), stamp, letterhead (style chosen).' }),
         next: z.enum(RECOMMENDED_ITEMS).nullable().openapi({ description: 'The one suggestion to show: the first recommended item missing.' }),
       })

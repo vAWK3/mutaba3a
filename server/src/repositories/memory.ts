@@ -30,7 +30,7 @@ import { MemoryBillingInvoices } from './memory-billing-invoices.js';
 import { MemoryBooksCheck } from './memory-books-check.js';
 import { MemoryConsents } from './memory-consents.js';
 import { MemoryStepUp } from './memory-step-up.js';
-import type { BrandPackRecord, BrandPackRepository, BusinessBrandRecord, BusinessBrandRepository, CustomerReminderRepository, NotificationEventRecord, NotificationRepository } from './ports.js';
+import type { BrandPackRecord, BrandPackRepository, BusinessBrandRecord, BusinessBrandRepository, CustomerReminderRepository, FixLinkTemplates, NotificationEventRecord, NotificationRepository } from './ports.js';
 import type { AccountantClientRequestRecord, AccountantRequestRepository } from './ports.js';
 import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditTarget, SupplierCreditView } from './ports.js';
 import { creditLeft, creditStatusFor, leavesReview, sameVendorName, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
@@ -4778,7 +4778,18 @@ export class MemoryLedgerStore implements LedgerStore {
       this.pushEvents(audit, at);
       return { ...i, returnHosts: [...i.returnHosts] };
     },
+    fixLinksOf: async (organizationId, provider) => {
+      for (const i of this.ints.values()) if (i.organizationId === organizationId && i.provider === provider) return this.fixLinkMap.has(i.id) ? { ...this.fixLinkMap.get(i.id)! } : null;
+      return null;
+    },
+    setFixLinks: async ({ id, links }) => {
+      if (!this.ints.has(id)) return false;
+      this.fixLinkMap.set(id, { ...links });
+      return true;
+    },
   };
+  /** MUT-1883: Malafat's link templates, by integration id (the `malafatFixLinks` column). */
+  private readonly fixLinkMap = new Map<string, FixLinkTemplates>();
 
   readonly externalIdentities: ExternalIdentityRepository = {
     syncMembers: async ({ organizationId, tenantId, members, at, audit, roleAudit }) => {

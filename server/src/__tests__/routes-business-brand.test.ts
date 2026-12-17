@@ -135,7 +135,7 @@ describe('PUT /v1/business-brand', () => {
 describe('brandTiers', () => {
   const complete = {
     identity: { legalName: 'Haddad', businessType: 'COMPANY', hasNumber: true, hasAddress: true },
-    contacts: { phone: null, email: null, website: 'https://haddad.studio' },
+    contacts: { phone: null, email: 'samer@haddad.studio', website: null },
     images: { logo: true, signature: true, stamp: true },
     signerName: 'Samer',
     letterheadChosen: true,
@@ -147,6 +147,8 @@ describe('brandTiers', () => {
     expect(brandTiers({ ...complete, signerName: ' ', letterheadChosen: false })).toEqual({ essential: [], recommended: ['signature', 'letterhead'], next: 'signature' });
     expect(brandTiers({ ...complete, brand: { ...complete.brand, documentLanguages: ['he', 'ar'] } }).recommended).toEqual(['languages']);
     expect(brandTiers({ ...complete, contacts: { phone: '', email: null, website: null } }).essential).toEqual(['contact']);
+    // MUT-1617's rule for every profile: a website alone is no contact.
+    expect(brandTiers({ ...complete, contacts: { phone: null, email: null, website: 'https://haddad.studio' } }).essential).toEqual(['contact']);
   });
 });
 

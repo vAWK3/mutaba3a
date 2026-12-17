@@ -8003,11 +8003,11 @@ export const IssuingSetupQuerySchema = z.object({
 
 const MissingItemSchema = z
   .object({
-    item: z.enum(['firmName', 'address', 'contact', 'vatId', 'dealerType', 'numbering', 'footer', 'taxIdentity']).openapi({ description: 'MUT-1853 (since 1.419.0-mut1853): taxIdentity = the firm’s tax identity in MTB3A’s Business details lacks what issuing needs (`taxIdentityFields`). MUT-1883 (since 1.457.0-mut1883): contact = none of phone, email and website is set (one is required to issue).' }),
+    item: z.enum(['firmName', 'address', 'contact', 'vatId', 'dealerType', 'numbering', 'footer', 'taxIdentity']).openapi({ description: 'MUT-1853 (since 1.419.0-mut1853): taxIdentity = the firm’s tax identity in MTB3A’s Business details lacks what issuing needs (`taxIdentityFields`). MUT-1883 (since 1.457.0-mut1883): contact = neither a phone nor an email is set (one is required to issue; a website alone does not count, MUT-1617).' }),
     source: z.enum(['brand', 'invoicing']).openapi({ description: 'brand = the business’s branding (edited in MTB3A since MUT-1883); invoicing = Malafat’s invoicing section' }),
     required: z.boolean().openapi({ description: 'false for what does not stop issuing (a footer too long to print)' }),
-    fixIn: z.enum(['MTB3A', 'MALAFAT']).openapi({ description: 'MUT-1883 (since 1.457.0-mut1883): where it is fixed: MTB3A (branding and Business details: firmName, address, contact, footer, taxIdentity) or Malafat (its invoicing items: vatId, dealerType, numbering). Show the MTB3A label for MTB3A.' }),
-    fixUrl: z.string().optional().openapi({ description: 'Where to fix it. MTB3A: the portal page (Business details, or the brand editor’s tab), for every role that opens it, when this server knows its portal origin. MALAFAT: Malafat’s page, for a Partner only, while Malafat’s link templates are kept.' }),
+    fixIn: z.enum(['MTB3A', 'MALAFAT']).openapi({ description: 'MUT-1883 (since 1.457.0-mut1883): where it is fixed: MTB3A (branding and Business details: firmName, address, contact, footer, taxIdentity; and vatId and dealerType with ONE_BUSINESS_IDENTITY on) or Malafat (its invoicing items: numbering, and vatId and dealerType while it is off). Show the MTB3A label for MTB3A.' }),
+    fixUrl: z.string().optional().openapi({ description: 'Where to fix it. MTB3A: the portal page (Business details, or the brand editor’s tab), for every role that opens it, when this server knows its portal origin. MALAFAT: Malafat’s page, for a Partner only, from the link templates kept on the firm’s Malafat connection.' }),
   })
   .openapi('IssuingMissingItem');
 

@@ -1160,6 +1160,9 @@ model Integration {
   returnHosts         String[]               @default([])
   /// MUT-1738 (ADR-513 d3): the public keys Malafat signs its step-up assertions with.
   stepUpKeys          IntegrationStepUpKey[]
+  /// MUT-1883: Malafat's "Fix in Malafat" link templates ({brand, invoicing}, `{tab}` and `{field}` filled in), kept
+  /// from its brand pack when the import deletes the pack; null = none sent.
+  malafatFixLinks     Json?
 
   @@unique([organizationId, provider])
   @@unique([provider, externalTenantId])

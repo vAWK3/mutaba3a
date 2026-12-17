@@ -1,4 +1,4 @@
-import type { BrandLocale, BrandPackRecord, IssuerDetailsRecord, IssuingSetupRecord } from '../repositories/ports.js';
+import type { BrandLocale, BrandPackRecord, FixLinkTemplates, IssuerDetailsRecord, IssuingSetupRecord } from '../repositories/ports.js';
 
 /**
  * MUT-1740 (epic MUT-713, ADR-513 d5; `.claude/designs/mut-713/malafat-brand-pack.md`): a Malafat firm's documents use
@@ -55,7 +55,7 @@ export function brandedIssuer(issuer: IssuerDetailsRecord, pack: BrandPackRecord
 export interface MissingItem {
   /**
    * MUT-1853: `taxIdentity` = the profile's tax identity in MTB3A (Business details) lacks what issuing needs.
-   * MUT-1883 (D4): `contact` = none of phone, email and website is set.
+   * MUT-1883 (D4, MUT-1617's rule for every profile): `contact` = neither a phone nor an email is set.
    */
   item: 'firmName' | 'address' | 'contact' | 'vatId' | 'dealerType' | 'numbering' | 'footer' | 'taxIdentity';
   source: 'brand' | 'invoicing';
@@ -67,28 +67,33 @@ export interface MissingItem {
   fixUrl?: string;
 }
 
-/** MUT-1883: where each item is fixed. Branding and Business details are MTB3A's; the invoicing items stay Malafat's. */
+/**
+ * MUT-1883: where each item is fixed. Branding and Business details are MTB3A's; the invoicing items stay Malafat's,
+ * except that with one business identity (ADR-557) the VAT number and dealer type are Business details' too.
+ */
 const FIX_IN: Record<MissingItem['item'], MissingItem['fixIn']> = { firmName: 'MTB3A', address: 'MTB3A', contact: 'MTB3A', footer: 'MTB3A', taxIdentity: 'MTB3A', vatId: 'MALAFAT', dealerType: 'MALAFAT', numbering: 'MALAFAT' };
+const IN_BUSINESS_DETAILS: ReadonlySet<MissingItem['item']> = new Set(['vatId', 'dealerType']);
 
 /** Malafat's tab for each of its items. */
 const MALAFAT_TAB: Partial<Record<MissingItem['item'], string>> = { vatId: 'invoicing', dealerType: 'invoicing', numbering: 'invoicing' };
 
 /** MUT-1883: the portal page for each MTB3A item, under `/p/{id}/profiles/{id}`: Business details, or the brand editor's tab. */
-const MTB3A_PAGE: Partial<Record<MissingItem['item'], string>> = { firmName: 'business', address: 'business', taxIdentity: 'business', contact: 'brand?tab=identity', footer: 'brand?tab=documents' };
+const MTB3A_PAGE: Partial<Record<MissingItem['item'], string>> = { firmName: 'business', address: 'business', taxIdentity: 'business', vatId: 'business', dealerType: 'business', contact: 'brand?tab=identity', footer: 'brand?tab=documents' };
 
-const item = (name: MissingItem['item'], source: MissingItem['source'], required = true): MissingItem => ({ item: name, source, required, fixIn: FIX_IN[name] });
+const itemOf = (oneIdentity: boolean) => (name: MissingItem['item'], source: MissingItem['source'], required = true): MissingItem => ({ item: name, source, required, fixIn: oneIdentity && IN_BUSINESS_DETAILS.has(name) ? 'MTB3A' : FIX_IN[name] });
 
 const filled = (v: string | null | undefined) => !!v?.trim();
 
-/** MUT-1883 (D4): at least one of phone, email and website, as the next document prints them. */
-export function hasContact(contacts: Pick<IssuerDetailsRecord, 'phone' | 'email' | 'website'> | null): boolean {
-  return !!contacts && (filled(contacts.phone) || filled(contacts.email) || filled(contacts.website));
+/** MUT-1883 (D4): a phone or an email, as the next document prints them: MUT-1617's rule, for every profile (a website alone does not count). */
+export function hasContact(contacts: Pick<IssuerDetailsRecord, 'phone' | 'email'> | null): boolean {
+  return !!contacts && (filled(contacts.phone) || filled(contacts.email));
 }
 
 /** What a managed firm still lacks to issue in `language` (required items first), from the pack and the invoicing items. */
 export function missingItems(issuer: IssuerDetailsRecord | null, setup: Pick<IssuingSetupRecord, 'numberingAnsweredAt'> | null, pack: BrandPackRecord | null, language: string, taxIdentityGaps: readonly string[] = [], oneIdentity = false): MissingItem[] {
   // MUT-1970 (ADR-557): with one business identity the name and address are Business details' (the issuer copy), never the pack's.
   const identity = oneIdentity ? { firmName: null, address: issuer?.address?.trim() ? issuer.address : null } : pack ? brandIdentityFor(pack, language) : { firmName: null, address: issuer?.address?.trim() ? issuer.address : null };
+  const item = itemOf(oneIdentity);
   const out: MissingItem[] = [];
   if (!identity.firmName && !issuer?.legalName.trim()) out.push(item('firmName', 'brand'));
   if (!identity.address) out.push(item('address', 'brand'));
@@ -104,8 +109,8 @@ export function missingItems(issuer: IssuerDetailsRecord | null, setup: Pick<Iss
 }
 
 export interface FixLinkContext {
-  /** Malafat's link templates (the kept pack's); null once the pack is imported or when none was sent. */
-  malafat: BrandPackRecord['links'] | null;
+  /** Malafat's link templates: the kept pack's, else those the connection keeps (`integrations.malafatFixLinks`); null when none was sent. */
+  malafat: FixLinkTemplates | null;
   /** Malafat links are only for a Partner (Malafat refuses the others on those pages). */
   partner: boolean;
   /** A checked page of this portal, for Malafat to send the person back to. */

@@ -105,6 +105,7 @@ describe('runImportBrandPack', () => {
     const { personalOrganization } = await store.users.create({ email: 'basel@sader.law', displayName: 'Basel', passwordHash: null, locale: 'ar', personal: { name: 'Sader', slug: 'sader-import', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: AT });
     const id = personalOrganization.id;
     await store.issuing.putIssuer(id, ISSUER, null, AT);
+    await store.integrations.connect({ organizationId: id, provider: 'MALAFAT', externalTenantId: `t-${id}`, displayName: 'Sader', connectedByApiKeyId: null, at: AT });
     store.seedBrandPack(pack(id));
     const lines: string[] = [];
     const deps = { store, now: () => AT, out: (l: string) => lines.push(l), err: (l: string) => lines.push(`ERR ${l}`) };
@@ -131,6 +132,8 @@ describe('runImportBrandPack', () => {
       { locale: 'he', firmName: 'משרד סאדר', address: null, tagline: null },
     ]);
     expect(await store.brandPacks.get(id)).toBeNull();
+    // Malafat's link templates outlive the pack, on the profile's Malafat connection.
+    expect(await store.integrations.fixLinksOf(id, 'MALAFAT')).toEqual({ brand: 'https://m.app/b', invoicing: 'https://m.app/i' });
     expect(await store.partnerEvents.businessIdentityVersion(id)).toBe(identity + 1);
     const audit = (await store.audit.listByOrganization(id, 20)).filter((r) => r.action === 'issuer_details.brand_imported');
     expect(audit).toEqual([expect.objectContaining({ actorType: 'SYSTEM', metadata: { fields: ['phone', 'email', 'website', 'footerNote', 'documentStyle', 'signerName', 'locales'], packVersion: '2026-12-01T00:00:00.000Z' } })]);

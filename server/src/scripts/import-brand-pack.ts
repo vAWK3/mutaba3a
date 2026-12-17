@@ -15,6 +15,7 @@ import type { BrandLocale, BrandPackRecord, BusinessBrandLocaleRecord, BusinessB
  * It writes what the next document prints today (the pack over the details, as `brandedIssuer` lays it): phone, email,
  * website, footer, letterhead style (Malafat's style map, D2) and signer into the issuer details through `putIssuer`
  * (with their version), and the pack's name and address per language into the brand's locales (taglines kept). Then it
+ * keeps the pack's "Fix in Malafat" link templates on the firm's Malafat connection (`integrations.malafatFixLinks`) and
  * deletes the pack and its locales, which ends the overlay and opens portal branding writes (no more
  * BRAND_IMPORT_PENDING). Audited `issuer_details.brand_imported` (field names only). The images are already in the
  * issuer's own slots (MUT-1740 wrote them there): nothing moves for them. Output is the firm's own branding (its name,
@@ -82,7 +83,7 @@ export function planBrandImport(pack: BrandPackRecord, issuer: IssuerDetailsReco
 }
 
 export interface ImportBrandPackDeps {
-  store: Pick<LedgerStore, 'brandPacks' | 'issuing' | 'businessBrand' | 'audit' | 'organizations'>;
+  store: Pick<LedgerStore, 'brandPacks' | 'issuing' | 'businessBrand' | 'audit' | 'organizations' | 'integrations'>;
   now: () => Date;
   out: (line: string) => void;
   err: (line: string) => void;
@@ -137,6 +138,10 @@ export async function runImportBrandPack(deps: ImportBrandPackDeps, options: { p
   } else if (fields.length > 0) {
     await store.businessBrand.changed(organization.id, at);
   }
+  // Malafat's "Fix in Malafat" templates outlive the pack, on the firm's Malafat connection (its invoicing items keep their link).
+  const connection = await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT');
+  if (connection) await store.integrations.setFixLinks({ id: connection.id, links: pack.links, at });
+  else out(`${TAG} no Malafat connection: its link templates are not kept`);
   await store.audit.append({ organizationId: organization.id, actorType: 'SYSTEM', actorId: null, action: 'issuer_details.brand_imported', entityType: 'issuer_details', entityId: organization.id, metadata: { fields, packVersion: pack.version.toISOString() }, requestId: null });
   await store.brandPacks.remove(organization.id);
   out(`${TAG} imported ${fields.length} field(s)${fields.length ? `: ${fields.join(', ')}` : ''}; the brand pack is deleted`);

@@ -4,7 +4,10 @@
 -- 2. Malafat's brand-pack push is retired (PUT /v1/integration/brand-pack answers 410), so its key scope `firm:write`
 --    leaves the vocabulary: keys that hold it lose it. The older revision still lists the scope as optional, so a key
 --    without it keeps working there (it only reports the scope missing).
--- Rollback: DROP TABLE "business_brand_locales"; DROP TABLE "business_brand"; (the scope is not given back: re-issue the key).
+-- 3. Malafat's "Fix in Malafat" link templates move from the brand pack to the firm's Malafat connection (a nullable
+--    column, copied here from every kept pack), so its invoicing items keep their link after the import deletes the pack.
+-- Rollback: DROP TABLE "business_brand_locales"; DROP TABLE "business_brand"; ALTER TABLE "integrations" DROP COLUMN "malafatFixLinks";
+-- (the scope is not given back: re-issue the key).
 
 CREATE TABLE "business_brand" (
     "organizationId" UUID NOT NULL,
@@ -29,5 +32,11 @@ CREATE TABLE "business_brand_locales" (
 
     CONSTRAINT "business_brand_locales_pkey" PRIMARY KEY ("organizationId", "locale")
 );
+
+ALTER TABLE "integrations" ADD COLUMN "malafatFixLinks" JSONB;
+
+UPDATE "integrations" i SET "malafatFixLinks" = p."links"
+FROM "issuer_brand_packs" p
+WHERE i."organizationId" = p."organizationId" AND i."provider" = 'MALAFAT';
 
 UPDATE "api_keys" SET "scopes" = array_remove("scopes", 'firm:write') WHERE 'firm:write' = ANY("scopes");
