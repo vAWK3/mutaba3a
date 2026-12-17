@@ -369,12 +369,19 @@ export const STORE_ACCESS: StoreAccess = {
     setDelegation: 'operator',
     // MUT-726: the operator sets where a Tax Authority connect from Malafat may return.
     setReturnHosts: 'operator',
+    // MUT-1883: issuing reads Malafat's link templates for its missing items; only the import script keeps them.
+    fixLinksOf: 'read',
+    setFixLinks: 'operator',
   },
   // MUT-1738 (ADR-513 d3): Malafat registers its step-up key with the firm's key; a delegated issuing call reads the keys
   // and spends its assertion id (bookkeeping of the check, like idempotency claims).
   stepUp: { putKey: { write: 'integration' }, usableKeys: 'read', claimJti: 'control' },
-  // MUT-1740 (ADR-513 d5): Malafat pushes the brand pack with the firm's key; issuing reads it to print.
-  brandPacks: { get: 'read', apply: { write: 'integration' } },
+  // MUT-1740 (ADR-513 d5): Malafat's brand pack; issuing reads it to print while it is kept. MUT-1883: the push is
+  // retired; only the import script (on the raw store) removes a pack.
+  brandPacks: { get: 'read', remove: 'operator' },
+  // MUT-1883 (ADR-542): the business profile's brand; written as the profile's issuing setup is (a session; the route
+  // keeps it to the owners). `changed` tells partner apps of a brand change kept in the issuer details or images.
+  businessBrand: { get: { read: 'issuing' }, save: { write: 'issuing' }, changed: { write: 'issuing' } },
   // MUT-1970 (ADR-557): the partner outbox. Written only inside the identity writers' own transactions; read by the
   // partner door and the drift job, both on the store beneath the guard (no person).
   partnerEvents: { businessIdentityVersion: 'operator', feed: 'operator', laggingConnections: 'operator' },

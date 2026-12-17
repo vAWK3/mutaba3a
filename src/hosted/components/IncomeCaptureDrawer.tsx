@@ -1,6 +1,7 @@
 import { issuableCurrency, useIssuingRules } from '../data/issuingRules';
 import { markQuickEntrySaved } from '../analytics/quickEntryAnalytics';
 import { useEffect, useRef, useState } from 'react';
+import { useRouter } from '@tanstack/react-router';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '../../components/ui/Button';
@@ -17,7 +18,7 @@ import { NextStepFooter, NextStepResult, type NextStepOutcome } from './nextStep
 import { useAskDocumentsPreference } from './IssueOffer';
 import type { DocumentsPreference } from '../api/client';
 import { useSetupHint } from './setupHint';
-import { fixUrlOf } from '../data/malafatFirm';
+import { appFixOf, fixUrlOf } from '../data/malafatFirm';
 import { noteFixOpened } from '../data/malafatReturn';
 import type { SetupStep } from '../pages/invoicing/setupSteps';
 import { useAttemptKey } from '../data/attemptKey';
@@ -108,6 +109,8 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
   const { t, language } = useLanguage();
   const tp = useTp();
   const showToast = useToast();
+  // MUT-1883: the save toast's Complete opens a page of this portal (no router in a bare drawer test).
+  const router = useRouter({ warn: false });
   const attempt = useAttemptKey();
   const holdCreate = useHeldCreate();
   // One save at a time from Save until the confirmation settles: a second Enter in between must not start another.
@@ -322,6 +325,9 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
       const hintOf = () => {
         const malafat = setupHint.malafat;
         if (!malafat) return { detail: t('hosted.issue.setupHint.line'), action: { label: t('hosted.issue.setupHint.setUp'), onAction: () => onSetUpInvoicing?.(setupHint.step) } };
+        // MUT-1883: an item fixed in MTB3A (branding, Business details) opens its page here, for every role.
+        const app = appFixOf(malafat.first, profile.id);
+        if (app) return { detail: t('hosted.issue.setupHint.line'), action: { label: t('hosted.malafat.fixHere'), onAction: () => { noteFixOpened(malafat.first, malafat.items, 'toast'); void router?.navigate({ to: app.to, search: app.search as never }); } } };
         const href = fixUrlOf(malafat.first);
         return {
           detail: t('hosted.malafat.missingInMalafatItem', { item: t(`hosted.malafat.item.${malafat.first.item}`) }),

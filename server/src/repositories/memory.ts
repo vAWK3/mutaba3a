@@ -30,8 +30,7 @@ import { MemoryBillingInvoices } from './memory-billing-invoices.js';
 import { MemoryBooksCheck } from './memory-books-check.js';
 import { MemoryConsents } from './memory-consents.js';
 import { MemoryStepUp } from './memory-step-up.js';
-import { brandPackChanges } from '../issuing/malafat-brand.js';
-import type { BrandPackRecord, BrandPackRepository, CustomerReminderRepository, NotificationEventRecord, NotificationRepository } from './ports.js';
+import type { BrandPackRecord, BrandPackRepository, BusinessBrandRecord, BusinessBrandRepository, CustomerReminderRepository, FixLinkTemplates, NotificationEventRecord, NotificationRepository } from './ports.js';
 import type { AccountantClientRequestRecord, AccountantRequestRepository } from './ports.js';
 import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditTarget, SupplierCreditView } from './ports.js';
 import { creditLeft, creditStatusFor, leavesReview, sameVendorName, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
@@ -4779,7 +4778,18 @@ export class MemoryLedgerStore implements LedgerStore {
       this.pushEvents(audit, at);
       return { ...i, returnHosts: [...i.returnHosts] };
     },
+    fixLinksOf: async (organizationId, provider) => {
+      for (const i of this.ints.values()) if (i.organizationId === organizationId && i.provider === provider) return this.fixLinkMap.has(i.id) ? { ...this.fixLinkMap.get(i.id)! } : null;
+      return null;
+    },
+    setFixLinks: async ({ id, links }) => {
+      if (!this.ints.has(id)) return false;
+      this.fixLinkMap.set(id, { ...links });
+      return true;
+    },
   };
+  /** MUT-1883: Malafat's link templates, by integration id (the `malafatFixLinks` column). */
+  private readonly fixLinkMap = new Map<string, FixLinkTemplates>();
 
   readonly externalIdentities: ExternalIdentityRepository = {
     syncMembers: async ({ organizationId, tenantId, members, at, audit, roleAudit }) => {
@@ -8427,7 +8437,7 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-1112 (ADR-386): consent answers and the anonymous counters. */
   readonly consents = new MemoryConsents();
   /** MUT-1406 (ADR-474): business profiles' tax identities; issuer details mirror their legal name and business type. */
-  /** MUT-1740 (ADR-513 d5): Malafat's brand packs, by profile. */
+  /** MUT-1740 (ADR-513 d5): Malafat's brand packs, by profile. MUT-1883: nothing writes one any more but `seedBrandPack`. */
   private readonly brandPackMap = new Map<string, BrandPackRecord>();
 
   readonly brandPacks: BrandPackRepository = {
@@ -8435,41 +8445,33 @@ export class MemoryLedgerStore implements LedgerStore {
       const r = this.brandPackMap.get(organizationId);
       return r ? structuredClone(r) : null;
     },
-    apply: async ({ pack, images, at, audit }) => {
-      const before = this.brandPackMap.get(pack.organizationId) ?? null;
-      if (before && pack.version.getTime() <= before.version.getTime()) return { applied: false };
-      const setup = this.setupRow(pack.organizationId);
-      const changed: Array<'logo' | 'signature' | 'stamp'> = [];
-      const current = (slot: 'logo' | 'signature' | 'stamp') => {
-        if (slot === 'logo') return setup.logoId ? this.issuerLogoMap.get(setup.logoId) : undefined;
-        const id = setup[SIGN_IMAGE_SLOT[slot]];
-        return id ? this.issuerSignImageMap.get(id) : undefined;
-      };
-      for (const slot of ['logo', 'signature', 'stamp'] as const) {
-        const image = images[slot];
-        const was = current(slot);
-        if (image === null) {
-          if (was) changed.push(slot);
-          if (slot === 'logo') setup.logoId = null;
-          else setup[SIGN_IMAGE_SLOT[slot]] = null;
-          continue;
-        }
-        if (was?.sha256 === image.sha256) continue;
-        changed.push(slot);
-        const id = randomUUID();
-        if (slot === 'logo') {
-          this.issuerLogoMap.set(id, { id, organizationId: pack.organizationId, ...image, bytes: new Uint8Array(image.bytes), createdAt: at });
-          setup.logoId = id;
-        } else {
-          this.issuerSignImageMap.set(id, { id, organizationId: pack.organizationId, kind: slot, ...image, bytes: new Uint8Array(image.bytes), createdAt: at });
-          setup[SIGN_IMAGE_SLOT[slot]] = id;
-        }
-      }
-      const fields = brandPackChanges(before, pack, changed);
-      this.brandPackMap.set(pack.organizationId, { ...structuredClone(pack), updatedAt: at });
-      this.pushEvents(audit(fields), at);
-      return { applied: true, fields };
+    remove: async (organizationId) => this.brandPackMap.delete(organizationId),
+  };
+
+  /** MUT-1883: a pack as the retired push (MUT-1740) left it, for tests of the import and of the pending refusal. */
+  seedBrandPack(pack: BrandPackRecord): void {
+    this.brandPackMap.set(pack.organizationId, structuredClone(pack));
+  }
+
+  /** MUT-1883 (ADR-542): the business profile's brand, by profile. */
+  private readonly businessBrandMap = new Map<string, BusinessBrandRecord>();
+
+  readonly businessBrand: BusinessBrandRepository = {
+    get: async (organizationId) => {
+      const r = this.businessBrandMap.get(organizationId);
+      return r ? structuredClone(r) : null;
     },
+    save: async ({ brand, expectedVersion, at, audit }) => {
+      const version = this.businessBrandMap.get(brand.organizationId)?.version ?? 0;
+      if (version !== expectedVersion) return { kind: 'stale', version };
+      const locales = [...brand.locales].sort((x, y) => x.locale.localeCompare(y.locale));
+      const record: BusinessBrandRecord = { ...structuredClone(brand), locales: structuredClone(locales), version: version + 1, updatedAt: at };
+      this.businessBrandMap.set(brand.organizationId, record);
+      this.pushEvents(audit, at);
+      this.partnerEventRows.changed(brand.organizationId, at);
+      return { kind: 'saved', record: structuredClone(record) };
+    },
+    changed: async (organizationId, at) => this.partnerEventRows.changed(organizationId, at),
   };
 
   /** MUT-1738 (ADR-513 d3): Malafat's step-up keys and spent assertion ids. */
@@ -9257,6 +9259,11 @@ export class MemoryLedgerStore implements LedgerStore {
     this.taxIdentities.dropProfiles(deleted);
     // MUT-1970: their business identity version and partner events.
     this.partnerEventRows.dropProfiles(deleted);
+    // MUT-1740 / MUT-1883: their brand pack and brand.
+    for (const id of deleted) {
+      this.brandPackMap.delete(id);
+      this.businessBrandMap.delete(id);
+    }
     // MUT-1407: the deleted profiles' accountant records (ON DELETE CASCADE).
     this.clientRecords.dropProfiles(deleted);
     // MUT-507: the deleted profiles' invoice-inbox items (their files go with the profile's prefix).

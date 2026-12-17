@@ -19,6 +19,11 @@ export interface SectionTab {
   icon?: ReactNode;
   /** MUT-1384: a dot after the label (You › Help: a team reply not read yet); `label` names it for a screen reader. */
   dot?: { phase: 'in' | 'out'; label: string };
+  /**
+   * MUT-1883: tabs of one route told apart by their search (the Branding page's `?tab=`): the page says which is lit,
+   * since the router's match ignores the search.
+   */
+  current?: boolean;
 }
 
 export function SectionTabs({ label, tabs, variant = 'underline' }: { label: string; tabs: SectionTab[]; variant?: 'underline' | 'segmented' }) {
@@ -26,12 +31,12 @@ export function SectionTabs({ label, tabs, variant = 'underline' }: { label: str
     <nav className={variant === 'segmented' ? 'hp-section-tabs hp-section-tabs--segmented' : 'hp-section-tabs'} aria-label={label}>
       {tabs.map((tab) => (
         <Link
-          key={tab.to}
+          key={tab.search ? `${tab.to}?${new URLSearchParams(tab.search).toString()}` : tab.to}
           to={tab.to}
           search={tab.search ?? {}}
-          activeOptions={{ exact: tab.exact ?? false, includeSearch: false }}
-          activeProps={{ className: 'hp-section-tab-on', 'aria-current': 'page' }}
-          className="hp-section-tab"
+          {...(tab.current === undefined
+            ? { activeOptions: { exact: tab.exact ?? false, includeSearch: false }, activeProps: { className: 'hp-section-tab-on', 'aria-current': 'page' as const }, className: 'hp-section-tab' }
+            : { className: tab.current ? 'hp-section-tab hp-section-tab-on' : 'hp-section-tab', 'aria-current': tab.current ? ('page' as const) : undefined })}
         >
           {tab.icon && <span className="hp-section-tab-icon" aria-hidden="true">{tab.icon}</span>}
           {tab.label}

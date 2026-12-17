@@ -1,0 +1,43 @@
+app: portal
+area: brand
+title: The business's Branding, one record edited in MTB3A (MUT-1883, ADR-542, layout B)
+tier: secondary
+# MUT-1883: a Branding section on the profile's settings page (/p/:id/profiles/:editId/brand?tab=), Malafat's tabs:
+# Identity (Business details' row, a phone or an email, the logo, the brand colour, the document languages with a name,
+# address and tagline each), Documents (the letterhead, the footer, the disclaimer), Mail (reply-to, social links) and
+# Invoicing (the existing setup). A dot marks a tab with an essential missing; one "Next:" suggestion sits above the tabs.
+# Issued documents keep their snapshot; the next one prints the edit. In-memory API: GET|PUT /v1/business-brand
+# (qa/support/portalApi.ts `brandAnswer`), the issuer routes as before.
+paths:
+  - src/hosted/pages/brand/BrandSection.tsx
+  - src/hosted/pages/brand/BrandPanels.tsx
+  - src/hosted/pages/brand/brandRules.ts
+  - src/hosted/pages/brand/brand.css
+  - src/hosted/data/businessBrandQueries.ts
+features:
+  - id: brand-edit
+    title: An owner changes the phone and the footer; the letterhead and the next document show them
+    tier: secondary
+    tickets: [MUT-1883]
+    steps:
+      - As the owner of a business that issues, open the profile's Branding
+      - Change the phone and press Save
+      - Open Documents, change the footer and press Save
+      - Open Invoicing
+      - Issue a tax invoice from Documents
+    expect:
+      - The page reads Branding with the tabs Identity, Documents, Mail and Invoicing, Identity lit
+      - Saved shows, and the issuer details are saved with the new phone
+      - Saved shows, and the defaults are saved with the new footer and the invoicing defaults unchanged
+      - The letterhead shows the new phone and the new footer
+      - The issued document carries the new phone and footer
+  - id: tabs-missing-dot
+    title: A tab with an essential missing carries a dot until it is filled
+    tier: secondary
+    tickets: [MUT-1883]
+    steps:
+      - As the owner of a business with no phone or email, open the profile's Branding
+      - Type an email and press Save
+    expect:
+      - Identity carries the "Something is missing" dot, the other tabs none, and "Next: Logo" shows above the tabs
+      - The dot is gone from Identity

@@ -26,8 +26,6 @@ export interface IssuingEvents {
   requestRefused(event: { status: number; code: string; reason: string | null; requestId: string; method: string; route: string }): void;
   /** MUT-1739: Malafat asked for a link to open a document's PDF. */
   opened(event: { doc_type: Lowercase<IssuedDocType>; surface: IssuingSurface }): void;
-  /** MUT-1740: Malafat pushed a brand pack that changed something. */
-  brandSynced(event: { field_count: number; images_changed: boolean }): void;
 }
 
 /** MUT-726: what part of the setup changed. */
@@ -40,11 +38,10 @@ export function loggedIssuingEvents(logger: Pick<Logger, 'info' | 'warn'>): Issu
     setupChanged: (e) => logger.info({ event: 'issuing_setup_changed', ...e }, 'issuing_setup_changed'),
     requestRefused: (e) => logger.warn({ event: 'issuing_request_refused', ...e }, 'issuing_request_refused'),
     opened: (e) => logger.info({ event: 'firm_document_opened', ...e }, 'firm_document_opened'),
-    brandSynced: (e) => logger.info({ event: 'firm_brand_synced', ...e }, 'firm_brand_synced'),
   };
 }
 
-export const SILENT_ISSUING_EVENTS: IssuingEvents = { issued: () => {}, refused: () => {}, setupChanged: () => {}, requestRefused: () => {}, opened: () => {}, brandSynced: () => {} };
+export const SILENT_ISSUING_EVENTS: IssuingEvents = { issued: () => {}, refused: () => {}, setupChanged: () => {}, requestRefused: () => {}, opened: () => {} };
 
 /** Which app the call came from: Malafat acting as the person, the phone's device session, else the portal. */
 export function surfaceOf(auth: { via: unknown; session: { kind: string } | null }): IssuingSurface {

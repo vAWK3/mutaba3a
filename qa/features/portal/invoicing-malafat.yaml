@@ -6,6 +6,8 @@ tier: secondary
 # Submitters never. The invoicing setup is managed in Malafat: read-only here, missing items named with Fix in Malafat
 # (a Partner's link carries returnTo; a Bookkeeper gets "A partner completes this in Malafat."). In-memory API
 # (qa/support/portalApi.ts: `malafatIssuing`, `managedInMalafat` on a StubProfile).
+# MUT-1883 (ADR-542): the firm's branding and Business details are MTB3A's: such an item reads Complete and opens its
+# MTB3A page for every role; Malafat's invoicing items keep Fix in Malafat. A Bookkeeper reads the Branding page.
 paths:
   - src/hosted/data/malafatFirm.ts
   - src/hosted/components/MalafatFix.tsx
@@ -15,19 +17,18 @@ paths:
   - src/hosted/components/IssueDocumentDrawer.tsx
   - src/hosted/components/setupHint.ts
   - src/hosted/data/issuingQueries.ts
+  - src/hosted/data/malafatReturn.ts
 features:
   - id: setup-fix
-    title: A Partner reads the managed setup, fixes a missing item in Malafat and sees it settle on return
+    title: A Partner reads the managed setup and completes a missing address in MTB3A's Business details
     tier: secondary
-    tickets: [MUT-727]
+    tickets: [MUT-727, MUT-1883]
     steps:
       - As a Partner of a Malafat firm whose address is missing, open the profile's Invoicing
-      - Press Fix in Malafat beside the address
-      - Complete it in Malafat and come back to the tab
+      - Press Complete beside the address
     expect:
-      - The page says Managed in Malafat and 1 missing, lists the address first with Fix in Malafat, and has no edit controls
-      - The link opens Malafat on the address field with returnTo set to this portal
-      - The address row reads its value and the status reads Ready to issue
+      - The page says Managed in Malafat and 1 missing, lists the address with Complete (not Fix in Malafat), and has no edit controls
+      - The profile's Business details open in this tab, in MTB3A; nothing opens Malafat
   - id: issue-free-standing
     title: A Partner issues a free-standing document by choosing the client and the matter
     tier: secondary
@@ -50,15 +51,25 @@ features:
       - A banner says Missing in Malafat and lists the numbering with Fix in Malafat; the footer offers Fix in Malafat in Issue's place
       - The typed description stays; there is no Issue button
   - id: bookkeeper-missing
-    title: A Bookkeeper sees what is missing and who completes it, with no links
+    title: A Bookkeeper sees what Malafat lacks and who completes it, with no Malafat link
     tier: secondary
-    tickets: [MUT-727]
+    tickets: [MUT-727, MUT-1883]
     steps:
-      - As a Bookkeeper of a Malafat firm whose address is missing, open the profile's Invoicing
+      - As a Bookkeeper of a Malafat firm whose numbering is missing, open the profile's Invoicing
       - Open Documents › Issue a document
     expect:
-      - The page lists the address as missing with "A partner completes this in Malafat." and no Fix in Malafat link
+      - The page lists the numbering as missing with "A partner completes this in Malafat." and no Fix in Malafat link
       - The drawer shows the same banner without links
+  - id: bookkeeper-readonly
+    title: A Bookkeeper reads the firm's Branding and can change nothing
+    tier: secondary
+    tickets: [MUT-1883]
+    steps:
+      - As a Bookkeeper of a Malafat firm, open the profile's Branding
+      - Open the Documents and Mail tabs
+    expect:
+      - The page says "Only a partner can edit"; the phone and every other field are disabled and Save is disabled
+      - The Documents and Mail tabs show their fields, disabled, with Save disabled
   - id: submitter-none
     title: A Submitter has no documents and no issue action
     tier: secondary

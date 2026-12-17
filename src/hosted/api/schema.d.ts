@@ -11686,8 +11686,8 @@ export interface paths {
         };
         get?: never;
         /**
-         * Push the firm’s brand pack from Malafat (MUT-1740)
-         * @description ADR-513 d5. On connect and after every brand write. Needs the optional key scope `firm:write` (403 without). MTB3A keeps the copy and prints it on the next document; issued documents keep theirs. A push not newer than the kept `version` changes nothing (200 `applied: false`). Images over 256 KB or not PNG/JPEG are 422 naming the field. The name on a document is the registered name set in Malafat’s invoicing section, when filled, else `locales[lang].firmName`, else `firmName`; the address likewise. Audited. Since 1.392.0-mut1740.
+         * Retired: Malafat’s brand-pack push (MUT-1883)
+         * @description MUT-1883 (ADR-542): the business profile, branding included, is edited in MTB3A only and read through `GET /partner/v1/{provider}/profiles/{profileId}/business-identity` (its `brand` block; re-read on `business_identity.changed`). Every call with the firm’s key (`integration:read`, which every Malafat key holds) is 410 GONE with `details.reason` BRAND_PACK_RETIRED, and nothing is read or kept, so an outbox can stop retrying. The `firm:write` scope is gone. Kept until MAL-1704 ships; was the push of 1.392.0-mut1740.
          */
         put: {
             parameters: {
@@ -11696,21 +11696,8 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["BrandPackRequest"];
-                };
-            };
+            requestBody?: never;
             responses: {
-                /** @description Kept */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["BrandPackResponse"];
-                    };
-                };
                 /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
                 401: {
                     headers: {
@@ -11729,17 +11716,8 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description This organization is not connected to Malafat */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorEnvelope"];
-                    };
-                };
-                /** @description VALIDATION_FAILED (an image too large or not PNG/JPEG, with its field) */
-                422: {
+                /** @description GONE, details.reason BRAND_PACK_RETIRED */
+                410: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -45241,7 +45219,7 @@ export interface paths {
         };
         /**
          * A connected profile’s business identity (MUT-1970, ADR-557)
-         * @description The same details every app shows: the setup read’s `identity` block, its `version`, the rest of Business details an app prints, and the full address. Scope `business:read`. Any of the app’s credentials: its service token (`X-Service-Token`), the profile’s org API key, or a person’s delegated token (Bearer) on this app’s tenant. The profile must be connected to this app; anything else is 404. Re-read on `business_identity.changed`. 404 while ONE_BUSINESS_IDENTITY is off.
+         * @description The same details every app shows: the setup read’s `identity` block, its `version`, the rest of Business details an app prints, the full address, and (MUT-1883) the `brand` block: contacts, letterhead, colour, document languages and their names, social links, reply-to, disclaimer, page layout and the images (each `sha256`, `contentType` and `url`). Scope `business:read`. Any of the app’s credentials: its service token (`X-Service-Token`), the profile’s org API key, or a person’s delegated token (Bearer) on this app’s tenant. The profile must be connected to this app; anything else is 404. Re-read on `business_identity.changed`. 404 while ONE_BUSINESS_IDENTITY is off.
          */
         get: {
             parameters: {
@@ -45390,6 +45368,88 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/partner/v1/{provider}/profiles/{profileId}/business-identity/images/{slot}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A connected profile’s logo, signature or stamp (MUT-1883)
+         * @description The image the business identity’s `brand.images[slot]` names (its `url`): what the next document prints. The same credentials and scope (`business:read`) as the business identity read, on a profile connected to this app (anything else is 404); 404 when the slot is empty. Compare `sha256` before fetching again. 404 while ONE_BUSINESS_IDENTITY is off. Since 1.457.0-mut1883.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    provider: components["schemas"]["IntegrationProvider"];
+                    /** @description The MTB3A profile the app maps its tenant to. */
+                    profileId: string;
+                    slot: "logo" | "signature" | "stamp";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The image */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/png": string;
+                        "image/jpeg": string;
+                    };
+                };
+                /** @description UNAUTHENTICATED, SERVICE_UNAUTHORIZED, or a key or delegated token that does not verify */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description INSUFFICIENT_SCOPE (business:read) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such image, not connected to this app, not a business profile, or off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PARTNER_SERVICE_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/partner/v1/{provider}/events": {
@@ -60910,6 +60970,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/business-brand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The business profile as one record (MUT-1883)
+         * @description Business details (read-only here), the contacts, the images, the letterhead and the brand (colour, document languages with the name, address and tagline per language, social links, reply-to, disclaimer, page layout), with `tiers`: what is still missing to issue (essential) and what is recommended, and the one `next` suggestion. On a business profile only (404 otherwise). Since 1.457.0-mut1883.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The business profile */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessBrand"];
+                    };
+                };
+                /** @description INSUFFICIENT_SCOPE */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not a business profile */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Change the business profile’s brand (MUT-1883)
+         * @description A partial update of the brand’s own fields (a field left out keeps its value; null clears it): `brandColor`, `documentLanguages`, `locales`, `socialLinks`, `replyToEmail`, `disclaimer`. Contacts, letterhead and images have their own routes; `pageLayout` is not taken (D3). If-Match is the `version` read (0 before the first save): a stale one is 409 VERSION_MISMATCH. The profile’s owners only (a Malafat firm’s Partners): anyone else is 403 READ_ONLY_PROFILE. While a brand pack from Malafat’s retired push is kept: 409 BRAND_IMPORT_PENDING. Audited (`business_brand.saved`); every connected partner app gets `business_identity.changed`. Since 1.457.0-mut1883.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateBusinessBrandRequest"];
+                };
+            };
+            responses: {
+                /** @description Saved; the whole record */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessBrand"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE (NOT_OWNER), INSUFFICIENT_SCOPE */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not a business profile */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VERSION_MISMATCH (details.currentVersion), BRAND_IMPORT_PENDING */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: If-Match, or a field (details.field) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/clients/numbering": {
         parameters: {
             query?: never;
@@ -67607,7 +67787,7 @@ export interface components {
             revokedAt: string | null;
         };
         /** @enum {string} */
-        Scope: "integration:read" | "integration:write" | "customers:read" | "customers:write" | "projects:read" | "projects:write" | "agreements:read" | "agreements:write" | "payments:read" | "payments:write" | "attachments:read" | "attachments:write" | "summaries:read" | "audit:read" | "expenses:read" | "firm:write" | "people:read" | "people:write" | "business:read" | "business:write";
+        Scope: "integration:read" | "integration:write" | "customers:read" | "customers:write" | "projects:read" | "projects:write" | "agreements:read" | "agreements:write" | "payments:read" | "payments:write" | "attachments:read" | "attachments:write" | "summaries:read" | "audit:read" | "expenses:read" | "people:read" | "people:write" | "business:read" | "business:write";
         Integration: {
             /** Format: uuid */
             id: string;
@@ -67670,72 +67850,6 @@ export interface components {
             /** @description A public EC P-256 JWK: `kty` EC, `crv` P-256, `x`, `y` (base64url, 43 characters) and a `kid` (1-128 characters). A private key (`d`) or another curve is 422. */
             jwk: {
                 [key: string]: unknown;
-            };
-        };
-        BrandPackResponse: {
-            /** @description false when the push was not newer than the kept pack (nothing changed) */
-            applied: boolean;
-            /** @description What changed */
-            fields: string[];
-        };
-        BrandPackRequest: {
-            /**
-             * Format: date-time
-             * @description Malafat’s `updatedAt` for the pack; a push not newer than the kept one is ignored (200 `applied: false`)
-             */
-            version: string;
-            firmName: string;
-            address?: string | null;
-            /** @description The name and address per document language; a language left out prints the defaults */
-            locales?: {
-                ar?: {
-                    firmName?: string | null;
-                    address?: string | null;
-                };
-                he?: {
-                    firmName?: string | null;
-                    address?: string | null;
-                };
-                en?: {
-                    firmName?: string | null;
-                    address?: string | null;
-                };
-            };
-            phone?: string | null;
-            /** Format: email */
-            email?: string | null;
-            website?: string | null;
-            /** @description Absent or null: no logo */
-            logo?: {
-                /** @description The image, base64 (PNG or JPEG; at most 256 KB decoded) */
-                png: string;
-                /** @description Hex SHA-256 of the decoded bytes; the same as the kept image changes nothing */
-                sha256: string;
-            } | null;
-            /** @description Only when Malafat has the signature on; absent or null: none */
-            signature?: {
-                /** @description The image, base64 (PNG or JPEG; at most 256 KB decoded) */
-                png: string;
-                /** @description Hex SHA-256 of the decoded bytes; the same as the kept image changes nothing */
-                sha256: string;
-                signatoryName?: string | null;
-            } | null;
-            stamp?: {
-                /** @description The image, base64 (PNG or JPEG; at most 256 KB decoded) */
-                png: string;
-                /** @description Hex SHA-256 of the decoded bytes; the same as the kept image changes nothing */
-                sha256: string;
-            } | null;
-            /** @description Printed as the footer; over 300 characters it is not printed and `missing` names it (item footer, not required) */
-            disclaimer?: string | null;
-            /** @description classic | modern | prestige; mapped to MTB3A’s style where one matches, else the profile keeps its own */
-            letterheadStyle?: string | null;
-            /** @description https templates with `{tab}` and `{field}`, for "Fix in Malafat" */
-            links: {
-                /** Format: uri */
-                brand: string;
-                /** Format: uri */
-                invoicing: string;
             };
         };
         DisconnectIntegrationResponse: {
@@ -72510,18 +72624,23 @@ export interface components {
         TaxIdentityIssuingField: "businessType" | "legalName" | "companyNumber" | "idNumber";
         IssuingMissingItem: {
             /**
-             * @description MUT-1853 (since 1.419.0-mut1853): taxIdentity = the firm’s tax identity in MTB3A’s Business details lacks what issuing needs (`taxIdentityFields`); it has no `fixUrl`.
+             * @description MUT-1853 (since 1.419.0-mut1853): taxIdentity = the firm’s tax identity in MTB3A’s Business details lacks what issuing needs (`taxIdentityFields`). MUT-1883 (since 1.457.0-mut1883): contact = neither a phone nor an email is set (one is required to issue; a website alone does not count, MUT-1617).
              * @enum {string}
              */
-            item: "firmName" | "address" | "vatId" | "dealerType" | "numbering" | "footer" | "taxIdentity";
+            item: "firmName" | "address" | "contact" | "vatId" | "dealerType" | "numbering" | "footer" | "taxIdentity";
             /**
-             * @description brand = Malafat’s firm branding; invoicing = Malafat’s invoicing section
+             * @description brand = the business’s branding (edited in MTB3A since MUT-1883); invoicing = Malafat’s invoicing section
              * @enum {string}
              */
             source: "brand" | "invoicing";
             /** @description false for what does not stop issuing (a footer too long to print) */
             required: boolean;
-            /** @description Malafat’s page for it; for a Partner only, when Malafat sent its link templates */
+            /**
+             * @description MUT-1883 (since 1.457.0-mut1883): where it is fixed: MTB3A (branding and Business details: firmName, address, contact, footer, taxIdentity; and vatId and dealerType with ONE_BUSINESS_IDENTITY on) or Malafat (its invoicing items: numbering, and vatId and dealerType while it is off). Show the MTB3A label for MTB3A.
+             * @enum {string}
+             */
+            fixIn: "MTB3A" | "MALAFAT";
+            /** @description Where to fix it. MTB3A: the portal page (Business details, or the brand editor’s tab), for every role that opens it, when this server knows its portal origin. MALAFAT: Malafat’s page, for a Partner only, from the link templates kept on the firm’s Malafat connection. */
             fixUrl?: string;
         };
         /** @description MUT-1962 (ADR-554): what Business details and the profile hold, shown as done in the Invoicing step. Present only with `one_business_identity` on a business profile not managed in Malafat. Since 1.427.0-mut1962. */
@@ -77527,7 +77646,85 @@ export interface components {
             companyNumber: string | null;
             vatFileNumber: string | null;
             withholdingFileNumber: string | null;
+            brand: components["schemas"]["PartnerBrand"];
         };
+        /** @description MUT-1883 (ADR-542): the business’s branding. Since 1.457.0-mut1883. */
+        PartnerBrand: {
+            contacts: components["schemas"]["BrandContacts"];
+            letterhead: components["schemas"]["BrandLetterhead"];
+            brandColor: string | null;
+            documentLanguages: ("ar" | "he" | "en")[];
+            locales: components["schemas"]["BusinessBrandLocale"][];
+            socialLinks: components["schemas"]["BrandSocialLinks"];
+            replyToEmail: string | null;
+            disclaimer: string | null;
+            pageLayout: components["schemas"]["BrandPageLayout"];
+            images: {
+                logo: components["schemas"]["BrandImageRef"];
+                signature: components["schemas"]["BrandImageRef"];
+                stamp: components["schemas"]["BrandImageRef"];
+            };
+        };
+        /** @description The issuer details’ contacts (PUT /v1/issuer sets them). D4: a phone or an email is required to issue. */
+        BrandContacts: {
+            phone: string | null;
+            email: string | null;
+            website: string | null;
+        };
+        /** @description The issuer details’ letterhead (PUT /v1/issuer/defaults sets it). */
+        BrandLetterhead: {
+            /** @enum {string} */
+            documentStyle: "PROFESSIONAL" | "MODERN" | "MINIMAL";
+            /** @enum {string} */
+            ink: "BLACK" | "BLUE";
+            /** @enum {string|null} */
+            accent: "blue" | "graphite" | "green" | "violet" | "wine" | "copper" | null;
+            signerName: string | null;
+            signLine: boolean;
+            footerNote: string | null;
+        } | null;
+        BusinessBrandLocale: {
+            /** @enum {string} */
+            locale: "ar" | "he" | "en";
+            firmName: string | null;
+            address: string | null;
+            tagline: string | null;
+        };
+        /** @description https links, or null. MUT-1883 (ADR-542). Since 1.457.0-mut1883. */
+        BrandSocialLinks: {
+            linkedin: string | null;
+            instagram: string | null;
+            facebook: string | null;
+            x: string | null;
+        };
+        /** @description D3: stored and returned, not editable yet (MUT-2105); MTB3A’s PDFs keep their fixed layout. Malafat’s defaults until then. MUT-1883 (ADR-542). Since 1.457.0-mut1883. */
+        BrandPageLayout: {
+            /** @enum {string} */
+            pageSize: "A4" | "LETTER";
+            /** @description cm */
+            marginTop: number;
+            /** @description cm */
+            marginBottom: number;
+            /** @description cm */
+            marginLeft: number;
+            /** @description cm */
+            marginRight: number;
+            bodyFont: string;
+            headingFont: string;
+            /** @description pt */
+            baseFontSize: number;
+            lineHeight: number;
+            /** @enum {string} */
+            headingScale: "COMPACT" | "STANDARD" | "FORMAL";
+        };
+        BrandImageRef: {
+            /** @description Hex SHA-256 of the image: re-fetch only when it changes. */
+            sha256: string;
+            /** @enum {string} */
+            contentType: "image/png" | "image/jpeg";
+            /** @description The image route on this server (GET, the same credentials and `business:read` as the business identity read). */
+            url: string;
+        } | null;
         /** @description A profile’s business identity as every app shows it: the setup read’s `identity` block, its version, and the rest of Business details an app prints. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970. */
         PartnerBusinessIdentityWritten: components["schemas"]["PartnerBusinessIdentity"] & {
             warnings: "WITHHOLDING_FILE_UNUSUAL"[];
@@ -80811,6 +81008,100 @@ export interface components {
             remindedAt: string;
             /** @description true = this call sent the reminder; false = one had gone out in the last 24 hours, nothing sent. */
             sent: boolean;
+        };
+        /** @description The business profile as one record: Business details, the issuer details’ contacts and letterhead, the images, and the brand. MUT-1883 (ADR-542). Since 1.457.0-mut1883. */
+        BusinessBrand: {
+            /** Format: uuid */
+            profileId: string;
+            /** @description Send it as If-Match on PUT /v1/business-brand. 0 until the first save. */
+            version: number;
+            /** @description Business details (ADR-554), read-only here: edited on the profile’s Business details page. */
+            identity: {
+                legalName: string | null;
+                tradeName: string | null;
+                businessType: components["schemas"]["BusinessType"];
+                number: {
+                    /** @enum {string} */
+                    kind: "companyNumber" | "vatFileNumber" | "idNumber";
+                    last4: string;
+                } | null;
+                address: {
+                    line1: string;
+                    city: string;
+                } | null;
+            };
+            contacts: components["schemas"]["BrandContacts"];
+            /** @description Which images are set (PUT /v1/issuer/logo, /signature, /stamp). */
+            images: {
+                logo: boolean;
+                signature: boolean;
+                stamp: boolean;
+            };
+            letterhead: components["schemas"]["BrandLetterhead"] & unknown;
+            /** @description `#rrggbb`; null = the letterhead’s accent. */
+            brandColor: string | null;
+            /** @description The languages documents are issued in; before the first save, the default document language (else ar). */
+            documentLanguages: ("ar" | "he" | "en")[];
+            /** @description The name, address and tagline per language. */
+            locales: components["schemas"]["BusinessBrandLocale"][];
+            socialLinks: components["schemas"]["BrandSocialLinks"];
+            /** @description Where replies to the business’s mail go. */
+            replyToEmail: string | null;
+            /** @description At most 5000 characters. */
+            disclaimer: string | null;
+            pageLayout: components["schemas"]["BrandPageLayout"];
+            /** @description The issuer details’ version, for If-Match on PUT /v1/issuer and /v1/issuer/defaults; null before they exist. */
+            issuerVersion: number | null;
+            /** @description A brand pack from Malafat’s retired push is still kept: branding writes are 409 BRAND_IMPORT_PENDING until the import moves it (minutes). */
+            importPending: boolean;
+            tiers: components["schemas"]["BusinessBrandTiers"];
+        };
+        BusinessBrandTiers: {
+            /** @description Required to issue, still missing, in order. `contact` = neither a phone nor an email (a website alone does not count, MUT-1617). */
+            essential: ("legalName" | "businessType" | "number" | "address" | "contact")[];
+            /** @description Recommended, still missing, in order: logo, brandColor, languages (name and address in each document language), signature (image and signer), stamp, letterhead (style chosen). */
+            recommended: ("logo" | "brandColor" | "languages" | "signature" | "stamp" | "letterhead")[];
+            /**
+             * @description The one suggestion to show: the first recommended item missing.
+             * @enum {string|null}
+             */
+            next: "logo" | "brandColor" | "languages" | "signature" | "stamp" | "letterhead" | null;
+        };
+        /** @description A field left out keeps its value; null clears it. `pageLayout` is not taken (D3). MUT-1883 (ADR-542). Since 1.457.0-mut1883. */
+        UpdateBusinessBrandRequest: {
+            brandColor?: string | null;
+            documentLanguages?: ("ar" | "he" | "en")[];
+            /** @description Per language: a field left out keeps its value, null clears it; the language as null removes all three. */
+            locales?: {
+                ar?: {
+                    firmName?: string | null;
+                    address?: string | null;
+                    tagline?: string | null;
+                } | null;
+                he?: {
+                    firmName?: string | null;
+                    address?: string | null;
+                    tagline?: string | null;
+                } | null;
+                en?: {
+                    firmName?: string | null;
+                    address?: string | null;
+                    tagline?: string | null;
+                } | null;
+            };
+            socialLinks?: {
+                /** Format: uri */
+                linkedin?: string | null;
+                /** Format: uri */
+                instagram?: string | null;
+                /** Format: uri */
+                facebook?: string | null;
+                /** Format: uri */
+                x?: string | null;
+            };
+            /** Format: email */
+            replyToEmail?: string | null;
+            disclaimer?: string | null;
         };
         ClientNumbering: {
             ranges: components["schemas"]["NumberingRanges"];

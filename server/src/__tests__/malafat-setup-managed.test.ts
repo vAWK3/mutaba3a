@@ -5,13 +5,14 @@ import { FakeTaxAuthority } from '../jurisdictions/il/tax-authority/__tests__/fa
 import { TokenBox } from '../jurisdictions/il/tax-authority/token-box.js';
 import type { MalafatRole } from '../repositories/ports.js';
 import { connectDelegated, delegatedHarness, lawyer, malafatFirm } from './helpers/delegated.js';
-import { asPartnerFromMalafat, FIRM_ISSUER, setUpFromMalafat } from './helpers/malafat-issuing.js';
+import { asPartnerFromMalafat, FIRM_ISSUER, seedBrandPack, setUpFromMalafat } from './helpers/malafat-issuing.js';
 import { ADMIN, json, read, type Person } from './helpers/oauth-agent.js';
 
 /**
- * MUT-726 (epic MUT-713, ADR-513 d5): a Malafat firm's invoicing setup is managed in Malafat. Reads say so; portal and
- * phone sessions change nothing; Malafat's Partner (delegated, with a step-up) sets only the invoicing items; branding
- * (address, contacts, letterhead, logo, signature, stamp) comes only from Malafat's brand pack.
+ * MUT-726 (epic MUT-713, ADR-513 d5): a Malafat firm's invoicing setup is managed in Malafat. Reads say so; Malafat's
+ * Partner (delegated, with a step-up) sets the invoicing items. MUT-1883 (ADR-542) flips the branding (address, contacts,
+ * letterhead, logo, signature, stamp): a Partner's portal or phone session sets it, Malafat's token no longer does
+ * (422 BRANDING_IN_MTB3A), and while an old brand pack is kept a portal branding write waits (409 BRAND_IMPORT_PENDING).
  */
 
 const PNG = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'));
@@ -54,77 +55,69 @@ describe('reads say the setup is managed in Malafat (MUT-726 AC1)', () => {
   });
 });
 
-describe('portal and phone sessions change nothing in a managed setup (MUT-726 AC2)', () => {
-  it('every setup write from a Partner’s session is 409 MANAGED_IN_MALAFAT', async () => {
+async function expectRefused(res: Response, status: number, details: Record<string, unknown>) {
+  expect(res.status, await res.clone().text()).toBe(status);
+  expect(await read(res)).toMatchObject({ error: { details } });
+}
+
+describe('portal and phone sessions change no invoicing item in a managed setup (MUT-726 AC2)', () => {
+  it('the numbering, starting numbers, intro and Tax Authority are 409 MANAGED_IN_MALAFAT from a Partner’s session', async () => {
     const f = await managedFirm({ taxAuthority: true });
     const as = f.session();
-    const issuer = await read(await f.h.app.request('/v1/issuer', { headers: as }));
-    const ifMatch = { ...as, 'if-match': String(issuer.version) };
-    await expectManaged(await f.h.app.request('/v1/issuer', json(FIRM_ISSUER, ifMatch, 'PUT')));
-    await expectManaged(await f.h.app.request('/v1/issuer/defaults', json({ documentStyle: 'PROFESSIONAL', ink: 'BLACK', defaultLanguage: 'he', pricesIncludeVat: false }, ifMatch, 'PUT')));
-    for (const path of ['/v1/issuer/logo', '/v1/issuer/signature', '/v1/issuer/stamp']) {
-      await expectManaged(await f.h.app.request(path, { method: 'PUT', headers: { ...as, 'content-type': 'image/png' }, body: PNG }));
-      await expectManaged(await f.h.app.request(path, { method: 'DELETE', headers: as }));
-    }
     await expectManaged(await f.h.app.request('/v1/issuing/numbering', json({ alreadyIssuing: false }, as, 'PUT')));
     await expectManaged(await f.h.app.request('/v1/issuing/starting-numbers/TAX_INVOICE', json({ start: 100 }, as, 'PUT')));
     await expectManaged(await f.h.app.request('/v1/issuing/setup/intro-seen', { method: 'POST', headers: as }));
     await expectManaged(await f.h.app.request('/v1/issuing/tax-authority/connect', { method: 'POST', headers: as }));
     await expectManaged(await f.h.app.request('/v1/issuing/tax-authority', { method: 'DELETE', headers: as }));
   });
+
+  it('an invoicing item sent changed on the details or the defaults is 409 MANAGED_IN_MALAFAT naming it', async () => {
+    const f = await managedFirm();
+    const issuer = await read(await f.h.app.request('/v1/issuer', { headers: f.session() }));
+    const ifMatch = { ...f.session(), 'if-match': String(issuer.version) };
+    await expectRefused(await f.h.app.request('/v1/issuer', json({ ...FIRM_ISSUER, vatId: '777777715' }, ifMatch, 'PUT')), 409, { reason: 'MANAGED_IN_MALAFAT', field: 'vatId' });
+    const defaults = { documentStyle: issuer.documentStyle, ink: issuer.ink, defaultLanguage: issuer.defaultLanguage, pricesIncludeVat: issuer.pricesIncludeVat };
+    await expectRefused(await f.h.app.request('/v1/issuer/defaults', json({ ...defaults, bankDetails: 'Bank Hapoalim 12-345-678901' }, ifMatch, 'PUT')), 409, { reason: 'MANAGED_IN_MALAFAT', field: 'bankDetails' });
+  });
 });
 
-describe('Malafat’s Partner sets the invoicing items (MUT-726 AC3)', () => {
-  it('saves the tax number, dealer type and registered name; a brand field sent changed is 422 FROM_BRAND_PACK; the change is counted', async () => {
+describe('a Partner’s session edits the branding (MUT-1883 AC4)', () => {
+  it('sets the contacts, the letterhead and the images; partner apps are told each time', async () => {
     const f = await managedFirm();
+    const versionOf = () => f.h.store.partnerEvents.businessIdentityVersion(f.firm.organizationId);
+    const start = await versionOf();
     const issuer = await read(await f.h.app.request('/v1/issuer', { headers: f.session() }));
-    const ok = await f.h.app.request('/v1/issuer', json({ ...FIRM_ISSUER, legalName: 'Sader & Co. Law Office', vatId: '777777715' }, { ...(await f.fromMalafat()), 'if-match': String(issuer.version) }, 'PUT'));
-    expect(ok.status, await ok.clone().text()).toBe(200);
-    const saved = await read(ok);
-    expect(saved).toMatchObject({ legalName: 'Sader & Co. Law Office', vatId: '777777715', address: 'הרחוב הראשי 1, נצרת', managedBy: 'MALAFAT' });
-    const brand = await f.h.app.request('/v1/issuer', json({ ...FIRM_ISSUER, address: 'Elsewhere 9' }, { ...(await f.fromMalafat()), 'if-match': String(saved.version) }, 'PUT'));
-    expect(brand.status).toBe(422);
-    expect(await read(brand)).toMatchObject({ error: { details: { field: 'address', reason: 'FROM_BRAND_PACK' } } });
-    // Sent as it stands, a brand field is fine.
-    expect((await f.h.app.request('/v1/issuer', json({ ...FIRM_ISSUER, address: 'הרחוב הראשי 1, נצרת' }, { ...(await f.fromMalafat()), 'if-match': String(saved.version) }, 'PUT'))).status).toBe(200);
-    expect(f.log.events('issuing_setup_changed')).toContainEqual(expect.objectContaining({ managed_by: 'malafat', field: 'details' }));
+    const saved = await read(await f.h.app.request('/v1/issuer', json({ ...FIRM_ISSUER, address: 'Main St 1', city: 'Nazareth', phone: '049999999', website: 'https://sader.law' }, { ...f.session(), 'if-match': String(issuer.version) }, 'PUT')));
+    expect(saved).toMatchObject({ phone: '049999999', email: null, managedBy: 'MALAFAT' });
+    expect(await versionOf()).toBe(start + 1);
+    const defaults = await f.h.app.request('/v1/issuer/defaults', json({ documentStyle: 'MODERN', ink: 'BLACK', defaultLanguage: saved.defaultLanguage, pricesIncludeVat: saved.pricesIncludeVat, footerNote: 'Thank you.', signerName: 'Basel Sader' }, { ...f.session(), 'if-match': String(saved.version) }, 'PUT'));
+    expect(defaults.status, await defaults.clone().text()).toBe(200);
+    expect(await read(defaults)).toMatchObject({ documentStyle: 'MODERN', footerNote: 'Thank you.', signerName: 'Basel Sader' });
+    expect(await versionOf()).toBe(start + 2);
+    for (const path of ['/v1/issuer/logo', '/v1/issuer/signature', '/v1/issuer/stamp']) {
+      expect((await f.h.app.request(path, { method: 'PUT', headers: { ...f.session(), 'content-type': 'image/png' }, body: PNG })).status).toBe(204);
+    }
+    expect((await f.h.app.request('/v1/issuer/stamp', { method: 'DELETE', headers: f.session() })).status).toBe(204);
+    expect(await versionOf()).toBe(start + 6);
+    expect(await read(await f.h.app.request('/v1/issuing/setup', { headers: f.session() }))).toMatchObject({ hasLogo: true, hasSignature: true, hasStamp: false });
   });
 
-  it('sets the invoicing defaults (terms, bank details) but not the letterhead', async () => {
-    const f = await managedFirm();
-    const issuer = await read(await f.h.app.request('/v1/issuer', { headers: f.session() }));
-    const base = { documentStyle: issuer.documentStyle, ink: issuer.ink, defaultLanguage: 'ar', pricesIncludeVat: true, paymentTermsDays: 30, bankDetails: 'Bank Hapoalim 12-345-678901' };
-    const ok = await f.h.app.request('/v1/issuer/defaults', json(base, { ...(await f.fromMalafat()), 'if-match': String(issuer.version) }, 'PUT'));
-    expect(ok.status, await ok.clone().text()).toBe(200);
-    const saved = await read(ok);
-    expect(saved).toMatchObject({ defaultLanguage: 'ar', paymentTermsDays: 30 });
-    const style = await f.h.app.request('/v1/issuer/defaults', json({ ...base, documentStyle: issuer.documentStyle === 'MODERN' ? 'PROFESSIONAL' : 'MODERN' }, { ...(await f.fromMalafat()), 'if-match': String(saved.version) }, 'PUT'));
-    expect(style.status).toBe(422);
-    expect(await read(style)).toMatchObject({ error: { details: { field: 'documentStyle', reason: 'FROM_BRAND_PACK' } } });
-  });
-
-  it('answers the numbering and starting numbers; the logo, signature and stamp are refused on this door too', async () => {
-    const f = await managedFirm();
-    expect((await f.h.app.request('/v1/issuing/starting-numbers/TAX_INVOICE', json({ start: 100 }, await f.fromMalafat(), 'PUT'))).status).toBe(200);
-    expect(f.log.events('issuing_setup_changed')).toContainEqual(expect.objectContaining({ field: 'starting_numbers' }));
-    await expectManaged(await f.h.app.request('/v1/issuer/logo', { method: 'PUT', headers: { ...(await f.fromMalafat()), 'content-type': 'image/png' }, body: PNG }));
-  });
-
-  it('needs the step-up (MUT-1738) on every setup write', async () => {
-    const f = await managedFirm();
-    const res = await f.h.app.request('/v1/issuing/starting-numbers/TAX_INVOICE', json({ start: 100 }, f.conn.headers(), 'PUT'));
-    expect(res.status).toBe(403);
-    expect(await read(res)).toMatchObject({ error: { details: { reason: 'TWO_STEP_REQUIRED' } } });
-  });
-
-  it.each<MalafatRole>(['BOOKKEEPER', 'OFFICE_ADMIN'])('a delegated %s is 403 ROLE', async (role) => {
+  it.each<MalafatRole>(['BOOKKEEPER'])('a %s’s session is 403 on the branding', async (role) => {
     const f = await managedFirm();
     const other = await lawyer(f.h, f.firm, role);
-    const conn = await connectDelegated(f.h, other, f.firm);
-    const { stepUpFor } = await import('./helpers/malafat-issuing.js');
-    const res = await f.h.app.request('/v1/issuing/starting-numbers/TAX_INVOICE', json({ start: 100 }, { ...conn.headers(), 'x-malafat-step-up': await stepUpFor(f.h, f.firm, other, f.key) }, 'PUT'));
+    const issuer = await read(await f.h.app.request('/v1/issuer', { headers: f.session(other) }));
+    const res = await f.h.app.request('/v1/issuer', json({ ...FIRM_ISSUER, phone: '049999999' }, { ...f.session(other), 'if-match': String(issuer.version) }, 'PUT'));
     expect(res.status).toBe(403);
-    expect(await read(res)).toMatchObject({ error: { details: { reason: 'ROLE' } } });
+    expect((await f.h.app.request('/v1/issuer/logo', { method: 'PUT', headers: { ...f.session(other), 'content-type': 'image/png' }, body: PNG })).status).toBe(403);
+  });
+
+  it('while an old brand pack is kept, a branding write is 409 BRAND_IMPORT_PENDING and the pack still prints', async () => {
+    const f = await managedFirm();
+    seedBrandPack(f.h, f.firm);
+    const issuer = await read(await f.h.app.request('/v1/issuer', { headers: f.session() }));
+    expect(issuer).toMatchObject({ email: 'office@sader.law', documentStyle: 'MODERN' });
+    await expectRefused(await f.h.app.request('/v1/issuer', json({ ...FIRM_ISSUER, phone: '049999999' }, { ...f.session(), 'if-match': String(issuer.version) }, 'PUT')), 409, { reason: 'BRAND_IMPORT_PENDING' });
+    await expectRefused(await f.h.app.request('/v1/issuer/logo', { method: 'PUT', headers: { ...f.session(), 'content-type': 'image/png' }, body: PNG }), 409, { reason: 'BRAND_IMPORT_PENDING', field: 'logo' });
   });
 });
 

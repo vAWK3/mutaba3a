@@ -65,6 +65,7 @@
       "sections": {
         "details": "Details",
         "business": "Business details",
+        "brand": "Branding",
         "owners": "Owners",
         "accountant": "Accountant",
         "invoicing": "Invoicing",
@@ -1485,6 +1486,26 @@
       "limitUsed": "AI reads are used up",
       "askHome": { "one": "1 document was missing fields in the last 30 days", "other": "{count} documents were missing fields in the last 30 days" }
     },
+    "branding": {
+      "title": "Branding",
+      "tab": {"identity": "Identity", "documents": "Documents", "mail": "Mail", "invoicing": "Invoicing"},
+      "tabMissing": "Something is missing",
+      "next": "Next: {item}",
+      "contact": "Phone or email",
+      "contactHint": "At least one",
+      "brandColor": "Brand colour",
+      "languages": "Document languages",
+      "locale": {"name": "Name in {language}", "address": "Address in {language}", "tagline": "Tagline"},
+      "identityFromBusiness": "Name, type and number",
+      "edit": "Edit",
+      "disclaimer": "Disclaimer",
+      "replyTo": "Replies go to",
+      "social": {"linkedin": "LinkedIn", "instagram": "Instagram", "facebook": "Facebook", "x": "X"},
+      "save": "Save",
+      "saved": "Saved",
+      "importPending": "Updating from Malafat. Try again in a few minutes.",
+      "readOnly": "Only a partner can edit"
+    },
     "malafat": {
       "label": "A suggestion for law firms and accounting offices",
       "businessCreated": "Is this business a law firm or an accounting office? Malafat manages its clients, documents and fee agreements, and connects to your MTB3A account.",
@@ -1498,6 +1519,7 @@
         "managed": "Managed in Malafat",
         "fix": "Fix in Malafat",
         "fixAria": "Fix {item} in Malafat",
+        "fixHere": "Complete",
         "ready": "Ready to issue",
         "missingCount": "{n} missing",
         "missing": "Missing",
@@ -1515,7 +1537,7 @@
         "matterRequired": "Choose the matter.",
         "noMatters": "No matters for this client. Add it in Malafat.",
         "clientNotListed": "Not listed? Add the client in Malafat.",
-        "item": {"firmName": "Firm name", "address": "Address", "phone": "Phone", "email": "Email", "website": "Website", "logo": "Logo", "signature": "Signature", "stamp": "Stamp", "footer": "Document footer", "vatId": "VAT file or company number", "dealerType": "Dealer type", "bank": "Bank details", "language": "Document language", "numbering": "Numbering", "taxAuthority": "Tax Authority"}
+        "item": {"firmName": "Firm name", "address": "Address", "phone": "Phone", "email": "Email", "website": "Website", "logo": "Logo", "signature": "Signature", "stamp": "Stamp", "footer": "Document footer", "vatId": "VAT file or company number", "dealerType": "Dealer type", "bank": "Bank details", "language": "Document language", "numbering": "Numbering", "taxAuthority": "Tax Authority", "contact": "Phone or email"}
     },
     "appDownload": {
       "platform": {

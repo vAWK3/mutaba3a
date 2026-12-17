@@ -1,6 +1,7 @@
 import { z } from '@hono/zod-openapi';
 import { IncomeTaxTrackSchema, IntegrationSchema, IssuingIdentitySchema, OrganizationAddressSchema, ProvisionPartnerProfileBaseSchema } from '../schemas.js';
 import { UpdateTaxIdentityRequestSchema } from '../tax-identity/schemas.js';
+import { PartnerBrandSchema } from '../business-brand/schemas.js';
 
 /** MUT-1970 (ADR-557): the partner door's business identity bodies and answers. */
 const SINCE = ' MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970.';
@@ -25,6 +26,7 @@ export const PartnerBusinessIdentitySchema = IssuingIdentitySchema.extend({
   companyNumber: z.string().nullable(),
   vatFileNumber: z.string().nullable(),
   withholdingFileNumber: z.string().nullable(),
+  brand: PartnerBrandSchema.openapi({ description: 'MUT-1883 (ADR-542): the business’s branding. Since 1.457.0-mut1883.' }),
 }).openapi('PartnerBusinessIdentity', { description: `A profile’s business identity as every app shows it: the setup read’s \`identity\` block, its version, and the rest of Business details an app prints.${SINCE}` });
 
 /** The identity fields a partner may send (Business details' own), and the address. */

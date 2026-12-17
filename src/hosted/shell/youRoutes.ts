@@ -126,9 +126,9 @@ export function islandTarget(profileId: string | null, search: YouSearch): strin
 /**
  * MUT-1657 (You area, ux R1/R5): one page per profile, outside You. `/p/:id/profiles/:profileId[/:section]`: `:id` is the
  * work profile (where the chrome returns), `:profileId` the profile whose settings these are; opening another profile's
- * page never switches the work profile (MUT-1530 D6). The chip is hidden here (`isProfilePagePath`).
+ * page never switches the work profile (MUT-1530 D6). The chip is hidden here (`isProfilePagePath`). MUT-1883: `brand`, the business's branding.
  */
-export const PROFILE_SECTIONS = ['details', 'business', 'owners', 'accountant', 'invoicing', 'employees', 'categories', 'members'] as const;
+export const PROFILE_SECTIONS = ['details', 'business', 'brand', 'owners', 'accountant', 'invoicing', 'employees', 'categories', 'members'] as const;
 export type ProfileSection = (typeof PROFILE_SECTIONS)[number];
 export const isProfileSection = (value: unknown): value is ProfileSection => typeof value === 'string' && (PROFILE_SECTIONS as readonly string[]).includes(value);
 const PROFILE_PAGE_SEGMENT = 'profiles';

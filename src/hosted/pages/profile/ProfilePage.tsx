@@ -36,6 +36,8 @@ import { backOf, profilePagePath, type ProfileSection } from '../../shell/youRou
 import { EmployeesPage } from '../employees/EmployeesPage';
 import type { EmployeesSearch } from '../employees/employeeRules';
 import { InvoicingSetupPage } from '../invoicing/InvoicingSetupPage';
+import { BrandSection } from '../brand/BrandSection';
+import type { BrandTab } from '../brand/brandRules';
 import type { SetupStep } from '../invoicing/setupSteps';
 import { SharingPage } from '../sharing/SharingPage';
 import type { SharingSearch } from '../sharing/sharingRules';
@@ -46,6 +48,8 @@ const NARROW_QUERY = '(max-width: 759px)';
 export interface ProfilePageSearch extends SharingSearch, EmployeesSearch {
   back?: string;
   step?: SetupStep;
+  /** MUT-1883: the Branding section's tab. */
+  tab?: BrandTab;
   /** How the page was reached (the chip's row, a gear); read once for the event, never kept. */
   entry?: Exclude<ProfileSettingsEntry, 'deeplink'>;
 }
@@ -74,7 +78,7 @@ function Loaded({ work, edited, section, search }: { work: HostedProfile; edited
   const narrow = useMediaQuery(NARROW_QUERY);
   const invoicing = useInvoicingShown(edited, local);
   const taxMissing = useTaxDetailsMissing(edited, local);
-  const rows = profilePageRows(me, edited, { local, writable, invoicing: invoicing.shown });
+  const rows = profilePageRows(me, edited, { local, writable, invoicing: invoicing.shown, issuing: invoicing.issuing });
   const ids = sectionIdsOf(rows);
   const shown: ProfileSection = section ?? 'details';
   const kept = search.back ? { back: search.back } : {};
@@ -93,7 +97,7 @@ function Loaded({ work, edited, section, search }: { work: HostedProfile; edited
   }, [entry]);
 
   // A section this person can't open here is not offered by address either.
-  if (section === 'invoicing' && invoicing.pending) return <div className="hp-profile-page-wait" aria-busy="true" />;
+  if ((section === 'invoicing' && invoicing.pending) || (section === 'brand' && invoicing.issuingPending)) return <div className="hp-profile-page-wait" aria-busy="true" />;
   if (section !== null && !ids.includes(section)) return <Navigate to={profilePagePath(work.id, edited.id)} search={kept as never} replace />;
 
   const valueOf = (id: ProfileSection): string | undefined => {
@@ -137,7 +141,7 @@ function Loaded({ work, edited, section, search }: { work: HostedProfile; edited
         <h2 id="hp-profile-pane-title" className="hp-settings-pane-title">
           {t(`hosted.profilePage.sections.${shown}`)}
         </h2>
-        <Pane section={shown} edited={edited} search={search} />
+        <Pane section={shown} work={work} edited={edited} search={search} />
       </section>
     </div>
   );
@@ -161,12 +165,14 @@ function PageRow({ row, work, edited, kept, current, value, taxMissing }: { row:
   return <RowNavLink label={t(`hosted.profilePage.sections.${row.id}`)} sub={value} to={profilePagePath(work.id, edited.id, row.id)} search={kept} current={current} lead={lead} />;
 }
 
-function Pane({ section, edited, search }: { section: ProfileSection; edited: HostedProfile; search: ProfilePageSearch }) {
+function Pane({ section, work, edited, search }: { section: ProfileSection; work: HostedProfile; edited: HostedProfile; search: ProfilePageSearch }) {
   switch (section) {
     case 'details':
       return <DetailsPane edited={edited} />;
     case 'business':
       return <BusinessDetailsPane profileId={edited.id} />;
+    case 'brand':
+      return <BrandSection work={work} profile={edited} tab={search.tab ?? 'identity'} back={search.back} step={search.step} />;
     case 'owners':
       return <OwnersPane edited={edited} />;
     case 'accountant':
@@ -297,18 +303,19 @@ function useTaxDetailsMissing(profile: HostedProfile, local: boolean): boolean {
 }
 
 /** Invoicing shows where issuing answers for the profile or the invoice inbox serves it (InvoicingEntryRow's rule). */
-function useInvoicingShown(profile: HostedProfile, local: boolean): { shown: boolean; value: string | null; pending: boolean } {
+function useInvoicingShown(profile: HostedProfile, local: boolean): { shown: boolean; value: string | null; pending: boolean; issuing: boolean; issuingPending: boolean } {
   // MUT-727: a Malafat firm's Partners and Bookkeepers ask too (the server's 404 hides it while the switch is off).
   const asks = !local && (onMalafatFirm(profile) ? mayAskOnMalafatFirm(profile) : profile.type === 'BUSINESS' && profile.owned === true);
   const setup = useIssuingSetup(profile.id, asks);
   const inbox = useInvoiceInboxAvailability(profile).availability;
-  if (!asks) return { shown: false, value: null, pending: false };
+  if (!asks) return { shown: false, value: null, pending: false, issuing: false, issuingPending: false };
   const shown = Boolean(setup.data) || inbox === 'on';
   // Until both answers are in, a deep link to Invoicing waits instead of bouncing to Details.
   const pending = !shown && (setup.isPending || inbox === 'checking');
   // Inbox only, switch off: no sub-line about issuing. While «We issue invoices in another system» is on, the row says so.
   const value = issuesElsewhere(profile) ? 'hosted.invoicing.entryElsewhere' : !setup.data ? null : setup.data.managedBy ? 'hosted.malafat.managed' : setup.data.canIssue ? 'hosted.invoicing.entryReady' : 'hosted.invoicing.entrySub';
-  return { shown, value, pending };
+  // MUT-1883: Branding waits for the setup itself (it saves through the issuer routes).
+  return { shown, value, pending, issuing: Boolean(setup.data), issuingPending: setup.isPending };
 }
 
 /** The profile is gone (removed from it elsewhere, or never theirs): shape A, with the way back. */

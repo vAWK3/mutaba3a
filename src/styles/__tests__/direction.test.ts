@@ -107,6 +107,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/components/ClientBusinessDetails.tsx': { ltr: 3, auto: 3 }, // MUT-642: the VAT number (B); the address, often Hebrew in an en/ar page (D). MUT-1411: + the Details card's email and phone (B) and the name (D)
   // MUT-646: the invoicing setup. Numbers, phone and email (B); names, addresses, bank details and footer, in any script (D)
   'src/hosted/pages/invoicing/InvoicingSteps.tsx': { ltr: 9, auto: 5 }, // MUT-1964: the contacts step's phone, email and website
+  'src/hosted/pages/brand/BrandPanels.tsx': { ltr: 6, auto: 5 }, // MUT-1883: phone, email, website, colour, reply-to, links ltr; names, addresses, taglines, footer, disclaimer auto
   // MUT-646: the letterhead reads in the document's language, not the portal's: English left to right, Hebrew and Arabic right to left
   'src/hosted/pages/invoicing/Letterhead.tsx': { ltr: 1, rtl: 1 },
   // MUT-1615: the signer name is typed in the language of the name

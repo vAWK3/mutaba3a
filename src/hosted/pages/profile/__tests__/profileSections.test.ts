@@ -63,6 +63,29 @@ describe('profilePageRows (MUT-1657, ux §1.2)', () => {
   });
 });
 
+describe('the Branding row (MUT-1883)', () => {
+  const issuing: ProfileSectionGates = { ...open, issuing: true };
+  const business = (patch: Partial<HostedProfile> = {}) => profile({ business: true, ...patch } as Partial<HostedProfile>);
+
+  it('follows Business details for a business owner whose issuing answers', () => {
+    expect(rows(business(), issuing).slice(0, 4)).toEqual(['details', 'business', 'brand', 'owners']);
+  });
+
+  it('is shown to a Malafat firm’s Partners and Bookkeepers, never its Submitters', () => {
+    const firm = (role: 'OWNER' | 'BOOKKEEPER' | 'SUBMITTER') => business({ owned: false, role, managedInMalafat: true, writerOfRecord: 'MALAFAT' } as Partial<HostedProfile>);
+    expect(rows(firm('OWNER'), issuing)).toContain('brand');
+    expect(rows(firm('BOOKKEEPER'), issuing)).toContain('brand');
+    expect(rows(firm('SUBMITTER'), issuing)).not.toContain('brand');
+  });
+
+  it('is hidden while issuing does not answer, on a personal profile, signed out, and to an accountant', () => {
+    expect(rows(business(), open)).not.toContain('brand');
+    expect(rows(profile({ type: 'PERSONAL', business: false } as Partial<HostedProfile>), issuing)).not.toContain('brand');
+    expect(rows(business(), { ...issuing, local: true })).not.toContain('brand');
+    expect(rows(business({ owned: false, role: null }), issuing)).not.toContain('brand');
+  });
+});
+
 describe('markRepeatsName', () => {
   it('hides «شخصي» beside a profile named «شخصي»', () => {
     expect(markRepeatsName('شخصي', 'شخصي')).toBe(true);

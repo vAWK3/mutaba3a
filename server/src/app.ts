@@ -33,6 +33,7 @@ import { CHEQUE_ENDPOINTS } from './routes/cheques.js';
 import { SUPPLIER_CREDIT_ENDPOINTS, supplierCreditRoutes } from './routes/supplier-credits.js';
 import { WRITE_OFF_ENDPOINTS } from './routes/receivables.js';
 import { CHEQUE_READ_ENDPOINTS, chequeReadRoutes } from './routes/cheque-read.js';
+import { businessBrandRoutes } from './routes/business-brand.js';
 import { businessIdentityJobRoutes } from './routes/business-identity.js';
 import { TAX_IDENTITY_ENDPOINTS, TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, taxIdentityJobRoutes, taxIdentityRoutes } from './routes/tax-identity.js';
 import { profileIdVault, type SealedIdVault } from './pii/sealed-id.js';
@@ -113,7 +114,6 @@ import { THREAD_FILE_SOURCE_PER_MINUTE } from './support/thread-files.js';
 import { ACCOUNTANT_THREAD_ENDPOINTS, THREAD_ORGANIZATION_INDEPENDENT_ROUTES, threadRoutes } from './routes/threads.js';
 import { ACCOUNTANT_MESSAGES_PER_HOUR, CLIENT_MESSAGES_PER_HOUR, THREAD_RATE_WINDOW_MS } from './support/kinds/accountant-rules.js';
 import { loggedThreadEvents } from './support/kinds/events.js';
-import { loggedIssuingEvents } from './issuing/issuing-events.js';
 import { loggedClientLinkEvents, type ClientLinkEvents, type ClientLinker } from './client-records/customer-link.js';
 import { runDispatch } from './accountant-messages/dispatch.js';
 import { DEVICE_SIGNUP_POLICY } from './auth/sign-in-code.js';
@@ -892,7 +892,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.456.0-mut1647';
+export const API_VERSION = '1.457.0-mut1883';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1360,7 +1360,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', momentRoutes({ store, settings: momentSettings, switches: momentSwitches, taxEnvironment: deps.taxAuthority?.client.environment ?? null }));
   app.route('/', meReminderRoutes({ store }));
   app.route('/', meDailyCheckinRoutes({ store, ...(deps.reminders ? { reminders: deps.reminders } : {}) }));
-  app.route('/', integrationRoutes(store, deps.version, loggedIssuingEvents(deps.logger)));
+  app.route('/', integrationRoutes(store, deps.version));
   app.route('/', importRoutes(store));
   app.route('/', vatRoutes(store));
   app.route('/', feeProposalRoutes(store));
@@ -2032,6 +2032,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-1406 (ADR-474): the tax identity, owner's door; registered always, answering 404 while CLIENT_IDENTITY is off.
   // MUT-1853 (Q4): a bookkeeper's reminder to the owners, sent over the base store's owners (as the accountant's change mail).
   app.route('/', taxIdentityRoutes({ store, vault: clientIdentityVault, remind: { baseStore: deps.store, mailer, push: deps.push ?? DISABLED_PUSH, logger: deps.logger, settings: sessions } }));
+  // MUT-1883 (ADR-542): the business profile as one record, and its brand's own fields.
+  app.route('/', businessBrandRoutes(store));
   // MUT-1407: an accountant's client numbers and notes; `baseStore` for the plan check, as the VAT periods.
   app.route('/', clientRecordRoutes({ store, baseStore: deps.store, accountantPlan }));
   app.route('/', accountantOfficeRoutes(store, { linker: clientLinker }));

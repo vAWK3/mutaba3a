@@ -125,6 +125,8 @@ export const SERVER_ERROR_CODES = [
   // MUT-1297: the copies address not made yet (409); the inbound webhook's refusal of a closed copies address (410).
   'NO_ADDRESS',
   'ADDRESS_NOT_ACCEPTING',
+  // MUT-1883: a retired route a partner app may still call (BRAND_PACK_RETIRED); the portal never calls one.
+  'GONE',
 ] as const;
 
 export type ServerErrorCode = (typeof SERVER_ERROR_CODES)[number];

@@ -7473,34 +7473,6 @@ export const SyncMembersRequestSchema = z
   })
   .openapi('SyncMembersRequest');
 
-/** MUT-1740 (ADR-513 d5): Malafat's brand pack, pushed on connect and after every brand write. */
-const BrandImageSchema = z.object({
-  png: z.string().max(1_000_000).openapi({ description: 'The image, base64 (PNG or JPEG; at most 256 KB decoded)' }),
-  sha256: z.string().regex(/^[0-9a-f]{64}$/).openapi({ description: 'Hex SHA-256 of the decoded bytes; the same as the kept image changes nothing' }),
-});
-const BrandLocaleSchema = z.object({ firmName: z.string().max(200).nullable().optional(), address: z.string().max(300).nullable().optional() });
-export const BrandPackRequestSchema = z
-  .object({
-    version: z.string().datetime({ offset: true }).openapi({ description: 'Malafat’s `updatedAt` for the pack; a push not newer than the kept one is ignored (200 `applied: false`)' }),
-    firmName: z.string().trim().min(1).max(200),
-    address: z.string().max(300).nullable().optional(),
-    locales: z.object({ ar: BrandLocaleSchema.optional(), he: BrandLocaleSchema.optional(), en: BrandLocaleSchema.optional() }).optional().openapi({ description: 'The name and address per document language; a language left out prints the defaults' }),
-    phone: z.string().max(40).nullable().optional(),
-    email: z.string().email().max(254).nullable().optional(),
-    website: z.string().max(200).nullable().optional(),
-    logo: BrandImageSchema.nullable().optional().openapi({ description: 'Absent or null: no logo' }),
-    signature: BrandImageSchema.extend({ signatoryName: z.string().max(120).nullable().optional() }).nullable().optional().openapi({ description: 'Only when Malafat has the signature on; absent or null: none' }),
-    stamp: BrandImageSchema.nullable().optional(),
-    disclaimer: z.string().max(5000).nullable().optional().openapi({ description: 'Printed as the footer; over 300 characters it is not printed and `missing` names it (item footer, not required)' }),
-    letterheadStyle: z.string().max(32).nullable().optional().openapi({ description: 'classic | modern | prestige; mapped to MTB3A’s style where one matches, else the profile keeps its own' }),
-    links: z.object({ brand: z.string().url().max(500), invoicing: z.string().url().max(500) }).openapi({ description: 'https templates with `{tab}` and `{field}`, for "Fix in Malafat"' }),
-  })
-  .openapi('BrandPackRequest');
-
-export const BrandPackResponseSchema = z
-  .object({ applied: z.boolean().openapi({ description: 'false when the push was not newer than the kept pack (nothing changed)' }), fields: z.array(z.string()).openapi({ description: 'What changed' }) })
-  .openapi('BrandPackResponse');
-
 /** MUT-1738 (ADR-513 d3): the public key Malafat signs its X-Malafat-Step-Up assertions with. */
 export const StepUpKeyRequestSchema = z
   .object({
@@ -8031,10 +8003,11 @@ export const IssuingSetupQuerySchema = z.object({
 
 const MissingItemSchema = z
   .object({
-    item: z.enum(['firmName', 'address', 'vatId', 'dealerType', 'numbering', 'footer', 'taxIdentity']).openapi({ description: 'MUT-1853 (since 1.419.0-mut1853): taxIdentity = the firm’s tax identity in MTB3A’s Business details lacks what issuing needs (`taxIdentityFields`); it has no `fixUrl`.' }),
-    source: z.enum(['brand', 'invoicing']).openapi({ description: 'brand = Malafat’s firm branding; invoicing = Malafat’s invoicing section' }),
+    item: z.enum(['firmName', 'address', 'contact', 'vatId', 'dealerType', 'numbering', 'footer', 'taxIdentity']).openapi({ description: 'MUT-1853 (since 1.419.0-mut1853): taxIdentity = the firm’s tax identity in MTB3A’s Business details lacks what issuing needs (`taxIdentityFields`). MUT-1883 (since 1.457.0-mut1883): contact = neither a phone nor an email is set (one is required to issue; a website alone does not count, MUT-1617).' }),
+    source: z.enum(['brand', 'invoicing']).openapi({ description: 'brand = the business’s branding (edited in MTB3A since MUT-1883); invoicing = Malafat’s invoicing section' }),
     required: z.boolean().openapi({ description: 'false for what does not stop issuing (a footer too long to print)' }),
-    fixUrl: z.string().optional().openapi({ description: 'Malafat’s page for it; for a Partner only, when Malafat sent its link templates' }),
+    fixIn: z.enum(['MTB3A', 'MALAFAT']).openapi({ description: 'MUT-1883 (since 1.457.0-mut1883): where it is fixed: MTB3A (branding and Business details: firmName, address, contact, footer, taxIdentity; and vatId and dealerType with ONE_BUSINESS_IDENTITY on) or Malafat (its invoicing items: numbering, and vatId and dealerType while it is off). Show the MTB3A label for MTB3A.' }),
+    fixUrl: z.string().optional().openapi({ description: 'Where to fix it. MTB3A: the portal page (Business details, or the brand editor’s tab), for every role that opens it, when this server knows its portal origin. MALAFAT: Malafat’s page, for a Partner only, from the link templates kept on the firm’s Malafat connection.' }),
   })
   .openapi('IssuingMissingItem');
 

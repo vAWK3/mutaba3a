@@ -874,3 +874,8 @@ Public portal route `/101#token` (`pages/form-101/`): the employee signs in (fir
 
 - **Income in layout C (MUT-2030):** on a business profile with `business_terms` that issues here, `/owed` shows Documents (`IncomeDocumentsList`, `?view=documents&state=to-collect|collected`) over `GET /v1/issued-documents?billing=true`; Owed and Received are not chips and their old addresses open the matching segment; the client page's Documents tab uses the same list with `customerId`. Bucket rows (To issue, Without document) follow the list on All. Other profiles unchanged.
 - 2026-12-15 MUT-2001: accountant client requests (ADR-626): `POST|GET /v1/clients/requests`, desk accept/decline of owner invites, `/v1/me/accountant-requests` accept per profile; flag ACCOUNTANT_REQUESTS (dark).
+
+### 2026-12-17 addendum: Branding, one business record (MUT-1883, ADR-634)
+
+Every business profile has a Branding section (`/p/$id/profiles/$editId/brand?tab=identity|documents|mail|invoicing`) over `GET|PUT /v1/business-brand`: the legal identity (read-only, from Business details), contacts, logo/signature/stamp, letterhead, brand colour, document languages with per-language name/address/tagline, social links, reply-to, disclaimer and a stored `pageLayout`. `tiers` say what is essential (blocks issuing), recommended (one next step) and extra. Malafat no longer pushes a brand pack (410); it reads the `brand` block of the partner business-identity door. Fix links carry `fixIn` (MTB3A or MALAFAT).
+

@@ -6,6 +6,8 @@ import type { LetterheadPreviewRequest } from '../../api/client';
  */
 export const ACCENT_KEYS = ['blue', 'graphite', 'green', 'violet', 'wine', 'copper'] as const;
 export type AccentKey = (typeof ACCENT_KEYS)[number];
+/** MUT-1883: each accent's colour as `#rrggbb` (letterheadDesign.css's swatches), offered as brand colour suggestions. */
+export const ACCENT_HEX: Readonly<Record<AccentKey, string>> = { blue: '#1b3a8c', graphite: '#2e3138', green: '#0f5c55', violet: '#5e439e', wine: '#8a2340', copper: '#8a4a12' };
 export type StyleKey = 'PROFESSIONAL' | 'MODERN' | 'MINIMAL';
 
 /** Each style's accent while the profile has picked none. */

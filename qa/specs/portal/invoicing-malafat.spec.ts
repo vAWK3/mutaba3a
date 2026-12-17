@@ -5,37 +5,39 @@ import { FakeApi, project } from '../../support/portalApi';
 /**
  * MUT-727 (epic MUT-713, ADR-513): a firm Malafat manages issues documents (MALAFAT_FIRM_ISSUING on). Partners and
  * Bookkeepers issue, Submitters never; the setup is read-only here and what is missing is fixed in Malafat.
+ * MUT-1883 (ADR-542): the firm's branding and Business details are MTB3A's: the name and address are completed here, by
+ * every role; the invoicing items stay Malafat's. A Bookkeeper reads the Branding page.
  */
 const firmAs = (role: 'OWNER' | 'BOOKKEEPER' | 'SUBMITTER'): StubProfile => ({ id: OFFICE_A, name: 'Haddad & Partners', type: 'BUSINESS', owned: role === 'OWNER', writerOfRecord: null, firm: true, role, managedInMalafat: true });
 const C1 = customer(0).id;
 const seeded = (role: 'OWNER' | 'BOOKKEEPER' | 'SUBMITTER', missing: Array<'address' | 'numbering'> = []) =>
-  new FakeApi({ profiles: [firmAs(role)], clients: 2, projects: [project(1, C1, 'Estate of Haddad')], invoicing: 'ready', malafatIssuing: { missing } });
+  new FakeApi({ profiles: [firmAs(role)], clients: 2, projects: [project(1, C1, 'Estate of Haddad')], invoicing: 'ready', malafatIssuing: { missing }, identity: { [OFFICE_A]: {} } });
 const setupPath = `/p/${OFFICE_A}/profiles/${OFFICE_A}/invoicing`;
 const MALAFAT = 'https://haddad.malafat.app/**';
 
-test('A Partner reads the managed setup, fixes a missing item in Malafat and sees it settle on return', { tag: '@portal.invoicing-malafat.setup-fix' }, async ({ page, step }) => {
+test("A Partner reads the managed setup and completes a missing address in MTB3A's Business details", { tag: '@portal.invoicing-malafat.setup-fix' }, async ({ page, step }) => {
   const api = seeded('OWNER', ['address']);
-  await page.context().route(MALAFAT, (route) => route.fulfill({ contentType: 'text/html', body: 'Malafat' }));
-  await step('As a Partner of a Malafat firm whose address is missing, open the profile\'s Invoicing', async () => {
+  let malafatOpened = false;
+  await page.context().route(MALAFAT, (route) => {
+    malafatOpened = true;
+    return route.fulfill({ contentType: 'text/html', body: 'Malafat' });
+  });
+  await step("As a Partner of a Malafat firm whose address is missing, open the profile's Invoicing", async () => {
     await api.open(page, setupPath);
     const setup = page.getByTestId('malafat-invoicing');
     await expect(setup).toContainText('Managed in Malafat');
     await expect(page.getByTestId('malafat-missing-count')).toHaveText('1 missing');
     await expect(page.getByTestId('malafat-missing-address')).toBeVisible();
+    await expect(page.getByTestId('malafat-fix-address')).toHaveText('Complete');
+    await expect(page.getByTestId('malafat-fix-address')).not.toHaveAttribute('target', '_blank');
     await expect(setup.getByRole('textbox')).toHaveCount(0);
   });
-  await step('Press Fix in Malafat beside the address', async () => {
-    const link = page.getByTestId('malafat-fix-address');
-    await expect(link).toHaveAttribute('href', /focus=address.*returnTo=/);
-    const popup = page.waitForEvent('popup');
-    await link.click();
-    await (await popup).close();
-  });
-  await step('Complete it in Malafat and come back to the tab', async () => {
-    api.fixInMalafat('address');
-    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await expect(page.getByTestId('malafat-ready')).toHaveText('Ready to issue');
-    await expect(page.getByTestId('malafat-missing')).toHaveCount(0);
+  await step('Press Complete beside the address', async () => {
+    await page.getByTestId('malafat-fix-address').click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/profiles/${OFFICE_A}/business$`));
+    await expect(page.getByLabel('Legal name')).toBeVisible();
+    expect(page.context().pages()).toHaveLength(1);
+    expect(malafatOpened).toBe(false);
   });
 });
 
@@ -80,20 +82,42 @@ test('The issue drawer names what Malafat lacks and keeps the form usable', { ta
   });
 });
 
-test('A Bookkeeper sees what is missing and who completes it, with no links', { tag: '@portal.invoicing-malafat.bookkeeper-missing' }, async ({ page, step }) => {
-  const api = seeded('BOOKKEEPER', ['address']);
-  await step("As a Bookkeeper of a Malafat firm whose address is missing, open the profile's Invoicing", async () => {
+test('A Bookkeeper sees what Malafat lacks and who completes it, with no Malafat link', { tag: '@portal.invoicing-malafat.bookkeeper-missing' }, async ({ page, step }) => {
+  const api = seeded('BOOKKEEPER', ['numbering']);
+  await step("As a Bookkeeper of a Malafat firm whose numbering is missing, open the profile's Invoicing", async () => {
     await api.open(page, setupPath);
-    await expect(page.getByTestId('malafat-missing-address')).toBeVisible();
+    await expect(page.getByTestId('malafat-missing-numbering')).toBeVisible();
     await expect(page.getByTestId('malafat-missing')).toContainText('A partner completes this in Malafat.');
-    await expect(page.getByTestId('malafat-fix-address')).toHaveCount(0);
+    await expect(page.getByTestId('malafat-fix-numbering')).toHaveCount(0);
   });
   await step('Open Documents › Issue a document', async () => {
     await page.goto(`/p/${OFFICE_A}/documents/issued`);
     await page.getByTestId('issue-open').click();
     const drawer = page.getByRole('dialog', { name: 'Issue a document' });
     await expect(drawer.getByTestId('malafat-missing')).toContainText('A partner completes this in Malafat.');
-    await expect(drawer.getByTestId('malafat-fix-address')).toHaveCount(0);
+    await expect(drawer.getByTestId('malafat-fix-numbering')).toHaveCount(0);
+  });
+});
+
+test("A Bookkeeper reads the firm's Branding and can change nothing", { tag: '@portal.invoicing-malafat.bookkeeper-readonly' }, async ({ page, step }) => {
+  const api = seeded('BOOKKEEPER');
+  const brand = page.getByTestId('brand-section');
+  await step("As a Bookkeeper of a Malafat firm, open the profile's Branding", async () => {
+    await api.open(page, `/p/${OFFICE_A}/profiles/${OFFICE_A}/brand`);
+    await expect(brand.getByTestId('brand-read-only')).toHaveText('Only a partner can edit');
+    await expect(brand.getByLabel('Phone')).toBeDisabled();
+    await expect(brand.getByRole('textbox', { name: 'Brand colour' })).toBeDisabled();
+    await expect(brand.getByTestId('brand-save')).toBeDisabled();
+  });
+  await step('Open the Documents and Mail tabs', async () => {
+    const tabs = brand.getByRole('navigation', { name: 'Branding' });
+    await tabs.getByRole('link', { name: 'Documents' }).click();
+    await expect(brand.getByLabel('Disclaimer')).toBeDisabled();
+    await expect(brand.getByTestId('brand-save')).toBeDisabled();
+    await tabs.getByRole('link', { name: 'Mail' }).click();
+    await expect(brand.getByLabel('Replies go to')).toBeDisabled();
+    await expect(brand.getByTestId('brand-save')).toBeDisabled();
+    expect(api.calls('PUT', '/v1/business-brand')).toHaveLength(0);
   });
 });
 

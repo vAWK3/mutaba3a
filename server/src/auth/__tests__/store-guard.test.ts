@@ -173,6 +173,8 @@ describe('STORE_ACCESS', () => {
       'booksCheck.markReceiptPurged',
       'booksCheck.receiptsDuePurge',
       'booksCheck.settledBatchesWithoutRun',
+      // MUT-1883: only the import script (on the raw store) removes a brand pack, once it moved it into the profile.
+      'brandPacks.remove',
       // MUT-1483: the email intake files a cheque on the store beneath the guard.
       'chequeIntakes.create',
       // MUT-1112: the operator's anonymous consent counts.
@@ -278,6 +280,8 @@ describe('STORE_ACCESS', () => {
       'incomeInvoices.sameNumber',
       'incomeInvoices.saveSuggestion',
       'integrations.setDelegation',
+      // MUT-1883: Malafat's link templates, kept by the import script.
+      'integrations.setFixLinks',
       // MUT-726: where a Tax Authority connect from Malafat may return.
       'integrations.setReturnHosts',
       // MUT-1297: the copies intake (the webhook, the job) and its upkeep in the invoice sweep, across every profile.
