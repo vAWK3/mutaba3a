@@ -239,7 +239,7 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.110.0': '36b19d1f19877d640ccc13c7181b1c6737c36d2d2881402af4384881b6215527',
   // MUT-1368 merge: the epic's branches each claimed 2.110.0 for their own events; the union is 2.111.0 (accountant_plan_subscribed, coverage_ending_viewed, office_set_up, office_member_invited, office_member_joined, team_access_granted, client_alert_routed, trial_started).
   '2.111.0': 'f354c54a723d4c03716eb22c448238f971d9da0d4966d1014ab019c954102b2b',
-  // MUT-725, MUT-726, MUT-1739, MUT-1740 (epic MUT-713, ADR-513): `serverEvents` documents firm_brand_synced (field_count, images_changed), firm_document_opened (doc_type, surface), firm_document_issued (doc_type, surface, managed_by), issuing_refused (reason, surface) and issuing_setup_changed (managed_by, field).
+  // MUT-725, MUT-726, MUT-1739, MUT-1740 (epic MUT-713, ADR-513): `serverEvents` documents firm_brand_synced (dropped in 2.175.0, MUT-1883) (field_count, images_changed), firm_document_opened (doc_type, surface), firm_document_issued (doc_type, surface, managed_by), issuing_refused (reason, surface) and issuing_setup_changed (managed_by, field).
   '2.112.0': '5753eb2a873dc64866f33f9350197a3760e7bf9ed97928f480579031488c5e20',
   // MUT-727 (epic MUT-713): `events` documents malafat_fix_opened (item, source, place) and malafat_setup_returned (missing_before, missing_after).
   '2.113.0': '1bb71127ce5d0ee0c5d17d48323f5cf428c58ef3d7129b678685dc9be1e435fd',
@@ -364,6 +364,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   // MUT-1647: `serverEvents` documents ai_read_limit_reached (plan, window); ai_consent_answered (answer, at, approach); ask_receipt_ai_start, _review and _home join the moment enum.
   '2.173.0': 'c4481b3a9a72bdb55c7001c006c5b1ddb6ce99cd417222c638b4fc2b52e28071',
   '2.174.0': '161a80cd026767bd9782f4b6fd46d474035091e9ea51afeacb9d6c3337a8887f',
+  // MUT-1883 (ADR-542): `serverEvents` drops firm_brand_synced: Malafat's brand-pack push is retired (410), nothing sends it.
+  '2.175.0': '08917c16c0bad65d35a04a68815fa53d6f9777371771edda15a058d64fefdaf7',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
