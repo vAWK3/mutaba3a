@@ -31,7 +31,7 @@ export type StepOpening = 'record_payment' | IssueStart;
  * The Step → `IssueStart` mapper. `quoteStart` and `creditStart` are the page's own starts for the two documents that
  * carry their own lines (a quote's remaining share, the credit note's lines); every other step starts from the step's amount.
  */
-export function stepStart(doc: Pick<IssuedDocument, 'id' | 'customerId' | 'currency' | 'receivableId'>, step: FlowStep, ctx: { t: Translate; from: IssueFrom; quoteStart: () => IssueStart | null; creditStart: () => IssueStart }): StepOpening | null {
+export function stepStart(doc: Pick<IssuedDocument, 'id' | 'customerId' | 'currency' | 'receivableId' | 'docType'>, step: FlowStep, ctx: { t: Translate; from: IssueFrom; quoteStart: () => IssueStart | null; creditStart: () => IssueStart }): StepOpening | null {
   const base = { from: ctx.from, typeSource: 'next_step' as const, docType: step.docType as IssuedDocType };
   if (step.action === 'RECORD_PAYMENT' && doc.receivableId && (step.appliesToDocumentId === null || step.appliesToDocumentId === doc.id)) return 'record_payment';
   if (step.action === 'ISSUE_FROM_QUOTE') {
@@ -44,6 +44,7 @@ export function stepStart(doc: Pick<IssuedDocument, 'id' | 'customerId' | 'curre
     ...(doc.customerId ? { customerId: doc.customerId } : {}),
     ...(doc.currency !== 'ILS' ? { currency: doc.currency } : {}),
     ...(step.appliesToDocumentId ? { appliesToDocumentId: step.appliesToDocumentId } : {}),
+    ...(step.docType === 'TAX_INVOICE' && step.appliesToDocumentId === doc.id && (doc.docType === 'RECEIPT' || doc.docType === 'PAYMENT_REQUEST') ? { appliesToType: doc.docType === 'RECEIPT' ? ('receipt' as const) : ('transaction_invoice' as const) } : {}),
     ...(step.fromEntry ? { fromEntry: { kind: 'received' as const, id: step.fromEntry.received, ...(step.fromEntry.shareOf ? { shareOf: step.fromEntry.shareOf } : {}) } } : {}),
     pricesIncludeVat: true,
     lines: [{ description: ctx.t('hosted.issue.offer.line'), kind: 'SERVICE', quantity: '1', unitPrice: step.amount, discount: '', pricesIncludeVat: true }],

@@ -4,6 +4,12 @@
 - Files: `src/hosted/pages/income/{IncomePage.tsx,IncomeStateFilter.tsx}`, `src/hosted/pages/views/{incomeViews.ts,IncomeDocumentsList.tsx}`, `src/hosted/data/filters.ts`, `src/hosted/shell/{destinations.ts,HostedShell.tsx}`, `src/hosted/components/MoreActionsMenu.tsx` (`current`), `src/hosted/analytics/moneyLists.ts`, `src/hosted/i18n/{en,ar,he}.json` (`incomeDocuments.state.*`, draft until Basel approves), `docs/analytics/events.json`, `qa/features/portal/income-documents.yaml`, `qa/specs/portal/income-documents.spec.ts`.
 - Tests: `IncomeDocuments.test.tsx` (+3, 4 changed), `incomeViews.test.ts` (`incomeStatesFor`, explicit owed), `destinations.test.ts`. QA: `portal.income-documents.opens-on-documents` and the changed flows written, not run (sprint, no QA). Phone follows in the Flutter repo (ticket to file).
 
+## 2026-12-18 - Analytics (MUT-2167, MUT-2168, epic MUT-2132): analytics audit; `applies_to_type` is sent by the portal
+- Why: Basel asked for a standing check that every new flag and feature is connected to analytics and PostHog. The contract declared `document_issued.applies_to_type` (2.185.0) but nothing sent it.
+- Changed: the portal sends it for a tax invoice issued from a receipt or a transaction invoice. PostHog: dashboard 1225328 and 13 insights (ids in the audit). Housekeeper gets an `analytics-audit` mode (epic-ops).
+- Files: `src/hosted/components/IssueDocumentDrawer.tsx`, `src/hosted/pages/views/issued/documentFlow.ts`, `docs/operations/analytics-audit-2026-12-18.md`.
+- Tests: `DocumentFlow.test.tsx` (16). Phone `applies_to_type` is an open gap.
+
 ## 2026-12-18 - Fonts (MUT-940, MUT-2080, epic MUT-1372): Serif Display files confirmed official
 - Why: TD-085 said the two Serif Display files were third-party copies to re-download. Checked against Thmanyah's official family package (with its own LICENSE.pdf): web, server PDF and phone copies of Serif Display Regular and Bold, and the three Sans files, are byte-identical to it. Nothing replaced, nothing re-pinned.
 - Changed: `thmanyah.sha256.json` comment records the check; `before-release.md` gains the unchecked line for Thmanyah's written OK for web embedding (the only thing left, Basel's mail). Phone repo needs no change (its pins are the same hashes).
