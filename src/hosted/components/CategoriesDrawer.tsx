@@ -71,7 +71,7 @@ export function CategoriesDrawer({ profileId, pane, onPane, onList, onNew, onClo
         queries={[query]}
         data={categories}
         isEmpty={(items) => items.length === 0}
-        empty={<Empty onNew={onNew} />}
+        empty={<Empty profileId={profileId} onNew={onNew} />}
       >
         {(items) => <CategoryList profileId={profileId} items={items} onEdit={onPane} onNew={onNew} />}
       </QueryView>
@@ -79,15 +79,19 @@ export function CategoriesDrawer({ profileId, pane, onPane, onList, onNew, onClo
   );
 }
 
-function Empty({ onNew }: { onNew: () => void }) {
+function Empty({ profileId, onNew }: { profileId: string; onNew: () => void }) {
   const { t } = useLanguage();
+  const grouped = useCategorySetup();
   return (
-    <div className="hp-empty">
-      <h2>{t('hosted.categories.empty')}</h2>
-      <Button type="button" onClick={onNew}>
-        {t('hosted.categories.new')}
-      </Button>
-    </div>
+    <>
+      {grouped && <CategorySuggested profileId={profileId} />}
+      <div className="hp-empty">
+        <h2>{t('hosted.categories.empty')}</h2>
+        <Button type="button" onClick={onNew}>
+          {t('hosted.categories.new')}
+        </Button>
+      </div>
+    </>
   );
 }
 

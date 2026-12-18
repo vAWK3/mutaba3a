@@ -31,7 +31,7 @@ const READ_MAX = 100;
  *    stays where it was (the paper table is `attachments`, the receipt's is `expense_receipts`);
  *  - the Link to… picker's read: the bills, expenses and issued documents a To-review file could go to.
  */
-export function paperLinkRoutes(store: LedgerStore, options: AttachmentOptions): OpenAPIHono<AppEnv> {
+export function paperLinkRoutes(store: LedgerStore, options: AttachmentOptions, receiptsLibrary = false): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
   const on = (c: Context<AppEnv>) => {
     if (!c.get('linkedPapers')) throw new ApiError('NOT_FOUND', 'Not found');
@@ -55,6 +55,7 @@ export function paperLinkRoutes(store: LedgerStore, options: AttachmentOptions):
     }),
     async (c) => {
       on(c);
+      if (!receiptsLibrary) throw new ApiError('NOT_FOUND', 'Not found'); // it reads the receipts library (MUT-389)
       const s = storage();
       const { documentId } = c.req.valid('param');
       const body = c.req.valid('json');
@@ -125,53 +126,56 @@ export function paperLinkRoutes(store: LedgerStore, options: AttachmentOptions):
     },
   );
 
-  app.openapi(
-    createRoute({
-      method: 'get',
-      path: '/v1/receipts/{receiptId}/link-targets',
-      tags: ['Receipts'],
-      summary: 'Where a To-review file could be linked (MUT-2178)',
-      description: `The Link to… picker: Matches first (the shared matcher against what the reader found on the file, ±${MATCH_WINDOW_DAYS} days), then the profile's newest supplier bills, expenses and issued documents, filtered by \`q\` (name, number or amount), at most ${GROUP_MAX} each. Read only; 404 RECEIPT_NOT_FOUND for a file that is not this profile's; 404 while LINKED_PAPERS is off. ${SINCE}`,
-      security: PERSON,
-      middleware: [requireScope('expenses:read')] as const,
-      request: { params: ReceiptIdParamSchema, query: LinkTargetsQuerySchema },
-      responses: { 200: json('Targets', LinkTargetsSchema), ...notFoundResponse, ...validationResponse, ...errorResponses },
-    }),
-    async (c) => {
-      on(c);
-      const { organization } = sessionAuth(c);
-      const receipt = await store.expenseReceipts.getById(organization.id, c.req.valid('param').receiptId);
-      if (!receipt) throw new ApiError('NOT_FOUND', 'No such receipt', { reason: 'RECEIPT_NOT_FOUND' });
-      const q = fold(c.req.valid('query').q);
-      const target = fileSide(receipt);
-      const money = (minor: bigint, currency: string) => formatMoney({ minor, currency: currency as Currency }).replace(/[^\d.,-]/g, '');
-      const hit = (parts: Array<string | null | undefined>) => q === '' || parts.some((p) => fold(p).includes(q));
-      type Row = { type: 'bill' | 'expense' | 'issued'; id: string; title: string | null; number: string | null; docType: IssuedDocumentRecord['docType'] | null; date: string; amount: string; currency: Currency; side: MatchSide };
-      const bills: Row[] = [];
-      if (isBusinessProfile(organization)) {
-        const page = await store.bills.list(organization.id, {}, { limit: READ_MAX, cursor: null });
-        for (const b of page.items) bills.push({ type: 'bill', id: b.id, title: b.vendor, number: b.reference, docType: null, date: b.issueDate, amount: money(b.grossMinor, b.currency), currency: b.currency as Currency, side: { party: b.vendor, number: b.reference, amountMinor: b.grossMinor, currency: b.currency, date: b.issueDate } });
-      }
-      const expensePage = await store.expenses.list(organization.id, {}, { limit: READ_MAX, cursor: null });
-      const expenses: Row[] = expensePage.items.map((e) => ({ type: 'expense', id: e.id, title: e.title ?? e.vendor, number: null, docType: null, date: e.occurredOn, amount: money(e.amountMinor, e.currency), currency: e.currency as Currency, side: { party: e.vendor, number: null, amountMinor: e.amountMinor, currency: e.currency, date: e.occurredOn } }));
-      const issued: Row[] = [];
-      try {
-        const doc = await issuingProfileOf(store, c, 'read');
-        const page = await store.issuing.list(doc.id, {}, { limit: READ_MAX, cursor: null });
-        for (const d of page.items) {
-          const name = typeof d.customer?.name === 'string' ? d.customer.name : null;
-          issued.push({ type: 'issued', id: d.id, title: name, number: String(d.number), docType: d.docType, date: d.documentDate, amount: money(d.grossMinor, d.currency), currency: d.currency as Currency, side: { party: name, number: String(d.number), amountMinor: d.grossMinor, currency: d.currency, date: d.documentDate } });
+  // The picker reads the receipts library's To review files, so it is mounted only where RECEIPTS_LIBRARY is on (MUT-389).
+  if (receiptsLibrary) {
+    app.openapi(
+      createRoute({
+        method: 'get',
+        path: '/v1/receipts/{receiptId}/link-targets',
+        tags: ['Receipts'],
+        summary: 'Where a To-review file could be linked (MUT-2178)',
+        description: `The Link to… picker: Matches first (the shared matcher against what the reader found on the file, ±${MATCH_WINDOW_DAYS} days), then the profile's newest supplier bills, expenses and issued documents, filtered by \`q\` (name, number or amount), at most ${GROUP_MAX} each. Read only; 404 RECEIPT_NOT_FOUND for a file that is not this profile's; 404 while LINKED_PAPERS is off. ${SINCE}`,
+        security: PERSON,
+        middleware: [requireScope('expenses:read')] as const,
+        request: { params: ReceiptIdParamSchema, query: LinkTargetsQuerySchema },
+        responses: { 200: json('Targets', LinkTargetsSchema), ...notFoundResponse, ...validationResponse, ...errorResponses },
+      }),
+      async (c) => {
+        on(c);
+        const { organization } = sessionAuth(c);
+        const receipt = await store.expenseReceipts.getById(organization.id, c.req.valid('param').receiptId);
+        if (!receipt) throw new ApiError('NOT_FOUND', 'No such receipt', { reason: 'RECEIPT_NOT_FOUND' });
+        const q = fold(c.req.valid('query').q);
+        const target = fileSide(receipt);
+        const money = (minor: bigint, currency: string) => formatMoney({ minor, currency: currency as Currency }).replace(/[^\d.,-]/g, '');
+        const hit = (parts: Array<string | null | undefined>) => q === '' || parts.some((p) => fold(p).includes(q));
+        type Row = { type: 'bill' | 'expense' | 'issued'; id: string; title: string | null; number: string | null; docType: IssuedDocumentRecord['docType'] | null; date: string; amount: string; currency: Currency; side: MatchSide };
+        const bills: Row[] = [];
+        if (isBusinessProfile(organization)) {
+          const page = await store.bills.list(organization.id, {}, { limit: READ_MAX, cursor: null });
+          for (const b of page.items) bills.push({ type: 'bill', id: b.id, title: b.vendor, number: b.reference, docType: null, date: b.issueDate, amount: money(b.grossMinor, b.currency), currency: b.currency as Currency, side: { party: b.vendor, number: b.reference, amountMinor: b.grossMinor, currency: b.currency, date: b.issueDate } });
         }
-      } catch (error) {
-        if (!(error instanceof ApiError)) throw error;
-      }
-      const searchable = (r: Row) => hit([r.title, r.number, r.amount]);
-      const strip = (row: Row) => ({ type: row.type, id: row.id, title: row.title, number: row.number, docType: row.docType, date: row.date, amount: row.amount, currency: row.currency });
-      const matches = rankMatches(target, [...bills, ...expenses, ...issued], (r) => ({ ...r.side, id: r.id }), MATCH_WINDOW_DAYS, GROUP_MAX).map((m) => strip(m.item));
-      const group = (rows: Row[]) => rows.filter(searchable).slice(0, GROUP_MAX).map(strip);
-      return c.json({ matches: q === '' ? matches : matches.filter((m) => hit([m.title, m.number, m.amount])), bills: group(bills), expenses: group(expenses), issued: group(issued) }, 200);
-    },
-  );
+        const expensePage = await store.expenses.list(organization.id, {}, { limit: READ_MAX, cursor: null });
+        const expenses: Row[] = expensePage.items.map((e) => ({ type: 'expense', id: e.id, title: e.title ?? e.vendor, number: null, docType: null, date: e.occurredOn, amount: money(e.amountMinor, e.currency), currency: e.currency as Currency, side: { party: e.vendor, number: null, amountMinor: e.amountMinor, currency: e.currency, date: e.occurredOn } }));
+        const issued: Row[] = [];
+        try {
+          const doc = await issuingProfileOf(store, c, 'read');
+          const page = await store.issuing.list(doc.id, {}, { limit: READ_MAX, cursor: null });
+          for (const d of page.items) {
+            const name = typeof d.customer?.name === 'string' ? d.customer.name : null;
+            issued.push({ type: 'issued', id: d.id, title: name, number: String(d.number), docType: d.docType, date: d.documentDate, amount: money(d.grossMinor, d.currency), currency: d.currency as Currency, side: { party: name, number: String(d.number), amountMinor: d.grossMinor, currency: d.currency, date: d.documentDate } });
+          }
+        } catch (error) {
+          if (!(error instanceof ApiError)) throw error;
+        }
+        const searchable = (r: Row) => hit([r.title, r.number, r.amount]);
+        const strip = (row: Row) => ({ type: row.type, id: row.id, title: row.title, number: row.number, docType: row.docType, date: row.date, amount: row.amount, currency: row.currency });
+        const matches = rankMatches(target, [...bills, ...expenses, ...issued], (r) => ({ ...r.side, id: r.id }), MATCH_WINDOW_DAYS, GROUP_MAX).map((m) => strip(m.item));
+        const group = (rows: Row[]) => rows.filter(searchable).slice(0, GROUP_MAX).map(strip);
+        return c.json({ matches: q === '' ? matches : matches.filter((m) => hit([m.title, m.number, m.amount])), bills: group(bills), expenses: group(expenses), issued: group(issued) }, 200);
+      },
+    );
+  }
 
   return app;
 }
