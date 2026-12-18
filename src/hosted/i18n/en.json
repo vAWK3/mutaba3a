@@ -27,6 +27,57 @@
     "loadingSlow": "Still loading…"
   },
   "hosted": {
+      "papers": {
+        "whatsapp": "WhatsApp",
+        "mail": "Mail",
+        "copyLink": "Copy link",
+        "until": "Until {date}",
+        "expiresIn": {
+          "one": "Expires in {count} day",
+          "other": "Expires in {count} days"
+        },
+        "expiresToday": "Expires today",
+        "expired": "Expired {date}",
+        "add": "Add",
+        "edit": "Edit",
+        "share": "Share",
+        "open": "Open",
+        "remove": "Remove",
+        "removed": "{paper} removed",
+        "undo": "Undo",
+        "checking": "Checking the file",
+        "loadErr": "The papers did not load",
+        "retry": "Try again",
+        "offline": "Offline",
+        "editTitle": "{paper}",
+        "file": "File",
+        "drop": "Drop a file here or choose one",
+        "fileTypes": "PDF, JPG or PNG · up to 15 MB",
+        "replaceFile": "Choose another file",
+        "issuedOn": "Issued on · Optional",
+        "expiresOn": "Expiry date · Optional",
+        "errType": "This file type is not supported",
+        "errSize": "The file is empty or over 15 MB",
+        "saveErr": "The paper was not saved",
+        "shareTitle": "Share {paper}",
+        "linkFor": "Link works for",
+        "days": {
+          "one": "{count} day",
+          "other": "{count} days"
+        },
+        "linkCopied": "Link copied",
+        "linkErr": "The link was not made",
+        "linkCap": "10 links are active. Stop one first.",
+        "notReady": "The file is still being checked",
+        "active": "Active links",
+        "opened": "Opened: {count}",
+        "ends": "Ends {date}",
+        "stop": "Stop",
+        "stopped": "Link stopped",
+        "channelGroup": "Share by",
+        "readOnly": "Read only",
+        "openErr": "The file did not open"
+      },
     "officeBook": {
       "recordIncome": "Record income",
       "band": "{client} · client book",
@@ -71,6 +122,7 @@
       "sections": {
         "details": "Details",
         "business": "Business details",
+        "papers": "Business papers",
         "brand": "Branding",
         "owners": "Owners",
         "accountant": "Accountant",
@@ -8498,7 +8550,8 @@
         "receipts_ready": "Receipts read",
         "receipts_asked": "Receipts requested",
         "period_ready": "{client}: period ready for review",
-        "accountant_accepted": "Invite accepted · {accountant}"
+        "accountant_accepted": "Invite accepted · {accountant}",
+        "business_paper_expiring": "Business paper expiring"
       }
     },
     "special": {

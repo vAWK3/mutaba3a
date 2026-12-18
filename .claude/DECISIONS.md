@@ -486,6 +486,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-642 | A tax invoice may document a receipt or close a transaction invoice; it posts no second income and VAT counts once (MUT-2167, MUT-2168, epic MUT-2132; extends ADR-637, ADR-271, ADR-624, ADR-625), 2026-12-17 | Accepted: the receipt (MUT-2167, 2026-12-17) and the transaction invoice (MUT-2168, 2026-12-18). Behind `DOCUMENT_FLOW` (on in the next release, Basel 2026-12-… | 2026-12-17 |
 | ADR-643 | Outside papers link to the record they belong to and carry no money (MUT-2176, MUT-2177, epic MUT-2175), 2026-12-17 | Accepted (technical, RULES §3; written in full by MUT-2177, the first server ticket to merge). Behind `LINKED_PAPERS` (default off; `linked_papers` in `/v1/me`… | 2026-12-17 |
 | ADR-644 | Business and personal profiles: one kind decides the words and the rules; personal keeps Owed, Received and Spent, with no document requirement (MUT-2031, epic MUT-2025; completes ADR-567 decision 3), 2026-12-18 | Accepted (planner decision in MUT-2031, built 2026-12-18; the words are the shipped ones, approved with the glossary on 2026-12-15, ADR-567). | 2026-12-18 |
+| ADR-690 | Business papers are their own profile settings section; the public page speaks the visitor's language; a share link is made at the channel tap (MUT-2224, epic MUT-2005, 2026-12-18) |  | 2026-12-18 |
 <!-- index:end -->
 
 ---
@@ -12061,3 +12062,8 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 5. **Roles**: owners and co-owners write; an accountant reads; other members are refused (the papers include the owner's ID). Business profiles only; signed in only (local mode has no file scan).
 
 **Consequences.** One enum value, two tables, a sweep job. The UI tickets (portal and phone) and the `/bp` page build on this.
+
+## ADR-690: Business papers are their own profile settings section; the public page speaks the visitor's language; a share link is made at the channel tap (MUT-2224, epic MUT-2005, 2026-12-18)
+
+**Decision.** W3 final (Basel, 2026-12-18) splits import, export and papers into three settings sections, so papers are the `papers` section after Business details, shown on a business profile when `business_papers` is on, to every role that reads the profile; writes are for owners and co-owners (`profile.owned`), the accountant reads and opens. A row is quiet unless the paper is expiring (30 days out) or expired. The share drawer picks 1, 7 (default) or 30 days and then a channel; the link is made at that tap so no unused link takes one of the 10 live slots, and WhatsApp opens its window in the tap. The public `/bp#token` page reuses the statement link's shell and the visitor's browser language (Arabic when unknown), and says one line when the link is gone. Stop has no Undo (the server has no restore for links); removing a paper does (restore, 30 days).
+**Consequences.** `business_paper_shared` gains `channel` (contract 2.209.0, renumber on merge). Number collision: 690 claimed for this stack; renumber on merge.

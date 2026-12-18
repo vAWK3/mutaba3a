@@ -1,3 +1,6 @@
+## PapersSection, PaperEditDrawer, PaperShareDrawer, BusinessPaperLinkPage (MUT-2224)
+- `src/hosted/components/papers/`: the profile's Business papers section (rows, active links), the add/replace/dates/remove drawer and the share drawer (days, WhatsApp / Mail / Copy). Rules in `data/paperRules.ts`, hooks in `data/paperQueries.ts`, events in `analytics/businessPaperAnalytics.ts`. The public page is `pages/business-paper-link/BusinessPaperLinkPage.tsx` (`/bp#token`), built on the statement link page's shell. Reuse for any papers entry; never compose a paper link elsewhere.
+
 # COMPONENT_REGISTRY.md — Reusable Components
 
 > **Purpose**: Document all reusable components to prevent duplication.

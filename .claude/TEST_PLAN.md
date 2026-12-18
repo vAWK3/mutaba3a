@@ -1,3 +1,6 @@
+## MUT-2224 (Business papers, portal)
+- Unit: `src/hosted/data/__tests__/paperRules.test.ts`. Page: `src/hosted/components/papers/__tests__/PapersSection.test.tsx` (rows and badge, add through start/PUT/complete/save, file type refusal, share 7 days and copy, stop a link, remove and Undo, accountant read-only, flag off, 404), `src/hosted/pages/business-paper-link/__tests__/BusinessPaperLinkPage.test.tsx`. QA: `qa/features/portal/business-papers.yaml`, `qa/specs/portal/business-papers.spec.ts` (written, not run).
+
 # TEST_PLAN.md — Testing Strategy & Coverage
 
 > **Purpose**: Document testing approach, coverage targets, and test organization.

@@ -22,6 +22,15 @@ describe('profilePageRows (MUT-1657, ux §1.2)', () => {
     expect(list[2]).toBe('owners');
   });
 
+  it('MUT-2224: Business papers follows Business details only where BUSINESS_PAPERS is on, for a business', () => {
+    const on = me([...ALL, 'business_papers']);
+    expect(rows(profile(), open, on).slice(0, 3)).toEqual(['details', 'business', 'papers']);
+    expect(rows(profile())).not.toContain('papers');
+    expect(rows(profile({ type: 'PERSONAL' }), open, on)).not.toContain('papers');
+    expect(rows(profile(), { ...open, local: true }, on)).not.toContain('papers');
+    expect(rows(profile({ owned: false, role: 'SUBMITTER' }), open, on)).toEqual(['details']);
+  });
+
   it('a Personal profile has Details and Categories only', () => {
     expect(rows(profile({ type: 'PERSONAL' }))).toEqual(['details', 'categories']);
     expect(rows(profile({ type: 'PERSONAL', isPersonalDefault: true }))).toEqual(['details', 'categories']);

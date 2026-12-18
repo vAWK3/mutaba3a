@@ -39,6 +39,7 @@ import { EmployeesPage } from '../employees/EmployeesPage';
 import type { EmployeesSearch } from '../employees/employeeRules';
 import { InvoicingSetupPage } from '../invoicing/InvoicingSetupPage';
 import { BrandSection } from '../brand/BrandSection';
+import { PapersSection } from '../../components/papers/PapersSection';
 import type { BrandTab } from '../brand/brandRules';
 import type { SetupStep } from '../invoicing/setupSteps';
 import { SharingPage } from '../sharing/SharingPage';
@@ -178,6 +179,8 @@ function Pane({ section, work, edited, search }: { section: ProfileSection; work
       );
     case 'business':
       return <BusinessDetailsPane profileId={edited.id} />;
+    case 'papers':
+      return <PapersSection profile={edited} />;
     case 'brand':
       return <BrandSection work={work} profile={edited} tab={search.tab ?? 'identity'} back={search.back} step={search.step} />;
     case 'owners':

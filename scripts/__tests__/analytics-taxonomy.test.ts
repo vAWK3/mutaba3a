@@ -416,6 +416,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.201.0': '012b69539863cddbf75cd96a273c52f6132b4677d4cbde69dbe2c2bf178aed4a',
   // MUT-2138: category_created place gains bill.
   '2.202.0': 'f179c76bd4d2e1fe56620adea0b05316dae5566fad22858b1df82fa530342aa0',
+  // MUT-2224 (epic MUT-2005): business_paper_shared gains `channel`; stands for 2.205.0 to 2.208.0 as stacked.
+  '2.209.0': '0cd4fd6cde0be76ef6c5316b306cb788dc09740f97bbf12bc08ef399c4f2543b',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
