@@ -68,7 +68,39 @@ locals {
   moments_learn_job = "mutaba3a-moments-learn${local.suffix}"
   # MUT-1002 (ADR-385): the opt-in daily check-in, every 15 minutes.
   daily_checkin_sweep_job = "mutaba3a-daily-checkin-sweep${local.suffix}"
-  # MUT-1374 (ADR-476): the support desk's reply-clock sweep, every 10 minutes.
+  business_papers_sweep_job = "mutaba3a-business-papers-sweep${local.suffix}"
+  # MUT-2012 (ADR-656): business papers, daily at 07:00 UTC (outside quiet hours in Israel): the expiry reminders (30 and
+# 7 days before, and on lapse; each once per paper and expiry) and the removal of versions older than 30 days. Only with
+# business_papers; a retry or a second run sends nothing twice.
+resource "google_cloud_scheduler_job" "business_papers_sweep" {
+  count = var.business_papers ? 1 : 0
+
+  project          = var.project_id
+  name             = local.business_papers_sweep_job
+  region           = var.region
+  description      = "Business paper expiry reminders and old-version removal (MUT-2012)."
+  schedule         = "0 7 * * *"
+  time_zone        = "Etc/UTC"
+  attempt_deadline = "180s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 1
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/business-papers/sweep"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-1374 (ADR-476): the support desk's reply-clock sweep, every 10 minutes.
   support_sweep_job  = "mutaba3a-support-sweep${local.suffix}"
   support_weekly_job = "mutaba3a-support-weekly${local.suffix}"
   # MUT-419: the daily trial reminders need mail, Stripe (their Subscribe links) and the lapse gate (what they announce).
@@ -1324,6 +1356,14 @@ resource "google_cloud_run_v2_service" "api" {
         # MUT-2010: off = its routes answer 404.
         dynamic "env" {
           for_each = var.quote_accept ? { QUOTE_ACCEPT = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-2012: business papers; off = its routes answer 404.
+        dynamic "env" {
+          for_each = var.business_papers ? { BUSINESS_PAPERS = "true" } : {}
           content {
             name  = env.key
             value = env.value

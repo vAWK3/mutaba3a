@@ -12,6 +12,9 @@ const targetOf = (kind: NonNullable<NotificationItem['reminderKind']>, profileId
     case 'receipts_asked':
     case 'period_ready':
       return { type: 'period', ...profile, ...period };
+    // MUT-2012: the profile's business papers (the subject is the paper's kind).
+    case 'business_paper_expiring':
+      return { type: 'business_papers', ...profile };
     case 'quote_accepted': {
       const documentId = acceptedQuoteIdOf(eventKey);
       return { type: 'document', ...profile, ...(documentId ? { documentId } : {}) };

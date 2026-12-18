@@ -485,6 +485,8 @@ const app = createApp({
   savedItems: config.SAVED_ITEMS,
   // MUT-2006 (epic MUT-2005): dark unless CUSTOMER_REMINDERS.
   customerReminders: config.CUSTOMER_REMINDERS,
+  // MUT-2012: dark unless BUSINESS_PAPERS.
+  businessPapers: config.BUSINESS_PAPERS,
   // MUT-2010: dark unless QUOTE_ACCEPT.
   quoteAccept: config.QUOTE_ACCEPT,
   // MUT-1662 (ADR-537): Won't be paid, on unless WRITE_OFF=false.

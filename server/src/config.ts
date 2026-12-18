@@ -617,6 +617,8 @@ const envSchema = z.object({
   SAVED_ITEMS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-2006 (epic MUT-2005): customer reminders: a draft with the overdue items and the statement link, and a record of the send. Off (the default): `customer_reminders` is absent from /v1/me and its routes answer 404. */
   CUSTOMER_REMINDERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-2012: standard business papers with expiry reminders and share links (the business paper routes, the daily sweep). Off (the default): its routes answer 404 and /v1/me never names `business_papers`. */
+  BUSINESS_PAPERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-2010: a customer accepts a quote on its public link (the quote link routes, `acceptance` on quotes); needs QUOTES on. Off (the default): its routes answer 404 and /v1/me never names `quote_accept`. */
   QUOTE_ACCEPT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**

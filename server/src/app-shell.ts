@@ -90,6 +90,8 @@ export interface ApiShellDependencies {
   savedItems?: boolean;
   /** MUT-2006 (CUSTOMER_REMINDERS): `customer_reminders` in /v1/me and its routes. Absent = off. */
   customerReminders?: boolean;
+  /** MUT-2012 (BUSINESS_PAPERS): standard business papers with expiry reminders and share links (the business paper routes, the daily sweep). Absent = off. */
+  businessPapers?: boolean;
   /** MUT-2010 (QUOTE_ACCEPT): a customer accepts a quote on its public link (the quote link routes, `acceptance` on quotes); needs QUOTES on. Absent = off. */
   quoteAccept?: boolean;
   /** MUT-1662 (WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. Absent = ON. */
@@ -209,6 +211,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('categorySetup', deps.categorySetup ?? false);
     c.set('savedItems', deps.savedItems ?? false);
     c.set('customerReminders', deps.customerReminders ?? false);
+    c.set('businessPapers', deps.businessPapers ?? false);
     c.set('quoteAccept', (deps.quoteAccept ?? false) && (deps.quotes ?? false));
     c.set('writeOff', deps.writeOff ?? true);
     c.set('serverEvents', logger);

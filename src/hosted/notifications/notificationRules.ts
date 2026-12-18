@@ -39,6 +39,9 @@ export function destinationOf(item: NotificationItem): NotificationDestination {
     // MUT-2010: a quote accepted on its link opens the profile's documents.
     case 'document':
       return profileId ? { kind: 'page', to: `/p/${profileId}/documents` } : null;
+    // MUT-2012: a business paper about to expire opens the profile's settings (the papers UI ticket places it).
+    case 'business_papers':
+      return profileId ? { kind: 'page', to: `/p/${profileId}` } : null;
   }
 }
 

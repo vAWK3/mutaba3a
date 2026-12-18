@@ -3014,6 +3014,23 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-2010 (contract 2.203.0): the owner used Mark as accepted for a yes given another way. Never the name, the quote's number or an amount.",
       "properties": {}
+    },
+    "business_paper_saved": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2012 (epic MUT-2005, ADR-656; contract 2.204.0): a business paper was saved (PUT /v1/business-papers/{kind} answered). Never the file name, a number or the paper's contents.",
+      "properties": {
+        "kind": {"type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence"], "description": "The paper's kind."},
+        "has_expiry": {"type": "boolean", "description": "An expiry date was given."},
+        "replaced": {"type": "boolean", "description": "It replaced the kind's earlier paper (200), not a first one (201)."}
+      }
+    },
+    "business_paper_shared": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2012 (contract 2.204.0): a share link to a business paper was made. Never the link, the file name or a number.",
+      "properties": {
+        "kind": {"type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence"], "description": "The paper's kind."},
+        "expires_days": {"type": "enum", "values": ["1", "7", "30"], "description": "How long the link works."}
+      }
     }
   },
   "serverEvents": {
@@ -3260,6 +3277,20 @@
       "description": "MUT-2010 (contract 2.203.0): sent by the API when a quote link's page opens. No identifiers: the page's state only.",
       "properties": {
         "state": {"type": "enum", "values": ["open", "accepted", "expired", "closed"], "description": "What the page showed."},
+        "environment": {"type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)."}
+      }
+    },
+    "business_paper_reminder_sent": {
+      "description": "MUT-2012 (ADR-656; contract 2.204.0): sent by the API's daily sweep when a paper's expiry reminder went to its owners. A log line until the API has a PostHog client. Never the kind's holder, a file name or a date.",
+      "properties": {
+        "threshold": {"type": "enum", "values": ["30", "7", "0"], "description": "Days before the expiry (0 = it lapsed)."},
+        "environment": {"type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)."}
+      }
+    },
+    "business_paper_link_viewed": {
+      "description": "MUT-2012 (contract 2.204.0): sent by the API when a business paper's share link opens. No identifiers.",
+      "properties": {
+        "kind": {"type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence"], "description": "The paper's kind."},
         "environment": {"type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)."}
       }
     }

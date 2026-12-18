@@ -73,6 +73,7 @@ import { resolveClaim } from './idempotency-claim.js';
 import { CLAIM_CODE_MAX_ATTEMPTS } from '../auth/claim-code.js';
 import { prismaRecordsExport } from './prisma-records-export.js';
 import { prismaScans, RESCAN_AFTER_COPY } from './prisma-scans.js';
+import { prismaBusinessPapers } from './prisma-business-papers.js';
 import { PURGE_PROFILE_TABLES, PURGE_UNKEYED_USER_COLUMNS, PURGE_USER_COLUMNS, RETAINED_ISSUING_DOCUMENT_TABLES, RETAINED_ISSUING_PROFILE_TABLES, RETAINED_ISSUING_TABLES } from './prisma-purge-tables.js';
 import { handsOverArchive, retentionSweepMetadata } from '../issuing/retention.js';
 import { GRACE_MS, isDueForPurge } from '../accounts/closure.js';
@@ -7375,6 +7376,8 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly accountantRequests = prismaAccountantRequests(() => this.prisma);
   /** MUT-992 (epic MUT-989): employees, their checklist and their files (rows of `attachments` of the payroll kinds). */
   readonly payroll = prismaPayroll(() => this.prisma);
+  /** MUT-2012: business papers and their links. */
+  readonly businessPapers = prismaBusinessPapers(() => this.prisma);
   /** MUT-1882 (ADR-543): the people directory, the same rows payroll's employees are. */
   readonly directory = prismaPeople(() => this.prisma);
   /** MUT-1901 (epic MUT-1884): Form 101 versions, children and attachments. */
@@ -10363,7 +10366,8 @@ function toPilotEndNotice(row: Prisma.PilotEndNoticeGetPayload<object>): PilotEn
 }
 
 /** MUT-992 (ADR-396): the attachment kinds the API serves; payroll's kinds share the table and are never these. */
-const API_FILE = { kind: { notIn: [...PAYROLL_FILE_KINDS] } } satisfies Prisma.AttachmentWhereInput;
+// MUT-2012: business papers' files share the table too.
+const API_FILE = { kind: { notIn: [...PAYROLL_FILE_KINDS, 'BUSINESS_PAPER'] } } satisfies Prisma.AttachmentWhereInput;
 
 type AttachmentRow = Omit<AttachmentRecord, 'kind'> & { kind: string; employeeId?: string | null };
 

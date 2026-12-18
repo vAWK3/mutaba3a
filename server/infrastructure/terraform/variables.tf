@@ -874,6 +874,12 @@ variable "quote_accept" {
   default     = false
 }
 
+variable "business_papers" {
+  description = "MUT-2012: sets BUSINESS_PAPERS=true: standard business papers with expiry reminders and share links (the business paper routes, the daily sweep). Also schedules the daily sweep. false (default) = its routes answer 404 and /v1/me never names `business_papers`."
+  type        = bool
+  default     = false
+}
+
 variable "category_setup" {
   description = "MUT-2136 (epic MUT-1402, ADR-648): sets CATEGORY_SETUP=true: /v1/me names `category_setup` (the portal and phone show grouped categories, New category and the categories review) and Get started gains the `categories` step on business profiles. Needs the mut2136 migration. The category groups, offers and review routes are additive and on either way. false (default) = the clients keep today's category picker."
   type        = bool

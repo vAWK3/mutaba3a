@@ -7,7 +7,7 @@ export type NotificationKind = 'message' | 'inquiry' | 'request' | 'reminder';
 
 /** Where a tap on the item goes; the client maps `type` to its screen. */
 export interface NotificationTarget {
-  type: 'thread' | 'request' | 'receipts' | 'period' | 'accountant' | 'document';
+  type: 'thread' | 'request' | 'receipts' | 'period' | 'accountant' | 'document' | 'business_papers';
   threadId?: string;
   requestId?: string;
   profileId?: string;
@@ -21,7 +21,7 @@ export interface NotificationItem {
   id: string;
   kind: NotificationKind;
   /** For `reminder`: the server push it came from (ADR-531), so the client words it. */
-  reminderKind: 'receipts_ready' | 'receipts_asked' | 'period_ready' | 'accountant_accepted' | 'quote_accepted' | null;
+  reminderKind: 'receipts_ready' | 'receipts_asked' | 'period_ready' | 'accountant_accepted' | 'quote_accepted' | 'business_paper_expiring' | null;
   profileId: string | null;
   profileName: string | null;
   /** A person's name (the accountant's, for accountant_accepted too: MUT-2084) or a period key; never an amount. */
