@@ -556,6 +556,7 @@ features:
     paths:
       - src/hosted/data/documentFirst.ts
       - src/hosted/data/documentFirstQueries.ts
+      - src/hosted/components/documentFirst/ExpenseDocumentMark.tsx
     steps:
       - On a business profile, record one expense with a receipt and one without
       - Open Expenses › Receipts, then Needs receipt

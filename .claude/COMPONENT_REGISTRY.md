@@ -2311,6 +2311,7 @@ DESIGN.md's destructive confirm as one component: `InPlaceConfirm({ message, can
 
 ### Toast action — `src/hosted/components/Toast.tsx`
 `show(message, { tone, action: { label, onAction } })`: a `.press` link-button in either tone; using it closes the toast; hover/focus holds the 6 s timer.
+MUT-2206: `onClose?: () => void` runs once when the toast goes without its action (ran out, or another toast replaced it, or the provider unmounts); the held-delete pattern sends its write there.
 MUT-722: `detail?: string` adds a quieter second line under the message (`.hp-toast-detail`), read with it in the polite region; used by the save toast's "Finish setting up invoicing" hint.
 
 ### useSetupHint — `src/hosted/components/setupHint.ts`
@@ -2590,7 +2591,7 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 - Portal: `useReceipt` returns `readingShown` and polls while `reading === 'pending'` (`READING_POLL_MS`, `READING_POLL_MAX_MS`); `ReceiptReview`'s `useLateSuggestion` fills untouched fields from a suggestion that lands after mount.
 
 ### Receipt move — MUT-503 (ADR-228)
-- `MoreActionsMenu` — `src/hosted/components/MoreActionsMenu.tsx`: a "⋯" button and its menu on `usePopover` (↑/↓, Home, End; Escape returns focus; choosing closes first). Props `label`, `actions: {label, onSelect}[]`, `buttonClassName`, `panelClassName`, optional `children` for the button's face. Used by `ExpenseGroupDetail` (narrow header) and `ReceiptCard` (glass chip, `.hp-receipt-more`). Reuse it before writing another popover menu.
+- `MoreActionsMenu` — `src/hosted/components/MoreActionsMenu.tsx`: a "⋯" button and its menu on `usePopover` (↑/↓, Home, End; Escape returns focus; choosing closes first). Props `label`, `actions: {label, onSelect}[]`, `buttonClassName`, `panelClassName`, optional `children` for the button's face. Used by `ExpenseGroupDetail` (narrow header) and `ReceiptCard` (glass chip, `.hp-receipt-more`). Reuse it before writing another popover menu. MUT-2073: an action takes `current` (the chosen entry of a filter menu: `aria-current`, `.hp-menu-item-current`); `IncomeStateFilter` (`pages/income/`) is Income's State button on it.
 - `MoveToProfileDrawer` — `src/hosted/components/MoveToProfileDrawer.tsx` (MUT-589): the shared move drawer body: `.hp-profile-row` radios with `billingGateOf` reasons, the none-open note, the banner slot, a named primary, optional `notes` and `details` (under the rows once chosen); the caller owns `chosen` and the submit. Used by `MoveReceiptDrawer` and `MoveExpenseDrawer`; reuse it for any later move.
 - `MoveExpenseDrawer` / `ExpenseMoveChanges` — `src/hosted/components/MoveExpenseDrawer.tsx` (MUT-589): moving a saved expense; reads `/move-preview` on choice and lists the changes (`.hp-move-changes`). `useExpenseMovedToast` in `useMovedToast.ts`. Offered only where `mayMoveExpensesFrom(profile)` (`data/profileRules.ts`: owned, not Malafat-fed).
 - `useMoveExpense` / `useExpenseMovePreview` / `expenseMoveErrorOf` — `src/hosted/data/expenseMoveQueries.ts` (MUT-589): both profiles refreshed, D8 look-up on the target.
@@ -2738,6 +2739,7 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `src/hosted/components/PlanLimitNotice.tsx` | `PlanLimitNotice`, `UpgradeToSolo` | Issue drawer, receipts gallery, Home drop zone, expense receipts, New profile, Home notices, Billing |
 | `src/hosted/components/StarterPlan.tsx` | `UsageMeter`, `LeftLine`, `StarterBilling`, `PickActiveBusiness`, `ContinueFreeOnStarter` (with `data/starterQueries.ts` `useChooseActiveBusiness`) | Billing drawer, the pick dialog, `LapseGate` |
 | `src/hosted/components/PickActiveBusinessDialog.tsx` | `PickActiveBusinessDialog` (BlockingDialog) | `AuthGate` |
+| `src/hosted/components/WhereLoggingStartsDialog.tsx` (MUT-2134) | `WhereLoggingStartsDialog({ profile })` (BlockingDialog + RadioCards): the one-time "Logging starts in" question over an open new-expense or new-income drawer; Not now; saves `defaultProfileId`, event `default_profile_chosen` `first_entry` | `ProfileLayout` (`AuthGate`) |
 | `src/hosted/components/UsageNotice.tsx` | `UsageNotice` (Home's 80/90/limit) | `LandingNotices` |
 | `src/hosted/pages/onboarding/SoloTrialStep.tsx` | `SoloTrialStep`, `SOLO_TRIAL_CHECKOUT` (dark) | `AuthGate` |
 

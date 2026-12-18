@@ -21,6 +21,7 @@ import { WelcomePage } from '../pages/auth/WelcomePage';
 import { ProfileBanner } from '../components/ProfileBanner';
 import { LapseBanner, LockedScreen } from '../components/LapseGate';
 import { PickActiveBusinessDialog } from '../components/PickActiveBusinessDialog';
+import { WhereLoggingStartsDialog } from '../components/WhereLoggingStartsDialog';
 import { SOLO_TRIAL_CHECKOUT, SoloTrialStep } from '../pages/onboarding/SoloTrialStep';
 import { IssueOfferProvider } from '../components/IssueOffer';
 import { billingGateOf } from '../data/trialPrompt';
@@ -275,6 +276,7 @@ export function ProfileLayout({ profileId }: { profileId: string }) {
               <IssueOfferProvider profile={profile}>
                 <LapseBanner profile={profile} />
                 <Outlet />
+                <WhereLoggingStartsDialog profile={profile} />
               </IssueOfferProvider>
             )}
           </Fragment>

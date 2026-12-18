@@ -6551,13 +6551,16 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     list: async (organizationId, filter, page) => {
       const rows = [...this.billMap.values()]
-        .filter((b) => b.organizationId === organizationId && !b.deletedAt && matchesBill(b, filter) && (!page.cursor || compareBillOrder(b, page.cursor) > 0))
+        .filter((b) => b.organizationId === organizationId && !b.deletedAt && matchesBill(b, filter) && this.inBillSearch(b, filter.search) && (!page.cursor || compareBillOrder(b, page.cursor) > 0))
         .sort(compareBillOrder)
         .slice(0, page.limit + 1);
       const items = rows.slice(0, page.limit).map((b) => ({ ...b }));
       const last = items[items.length - 1];
       return { items, nextCursor: rows.length > page.limit && last ? { dueDate: last.dueDate, id: last.id } : null };
     },
+    // MUT-2014: `count=only`.
+    count: async (organizationId, filter, cap) =>
+      Math.min(cap, [...this.billMap.values()].filter((b) => b.organizationId === organizationId && !b.deletedAt && matchesBill(b, filter) && this.inBillSearch(b, filter.search)).length),
     overdueCounts: async (windows) =>
       new Map(windows.map((w) => [w.organizationId, [...this.billMap.values()].filter((b) => b.organizationId === w.organizationId && !b.deletedAt && b.status === 'OPEN' && b.dueDate < w.asOf).length])),
     openBills: async (organizationId) => [...this.billMap.values()].filter((b) => b.organizationId === organizationId && !b.deletedAt && b.status === 'OPEN').sort(compareBillOrder).map((b) => ({ ...b })),
@@ -10245,6 +10248,18 @@ export class MemoryLedgerStore implements LedgerStore {
     return false;
   }
 
+  /** MUT-2014: BillFilter `search` (Prisma: `billSearchWhere`): the expense search's rules, plus the bill's reference. */
+  private inBillSearch(b: BillRecord, search: ListSearch | undefined): boolean {
+    if (!search) return true;
+    if (textMatches(b.title, search) || textMatches(b.reference, search) || textMatches(b.notes, search) || textMatches(b.vendor, search)) return true;
+    if (search.amountMinor !== null && b.grossMinor === search.amountMinor) return true;
+    const vendor = this.vendorMap.get(b.vendorId);
+    if (vendor && textMatches(vendor.canonicalName, search)) return true;
+    if (!search.nameKey) return false;
+    for (const n of this.vendorNames.values()) if (n.vendorId === b.vendorId && n.nameKey.includes(search.nameKey)) return true;
+    return false;
+  }
+
   private inReceiptFilter(e: ExpenseRecord, filter: ExpenseFilter): boolean {
     return (!filter.withReceipt || this.hasReadyReceipt(e.id)) && (!filter.withDocument || this.hasReadyReceipt(e.id) || this.billReceiptsOfExpense(e.id).length > 0);
   }
@@ -10825,6 +10840,8 @@ function matchesBill(b: BillRecord, filter: BillFilter): boolean {
   if (filter.overdueAsOf && (b.status !== 'OPEN' || b.dueDate >= filter.overdueAsOf)) return false;
   if (filter.issuedFrom && b.issueDate < filter.issuedFrom) return false;
   if (filter.issuedTo && b.issueDate > filter.issuedTo) return false;
+  if (filter.categoryId && b.categoryId !== filter.categoryId) return false;
+  if (filter.amountRange && !inAmountRange(b.grossMinor, filter.amountRange)) return false;
   return true;
 }
 

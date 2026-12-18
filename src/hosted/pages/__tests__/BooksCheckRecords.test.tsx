@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { ORG_A, emptyProfileRoutes, me, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
 import type { BooksCheckFinding, BooksCheckLatest, BooksCheckSubjects, HostedProfile, Me } from '../../api/client';
 import { resetBatches } from '../../data/booksCheckBatch';
+import { resetHeldDeletes } from '../../data/heldExpenseDelete';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 
 const { trackBooksCheck } = vi.hoisted(() => ({ trackBooksCheck: vi.fn() }));
@@ -23,6 +24,7 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   resetBatches();
+  resetHeldDeletes();
   localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -91,7 +93,7 @@ describe('records open over the page (R4)', () => {
     expect(trackBooksCheck).toHaveBeenCalledWith('books_check_record_edited', { rule: 'r4', record_kind: 'expense', changed: 'amount' });
   });
 
-  it('Delete keeps its confirm, then the row re-checks', async () => {
+  it('Delete keeps its confirm; the delete is held behind Undo (MUT-2206), then sent and the row re-checks', async () => {
     const { user, api } = portal([noReceipt], { routes: { [`DELETE /v1/expenses/${E(1)}`]: () => new Response(null, { status: 204 }) } });
     await user.click(await screen.findByRole('button', { name: /^Open Expense: Bezeq/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Edit expense' });
@@ -99,10 +101,11 @@ describe('records open over the page (R4)', () => {
     expect(api.count(`DELETE /v1/expenses/${E(1)}`)).toBe(0);
     await user.click(within(dialog).getAllByRole('button', { name: 'Delete' }).at(-1)!);
     expect(await screen.findByText('Expense deleted')).toBeInTheDocument();
-    expect(api.count(`DELETE /v1/expenses/${E(1)}`)).toBe(1);
+    expect(api.count(`DELETE /v1/expenses/${E(1)}`)).toBe(0);
+    await waitFor(() => expect(api.count(`DELETE /v1/expenses/${E(1)}`)).toBe(1), { timeout: 8000 });
     await waitFor(() => expect(api.count('POST /v1/books-check/runs')).toBe(1));
     expect(trackBooksCheck).toHaveBeenCalledWith('books_check_record_deleted', { rule: 'r4', record_kind: 'expense' });
-  });
+  }, 15_000);
 
   it('read-only: the record opens to be read, with no Save, no Delete and no next step', async () => {
     const { user } = portal([noReceipt], { readOnly: true });

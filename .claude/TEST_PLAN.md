@@ -6,6 +6,7 @@
 
 ---
 
+- **MUT-2134 (2026-12-18):** `src/hosted/components/__tests__/WhereLoggingStarts.test.tsx` (asks on a new expense and a new income, a pick saves + event + moves the address, Not now, a refused save, never with a default / one shown profile / off an entry); phone `test/presentation/screens/capture/where_logging_starts_sheet_test.dart` (`asksWhereLoggingStarts`, sheet order, pick, Not now, ar) and two Save tests in `capture_home_test.dart`. Release-QA specs (written 2026-12-18 under MUT-2127, not run): `settings.spec.ts` settings-first-entry-asks, -asks-once, -not-now, -one-profile; phone `ios.profiles.default-profile`.
 - **MUT-2031 (2026-12-18):** personal profile pins: `server/src/__tests__/personal-unchanged.test.ts` (snapshot of receivables, payments, expenses, entries, summary; no `backing`; Bills 409), `src/hosted/pages/__tests__/PersonalUnchanged.test.tsx` (Income tabs in en and ar and the Expenses list with `business_terms` on; the personal words in en, ar and he dictionaries), `taxIdentityRules.test.ts` (helper import). QA `portal.income.personal-words-unchanged` written, not run (sprint). Phone: `income_documents_pane_test.dart` already holds "a personal profile is unchanged".
 - **MUT-2090 (2026-12-18):** Add lane: `pages/__tests__/StatementsLane.test.tsx` (rows and lines, Late mark from the server state only, Show all and late never folded, no accounts, schedule error and off, personal schedule route and 404, upload with `paymentAccountId` and the event, day set with If-Match, Escape, TO_CONFIRM opens the read), `data/__tests__/statementRows.test.ts`, `HomeReviewGroups.test.tsx` (account named, unlinked = Statement), server `routes-review-statement-account.test.ts`. QA: `portal.home.statements-due`.
 - **MUT-2146 (2026-12-18):** `pages/__tests__/HomeFigures.test.tsx` (opens hidden with no digit and no read; Show lists each currency per side, never added, main first; links to the month; Hide leaves no digit in page or cache; Escape yields to a dialog; background and page-cache restore hide; leaving and coming back is hidden; a reply after hiding shows nothing; failure row and Try again is not a second reveal; zero month; no block for staff without access or a new business; no amount in events), `businessHomeHarness.ts` shared with `BusinessHome.test.tsx`, `analytics-taxonomy.test.ts` (2.190.0). QA `portal.home.figures-reveal` written, not run.
@@ -6913,9 +6914,20 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `src/hosted/data/__tests__/booksCheckRules.test.ts`: an R2 row with differing amounts has no action.
 - QA owed: `portal.books-check.same-number-amounts`.
 
+## MUT-2206, MUT-2207: Books check Undo and the open record in the address
+- `BooksCheckUndoUrl.test.tsx`: open puts `record` + `finding` in the address; Back closes and keeps the findings; a reload reopens; Close and Esc (after a reload) leave no entry; a 404 clears the param; a malformed param opens nothing; edit Undo PATCHes the previous amount+currency with If-Match (event `undid: edit`); delete Undo sends nothing and the row is back (event `undid: delete`, no `deleted`); `pagehide` sends the held delete with keepalive; an accountant's client book renders and opens a record read-only.
+- `Toast.test.tsx`: `onClose` runs on timeout and on replace, never after the action. `expenseRevert.test.ts`: money pair, cleared fields, VAT, empty.
+- QA (not recorded, sprint): `portal.books-check.record-address`, `undo-record`; phone `ios.receipts.books-check-records` gains the Undo steps.
+
 ## MUT-2091: Books check records open over the page (pick B)
 - Server `routes-books-check.test.ts`: `excludeReceiptIds` files the rest and leaves the removed receipt To review; NOTHING_LEFT, NOT_IN_GROUP, NOT_A_GROUP refusals.
 - Portal `BooksCheckRecords.test.tsx`: the expense opens in its drawer (event), Save re-checks with Saved (event `changed`), Delete keeps its confirm then re-checks, read-only opens with no Save/Delete/Ignore, a deleted record reads Deleted, R2 Remove (excluded on apply, Undo, two-with-no-expense ignores the row), the receipt drawer's Delete.
 - `recordChanges.test.ts`: changed-field values, left buckets, an R2 row without removed receipts.
 - QA (not recorded, sprint): `portal.books-check.open-record`, `delete-record`, `remove-from-group`, `read-only-records`.
 
+
+## MUT-2073: Income opens on Documents with one State filter
+- `incomeViews.test.ts`: `incomeStatesFor` order (All · To collect · Collected, To issue/To attach with issuing, To review last with its count); `parseIncomePage` keeps an explicit `view=owed`.
+- `IncomeDocuments.test.tsx`: Receivables link opens To collect; bare Income is All with no tabs; issues-elsewhere profile opens Documents with To attach; To review entry with count and dot, event `to_review`, navigates to the inbox; To issue is a menu entry, no bucket row.
+- `destinations.test.ts`: the pill's Income is `/owed`.
+- QA (not run, sprint): `portal.income-documents.opens-on-documents` and the changed documents-states, -segments, -buckets flows.

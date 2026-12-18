@@ -31,14 +31,14 @@ features:
       - Read the banner and open the report from it
       - Check the counts, then Fix the exact ones, and Undo
       - File the possible match onto the second candidate, and Undo
-      - Mark the possible match Not a match, open Dismissed and Restore it
+      - Mark the possible match Not a match, open Ignored and Restore it
       - Open Home
     expect:
       - The three uploads carry one batch id, the upload toast is replaced by "2 matched · 1 need you", and View opens Books check
       - The report shows "2 exact" and "2 need you", the matches under "Receipts for recorded expenses" with the possible one first, and Fix 2 exact
       - Fix all sends one call with an Idempotency-Key, the rows leave, "2 fixed" has Undo, and Undo calls the server and checks again so both rows return
       - The possible match files onto the candidate picked (expenseId in the body), the row leaves, "Filed" has Undo, and Undo brings it back
-      - Not a match moves it to "Dismissed · 1"; Restore lists it again
+      - Not a match moves it to "Ignored · 1"; Restore lists it again
       - Home's Needs you shows Books check with the count of what needs the person
   - id: changed-since
     title: A fix refused because the records changed says so on the row and offers Check again
@@ -113,6 +113,39 @@ features:
       - On a lapsed profile, open Books check and press a record in the pane
     expect:
       - The record opens with no Save and no Delete; the pane has no Remove, next step or Ignore
+  - id: record-address
+    title: The open record is in the page address; Back closes it, a reload opens it again
+    tier: secondary
+    tickets: [MUT-2207]
+    paths:
+      - src/hosted/pages/check/recordSearch.ts
+    steps:
+      - Open Books check, pick an "Expense with no receipt" row and press the expense in the pane
+      - Reload the page
+      - Press the browser's Back
+      - Open the expense again and close it with its own Close
+      - Change the address's record to an expense id that does not exist and load it
+    expect:
+      - After the reload the same expense drawer is open
+      - Back closes the drawer and the findings are as they were, still on Books check
+      - Close leaves no entry behind; Back then leaves Books check
+      - A record that does not exist opens nothing and the address loses its record
+  - id: undo-record
+    title: Undo after an edit or a delete from a finding
+    tier: secondary
+    tickets: [MUT-2206]
+    paths:
+      - src/hosted/lib/expenseRevert.ts
+      - src/hosted/data/heldExpenseDelete.ts
+    steps:
+      - Open Books check, pick an "Expense with no receipt" row and press the expense
+      - Change its amount, press Save, then Undo on the toast
+      - Open the expense again, press Delete, confirm, then Undo on the toast
+      - On a lapsed profile, open the same expense
+    expect:
+      - After the edit's Undo the toast says "Undone", the expense has its old amount and the row comes back if it still applies
+      - After the delete's Undo the row is back and the expense keeps its receipt and links; without Undo it is deleted when the toast goes
+      - A read-only profile has no Save and no Delete, so no Undo
   - id: teaser
     title: A free or trial plan sees the counts and See plans, never a row
     tier: secondary
@@ -226,8 +259,8 @@ features:
       - Press Both are right
       - Press Check again
     expect:
-      - The card leaves, the toast says Dismissed with Undo
-      - A new check does not list the pair; Dismissed · 1 holds it for Restore
+      - The card leaves, the toast says Ignored with Undo
+      - A new check does not list the pair; Ignored · 1 holds it for Restore
   - id: r17-vat-at-risk
     title: "VAT at risk is one Books check row with Open to Needs receipt on the period (MUT-1796)"
     tier: secondary

@@ -124,6 +124,11 @@
         "label": "Documents shown",
         "all": "All"
       },
+      "state": {
+        "label": "State",
+        "toReview": "To review",
+        "toReviewCount": "To review · {count}"
+      },
       "columns": {
         "state": "State"
       },
@@ -203,7 +208,8 @@
       "title": "Settings",
       "language": "Language",
       "landing": {
-        "title": "Logging starts in"
+        "title": "Logging starts in",
+        "notNow": "Not now"
       },
       "group": {
         "security": "Sign-in & security",

@@ -38,6 +38,7 @@ import { ConversionsPage } from './pages/views/ConversionsList';
 import { ExpenseGroupsPage } from './pages/views/ExpenseGroupsList';
 import { ExpenseGroupDetail } from './pages/views/ExpenseGroupDetail';
 import { BooksCheckPage, ClientBooksCheckPage } from './pages/check/BooksCheckPage';
+import { parseBooksCheckSearch } from './pages/check/recordSearch';
 import { ReviewPage } from './pages/review/ReviewPage';
 import { StatementPage } from './pages/statements/StatementPage';
 import { StatementsPage } from './pages/statements/StatementsPage';
@@ -452,6 +453,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     getParentRoute: () => profileRoute,
     ...PAGE_CRASH,
     path: '/check',
+    // MUT-2207: the record open in its drawer (`?record=expense:<id>&finding=<id>`), so Back closes it.
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseBooksCheckSearch(raw) }),
     component: BooksCheckPage,
   });
 
@@ -731,6 +734,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     getParentRoute: () => authedRoute,
     ...PAGE_CRASH,
     path: '/client-books/$profileId/check',
+    validateSearch: (raw: Raw) => parseBooksCheckSearch(raw),
     component: function ClientBooksCheck() {
       const { profileId } = clientBooksCheckRoute.useParams();
       return (

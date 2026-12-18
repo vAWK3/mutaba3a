@@ -495,7 +495,7 @@ export const INCOME_VIEWS = ['owed', 'received', 'to-issue', 'documents'] as con
 export type IncomeView = (typeof INCOME_VIEWS)[number];
 export const DEFAULT_INCOME_VIEW: IncomeView = 'owed';
 
-export type IncomePageSearch = IncomeDrawerSearch & { view?: Exclude<IncomeView, 'owed'> } & Omit<ReceivableFilters, 'status'> &
+export type IncomePageSearch = IncomeDrawerSearch & { view?: IncomeView } & Omit<ReceivableFilters, 'status'> &
   Omit<PaymentFilters, 'status'> & { status?: ReceivableStatusFilter | PaymentStatusFilter } & {
     /** MUT-1652 (MUT-1650 D9): `?withoutDocument=1` opens the Without document drawer over Documents. */
     withoutDocument?: true;
@@ -506,7 +506,8 @@ export const parseIncomeView = (raw: Raw): IncomeView => oneOf(raw.view, INCOME_
 export function parseIncomePage(raw: Raw): IncomePageSearch {
   const view = parseIncomeView(raw);
   const own = view === 'owed' ? { ...parseReceivables(raw), writtenOff: raw.writtenOff === '1' || raw.writtenOff === true ? (true as const) : undefined } : view === 'received' ? parsePayments(raw) : view === 'documents' ? { ...parseDocumentsList(raw), withoutDocument: raw.withoutDocument === '1' || raw.withoutDocument === true ? (true as const) : undefined } : {};
-  return compact({ view: view === DEFAULT_INCOME_VIEW ? undefined : view, ...own, ...parseIncomeDrawer(raw) }) as IncomePageSearch;
+  // MUT-2073: a bare address is Income's own opening view (Documents on a business profile); `?view=owed` is kept, it is what an old Receivables link names.
+  return compact({ view: view === DEFAULT_INCOME_VIEW && raw.view !== DEFAULT_INCOME_VIEW ? undefined : view, ...own, ...parseIncomeDrawer(raw) }) as IncomePageSearch;
 }
 
 /** Splits a page's search into the list's filters and the drawer state, so the list never sees the latter. */

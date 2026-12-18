@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { incomeChipTarget, incomeChipsFor, incomeViewAvailable, nextStepForOwed, nextStepForReceived, type IncomeViewFacts } from '../incomeViews';
+import { incomeChipTarget, incomeChipsFor, incomeStatesFor, incomeViewAvailable, nextStepForOwed, nextStepForReceived, type IncomeViewFacts } from '../incomeViews';
 import { parseIncomePage } from '../../../data/filters';
 
 const P = '11111111-1111-4111-8111-111111111111';
@@ -26,6 +26,24 @@ describe('incomeChipsFor', () => {
   });
 });
 
+/** MUT-2073 (ADR-603, wireframe B): the one State filter on Income's Documents. */
+describe('incomeStatesFor', () => {
+  const states = (facts: Partial<IncomeViewFacts>) => incomeStatesFor({ ...base, ...facts }).map((s) => s.value);
+  it('is All · To collect · Collected where nothing else is set up', () => {
+    expect(states({})).toEqual(['all', 'to-collect', 'collected']);
+  });
+  it('adds To issue where issuing is on, and it reads To attach while the profile issues elsewhere', () => {
+    expect(states({ issuing: true })).toEqual(['all', 'to-collect', 'collected', 'to-issue']);
+    expect(incomeStatesFor({ ...base, issuing: true }).at(-1)!.key).toBe('toIssue');
+    expect(incomeStatesFor({ ...base, issuing: true, issuesElsewhere: true }).at(-1)!.key).toBe('toAttach');
+  });
+  it('adds To review last where the invoice inbox or To review is on, with the count of invoices waiting', () => {
+    expect(states({ issuing: true, review: true })).toEqual(['all', 'to-collect', 'collected', 'to-issue', 'to-review']);
+    expect(incomeStatesFor({ ...base, invoices: { toReview: 3 } }).at(-1)).toEqual({ value: 'to-review', key: 'toReview', count: 3 });
+    expect(incomeStatesFor({ ...base, invoices: { toReview: 0 } }).at(-1)).toEqual({ value: 'to-review', key: 'toReview' });
+  });
+});
+
 describe('incomeChipTarget', () => {
   it('opens Owed on the bare page and the others on ?view=; Invoices is its own page', () => {
     expect(incomeChipTarget(P, 'owed')).toEqual({ to: `/p/${P}/owed`, search: {} });
@@ -46,6 +64,8 @@ describe('incomeViewAvailable', () => {
 describe('parseIncomePage', () => {
   it('keeps no key for Owed, the view for the others, and each view its own filters', () => {
     expect(parseIncomePage({})).toEqual({});
+    // MUT-2073: a bare address is Income's opening view; an old Receivables link names Owed on purpose and keeps it.
+    expect(parseIncomePage({ view: 'owed' })).toEqual({ view: 'owed' });
     expect(parseIncomePage({ view: 'nonsense', status: 'SETTLED' })).toEqual({ status: 'SETTLED' });
     expect(parseIncomePage({ view: 'received', status: 'POSTED', currency: 'USD' })).toEqual({ view: 'received', status: 'POSTED' });
     expect(parseIncomePage({ view: 'to-issue', status: 'POSTED', newIncome: 'owed' })).toEqual({ view: 'to-issue', newIncome: 'owed' });

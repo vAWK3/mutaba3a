@@ -405,8 +405,11 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.194.0': '23d443b6297950585d47ac3aa11fa660315c9b98162fb2af52087113597a044b',
   // MUT-2091 (epic MUT-2086): books_check_record_opened, _edited, _deleted, _removed; portal, ios, android.
   '2.195.0': 'eb02d9ddb66d05790fd0e59f0daaf35e4f314065a9cd08625a1cecc9feb8680f',
+  '2.196.0': 'de5585d78b58df131eabdc329f0b2d2fdea2ee3879a0832bcedaac64eeddb8ce',
+  // MUT-2073 (epic MUT-1404): money_bucket_opened gains bucket to_review (Income's State filter).
+  '2.197.0': 'a70ece2a598f8d20d41ae6db6b54a9d7a8c1b6d212c5354c073125fc220b85d8',
   // MUT-2150: expense_view_opened gains layout and view documents; review_opened's place is sent by the Expenses and Income lines.
-  '2.196.0': '750cfdf52a346af2280aba272e70f7cdc9be510e5cb7d3db277dc865d3d179e4',
+  '2.199.0': 'e03de5b2049410e82c7f5f3bf190d6002cda9f386cd6bb69b5ad52517e5f2a1f',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -976,7 +979,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       books_check_window_changed: ['portal', 'ios', 'android'],
       // MUT-1060 (epic MUT-1055): the books check (MUT-1062/1063 send them; MUT-1094 the fixes).
       ...Object.fromEntries(
-        ['books_check_run', 'books_check_report_opened', 'books_check_finding_applied', 'books_check_fix_all', 'books_check_fix_all_undone', 'books_check_finding_dismissed', 'books_check_teaser_seen', 'books_check_upgrade_clicked', 'books_check_returned', 'books_check_record_opened', 'books_check_record_edited', 'books_check_record_deleted', 'books_check_record_removed'].map((e) => [e, ['portal', 'ios', 'android']]),
+        ['books_check_run', 'books_check_report_opened', 'books_check_finding_applied', 'books_check_fix_all', 'books_check_fix_all_undone', 'books_check_finding_dismissed', 'books_check_teaser_seen', 'books_check_upgrade_clicked', 'books_check_returned', 'books_check_record_opened', 'books_check_record_edited', 'books_check_record_deleted', 'books_check_record_removed', 'books_check_record_undone'].map((e) => [e, ['portal', 'ios', 'android']]),
       ),
       // MUT-2043 (epic MUT-2041): the phone's business Home and Record sheet; the bell on the phone and the portal.
       ...Object.fromEntries(['app_opened', 'home_card_shown', 'home_card_tapped', 'home_nudge_tapped', 'home_quick_action_tapped', 'home_accountant_opened', 'record_sheet_opened', 'record_sheet_entry_tapped', 'home_page_changed'].map((e) => [e, ['ios', 'android']])),
