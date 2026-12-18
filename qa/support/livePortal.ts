@@ -258,7 +258,7 @@ export async function payCheckoutByApi(page: Page, person: LivePerson, lookupKey
 
 // ---- MUT-418: people who start at a real signup, so their free trial is the one the redeem starts ----------------
 
-const DB = { container: 'mutaba3a-test-pg', database: 'mutaba3a_qa_billing' };
+const DB = { container: 'mutaba3a-test-pg', database: process.env.QA_LIVE_DB ?? 'mutaba3a_qa_billing' };
 const SIGNUP_PASSWORD = 'qa-live-trial-passphrase-long';
 
 export interface TrialPerson extends LivePerson {
