@@ -1357,3 +1357,20 @@ test('A category is added from the receipt review and the filed expense carries 
     expect((approve?.body as { categoryId?: string }).categoryId).toBeTruthy();
   });
 });
+
+test('The receipt review follows the supplier-first order with the customer behind a switch', { tag: '@portal.receipts.review-order' }, async ({ page, step }) => {
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    categories: [groceries, travel],
+    extraFeatures: ['category_setup'],
+    receipts: [libraryReceipt(1, { filename: 'shufersal.jpg', mimeType: 'image/jpeg', suggested: phoneRead })],
+  });
+  await step('Open the receipt: Supplier comes before Category, the switch is off', async () => {
+    await api.open(page, `${BASE}/receipts`);
+    await page.getByRole('link', { name: 'Open shufersal.jpg' }).click();
+    const order = await page.locator('label.form-label').allTextContents();
+    expect(order.findIndex((t) => /Supplier/.test(t))).toBeLessThan(order.findIndex((t) => /Category/.test(t)));
+    await expect(page.getByRole('switch', { name: 'Assign to a customer' })).toHaveAttribute('aria-checked', 'false');
+    await expect(page.getByLabel('Customer')).toHaveCount(0);
+  });
+});

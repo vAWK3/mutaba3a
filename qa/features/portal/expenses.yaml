@@ -913,3 +913,28 @@ features:
       - The row holds Documents, Statements and Books check once each, with no To review tab or chip
       - «To review · n ›» is one line under the row and its n is the expenses waiting
       - The row stays on one line at 360 px, scrolling inside itself
+  - id: supplier-first
+    title: A new expense is saved without a customer field in sight; Supplier follows Amount (MUT-2137)
+    tier: secondary
+    tickets: [MUT-2137]
+    paths:
+      - src/hosted/components/expenseForm/HostedExpenseFields.tsx
+      - src/components/expenses/ExpenseFormFields.tsx
+    steps:
+      - Open a new expense with CATEGORY_SETUP on
+      - Fill the amount, choose a category and save
+    expect:
+      - Supplier comes before Category, the switch Assign to a customer is off and there is no Customer field
+      - POST /v1/expenses carries no customerId
+  - id: assign-customer
+    title: Assign to a customer shows the customer; off says Removed when saved and saving clears it (MUT-2137)
+    tier: secondary
+    tickets: [MUT-2137]
+    paths:
+      - src/hosted/components/expenseForm/HostedExpenseFields.tsx
+    steps:
+      - Open an expense that has a customer, turn the switch off, save
+    expect:
+      - The switch opens on with the Customer field; off shows Removed when saved and hides the field
+      - PATCH /v1/expenses/{id} sends customerId null and projectId null
+

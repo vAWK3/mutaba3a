@@ -830,7 +830,7 @@ export function trackTipsLevelChanged(from: TipsLevelName, to: TipsLevelName): v
 }
 
 /** MUT-2138, MUT-2139 (contract 2.202.0): categories. Counts and closed lists only; never a name. */
-export type CategoryEvent = 'category_created' | 'category_offer_applied' | 'categories_review_shown' | 'categories_review_completed' | 'categories_review_skipped';
+export type CategoryEvent = 'category_created' | 'category_offer_applied' | 'categories_review_shown' | 'categories_review_completed' | 'categories_review_skipped' | 'expense_client_switch_toggled';
 /** MUT-2138 (contract 2.202.0): a person added a category from a picker. Where, and the group: never the name. */
 export type CategoryCreatedPlace = 'expense_form' | 'receipt_review' | 'bill' | 'statement' | 'settings';
 export function trackCategoryCreated(place: CategoryCreatedPlace, group: string): void {

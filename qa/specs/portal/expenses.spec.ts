@@ -1455,3 +1455,46 @@ test('Someone who only reads sees the figure and no way to add receipts or say L
     await expect(page).toHaveURL(/from=2026-11-01/);
   });
 });
+
+/** MUT-2137 (epic MUT-1402): the supplier comes first and the customer sits behind "Assign to a customer" (CATEGORY_SETUP on). */
+const withCustomer = () => new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 2, categories: [office_, travel], extraFeatures: ['category_setup'] });
+
+test('A new expense is saved without a customer field in sight', { tag: '@portal.expenses.supplier-first' }, async ({ page, step }) => {
+  const api = withCustomer();
+  const drawer = page.getByRole('dialog', { name: 'Record expense' });
+  await step('Open a new expense: Supplier follows Amount, the switch is off, no Customer field', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses`);
+    await page.getByRole('button', { name: 'Record expense' }).first().click();
+    await expect(drawer.getByRole('switch', { name: 'Assign to a customer' })).toHaveAttribute('aria-checked', 'false');
+    await expect(drawer.getByLabel('Customer')).toHaveCount(0);
+    const order = await drawer.locator('label.form-label').allTextContents();
+    expect(order.findIndex((t) => /Supplier/.test(t))).toBeLessThan(order.findIndex((t) => /Category/.test(t)));
+  });
+  await step('Fill the amount and a category and save', async () => {
+    await drawer.getByLabel('Amount').fill('12.50');
+    await drawer.getByRole('combobox', { name: 'Category' }).click();
+    await drawer.getByRole('option', { name: 'Travel' }).click();
+    await drawer.getByRole('button', { name: 'Save' }).click();
+  });
+  expect(api.last('POST', /^\/v1\/expenses$/)?.body).not.toHaveProperty('customerId');
+});
+
+test('Assign to a customer: on shows the customer; off says it is removed and saving clears it', { tag: '@portal.expenses.assign-customer' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 2, categories: [office_], extraFeatures: ['category_setup'], expenses: [expense(1, { amount: '40.00', title: 'Fuel', categoryId: office_.id, customerId: C1 })] });
+  const drawer = page.getByRole('dialog');
+  const toggle = () => drawer.getByRole('switch', { name: 'Assign to a customer' });
+  await step('Open an expense that has a customer: the switch is on and the customer shows', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses?expense=${expense(1, { amount: '40.00' }).id}`);
+    await expect(toggle()).toHaveAttribute('aria-checked', 'true');
+    await expect(drawer.getByLabel('Customer')).toBeVisible();
+  });
+  await step('Turn it off: the note shows and the field is gone', async () => {
+    await toggle().click();
+    await expect(drawer.getByText('Removed when saved')).toBeVisible();
+    await expect(drawer.getByLabel('Customer')).toHaveCount(0);
+  });
+  await step('Save: the customer and matter are sent as null', async () => {
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect.poll(() => api.last('PATCH', /^\/v1\/expenses\//)?.body).toMatchObject({ customerId: null, projectId: null });
+  });
+});

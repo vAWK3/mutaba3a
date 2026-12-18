@@ -26,6 +26,8 @@ import { PaymentAccountLine } from '../paymentAccounts/PaymentAccountLine';
 import { accountKindOf, mayManageAccounts } from '../../data/paymentAccountRules';
 import { useVendorLastPayment } from '../../data/paymentAccountQueries';
 import { ExpenseVatRow } from './ExpenseVatRow';
+import { RowSwitch } from '../YouRows';
+import { trackPortal } from '../../analytics/portalAnalytics';
 import { CategoryPicker } from '../categoryPicker/CategoryPicker';
 import { useCategorySetup } from '../categoryPicker/useCategorySetup';
 import type { HostedExpenseForm } from './useHostedExpenseForm';
@@ -221,6 +223,75 @@ export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddCl
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastAnswer]);
 
+  const projectFieldNode = (
+  <>
+      <label className="form-label" htmlFor={`${idPrefix}-matter`}>
+        {t('hosted.expenses.drawer.matter')}
+      </label>
+      <Controller
+        name="projectId"
+        control={control}
+        render={({ field }) => (
+          <ProjectPicker
+            id={`${idPrefix}-matter`}
+            profileId={profileId}
+            customerId={selectedClientId || undefined}
+            value={field.value || ''}
+            onChange={field.onChange}
+            placeholder={t('hosted.expenses.drawer.matterPlaceholder')}
+            canCreate={canAddClient}
+            currency={selectedCurrency}
+            onCreatingChange={picks.track}
+          />
+        )}
+      />
+      {formState.errors.projectId && <p className="form-error">{formState.errors.projectId.message}</p>}
+    </>
+  );
+
+  // MUT-2137: Assign to a customer. Off by default; on when the expense already has a customer (the switch follows the
+  // form until the person flips it). Off drops the customer and matter, said under the switch until saved; on again brings
+  // them back. Saving sends null for both (the edit body already does).
+  const [assign, setAssign] = useState<boolean | null>(null);
+  const [dropped, setDropped] = useState<{ clientId: string; projectId: string } | null>(null);
+  const assignOn = assign ?? Boolean(selectedClientId);
+  const toggleAssign = () => {
+    const next = !assignOn;
+    setAssign(next);
+    if (!next) {
+      const values = getValues();
+      setDropped(values.clientId ? { clientId: values.clientId, projectId: values.projectId ?? '' } : null);
+      setValue('clientId', '', { shouldDirty: true });
+      setValue('projectId', '', { shouldDirty: true });
+    } else if (dropped) {
+      setValue('clientId', dropped.clientId, { shouldDirty: true });
+      setValue('projectId', dropped.projectId, { shouldDirty: true });
+      setDropped(null);
+    }
+    void trackPortal('expense_client_switch_toggled', { on: next, place: categoryPlace });
+  };
+  const assignField = (
+    <>
+      <RowSwitch label={t('hosted.expenses.drawer.assign')} on={assignOn} inert={readOnly} onToggle={toggleAssign} {...(dropped ? { sub: t('hosted.expenses.drawer.assignRemoved') } : {})} />
+      {assignOn && (
+        <>
+          <div className="form-group">
+            <label className="form-label" htmlFor={`${idPrefix}-client`}>
+              {t('hosted.expenses.drawer.assignClient')}
+            </label>
+            <Controller
+              name="clientId"
+              control={control}
+              render={({ field }) => <ClientPicker id={`${idPrefix}-client`} profileId={profileId} value={field.value || ''} onChange={field.onChange} placeholder={t('hosted.expenses.drawer.clientPlaceholder')} canCreate={canAddClient} flashSignal={clientFlash} onCreatingChange={picks.track} />}
+            />
+            {formState.errors.clientId && <p className="form-error">{formState.errors.clientId.message}</p>}
+          </div>
+          <div className="form-group">{projectFieldNode}</div>
+        </>
+      )}
+    </>
+  );
+
   return (
     <>
       <div className="hp-autofill-scope hp-autofill-fields" data-autofill={autofill || undefined}>
@@ -234,6 +305,7 @@ export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddCl
         labels={labels}
         hints={fieldHints}
         unreadHints={{ ...unreadHints, ...(allocationFill.lines.amount ? { amount: allocationFill.lines.amount } : {}), ...(allocationFill.lines.date ? { date: allocationFill.lines.date } : {}) }}
+        assignField={categorySetup ? assignField : undefined}
         renderCategory={
           categorySetup
             ? (field) => (
@@ -331,31 +403,7 @@ export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddCl
             {formState.errors.clientId && <p className="form-error">{formState.errors.clientId.message}</p>}
           </>
         }
-        projectField={
-          <>
-            <label className="form-label" htmlFor={`${idPrefix}-matter`}>
-              {t('hosted.expenses.drawer.matter')}
-            </label>
-            <Controller
-              name="projectId"
-              control={control}
-              render={({ field }) => (
-                <ProjectPicker
-                  id={`${idPrefix}-matter`}
-                  profileId={profileId}
-                  customerId={selectedClientId || undefined}
-                  value={field.value || ''}
-                  onChange={field.onChange}
-                  placeholder={t('hosted.expenses.drawer.matterPlaceholder')}
-                  canCreate={canAddClient}
-                  currency={selectedCurrency}
-                  onCreatingChange={picks.track}
-                />
-              )}
-            />
-            {formState.errors.projectId && <p className="form-error">{formState.errors.projectId.message}</p>}
-          </>
-        }
+        projectField={projectFieldNode}
       />
       </div>
       {paidHow && (

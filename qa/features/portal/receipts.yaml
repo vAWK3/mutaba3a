@@ -90,6 +90,16 @@ features:
     expect:
       - Category shows Snacks, the prefilled amount is kept
       - POST /v1/expense-categories gets Snacks, and the approve call carries its id as categoryId
+  - id: review-order
+    title: The receipt review follows the supplier-first order, the customer behind a switch (MUT-2137)
+    tier: secondary
+    tickets: [MUT-2137]
+    paths:
+      - src/hosted/components/expenseForm/HostedExpenseFields.tsx
+    steps:
+      - Open a To-review receipt with CATEGORY_SETUP on
+    expect:
+      - Supplier comes before Category, Assign to a customer is off and there is no Customer field
   - id: first-email-approval
     title: An emailed receipt carries a small email icon whose words show only on hover or tap; approving it, the first time too, just says Filed (MUT-1142, MUT-1080)
     tier: secondary
