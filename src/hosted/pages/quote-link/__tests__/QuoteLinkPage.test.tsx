@@ -59,7 +59,7 @@ describe('the quote link page', () => {
   });
 
   it('asks for a full name under two characters, then accepts and locks the page', async () => {
-    const api = stubApi(routes({ 'POST /v1/quote-links/accept': () => ok(quote({ state: 'accepted', acceptance: { name: 'Dana Levi', on: '2026-12-18' } })) }));
+    const api = stubApi(routes({ 'POST /v1/quote-links/accept': () => ok(quote({ state: 'accepted', acceptance: { name: 'Dana Levi', on: '2026-12-18', source: 'CUSTOMER', at: '2026-12-18T09:30:00.000Z' } })) }));
     const { user } = renderPortal(`/q#${TOKEN}`);
     await user.type(await screen.findByLabelText('Your name'), 'D');
     await user.click(screen.getByTestId('quote-link-accept'));
@@ -83,7 +83,7 @@ describe('the quote link page', () => {
   });
 
   it('an already accepted quote shows the locked line and no button', async () => {
-    stubApi(routes({ 'POST /v1/quote-links/view': () => ok(quote({ state: 'accepted', acceptance: { name: 'Dana Levi', on: '2026-12-18' } })) }));
+    stubApi(routes({ 'POST /v1/quote-links/view': () => ok(quote({ state: 'accepted', acceptance: { name: 'Dana Levi', on: '2026-12-18', source: 'CUSTOMER', at: '2026-12-18T09:30:00.000Z' } })) }));
     renderPortal(`/q#${TOKEN}`);
     expect(await screen.findByTestId('quote-link-accepted')).toBeInTheDocument();
     expect(screen.queryByTestId('quote-link-accept')).toBeNull();

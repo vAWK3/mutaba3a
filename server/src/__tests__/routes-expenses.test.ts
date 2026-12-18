@@ -116,7 +116,8 @@ describe('MUT-42 carries MUT-39’s expense criteria', () => {
     // MUT-1795 added the VAT at risk read and its Later mark and undo.
     // MUT-2177 added GET /v1/expenses/{expenseId}/link-matches.
     // MUT-2136 added the category offers, their apply and the categories review.
-    expect(ops).toHaveLength(34);
+    // MUT-2251 added GET /v1/vendors/{vendorId} (the supplier page's details; session-only like GET /v1/vendors, so the key is refused).
+    expect(ops).toHaveLength(35);
     // MUT-717: the reads Malafat's key makes on a connected firm are covered in income-routes.test.ts; this is every other operation.
     const keyReads = new Set(['GET /v1/expenses', 'GET /v1/expenses/{expenseId}', 'GET /v1/expenses/{expenseId}/receipts/{receiptId}/download', 'GET /v1/summaries/expenses']);
     for (const [method, path] of ops.filter(([m, p]) => !keyReads.has(`${m} ${p}`))) {
