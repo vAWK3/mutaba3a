@@ -33029,7 +33029,7 @@ export interface paths {
         };
         /**
          * The issued documents a paper probably belongs to (MUT-2176)
-         * @description The "Matches" group of the Link to… picker: the profile's newest issued documents ranked by the shared matcher against what the paper names (party, number, amount, date within 14 days). It only orders the choices; nothing links without a person's tap. At most 20. 404 while LINKED_PAPERS is off. Since 1.470.0-mut2176.
+         * @description The "Matches" group of the Link to… picker: the profile's newest issued documents ranked by the shared matcher against what the paper names (party, number, amount, date within 14 days). It only orders the choices; nothing links without a person's tap. At most 20. Needs the right to issue (an accountant's read grant is refused). 404 while LINKED_PAPERS is off. Since 1.470.0-mut2176.
          */
         get: {
             parameters: {
@@ -77978,6 +77978,16 @@ export interface components {
                 name: string;
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                 on: string;
+                /**
+                 * @description OWNER: the business marked it (`on` is the day it gave, `at` when it recorded it).
+                 * @enum {string}
+                 */
+                source: "CUSTOMER" | "OWNER";
+                /**
+                 * Format: date-time
+                 * @description When it was recorded (server time, UTC), so the page shows the time as well as the day.
+                 */
+                at: string;
             } | null;
             /** @description POST /v1/quote-links/pdf with the same token gives the PDF (false on a server that renders none). */
             pdf: boolean;

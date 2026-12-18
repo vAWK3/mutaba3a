@@ -10,7 +10,7 @@ import { openPdf } from '../../data/issuedQueries';
 import { Scene } from '../../components/Scene';
 import { tokenFromHash } from '../auth/setupLink';
 import { useNoReporterUser, usePrivatePageMeta } from '../share-link/privatePage';
-import { browserLanguage, longDate, QUOTE_LINK_COPY, type QuoteLinkCopy, type QuoteLinkLanguage } from './quoteLinkCopy';
+import { acceptedWhen, browserLanguage, longDate, QUOTE_LINK_COPY, type QuoteLinkCopy, type QuoteLinkLanguage } from './quoteLinkCopy';
 
 type PublicQuote = Schemas['PublicQuote'];
 
@@ -247,7 +247,7 @@ function Outcome({ quote, copy, language, name, onName, short, pending, failed, 
   if (quote.state === 'accepted' && quote.acceptance) {
     return (
       <p className="hp-quote-link-accepted" role="status" data-testid="quote-link-accepted">
-        {copy.acceptedBy(quote.acceptance.name, longDate(quote.acceptance.on, language))}
+        {copy.acceptedBy(quote.acceptance.name, acceptedWhen(quote.acceptance, language))}
       </p>
     );
   }
