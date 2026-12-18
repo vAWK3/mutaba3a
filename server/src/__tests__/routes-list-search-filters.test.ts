@@ -197,6 +197,7 @@ describe('section_tools (MUT-1988)', () => {
       const me = await read(res);
       expect(res.status).toBe(200);
       expect(me.user.features.includes('section_tools')).toBe(on);
+      expect(me.user.features.includes('bill_search')).toBe(on);
     }
   });
 });
