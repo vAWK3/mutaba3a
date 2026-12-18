@@ -296,7 +296,7 @@ import { vatRoutes } from './routes/vat.js';
 import { healthRoutes } from './routes/health.js';
 import { importRoutes } from './routes/import.js';
 import { integrationRoutes } from './routes/integration.js';
-import { wellKnownRoutes, type AppAssociationConfig } from './routes/well-known.js';
+import { securityTxt, wellKnownRoutes, type AppAssociationConfig } from './routes/well-known.js';
 import { CaptureSourceSchema, CONFLICT_REASONS, TermsStatusSchema, VALIDATION_REASONS, VatPeriodViewSchema } from './schemas.js';
 import { DAYS_IN_PAST_LIMIT } from './agreements/compose.js';
 
@@ -910,6 +910,7 @@ const PORTAL_EXCLUDED_EXACT = new Set([
   '/dev/attachments',
   '/.well-known/apple-app-site-association',
   '/.well-known/assetlinks.json',
+  '/.well-known/security.txt',
   // MUT-434: the OAuth discovery documents and the MCP endpoint answer JSON even when OAuth is off, never the SPA.
   '/.well-known/oauth-authorization-server',
   '/.well-known/oauth-protected-resource',
@@ -1025,7 +1026,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     // Web release standard (MUT-551): the portal and API host stays out of search indexes (WO-3), and the basic
     // transport and content headers (WX-4). HTTPS only in production, so HSTS is a year; this host only.
     c.header('X-Robots-Tag', 'noindex');
-    c.header('Strict-Transport-Security', 'max-age=31536000');
+    c.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     c.header('X-Content-Type-Options', 'nosniff');
     c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
     // MUT-545: the portal uses no camera stream, microphone or location (photos come from a file input), and is
@@ -2121,6 +2122,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   if (deps.devOutbox) app.route('/', devOutboxRoutes(deps.devOutbox));
   if (deps.localAttachments) app.route('/', devAttachmentRoutes(deps.localAttachments));
   if (deps.appAssociation) app.route('/', wellKnownRoutes(deps.appAssociation));
+  // MUT-2244 (RFC 9116): the security contact, always on, ahead of the portal's files.
+  app.get('/.well-known/security.txt', (c) => c.text(securityTxt(SUPPORT_ADDRESS, c.get('now')()), 200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' }));
   // MUT-434 (ADR-197): the OAuth server and the MCP endpoint, always mounted so an unconfigured server answers 503, not the SPA.
   const requestPaths = { trustedProxyHops: sessions.trustedProxyHops, ...(sessions.frontDoorToken ? { frontDoorToken: sessions.frontDoorToken } : {}), ...(sessions.forwarderToken ? { forwarderToken: sessions.forwarderToken } : {}) };
   app.route('/', oauthRoutes({ service: oauthService, limiters: deps.oauth?.limiters ?? defaultOAuthLimiters(), paths: requestPaths }));
@@ -2433,6 +2436,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
 
     app.get('*', async (c, next) => {
       if (isPortalExcludedPath(c.req.path)) return next();
+      // MUT-2244: a file under /assets/ that is not in the build is a 404, never the SPA shell.
+      if (c.req.path.startsWith('/assets/')) return c.notFound();
       return serveStatic({ root: distDir, path: '/index.html' })(c, next);
     });
   }

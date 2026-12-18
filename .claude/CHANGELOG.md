@@ -138,6 +138,11 @@
 - Why: pen-test hardening; 200 create mails a day server-wide could be used up by about 40 addresses of one domain, blocking every real phone sign-up.
 - Changed: a create code is mailed only if the recipient domain is under its share of the day (webmail 100, any other domain 10) before the server-wide 200 is spent; either refusal answers the same 202 and mails nothing, logs, and raises `reporter.captureMessage('warning', 'device_signup_mail_cap', {scope, domain})` once a day per scope. `device_signup_captcha` is NOT flipped here: Basel's inbox item (turn it on once the min-build floor sends the token). Phone QA flow not built (no QA in sprint mode; phone repo).
 - Files: `server/src/auth/sign-in-code.ts`, `routes/self-service.ts`, `app.ts`, test `routes-device-signup.test.ts`.
+## 2026-12-18 - Server (MUT-2244, epic MUT-2232): sign-in hardening notes
+- Why: pen-test hardening; the items a report will list.
+- Built: a common-password list (local, no network) refused by `NewPasswordSchema` on set and change; HSTS adds `includeSubDomains` (this host has no subdomains; preload not set, see ADR); `/.well-known/security.txt` on the API and portal host (RFC 9116, contact = the support address, expires a year on); an unknown `/assets/*` is 404, not the SPA shell; operator CSV exports (`toCsv`, partner referral export) carry the period pack's formula guard; `fetchBinary` follows at most 3 http(s) redirects.
+- Decided, not built (ADR-697): shared sign-in counter (needs async throttle across ~20 call sites; single instance holds today), lockout policy for passkey and code, optional 2FA nudge, website security.txt, HSTS preload. Basel's inbox holds the three that are his.
+- Files: `server/src/auth/common-passwords.ts`, `schemas.ts`, `app.ts`, `routes/well-known.ts`, `usage/reports.ts`, `partners/report.ts`, `issuing/pdf/sign/http.ts`, tests `auth/__tests__/common-passwords`, `usage/__tests__/csv-guard`, `issuing/pdf/sign/__tests__/http-redirects`, `portal.test.ts`.
 ## 2026-12-18 - Website QA (MUT-2020, 2021, 2022, epic MUT-2005): release-QA specs for the tools, feature pages, blog and app call to action; copy approval recorded
 
 - Why: the website tools had no QA feature or spec (sprint, no QA); Basel approved the ar/en/he copy on 2026-12-18.

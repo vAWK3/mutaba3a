@@ -1,4 +1,5 @@
 import type { IsoDate, IsoMonth } from '../dates.js';
+import { guardFormula } from '../period-pack/csv.js';
 import type { LedgerStore, RouteUsageTotal, UsageCounterRecord, UsagePeopleFilter, UsagePlanStanding, UsageRollupRow } from '../repositories/ports.js';
 import { meterView, type MeterView } from './caps.js';
 import { USAGE_METERS, type UsageKind, type UsagePlan } from './kinds.js';
@@ -141,7 +142,8 @@ export async function usageRoutes(store: ReportStore, from: IsoDate, to: IsoDate
 export const CSV_BOM = '﻿';
 
 function cell(value: string | number | null): string {
-  const text = value === null ? '' : String(value);
+  // MUT-2244: a text cell a spreadsheet would run as a formula (a person's name) gets the apostrophe; numbers stay numbers.
+  const text = value === null ? '' : typeof value === 'string' ? guardFormula(value) : String(value);
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 

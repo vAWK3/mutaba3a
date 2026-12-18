@@ -166,14 +166,22 @@ describe('portal serving — enabled', () => {
 
   it('a stale/nonexistent hashed asset falls back to the SPA shell, not a permanently-cached broken response', async () => {
     // Regression: a deploy rotates asset hashes; a client with an old cached
-    // page may still request the old filename. That must 404-equivalent into
-    // the SPA shell with the default no-store header, never get immutably
-    // cached as if it were a real, unchanging asset.
+    // page may still request the old filename. MUT-2244: that is a 404 with the
+    // default no-store header, never the SPA shell and never immutably cached as
+    // if it were a real, unchanging asset.
     const res = await app.request('/assets/stale-nonexistent-hash.js');
-    expect(res.status).toBe(200);
-    expect(res.headers.get('content-type')).toContain('text/html');
-    expect(await res.text()).toContain('portal shell');
+    expect(res.status).toBe(404);
+    expect(await res.text()).not.toContain('portal shell');
     expect(res.headers.get('cache-control')).not.toContain('immutable');
+  });
+
+  it('serves the security contact (RFC 9116, MUT-2244)', async () => {
+    const res = await app.request('/.well-known/security.txt');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('text/plain');
+    const text = await res.text();
+    expect(text).toMatch(/^Contact: mailto:support@/m);
+    expect(text).toMatch(/^Expires: \d{4}-\d{2}-\d{2}T/m);
   });
 
   it('falls back to index.html for a client-side route, without immutable caching', async () => {
@@ -255,7 +263,7 @@ describe('portal serving — enabled', () => {
   it('keeps the portal and API out of search indexes, with the basic security headers (MUT-551, WO-3, WX-4; MUT-545)', async () => {
     for (const res of [await app.request('/health'), await app.request('/v1/me'), await app.request('/')]) {
       expect(res.headers.get('x-robots-tag')).toBe('noindex');
-      expect(res.headers.get('strict-transport-security')).toBe('max-age=31536000');
+      expect(res.headers.get('strict-transport-security')).toBe('max-age=31536000; includeSubDomains');
       expect(res.headers.get('x-content-type-options')).toBe('nosniff');
       expect(res.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
       // MUT-545: no powerful browser features, and never framed (for browsers that predate frame-ancestors)

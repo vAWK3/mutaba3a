@@ -78,3 +78,9 @@ export function wellKnownRoutes(config: AppAssociationConfig): OpenAPIHono<AppEn
 
   return app;
 }
+
+/** MUT-2244 (RFC 9116): where to report a vulnerability. Valid for a year from `now`, so a stale file is noticed. */
+export function securityTxt(contact: string, now: Date): string {
+  const expires = new Date(now.getTime() + 365 * 86_400_000).toISOString();
+  return [`Contact: mailto:${contact}`, `Expires: ${expires}`, 'Preferred-Languages: en, ar, he', ''].join('\n');
+}
