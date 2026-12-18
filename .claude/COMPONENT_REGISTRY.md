@@ -2738,6 +2738,7 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `src/hosted/components/PlanLimitNotice.tsx` | `PlanLimitNotice`, `UpgradeToSolo` | Issue drawer, receipts gallery, Home drop zone, expense receipts, New profile, Home notices, Billing |
 | `src/hosted/components/StarterPlan.tsx` | `UsageMeter`, `LeftLine`, `StarterBilling`, `PickActiveBusiness`, `ContinueFreeOnStarter` (with `data/starterQueries.ts` `useChooseActiveBusiness`) | Billing drawer, the pick dialog, `LapseGate` |
 | `src/hosted/components/PickActiveBusinessDialog.tsx` | `PickActiveBusinessDialog` (BlockingDialog) | `AuthGate` |
+| `src/hosted/components/WhereLoggingStartsDialog.tsx` (MUT-2134) | `WhereLoggingStartsDialog({ profile })` (BlockingDialog + RadioCards): the one-time "Logging starts in" question over an open new-expense or new-income drawer; Not now; saves `defaultProfileId`, event `default_profile_chosen` `first_entry` | `ProfileLayout` (`AuthGate`) |
 | `src/hosted/components/UsageNotice.tsx` | `UsageNotice` (Home's 80/90/limit) | `LandingNotices` |
 | `src/hosted/pages/onboarding/SoloTrialStep.tsx` | `SoloTrialStep`, `SOLO_TRIAL_CHECKOUT` (dark) | `AuthGate` |
 
