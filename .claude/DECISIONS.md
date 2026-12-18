@@ -12048,3 +12048,6 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 5. **Analytics**: server event `list_exported {list, format, rows_bucket, filtered}`; no row, filter value or id.
 
 **Consequences.** One flag (`LIST_EXPORT`, `list_export` in /v1/me), one bucket lifecycle rule, no migration. The portal and phone screens are MUT-2216 and MUT-2223.
+
+## ADR-692 - Portal Import and Export as two settings sections (MUT-2222)
+**Decision.** Import from file and Export are separate profile sections (final-w3 = B), each shown only with its server flag. Import never writes before the last button and creates a duplicate only on the person's Create anyway. Export takes the whole list (no on-screen filters yet) and saves the server's one-time stream as a Blob. No portal analytics events; the servers' own events cover both.
