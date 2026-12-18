@@ -11307,5 +11307,12 @@ export const ContactImportResultSchema = z
     importId: uuid,
     counts: z.object({ created: z.number().int(), skipped: z.number().int(), merged: z.number().int(), refused: z.number().int() }),
     rows: z.array(z.object({ rowIndex: z.number().int(), result: z.enum(['created', 'skipped', 'merged', 'refused']), reason: z.string().optional(), recordId: uuid.optional() })),
+    notAdded: z
+      .object({
+        header: z.array(z.string()).openapi({ description: 'The file\'s header row.' }),
+        rows: z.array(z.object({ rowIndex: z.number().int(), result: z.enum(['skipped', 'refused']), reason: z.string().optional(), cells: z.array(z.string()).openapi({ description: 'The row\'s own cells, as in the file.' }) })),
+      })
+      .optional()
+      .openapi({ description: 'MUT-2222: each row not added (skipped or refused) with the cells it had in the file, for "Download the rows not added". Read from the file while it is kept (24 hours after the commit), never stored: absent when every row was added or the file is gone. Never logged.' }),
   })
   .openapi('ContactImportResult', { description: `MUT-2009: the answer per row. A second commit of the same import answers this one again. ${CONTACT_IMPORT_SINCE}` });

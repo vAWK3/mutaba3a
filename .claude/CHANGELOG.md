@@ -1,3 +1,7 @@
+## 2026-12-18 - API (MUT-2009 gap, for MUT-2222): the commit answers the rows not added with their cells
+- `POST /v1/contact-imports/{id}/commit` now carries `notAdded: { header, rows: [{ rowIndex, result: skipped|refused, reason?, cells }] }`, read from the kept file (24 h after the commit; also on the repeat answer), never stored or logged. Absent when every row was added or the file is gone. For "Download the rows not added" on portal and phone.
+- Files: `server/src/routes/contact-imports.ts`, `schemas.ts`, `routes-contact-imports.test.ts`, openapi + hosted types.
+
 ## 2026-12-18 - API (MUT-2009, epic MUT-2005): import customers and suppliers from a CSV or Excel file
 - Why: switching from another tool meant retyping; the API-key import is JSON-only (ADR-671).
 - Changed: `POST /v1/contact-imports` (scan, store, read, suggested matching ar/he/en), `.../preview`, `.../commit` (per-row answers, once, duplicates only by decision); `contact_imports` table (migration `20261218210000_mut2009_contact_imports`); daily sweep job and scheduler; flag `CONTACT_IMPORT` (`contact_import` in /v1/me); `exceljs` now a dependency; error code `SCAN_UNAVAILABLE`; analytics `contacts_import_started` and `contacts_import_finished` (2.211.0, API 1.491.0-mut2009).

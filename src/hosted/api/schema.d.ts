@@ -78438,6 +78438,19 @@ export interface components {
                 /** Format: uuid */
                 recordId?: string;
             }[];
+            /** @description MUT-2222: each row not added (skipped or refused) with the cells it had in the file, for "Download the rows not added". Read from the file while it is kept (24 hours after the commit), never stored: absent when every row was added or the file is gone. Never logged. */
+            notAdded?: {
+                /** @description The file's header row. */
+                header: string[];
+                rows: {
+                    rowIndex: number;
+                    /** @enum {string} */
+                    result: "skipped" | "refused";
+                    reason?: string;
+                    /** @description The row's own cells, as in the file. */
+                    cells: string[];
+                }[];
+            };
         };
         ContactImportCommitRequest: {
             mapping: components["schemas"]["ContactImportMapping"];

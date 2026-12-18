@@ -27,6 +27,21 @@ import { conflictResponse, errorResponses, notFoundResponse, validationResponse 
  * The file and its row go 24 hours after a commit or 7 days after the upload (`contactImportSweepRoutes`). No row, name,
  * number or address reaches a log, an audit row, Sentry or PostHog: only counts and fixed codes.
  */
+export interface NotAdded {
+  header: string[];
+  rows: { rowIndex: number; result: 'skipped' | 'refused'; reason?: string; cells: string[] }[];
+}
+
+/** The rows a commit did not add (skipped or refused) with the cells they had in the file, and the file's header. */
+export function notAddedFrom(table: Table, result: ImportResult): { notAdded?: NotAdded } {
+  const rows = result.rows.flatMap((r) => {
+    if (r.result !== 'skipped' && r.result !== 'refused') return [];
+    const cells = table.rows[r.rowIndex - 1];
+    return cells ? [{ rowIndex: r.rowIndex, result: r.result, ...(r.reason ? { reason: r.reason } : {}), cells }] : [];
+  });
+  return rows.length > 0 ? { notAdded: { header: table.header, rows } } : {};
+}
+
 export const CONTACT_IMPORT_ENDPOINTS: ReadonlySet<string> = new Set(['POST /v1/contact-imports', 'POST /v1/contact-imports/:importId/preview', 'POST /v1/contact-imports/:importId/commit']);
 
 const ImportIdParamSchema = z.object({ importId: z.string().uuid().openapi({ param: { name: 'importId', in: 'path' } }) });
@@ -68,6 +83,15 @@ export function contactImportRoutes(store: LedgerStore, options: { storage: Atta
     const record = await store.contactImports.get(organization.id, id);
     if (!record || record.expiresAt <= c.get('now')()) throw new ApiError('NOT_FOUND', 'No such import');
     return record;
+  }
+
+  /** MUT-2222 gap: the file's own cells of the rows not added, read from the file still kept; never stored, never logged. Absent once the file is gone. */
+  async function notAddedOf(record: ContactImportRecord, result: ImportResult): Promise<{ notAdded?: NotAdded }> {
+    try {
+      return notAddedFrom(await tableOf(record), result);
+    } catch {
+      return {};
+    }
   }
 
   async function tableOf(record: ContactImportRecord): Promise<Table> {
@@ -215,7 +239,7 @@ export function contactImportRoutes(store: LedgerStore, options: { storage: Atta
       const { organization, user } = sessionAuth(c);
       const record = await mustGet(c, c.req.valid('param').importId);
       await assertMayWrite(c, record.kind);
-      if (record.status === 'COMMITTED' && record.result) return c.json({ importId: record.id, ...record.result }, 200);
+      if (record.status === 'COMMITTED' && record.result) return c.json({ importId: record.id, ...record.result, ...(await notAddedOf(record, record.result)) }, 200);
       const table = await tableOf(record);
       const body = c.req.valid('json');
       const mapping = checkedMapping(record.kind, body.mapping, table.header.length);
@@ -223,7 +247,7 @@ export function contactImportRoutes(store: LedgerStore, options: { storage: Atta
       const claimed = await store.contactImports.claimCommit(organization.id, record.id, mapping, now, COMMIT_STALE_MS);
       if (!claimed) {
         const again = await store.contactImports.get(organization.id, record.id);
-        if (again?.status === 'COMMITTED' && again.result) return c.json({ importId: again.id, ...again.result }, 200);
+        if (again?.status === 'COMMITTED' && again.result) return c.json({ importId: again.id, ...again.result, ...(await notAddedOf(again, again.result)) }, 200);
         throw new ApiError('CONFLICT', 'This import is being written', { reason: 'IMPORT_IN_PROGRESS' });
       }
       const result: ImportResult = await commitRows(await planDeps(c, record.kind), table.rows, mapping, (body.decisions ?? {}) as Record<string, Decision>, now);
@@ -232,7 +256,7 @@ export function contactImportRoutes(store: LedgerStore, options: { storage: Atta
       await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'contact_import.committed', entityType: 'contact_import', entityId: record.id, metadata: { kind: record.kind, ...result.counts }, requestId: c.get('requestId') });
       // docs/analytics/events.json `serverEvents.contacts_import_finished` (contract 2.211.0): counts in buckets only.
       c.get('serverEvents').info({ event: 'contacts_import_finished', kind: record.kind, created_bucket: bucketOf(result.counts.created), skipped_bucket: bucketOf(result.counts.skipped), refused_bucket: bucketOf(result.counts.refused), duplicates_bucket: bucketOf(duplicates) }, 'contacts_import_finished');
-      return c.json({ importId: record.id, ...result }, 200);
+      return c.json({ importId: record.id, ...result, ...notAddedFrom(table, result) }, 200);
     },
   );
 

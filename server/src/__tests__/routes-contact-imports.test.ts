@@ -155,9 +155,13 @@ describe('MUT-2009: preview and commit, customers', () => {
     ]);
     const names = (await read(await w.app.request('/v1/customers', { headers: w.as }))).items.map((c: Loose) => c.name).sort();
     expect(names).toEqual(['New One', 'Old Client', 'Twin']);
+    // MUT-2222: the rows not added come back with the file's own cells and header (skipped and refused only), never stored.
+    expect(res.notAdded.header).toHaveLength(4);
+    expect(res.notAdded.rows.map((r: Loose) => [r.rowIndex, r.result, r.cells[0]])).toEqual([[2, 'skipped', 'Old Client Again'], [4, 'skipped', 'Twin'], [5, 'refused', 'Bad'], [6, 'skipped', 'Skip Me']]);
     // Idempotent: a second commit answers the first result and writes nothing.
     const again = await read(await w.post(`/v1/contact-imports/${id}/commit`, { mapping, decisions: { '2': 'create' } }));
     expect(again.counts).toEqual(res.counts);
+    expect(again.notAdded.rows).toHaveLength(4);
     expect((await read(await w.app.request('/v1/customers', { headers: w.as }))).items).toHaveLength(3);
   });
 
