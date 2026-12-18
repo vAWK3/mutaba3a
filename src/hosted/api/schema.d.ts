@@ -32246,6 +32246,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/issued-documents/{documentId}/repeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A document's repeat schedule
+         * @description MUT-2219 (gaps, flag REPEAT_DOCUMENTS). The schedule of THIS document: `schedule` is the one set from it (null when none; ended ones only with `withEnded=true`), `issuedFrom` the schedule and date it was issued for when it came from a repeat. 404 for an unknown document. Accountants read. Since 1.479.0-mut2008.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    withEnded?: "true";
+                };
+                header?: never;
+                path: {
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The document's repeat */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentRepeat"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/repeat-schedules/{scheduleId}": {
         parameters: {
             query?: never;
@@ -77572,6 +77651,16 @@ export interface components {
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
             firstDate: string;
             end: components["schemas"]["RepeatEnd"];
+        };
+        /** @description MUT-2219 (gaps): a document's repeat, both ways. Since 1.479.0-mut2008. */
+        DocumentRepeat: {
+            schedule: components["schemas"]["RepeatSchedule"] & unknown;
+            /** @description The schedule and date this document was issued for, when it came from a repeat; null otherwise. */
+            issuedFrom: {
+                schedule: components["schemas"]["RepeatSchedule"];
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                date: string;
+            } | null;
         };
         PatchRepeatScheduleRequest: {
             body?: components["schemas"]["RepeatBody"];

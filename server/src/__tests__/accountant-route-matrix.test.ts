@@ -57,6 +57,10 @@ const ALLOWED_GETS = [
   // MUT-660: documents due, read under the grant when the owner holds `invoicing`.
   'GET /v1/documents-due',
   'GET /v1/documents-due/count',
+  // MUT-2008, MUT-2219: an accountant reads a profile's repeat schedules and a document's repeat.
+  'GET /v1/issued-documents/{documentId}/repeat',
+  'GET /v1/repeat-schedules',
+  'GET /v1/repeat-schedules/{scheduleId}',
   // MUT-1651 (D9): income marked not for invoice; money, never an expense row without a receipt.
   'GET /v1/income/without-document',
   // MUT-568: issued documents, read under the grant when the owner holds `invoicing`.
@@ -343,11 +347,12 @@ describe('the accountant route matrix (MUT-559)', () => {
     for (const key of ALLOWED_GETS) {
       const op = operations.find((o) => o.key === key)!;
       // The expense's receipt and the library's receipt are both {receiptId}.
-      const path = op.path.replace(/\{([^}]+)\}/g, (_m, name: string) => (name === 'receiptId' && op.path.startsWith('/v1/expenses/') ? ids.expenseReceiptId : name === 'batchId' ? PLACEHOLDER : ids[name]) ?? `missing-${name}`);
+      const path = op.path.replace(/\{([^}]+)\}/g, (_m, name: string) => (name === 'receiptId' && op.path.startsWith('/v1/expenses/') ? ids.expenseReceiptId : name === 'batchId' || name === 'scheduleId' ? PLACEHOLDER : ids[name]) ?? `missing-${name}`);
       const res = await h.app.request(`${path}${QUERIES[key] ?? ''}`, { headers: accountant.on(profileId) });
       // The streak is a person's own personal profile's (409 NOT_PERSONAL on a shared business profile).
       // A batch nobody uploaded is 404 from the handler itself (MUT-1061), after the guard let the accountant in; so is the original email of a receipt that was uploaded (MUT-1143).
-      const expected = key === 'GET /v1/expenses/streak' ? 409 : key === 'GET /v1/books-check/batches/{batchId}' || key === 'GET /v1/receipts/{receiptId}/original-email' ? 404 : 200;
+      // The repeat reads are 404 from the handler while REPEAT_DOCUMENTS is off (this harness), after the guard let the accountant in (MUT-2008, MUT-2219).
+      const expected = key === 'GET /v1/expenses/streak' ? 409 : key.includes('/repeat') ? 404 : key === 'GET /v1/books-check/batches/{batchId}' || key === 'GET /v1/receipts/{receiptId}/original-email' ? 404 : 200;
       if (res.status !== expected) wrong.push(`${key} → ${res.status} ${await res.text()}`);
     }
     expect(wrong).toEqual([]);

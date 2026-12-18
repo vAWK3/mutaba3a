@@ -9,7 +9,7 @@ import { ifMatch } from '../if-match.js';
 import { dueOccurrences, finished, isOccurrence, LAST_DAY, REPEAT_DOC_TYPES, REPEAT_INTERVALS, timingError, type RepeatEnd, type RepeatTiming } from '../issuing/repeat.js';
 import { formatMoney, type Currency } from '../money.js';
 import type { IssuedDocumentRecord, JsonObject, LedgerStore, Organization, RepeatOccurrenceRecord, RepeatScheduleRecord } from '../repositories/ports.js';
-import { IsoDateSchema } from '../schemas.js';
+import { IsoDateSchema, IssuedDocumentIdParamSchema } from '../schemas.js';
 import type { IssuingAccess } from './issuing.js';
 import { conflictResponse, errorResponses, notFoundResponse, validationResponse } from './shared.js';
 
@@ -87,6 +87,13 @@ const ScheduleSchema = z
     createdAt: z.string().datetime(),
   })
   .openapi('RepeatSchedule', { description: `MUT-2008 (ADR-657): a document repeated on a schedule; it only proposes. ${SINCE}` });
+
+const DocumentRepeatSchema = z
+  .object({
+    schedule: ScheduleSchema.nullable().openapi({ description: 'The schedule set from this document (newest first: a live one, else with `withEnded=true` an ended one); null when none.' }),
+    issuedFrom: z.object({ schedule: ScheduleSchema, date: IsoDateSchema }).nullable().openapi({ description: 'The schedule and date this document was issued for, when it came from a repeat; null otherwise.' }),
+  })
+  .openapi('DocumentRepeat', { description: `MUT-2219 (gaps): a document's repeat, both ways. ${SINCE}` });
 
 const IdParamSchema = z.object({ scheduleId: z.string().uuid() });
 
@@ -285,6 +292,32 @@ export function registerRepeatRoutes(app: OpenAPIHono<AppEnv>, deps: RepeatRoute
       const rows = await store.repeatSchedules.list(organization.id, { ...(q.customerId ? { customerId: q.customerId } : {}), withEnded: q.withEnded === 'true' });
       const now = c.get('now')();
       return c.json({ items: await Promise.all(rows.map((s) => view(organization, s, now))) }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/issued-documents/{documentId}/repeat',
+      tags: ['Issuing'],
+      summary: "A document's repeat schedule",
+      description: `MUT-2219 (gaps, flag REPEAT_DOCUMENTS). The schedule of THIS document: \`schedule\` is the one set from it (null when none; ended ones only with \`withEnded=true\`), \`issuedFrom\` the schedule and date it was issued for when it came from a repeat. 404 for an unknown document. Accountants read. ${SINCE}`,
+      security: SESSION,
+      middleware: [requireScope('issuing:read')] as const,
+      request: { params: IssuedDocumentIdParamSchema, query: z.object({ withEnded: z.enum(['true']).optional() }) },
+      responses: { 200: json("The document's repeat", DocumentRepeatSchema), ...notFoundResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const organization = await profile(c, 'read');
+      const { documentId } = c.req.valid('param');
+      if (!(await store.issuing.getById(organization.id, documentId))) throw new ApiError('NOT_FOUND', 'No such document');
+      const withEnded = c.req.valid('query').withEnded === 'true';
+      const all = await store.repeatSchedules.list(organization.id, { withEnded: true });
+      const now = c.get('now')();
+      const own = all.find((s) => s.fromDocumentId === documentId && (withEnded || s.endedAt === null)) ?? null;
+      const facts = await store.repeatSchedules.occurrencesOf(organization.id, all.map((s) => s.id));
+      const hit = all.flatMap((s) => (facts.get(s.id) ?? []).filter((o) => o.documentId === documentId).map((o) => ({ s, date: o.date })))[0];
+      return c.json({ schedule: own ? await view(organization, own, now) : null, issuedFrom: hit ? { schedule: await view(organization, hit.s, now), date: hit.date } : null }, 200);
     },
   );
 

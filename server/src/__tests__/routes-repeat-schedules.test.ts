@@ -71,6 +71,32 @@ describe('repeat schedules (MUT-2008)', () => {
     expect((await read(await h.app.request(`/v1/repeat-schedules/${s.id}`, { headers: w.on }))).next).toBe('2027-01-06');
   });
 
+  it("a document's repeat (MUT-2219): the schedule set from it, and the schedule an occurrence was issued by", async () => {
+    const h = harness();
+    const w = await world(h);
+    const readOf = async (id: string, query = '') => read(await h.app.request(`/v1/issued-documents/${id}/repeat${query}`, { headers: w.on }));
+    expect(await readOf(w.invoice.id)).toEqual({ schedule: null, issuedFrom: null });
+    const s = await w.schedule();
+    const own = await readOf(w.invoice.id);
+    expect(own.schedule).toMatchObject({ id: s.id, interval: 1, state: 'ACTIVE', next: '2026-12-06' });
+    expect(own.issuedFrom).toBeNull();
+    h.setNow(new Date('2026-12-07T09:00:00Z'));
+    const issued = await read(await w.issueDate(s.id, '2026-12-06'));
+    const child = await readOf(issued.id);
+    expect(child.schedule).toBeNull();
+    expect(child.issuedFrom).toMatchObject({ date: '2026-12-06', schedule: { id: s.id } });
+    expect((await w.post(`/v1/repeat-schedules/${s.id}/end`, {})).status).toBe(200);
+    expect((await readOf(w.invoice.id)).schedule).toBeNull();
+    expect((await readOf(w.invoice.id, '?withEnded=true')).schedule).toMatchObject({ id: s.id, state: 'ENDED' });
+    expect((await h.app.request('/v1/issued-documents/00000000-0000-4000-8000-000000000000/repeat', { headers: w.on })).status).toBe(404);
+  });
+
+  it('a document\'s repeat is 404 while the flag is off', async () => {
+    const h = harness(false);
+    const w = await world(h);
+    expect((await h.app.request(`/v1/issued-documents/${w.invoice.id}/repeat`, { headers: w.on })).status).toBe(404);
+  });
+
   it('skip advances like an issue; at most three missed dates are listed, the rest counted', async () => {
     const h = harness();
     const w = await world(h);

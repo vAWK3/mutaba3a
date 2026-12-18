@@ -23651,6 +23651,32 @@ components:
         - firstDate
         - end
       additionalProperties: false
+    DocumentRepeat:
+      type: object
+      properties:
+        schedule:
+          allOf:
+            - $ref: "#/components/schemas/RepeatSchedule"
+            - nullable: true
+              description: "The schedule set from this document (newest first: a live one, else with `withEnded=true` an ended one); null when none."
+        issuedFrom:
+          type: object
+          nullable: true
+          properties:
+            schedule:
+              $ref: "#/components/schemas/RepeatSchedule"
+            date:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+          required:
+            - schedule
+            - date
+          description: The schedule and date this document was issued for, when it came from a repeat; null otherwise.
+      required:
+        - schedule
+        - issuedFrom
+      description: "MUT-2219 (gaps): a document's repeat, both ways. Since 1.479.0-mut2008."
     PatchRepeatScheduleRequest:
       type: object
       properties:
@@ -65745,6 +65771,60 @@ paths:
                       $ref: "#/components/schemas/RepeatSchedule"
                 required:
                   - items
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/{documentId}/repeat:
+    get:
+      tags:
+        - Issuing
+      summary: A document's repeat schedule
+      description: "MUT-2219 (gaps, flag REPEAT_DOCUMENTS). The schedule of THIS document: `schedule` is the one set from it (null when none; ended ones only with `withEnded=true`), `issuedFrom` the schedule and date it was issued for when it came from a repeat. 404 for an unknown document. Accountants read. Since 1.479.0-mut2008."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+        - schema:
+            type: string
+            enum:
+              - "true"
+          required: false
+          name: withEnded
+          in: query
+      responses:
+        "200":
+          description: The document's repeat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentRepeat"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:
