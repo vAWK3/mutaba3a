@@ -137,6 +137,7 @@ test('Issuing from a quote keeps the quote’s order number, not the customer’
 
   await step('Issue the document', async () => {
     await drawer.getByTestId('issue-submit').click();
+    await page.getByTestId('save-for-next-skip').click();
     await expect(page.getByTestId('issued-from-quote')).toBeVisible();
   });
 

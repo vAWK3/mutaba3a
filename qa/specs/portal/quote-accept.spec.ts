@@ -163,7 +163,7 @@ test('The owner sees the time of a customer acceptance, and only the day of one 
     acceptance = { name: 'Dana Levi', at: '2026-12-17T12:00:00.000Z', on: '2026-12-17', source: 'CUSTOMER' };
     await page.reload();
     const line = page.getByTestId('quote-accepted');
-    await expect(line).toContainText(/17 December 2026, \d{2}:\d{2}/);
+    await expect(line).toContainText(/December 17, 2026, \d{2}:\d{2}/);
     await expect(page.getByTestId('quote-unmark')).toHaveCount(0);
   });
 });
