@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.471.0-mut2178
+  version: 1.472.0-mut2200
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -65635,6 +65635,59 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/IssuedPaper"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/{documentId}/link-matches:
+    get:
+      tags:
+        - Issuing
+      summary: To-review files that probably belong to this issued document (MUT-2200)
+      description: "The \"Matches\" group of Link a document on an issued document: READY To-review files of this profile (credit notes left out) whose party is the document's customer and whose number, or amount, or date (within 14 days) agrees, best first, at most 20. It only orders the choices; nothing links without a person's tap. 404 while LINKED_PAPERS is off. Since 1.472.0-mut2200."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+      responses:
+        "200":
+          description: Ranked files
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LinkMatches"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:

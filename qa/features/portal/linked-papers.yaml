@@ -48,7 +48,6 @@ features:
   - id: link-from-issued
     title: A delivery note is uploaded onto an issued document and shows after its chain
     tier: secondary
-    manual: true # the issuing fake has no LINKED_PAPERS seed yet; the spec only opens the page
     tickets: [MUT-2178]
     steps:
       - Open an issued tax invoice
@@ -57,6 +56,18 @@ features:
     expect:
       - The row shows after the chain rows with the kind, date and file type
       - The document's amounts and next step are unchanged
+  - id: apply-expense
+    title: A credit note linked to an expense leads to Apply to this expense
+    tier: secondary
+    manual: true # needs an expense with a supplier and a credit in the fake; the unit tests cover the subject and the label
+    tickets: [MUT-2200]
+    steps:
+      - Open an expense of a supplier that has an open credit, with supplier credits on
+      - Press Link a document and choose a To-review credit note
+      - Press Apply to this expense
+    expect:
+      - The primary reads Apply to this expense
+      - The credit pane opens over the expense with what is left of it
   - id: drop
     title: Files dropped on the list open the kind step one at a time
     tier: secondary

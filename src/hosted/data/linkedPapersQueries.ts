@@ -127,8 +127,8 @@ export async function relinkPaper(profileId: string, target: Target, fileId: str
 export function useLinkMatches(profileId: string, target: Target, enabled: boolean) {
   return useQuery({
     queryKey: profileKey(profileId, 'link-matches', target.type, target.id),
-    queryFn: ({ signal }) => (target.type === 'bill' ? api.billLinkMatches(profileId, target.id, signal) : api.expenseLinkMatches(profileId, target.id, signal)),
-    enabled: enabled && target.type !== 'issued',
+    queryFn: ({ signal }) => (target.type === 'bill' ? api.billLinkMatches(profileId, target.id, signal) : target.type === 'expense' ? api.expenseLinkMatches(profileId, target.id, signal) : api.issuedLinkMatches(profileId, target.id, signal)),
+    enabled,
     staleTime: 30_000,
     retry: false,
   });
