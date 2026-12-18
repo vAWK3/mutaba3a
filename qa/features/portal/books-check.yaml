@@ -62,6 +62,15 @@ features:
     expect:
       - The row is gone and the group's count is one lower; no row shows "— — —"
       - A row still open on the page reads "Changed since the check" with Check again
+  - id: same-number-amounts
+    title: Receipts that share a number but not an amount are never offered as one expense
+    tier: secondary
+    tickets: [MUT-2093]
+    steps:
+      - Upload several receipts of one vendor whose number reads the same but whose amounts and dates differ
+      - Run the check and open Books check
+    expect:
+      - No same-number group holds them; no row offers Record as one expense for receipts of different amounts
   - id: teaser
     title: A free or trial plan sees the counts and See plans, never a row
     tier: secondary

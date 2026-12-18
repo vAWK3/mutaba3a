@@ -183,7 +183,11 @@ export function rowOf(finding: BooksCheckFinding, subjects: BooksCheckSubjects =
       const cause: Cause | null = number ? { key: 'R2', vars: { no: number } } : null;
       // With an expense to file onto the server applies it; without one the pair is recorded as one expense from review.
       const unfiled = ids.find((id) => subjects.receipts[id]?.filingStatus !== 'FILED') ?? ids[0] ?? '';
-      const action: RowAction = target ? { type: 'apply', labelKey: 'act.R5' } : { type: 'review', labelKey: 'act.R2', receiptId: unfiled };
+      // MUT-2093: documents of one payment agree in amount; a group whose amounts differ (or one has none) is never
+      // offered as one expense.
+      const totals = new Set(ids.map((id) => `${subjects.receipts[id]?.currency ?? ''}|${subjects.receipts[id]?.totalMinor ?? ''}`));
+      const agree = totals.size === 1 && !totals.has('|');
+      const action: RowAction = !agree ? { type: 'none' } : target ? { type: 'apply', labelKey: 'act.R5' } : { type: 'review', labelKey: 'act.R2', receiptId: unfiled };
       return done(sides[0] ?? null, sides, cause, action);
     }
     case 'R3': {

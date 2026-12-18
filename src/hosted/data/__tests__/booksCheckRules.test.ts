@@ -241,3 +241,11 @@ describe('MUT-2089: a record gone since the check', () => {
     expect(rowOf(r4(E(9))).gone).toBe(false);
   });
 });
+
+describe('MUT-2093: a same-number group whose amounts differ', () => {
+  it('offers no Record as one expense', () => {
+    const differing: BooksCheckSubjects = { ...subjects, receipts: { ...subjects.receipts, [R(2)]: { ...subjects.receipts[R(2)]!, totalMinor: '82' } } };
+    const row = rowOf(finding({ rule: 'R2', action: 'FILE_TOGETHER', actionArgs: { receiptIds: [R(1), R(2)], expenseId: null }, receiptIds: [R(1), R(2)] }, 91), differing);
+    expect(row.action).toEqual({ type: 'none' });
+  });
+});

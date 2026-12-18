@@ -23,9 +23,23 @@ export function sameReceiptVendor(a: SnapReceipt, b: SnapReceipt): boolean {
   return ka === kb || Math.max(scoreVendorName(ka, kb), scoreVendorName(kb, ka)) >= VENDOR_EQUAL_SCORE;
 }
 
+/** MUT-2093: both have a total, in one currency, and it is the same; a receipt with no amount never links by number. */
+function sameTotal(a: SnapReceipt, b: SnapReceipt): boolean {
+  return a.totalMinor !== null && b.totalMinor !== null && a.currency !== null && a.currency === b.currency && a.totalMinor === b.totalMinor;
+}
+
 /**
- * R2's grouping (plan D4): receipts of one payment. Linked by an equal normalised document number and the same vendor,
- * or by the same vendor, total, currency and date (an invoice and the receipt for it). Copies of one file are R1's and
+ * MUT-2093: the number is printed by this vendor on receipts of different totals, so it is the vendor's (an address, a
+ * phone, an account), not one document's: two documents of one payment never differ in total.
+ */
+function vendorConstant(sharing: readonly SnapReceipt[], of: SnapReceipt): boolean {
+  const totals = new Set(sharing.filter((r) => r.totalMinor !== null && r.currency && sameReceiptVendor(r, of)).map((r) => `${r.currency}|${r.totalMinor}`));
+  return totals.size > 1;
+}
+
+/**
+ * R2's grouping (plan D4): receipts of one payment. Linked by an equal normalised document number, the same vendor and
+ * the same total (MUT-2093), or by the same vendor, total, currency and date (an invoice and the receipt for it). Copies of one file are R1's and
  * never reach here. Groups are kept only while one of them still waits To review.
  */
 export function samePaymentGroups(receipts: readonly SnapReceipt[]): PaymentGroup[] {
@@ -70,7 +84,9 @@ export function samePaymentGroups(receipts: readonly SnapReceipt[]): PaymentGrou
     if (doc) push(byDoc, doc, r);
     if (r.date && r.totalMinor !== null && r.currency) push(byPayment, `${r.currency}|${r.totalMinor}|${r.date}`, r);
   }
-  linkWithin(byDoc, true, () => true);
+  // MUT-2093: one number links two documents of one payment only when both carry the same total, and never a number the
+  // vendor prints on receipts of different totals (Namecheap's street number, 4600, read as the document number).
+  linkWithin(byDoc, true, (a, b) => sameTotal(a, b) && !vendorConstant(byDoc.get(normalizeDocumentNumber(a.documentNumber)!)!, a));
   // An invoice and its receipt often carry two different numbers (Stripe's invoice and receipt): the payment path links
   // them anyway, SUGGESTED. Two same-price purchases on one day are then one suggestion to dismiss, never applied.
   linkWithin(byPayment, false, () => true);
