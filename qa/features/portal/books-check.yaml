@@ -51,6 +51,17 @@ features:
     expect:
       - The row shows "Changed since the check" and its button is Check again; nothing else changes
       - Check again asks for a new check
+  - id: gone-record
+    title: A record deleted since the check never leaves an empty row
+    tier: secondary
+    tickets: [MUT-2089]
+    steps:
+      - Open Books check with an "Expense without a receipt" row
+      - Delete that expense from Spent in another tab
+      - Come back to Books check
+    expect:
+      - The row is gone and the group's count is one lower; no row shows "— — —"
+      - A row still open on the page reads "Changed since the check" with Check again
   - id: teaser
     title: A free or trial plan sees the counts and See plans, never a row
     tier: secondary

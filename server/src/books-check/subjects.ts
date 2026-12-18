@@ -133,6 +133,21 @@ export async function loadSubjects(store: Pick<LedgerStore, 'booksCheck'>, organ
   };
 }
 
+/**
+ * MUT-2089: the findings whose records are all still there for this caller: a receipt or expense deleted since the run
+ * (or out of the caller's view) leaves its finding out, never a row with no record. A candidate that went is dropped
+ * from the list (R5's chosen expense is in `expenseIds`, so its finding goes with it). The next run resolves them for good.
+ */
+export function liveFindings(findings: readonly BooksCheckFindingRecord[], subjects: Subjects): BooksCheckFindingRecord[] {
+  const out: BooksCheckFindingRecord[] = [];
+  for (const f of findings) {
+    if (!f.refs.receiptIds.every((id) => subjects.receipts[id]) || !f.refs.expenseIds.every((id) => subjects.expenses[id])) continue;
+    const candidates = f.refs.candidates.filter((c) => subjects.expenses[c.expenseId]);
+    out.push(candidates.length === f.refs.candidates.length ? f : { ...f, refs: { ...f.refs, candidates } });
+  }
+  return out;
+}
+
 /** The part of `all` one finding names, leaving out `exceptReceiptId` (the receipt whose checks these are). */
 export function subjectsOfFinding(all: Subjects, finding: BooksCheckFindingRecord, exceptReceiptId: string | null): Subjects {
   const { receiptIds, expenseIds } = subjectIdsOf([finding]);

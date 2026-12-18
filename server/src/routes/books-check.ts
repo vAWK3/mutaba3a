@@ -17,7 +17,7 @@ import type { BooksCheckFindingRecord, BooksCheckRunRecord, LedgerStore, Organiz
 import { ownsProfile } from '../personal-profile.js';
 import { ownedSiblings } from '../books-check/siblings.js';
 import { BooksCheckActionSchema, BooksCheckCandidateSchema, BooksCheckRuleSchema, BooksCheckSubjectsSchema, BooksCheckWindowSchema, ErrorEnvelopeSchema, type ReceiptCheckSchema } from '../schemas.js';
-import { checkRole, loadSubjects, subjectsOfFinding, type Subjects } from '../books-check/subjects.js';
+import { checkRole, liveFindings, loadSubjects, subjectsOfFinding, type Subjects } from '../books-check/subjects.js';
 import { PERSON } from './security.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse } from './shared.js';
 import { idempotent } from '../idempotency.js';
@@ -226,6 +226,16 @@ function withWindowCounts(latest: { run: BooksCheckRunRecord; findings: readonly
   return { ...latest.run, counts: countsOf(latest.findings, latest.run.counts.fxSkipped) };
 }
 
+/**
+ * MUT-2089: the report with only the findings whose records are still there; when any went, the counts are counted
+ * again from what is left (with the FX skips the run recorded).
+ */
+function withLiveFindings(latest: { run: BooksCheckRunRecord; findings: readonly BooksCheckFindingRecord[] }, subjects: Subjects): { run: BooksCheckRunRecord; findings: BooksCheckFindingRecord[] } {
+  const findings = liveFindings(latest.findings, subjects);
+  if (findings.length === latest.findings.length || !latest.run.counts) return { run: latest.run, findings };
+  return { run: { ...latest.run, counts: countsOf(findings, latest.run.counts.fxSkipped) }, findings };
+}
+
 export function zeroCounts(): Record<Rule, number> {
   return Object.fromEntries(RULES.map((r) => [r, 0])) as Record<Rule, number>;
 }
@@ -315,10 +325,14 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
       const [stored, newest] = await Promise.all([store.booksCheck.latest(organization.id), store.booksCheck.newestRun(organization.id)]);
       const newestView = newest ? newestRunView(newest, c.get('now')()) : null;
       // MUT-1654 (D11): the run keeps the widest window; every view filters it by the finding's own day.
-      const latest = stored ? { ...stored, findings: filterByWindow(stored.findings, today, window) } : null;
+      const windowed = stored ? { ...stored, findings: filterByWindow(stored.findings, today, window) } : null;
       const allDismissed = access === 'full' ? await store.booksCheck.dismissedFindings(organization.id) : [];
-      const dismissed = filterByWindow(allDismissed, today, window);
-      const subjects = access === 'full' && latest ? await loadSubjects(store, organization.id, [...latest.findings, ...dismissed], options.scanning !== false) : null;
+      const windowedDismissed = filterByWindow(allDismissed, today, window);
+      const subjects = access === 'full' && windowed ? await loadSubjects(store, organization.id, [...windowed.findings, ...windowedDismissed], options.scanning !== false) : null;
+      // MUT-2089: a finding whose record was deleted since the run (or is out of the caller's view) is left out, and the
+      // counts follow; never a row with no record.
+      const latest = windowed && subjects ? withLiveFindings(windowed, subjects) : windowed;
+      const dismissed = subjects ? liveFindings(windowedDismissed, subjects) : windowedDismissed;
       const anyPair = [...(latest?.findings ?? []), ...dismissed].some((f) => f.action === 'KEEP_ONE_OF_PAIR');
       const pairs = access === 'full' && anyPair ? await pairViewOf(store, organization, sessionAuth(c).user.id, sessionAuth(c).membershipRole) : undefined;
       return c.json(

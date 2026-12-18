@@ -1,4 +1,5 @@
 import { storageKey } from '../attachments/rules.js';
+import { assertExpenseRowWritable, assertExpensePatchWritable } from '../expenses/row-guard.js';
 import type { IsoDate } from '../dates.js';
 import { NON_PROOF_KINDS } from '../expenses/backing.js';
 import { allocationCheckColumns, clearsAllocationCheck } from './allocation-check-columns.js';
@@ -5532,8 +5533,9 @@ export class PrismaLedgerStore implements LedgerStore {
       const last = items[items.length - 1];
       return { items, nextCursor: rows.length > page.limit && last ? { occurredOn: last.occurredOn, id: last.id } : null };
     },
-    update: (organizationId, id, expectedVersion, patch, at, own, options) =>
-      translate(() =>
+    update: (organizationId, id, expectedVersion, patch, at, own, options) => {
+      assertExpensePatchWritable(patch);
+      return translate(() =>
         this.prisma.$transaction(async (tx) => {
           const data: Prisma.ExpenseUncheckedUpdateManyInput = { version: { increment: 1 }, updatedAt: at };
           for (const [k, v] of Object.entries(patch)) if (v !== undefined) (data as Record<string, unknown>)[k] = v;
@@ -5552,7 +5554,8 @@ export class PrismaLedgerStore implements LedgerStore {
           if (options?.auditFor) await writeAudit(tx, options.auditFor(record), at);
           return { kind: 'updated' as const, record };
         }),
-      ),
+      );
+    },
     // MUT-574 phase 2 (ADR-629): not an edit (no version, no updatedAt, no month-close check: it changes no money).
     recordAllocationCheck: async (organizationId, id, check) => {
       const { count } = await this.prisma.expense.updateMany({ where: { id, organizationId, deletedAt: null }, data: allocationCheckColumns(check) });
@@ -9011,6 +9014,8 @@ function toVendorName(row: Prisma.VendorNameGetPayload<object>): VendorNameRecor
 }
 
 function createExpenseRow(tx: Tx | PrismaClient, input: CreateExpenseInput, at: Date): Promise<ExpenseRecord> {
+  // MUT-2089: never an empty expense, whatever path writes it (a statement's money back may be negative).
+  assertExpenseRowWritable(input, { allowNegative: input.captureSource === STATEMENT_CAPTURE_SOURCE });
   return translate(() => tx.expense.create({ data: { ...input, createdAt: at, updatedAt: at } }));
 }
 

@@ -135,9 +135,8 @@ describe('MUT-1364 R8 apply: keep one, delete the other wherever it is', () => {
       const items = (await h.store.audit.listByOrganization(profileId, 100)) as Loose[];
       expect(items.some((r) => r.action === 'books_check.applied' && r.metadata?.rule === 'R8' && r.metadata?.keepIn === 'here')).toBe(true);
     }
-    // The studio's own report finds the pair gone (its side was deleted): stale on apply.
-    const [mirror] = await pairsOf(h, owner, studio);
-    expect((await act(h, owner, studio, mirror.id, 'apply', { keepIn: 'here' })).status).toBe(409);
+    // The studio's own report leaves the pair out (its side was deleted, MUT-2089).
+    expect(await pairsOf(h, owner, studio)).toEqual([]);
 
     const undo = await read(await act(h, owner, personal, pair.id, 'undo'));
     expect(undo).toEqual({ undone: true });

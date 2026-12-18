@@ -11973,3 +11973,16 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 6. **Pinned.** `server/src/__tests__/personal-unchanged.test.ts` (snapshot of the income, expense and feed routes), `src/hosted/pages/__tests__/PersonalUnchanged.test.tsx` (Income and Expenses with `business_terms` on, and the words in the three dictionaries), the phone's `income_documents_pane_test.dart` ("a personal profile is unchanged"); QA `portal.income.personal-words-unchanged`. A change to any of them is a decision, not a snapshot update.
 
 **Consequences.** ADR-567 decision 3 reads "business profiles"; this is where "personal keeps Owed" is decided. CLAUDE.md's Owed line points here. A new feature that branches on the kind adds its surface to decision 3 in the same change.
+
+## ADR-645: Books check findings whose record went are left out; no write path makes an empty expense (MUT-2089, epic MUT-2086, 2026-12-18)
+
+**Context.** Basel saw Books check rows reading "— — —" with only Add receipt and Ignore. A row's sides come from the report's `subjects`, which hold only live records the caller can see; an R4 finding whose expense was deleted after the run kept its row with nothing behind it. Separately, every expense write path parses its own amount, with nothing at the store to stop a path that forgets.
+
+**Decisions.**
+1. **Read-time filter.** The report (`GET /v1/books-check/latest`) and a receipt's `checks` show a finding only when every receipt and expense in its `refs` is in the caller's `subjects` (`books-check/subjects.ts liveFindings`). A gone candidate leaves the candidate list. When anything is left out the run's counts are counted again from what is shown. No write on a GET and no hook in each delete path: one rule covers the drawer, Undo, R6/R8 apply, the phone and local mode; the next run stales them in the store.
+2. **The portal never draws blanks.** A row whose named record is missing from `subjects` (an open page whose data predates a delete) reads Changed since the check with Check again.
+3. **One store guard for expense rows** (`expenses/row-guard.ts`): every insert (Postgres `createExpenseRow`; the memory store's `expenses.create`, bill posting and statement Confirm) and every `expenses.update` refuses a missing or zero amount, a negative one except a statement row's money back (`captureSource = statement`, the refund path of MUT-1135), a currency that is not a three-letter code, and an invalid date, with 422 VALIDATION_FAILED and `reason` AMOUNT_INVALID / CURRENCY_INVALID / DATE_INVALID. The currency is not checked against the supported list, so rows in a removed currency stay editable (MUT-388).
+4. **Statements.** A zero row chosen as an expense or income is refused at Confirm (`AMOUNT_INVALID`).
+5. **No Postgres CHECK** for now: it would have to allow the statement refunds and validate live rows; the store guard is the backstop.
+
+**Consequences.** An accountant (who sees only expenses with a receipt) no longer gets rows about expenses they cannot see. A finding about a deleted record disappears at once instead of at the next run.
