@@ -465,3 +465,31 @@ The tables below are generated from the pages' own dictionaries, so they match t
 | offerRepeat | إصداره لمطعم زيتونة كل شهر؟ | Issue this to مطعم زيتونة every month? | להפיק את זה ל-مطعم زيتونة כל חודש? |
 | offerRepeatBtn | كل شهر في يوم 1 | Every month on the 1st | כל חודש ב-1 |
 | issuedToast | صدرت فاتورة ضريبية {0} | Tax invoice {0} issued | חשבונית מס {0} הופקה |
+
+---
+
+## 9. Final design after Basel's pick (2026-12-18)
+
+Pages: `final-w1-get-paid.html` (https://claude.ai/artifact/ERjA4nwgXmjbVk2iWeMtus) and `final-w2-issue.html` (https://claude.ai/artifact/XuGjRuKpvpz6MHxMgRw4Sx). Both tested in jsdom: every part × ar/en/he × Normal/Empty/Error/Offline × light/dark, about 3,900 clicks, no script error, no blank frame, no `undefined`/`NaN`. Each page opens with a "Final design" card listing how the pick fits, what changed and the apple-design findings.
+
+### W1 Get paid
+- **Remind = C + A, B behind a switch.** Home shows a weekly "Late to pay" card (names, days late, last-reminded mark, no amounts) from the first open each Sunday, with "Remind them one by one" (the queue sheet) and ✕ "Hide until next week" (Undo in the toast). Nothing else on Home changes. To collect keeps A's Remind on each late row; a "Documents · By customer" switch groups the list by customer (B's view), remembered per person. The customer page shows To collect per currency with Remind and **past reminders, collapsed** (MUT-2212 answer). One drawer (portal) / one sheet (phone) serves every entry point; no history inside it.
+- **Quote accept = A** (no separate pick given) **+ "Mark as accepted"** in the owner's quote panel, recorded as the owner (MUT-2010 answer). Server: `POST accept` gains an owner path (`acceptedByUserId`, `acceptedName` = the owner's display name, `source: OWNER`).
+- **Bounced cheque = A** (no separate pick). No C "Cleared?" prompt.
+- New state rows: Home weekly card (shown; hidden this week; nothing late → no card); To collect grouped view; customer page reminders (collapsed, open, none).
+- Server fact for the card: the client decides the week (profile time zone, week starts Sunday) and stores `remindCardHiddenUntil` per user and profile (a user preference, no new table).
+
+### W2 Issue faster
+- **Issuing = A + C.** A's combobox line picker, "Add to price list" under a typed line, order no. add-row, Repeat row. C: "From your documents" lines (typed 3+ times) under the price list in the picker; the order no. fills itself with the `info` icon when this customer's last document had one; after Issue, one sheet with "Save for next time?" (typed lines, ticked) and, when the document looks like last month's, "Issue this every month?". With nothing to offer, the quiet toast.
+- **Saved items = B + C.** The object is called **Price list** (قائمة الأسعار · מחירון) everywhere, picker group included; it has its own page under Income (portal and phone), also linked from Invoicing settings. Table: name, unit, VAT, uses, price; Active / Archived; New item drawer. C's suggestions sit on top, each with Save. The glossary row changes from "Saved item" to "Price list / item in the price list" (MUT-2226).
+- **Recurrence = A + C.** A's Repeat row and "Repeat…" on the issued document, occurrences in To issue; C's "Issue this to … every month?" offer on the document and in the after-issue sheet. Not now never asks again for that customer and line set. No "Repeating" section (B).
+
+### Copy changes (arabic-copy-pass run 2026-12-18, checker 8/8 clean, second-model pass not run)
+| key | ar | en | he |
+|---|---|---|---|
+| hideWeek | إخفاء حتى الأسبوع القادم | Hide until next week | הסתרה עד השבוע הבא |
+| hiddenToast | أُخفيت حتى الأسبوع القادم | Hidden until next week | הוסתר עד השבוע הבא |
+| markAccepted | تسجيل القبول | Mark as accepted | סימון כמאושרת |
+| saveLine | أضِف إلى قائمة الأسعار | Add to price list | הוספה למחירון |
+| savedToast | أُضيف إلى قائمة الأسعار | Added to price list | נוסף למחירון |
+All Arabic stays draft until Basel or a native reviewer approves (MUT-2226).
