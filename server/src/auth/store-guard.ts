@@ -1389,6 +1389,15 @@ export const STORE_ACCESS: StoreAccess = {
     findByTokenDigest: 'operator',
     recordOpen: 'operator',
   },
+  /** MUT-2008: repeat schedules are issuing data: who may issue writes them (the route checks the role); accountants read. */
+  repeatSchedules: {
+    create: { write: 'issuing' },
+    get: { read: 'issuing' },
+    list: { read: 'issuing' },
+    update: { write: 'issuing' },
+    occurrencesOf: { read: 'issuing' },
+    skip: { write: 'issuing' },
+  },
   /**
    * MUT-314 (ADR-248): a period download's estimate and name lookups. Expense data (vendors, receipts), so an API key
    * never reaches them; every read-only guard (accountant, share link, the download stream) lets them through.

@@ -1321,6 +1321,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2008: off = its routes answer 404.
+        dynamic "env" {
+          for_each = var.repeat_documents ? { REPEAT_DOCUMENTS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-2136 (ADR-648): grouped categories and the categories review in the clients; off = today's picker.
         dynamic "env" {
           for_each = var.category_setup ? { CATEGORY_SETUP = "true" } : {}

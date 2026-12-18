@@ -1,5 +1,5 @@
 {
-  "version": "2.202.0",
+  "version": "2.203.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1036,7 +1036,8 @@
         "suggested_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request", "quote", "delivery_note", "none"], "description": "MUT-2151 (contract 2.181.0): the type the server suggested when the form opened; none when it was not read. Absent from older senders." },
         "buyer_step": { "type": "enum", "values": ["chosen", "added", "skipped", "preset"], "description": "MUT-2151 (contract 2.181.0, with MUT-1956): how the document's customer was set on the customer step: chosen from the list, added on the spot, skipped (a private sale), or preset by the place that started it. Never the customer. Absent from older senders." },
         "applies_to_type": { "type": "enum", "values": ["receipt", "transaction_invoice"], "description": "MUT-2167/MUT-2168 (contract 2.185.0, epic MUT-2132, ADR-642): a tax invoice issued for an earlier document: a receipt's amount (receipt) or a transaction invoice's open amount (transaction_invoice). Absent on every other document and from older senders." },
-        "has_order_ref": { "type": "boolean", "description": "MUT-2056 (contract 2.202.0, epic MUT-2005): the document carries the customer's own order number (the value is never sent). Absent on a receipt and from older senders." }
+        "has_order_ref": { "type": "boolean", "description": "MUT-2056 (contract 2.202.0, epic MUT-2005): the document carries the customer's own order number (the value is never sent). Absent on a receipt and from older senders." },
+        "from_repeat": { "type": "boolean", "description": "MUT-2008 (contract 2.203.0, ADR-657): the document was issued for a repeat schedule's date (from To issue or the schedule). Absent or false otherwise." }
       }
     },
     "record_without_document_tapped": {
@@ -2980,6 +2981,27 @@
       "properties": {
         "kind": { "type": "enum", "values": ["message", "inquiry", "request", "reminder"], "description": "What the row was (the notifications list's `kind`). Contract 2.174.0 (MUT-2084): reworded so the website bundle carries no API path." }
       }
+    },
+    "document_repeat_set": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2008 (epic MUT-2005, ADR-657; contract 2.203.0): a repeat schedule was made (POST /v1/repeat-schedules answered). Never the customer, an amount or a date.",
+      "properties": {
+        "interval": {"type": "enum", "values": ["1", "2", "12"], "description": "Months between dates."},
+        "from": {"type": "enum", "values": ["document", "draft"], "description": "Made from an issued document or from the drawer's draft."},
+        "end": {"type": "enum", "values": ["none", "date", "count"], "description": "How it ends."}
+      }
+    },
+    "document_repeat_changed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2008 (contract 2.203.0): a repeat schedule was changed, paused, resumed or ended.",
+      "properties": {
+        "change": {"type": "enum", "values": ["lines", "interval", "day", "end", "paused", "resumed", "ended"], "description": "What changed."}
+      }
+    },
+    "document_repeat_skipped": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2008 (contract 2.203.0): one date of a repeat schedule was skipped. Never the date.",
+      "properties": {}
     }
   },
   "serverEvents": {

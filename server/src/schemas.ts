@@ -8426,6 +8426,10 @@ export const IssueDocumentRequestSchema = z
     exitTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'HH:mm, 24-hour').optional().openapi({ description: `MUT-2143 (ADR-639): a delivery note only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): when the goods left, HH:mm 24-hour (Addendum 12: printed for the carrier). Optional. ${DELIVERY_NOTE_SINCE}` }),
     validUntil: IsoDateSchema.optional().openapi({ description: `MUT-1975 (ADR-627): a quote only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): until when it stands. Default: the quote's date + 30 days. Before the date or more than 365 days after it: 422 VALID_UNTIL_INVALID. ${QUOTE_SINCE}` }),
     customerOrderRef: z.string().trim().max(CUSTOMER_ORDER_REF_MAX).optional().openapi({ description: `MUT-2056: the customer's own order (PO) number, up to ${CUSTOMER_ORDER_REF_MAX} characters, trimmed; empty is none. A quote, tax invoice, payment request, invoice-receipt or delivery note only; a receipt or a credit note refuses it (422 FIELD_NOT_ALLOWED_FOR_TYPE, field customerOrderRef; a credit note copies its tax invoice's). A conversion starts with the quote's. Printed on the document. Since ${ORDER_REF_SINCE}.` }),
+    fromRepeat: z
+      .object({ scheduleId: uuid, date: IsoDateSchema })
+      .optional()
+      .openapi({ description: 'MUT-2008 (ADR-657): issue one date of a repeat schedule (GET /v1/repeat-schedules/{id}/issue-start gives the body). The type, customer and currency must be the schedule\'s (422 REPEAT_MISMATCH, `details.field`); the date one of its dates (422 REPEAT_DATE_INVALID); not with fromEntry, fromQuote or originalId. One document per date: a second is 409 REPEAT_ALREADY_ISSUED with `documentId`, and nothing is numbered. An ordinary issue otherwise (number, allocation and VAT of the issue date). 422 FEATURE_OFF while REPEAT_DOCUMENTS is off. Since 1.479.0-mut2008.' }),
     skipCustomer: z.boolean().optional().openapi({ description: 'MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957.' }),
     lines: z.array(IssueLineRequestSchema).min(1).max(200),
   })
@@ -8985,7 +8989,9 @@ export const DueReasonSchema = z
 export const DueItemSchema = z
   .object({
     kind: DueKindSchema.nullable().openapi({ description: 'The document due; null in the not-for-invoice view' }),
-    entry: DueEntryRefSchema.extend({ number: z.string() }),
+    entry: z
+      .object({ kind: z.enum(['owed', 'received', 'repeat']), id: uuid, number: z.string() })
+      .openapi({ description: 'The income entry the item is for. MUT-2008: `repeat` for a repeat schedule\'s date (`id` the schedule, `number` empty, `origin` REPEAT); since 1.479.0-mut2008, only while REPEAT_DOCUMENTS is on.' }),
     customerId: uuid.nullable(),
     amount: AmountSchema,
     currency: CurrencySchema,
@@ -9008,6 +9014,11 @@ export const DueItemSchema = z
       })
       .optional()
       .openapi({ description: 'MUT-2077 (epic MUT-2025): where the item’s money stands, derived on read like `IncomeBacking.state` (an Owed: TO_COLLECT, PARTLY_COLLECTED, COLLECTED, CREDITED, WRITTEN_OFF; a Received: COLLECTED). Absent in the not-for-invoice view. An older server omits it: the client keeps the old wording. Since 1.445.0-mut2077.' }),
+    origin: z.enum(['REPEAT']).optional().openapi({ description: 'MUT-2008 (ADR-657): REPEAT for a repeat schedule\'s date (issued through its issue-start and `fromRepeat`, never by Issue all); absent for an income entry. Since 1.479.0-mut2008.' }),
+    repeat: z
+      .object({ scheduleId: uuid, date: IsoDateSchema, overflow: z.number().int().openapi({ description: 'Older dates of the schedule still due beyond the three listed (on its oldest listed item; 0 on the others).' }) })
+      .optional()
+      .openapi({ description: 'MUT-2008: the schedule and date of a REPEAT item. Its `amount` is the lines as typed; the issue computes VAT at its date. Since 1.479.0-mut2008.' }),
   })
   .openapi('DueItem');
 export const DocumentsDueQuerySchema = z.object({

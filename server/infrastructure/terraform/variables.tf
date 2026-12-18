@@ -856,6 +856,12 @@ variable "linked_papers" {
   default     = false
 }
 
+variable "repeat_documents" {
+  description = "MUT-2008: sets REPEAT_DOCUMENTS=true: documents repeated on a schedule (the repeat routes, REPEAT items in To issue, fromRepeat on the issue). false (default) = its routes answer 404 and /v1/me never names `repeat_documents`."
+  type        = bool
+  default     = false
+}
+
 variable "category_setup" {
   description = "MUT-2136 (epic MUT-1402, ADR-648): sets CATEGORY_SETUP=true: /v1/me names `category_setup` (the portal and phone show grouped categories, New category and the categories review) and Get started gains the `categories` step on business profiles. Needs the mut2136 migration. The category groups, offers and review routes are additive and on either way. false (default) = the clients keep today's category picker."
   type        = bool

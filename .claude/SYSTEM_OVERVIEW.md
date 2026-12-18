@@ -897,3 +897,6 @@ A paper is an `Attachment` with `issuedDocumentId` and a `paperKind`; it is uplo
 
 ## MUT-2178 — Linked papers in the portal (2026-12-18, ADR-643, epic MUT-2175, dark behind `LINKED_PAPERS`)
 With `linked_papers` in `/v1/me` features, Linked documents on an issued document, a bill and an expense holds outside papers after the money rows, ends with the Link a document row, and takes dropped files. The link pane (file, then kind) names its outcome (Link, Attach as receipt, Attach to the {date} payment, Apply to this bill) from the pure `resolveOutcome`. Link to… on a To-review file searches targets. Server additions: `paper-links.ts` (`from-receipt`, `link-targets`).
+
+## MUT-2008 — Repeat a document on a schedule (2026-12-18, ADR-657, epic MUT-2005, dark behind `REPEAT_DOCUMENTS`)
+A schedule keeps a document's lines (from an issued document or a draft) and repeats every 1, 2 or 12 months. It only proposes: each date is a To issue item (`origin: REPEAT`, counted on Home), issued by a person through issue-start and `fromRepeat` (one document per date, recorded in the issue's transaction) or skipped. Nothing is issued, numbered or sent by the schedule. `server/src/issuing/repeat.ts`, `server/src/routes/repeat-schedules.ts`.

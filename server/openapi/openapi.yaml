@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.476.0-mut2136
+  version: 1.479.0-mut2008
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -20565,6 +20565,20 @@ components:
           type: string
           maxLength: 40
           description: "MUT-2056: the customer's own order (PO) number, up to 40 characters, trimmed; empty is none. A quote, tax invoice, payment request, invoice-receipt or delivery note only; a receipt or a credit note refuses it (422 FIELD_NOT_ALLOWED_FOR_TYPE, field customerOrderRef; a credit note copies its tax invoice's). A conversion starts with the quote's. Printed on the document. Since 1.477.0-mut2056."
+        fromRepeat:
+          type: object
+          properties:
+            scheduleId:
+              type: string
+              format: uuid
+            date:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+          required:
+            - scheduleId
+            - date
+          description: "MUT-2008 (ADR-657): issue one date of a repeat schedule (GET /v1/repeat-schedules/{id}/issue-start gives the body). The type, customer and currency must be the schedule's (422 REPEAT_MISMATCH, `details.field`); the date one of its dates (422 REPEAT_DATE_INVALID); not with fromEntry, fromQuote or originalId. One document per date: a second is 409 REPEAT_ALREADY_ISSUED with `documentId`, and nothing is numbered. An ordinary issue otherwise (number, allocation and VAT of the issue date). 422 FEATURE_OFF while REPEAT_DOCUMENTS is off. Since 1.479.0-mut2008."
         skipCustomer:
           type: boolean
           description: "MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957."
@@ -22837,14 +22851,24 @@ components:
         kind:
           $ref: "#/components/schemas/DueKind"
         entry:
-          allOf:
-            - $ref: "#/components/schemas/DueEntryRef"
-            - type: object
-              properties:
-                number:
-                  type: string
-              required:
-                - number
+          type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - owed
+                - received
+                - repeat
+            id:
+              type: string
+              format: uuid
+            number:
+              type: string
+          required:
+            - kind
+            - id
+            - number
+          description: "The income entry the item is for. MUT-2008: `repeat` for a repeat schedule's date (`id` the schedule, `number` empty, `origin` REPEAT); since 1.479.0-mut2008, only while REPEAT_DOCUMENTS is on."
         customerId:
           type: string
           nullable: true
@@ -22922,6 +22946,29 @@ components:
             - remaining
             - gross
           description: "MUT-2077 (epic MUT-2025): where the item’s money stands, derived on read like `IncomeBacking.state` (an Owed: TO_COLLECT, PARTLY_COLLECTED, COLLECTED, CREDITED, WRITTEN_OFF; a Received: COLLECTED). Absent in the not-for-invoice view. An older server omits it: the client keeps the old wording. Since 1.445.0-mut2077."
+        origin:
+          type: string
+          enum:
+            - REPEAT
+          description: "MUT-2008 (ADR-657): REPEAT for a repeat schedule's date (issued through its issue-start and `fromRepeat`, never by Issue all); absent for an income entry. Since 1.479.0-mut2008."
+        repeat:
+          type: object
+          properties:
+            scheduleId:
+              type: string
+              format: uuid
+            date:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+            overflow:
+              type: integer
+              description: Older dates of the schedule still due beyond the three listed (on its oldest listed item; 0 on the others).
+          required:
+            - scheduleId
+            - date
+            - overflow
+          description: "MUT-2008: the schedule and date of a REPEAT item. Its `amount` is the lines as typed; the issue computes VAT at its date. Since 1.479.0-mut2008."
       required:
         - kind
         - entry
@@ -22944,20 +22991,6 @@ components:
         - TAX_INVOICE_RECEIPT
         - null
       description: The document due; null in the not-for-invoice view
-    DueEntryRef:
-      type: object
-      properties:
-        kind:
-          type: string
-          enum:
-            - owed
-            - received
-        id:
-          type: string
-          format: uuid
-      required:
-        - kind
-        - id
     DueReason:
       type: string
       nullable: true
@@ -23033,6 +23066,20 @@ components:
               minLength: 8
               maxLength: 128
               description: "MUT-2004 (ADR-560): send the item again after the accountant approved issuing it without an allocation number: its hold’s key (the item’s `hold.heldKey`). Issued dated today, with `withoutAllocation`, and the hold closes as ISSUED. A hold in any other status, of another entry, or unknown: 409 ALLOCATION_HOLD_STATE and nothing in the call is issued. In a response, echoed as sent. Since 1.438.0-mut2004."
+    DueEntryRef:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - owed
+            - received
+        id:
+          type: string
+          format: uuid
+      required:
+        - kind
+        - id
     PlanLimitDetails:
       type: object
       properties:
@@ -23349,6 +23396,292 @@ components:
       required:
         - value
       additionalProperties: false
+    RepeatSchedule:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          format: uuid
+        docType:
+          type: string
+          enum:
+            - TAX_INVOICE
+            - PAYMENT_REQUEST
+            - TAX_INVOICE_RECEIPT
+        currency:
+          type: string
+        language:
+          type: string
+          enum:
+            - he
+            - ar
+            - en
+        customerOrderRef:
+          type: string
+          nullable: true
+        body:
+          $ref: "#/components/schemas/RepeatBody"
+        interval:
+          type: integer
+        day:
+          type: integer
+        firstDate:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        end:
+          $ref: "#/components/schemas/RepeatEnd"
+        state:
+          type: string
+          enum:
+            - ACTIVE
+            - PAUSED
+            - ENDED
+        pausedReason:
+          type: string
+          nullable: true
+          enum:
+            - PERSON
+            - CUSTOMER_ARCHIVED
+            - CANNOT_ISSUE
+            - null
+        due:
+          type: array
+          items:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Calendar date in the organization timezone, YYYY-MM-DD
+          description: Dates due now (at most 3, newest last).
+        overflow:
+          type: integer
+          description: Older due dates left out of `due`.
+        next:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        version:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - customerId
+        - docType
+        - currency
+        - language
+        - customerOrderRef
+        - body
+        - interval
+        - day
+        - firstDate
+        - end
+        - state
+        - pausedReason
+        - due
+        - overflow
+        - next
+        - version
+        - createdAt
+      description: "MUT-2008 (ADR-657): a document repeated on a schedule; it only proposes. Since 1.479.0-mut2008."
+    RepeatBody:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              description:
+                type: string
+                maxLength: 300
+              kind:
+                type: string
+                enum:
+                  - GOODS
+                  - SERVICE
+              quantity:
+                type: string
+                maxLength: 20
+              unitPrice:
+                type: string
+                maxLength: 24
+              discount:
+                type: string
+                maxLength: 24
+              pricesIncludeVat:
+                type: boolean
+              vatExempt:
+                type: boolean
+            required:
+              - description
+              - kind
+              - quantity
+              - unitPrice
+          minItems: 1
+          maxItems: 200
+        pricesIncludeVat:
+          type: boolean
+        discount:
+          type: string
+          maxLength: 24
+        notes:
+          type: string
+          nullable: true
+          maxLength: 2000
+      required:
+        - lines
+    RepeatEnd:
+      oneOf:
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - none
+          required:
+            - kind
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - date
+            date:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+          required:
+            - kind
+            - date
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - count
+            count:
+              type: integer
+              minimum: 1
+              maximum: 600
+          required:
+            - kind
+            - count
+    CreateRepeatScheduleRequest:
+      type: object
+      properties:
+        fromDocumentId:
+          type: string
+          format: uuid
+          description: Copy the lines, customer, type, currency, language and order number of an issued document.
+        draft:
+          type: object
+          properties:
+            customerId:
+              type: string
+              format: uuid
+            docType:
+              type: string
+              enum:
+                - TAX_INVOICE
+                - PAYMENT_REQUEST
+                - TAX_INVOICE_RECEIPT
+            currency:
+              type: string
+              minLength: 3
+              maxLength: 3
+            language:
+              type: string
+              enum:
+                - he
+                - ar
+                - en
+            customerOrderRef:
+              type: string
+              nullable: true
+              maxLength: 40
+            body:
+              $ref: "#/components/schemas/RepeatBody"
+          required:
+            - customerId
+            - docType
+            - currency
+            - language
+            - body
+          description: "Or a draft: the drawer's body."
+        interval:
+          anyOf:
+            - type: number
+              enum:
+                - 1
+            - type: number
+              enum:
+                - 2
+            - type: number
+              enum:
+                - 12
+          description: "Months between dates: 1, 2 or 12."
+        day:
+          type: integer
+          minimum: 0
+          maximum: 28
+          description: 1 to 28, or 0 for the last day of the month.
+        firstDate:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        end:
+          $ref: "#/components/schemas/RepeatEnd"
+      required:
+        - interval
+        - day
+        - firstDate
+        - end
+      additionalProperties: false
+    PatchRepeatScheduleRequest:
+      type: object
+      properties:
+        body:
+          $ref: "#/components/schemas/RepeatBody"
+        interval:
+          anyOf:
+            - type: number
+              enum:
+                - 1
+            - type: number
+              enum:
+                - 2
+            - type: number
+              enum:
+                - 12
+          description: "Months between dates: 1, 2 or 12."
+        day:
+          type: integer
+          minimum: 0
+          maximum: 28
+          description: 1 to 28, or 0 for the last day of the month.
+        end:
+          $ref: "#/components/schemas/RepeatEnd"
+      additionalProperties: false
+    SkipRepeatRequest:
+      type: object
+      properties:
+        date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+      required:
+        - date
+      additionalProperties: false
+    RepeatIssueStart:
+      type: object
+      properties: {}
+      additionalProperties:
+        nullable: true
     DigitalConsent:
       type: object
       properties:
@@ -65296,6 +65629,524 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/repeat-schedules:
+    post:
+      tags:
+        - Issuing
+      summary: Repeat a document on a schedule
+      description: "MUT-2008 (flag REPEAT_DOCUMENTS). From an issued document (`fromDocumentId`: a tax invoice, payment request or invoice-receipt with a customer) or a draft. Every 1, 2, 12 months on day 1-28 or the last (0), from `firstDate`, until a date, a count or never. It only proposes: each date shows in To issue; nothing is issued, numbered or sent by it. 422 NOT_REPEATABLE (a quote, receipt, credit note or a document without a customer), INTERVAL_INVALID, DAY_INVALID, FIRST_DATE_INVALID, END_INVALID. Who may issue. Audited as repeat_schedule.created. Since 1.479.0-mut2008."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRepeatScheduleRequest"
+      responses:
+        "201":
+          description: Made
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepeatSchedule"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    get:
+      tags:
+        - Issuing
+      summary: The profile's repeat schedules
+      description: MUT-2008. Newest first, with what is due and the next date; `customerId` narrows; ended ones with `withEnded=true`. Accountants read. Since 1.479.0-mut2008.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: customerId
+          in: query
+        - schema:
+            type: string
+            enum:
+              - "true"
+          required: false
+          name: withEnded
+          in: query
+      responses:
+        "200":
+          description: The schedules
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/RepeatSchedule"
+                required:
+                  - items
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/repeat-schedules/{scheduleId}:
+    get:
+      tags:
+        - Issuing
+      summary: One repeat schedule
+      description: MUT-2008. ETag carries its version (PATCH takes If-Match). Since 1.479.0-mut2008.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: scheduleId
+          in: path
+      responses:
+        "200":
+          description: The schedule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepeatSchedule"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags:
+        - Issuing
+      summary: Change a repeat schedule
+      description: MUT-2008. The lines (body), interval, day or end. If-Match with its version (409 VERSION_MISMATCH otherwise). Dates already issued or skipped stay as they are. Audited as repeat_schedule.changed. Since 1.479.0-mut2008.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: scheduleId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchRepeatScheduleRequest"
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepeatSchedule"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/repeat-schedules/{scheduleId}/pause:
+    post:
+      tags:
+        - Issuing
+      summary: Pause a repeat schedule
+      description: MUT-2008. Nothing is due while paused. Since 1.479.0-mut2008.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: scheduleId
+          in: path
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepeatSchedule"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/repeat-schedules/{scheduleId}/resume:
+    post:
+      tags:
+        - Issuing
+      summary: Resume a repeat schedule
+      description: "MUT-2008. Due again from today: the dates of the pause are not owed afterwards. Since 1.479.0-mut2008."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: scheduleId
+          in: path
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepeatSchedule"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/repeat-schedules/{scheduleId}/end:
+    post:
+      tags:
+        - Issuing
+      summary: End a repeat schedule
+      description: MUT-2008. For good; its issued documents stay. Since 1.479.0-mut2008.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: scheduleId
+          in: path
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepeatSchedule"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/repeat-schedules/{scheduleId}/skip:
+    post:
+      tags:
+        - Issuing
+      summary: Skip one date of a repeat schedule
+      description: MUT-2008. The date leaves To issue and the next one follows (a skip advances like an issue). 422 REPEAT_DATE_INVALID for a date that is not one of its dates or is after today; 409 REPEAT_ALREADY_ISSUED (`documentId`) when it has its document. Since 1.479.0-mut2008.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: scheduleId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SkipRepeatRequest"
+      responses:
+        "200":
+          description: Skipped
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepeatSchedule"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/repeat-schedules/{scheduleId}/issue-start:
+    get:
+      tags:
+        - Issuing
+      summary: What the issue drawer starts with for one date
+      description: "MUT-2008. The body for POST /v1/issued-documents: the schedule's type, customer, currency, language, order number and lines, `documentDate` the date (or today when `late=today`), and `fromRepeat`. The VAT rate and the allocation rules are those of the issue date, applied by the issue. 422 REPEAT_DATE_INVALID; 422 REPEAT_BODY_INVALID when the stored lines no longer pass the issue's checks. Writes nothing. Since 1.479.0-mut2008."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: scheduleId
+          in: path
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Calendar date in the organization timezone, YYYY-MM-DD
+          required: true
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+          name: date
+          in: query
+        - schema:
+            type: string
+            enum:
+              - date
+              - today
+            description: "A date in the past: date (default) keeps it, today dates the document today."
+          required: false
+          description: "A date in the past: date (default) keeps it, today dates the document today."
+          name: late
+          in: query
+      responses:
+        "200":
+          description: The starting body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepeatIssueStart"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
           content:
             application/json:
               schema:

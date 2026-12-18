@@ -304,6 +304,8 @@ model Organization {
   shareLinks                 ShareLink[]
   /// MUT-665: live statement links to this profile's clients.
   statementLinks             StatementLink[]
+  /// MUT-2008: documents repeated on a schedule.
+  repeatSchedules            RepeatSchedule[]
   /// MUT-782 (ADR-343): the accountant's chosen VAT period kind, and each announced period's reminder state.
   vatPeriodSetting           VatPeriodSetting?
   vatPeriodRecords           VatPeriodRecord[]
@@ -3280,6 +3282,60 @@ model StatementLink {
 
   @@index([organizationId, customerId])
   @@map("statement_links")
+}
+
+/// MUT-2008 (epic MUT-2005, ADR-657): a document's lines repeated on a schedule. It only proposes (To issue); a person
+/// issues each date through the normal issue. Occurrences are computed; only their facts are stored (repeat_occurrences).
+model RepeatSchedule {
+  id               String             @id @default(uuid()) @db.Uuid
+  organizationId   String             @db.Uuid
+  organization     Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// A plain id (a customer is archived, never deleted, while it has documents).
+  customerId       String             @db.Uuid
+  docType          String             @db.VarChar(24)
+  currency         String             @db.VarChar(3)
+  language         String             @db.VarChar(2)
+  /// The issue body's repeated part (lines, pricesIncludeVat, discount, notes), checked again at issue-start.
+  body             Json
+  customerOrderRef String?            @db.VarChar(40)
+  interval         Int
+  /// 1–28, or 0 = the month's last day.
+  day              Int
+  firstDate        String             @db.VarChar(10)
+  /// NONE | DATE | COUNT
+  endKind          String             @db.VarChar(5)
+  endDate          String?            @db.VarChar(10)
+  endCount         Int?
+  dueFrom          String?            @db.VarChar(10)
+  pausedAt         DateTime?
+  /// PERSON | CUSTOMER_ARCHIVED | CANNOT_ISSUE
+  pausedReason     String?            @db.VarChar(24)
+  endedAt          DateTime?
+  fromDocumentId   String?            @db.Uuid
+  version          Int                @default(1)
+  /// Who made it; a plain id (PURGE_UNKEYED_USER_COLUMNS).
+  createdByUserId  String?            @db.Uuid
+  createdAt        DateTime
+  updatedAt        DateTime
+  occurrences      RepeatOccurrence[]
+
+  @@index([organizationId, customerId])
+  @@map("repeat_schedules")
+}
+
+/// MUT-2008: an occurrence's fact: issued (its document, a plain id: documents are retained) or skipped.
+model RepeatOccurrence {
+  scheduleId     String         @db.Uuid
+  schedule       RepeatSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  organizationId String         @db.Uuid
+  date           String         @db.VarChar(10)
+  documentId     String?        @db.Uuid
+  skippedAt      DateTime?
+  createdAt      DateTime
+
+  @@id([scheduleId, date])
+  @@index([organizationId])
+  @@map("repeat_occurrences")
 }
 
 /// MUT-560 (ADR-247): one browser that unlocked a share link (at most 3 per link, counted from these rows under the

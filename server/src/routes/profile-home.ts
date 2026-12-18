@@ -152,8 +152,9 @@ export function profileHomeRoutes(options: { store: LedgerStore }): OpenAPIHono<
         taxIdentity: (c.get('taxDetailsRequired') || c.get('oneBusinessIdentity')) && c.get('clientIdentity'),
         accountantRequests: c.get('accountantRequests'),
         statements: c.get('statements'),
+        repeatDocuments: c.get('repeatDocuments'),
       },
-      shared: homeShared(base),
+      shared: homeShared({ ...base, repeat: c.get('repeatDocuments') ? { now } : null }),
     };
   }
 

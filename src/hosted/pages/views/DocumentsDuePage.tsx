@@ -44,7 +44,8 @@ export const OLDER_THAN_MONTHS = [0, 1, 3, 6, 12] as const;
 
 type Group = { customerId: string | null; items: DueItem[] };
 const keyOf = (e: { kind: string; id: string }) => `${e.kind}:${e.id}`;
-const refOf = (item: DueItem): DueEntryRef => ({ kind: item.entry.kind, id: item.entry.id });
+// MUT-2008: a REPEAT row (entry kind `repeat`, only with REPEAT_DOCUMENTS) is issued from its schedule, never by Issue all; the repeat UI ticket draws it.
+const refOf = (item: DueItem): DueEntryRef => ({ kind: item.entry.kind as DueEntryRef['kind'], id: item.entry.id });
 /** MUT-2004: an item the Tax Authority holds waits for the accountant; Issue all skips it (MUT-864: the held panel walks it). */
 const isHeld = (item: DueItem) => !!item.hold;
 

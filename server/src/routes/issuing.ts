@@ -122,6 +122,7 @@ import {
   StartingNumberRequestSchema,
 } from '../schemas.js';
 import { actorNamesOf } from '../issuing/actor-names.js';
+import { afterRepeatIssue, assertRepeatIssue, registerRepeatRoutes } from './repeat-schedules.js';
 import { percentOfBasisPoints, serializeComposedTotals, serializeDocumentEvent, serializeDocumentFlow, serializeFx, serializeIssuedDocumentWithState, serializeIssuer } from '../serializers.js';
 import { z } from '@hono/zod-openapi';
 import { amountRangeOf, cappedCount } from '../search/list-search.js';
@@ -723,6 +724,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const issuer = current!;
       const transfer = await resolveTransfer(store, { organization, docType: body.docType, language: body.language, transfer: body.transfer, businessDetails: c.get('businessDetails') });
       assertConvertTarget(c, body, issuer);
+      // MUT-2008 (ADR-657): a repeat date is the schedule's own, checked before anything is numbered.
+      await assertRepeatIssue(c, store, organization, body);
       const { documentDate, composed, vatTreatment, validUntil, exitTime, customerOrderRef: askedOrderRef } = await composeIssue(organization, body, issuer, todayFor(organization, now), await creditedInvoice(organization.id, body));
       const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
       if (body.customerId && !customer) throw new ApiError('NOT_FOUND', 'No such customer', { field: 'customerId' });
@@ -760,6 +763,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         ...(exitTime ? { exitTime } : {}),
         ...(customerOrderRef ? { customerOrderRef } : {}),
         ...(conversion ? { fromQuote: conversion.input } : {}),
+        ...(body.fromRepeat ? { fromRepeat: { scheduleId: body.fromRepeat.scheduleId, date: body.fromRepeat.date } } : {}),
         originalId: body.originalId ?? null,
         paidPart: paidPartOf(body, documentDate, todayFor(organization, now)),
         payment,
@@ -864,6 +868,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           throw validationError('SHARE_EXCEEDS_REMAINING', 'This covers more than remains of the quote', { field: 'fromQuote.share', remaining: formatMoney({ minor: result.remainingMinor, currency: body.currency as Currency }) });
         case 'original_refused':
           throw originalRefusedError(result.reason);
+        case 'repeat_issued':
+          throw new ApiError('CONFLICT', 'This date was already issued', { reason: 'REPEAT_ALREADY_ISSUED', documentId: result.documentId });
         case 'plan_limit': {
           // MUT-731 (ADR-284): Starter's 3 documents a month are used up; nothing was issued and the key is released.
           const plan = input.usage!.plan;
@@ -873,6 +879,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           // MUT-1952: the owner's issue after the accountant's approval closes the hold (the decider stays as recorded).
           if (result.created && body.withoutAllocation) await store.issuing.decideAllocationHold({ organizationId: organization.id, requestKey: body.withoutAllocation.heldKey, from: ['CONTINUE_APPROVED'], to: 'ISSUED', at: now }).catch(() => null);
           if (result.created) await audit(c, 'issued_document.issued', 'issued_document', result.document.id, { docType: result.document.docType, number: result.document.number, ...versionStamp(pack) });
+          if (result.created && body.fromRepeat) await afterRepeatIssue(store, organization, body.fromRepeat.scheduleId, now);
           // MUT-725: the server's own record of an issue on a Malafat firm (Malafat sends no app events).
           if (result.created && isMalafatFirm(organization)) events.issued({ doc_type: result.document.docType.toLowerCase() as Lowercase<IssuedDocType>, surface: surfaceOf(sessionAuth(c)), managed_by: 'malafat' });
           return { ...result, warnings: cashWarning ? [cashWarning] : [] };
@@ -2782,6 +2789,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
 
   // MUT-660: documents due, Issue all and not for invoice, behind the same gate and through the same single issue.
   registerDocumentsDueRoutes(app, { store, issuingProfile, issueOne, audit });
+  // MUT-2008 (ADR-657): repeat schedules, under the same gate.
+  registerRepeatRoutes(app, { store, issuingProfile, audit });
   registerDocumentConsentRoutes(app, { store, issuingProfile: (c, access) => issuingProfile(c, access) });
 
   return app;

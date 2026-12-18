@@ -50,6 +50,9 @@ export const PURGE_PROFILE_TABLES = [
   'external_references',
   // MUT-665: a client's statement links go with the profile (before the customers they name; also ON DELETE CASCADE).
   'statement_links',
+  // MUT-2008: repeat schedules and their occurrence facts go with the profile (also ON DELETE CASCADE); issued documents are retained.
+  'repeat_occurrences',
+  'repeat_schedules',
   // MUT-507: the profile's walk-in-customers marker names a customer, so it goes first (also ON DELETE CASCADE).
   'walk_in_customers',
   // MUT-2043: a customer's last payment reminder names the customer, so it goes first (also ON DELETE CASCADE).
@@ -363,6 +366,8 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
 
 /** Columns that name a person with no foreign key (R14): anonymized the same way. */
 export const PURGE_UNKEYED_USER_COLUMNS = [
+  // MUT-2008: who made a repeat schedule; a plain id.
+  'repeat_schedules.createdByUserId',
   'receivables.createdByUserId',
   'usage_events.actorUserId',
   // MUT-782 (ADR-343): who chose a profile's VAT period, said Done, and reviewed a period; plain ids, no foreign key.
