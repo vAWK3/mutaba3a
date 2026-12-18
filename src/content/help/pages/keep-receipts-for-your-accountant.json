@@ -12,7 +12,7 @@
     "en": "How do I keep receipts for my accountant?"
   },
   "description": {
-    "ar": "طريقة بسيطة لتحفظ إيصالاتك ومصروفاتك أولًا بأول، وترسل لمحاسبك الفترة كاملة عند الحاجة.",
+    "ar": "طريقة بسيطة لتحفظ إيصالاتك ومصاريفك أولًا بأول، وترسل لمحاسبك الفترة كاملة عند الحاجة.",
     "en": "A simple way to keep receipts and expenses as you go, and send your accountant the whole period when needed."
   },
   "lead": {
@@ -69,7 +69,7 @@
     {
       "kind": "p",
       "text": {
-        "ar": "إن كانت الفاتورة فاتورة ضريبية فقد تحتاج رقم تخصيص ليخصم المشتري ضريبة المدخلات. راجع «ضريبة القيمة المضافة على المصروفات».",
+        "ar": "إن كانت الفاتورة فاتورة ضريبية فقد تحتاج رقم تخصيص ليخصم المشتري ضريبة المدخلات. راجع «ضريبة القيمة المضافة على المصاريف».",
         "en": "If it is a tax invoice, it may need an allocation number for the buyer to deduct input VAT. See \"VAT on expenses: what proves it?\""
       }
     }
