@@ -7,7 +7,8 @@ import { ifMatch } from '../if-match.js';
 import { payFactsOf, publicPayMethodOf, resolvePayMethods, type PayFacts } from '../pay-methods/resolve.js';
 import { CHEQUE_PAYEE_MAX, checkedLine, checkedPayLink, OFFICE_HOURS_MAX, PAY_LINK_ALLOWED, PAY_LINK_MAX } from '../pay-methods/rules.js';
 import { PayMethodPublicSchema } from '../pay-methods/schemas.js';
-import { canIssueOn, isBusinessProfile, ownsProfile, profileOwnerOf } from '../personal-profile.js';
+import { isOwner, readsFullBankDetails } from '../payment-accounts/transfer.js';
+import { isBusinessProfile, profileOwnerOf } from '../personal-profile.js';
 import { PAY_METHOD_KINDS, type LedgerStore, type PayMethodInput, type PayMethodRecord, type PayMethodSet } from '../repositories/ports.js';
 import { CustomerIdParamSchema, IfMatchHeaderSchema } from '../schemas.js';
 import { conflictResponse, errorResponses, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
@@ -75,6 +76,8 @@ const CustomerPayMethodsSchema = z
 
 const PutCustomerPayMethodsSchema = z.object({ payMethodIds: z.array(z.string().uuid()).max(PAY_METHOD_KINDS.length) }).openapi('PutCustomerPayMethodsRequest');
 
+export const PAY_METHODS_ACTION = 'payMethods.write';
+
 const refused = (reason: string, field: string, message: string) => new ApiError('VALIDATION_FAILED', message, { reason, field });
 
 export function payMethodRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
@@ -88,14 +91,14 @@ export function payMethodRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     return auth;
   }
 
-  /** Owners and co-owners (T9); a bookkeeper, a submitter or an accountant is refused. */
+  /** Owners and co-owners (T9, the same people who write the printed account, ADR-488); everyone else is refused. */
   function assertWriter(auth: ReturnType<typeof sessionAuth>) {
-    if (auth.access === 'member' && ownsProfile(auth.organization, auth.user.id, auth.membershipRole)) return;
-    throw new ApiError('ROLE_NOT_PERMITTED', 'Only the profile’s owners choose how customers pay', { action: 'payMethods.write', role: auth.firmRole ?? auth.membershipRole ?? 'ACCOUNTANT' });
+    if (isOwner(auth)) return;
+    throw new ApiError('ROLE_NOT_PERMITTED', 'Only the profile’s owners choose how customers pay', { action: PAY_METHODS_ACTION, role: auth.firmRole ?? auth.membershipRole ?? 'ACCOUNTANT' });
   }
 
   /** Full bank details for owners, co-owners and bookkeepers; the last 4 for everyone else (accountants, submitters). */
-  const masked = (auth: ReturnType<typeof sessionAuth>) => !(auth.access === 'member' && canIssueOn(auth.organization, auth.user.id, auth.membershipRole));
+  const masked = (auth: ReturnType<typeof sessionAuth>) => !readsFullBankDetails(auth);
 
   function serializeMethod(m: PayMethodRecord, facts: PayFacts, mask: boolean) {
     const shows = publicPayMethodOf(m, facts, mask);
