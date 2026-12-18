@@ -1,5 +1,6 @@
 import { localizedPath, type SiteLanguage } from './languages.ts';
 import { alternatesOf, escapeHtml, httpsOrigin } from './head.ts';
+import { ENTITY_DESCRIPTION } from '../../../content/entity.ts';
 import { LLMS_SECTIONS, type LlmsSection, type SeoPage } from './pages.ts';
 import type { AnswersCatalog } from '../../../content/answers/catalog.ts';
 import { answerAnchor, answerPagePath } from '../../../content/answers/catalog.ts';
@@ -52,17 +53,24 @@ export function sitemapXml(pages: readonly SeoPage[], origin: string): string {
   );
 }
 
-/** Allow every crawler everywhere and name the sitemap (WO-1). */
+/**
+ * MUT-2263 (ADR-660 d4): the crawlers named in robots.txt, by what they do. Every group allows everything, so a later
+ * policy change (Basel allowed the training bots on 2026-12-18) is one line edited here.
+ */
+export const CRAWLER_GROUPS: ReadonlyArray<{ label: string; agents: readonly string[] }> = [
+  { label: 'Search engines and their assistants', agents: ['Googlebot', 'Bingbot', 'OAI-SearchBot', 'PerplexityBot', 'Claude-SearchBot', 'Applebot'] },
+  { label: 'An assistant fetching a page a person asked about', agents: ['ChatGPT-User', 'Perplexity-User', 'Claude-User'] },
+  { label: 'Model training', agents: ['GPTBot', 'ClaudeBot', 'Google-Extended', 'Applebot-Extended', 'CCBot'] },
+];
+
+/** Every crawler allowed everywhere, the search, user-fetch and training agents named, and the sitemap (WO-1). */
 export function robotsTxt(origin: string): string {
-  return `User-agent: *\nAllow: /\n\nSitemap: ${httpsOrigin(origin)}/${SITEMAP_FILE}\n`;
+  const groups = CRAWLER_GROUPS.map(({ label, agents }) => `# ${label}\n${agents.map((agent) => `User-agent: ${agent}`).join('\n')}\nAllow: /\n`).join('\n');
+  return `User-agent: *\nAllow: /\n\n${groups}\nSitemap: ${httpsOrigin(origin)}/${SITEMAP_FILE}\n`;
 }
 
-/** What llms.txt says about the site, one line per language (Arabic first). Draft wording until Basel or a native reviewer approves it. */
-export const LLMS_SUMMARY: Readonly<Record<SiteLanguage, string>> = {
-  ar: 'متابعة (MTB3A): تتبّع من عليه لك مال، وما دخل وما خرج، لكل عملة، للمستقلين والمكاتب الصغيرة.',
-  he: 'MTB3A: מעקב אחרי מי חייב לך כסף, מה נכנס ומה יצא, לפי מטבע, לעצמאים ולעסקים קטנים.',
-  en: 'MTB3A tracks who owes a freelancer or a small firm money, what came in and what went out, per currency.',
-};
+/** What llms.txt says about the site, one line per language (Arabic first): the one entity description (MUT-2263). */
+export const LLMS_SUMMARY: Readonly<Record<SiteLanguage, string>> = ENTITY_DESCRIPTION;
 
 const LLMS_HEADINGS: Readonly<Record<LlmsSection, string>> = { product: 'Product', help: 'Help', features: 'Features', tools: 'Tools', blog: 'Blog' };
 

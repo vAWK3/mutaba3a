@@ -4,6 +4,7 @@ title: The website as search engines see it (MUT-691)
 tier: secondary
 paths:
   - src/pages/landing/seo/**
+  - src/content/entity.ts
   - src/pages/landing/marketingPath.ts
   - src/pages/landing/LandingProviders.tsx
   - src/main.tsx
@@ -43,6 +44,16 @@ features:
     expect:
       - robots.txt allows crawling and names the sitemap
       - Every listed page answers, with Arabic, English and default alternates
+  - id: robots-ai
+    title: robots.txt names the AI and search bots, and the home page answers each of them
+    tier: secondary
+    tickets: [MUT-2263]
+    steps:
+      - Open /robots.txt
+      - Open the home page, /en/ and /llms.txt as OAI-SearchBot, PerplexityBot, Claude-SearchBot and Bingbot
+    expect:
+      - robots.txt names each bot in a group that allows everything
+      - Every page answers 200 with the site's own content, never a challenge page
   - id: unknown-404
     title: An unknown address answers a real 404 page with a link home
     tier: secondary

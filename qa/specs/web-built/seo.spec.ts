@@ -138,3 +138,22 @@ test('llms.txt lists public pages that all answer and are in the sitemap', { tag
     }
   });
 });
+
+test('robots.txt names the AI bots and each of them gets the home page', { tag: '@web-built.seo.robots-ai' }, async ({ page, request, step }) => {
+  const agents = ['OAI-SearchBot', 'PerplexityBot', 'Claude-SearchBot', 'Bingbot'];
+  await step('Open /robots.txt: the search, user-fetch and training bots are named and allowed', async () => {
+    const response = await page.goto('/robots.txt');
+    const robots = (await response?.text()) ?? '';
+    for (const agent of [...agents, 'ChatGPT-User', 'Claude-User', 'Perplexity-User', 'GPTBot', 'ClaudeBot', 'Google-Extended']) expect(robots).toContain(`User-agent: ${agent}`);
+    expect(robots).not.toMatch(/Disallow:\s*\S/);
+  });
+  for (const agent of agents) {
+    await step(`Fetch the home page, /en/ and /llms.txt as ${agent}: 200, the site's own content`, async () => {
+      for (const path of ['/', '/en/', '/llms.txt']) {
+        const response = await request.get(path, { headers: { 'user-agent': `${agent}/1.0` } });
+        expect(response.status()).toBe(200);
+        expect(await response.text()).not.toMatch(/just a moment|captcha/i);
+      }
+    });
+  }
+});

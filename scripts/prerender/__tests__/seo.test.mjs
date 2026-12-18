@@ -301,3 +301,36 @@ test('llms.txt: the title, one summary line per language (ar, he, en), sections 
 test('llms.txt: a page with no title or note in a language it has throws', () => {
   assert.throws(() => llmsEntries([{ path: '/x', languages: ['ar'], titleKey: 't', descriptionKey: 'd', inSitemap: true, llms: { section: 'help' } }], ORIGIN), /no ar title and note/);
 });
+
+// MUT-2263 (ADR-660 d4): the AI and search bots are named in robots.txt, all allowed, with one description everywhere.
+import { CRAWLER_GROUPS } from '../../../src/pages/landing/seo/seoFiles.ts';
+import { crawlerProblems, CRAWLER_AGENTS } from '../crawlerCheck.mjs';
+import { ENTITY_DESCRIPTION } from '../../../src/content/entity.ts';
+
+test('robots.txt names the search, user-fetch and training bots, each allowed, after the catch-all group', () => {
+  const robots = robotsTxt(ORIGIN);
+  assert.match(robots, /^User-agent: \*\nAllow: \/\n/);
+  const named = [...robots.matchAll(/^User-agent: (?!\*)(.+)$/gm)].map((m) => m[1]);
+  for (const agent of ['Googlebot', 'Bingbot', 'OAI-SearchBot', 'ChatGPT-User', 'PerplexityBot', 'Perplexity-User', 'Claude-SearchBot', 'Claude-User', 'Applebot', 'GPTBot', 'ClaudeBot', 'Google-Extended', 'Applebot-Extended', 'CCBot']) {
+    assert.ok(named.includes(agent), `${agent} is named`);
+  }
+  assert.doesNotMatch(robots, /Disallow:\s*\S/);
+  assert.equal(CRAWLER_GROUPS.flatMap((g) => g.agents).length, named.length);
+  assert.equal((robots.match(/^Allow: \/$/gm) ?? []).length, CRAWLER_GROUPS.length + 1);
+});
+
+test('crawler check: a 200 with the site content passes; a block, a 403 or a challenge page fails', () => {
+  const ctx = { agent: 'OAI-SearchBot', path: '/', text: '<h1' };
+  assert.deepEqual(crawlerProblems(ctx, { status: 200, body: '<html><h1>x</h1>' }), []);
+  assert.match(crawlerProblems(ctx, { status: 403, body: '' })[0], /status 403/);
+  assert.match(crawlerProblems(ctx, { status: 200, body: '<title>Just a moment...</title>' })[0], /challenge/);
+  assert.match(crawlerProblems(ctx, { status: 200, body: 'hello' })[0], /without/);
+  assert.equal(CRAWLER_AGENTS.length, 4);
+});
+
+test('one entity description in three languages feeds llms.txt; no "compliant", "certified" or Israel in Arabic or English', () => {
+  const txt = llmsTxt(LLMS_PAGES, ORIGIN);
+  for (const language of ['ar', 'he', 'en']) assert.ok(txt.includes(`> ${ENTITY_DESCRIPTION[language]}`));
+  assert.doesNotMatch(`${ENTITY_DESCRIPTION.en} ${ENTITY_DESCRIPTION.ar}`, /compliant|certified|Israel|إسرائيل|معتمد/i);
+  assert.doesNotMatch(ENTITY_DESCRIPTION.ar, /شوطف/);
+});
