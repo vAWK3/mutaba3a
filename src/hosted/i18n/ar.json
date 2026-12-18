@@ -261,6 +261,7 @@
       "reload": "إعادة التحميل"
     },
     "auth": {
+      "checking": "جارٍ التحقق من جلستك",
       "title": "تسجيل الدخول",
       "email": "البريد الإلكتروني",
       "password": "كلمة المرور",
@@ -396,6 +397,7 @@
       "blocked": "في {profiles} أشخاص آخرون يعملون فيه ولا شريك مالك له. اجعل أحدهم شريكاً مالكاً، أو أزلهم، قبل أن تغلق حسابك."
     },
     "setup": {
+      "checking": "جارٍ التحقق من الرابط",
       "title": {
         "setup": "اختر كلمة المرور",
         "reset": "اختر كلمة مرور جديدة",
@@ -555,7 +557,7 @@
       "currency": "العملة",
       "status": "الحالة",
       "kind": "النوع",
-      "category": "الفئة",
+      "category": "التصنيف",
       "all": "الكل",
       "from": "من",
       "to": "إلى"
@@ -991,7 +993,7 @@
       "columns": {
         "date": "التاريخ",
         "title": "الوصف",
-        "category": "الفئة",
+        "category": "التصنيف",
         "client": "الزبون",
         "amount": "المبلغ"
       },
@@ -1015,11 +1017,14 @@
         "vendorChip": "{name}",
         "vendorChipAmount": "{name}، {amount}",
         "client": "الزبون",
+        "assign": "ربط بزبون",
+        "assignRemoved": "يُزال عند الحفظ",
+        "assignClient": "الزبون",
         "clientPlaceholder": "ابحث عن زبون",
         "matter": "الملف",
         "matterPlaceholder": "ابحث عن ملف",
-        "category": "الفئة",
-        "categoryPlaceholder": "اختر فئة",
+        "category": "التصنيف",
+        "categoryPlaceholder": "اختر تصنيفًا",
         "notes": "ملاحظات",
         "notesPlaceholder": "ملاحظات اختيارية",
         "amountError": "أدخل مبلغاً صالحاً",
@@ -1124,7 +1129,7 @@
           "other": "تنتقل إيصالاته الـ{count} معه."
         },
         "field": {
-          "category": "الفئة",
+          "category": "التصنيف",
           "client": "الزبون",
           "matter": "الملف",
           "vat": "ضريبة القيمة المضافة",
@@ -1430,6 +1435,7 @@
       "timezoneHint": "لا يمكن تغييرها لاحقاً.",
       "create": "إنشاء الملف",
       "creating": "جارٍ الإنشاء…",
+      "checking": "جارٍ التحقق…",
       "created": "{name} جاهز",
       "saved": "تم حفظ الملف",
       "openNow": "مفتوح الآن",
@@ -1950,6 +1956,7 @@
         "stale": "لم يعد قائمًا"
       },
       "dismiss": "تجاهل",
+      "notMatch": "ليست مطابقة",
       "undo": "تراجع",
       "toast": {
         "R1": "حُذفت النسخة",
@@ -2856,6 +2863,7 @@
       }
     },
     "selfService": {
+      "checking": "جارٍ التحقق من أنك إنسان…",
       "sending": "جارٍ الإرسال…",
       "check": {
         "failed": "تعذّر إجراء التحقق من أنك إنسان.",
@@ -3291,6 +3299,7 @@
       "progress": "{done} من {total} مكتمل",
       "done": "تم",
       "steps": {
+        "categories": "مراجعة التصنيفات",
         "invoicing": "تفاصيل الفوترة",
         "tax_authority": "ربط سلطة الضرائب",
         "scan": "امسح أول مستند",
@@ -4374,7 +4383,7 @@
         "label": "القيود",
         "date": "التاريخ",
         "what": "البيان",
-        "category": "الفئة",
+        "category": "التصنيف",
         "receipt": "إيصال",
         "amount": "المبلغ",
         "income": "دخل",
@@ -4582,6 +4591,7 @@
       "until": "حتى {month}"
     },
     "accountantInvite": {
+      "checking": "جارٍ التحقق من الدعوة…",
       "about": "يريدك {owner} أن تقرأ ملفه.",
       "aboutNoOwner": "أنت مدعو لقراءة ملف.",
       "invited": "دعاك {owner} لقراءة «{profile}»",
@@ -4647,6 +4657,7 @@
       }
     },
     "firmInvite": {
+      "checking": "جارٍ التحقق من الدعوة…",
       "title": "الانضمام إلى {firm}؟",
       "line": "بصفة {role} · دعاك {name}",
       "lineNoName": "بصفة {role}",
@@ -6939,7 +6950,7 @@
         "dueDate": "تاريخ الاستحقاق",
         "title": "العنوان",
         "reference": "رقم فاتورة المورّد",
-        "category": "الفئة",
+        "category": "التصنيف",
         "notes": "ملاحظات"
       },
       "terms": {
@@ -7031,6 +7042,22 @@
       }
     },
     "categories": {
+      "review": {
+        "title": "تصنيفاتك",
+        "startFrom": "ابدأ من",
+        "suggested": "مقترحة",
+        "remove": "إزالة",
+        "undo": "تراجع",
+        "add": "إضافة",
+        "skip": "تخطّي",
+        "next": "التالي"
+      },
+      "picker": {
+        "search": "ابحث أو أضف",
+        "newNamed": "تصنيف جديد «{name}»",
+        "under": "ضمن",
+        "add": "إضافة"
+      },
       "title": "التصنيفات",
       "new": "تصنيف جديد",
       "name": "الاسم",
@@ -7978,7 +8005,7 @@
       },
       "noClient": "بلا زبون",
       "clientLabel": "الزبون",
-      "categoryLabel": "الفئة",
+      "categoryLabel": "التصنيف",
       "noCategory": "بلا فئة",
       "entryLabel": "القيد",
       "receiptMatch": "إيصال",
@@ -8016,7 +8043,7 @@
       },
       "bulk": {
         "choice": "تعيين الاختيار",
-        "category": "تعيين الفئة",
+        "category": "تعيين التصنيف",
         "profile": "نقل إلى ملف"
       },
       "failure": {
@@ -8443,6 +8470,7 @@
       }
     },
     "ownerInvite": {
+      "checking": "جارٍ فتح الدعوة…",
       "invited": "دعاك {inviter} إلى «{profile}»",
       "handoverInvited": "يطلب {inviter} نقل ملكية «{profile}» إليك",
       "forAddress": "الدعوة لـ {masked} · تنتهي {date}",

@@ -38,7 +38,7 @@ export function cardVisible({ steps, dismissed, local }: { steps: readonly GetSt
 }
 
 /** Where a row goes: a guide over the page, a page, or a drawer over the page. */
-export type GetStartedTarget = { kind: 'guide'; id: string } | { kind: 'route'; to: string; search?: Record<string, true> } | { kind: 'overlay'; key: 'connectClaude' };
+export type GetStartedTarget = { kind: 'guide'; id: string } | { kind: 'route'; to: string; search?: Record<string, true | string> } | { kind: 'overlay'; key: 'connectClaude' };
 
 export interface TargetContext {
   me: Me;
@@ -54,7 +54,7 @@ function profileFor(context: TargetContext, qualifies: (profile: HostedProfile) 
   return context.me.profiles.find(qualifies) ?? null;
 }
 
-const routeIn = (profile: HostedProfile | null, path: string, search?: Record<string, true>): GetStartedTarget | null =>
+const routeIn = (profile: HostedProfile | null, path: string, search?: Record<string, true | string>): GetStartedTarget | null =>
   profile ? { kind: 'route', to: `/p/${profile.id}${path}`, ...(search ? { search } : {}) } : null;
 
 /** MUT-788: the business steps open on a business profile the person owns (the drawer over its page). */
@@ -78,8 +78,8 @@ export function targetOf(step: GetStartedStepView, context: TargetContext): GetS
       return routeIn(profileFor(context, (profile) => sharingOpen(context.me, profile, false)), '/you/sharing');
     case 'claude':
       return { kind: 'overlay', key: 'connectClaude' };
-    // MUT-2136: sent only while CATEGORY_SETUP is on; MUT-2139 opens the categories review here.
+    // MUT-2136: sent only while CATEGORY_SETUP is on; the review opens in a drawer over the profile's Expenses (MUT-2139).
     case 'categories':
-      return null;
+      return routeIn(profileFor(context, ownBusiness), '/expenses', { categories: 'review' });
   }
 }

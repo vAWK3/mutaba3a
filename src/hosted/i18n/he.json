@@ -246,6 +246,7 @@
       "reload": "טעינה מחדש"
     },
     "auth": {
+      "checking": "בודקים את ההתחברות",
       "title": "התחברות",
       "email": "דוא״ל",
       "password": "סיסמה",
@@ -378,6 +379,7 @@
       "blocked": "ב-{profiles} עובדים אנשים אחרים ואין שותף בעלים. הפכו אחד מהם לשותף בעלים או הסירו אותם לפני סגירת החשבון."
     },
     "setup": {
+      "checking": "בודקים את הקישור",
       "title": {
         "setup": "קביעת סיסמה",
         "reset": "בחירת סיסמה חדשה",
@@ -988,6 +990,9 @@
         "vendorChip": "{name}",
         "vendorChipAmount": "{name}, {amount}",
         "client": "לקוח",
+        "assign": "שיוך ללקוח",
+        "assignRemoved": "יוסר בשמירה",
+        "assignClient": "לקוח",
         "clientPlaceholder": "חיפוש לקוח",
         "matter": "עניין",
         "matterPlaceholder": "חיפוש עניין",
@@ -1382,6 +1387,7 @@
       "timezoneHint": "לא ניתן לשנות אותו מאוחר יותר.",
       "create": "יצירת פרופיל",
       "creating": "יוצר…",
+      "checking": "בודק…",
       "created": "{name} מוכן",
       "saved": "הפרופיל נשמר",
       "openNow": "פתיחה כעת",
@@ -1909,6 +1915,7 @@
         "stale": "כבר לא רלוונטי"
       },
       "dismiss": "התעלמות",
+      "notMatch": "אין התאמה",
       "undo": "ביטול פעולה",
       "toast": {
         "R1": "העותק נמחק",
@@ -2743,6 +2750,7 @@
       }
     },
     "selfService": {
+      "checking": "בודקים שמדובר באדם…",
       "sending": "נשלח…",
       "check": {
         "failed": "הבדיקה לאימות שמדובר באדם לא הצליחה.",
@@ -3148,6 +3156,7 @@
       "progress": "{done} מתוך {total} הושלמו",
       "done": "סיום",
       "steps": {
+        "categories": "בדיקת הקטגוריות",
         "invoicing": "פרטי חשבוניות",
         "tax_authority": "חיבור רשות המסים",
         "scan": "סריקת המסמך הראשונה",
@@ -4395,6 +4404,7 @@
       "until": "עד {month}"
     },
     "accountantInvite": {
+      "checking": "בודקים את ההזמנה…",
       "about": "{owner} מבקש שתקראו את הפרופיל שלו.",
       "aboutNoOwner": "הוזמנתם לקרוא פרופיל.",
       "invited": "{owner} הזמין אתכם לקרוא את «{profile}»",
@@ -4460,6 +4470,7 @@
       }
     },
     "firmInvite": {
+      "checking": "בודקים את ההזמנה…",
       "title": "להצטרף אל {firm}?",
       "line": "בתור {role} · בהזמנת {name}",
       "lineNoName": "בתור {role}",
@@ -6864,6 +6875,22 @@
       }
     },
     "categories": {
+      "review": {
+        "title": "הקטגוריות שלך",
+        "startFrom": "להתחיל מ",
+        "suggested": "מוצעות",
+        "remove": "הסרה",
+        "undo": "ביטול",
+        "add": "הוספה",
+        "skip": "דילוג",
+        "next": "הבא"
+      },
+      "picker": {
+        "search": "חיפוש או הוספה",
+        "newNamed": "קטגוריה חדשה „{name}\"",
+        "under": "תחת",
+        "add": "הוספה"
+      },
       "title": "קטגוריות",
       "new": "קטגוריה חדשה",
       "name": "שם",
@@ -8090,6 +8117,7 @@
       }
     },
     "ownerInvite": {
+      "checking": "ההזמנה נפתחת…",
       "invited": "{inviter} הזמינו אותך אל {profile}",
       "handoverInvited": "{inviter} מבקשים להעביר אליך את הבעלות על {profile}",
       "forAddress": "עבור {masked} · מסתיים {date}",

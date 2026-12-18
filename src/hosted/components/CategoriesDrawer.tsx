@@ -4,12 +4,18 @@ import { useLanguage } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
 import { ApiError, apiErrorReason, type ExpenseCategory } from '../api/client';
 import { useAttemptKey } from '../data/attemptKey';
-import { CATEGORIES_LIST, CATEGORIES_NEW } from '../data/filters';
+import { CATEGORIES_LIST, CATEGORIES_NEW, CATEGORIES_REVIEW } from '../data/filters';
 import { useAllExpenseCategories, useCreateExpenseCategory, useUpdateExpenseCategory } from '../data/expenseQueries';
 import { Drawer } from './Drawer';
 import { ErrorIcon } from '../../components/icons/generated';
 import { InPlaceConfirm, useConfirmStep } from './InPlaceConfirm';
 import { QueryView } from './QueryView';
+import { useCategorySetup } from './categoryPicker/useCategorySetup';
+import { groupCategories } from './categoryPicker/categoryMatch';
+import { GroupIcon } from './categoryPicker/GroupIcon';
+import { CategoryReview } from './categoryPicker/CategoryReview';
+import { CategorySuggested } from './categoryPicker/CategorySuggested';
+import { trackCategoryCreated } from '../analytics/portalAnalytics';
 
 /**
  * MUT-964: the expense category editor, opened from `?categories=` beside the Expenses title. One drawer, three panes
@@ -38,6 +44,13 @@ export function CategoriesDrawer({ profileId, pane, onPane, onList, onNew, onClo
   const categories = query.data;
   const editing = pane !== CATEGORIES_LIST && pane !== CATEGORIES_NEW ? categories?.find((c) => c.id === pane) : undefined;
 
+  if (pane === CATEGORIES_REVIEW) {
+    return (
+      <Drawer title={t('hosted.categories.review.title')} onClose={onClose} closeLabel={t('common.close')}>
+        <CategoryReview profileId={profileId} entry="get_started" onFinished={onClose} />
+      </Drawer>
+    );
+  }
   if (pane === CATEGORIES_NEW || editing) {
     return <CategoryPane key={editing?.id ?? CATEGORIES_NEW} profileId={profileId} category={editing} onDone={onList} onClose={onClose} />;
   }
@@ -58,7 +71,7 @@ export function CategoriesDrawer({ profileId, pane, onPane, onList, onNew, onClo
         queries={[query]}
         data={categories}
         isEmpty={(items) => items.length === 0}
-        empty={<Empty onNew={onNew} />}
+        empty={<Empty profileId={profileId} onNew={onNew} />}
       >
         {(items) => <CategoryList profileId={profileId} items={items} onEdit={onPane} onNew={onNew} />}
       </QueryView>
@@ -66,23 +79,27 @@ export function CategoriesDrawer({ profileId, pane, onPane, onList, onNew, onClo
   );
 }
 
-function Empty({ onNew }: { onNew: () => void }) {
+function Empty({ profileId, onNew }: { profileId: string; onNew: () => void }) {
   const { t } = useLanguage();
+  const grouped = useCategorySetup();
   return (
-    <div className="hp-empty">
-      <h2>{t('hosted.categories.empty')}</h2>
-      <Button type="button" onClick={onNew}>
-        {t('hosted.categories.new')}
-      </Button>
-    </div>
+    <>
+      {grouped && <CategorySuggested profileId={profileId} />}
+      <div className="hp-empty">
+        <h2>{t('hosted.categories.empty')}</h2>
+        <Button type="button" onClick={onNew}>
+          {t('hosted.categories.new')}
+        </Button>
+      </div>
+    </>
   );
 }
 
 function CategoryList({ profileId, items, onEdit, onNew }: { profileId: string; items: ExpenseCategory[]; onEdit: (id: string) => void; onNew: () => void }) {
   const { t } = useLanguage();
-  const tp = useTp();
   const update = useUpdateExpenseCategory(profileId);
   const [restoreFailed, setRestoreFailed] = useState(false);
+  const grouped = useCategorySetup();
   const live = items.filter((c) => !c.archived);
   const archived = items.filter((c) => c.archived);
 
@@ -106,21 +123,28 @@ function CategoryList({ profileId, items, onEdit, onNew }: { profileId: string; 
       <Button type="button" variant="secondary" onClick={onNew}>
         + {t('hosted.categories.new')}
       </Button>
-      <ul className="hp-passkey-list hp-category-list" aria-label={t('hosted.categories.title')}>
-        {live.map((c) => (
-          <li key={c.id} className="hp-passkey-row">
-            <span className="hp-passkey-name" dir="auto">
-              {c.name}
-            </span>
-            <span className="hp-category-count num" aria-label={tp('hosted.categories.expenses', c.expenseCount ?? 0)}>
-              {c.expenseCount ?? 0}
-            </span>
-            <button type="button" className="hp-link-button" onClick={() => onEdit(c.id)}>
-              {t('hosted.categories.edit')}
-            </button>
-          </li>
-        ))}
-      </ul>
+      {grouped && <CategorySuggested profileId={profileId} />}
+      {grouped ? (
+        groupCategories(live).map((section) => (
+          <section key={section.key} className="hp-category-group" aria-label={section.name}>
+            <h3 className="hp-category-group-title">
+              <GroupIcon name={section.icon} />
+              <span>{section.name}</span>
+            </h3>
+            <ul className="hp-passkey-list hp-category-list">
+              {section.items.map((c) => (
+                <CategoryRow key={c.id} category={c} onEdit={onEdit} />
+              ))}
+            </ul>
+          </section>
+        ))
+      ) : (
+        <ul className="hp-passkey-list hp-category-list" aria-label={t('hosted.categories.title')}>
+          {live.map((c) => (
+            <CategoryRow key={c.id} category={c} onEdit={onEdit} />
+          ))}
+        </ul>
+      )}
       {archived.length > 0 && (
         <section className="hp-category-archived" aria-label={t('hosted.categories.archived')}>
           <h3 className="hp-category-archived-title">
@@ -141,6 +165,24 @@ function CategoryList({ profileId, items, onEdit, onNew }: { profileId: string; 
         </section>
       )}
     </>
+  );
+}
+
+function CategoryRow({ category: c, onEdit }: { category: ExpenseCategory; onEdit: (id: string) => void }) {
+  const { t } = useLanguage();
+  const tp = useTp();
+  return (
+    <li className="hp-passkey-row">
+      <span className="hp-passkey-name" dir="auto">
+        {c.name}
+      </span>
+      <span className="hp-category-count num" aria-label={tp('hosted.categories.expenses', c.expenseCount ?? 0)}>
+        {c.expenseCount ?? 0}
+      </span>
+      <button type="button" className="hp-link-button" onClick={() => onEdit(c.id)}>
+        {t('hosted.categories.edit')}
+      </button>
+    </li>
   );
 }
 
@@ -174,8 +216,9 @@ function CategoryPane({ profileId, category, onDone, onClose }: { profileId: str
         await update.mutateAsync({ categoryId: category.id, body: { name: trimmed }, version: String(category.version) });
       } else {
         const body = { name: trimmed };
-        await create.mutateAsync({ body, idempotencyKey: attempt.keyFor(body) });
+        const created = await create.mutateAsync({ body, idempotencyKey: attempt.keyFor(body) });
         attempt.succeeded();
+        trackCategoryCreated('settings', (created.group?.key ?? 'other'));
       }
       onDone();
     } catch (error) {

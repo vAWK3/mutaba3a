@@ -12030,8 +12030,10 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 4. **Offers are one read and one write.** `GET /v1/expense-categories/offers` (pure `offersFor`) answers add / restore / off per template; `POST …/offers/apply` adds or restores in one transaction under the organization lock and skips what now exists. An archived match is restored, never twinned.
 5. **The review is a stored act**: `POST /v1/expense-categories/review { outcome, add, archive, restore }` is one transaction; archive never deletes; `done` stamps `Organization.categoriesReviewedAt`, which the Get started `categories` step reads (shown only with CATEGORY_SETUP). A profile type change clears it.
 6. **A 409 CATEGORY_NAME_TAKEN names `existingId`**, so an inline New category selects the category that already holds the name.
-7. **Server unflagged and additive; clients behind `CATEGORY_SETUP`** (`category_setup` in /v1/me), so portal and phone turn on together. Local mode runs the same routes (format 43 adds the category's `groupKey`).
+7. **Every category answers with `otherNames` (MUT-2138)**: a seeded category's names in the other languages (ar, en, he), so the portal's picker (and the phone's) search all three without a copy of the preset table; empty for a name a person typed. Additive on `ExpenseCategory`.
+8. **Server unflagged and additive; clients behind `CATEGORY_SETUP`** (`category_setup` in /v1/me), so portal and phone turn on together. Local mode runs the same routes (format 43 adds the category's `groupKey`).
 
+**Consequences.** One small column on `expense_categories`, one on `organizations`, three routes, analytics contract 2.202.0. More templates add entries and a specific group without moving the general order.
 **Consequences.** One small column on `expense_categories`, one on `organizations`, three routes, analytics contract 2.201.0. More templates add entries and a specific group without moving the general order.
 
 ## ADR-657: Repeating documents are schedules that only propose; issuing stays a person's act (MUT-2008, epic MUT-2005, 2026-12-18)

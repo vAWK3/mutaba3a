@@ -92,6 +92,8 @@ export interface ExpenseDrawerProps {
   onDeleted?: (expenseId: string) => void;
   /** The client field offers "Add client: «name»" (`canAddClient(profile)`, MUT-286). */
   canAddClient?: boolean;
+  /** MUT-2137: a new expense that starts from a customer: the Assign to a customer switch opens on with them. */
+  initialClientId?: string;
   /** MUT-361: the profile is read-only (lapse gate): the expense opens to be read, with nothing to save or delete. */
   readOnly?: boolean;
   /**
@@ -153,7 +155,7 @@ function newExpenseCurrency(profileCurrency: Currency | undefined): Currency {
   return profileCurrency && (HOSTED_CURRENCIES as readonly string[]).includes(profileCurrency) ? profileCurrency : 'USD';
 }
 
-export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, onDeleted, canAddClient = false, readOnly = false, onCreated, firm = false, startTyping = false, defaultCurrency, onMove, submitter = false, approvalOn = false, officeReopen = false, startUnpaid = false, onBilled, startPaidBy, onSaved, holdDelete }: ExpenseDrawerProps) {
+export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, onDeleted, canAddClient = false, initialClientId, readOnly = false, onCreated, firm = false, startTyping = false, defaultCurrency, onMove, submitter = false, approvalOn = false, officeReopen = false, startUnpaid = false, onBilled, startPaidBy, onSaved, holdDelete }: ExpenseDrawerProps) {
   // After-save feedback (R1 via HP1, MUT-91): always from the drawer, the one
   // place that knows a save happened (ADR-057 §4). Delete marks nothing.
   const markSaved = (id: string, confirmed = false) => useSavedFlashStore.getState().markSaved({ kind: 'expense', ids: [id], profileId, ...(confirmed ? { confirmed } : {}) });
@@ -189,7 +191,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   const expenseForm = useHostedExpenseForm({
     profileId,
     timezone,
-    initialValues: mode === 'create' ? { currency: handed?.currency ?? newExpenseCurrency(defaultCurrency), ...(startOnCheque ? { paidWith: 'CHEQUE' as const } : {}), ...(handed ? { amount: handed.draft.amount, vendor: handed.draft.drawerName, paidWith: 'CHEQUE' as const } : {}), ...(prefill ? prefill.values : {}) } : undefined,
+    initialValues: mode === 'create' ? { currency: handed?.currency ?? newExpenseCurrency(defaultCurrency), ...(startOnCheque ? { paidWith: 'CHEQUE' as const } : {}), ...(handed ? { amount: handed.draft.amount, vendor: handed.draft.drawerName, paidWith: 'CHEQUE' as const } : {}), ...(initialClientId ? { clientId: initialClientId } : {}), ...(prefill ? prefill.values : {}) } : undefined,
     ...(handed ? { initialCheque: [handed.draft] } : {}),
   });
   const attachCheque = useAttachExpenseCheque(profileId);

@@ -74716,6 +74716,8 @@ export interface components {
             name: string;
             /** @description MUT-464: the preset entry this category is (`other` for the automatic Other), or null for one a person named. Worked out from the name, never stored. */
             presetKey: string | null;
+            /** @description MUT-2138: a seeded category’s names in the other languages (ar, en, he), so a picker finds it by any of them; empty for a name a person typed. Since 1.475.0-mut2136. */
+            otherNames: string[];
             color: string | null;
             archived: boolean;
             group: components["schemas"]["CategoryGroupRef"];

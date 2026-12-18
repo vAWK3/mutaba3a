@@ -1195,7 +1195,7 @@ button.hp-profile-row:hover, button.hp-profile-row:focus-visible { background: v
   .hp-section-tab { padding-inline: var(--space-2); }
 }
 .hp-section-tab:hover { color: var(--text); }
-.hp-section-tab-count { margin-inline-start: var(--space-1); font-variant-numeric: tabular-nums; color: var(--muted); }
+.hp-section-tab-count { margin-inline-start: var(--space-1); font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--muted); }
 .hp-section-tab-icon { display: inline-flex; vertical-align: middle; margin-inline-end: var(--space-1); }
 .hp-section-tab.hp-section-tab-on { color: var(--text); border-bottom-color: var(--m-primary-hover); }
 .hp-section-tab:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-xs); }
@@ -3374,6 +3374,9 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 .hp-category-count { font-size: var(--text-label); color: var(--muted); }
 .hp-category-archived { margin-top: var(--space-6); }
 .hp-category-archived-title { font-size: var(--text-label); font-weight: var(--weight-medium); color: var(--muted); margin: 0; }
+.hp-category-group { margin-block-start: var(--space-4); }
+.hp-category-group-title { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-label); font-weight: var(--weight-semibold); color: var(--text-secondary); margin: 0 0 var(--space-1); }
+.hp-group-icon { display: inline-flex; flex-shrink: 0; }
 .hp-category-row-archived .hp-passkey-name { color: var(--muted); }
 
 /* MUT-1019: /join, the invitation chip above the title and the store links below the form (phone-width only). */
@@ -3783,7 +3786,7 @@ div.hp-msg-row-main { cursor: default; }
 @media (prefers-reduced-motion: reduce) { .hp-issued-bar-chip { animation: none; } }
 .hp-menu-up { bottom: calc(100% + var(--space-2)); inset-inline-end: 0; min-width: 200px; transform-origin: bottom; }
 .hp-menu-item-danger { color: var(--error); }
-.hp-menu-item-current { color: var(--accent); font-weight: 600; }
+.hp-menu-item-current { color: var(--accent-text); font-weight: 600; }
 .hp-income-state { display: flex; align-items: center; gap: var(--space-2); margin-block: var(--space-2); }
 .hp-income-state-dot { inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--accent); }
 .hp-menu-item:disabled { opacity: 0.5; cursor: default; }
@@ -4215,3 +4218,12 @@ button.hp-conv-file-open { cursor: pointer; }
 .hp-link-payments label { display: flex; align-items: center; gap: var(--space-2); min-block-size: 44px; }
 .hp-link-error { color: var(--error); font-size: var(--text-label); margin: 0; }
 .hp-link-empty { color: var(--muted); margin: 0; }
+
+/* MUT-2139: the categories review and the Suggested block. */
+.hp-category-review { display: flex; flex-direction: column; gap: var(--space-3); }
+.hp-category-review-start { display: flex; flex-direction: column; gap: var(--space-2); }
+.hp-category-review-label { font-size: var(--text-label); color: var(--text-secondary); }
+.hp-category-review-templates { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.hp-category-review-row[data-struck] .hp-passkey-name { text-decoration: line-through; color: var(--muted); }
+.hp-category-review-actions { display: flex; justify-content: flex-end; gap: var(--space-2); position: sticky; inset-block-end: 0; padding-block: var(--space-3); background: var(--surface); }
+.hp-category-suggested { margin-block: var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); align-items: flex-start; }

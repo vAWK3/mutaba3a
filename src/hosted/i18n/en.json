@@ -241,6 +241,7 @@
       "reload": "Reload"
     },
     "auth": {
+      "checking": "Checking your session",
       "title": "Sign in",
       "email": "Email",
       "password": "Password",
@@ -372,6 +373,7 @@
       "blocked": "{profiles} has other people working in it and no co-owner. Make one of them a co-owner, or remove them, before you close your account."
     },
     "setup": {
+      "checking": "Checking your link",
       "title": {
         "setup": "Set your password",
         "reset": "Choose a new password",
@@ -979,6 +981,9 @@
         "vendorChip": "{name}",
         "vendorChipAmount": "{name}, {amount}",
         "client": "Client",
+        "assign": "Assign to a customer",
+        "assignRemoved": "Removed when saved",
+        "assignClient": "Customer",
         "clientPlaceholder": "Search for a client",
         "matter": "Matter",
         "matterPlaceholder": "Search for a matter",
@@ -1366,6 +1371,7 @@
       "timezoneHint": "It can't be changed later.",
       "create": "Create profile",
       "creating": "Creating…",
+      "checking": "Checking…",
       "created": "{name} is ready",
       "saved": "Profile saved",
       "openNow": "Open now",
@@ -1751,6 +1757,7 @@
       "crumbLabel": "Breadcrumb"
     },
     "booksCheck": {
+      "notMatch": "Not a match",
       "onItem": {
         "field": {
           "amount": "Amount",
@@ -2672,6 +2679,7 @@
       }
     },
     "selfService": {
+      "checking": "Checking that you're a person…",
       "sending": "Sending…",
       "check": {
         "failed": "The check that you're a person couldn't run.",
@@ -3067,6 +3075,7 @@
       "progress": "{done} of {total} done",
       "done": "Done",
       "steps": {
+        "categories": "Review categories",
         "invoicing": "Invoicing details",
         "tax_authority": "Connect the Tax Authority",
         "scan": "Scan your first document",
@@ -4299,6 +4308,7 @@
       "until": "Up to {month}"
     },
     "accountantInvite": {
+      "checking": "Checking the invite…",
       "about": "{owner} wants you to read their profile.",
       "aboutNoOwner": "You're invited to read a profile.",
       "invited": "{owner} invited you to read {profile}",
@@ -4364,6 +4374,7 @@
       }
     },
     "firmInvite": {
+      "checking": "Checking the invitation…",
       "title": "Join {firm}?",
       "line": "As {role} · invited by {name}",
       "lineNoName": "As {role}",
@@ -6615,6 +6626,22 @@
       }
     },
     "categories": {
+      "review": {
+        "title": "Your categories",
+        "startFrom": "Start from",
+        "suggested": "Suggested",
+        "remove": "Remove",
+        "undo": "Undo",
+        "add": "Add",
+        "skip": "Skip",
+        "next": "Next"
+      },
+      "picker": {
+        "search": "Search or add",
+        "newNamed": "New category «{name}»",
+        "under": "Under",
+        "add": "Add"
+      },
       "title": "Categories",
       "new": "New category",
       "name": "Name",
@@ -7867,6 +7894,7 @@
       }
     },
     "ownerInvite": {
+      "checking": "Opening the invitation…",
       "invited": "{inviter} invited you to {profile}",
       "handoverInvited": "{inviter} asks you to take over {profile}",
       "forAddress": "For {masked} · ends {date}",

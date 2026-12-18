@@ -25,6 +25,8 @@ import {
 import { useNeedsCountLabels } from '../../data/needsReceiptCounts';
 import { useCustomerDirectory } from '../../data/queries';
 import { useExpenseCategories } from '../../data/expenseQueries';
+import { CategoryPicker } from '../../components/categoryPicker/CategoryPicker';
+import { useCategorySetup } from '../../components/categoryPicker/useCategorySetup';
 import { isMalafatMoney } from '../../data/profileRules';
 import {
   SECTION_ORDER,
@@ -350,6 +352,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
 
   const sectionLabel = (section: StatementSection) => t(`hosted.statements.sections.${section}`);
   const categoryOptions = categories.data ?? [];
+  const categorySetup = useCategorySetup();
 
   const columns = (): Column<ReviewRow>[] => [
     {
@@ -532,14 +535,18 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
               ))}
             </Select>
           )}
-          <Select aria-label={t('hosted.statements.bulk.category')} value="" onChange={(e) => e.target.value && bulkCategory(e.target.value)}>
-            <option value="">{t('hosted.statements.bulk.category')}</option>
-            {categoryOptions.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </Select>
+          {categorySetup ? (
+            <CategoryPicker profileId={profile.id} value="" onChange={(id) => id && bulkCategory(id)} place="statement" ariaLabel={t('hosted.statements.bulk.category')} placeholder={t('hosted.statements.bulk.category')} />
+          ) : (
+            <Select aria-label={t('hosted.statements.bulk.category')} value="" onChange={(e) => e.target.value && bulkCategory(e.target.value)}>
+              <option value="">{t('hosted.statements.bulk.category')}</option>
+              {categoryOptions.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          )}
         </div>
       )}
       {SECTION_ORDER.map((section) =>
@@ -633,6 +640,7 @@ function VendorLine({ row }: { row: ReviewRow }) {
 function RowDetail({ row, targetId, editable, send }: { row: ReviewRow; targetId: string; editable: boolean; send: (items: ReturnType<typeof itemFor>[]) => void }) {
   const { t, language } = useLanguage();
   const categories = useExpenseCategories(targetId);
+  const categorySetup = useCategorySetup();
   const customers = useCustomerDirectory(targetId);
   const choice = effectiveChoice(row);
   const customerList = useMemo(() => [...(customers.data?.values() ?? [])].sort((a, b) => a.name.localeCompare(b.name, language)), [customers.data, language]);
@@ -640,14 +648,18 @@ function RowDetail({ row, targetId, editable, send }: { row: ReviewRow; targetId
     const value = effectiveCategory(row) ?? '';
     return (
       <div className="hp-stmt-detail">
-        <Select aria-label={t('hosted.statements.categoryLabel')} value={value} disabled={!editable} onChange={(e) => e.target.value && send([patchItem(row, { categoryId: e.target.value })])}>
-          {!value && <option value="">{t('hosted.statements.noCategory')}</option>}
-          {(categories.data ?? []).map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </Select>
+        {categorySetup ? (
+          <CategoryPicker profileId={targetId} value={value} onChange={(id) => id && send([patchItem(row, { categoryId: id })])} place="statement" canCreate={editable} disabled={!editable} ariaLabel={t('hosted.statements.categoryLabel')} placeholder={t('hosted.statements.noCategory')} />
+        ) : (
+          <Select aria-label={t('hosted.statements.categoryLabel')} value={value} disabled={!editable} onChange={(e) => e.target.value && send([patchItem(row, { categoryId: e.target.value })])}>
+            {!value && <option value="">{t('hosted.statements.noCategory')}</option>}
+            {(categories.data ?? []).map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+        )}
         {isAiValue(row, 'category') && <AiCheck />}
       </div>
     );

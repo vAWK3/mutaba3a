@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback, useId } from 'react';
+import { useState, useRef, useEffect, useCallback, useId, type ReactNode } from 'react';
 import { cn } from '../../lib/utils';
 import { defaultAutoHighlight } from './typeaheadHighlight';
 import './EntityTypeahead.css';
@@ -11,6 +11,10 @@ export interface TypeaheadOption<T = unknown> {
   secondary?: string;
   /** MUT-1031: a short figure at the row's end (a vendor's usual amount), mono and never wrapped. */
   trailing?: string;
+  /** MUT-2138: a header above the run of options sharing this key (`label` and an optional icon). Options of one group sit together. */
+  group?: { key: string; label: string; icon?: ReactNode };
+  /** MUT-2138: picking it doesn't close the list or end the pick: `onSelect` opens a `panel` instead (New category). */
+  keepOpen?: boolean;
 }
 
 export interface EntityTypeaheadProps<T = unknown> {
@@ -44,6 +48,30 @@ export interface EntityTypeaheadProps<T = unknown> {
   flashSignal?: number;
   /** Caps what can be typed or pasted (MUT-851: names stop at the API's 200). */
   maxLength?: number;
+  /**
+   * MUT-2138: content that takes the list's place inside the dropdown (New category's name field); the list stays
+   * open while it is set. `close` closes the dropdown and puts focus back on the input.
+   */
+  panel?: (api: { close: () => void }) => ReactNode;
+  /** MUT-2138: the input's accessible name when no `<label htmlFor>` names it. */
+  ariaLabel?: string;
+  /** MUT-2138: the field failed validation (`aria-invalid`, the error border). */
+  invalid?: boolean;
+}
+
+function PanelSlot({ render, close }: { render: (api: { close: () => void }) => ReactNode; close: () => void }) {
+  return <>{render({ close })}</>;
+}
+
+/** Consecutive options sharing a group, each with its index in the flat list (the keyboard walks the flat list). */
+function groupRuns<T>(options: TypeaheadOption<T>[]) {
+  const runs: { group: TypeaheadOption<T>['group']; items: { option: TypeaheadOption<T>; index: number }[] }[] = [];
+  options.forEach((option, index) => {
+    const last = runs[runs.length - 1];
+    if (last && last.group?.key === option.group?.key && option.group) last.items.push({ option, index });
+    else runs.push({ group: option.group, items: [{ option, index }] });
+  });
+  return runs;
 }
 
 // The cues' lengths; EntityTypeahead.css animates over the same spans (--cascade-flash-duration, --create-success-duration).
@@ -66,6 +94,9 @@ export function EntityTypeahead<T = unknown>({
   describedBy,
   flashSignal,
   maxLength,
+  panel,
+  ariaLabel,
+  invalid,
 }: EntityTypeaheadProps<T>) {
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -127,7 +158,8 @@ export function EntityTypeahead<T = unknown>({
 
   // The list is only "open" for the keyboard when something is actually shown. Never while a pick is saving: the input
   // keeps focus then (read-only, A1), and a second pick there would be overwritten when the first one lands (MUT-318).
-  const isListVisible = isOpen && !selecting && options.length > 0;
+  const panelOpen = Boolean(panel);
+  const isListVisible = isOpen && !selecting && (options.length > 0 || panelOpen);
   // An empty box highlights nothing, even if the last typed text would (a failed pick may have emptied it)
   const autoIndex = inputValue.trim() ? autoHighlight(options, typedText) : -1;
   const highlightedIndex = highlight === 'auto' ? autoIndex : highlight;
@@ -148,6 +180,7 @@ export function EntityTypeahead<T = unknown>({
     (option: TypeaheadOption<T>) => {
       if (selectingRef.current) return;
       const result = onSelect(option);
+      if (option.keepOpen) return;
       setIsOpen(false);
       setHighlight(-1);
       setTypedUnresolved(false);
@@ -206,6 +239,11 @@ export function EntityTypeahead<T = unknown>({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (panelOpen) {
+      // The panel owns the keys while it is open (its own field handles Enter and Escape).
+      if (e.key === 'Enter') e.preventDefault();
+      return;
+    }
     if (e.key === 'Enter') {
       handleEnter(e);
       return;
@@ -241,6 +279,12 @@ export function EntityTypeahead<T = unknown>({
     }
   };
 
+  const closeAndFocus = () => {
+    setIsOpen(false);
+    setHighlight(-1);
+    inputRef.current?.focus();
+  };
+
   const handleFocus = () => {
     setIsOpen(true);
     onFocus?.();
@@ -267,7 +311,7 @@ export function EntityTypeahead<T = unknown>({
         ref={inputRef}
         id={id}
         type="text"
-        className="input"
+        className={cn('input', invalid && 'input-error')}
         value={inputValue}
         onChange={handleInputChange}
         onKeyDown={handleKeyDown}
@@ -289,6 +333,8 @@ export function EntityTypeahead<T = unknown>({
         }
         aria-busy={selecting || undefined}
         aria-describedby={describedBy}
+        aria-label={ariaLabel}
+        aria-invalid={invalid || undefined}
       />
 
       {isListVisible && (
@@ -296,47 +342,66 @@ export function EntityTypeahead<T = unknown>({
           ref={dropdownRef}
           id={listboxId}
           className="entity-typeahead-dropdown"
-          role="listbox"
+          role={panel ? undefined : 'listbox'}
         >
-          {options.map((option, index) => (
-            <button
-              key={option.id}
-              id={optionId(index)}
-              type="button"
-              className={cn(
-                'entity-typeahead-option',
-                highlightedIndex === index && 'highlighted',
-                option.isNew && 'is-new'
-              )}
-              onClick={() => handleSelectOption(option)}
-              onMouseEnter={() => setHighlight(index)}
-              role="option"
-              aria-selected={highlightedIndex === index}
-            >
-              {option.isNew ? (
-                <>
-                  <span className="entity-typeahead-create-label">
-                    {createLabel || '+'}:
-                  </span>
-                  <span className="entity-typeahead-name">{option.label}</span>
-                </>
-              ) : (
-                <>
-                  <span className="entity-typeahead-name">{option.label}</span>
-                  {option.secondary && (
-                    <span className="entity-typeahead-secondary">
-                      {option.secondary}
-                    </span>
-                  )}
-                  {option.trailing && (
-                    <bdi className="entity-typeahead-trailing" dir="ltr">
-                      {option.trailing}
-                    </bdi>
-                  )}
-                </>
-              )}
-            </button>
-          ))}
+          {panel
+            ? <PanelSlot render={panel} close={closeAndFocus} />
+            : groupRuns(options).map((run) => {
+                const rows = run.items.map(({ option, index }) => (
+                  <button
+                    key={option.id}
+                    id={optionId(index)}
+                    type="button"
+                    className={cn(
+                      'entity-typeahead-option',
+                      highlightedIndex === index && 'highlighted',
+                      option.isNew && 'is-new'
+                    )}
+                    onClick={() => handleSelectOption(option)}
+                    onMouseEnter={() => setHighlight(index)}
+                    role="option"
+                    aria-selected={highlightedIndex === index}
+                    aria-setsize={options.length}
+                    aria-posinset={index + 1}
+                  >
+                    {option.isNew && option.keepOpen ? (
+                      <span className="entity-typeahead-create-label">{option.label}</span>
+                    ) : option.isNew ? (
+                      <>
+                        <span className="entity-typeahead-create-label">
+                          {createLabel || '+'}:
+                        </span>
+                        <span className="entity-typeahead-name">{option.label}</span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="entity-typeahead-name">{option.label}</span>
+                        {option.secondary && (
+                          <span className="entity-typeahead-secondary">
+                            {option.secondary}
+                          </span>
+                        )}
+                        {option.trailing && (
+                          <bdi className="entity-typeahead-trailing" dir="ltr">
+                            {option.trailing}
+                          </bdi>
+                        )}
+                      </>
+                    )}
+                  </button>
+                ));
+                if (!run.group) return rows;
+                const headerId = `${listboxId}-group-${run.group.key}`;
+                return (
+                  <div key={`group-${run.group.key}`} role="group" aria-labelledby={headerId}>
+                    <div id={headerId} className="entity-typeahead-group" role="presentation">
+                      {run.group.icon}
+                      <span>{run.group.label}</span>
+                    </div>
+                    {rows}
+                  </div>
+                );
+              })}
         </div>
       )}
     </div>

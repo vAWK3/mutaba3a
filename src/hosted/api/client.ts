@@ -1579,6 +1579,13 @@ export const api = {
   updateExpenseCategory: (profileId: string, categoryId: string, body: UpdateExpenseCategoryRequest, version: string) =>
     request<ExpenseCategory>('PATCH', `/v1/expense-categories/${encodeURIComponent(categoryId)}`, { profileId, body, ifMatchVersion: version }),
 
+  /** MUT-2139 (ADR-647): what each template would change, the Suggested block, and the categories review (one write). */
+  categoryOffers: (profileId: string) => request<Get<'/v1/expense-categories/offers'>>('GET', '/v1/expense-categories/offers', { profileId }),
+  applyCategoryOffers: (profileId: string, body: Schemas['ApplyCategoryOffersRequest'], idempotencyKey: string) =>
+    request<Schemas['CategoryChanges']>('POST', '/v1/expense-categories/offers/apply', { profileId, body, idempotencyKey }),
+  reviewCategories: (profileId: string, body: Schemas['ReviewCategoriesRequest'], idempotencyKey: string) =>
+    request<Schemas['CategoryChanges']>('POST', '/v1/expense-categories/review', { profileId, body, idempotencyKey }),
+
   // MUT-254: the vendor typeahead (suggestions only; saving an expense links its vendor on the server).
   vendors: (profileId: string, query: Query<'/v1/vendors'>) =>
     request<Get<'/v1/vendors'>>('GET', '/v1/vendors', { profileId, query }),

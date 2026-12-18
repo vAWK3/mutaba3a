@@ -33,6 +33,7 @@ const ALLOWED_GETS = [
   'GET /v1/bill-payments/{billPaymentId}',
   'GET /v1/bills',
   'GET /v1/bills/{billId}',
+  'GET /v1/bills/{billId}/link-matches',
   // MUT-1060, MUT-1061: the books check's reads (an accountant reads a client's report; every fix is a write, refused).
   'GET /v1/books-check/batches/{batchId}',
   'GET /v1/books-check/counts',
@@ -51,6 +52,7 @@ const ALLOWED_GETS = [
   'GET /v1/expenses/needs-receipt',
   'GET /v1/expenses/streak',
   'GET /v1/expenses/{expenseId}',
+  'GET /v1/expenses/{expenseId}/link-matches',
   'GET /v1/expenses/{expenseId}/receipts/{receiptId}/download',
   // MUT-660: documents due, read under the grant when the owner holds `invoicing`.
   'GET /v1/documents-due',
@@ -63,6 +65,7 @@ const ALLOWED_GETS = [
   // MUT-1641 (ADR-496, M6): the chip counts and a document's log; recipients come back null for an accountant.
   'GET /v1/issued-documents/counts',
   'GET /v1/issued-documents/{documentId}/events',
+  'GET /v1/issued-documents/{documentId}/link-matches',
   // MUT-1599: a document's internal notes; the accountant adds and changes their own (ALLOWED_NOTE_WRITES).
   'GET /v1/issued-documents/{documentId}/notes',
   'GET /v1/issued-documents/{documentId}/pdf',
@@ -118,6 +121,7 @@ const ALLOWED_GETS = [
   'GET /v1/receipts/counts',
   'GET /v1/receipts/{receiptId}',
   'GET /v1/receipts/{receiptId}/download',
+  'GET /v1/receipts/{receiptId}/link-targets',
   // MUT-1143: the original email behind a receipt from email.
   'GET /v1/receipts/{receiptId}/original-email',
   'GET /v1/receivables',
@@ -192,7 +196,7 @@ const call = (op: Operation, query = '') =>
 beforeAll(async () => {
   storage = new MemoryAttachmentStorage();
   // MUT-507: the invoice inbox is mounted (INVOICE_INBOX, on the OCR reader), so its routes are walked too: never an accountant's.
-  h = issuingHarness({ cheques: true, supplierCredits: true, vatAtRisk: true, reviewInbox: true, booksCheck: { fx: null }, receiptsLibrary: true, attachments: storage, periodDownloads: true, receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } }, invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true }, invoiceCopies: true, taxAuthority: { client: new FakeTaxAuthority(), box: new TokenBox('matrix-secret-with-at-least-32-characters'), stateSecret: 'matrix-state', accountingSoftwareNumber: 987654321 } });
+  h = issuingHarness({ cheques: true, supplierCredits: true, linkedPapers: true, vatAtRisk: true, reviewInbox: true, booksCheck: { fx: null }, receiptsLibrary: true, attachments: storage, periodDownloads: true, receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } }, invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true }, invoiceCopies: true, taxAuthority: { client: new FakeTaxAuthority(), box: new TokenBox('matrix-secret-with-at-least-32-characters'), stateSecret: 'matrix-state', accountingSoftwareNumber: 987654321 } });
   owner = await person(h, { displayName: 'Basel Sader' });
   profileId = await businessOf(h, owner, 'Sader Studio');
   const other = await businessOf(h, owner, 'Other Studio');

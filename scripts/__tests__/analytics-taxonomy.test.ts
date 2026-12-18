@@ -414,6 +414,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.200.0': '99c5b9688a352d0614f0e21d376385f653a88e19fcba032f4e63e43252852964',
   // MUT-2136 (epic MUT-1402): category_created {place, group}, category_offer_applied, categories_review_shown|completed|skipped, expense_client_switch_toggled; portal, ios, android.
   '2.201.0': '012b69539863cddbf75cd96a273c52f6132b4677d4cbde69dbe2c2bf178aed4a',
+  // MUT-2138: category_created place gains bill.
+  '2.202.0': 'f179c76bd4d2e1fe56620adea0b05316dae5566fad22858b1df82fa530342aa0',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

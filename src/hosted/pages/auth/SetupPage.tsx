@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLanguage, useT } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import { Button } from '../../../components/ui/Button';
-import { api, ApiError, retryMinutes, type Me, type SetupLinkCheck, type SetupLinkRefusal, type TwoFactorChallenge } from '../../api/client';
+import { api, ApiError, retryMinutes, type HostedProfile, type Me, type SetupLinkCheck, type SetupLinkRefusal, type TwoFactorChallenge } from '../../api/client';
 import { trackPartnerSignupAttributed } from '../../analytics/portalAnalytics';
 import { ErrorIcon } from '../../../components/icons/generated';
 import { DEFAULT_HOSTED_CURRENCY } from '../../format/currencies';
@@ -24,6 +24,7 @@ import { UnderReviewNotice } from './UnderReviewNotice';
 import { SetupPasskeyStep, type SetupLinkKind } from './SetupPasskeyStep';
 import { SignupChoiceStep } from './SignupChoiceStep';
 import { SignupBusinessStep } from './SignupBusinessStep';
+import { SignupCategoriesStep } from './SignupCategoriesStep';
 import { SignupScanTour } from './SignupScanTour';
 import { SignupAiStep } from './SignupAiStep';
 import { aiStepDue, nextScanStage, pathStartFor, type PathStage, type SignupChoice } from './signupPath';
@@ -701,6 +702,8 @@ function SignupPath({ stage, onStage, wantedPlan }: { stage: PathStage; onStage:
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [afterAi, setAfterAi] = useState<(() => void) | null>(null);
+  // MUT-2139: the business just made, and where its path goes once Your categories is done.
+  const [categories, setCategories] = useState<{ profileId: string; go: () => void } | null>(null);
   // MUT-365: a plan chosen with the sign-up ends the path in Billing › Subscribe on it, not on the page itself.
   const overlay = wantedPlan ? { search: subscribeOverlayOf(wantedPlan) } : {};
   const finish = async (go: () => void) => {
@@ -716,10 +719,29 @@ function SignupPath({ stage, onStage, wantedPlan }: { stage: PathStage; onStage:
       </SetupLayout>
     );
   }
-  if (stage === 'business') {
+  if (stage === 'categories' && categories) {
     return (
       <SetupLayout>
-        <SignupBusinessStep onCreated={(profile) => void finish(() => void navigate({ to: '/p/$profileId', params: { profileId: profile.id }, ...overlay, replace: true } as never))} />
+        <SignupCategoriesStep profileId={categories.profileId} onFinished={() => void finish(categories.go)} />
+      </SetupLayout>
+    );
+  }
+  if (stage === 'categories') return null;
+  if (stage === 'business') {
+    const onCreated = async (profile: HostedProfile) => {
+      const go = () => void navigate({ to: '/p/$profileId', params: { profileId: profile.id }, ...overlay, replace: true } as never);
+      // MUT-2139: Your categories comes next while CATEGORY_SETUP is on (read fresh, as the AI step's ask is).
+      const me = await queryClient.fetchQuery({ queryKey: ME_KEY, queryFn: () => api.me({ signal: AbortSignal.timeout(ME_TIMEOUT_MS) }), staleTime: 0 }).catch(() => null);
+      if (me?.user.features.includes('category_setup')) {
+        setCategories({ profileId: profile.id, go });
+        onStage('categories');
+        return;
+      }
+      void finish(go);
+    };
+    return (
+      <SetupLayout>
+        <SignupBusinessStep onCreated={(profile) => void onCreated(profile)} />
       </SetupLayout>
     );
   }
