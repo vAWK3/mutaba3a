@@ -211,11 +211,13 @@
         "every": {
           "1": "month",
           "2": "2 months",
+          "3": "3 months",
           "12": "year"
         },
         "everyLine": {
           "1": "Every month",
           "2": "Every 2 months",
+          "3": "Every 3 months",
           "12": "Every year"
         },
         "onDay": "On day",
@@ -249,7 +251,12 @@
         "endAskNone": "End this repeat?",
         "repeating": "Repeating",
         "late": "Overdue",
-        "skip": "Skip"
+        "skip": "Skip",
+        "noRepeat": "Doesn’t repeat",
+        "offer": "Issue this to {customer} every month?",
+        "offerYes": "Every month on the 1st",
+        "notNow": "Not now",
+        "cancel": "Cancel"
       },
     "officeBook": {
       "recordIncome": "Record income",

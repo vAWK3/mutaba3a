@@ -63,6 +63,10 @@ const ALLOWED_GETS = [
   // MUT-660: documents due, read under the grant when the owner holds `invoicing`.
   'GET /v1/documents-due',
   'GET /v1/documents-due/count',
+  // MUT-2008, MUT-2219: an accountant reads a profile's repeat schedules and a document's repeat.
+  'GET /v1/issued-documents/{documentId}/repeat',
+  'GET /v1/repeat-schedules',
+  'GET /v1/repeat-schedules/{scheduleId}',
   // MUT-1651 (D9): income marked not for invoice; money, never an expense row without a receipt.
   'GET /v1/income/without-document',
   // MUT-568: issued documents, read under the grant when the owner holds `invoicing`.
@@ -361,7 +365,7 @@ describe('the accountant route matrix (MUT-559)', () => {
       const res = await h.app.request(`${path}${QUERIES[key] ?? ''}`, { headers: accountant.on(profileId) });
       // The streak is a person's own personal profile's (409 NOT_PERSONAL on a shared business profile).
       // A schedule nobody made (MUT-2008) and a kind with no paper (MUT-2012) are 404 from the handler too. A batch nobody uploaded is 404 from the handler itself (MUT-1061), after the guard let the accountant in; so is the original email of a receipt that was uploaded (MUT-1143).
-      const expected = key === 'GET /v1/expenses/streak' ? 409 : key === 'GET /v1/books-check/batches/{batchId}' || key === 'GET /v1/receipts/{receiptId}/original-email' || key === 'GET /v1/repeat-schedules/{scheduleId}' || key === 'GET /v1/business-papers/{kind}/file' ? 404 : 200;
+      const expected = key === 'GET /v1/expenses/streak' ? 409 : key === 'GET /v1/issued-documents/{documentId}/repeat' ? 200 : key === 'GET /v1/books-check/batches/{batchId}' || key === 'GET /v1/receipts/{receiptId}/original-email' || key === 'GET /v1/repeat-schedules/{scheduleId}' || key === 'GET /v1/business-papers/{kind}/file' ? 404 : 200;
       if (res.status !== expected) wrong.push(`${key} → ${res.status} ${await res.text()}`);
     }
     expect(wrong).toEqual([]);

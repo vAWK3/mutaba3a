@@ -60,6 +60,9 @@ import { ManualAllocationPanel } from './ManualAllocationPanel';
 import { Drawer } from './Drawer';
 import { Skeleton } from './QueryView';
 import { useToast } from './Toast';
+import { IssueRepeatRow } from './repeat/IssueRepeatRow';
+import { endOf, REPEATABLE, repeatOn, type RepeatForm } from '../data/repeatRules';
+import { trackRepeat } from '../analytics/repeatAnalytics';
 import { TwoFactorIssuingPrompt } from '../twoFactor/TwoFactorIssuingPrompt';
 import { documentRefusedNow, limitFromUsage, meterWarns, nextPlanOf, planLimitOf, sellablePlanOf, upgradeOffered, type PlanUsage, type StarterMeter } from '../data/planUsage';
 import { useStarterUsage } from '../data/useStarterUsage';
@@ -268,6 +271,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const [reference, setReference] = useState('');
   const [receivedOn, setReceivedOn] = useState(today);
   const [notes, setNotes] = useState('');
+  // MUT-2219 (W2 A): a repeat set while issuing; the schedule is made from the new document once it is issued.
+  const [repeat, setRepeat] = useState<RepeatForm | null>(null);
   const [tried, setTried] = useState(false);
   // MUT-1975: the share converted, why the lines differ (when they do), and a quote's valid-until (+30 days until typed).
   const [shareInput, setShareInput] = useState<ShareInput>({ mode: 'FULL', percent: '', amount: '' });
@@ -665,6 +670,22 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     }
   };
 
+  // The Repeat row: only where repeating is on, for a type that can repeat, with a customer, and not for a date a schedule asked for.
+  const repeatRowShown = repeatOn(me?.user.features) && (REPEATABLE as readonly string[]).includes(docType) && customerId !== '' && !start.fromRepeat;
+  const afterIssue = (doc: IssuedDocument) => {
+    const end = repeatRowShown && repeat ? endOf(repeat) : null;
+    if (!repeat || !end) return onIssued(doc);
+    api
+      .createRepeatSchedule(profile.id, { fromDocumentId: doc.id, interval: repeat.interval, day: repeat.day, firstDate: repeat.firstDate, end })
+      .then(() => {
+        trackRepeat('document_repeat_set', { interval: repeat.interval, from: 'issue', end: end.kind });
+        void queryClient.invalidateQueries({ queryKey: profileKey(profile.id, 'repeat-schedules') });
+        void queryClient.invalidateQueries({ queryKey: profileKey(profile.id, 'documents-due') });
+      })
+      .catch(() => toast(t('hosted.repeat.notSaved')))
+      .finally(() => onIssued(doc));
+  };
+
   const send = (sent: IssueDocumentRequest, via?: 'continue') => {
     held.current = sent;
     setIssuedFor(serialized);
@@ -719,7 +740,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             });
           }
           if (via) void trackPortal('issue_allocation_decision', { choice: via, by: 'owner', result: 'done', where: 'drawer' });
-          onIssued(doc);
+          afterIssue(doc);
         },
         onError: (error) => {
           if (via) void trackPortal('issue_allocation_decision', { choice: via, by: 'owner', result: 'failed', where: 'drawer' });
@@ -1406,6 +1427,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           )}
 
           <Input label={t('hosted.issue.printedNotes')} id={`${formId}-notes`} value={notes} dir="auto" maxLength={500} onChange={(e) => setNotes(e.target.value)} />
+
+          {repeatRowShown && <IssueRepeatRow value={repeat} today={today} onChange={setRepeat} />}
 
           {manual && (
             <ManualAllocationPanel

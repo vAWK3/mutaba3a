@@ -3083,8 +3083,8 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-2008 (epic MUT-2005, ADR-657; contract 2.204.0): a repeat schedule was made (POST /v1/repeat-schedules answered). Never the customer, an amount or a date.",
       "properties": {
-        "interval": { "type": "integer", "description": "Months between dates: 1, 2 or 12. (2.204.0: an integer, as the phone sends it; the enum of 2.204.0 broke the snake_case rule.)" },
-        "from": { "type": "enum", "values": ["document", "draft"], "description": "Made from an issued document or from the drawer's draft." },
+        "interval": { "type": "integer", "description": "Months between dates: 1, 2, 3 or 12 (3 since 2.205.0, MUT-2219 gaps). (2.204.0: an integer, as the phone sends it; the enum of 2.203.0 broke the snake_case rule.)" },
+        "from": { "type": "enum", "values": ["document", "draft", "issue", "offer"], "description": "Made from an issued document (Repeat on its page), from the drawer's draft, with the Repeat row while issuing (issue), or from the offer after issuing (offer; issue and offer since 2.205.0)." },
         "end": { "type": "enum", "values": ["none", "date", "count"], "description": "How it ends." }
       }
     },
@@ -3094,6 +3094,11 @@
       "properties": {
         "change": { "type": "enum", "values": ["lines", "interval", "day", "end", "paused", "resumed", "ended"], "description": "What changed." }
       }
+    },
+    "document_repeat_offer_declined": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2219 (gaps): Not now on the offer made after issuing (\"Issue this every month?\"). Never the customer or the document.",
+      "properties": {}
     },
     "document_repeat_skipped": {
       "emitters": ["portal", "ios", "android"],

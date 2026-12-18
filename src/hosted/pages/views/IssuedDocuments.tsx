@@ -531,7 +531,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
               </h1>
               {d.docType === 'DELIVERY_NOTE' ? <DeliveryNoteStatusLine doc={d} /> : <IssuedStatusLine ref={statusRef} key={stateKey} status={status} currency={cur} changed={stateChanged} />}
               {d.docType === 'QUOTE' && d.quote && acceptOn && <QuoteAcceptBlock profileId={profile.id} doc={d} canIssue={writable} number={docTitle(t, d)} />}
-              {repeatFeature && <RepeatBlock profile={profile} doc={d} canIssue={writable} />}
+              {repeatFeature && <RepeatBlock profile={profile} doc={d} canIssue={writable} justIssued={justIssued} />}
               <dl className="hp-issued-facts">
                 <div>
                   <dt>{t('hosted.issue.colClient')}</dt>

@@ -1503,6 +1503,9 @@ export const api = {
   /** MUT-2219 (MUT-2008): repeat schedules. A schedule only proposes; each date shows in To issue. */
   repeatSchedules: (profileId: string, query: { customerId?: string; withEnded?: 'true' } = {}, signal?: AbortSignal) =>
     request<{ items: Schemas['RepeatSchedule'][] }>('GET', '/v1/repeat-schedules', { profileId, query, signal }),
+  /** MUT-2219 (gaps): the schedule set from this document, and the schedule and date it was issued for. */
+  documentRepeat: (profileId: string, documentId: string, signal?: AbortSignal) =>
+    request<Schemas['DocumentRepeat']>('GET', `/v1/issued-documents/${encodeURIComponent(documentId)}/repeat`, { profileId, signal }),
   createRepeatSchedule: (profileId: string, body: Schemas['CreateRepeatScheduleRequest']) => request<Schemas['RepeatSchedule']>('POST', '/v1/repeat-schedules', { profileId, body }),
   changeRepeatSchedule: (profileId: string, schedule: Schemas['RepeatSchedule'], body: Schemas['PatchRepeatScheduleRequest']) =>
     request<Schemas['RepeatSchedule']>('PATCH', `/v1/repeat-schedules/${encodeURIComponent(schedule.id)}`, { profileId, body, ifMatchVersion: String(schedule.version) }),

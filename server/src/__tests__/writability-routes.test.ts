@@ -206,7 +206,8 @@ describe('every route sits inside the matrix', () => {
     // Two reads merged on 2026-12-18 without this count (it read 115 on mac-main); MUT-2012: the business papers' three reads (list, history, file; dark here, 404); MUT-2008: the repeat schedules' three reads (list, one, issue-start); MUT-2007: the saved items' list (dark here, 404).
     // MUT-2057: the cheque return reasons (pack data) make 123.
     // MUT-2274: the business's ways to pay and a customer's (dark here, 404) make 125.
-    expect(SESSION_READS.length).toBe(125);
+    // MUT-2219 gaps: a document's repeat (GET /v1/issued-documents/{documentId}/repeat) makes 126.
+    expect(SESSION_READS.length).toBe(126);
   });
 
   it.each(SCOPED.map((op) => [op.key, op] as const))('%s: each scope is a matrix row, granted by every principal it declares', (_key, op) => {
