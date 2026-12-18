@@ -306,17 +306,32 @@ export const SETUP_AI_STEP = {
   ar: { title: 'قراءة الإيصالات بالذكاء الاصطناعي؟', agree: 'أوافق وأشغّل', notNow: 'ليس الآن' },
 } as const;
 
+/** MUT-2139: the "Your categories" step after Your business, shown while CATEGORY_SETUP is on. Flows about something else Skip it. */
+export const SETUP_CATEGORIES_STEP = {
+  en: { title: 'Your categories', skip: 'Skip' },
+  ar: { title: 'تصنيفاتك', skip: 'تخطّي' },
+} as const;
+
 /**
- * MUT-1647: with RECEIPT_AI on (the env runs the OCR sidecar) a new account ends signup on the AI reading agreement.
- * Flows about something else answer it with Not now when it comes; without it they go on unchanged. Waits until the
- * page either leaves /setup or shows the step.
+ * MUT-1647 + MUT-2139: a new account may end signup on the "Your categories" step (CATEGORY_SETUP on) and then on the AI
+ * reading agreement (RECEIPT_AI on, the env runs the OCR sidecar). Flows about something else answer the categories with
+ * Skip and the agreement with Not now when they come; without them they go on unchanged. Waits until the page either leaves
+ * /setup or shows a step, and loops because the agreement follows the categories.
  */
 export async function passSetupAiStep(page: Page, language: 'en' | 'ar' = 'en'): Promise<void> {
-  const copy = SETUP_AI_STEP[language];
-  const heading = page.getByRole('heading', { level: 2, name: copy.title });
-  const left = page.waitForURL((url) => !url.pathname.startsWith('/setup'), { timeout: 15_000 }).then(() => 'left' as const);
-  const shown = heading.waitFor({ timeout: 15_000 }).then(() => 'shown' as const);
-  if ((await Promise.race([left, shown]).catch(() => 'left' as const)) === 'shown') await page.getByRole('button', { name: copy.notNow }).click();
+  const ai = SETUP_AI_STEP[language];
+  const categories = SETUP_CATEGORIES_STEP[language];
+  const aiHeading = page.getByRole('heading', { level: 2, name: ai.title });
+  const categoriesHeading = page.getByRole('heading', { level: 1, name: categories.title });
+  for (let step = 0; step < 3; step += 1) {
+    const left = page.waitForURL((url) => !url.pathname.startsWith('/setup'), { timeout: 15_000 }).then(() => 'left' as const);
+    const aiShown = aiHeading.waitFor({ timeout: 15_000 }).then(() => 'ai' as const);
+    const categoriesShown = categoriesHeading.waitFor({ timeout: 15_000 }).then(() => 'categories' as const);
+    for (const pending of [left, aiShown, categoriesShown]) pending.catch(() => undefined); // the losers time out unobserved
+    const outcome = await Promise.race([left, aiShown, categoriesShown]).catch(() => 'left' as const);
+    if (outcome === 'left') return;
+    await page.getByRole('button', { name: outcome === 'ai' ? ai.notNow : categories.skip }).click();
+  }
 }
 
 /** MUT-788: the first screen of a signup link's /setup, "What will you track?", and its two tiles. */
