@@ -446,7 +446,7 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | download (P) | Download | تنزيل | הורדה | common | - | none: product word | ar: تحميل (download), نزّل | he: דאונלוד | تحميل meant upload, download and loading. |
 | export (P) | Export | تصدير | ייצוא | common | - | none: product word | he: יצוא | - |  |
 | scan (P) | Scan | مسح | סריקה | common | - | none: product word | ar: امسح, صوّر, تصوير · he: צילום, צלמו · en: Photograph, Snap | - | Most-used and the market keyword (مسح الفواتير). Store copy may say photograph. |
-| undo (P) | Undo | تراجع | ביטול פעולה | common | - | none: product word | he: ביטול (snackbar) | - |  |
+| undo (P) | Undo | تراجع | ביטול פעולה | common | - | none: product word | he: ביטול (snackbar) | - | An Undo button reads ביטול פעולה; plain ביטול is Cancel (Basel 2026-12-18). Older plain-ביטול undo strings are MUT-2202. |
 | done (P) | Done | تم | סיום | common | - | none: product word | ar: تمّ, مكتمل · he: בוצע, הושלם | he: גמרתי, הושלם בהצלחה |  |
 | next (P) | Next | التالي | הבא | common | - | none: product word | ar: متابعة · en: Continue | ar: متابعة (button: it is the brand) · he: המשך | «متابعة» is the Arabic brand name. |
 | back (P) | Back | رجوع | חזרה | common | - | none: product word | - | he: חזור |  |

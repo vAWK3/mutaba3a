@@ -1,3 +1,7 @@
+## 2026-12-18 - Copy (Basel): Hebrew Undo is ביטול פעולה
+- Why: plain ביטול is also Cancel; on an Undo button it can read as dismiss.
+- Changed: Hide Personal's Hebrew undo (portal and phone); glossary `undo` note. The other undo strings: MUT-2202 (tech-debt, epic MUT-804).
+
 ## 2026-12-18 - Copy (MUT-2124, Basel): Ways to log, one group name; phone guide bundle re-copied
 - Why: the epic table said Ways to record; the portal said Ways to log (en) and דרכים לרישום (he), the phone Ways to record and דרכי רישום.
 - Changed: en Ways to log and he דרכי רישום everywhere; glossary rows ways-to-log and logging-starts-in (md and json); ar help line says «إيقافه يعيدها» (glossary: إيقاف). The spelling change touched two phone guides: bundle re-copied, both sha256 pins moved.

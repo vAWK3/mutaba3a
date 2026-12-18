@@ -6011,7 +6011,8 @@
     "personal": "shared",
     "heGlossaryTerms": [
       "Undo"
-    ]
+    ],
+    "note": "An Undo button reads ביטול פעולה; plain ביטול is Cancel (Basel 2026-12-18). Older plain-ביטול undo strings are MUT-2202."
   },
   {
     "id": "done",
