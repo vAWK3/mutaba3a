@@ -493,6 +493,8 @@ const app = createApp({
   repeatDocuments: config.REPEAT_DOCUMENTS,
   // MUT-2009 (epic MUT-2005): importing customers and suppliers from a CSV or Excel file: the /v1/contact-imports routes and `contact_import` in /v1/me features.
   contactImport: config.CONTACT_IMPORT,
+  // MUT-2211 (epic MUT-2005): exporting a list as CSV or Excel: the /v1/list-exports routes and `list_export` in /v1/me features.
+  listExport: config.LIST_EXPORT,
   // MUT-1662 (ADR-537): Won't be paid, on unless WRITE_OFF=false.
   writeOff: config.WRITE_OFF,
   // MUT-1481 (ADR-534): payment lines, dark unless PAYMENT_LINES.

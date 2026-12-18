@@ -892,6 +892,12 @@ variable "contact_import" {
   default     = false
 }
 
+variable "list_export" {
+  description = "MUT-2211 (epic MUT-2005): sets LIST_EXPORT=true: exporting a list as CSV or Excel: the /v1/list-exports routes and `list_export` in /v1/me features. false (default) = off."
+  type        = bool
+  default     = false
+}
+
 variable "category_setup" {
   description = "MUT-2136 (epic MUT-1402, ADR-648): sets CATEGORY_SETUP=true: /v1/me names `category_setup` (the portal and phone show grouped categories, New category and the categories review) and Get started gains the `categories` step on business profiles. Needs the mut2136 migration. The category groups, offers and review routes are additive and on either way. false (default) = the clients keep today's category picker."
   type        = bool

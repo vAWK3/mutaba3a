@@ -11374,3 +11374,22 @@ export const ContactImportResultSchema = z
     rows: z.array(z.object({ rowIndex: z.number().int(), result: z.enum(['created', 'skipped', 'merged', 'refused']), reason: z.string().optional(), recordId: uuid.optional() })),
   })
   .openapi('ContactImportResult', { description: `MUT-2009: the answer per row. A second commit of the same import answers this one again. ${CONTACT_IMPORT_SINCE}` });
+// ---- MUT-2211 (epic MUT-2005, ADR-672): export a list as CSV or Excel ----
+
+export const ListExportRequestSchema = z
+  .object({
+    list: z.enum(['income', 'expenses', 'customers', 'documents', 'suppliers']),
+    format: z.enum(['csv', 'xlsx']),
+    language: z.enum(['ar', 'en', 'he']).default('en').openapi({ description: 'The headers\' language; an Arabic or Hebrew XLSX is right to left.' }),
+    filters: z
+      .record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.array(z.string())]))
+      .default({})
+      .openapi({ description: 'The query the list route takes, as the screen sends it (repeatable keys as arrays). `limit`, `cursor` and `count` are ignored.' }),
+  })
+  .openapi('ListExportRequest');
+
+export const ListExportStartedSchema = z
+  .object({ ticket: z.string(), expiresAt: z.string().datetime(), rows: z.number().int(), filename: z.string() })
+  .openapi('ListExportStarted', { description: 'MUT-2211: the file is ready for 120 seconds; `rows` are the data rows in it.' });
+
+export const ListExportStreamRequestSchema = z.object({ ticket: z.string().min(1).max(2000) }).openapi('ListExportStreamRequest');

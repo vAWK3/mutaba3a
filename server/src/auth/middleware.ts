@@ -227,6 +227,8 @@ export type AppEnv = {
     repeatDocuments: boolean;
     /** MUT-2009 (epic MUT-2005) (app-shell.ts, from CONTACT_IMPORT): importing customers and suppliers from a CSV or Excel file: the /v1/contact-imports routes and `contact_import` in /v1/me features. */
     contactImport: boolean;
+    /** MUT-2211 (epic MUT-2005) (app-shell.ts, from LIST_EXPORT): exporting a list as CSV or Excel: the /v1/list-exports routes and `list_export` in /v1/me features. */
+    listExport: boolean;
     /** MUT-1662 (app-shell.ts, from WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. */
     writeOff: boolean;
     /** MUT-1662: the sink of the server's own analytics events (`serverEvents` in docs/analytics/events.json): a structured log line until the API has a PostHog client. */

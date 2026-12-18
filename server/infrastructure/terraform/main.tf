@@ -1353,6 +1353,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2211 (epic MUT-2005): exporting a list as CSV or Excel: the /v1/list-exports routes and `list_export` in /v1/me features.
+        dynamic "env" {
+          for_each = var.list_export ? { LIST_EXPORT = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-2175 (ADR-643): papers linked from outside MTB3A; off = the fields are absent and the routes answer 404.
         dynamic "env" {
           for_each = var.linked_papers ? { LINKED_PAPERS = "true" } : {}
@@ -2637,6 +2645,17 @@ resource "google_storage_bucket" "attachments" {
     }
     condition {
       age = 1
+    }
+  }
+
+  # MUT-2211 (ADR-672): a list export's file lives from its POST to its one read (two minutes); one never read goes after a day.
+  lifecycle_rule {
+    action {
+      type = "Delete"
+    }
+    condition {
+      age            = 1
+      matches_prefix = ["list-exports/"]
     }
   }
 }
