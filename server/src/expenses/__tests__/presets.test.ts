@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { categoryNameKey } from '../names.js';
-import { displayCategoryNames, GENERAL_PRESET, LAW_FIRM_PRESET, PERSONAL_PRESET, presetFor, presetKeyForName, presetNameKeys, RETIRED_TEMPLATES } from '../presets.js';
+import { CATEGORY_GROUP_KEYS } from '../category-groups.js';
+import { displayCategoryNames, FARM_ENTRIES, GENERAL_PRESET, LAW_FIRM_PRESET, PERSONAL_PRESET, presetFor, presetKeyForName, presetNameKeys, RETIRED_TEMPLATES, SERVICES_ENTRIES, WHOLESALE_ENTRIES } from '../presets.js';
 
 /**
  * MUT-42 D2 checked these presets against the offline app's copy. MUT-445 (ADR-203) retired that app and its
@@ -61,7 +62,7 @@ describe('expense category presets', () => {
  * keep resolving: an edited template string moves its old wording to RETIRED_TEMPLATES.
  */
 describe('preset keys (MUT-464)', () => {
-  const LIVE = [...GENERAL_PRESET, ...LAW_FIRM_PRESET, ...PERSONAL_PRESET];
+  const LIVE = [...GENERAL_PRESET, ...LAW_FIRM_PRESET, ...WHOLESALE_ENTRIES, ...SERVICES_ENTRIES, ...FARM_ENTRIES, ...PERSONAL_PRESET];
 
   it('gives one concept one key in every preset, and one key one pair of names', () => {
     const pairs = new Map<string, string>();
@@ -80,7 +81,7 @@ describe('preset keys (MUT-464)', () => {
   it('never lets one name mean two keys', () => {
     const seen = new Map<string, string>();
     for (const t of [...LIVE, ...RETIRED_TEMPLATES]) {
-      for (const name of [t.name, t.nameAr]) {
+      for (const name of [t.name, t.nameAr, t.nameHe]) {
         const k = categoryNameKey(name);
         expect(seen.get(k) ?? t.key).toBe(t.key);
         seen.set(k, t.key);
@@ -153,10 +154,48 @@ describe('preset keys (MUT-464)', () => {
     expect(displayCategoryNames([{ id: 'a', name: 'Other', createdAt: new Date(0) }], 'he')[0]!.name).toBe('אחר');
   });
 
+  it('gives the template entries names of their own in all three languages, never a live entry’s (MUT-2136)', () => {
+    const general = new Set(GENERAL_PRESET.flatMap((t) => presetNameKeys(t.key)));
+    for (const t of [...WHOLESALE_ENTRIES, ...FARM_ENTRIES]) {
+      for (const name of [t.name, t.nameAr, t.nameHe]) expect(general.has(categoryNameKey(name)), name).toBe(false);
+      expect(presetKeyForName(t.nameHe)).toBe(t.key);
+    }
+    expect(SERVICES_ENTRIES.slice(0, 3).map((t) => t.key)).toEqual(['professional_association_fees', 'professional_liability_insurance', 'continuing_professional_education']);
+  });
+
   it('keeps every Hebrew name distinct within one preset', () => {
     for (const preset of [GENERAL_PRESET, LAW_FIRM_PRESET, PERSONAL_PRESET]) {
       const names = preset.map((t) => categoryNameKey(t.nameHe));
       expect(new Set(names).size).toBe(names.length);
     }
+  });
+});
+
+/**
+ * MUT-2136: Employee expenses sits next to Salaries and is never mistaken for it: payslip matching (MUT-1575) and VAT at
+ * risk read Salaries by `presetNameKeys('salaries')`. Salaries' Arabic changed (معاشات → رواتب وأجور), so the old
+ * wording stays one of its keys.
+ */
+describe('Employee expenses and Salaries (MUT-2136)', () => {
+  it('follows Salaries in the general and law-firm lists, in the workers group', () => {
+    for (const preset of [GENERAL_PRESET, LAW_FIRM_PRESET]) {
+      const keys = preset.map((t) => t.key);
+      expect(keys.indexOf('employee_expenses')).toBe(keys.indexOf('salaries') + 1);
+    }
+    expect(GENERAL_PRESET.find((t) => t.key === 'employee_expenses')).toMatchObject({ name: 'Employee Expenses', nameAr: 'مصاريف الموظفين', nameHe: 'הוצאות עובדים', group: 'workers' });
+    expect(GENERAL_PRESET.find((t) => t.key === 'salaries')).toMatchObject({ nameAr: 'رواتب وأجور', group: 'workers' });
+  });
+
+  it('never matches an Employee expenses name as Salaries, and still matches a stored معاشات', () => {
+    const salaries = presetNameKeys('salaries');
+    for (const name of ['Employee Expenses', 'مصاريف الموظفين', 'הוצאות עובדים']) expect(salaries).not.toContain(categoryNameKey(name));
+    expect(salaries).toEqual(expect.arrayContaining(['salaries', 'رواتب وأجور', 'معاشات', 'שכר']));
+    expect(presetKeyForName('معاشات')).toBe('salaries');
+    expect(displayCategoryNames([{ id: 'a', name: 'معاشات', createdAt: new Date(0) }], 'ar')[0]!.name).toBe('رواتب وأجور');
+  });
+
+  it('gives every business entry a known group; personal entries none', () => {
+    for (const t of [...GENERAL_PRESET, ...LAW_FIRM_PRESET, ...WHOLESALE_ENTRIES, ...SERVICES_ENTRIES, ...FARM_ENTRIES]) expect(CATEGORY_GROUP_KEYS, t.key).toContain(t.group);
+    for (const t of PERSONAL_PRESET) expect(t.group).toBeUndefined();
   });
 });

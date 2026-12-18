@@ -136,7 +136,7 @@ describe('POST /v1/inbox/{id}/file-as-expense', () => {
     const ghost = '00000000-0000-4000-8000-0000000000c5';
     const getById = s.h.store.expenseCategories.getById;
     s.h.store.expenseCategories.getById = async (organizationId, id) =>
-      id === ghost ? { id: ghost, organizationId, name: 'Gone', color: null, archivedAt: null, version: 1, createdAt: new Date(), updatedAt: new Date() } : getById(organizationId, id);
+      id === ghost ? { id: ghost, organizationId, name: 'Gone', color: null, archivedAt: null, groupKey: null, version: 1, createdAt: new Date(), updatedAt: new Date() } : getById(organizationId, id);
     const entry = await s.capture(EXPENSE_ENTRY);
     const filed = await s.fileExpense(entry.id, { categoryId: ghost });
     expect(filed.status).toBe(422);

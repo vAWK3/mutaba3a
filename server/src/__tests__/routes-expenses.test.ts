@@ -115,7 +115,8 @@ describe('MUT-42 carries MUT-39’s expense criteria', () => {
     // MUT-574 added POST /v1/expenses/{expenseId}/allocation-check (checks a received allocation number with the Tax Authority).
     // MUT-1795 added the VAT at risk read and its Later mark and undo.
     // MUT-2177 added GET /v1/expenses/{expenseId}/link-matches.
-    expect(ops).toHaveLength(31);
+    // MUT-2136 added the category offers, their apply and the categories review.
+    expect(ops).toHaveLength(34);
     // MUT-717: the reads Malafat's key makes on a connected firm are covered in income-routes.test.ts; this is every other operation.
     const keyReads = new Set(['GET /v1/expenses', 'GET /v1/expenses/{expenseId}', 'GET /v1/expenses/{expenseId}/receipts/{receiptId}/download', 'GET /v1/summaries/expenses']);
     for (const [method, path] of ops.filter(([m, p]) => !keyReads.has(`${m} ${p}`))) {
@@ -209,7 +210,7 @@ describe('POST /v1/expenses', () => {
     const ghost = '00000000-0000-4000-8000-0000000000c4';
     const getById = h.store.expenseCategories.getById;
     h.store.expenseCategories.getById = async (organizationId, id) =>
-      id === ghost ? { id: ghost, organizationId, name: 'Gone', color: null, archivedAt: null, version: 1, createdAt: h.clock.now, updatedAt: h.clock.now } : getById(organizationId, id);
+      id === ghost ? { id: ghost, organizationId, name: 'Gone', color: null, archivedAt: null, groupKey: null, version: 1, createdAt: h.clock.now, updatedAt: h.clock.now } : getById(organizationId, id);
     const created = await create({ categoryId: ghost });
     expect(created.status).toBe(422);
     expect((await read(created)).error.details).toMatchObject({ reason: 'CATEGORY_NOT_FOUND', field: 'categoryId' });
@@ -863,7 +864,7 @@ describe('expense categories', () => {
     const list = () => h.app.request('/v1/expense-categories', { headers: p.as(a.org.id) });
     const first = await read(await list());
     expect(first.items.map((c: Loose) => c.name)).toEqual(LAW_FIRM_PRESET.map((c) => c.nameAr));
-    expect(first.items[0]).toEqual({ id: expect.any(String), name: LAW_FIRM_PRESET[0]!.nameAr, presetKey: LAW_FIRM_PRESET[0]!.key, color: LAW_FIRM_PRESET[0]!.color, archived: false, expenseCount: 0, version: 1, createdAt: expect.any(String), updatedAt: expect.any(String) });
+    expect(first.items[0]).toEqual({ id: expect.any(String), name: LAW_FIRM_PRESET[0]!.nameAr, presetKey: LAW_FIRM_PRESET[0]!.key, color: LAW_FIRM_PRESET[0]!.color, archived: false, group: { key: 'workplace', order: 1, name: 'مكان العمل' }, icon: 'workplace', expenseCount: 0, version: 1, createdAt: expect.any(String), updatedAt: expect.any(String) });
     await list();
     const seeded = (await h.store.audit.list(a.org.id, { action: 'expense_category.seeded' }, { limit: 10, cursor: null })).items;
     expect(seeded).toHaveLength(1);

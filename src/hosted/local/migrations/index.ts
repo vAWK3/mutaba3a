@@ -1,5 +1,5 @@
 import { CURRENT_STORE_SNAPSHOT_VERSION, type LocalSnapshotMaps } from '../../../../server/src/repositories/memory.js';
-import type { AgreementRecord, ChequeRecord, CreditRecord, CustomerRecord, ExpenseReceiptRecord, ExpenseRecord, FeeProposalRecord, IntegrationRecord, MembershipRecord, Organization, PaymentAccountRecord, PaymentAccountTransferFields, PaymentRecord, ProjectRecord, ReceivableRecord, SupplementRecord, UserRecord, VendorRecord } from '../../../../server/src/repositories/ports.js';
+import type { AgreementRecord, ChequeRecord, CreditRecord, CustomerRecord, ExpenseCategoryRecord, ExpenseReceiptRecord, ExpenseRecord, FeeProposalRecord, IntegrationRecord, MembershipRecord, Organization, PaymentAccountRecord, PaymentAccountTransferFields, PaymentRecord, ProjectRecord, ReceivableRecord, SupplementRecord, UserRecord, VendorRecord } from '../../../../server/src/repositories/ports.js';
 import { backfillReceivableNumbers } from '../../../../server/src/payments/numbering.js';
 
 /**
@@ -442,6 +442,12 @@ export function addStatementDay(snapshot: StoredSnapshot): StoredSnapshot {
   return { ...snapshot, maps: { ...snapshot.maps, paymentAccounts: new Map([...accounts].map(([id, a]) => [id, { ...a, statementDay: null }])) } };
 }
 
+/** MUT-2136 (ADR-648), 42 → 43: a category gains `groupKey`; null on every category a device holds (resolved from its preset entry). */
+export function addCategoryGroupFields(snapshot: StoredSnapshot): StoredSnapshot {
+  const expCats = snapshot.maps.expCats as Map<string, Omit<ExpenseCategoryRecord, 'groupKey'>>;
+  return { ...snapshot, maps: { ...snapshot.maps, expCats: new Map([...expCats].map(([id, c]) => [id, { ...c, groupKey: null }])) } };
+}
+
 /** MUT-642, 20 → 21: a customer gains a VAT/company number and an address, both unknown on a device: null. */
 function addCustomerTaxId(snapshot: StoredSnapshot): StoredSnapshot {
   const custs = snapshot.maps.custs as Map<string, Omit<CustomerRecord, 'taxId' | 'address'>>;
@@ -518,6 +524,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { from: 39, to: 40, migrate: addChequeBankName },
   { from: 40, to: 41, migrate: addCustomerCountry },
   { from: 41, to: 42, migrate: addStatementDay },
+  { from: 42, to: 43, migrate: addCategoryGroupFields },
 ];
 
 /**

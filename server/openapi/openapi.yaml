@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.475.0-mut2014
+  version: 1.476.0-mut2136
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -17095,6 +17095,11 @@ components:
           nullable: true
         archived:
           type: boolean
+        group:
+          $ref: "#/components/schemas/CategoryGroupRef"
+        icon:
+          type: string
+          description: "MUT-2136: its group's icon key in the custom icon set. Clients show icons on group headers only. Since 1.476.0-mut2136."
         expenseCount:
           type: integer
           description: "MUT-964: live expenses with this category (a submitter counts their own). Only on GET /v1/expense-categories. Since 1.230.0-mut964."
@@ -17112,9 +17117,39 @@ components:
         - presetKey
         - color
         - archived
+        - group
+        - icon
         - version
         - createdAt
         - updatedAt
+    CategoryGroupRef:
+      type: object
+      properties:
+        key:
+          type: string
+          enum:
+            - workplace
+            - workers
+            - vehicles
+            - tech
+            - fees
+            - marketing
+            - wholesale
+            - services
+            - animals
+            - upkeep
+            - other
+        order:
+          type: integer
+          description: Display order of the group headers, 1 first; Other is always last.
+        name:
+          type: string
+          description: The group header in the request language.
+      required:
+        - key
+        - order
+        - name
+      description: "MUT-2136 (ADR-648): the group a category shows under: the one a person chose, else its preset entry's, else Other. Since 1.476.0-mut2136."
     CreateExpenseCategoryRequest:
       type: object
       properties:
@@ -17125,6 +17160,21 @@ components:
         color:
           type: string
           pattern: ^#[0-9a-fA-F]{6}$
+        groupKey:
+          type: string
+          enum:
+            - workplace
+            - workers
+            - vehicles
+            - tech
+            - fees
+            - marketing
+            - wholesale
+            - services
+            - animals
+            - upkeep
+            - other
+          description: "MUT-2136: the group the person put it under (New category's Under). Absent = the preset entry's, else Other. Since 1.476.0-mut2136."
       required:
         - name
       additionalProperties: false
@@ -17141,6 +17191,186 @@ components:
           pattern: ^#[0-9a-fA-F]{6}$
         archived:
           type: boolean
+      additionalProperties: false
+    CategoryOffers:
+      type: object
+      properties:
+        groups:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+                enum:
+                  - workplace
+                  - workers
+                  - vehicles
+                  - tech
+                  - fees
+                  - marketing
+                  - wholesale
+                  - services
+                  - animals
+                  - upkeep
+                  - other
+              kind:
+                type: string
+                enum:
+                  - general
+                  - specific
+              order:
+                type: integer
+              name:
+                type: string
+              icon:
+                type: string
+            required:
+              - key
+              - kind
+              - order
+              - name
+              - icon
+          description: Every group in display order, with its header icon.
+        templates:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+                enum:
+                  - general
+                  - wholesale
+                  - services
+                  - farm_livestock
+              name:
+                type: string
+                description: In the request language.
+              add:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CategoryOfferEntry"
+                description: Entries the profile has in no language, live or archived.
+              restore:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CategoryOfferEntry"
+                description: Entries the profile has only archived.
+              off:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CategoryOfferEntry"
+                description: "Live entries that don't fit this template and no expense uses: offered for archiving."
+            required:
+              - key
+              - name
+              - add
+              - restore
+              - off
+        reviewedAt:
+          type: string
+          nullable: true
+          format: date-time
+          description: When the person finished the categories review on this profile; null = not yet.
+      required:
+        - groups
+        - templates
+        - reviewedAt
+      description: "MUT-2136 (ADR-648): what each template would change on this profile. Nothing changes until a write. Since 1.476.0-mut2136."
+    CategoryOfferEntry:
+      type: object
+      properties:
+        presetKey:
+          type: string
+        name:
+          type: string
+          description: In the request language.
+        group:
+          $ref: "#/components/schemas/CategoryGroupRef"
+        categoryId:
+          type: string
+          nullable: true
+          format: uuid
+          description: The archived (restore) or live (off) row; null for an entry to add.
+      required:
+        - presetKey
+        - name
+        - group
+        - categoryId
+    CategoryChanges:
+      type: object
+      properties:
+        added:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExpenseCategory"
+        restored:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExpenseCategory"
+        archived:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExpenseCategory"
+        reviewedAt:
+          type: string
+          nullable: true
+          format: date-time
+      required:
+        - added
+        - restored
+        - archived
+        - reviewedAt
+      description: "MUT-2136: the rows one offers/apply or review write changed, and the profile's review stamp. Since 1.476.0-mut2136."
+    ApplyCategoryOffersRequest:
+      type: object
+      properties:
+        entries:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 60
+          minItems: 1
+          maxItems: 60
+          description: "Preset keys from an offer: each is added in the request language, restored when archived, skipped when it now exists."
+      required:
+        - entries
+      additionalProperties: false
+    ReviewCategoriesRequest:
+      type: object
+      properties:
+        outcome:
+          type: string
+          enum:
+            - done
+            - skipped
+        add:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 60
+          maxItems: 60
+          default: []
+        archive:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 100
+          default: []
+          description: "Archived, never deleted: expenses keep the category."
+        restore:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 100
+          default: []
+      required:
+        - outcome
       additionalProperties: false
     VendorSuggestionList:
       type: object
@@ -36883,11 +37113,13 @@ components:
           enum:
             - client
             - expense
+            - categories
             - invoicing
             - tax_authority
             - scan
             - accountant
             - claude
+          description: "MUT-2136: `categories` (the categories review on a business profile) only while CATEGORY_SETUP is on; since 1.476.0-mut2136."
         done:
           type: boolean
       required:
@@ -58570,7 +58802,7 @@ paths:
       tags:
         - Expenses
       summary: Add an expense category
-      description: 409 CATEGORY_NAME_TAKEN when the profile already has the name in any letter case, or has the seeded category it names in the other language.
+      description: 409 CATEGORY_NAME_TAKEN when the profile already has the name in any letter case, or has the seeded category it names in the other language; `details.existingId` is that category (MUT-2136, since 1.476.0-mut2136), so a picker selects it instead. `groupKey` puts it under a group (else its preset entry's, else Other).
       security:
         - session: []
         - deviceSession: []
@@ -58685,6 +58917,173 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/expense-categories/offers:
+    get:
+      tags:
+        - Expenses
+      summary: What each template would add, restore or switch off on this business profile
+      description: "Per template (general, wholesale, services, farm_livestock): `add` the entries the profile has in no language or wording, `restore` those it has only archived, `off` the live entries that don't fit the template and no expense uses. An existing business sees Employee expenses under general. Business profiles only (404 on a personal one); 403 READ_ONLY_PROFILE for an accountant. Since 1.476.0-mut2136."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      responses:
+        "200":
+          description: Offers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryOffers"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/expense-categories/offers/apply:
+    post:
+      tags:
+        - Expenses
+      summary: Add or restore the offered entries the person tapped
+      description: "One transaction: each preset key is added in the request language, restored when the profile has it archived, and skipped when it now has it in any language (no 409). Keys outside every template answer 422. Audited as expense_category.offer_applied. Business profiles only. Since 1.476.0-mut2136."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplyCategoryOffersRequest"
+      responses:
+        "200":
+          description: Applied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryChanges"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/expense-categories/review:
+    post:
+      tags:
+        - Expenses
+      summary: Finish or skip the categories review (setup or Get started)
+      description: "One transaction: `add` preset keys (as offers/apply), `archive` and `restore` category ids of this profile (archive never deletes; expenses keep the category). `done` stamps the profile reviewed, which ticks the Get started `categories` step; `skipped` changes nothing else and leaves the step open. Audited as expense_category.reviewed. Business profiles only. Since 1.476.0-mut2136."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewCategoriesRequest"
+      responses:
+        "200":
+          description: Reviewed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryChanges"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
           content:
             application/json:
               schema:

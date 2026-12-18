@@ -412,6 +412,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.198.0': '0c0bf14f834c8e040aacbecefa8f20b027615bea36523a31153b374a7146ded1',
   // MUT-2150: expense_view_opened gains layout and view documents; review_opened's place is sent by the Expenses and Income lines.
   '2.200.0': '99c5b9688a352d0614f0e21d376385f653a88e19fcba032f4e63e43252852964',
+  // MUT-2136 (epic MUT-1402): category_created {place, group}, category_offer_applied, categories_review_shown|completed|skipped, expense_client_switch_toggled; portal, ios, android.
+  '2.201.0': '012b69539863cddbf75cd96a273c52f6132b4677d4cbde69dbe2c2bf178aed4a',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -702,6 +704,13 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       tax_details_owner_reminded: ['portal', 'ios', 'android'],
       tax_details_reminder_opened: ['portal', 'ios', 'android'],
       expense_view_opened: ['portal'],
+      // MUT-2136: the category picker's New category, template offers, the categories review and the customer switch.
+      category_created: ['portal', 'ios', 'android'],
+      category_offer_applied: ['portal', 'ios', 'android'],
+      categories_review_shown: ['portal', 'ios', 'android'],
+      categories_review_completed: ['portal', 'ios', 'android'],
+      categories_review_skipped: ['portal', 'ios', 'android'],
+      expense_client_switch_toggled: ['portal', 'ios', 'android'],
       expense_paid_answered: ['portal', 'ios', 'android'],
       bill_term_days_changed: ['portal', 'ios', 'android'],
       payment_account_added: ['portal', 'ios', 'android'],

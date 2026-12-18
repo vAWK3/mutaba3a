@@ -23229,7 +23229,7 @@ export interface paths {
         put?: never;
         /**
          * Add an expense category
-         * @description 409 CATEGORY_NAME_TAKEN when the profile already has the name in any letter case, or has the seeded category it names in the other language.
+         * @description 409 CATEGORY_NAME_TAKEN when the profile already has the name in any letter case, or has the seeded category it names in the other language; `details.existingId` is that category (MUT-2136, since 1.476.0-mut2136), so a picker selects it instead. `groupKey` puts it under a group (else its preset entry's, else Other).
          */
         post: {
             parameters: {
@@ -23409,6 +23409,263 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/v1/expense-categories/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What each template would add, restore or switch off on this business profile
+         * @description Per template (general, wholesale, services, farm_livestock): `add` the entries the profile has in no language or wording, `restore` those it has only archived, `off` the live entries that don't fit the template and no expense uses. An existing business sees Employee expenses under general. Business profiles only (404 on a personal one); 403 READ_ONLY_PROFILE for an accountant. Since 1.476.0-mut2136.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Offers */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CategoryOffers"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/expense-categories/offers/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add or restore the offered entries the person tapped
+         * @description One transaction: each preset key is added in the request language, restored when the profile has it archived, and skipped when it now has it in any language (no 409). Keys outside every template answer 422. Audited as expense_category.offer_applied. Business profiles only. Since 1.476.0-mut2136.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ApplyCategoryOffersRequest"];
+                };
+            };
+            responses: {
+                /** @description Applied */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CategoryChanges"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/expense-categories/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish or skip the categories review (setup or Get started)
+         * @description One transaction: `add` preset keys (as offers/apply), `archive` and `restore` category ids of this profile (archive never deletes; expenses keep the category). `done` stamps the profile reviewed, which ticks the Get started `categories` step; `skipped` changes nothing else and leaves the step open. Audited as expense_category.reviewed. Business profiles only. Since 1.476.0-mut2136.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReviewCategoriesRequest"];
+                };
+            };
+            responses: {
+                /** @description Reviewed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CategoryChanges"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/vendors": {
@@ -40545,6 +40802,16 @@ export interface paths {
                     to?: string;
                     /** @description Only OPEN bills due before the profile's today */
                     overdue?: "true";
+                    /** @description MUT-2014: search. Matches the title, the supplier's reference, notes, the vendor as typed, the supplier's name and aliases (case-insensitive, any script, diacritics ignored for suppliers), or an amount equal to the gross (typed with or without separators, Western or Arabic-Indic digits). `%` and `_` are literal. Combines with every other filter. Since 1.475.0-mut2014. */
+                    q?: string;
+                    /** @description MUT-2014: only bills in this expense category. */
+                    categoryId?: string;
+                    /** @description MUT-1988: amount at least this, in `currency` (422 AMOUNT_NEEDS_CURRENCY without it; 422 AMOUNT_RANGE_INVALID above `amountMax`). */
+                    amountMin?: string;
+                    /** @description MUT-1988: amount at most this, in `currency`. */
+                    amountMax?: string;
+                    /** @description MUT-1988: `only` answers a page with `items` empty and `count` set (the rows the filters keep, capped at 9999); `limit` and `cursor` are ignored. */
+                    count?: "only";
                 };
                 header?: never;
                 path?: never;
@@ -73691,6 +73958,9 @@ export interface components {
             presetKey: string | null;
             color: string | null;
             archived: boolean;
+            group: components["schemas"]["CategoryGroupRef"];
+            /** @description MUT-2136: its group's icon key in the custom icon set. Clients show icons on group headers only. Since 1.476.0-mut2136. */
+            icon: string;
             /** @description MUT-964: live expenses with this category (a submitter counts their own). Only on GET /v1/expense-categories. Since 1.230.0-mut964. */
             expenseCount?: number;
             version: number;
@@ -73699,14 +73969,94 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        /** @description MUT-2136 (ADR-648): the group a category shows under: the one a person chose, else its preset entry's, else Other. Since 1.476.0-mut2136. */
+        CategoryGroupRef: {
+            /** @enum {string} */
+            key: "workplace" | "workers" | "vehicles" | "tech" | "fees" | "marketing" | "wholesale" | "services" | "animals" | "upkeep" | "other";
+            /** @description Display order of the group headers, 1 first; Other is always last. */
+            order: number;
+            /** @description The group header in the request language. */
+            name: string;
+        };
         CreateExpenseCategoryRequest: {
             name: string;
             color?: string;
+            /**
+             * @description MUT-2136: the group the person put it under (New category's Under). Absent = the preset entry's, else Other. Since 1.476.0-mut2136.
+             * @enum {string}
+             */
+            groupKey?: "workplace" | "workers" | "vehicles" | "tech" | "fees" | "marketing" | "wholesale" | "services" | "animals" | "upkeep" | "other";
         };
         UpdateExpenseCategoryRequest: {
             name?: string;
             color?: string | null;
             archived?: boolean;
+        };
+        /** @description MUT-2136 (ADR-648): what each template would change on this profile. Nothing changes until a write. Since 1.476.0-mut2136. */
+        CategoryOffers: {
+            /** @description Every group in display order, with its header icon. */
+            groups: {
+                /** @enum {string} */
+                key: "workplace" | "workers" | "vehicles" | "tech" | "fees" | "marketing" | "wholesale" | "services" | "animals" | "upkeep" | "other";
+                /** @enum {string} */
+                kind: "general" | "specific";
+                order: number;
+                name: string;
+                icon: string;
+            }[];
+            templates: {
+                /** @enum {string} */
+                key: "general" | "wholesale" | "services" | "farm_livestock";
+                /** @description In the request language. */
+                name: string;
+                /** @description Entries the profile has in no language, live or archived. */
+                add: components["schemas"]["CategoryOfferEntry"][];
+                /** @description Entries the profile has only archived. */
+                restore: components["schemas"]["CategoryOfferEntry"][];
+                /** @description Live entries that don't fit this template and no expense uses: offered for archiving. */
+                off: components["schemas"]["CategoryOfferEntry"][];
+            }[];
+            /**
+             * Format: date-time
+             * @description When the person finished the categories review on this profile; null = not yet.
+             */
+            reviewedAt: string | null;
+        };
+        CategoryOfferEntry: {
+            presetKey: string;
+            /** @description In the request language. */
+            name: string;
+            group: components["schemas"]["CategoryGroupRef"];
+            /**
+             * Format: uuid
+             * @description The archived (restore) or live (off) row; null for an entry to add.
+             */
+            categoryId: string | null;
+        };
+        /** @description MUT-2136: the rows one offers/apply or review write changed, and the profile's review stamp. Since 1.476.0-mut2136. */
+        CategoryChanges: {
+            added: components["schemas"]["ExpenseCategory"][];
+            restored: components["schemas"]["ExpenseCategory"][];
+            archived: components["schemas"]["ExpenseCategory"][];
+            /** Format: date-time */
+            reviewedAt: string | null;
+        };
+        ApplyCategoryOffersRequest: {
+            /** @description Preset keys from an offer: each is added in the request language, restored when archived, skipped when it now exists. */
+            entries: string[];
+        };
+        ReviewCategoriesRequest: {
+            /** @enum {string} */
+            outcome: "done" | "skipped";
+            /** @default [] */
+            add: string[];
+            /**
+             * @description Archived, never deleted: expenses keep the category.
+             * @default []
+             */
+            archive: string[];
+            /** @default [] */
+            restore: string[];
         };
         VendorSuggestionList: {
             items: components["schemas"]["VendorSuggestion"][];
@@ -78503,6 +78853,8 @@ export interface components {
         BillPage: {
             items: components["schemas"]["Bill"][];
             nextCursor: string | null;
+            /** @description MUT-1988: only with `count=only`: how many rows the filters keep, capped at 9999; `items` is then empty. Since 1.434.0-mut1988. */
+            count?: number;
         };
         CreateBillRequest: {
             /** @description The vendor as typed; saved as a vendor of the profile (MUT-254). Blank: 422 VENDOR_REQUIRED */
@@ -81684,8 +82036,11 @@ export interface components {
             dismissed: boolean;
         };
         GetStartedStep: {
-            /** @enum {string} */
-            id: "client" | "expense" | "invoicing" | "tax_authority" | "scan" | "accountant" | "claude";
+            /**
+             * @description MUT-2136: `categories` (the categories review on a business profile) only while CATEGORY_SETUP is on; since 1.476.0-mut2136.
+             * @enum {string}
+             */
+            id: "client" | "expense" | "categories" | "invoicing" | "tax_authority" | "scan" | "accountant" | "claude";
             done: boolean;
         };
         ReceiptEmail: {

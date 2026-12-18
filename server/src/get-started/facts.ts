@@ -23,6 +23,8 @@ export interface GetStartedInput {
   agentAccessForAll?: boolean;
   /** The Tax Authority connection's environment; null = this server has none configured. */
   taxEnvironment: string | null;
+  /** MUT-2136: the server's CATEGORY_SETUP; the `categories` step shows only with it. Absent = off. */
+  categorySetup?: boolean;
 }
 
 const NOTHING: Omit<GetStartedFacts, 'accountantWithGrant'> = {
@@ -37,6 +39,7 @@ const NOTHING: Omit<GetStartedFacts, 'accountantWithGrant'> = {
   business: false,
   hasClient: false,
   hasExpense: false,
+  categoriesReviewed: null,
 };
 
 export async function getStartedFactsOf(input: GetStartedInput): Promise<GetStartedFacts> {
@@ -81,6 +84,7 @@ export async function getStartedFactsOf(input: GetStartedInput): Promise<GetStar
     business,
     hasClient,
     hasExpense,
+    categoriesReviewed: input.categorySetup && businesses.length > 0 ? businesses.every((organization) => (organization.categoriesReviewedAt ?? null) !== null) : null,
   };
 }
 

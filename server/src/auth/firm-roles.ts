@@ -118,6 +118,8 @@ export const SUBMITTER_OWN_WRITES: ReadonlySet<string> = new Set([
   /** MUT-964 (Basel, 2026-11-30): every role that can open a firm's expenses adds, renames, archives and restores categories. */
   'expenseCategories.create',
   'expenseCategories.update',
+  /** MUT-2136: a template's offer and the categories review are category edits too. */
+  'expenseCategories.applyChanges',
   'vendors.resolve',
   'vendors.touch',
   'expenseReceipts.create',

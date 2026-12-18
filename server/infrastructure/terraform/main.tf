@@ -1321,6 +1321,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2136 (ADR-648): grouped categories and the categories review in the clients; off = today's picker.
+        dynamic "env" {
+          for_each = var.category_setup ? { CATEGORY_SETUP = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1164 (epic MUT-1162): the accounting-software export; off = its routes answer 404.
         dynamic "env" {
           for_each = var.accounting_export ? { ACCOUNTING_EXPORT = "true" } : {}

@@ -115,7 +115,8 @@ const EXPENSE = cols<Omit<ExpenseRecord, 'allocationCheckStatus' | 'allocationCh
   // MUT-1484: how it was paid and with which card or account (MUT-1468, MUT-1472; format 31).
   paidWith: true, paymentAccountId: true,
 });
-const EXPENSE_CATEGORY = cols<ExpenseCategoryRecord>()({ id: true, organizationId: true, name: true, color: true, archivedAt: true, version: true, createdAt: true, updatedAt: true });
+// MUT-2136 (format 43): the chosen group.
+const EXPENSE_CATEGORY = cols<ExpenseCategoryRecord>()({ id: true, organizationId: true, name: true, color: true, archivedAt: true, groupKey: true, version: true, createdAt: true, updatedAt: true });
 // MUT-56: the scan state stays on the server too.
 // MUT-441: the server's reading state and capture hint stay on the server too; the local records format is unchanged.
 // MUT-1332: the thumbnail is derived from the file, kept on the server only (the file itself exports).

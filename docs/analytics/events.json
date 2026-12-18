@@ -1,5 +1,5 @@
 {
-  "version": "2.200.0",
+  "version": "2.201.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -460,6 +460,56 @@
         "view": { "type": "enum", "values": ["documents", "review", "bills", "needs", "clear"], "description": "The view Expenses opened on. MUT-2150: documents includes what was Receipts; review only where the server has no review inbox (the receipts library's To review chip)." },
         "layout": { "type": "enum", "values": ["list", "grid"], "description": "MUT-2150 (contract 2.196.0): with view documents, the layout shown; grid is the receipts grid." },
         "filter": { "type": "enum", "values": ["supplier", "date", "vat_period"], "description": "MUT-1423: set when the person narrowed Bills or Needs receipt by Supplier or Date; the event then reports that use of the filter, not a new view. MUT-1486: vat_period when the Date preset was the profile's VAT period." }
+      }
+    },
+    "category_created": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2136 (epic MUT-1402, contract 2.201.0): a person added an expense category. Never its name.",
+      "properties": {
+        "place": { "type": "enum", "values": ["expense_form", "receipt_review", "statement", "setup", "settings"], "description": "Where New category was used: a category picker in the expense form, in receipt review or on a statement row; the categories review; Categories in settings." },
+        "group": { "type": "enum", "values": ["workplace", "workers", "vehicles", "tech", "fees", "marketing", "wholesale", "services", "animals", "upkeep", "other"], "description": "The group it was put under (Under)." }
+      }
+    },
+    "category_offer_applied": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2136 (contract 2.201.0): a person added the categories a template suggested (Suggested in Categories). Never a name.",
+      "properties": {
+        "template": { "type": "enum", "values": ["general", "wholesale", "services", "farm_livestock"], "description": "The template the suggestions came from." },
+        "count": { "type": "integer", "description": "How many categories were added or restored." },
+        "place": { "type": "enum", "values": ["settings", "setup"], "description": "Where the suggestion was taken." }
+      }
+    },
+    "categories_review_shown": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2139 / MUT-2205 (contract 2.201.0): the categories review step opened on a business profile.",
+      "properties": {
+        "entry": { "type": "enum", "values": ["signup", "get_started"], "description": "Business setup, or the Get started row." }
+      }
+    },
+    "categories_review_completed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2139 / MUT-2205 (contract 2.201.0): the person finished the categories review (Next). Counts only, never a name.",
+      "properties": {
+        "entry": { "type": "enum", "values": ["signup", "get_started"], "description": "Business setup, or the Get started row." },
+        "template": { "type": "enum", "values": ["general", "wholesale", "services", "farm_livestock"], "description": "The template chosen in Start from." },
+        "kept": { "type": "integer", "description": "Categories left as they were." },
+        "removed": { "type": "integer", "description": "Categories archived." },
+        "added": { "type": "integer", "description": "Categories added or restored." }
+      }
+    },
+    "categories_review_skipped": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2139 / MUT-2205 (contract 2.201.0): the person skipped the categories review.",
+      "properties": {
+        "entry": { "type": "enum", "values": ["signup", "get_started"], "description": "Business setup, or the Get started row." }
+      }
+    },
+    "expense_client_switch_toggled": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2137 / MUT-2204 (contract 2.201.0): the person turned Assign to a customer on or off in an expense form. Never when the form set it itself.",
+      "properties": {
+        "on": { "type": "boolean", "description": "The switch's new state." },
+        "place": { "type": "enum", "values": ["expense_form", "receipt_review"], "description": "Which form." }
       }
     },
     "expense_paid_answered": {

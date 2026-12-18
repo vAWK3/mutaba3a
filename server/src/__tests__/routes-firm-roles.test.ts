@@ -134,6 +134,14 @@ describe('a SUBMITTER (firm-books.md §4.2, D6, O7)', () => {
     }
   });
 
+  it('takes a template offer as a submitter (MUT-2136)', async () => {
+    const { h, omar } = await setup();
+    expect((await h.app.request('/v1/expense-categories/offers', { headers: omar.on() })).status).toBe(200);
+    const applied = await h.app.request('/v1/expense-categories/offers/apply', json({ entries: ['feed'] }, omar.on(idem())));
+    expect(applied.status).toBe(200);
+    expect((await read(applied)).added).toHaveLength(1);
+  });
+
   it('is refused client money, summaries and conversions with ROLE_NOT_PERMITTED, naming the domain and role', async () => {
     const { h, omar } = await setup();
     await expectRole(await h.app.request('/v1/payments', { headers: omar.on() }), { domain: 'payments', role: 'SUBMITTER' });

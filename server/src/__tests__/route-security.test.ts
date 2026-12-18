@@ -36,6 +36,10 @@ const EXPENSE_OPERATIONS = [
   'DELETE /v1/expenses/{expenseId}',
   'DELETE /v1/expenses/{expenseId}/receipts/{receiptId}',
   'GET /v1/expense-categories',
+  // MUT-2136 (ADR-648): template offers, taking one, and the categories review.
+  'GET /v1/expense-categories/offers',
+  'POST /v1/expense-categories/offers/apply',
+  'POST /v1/expense-categories/review',
   // MUT-339: a personal profile's logging streak.
   'GET /v1/expenses/streak',
   'GET /v1/summaries/expenses',

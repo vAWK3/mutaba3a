@@ -13,6 +13,11 @@ paths:
   - src/hosted/pages/views/PaymentsList.tsx
   - src/hosted/pages/views/ReceivablesList.tsx
   - src/hosted/data/expenseQueries.ts
+  # MUT-2136 (ADR-648): category groups, templates, offers and the categories review, on the server.
+  - server/src/expenses/presets.ts
+  - server/src/expenses/category-groups.ts
+  - server/src/expenses/templates.ts
+  - server/src/routes/expense-categories.ts
 features:
   - id: editor
     title: Add, rename, archive and restore an expense category from the drawer beside the Expenses title
@@ -55,3 +60,22 @@ features:
       - Open Expenses on the Malafat firm
     expect:
       - Only the expense with madeIn MALAFAT carries the caption
+  - id: groups-offers-review
+    title: Business categories come in groups, an existing business is offered Employee expenses, and the review archives and adds in one go (MUT-2136)
+    tier: secondary
+    tickets: [MUT-2136]
+    # API only until the portal picker (MUT-2138) and setup review (MUT-2139) ship; then their recorded flows replace
+    # this. Server tests: routes-expense-category-setup.test.ts, store-category-changes.test.ts (memory and Postgres).
+    manual: true
+    steps:
+      - As a business owner on the local API, GET /v1/expense-categories with Accept-Language ar
+      - GET /v1/expense-categories/offers on a business seeded before MUT-2136
+      - POST /v1/expense-categories/offers/apply with entries [employee_expenses]
+      - POST /v1/expense-categories/review with outcome done, add [feed], archive one unused category
+      - With CATEGORY_SETUP on, GET /v1/me/get-started
+    expect:
+      - Every category carries group {key, order, name} and icon; Salaries reads «رواتب وأجور» under «الموظفون», Employee expenses right after it
+      - general.add is exactly Employee expenses; nothing the profile has in Arabic, English or Hebrew is offered
+      - Employee expenses is added in the request's language and no other category changes
+      - Feed is added, the archived category keeps its expenses, reviewedAt is set
+      - The categories step is done
