@@ -18,7 +18,7 @@ import { useUnappliedReceived } from '../../data/incomeQueries';
 import { useCustomer, useCustomerSummary, useProjectDirectory } from '../../data/queries';
 import { DecimalAmount, isZeroDecimal } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
-import { useProfile, useWriteGate } from '../../session/me';
+import { useMe, useProfile, useWriteGate } from '../../session/me';
 import { OfficeWriterLine } from '../../components/OfficeWriterLine';
 import { DocumentsList } from './DocumentsList';
 import { LedgerCard } from '../../components/ledger/LedgerCard';
@@ -26,6 +26,8 @@ import { StatementDrawer } from '../../components/ledger/StatementDrawer';
 import { PageHeader, StatusBadge } from './shared';
 import { IssueFirstActions, IssueFirstActionsSkeleton } from '../../components/IssueFirstActions';
 import { useIssueFirstLead } from '../../data/useIssueFirstLead';
+import { CustomerReminders } from '../../components/reminders/CustomerReminders';
+import { canRemind, remindersOn } from '../../data/reminderRules';
 
 /**
  * Client detail (hosted-portal.md §7.3, MUT-664): Ledger card (the default: every movement with its document and the
@@ -58,6 +60,7 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
   const { statement: statementOpen, ...rest } = withStatement;
   // MUT-361: nothing to add, settle or re-date on a read-only profile.
   const { writable } = useWriteGate();
+  const features = useMe().user.features;
   const { kinds, canSettle } = incomeAffordancesFor(profile, writable);
   const redate = redateAffordancesFor(profile, writable);
   // The header copy carries ADD_BUTTON_ATTR (focus returns there after a save); the empty state reuses it without.
@@ -133,6 +136,9 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
             value={tab}
             onChange={(next) => setSearch({ tab: next === 'ledger' ? undefined : next })}
           />
+          {tab === 'ledger' && remindersOn(features) && summary.data && (
+            <CustomerReminders profile={profile} customerId={customerId} customerName={client.name} blocks={summary.data.currencies} lastRemindedAt={client.lastRemindedAt} canRemind={canRemind(profile, writable, features)} />
+          )}
           {tab === 'ledger' && (
             <QueryView queries={[summary]} data={summary.data} loading={<Skeleton strip />}>
               {() => (

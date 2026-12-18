@@ -1,5 +1,5 @@
 {
-  "version": "2.204.0",
+  "version": "2.205.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -999,9 +999,9 @@
     },
     "customer_reminder_sent": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2006 (contract 2.203.0, epic MUT-2005): the person sent or copied a payment reminder to a customer and the server recorded it. Never the customer, the phone, the text or an amount.",
+      "description": "MUT-2006 (contract 2.203.0, property renamed `place` in 2.205.0, epic MUT-2005): the person sent or copied a payment reminder to a customer and the server recorded it. Never the customer, the phone, the text or an amount.",
       "properties": {
-        "surface": { "type": "enum", "values": ["owed_row", "customer_page", "home_card"], "description": "Where Remind was pressed." },
+        "place": { "type": "enum", "values": ["owed_row", "customer_page", "home_card"], "description": "Where Remind was pressed (not `surface`: the shared ios/android/portal property)." },
         "channel": { "type": "enum", "values": ["whatsapp", "email", "copy", "document_email"], "description": "How it went out." },
         "is_repeat": { "type": "boolean", "description": "The customer had been reminded in this currency before." }
       }

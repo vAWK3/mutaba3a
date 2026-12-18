@@ -3167,3 +3167,7 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 
 ## Home Add lane (MUT-2090)
 `src/hosted/pages/home/add/`: `AddLane` (three cards under an sr-only "Add" heading), `ReceiptsAction`, `IncomeAction`, `StatementsAction` (the statements card and its `StatementRow`s), `StatementDay` (Automatic + 1-28 grid, `aria-pressed`, arrows). `src/hosted/components/paymentAccounts/AccountName.tsx` (`<AccountName>`: "Isracard •••• 4821", the name in a `<bdi>`, the digits an LTR run that never shrinks) with `accountNaming.ts` (`useKindWord`, `accountText`). Pure rules in `src/hosted/data/statementRows.ts`; data in `statementScheduleQueries.ts` (`useStatementSchedule`, `useSetStatementDay`). Tests: `StatementsLane.test.tsx`, `statementRows.test.ts`.
+
+
+## RemindDrawer, RemindButton, RemindedMark, CustomerReminders, LateToPayCard (MUT-2212)
+- `src/hosted/components/reminders/`: the one Remind drawer (every entry point), the text button that opens it, the «ذُكّر قبل ٣ أيام» mark, the customer page's late block with collapsed history; `pages/home/LateToPayCard.tsx` is Home's weekly card. Rules and message deck in `data/reminderRules.ts`; Owed grouping in `data/owedGroups.ts`. Reuse these for any reminder entry; never compose a reminder message elsewhere.

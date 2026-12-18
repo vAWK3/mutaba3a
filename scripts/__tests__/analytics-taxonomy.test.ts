@@ -416,6 +416,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.201.0': '012b69539863cddbf75cd96a273c52f6132b4677d4cbde69dbe2c2bf178aed4a',
   // MUT-2138: category_created place gains bill.
   '2.202.0': 'f179c76bd4d2e1fe56620adea0b05316dae5566fad22858b1df82fa530342aa0',
+  // MUT-2212 (epic MUT-2005): customer_reminder_sent's property is `place` (not `surface`); stands for 2.203.0 and 2.204.0 as stacked.
+  '2.205.0': '11d1e35ac03be5d2e46766f04b67fc9d05ff1c2239bc280d3e8c5c6c83a8d8a3',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -1011,6 +1013,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       home_statement_tapped: ['ios', 'android'],
       bell_opened: ['portal', 'ios', 'android'],
       bell_item_opened: ['portal', 'ios', 'android'],
+      // MUT-2006 (contract 2.203.0, property `place` from 2.205.0) and MUT-2007 (2.204.0): the reminder send and the price list's two events.
+      customer_reminder_sent: ['portal', 'ios', 'android'],
+      saved_item_created: ['portal', 'ios', 'android'],
+      saved_item_archived: ['portal', 'ios', 'android'],
     });
   });
 
@@ -1172,6 +1178,9 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
       // MUT-2143 / MUT-2171 (2.188.0, 2.189.0): a delivery note's facts, as booleans, buckets and a count only.
       prices_shown: 'boolean',
       lines_prefilled: 'boolean',
+      // MUT-2056 (2.202.0): an order number was on the document. MUT-2007 (2.204.0): how many lines came from the price list.
+      has_order_ref: 'boolean',
+      lines_from_saved: ['none', 'one', 'two_to_three', 'four_plus'],
       unit_kind: ['head', 'weight', 'other', 'mixed', 'none'],
       lines_edited: 'boolean',
       lines_count: 'integer',
