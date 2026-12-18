@@ -86,6 +86,7 @@ describe("a Malafat firm's members", () => {
         'GET /v1/members': () =>
           ok({
             managedInMalafat: true,
+            moneyInMtb3a: false,
             items: [
               { name: 'Rana Sader', role: 'OWNER', malafatRole: 'PARTNER', pending: false, you: true },
               { name: 'nadia@sader.law', role: null, malafatRole: 'ASSOCIATE', pending: true, you: false },

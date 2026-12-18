@@ -1649,6 +1649,8 @@ export const HostedProfileSchema = z
     business: z.boolean(),
     /** MUT-596: true for a firm whose members Malafat syncs (MUT-594): its name, members, clients and income are Malafat's, even for a partner who owns it. Additive since 1.113.0-mut596. */
     managedInMalafat: z.boolean(),
+    /** MUT-1899 (ADR-649): a Malafat-synced profile whose money MTB3A owns (the operator's per-profile switch): the portal offers income, clients and matters reads there. Additive since 1.479.0-mut1899. */
+    moneyInMtb3a: z.boolean(),
     /** MUT-300: the caller's role while `firm` is true; null otherwise. Additive since 1.41.0-mut300. MUT-305 (R1): also on a firm whose members Malafat syncs, since roles apply there. */
     role: MembershipRoleSchema.nullable(),
     /** MUT-307: a submitter's expense waits for approval here (the owner's switch; MUT-960: a per-profile setting). Additive since 1.290.0-mut307. */

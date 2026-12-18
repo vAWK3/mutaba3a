@@ -175,6 +175,7 @@ export function hostedProfileFor(
     // MUT-960: the books-grade fields follow the profile's type, as `expenseContextOf` does on the server.
     business: isBusinessProfile(organization),
     managedInMalafat: organization.memberSyncAt !== null,
+    moneyInMtb3a: organization.memberSyncAt !== null && organization.moneyOwnerMtb3aAt !== null,
     // MUT-305 (R1): wherever roles apply, a Malafat-synced firm included (MUT-300 published it on firms only).
     role,
     // MUT-307: whether a submitter's expense waits for approval here.

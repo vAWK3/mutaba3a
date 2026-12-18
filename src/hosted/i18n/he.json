@@ -1206,6 +1206,8 @@
       "method": "אמצעי תשלום",
       "matter": "עניין (אופציונלי)",
       "matterPlaceholder": "בחירת עניין",
+      "matterQuiet": "עניין: {name}",
+      "matterChange": "שינוי",
       "notes": "הערות (אופציונלי)",
       "notesPlaceholder": "כל דבר ששווה לזכור",
       "saved": {

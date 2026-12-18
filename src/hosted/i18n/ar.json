@@ -1236,6 +1236,8 @@
       "method": "طريقة الدفع",
       "matter": "الملف (اختياري)",
       "matterPlaceholder": "اختر ملفاً",
+      "matterQuiet": "الملف: {name}",
+      "matterChange": "تغيير",
       "notes": "ملاحظات (اختياري)",
       "notesPlaceholder": "أي شيء يستحق التذكّر",
       "saved": {

@@ -1,5 +1,5 @@
 import { parseAmountInput } from '../../lib/utils';
-import { isMalafatMoney, ownsItsRecords, writesItsMoney } from './profileRules';
+import { isMalafatMoney, ownsItsMoneyInMtb3a, ownsItsRecords, writesItsMoney } from './profileRules';
 import type { HostedProfile, Payment, Receivable, Schemas } from '../api/client';
 
 /**
@@ -56,7 +56,7 @@ export function incomeAffordancesFor(profile: HostedProfile, writable = true): I
  * Every local profile is owned.
  */
 export function canAddClient(profile: HostedProfile, writable = true): boolean {
-  return writable && ownsItsRecords(profile) && profile.writerOfRecord === null;
+  return writable && (ownsItsRecords(profile) || ownsItsMoneyInMtb3a(profile)) && profile.writerOfRecord === null;
 }
 
 /**

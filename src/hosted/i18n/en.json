@@ -1196,6 +1196,8 @@
       "method": "Method",
       "matter": "Matter (optional)",
       "matterPlaceholder": "Choose a matter",
+      "matterQuiet": "Matter: {name}",
+      "matterChange": "Change",
       "notes": "Notes (optional)",
       "notesPlaceholder": "Anything worth remembering",
       "saved": {

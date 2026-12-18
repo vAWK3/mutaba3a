@@ -32,6 +32,7 @@ export function clientBookProfile(client: Pick<AccountantClient, 'profileId' | '
     team: false,
     business: type === 'BUSINESS',
     managedInMalafat: false,
+    moneyInMtb3a: false,
     role: 'BOOKKEEPER',
     requireApproval: false,
     closedThroughMonth: null,

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.478.0-mut2210
+  version: 1.479.0-mut1899
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -699,6 +699,8 @@ components:
           type: boolean
         managedInMalafat:
           type: boolean
+        moneyInMtb3a:
+          type: boolean
         role:
           $ref: "#/components/schemas/MembershipRole"
         requireApproval:
@@ -839,6 +841,7 @@ components:
         - team
         - business
         - managedInMalafat
+        - moneyInMtb3a
         - role
         - requireApproval
         - closedThroughMonth

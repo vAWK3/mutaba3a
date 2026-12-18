@@ -67665,6 +67665,7 @@ export interface components {
             team: boolean;
             business: boolean;
             managedInMalafat: boolean;
+            moneyInMtb3a: boolean;
             role: components["schemas"]["MembershipRole"];
             requireApproval: boolean;
             closedThroughMonth: string | null;
