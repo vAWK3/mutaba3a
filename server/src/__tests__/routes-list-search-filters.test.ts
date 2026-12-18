@@ -110,6 +110,30 @@ describe('GET /v1/expenses: search and filters (MUT-1988)', () => {
   });
 });
 
+describe('GET /v1/bills: search and filters (MUT-2014)', () => {
+  it('q finds an open bill by supplier, reference or amount; the amount range and count=only agree with the pages', async () => {
+    const h = issuingHarness();
+    const w = await world(h);
+    const bill = async (body: Record<string, unknown>) => {
+      const res = await h.app.request('/v1/bills', json({ vendor: 'Carmel Print', currency: 'ILS', amount: '1250.00', issueDate: '2026-11-01', dueDate: '2026-12-24', ...body }, { ...w.on, ...idem() }));
+      expect(res.status, await res.clone().text()).toBe(201);
+    };
+    await bill({ title: 'Toner', reference: 'INV-4471' });
+    await bill({ title: 'Cards', amount: '300.00', currency: 'USD', dueDate: '2027-01-10' });
+    await bill({ title: 'Paper', vendor: 'Al-Quds Stationery', amount: '117.00' });
+    const titles = async (query: string) => (await w.get(`/v1/bills?${query}`)).items.map((b: Loose) => b.title).sort();
+    expect(await titles('status=OPEN&q=carmel')).toEqual(['Cards', 'Toner']);
+    expect(await titles('q=inv-4471')).toEqual(['Toner']);
+    expect(await titles(`q=${encodeURIComponent('١١٧')}`)).toEqual(['Paper']);
+    expect(await titles('currency=ILS&amountMin=200.00')).toEqual(['Toner']);
+    expect(await titles('q=carmel&from=2026-12-01&to=2026-12-31')).toEqual(['Toner']);
+    expect(await w.get('/v1/bills?status=OPEN&q=carmel&count=only')).toMatchObject({ count: 2, items: [], nextCursor: null });
+    const noCurrency = await h.app.request('/v1/bills?amountMin=10.00', { headers: w.on });
+    expect(noCurrency.status).toBe(422);
+    expect((await read(noCurrency)).error.details.reason).toBe('AMOUNT_NEEDS_CURRENCY');
+  });
+});
+
 describe('GET /v1/receivables: search and filters (MUT-1988)', () => {
   it('q finds the customer name or the amount; from, to and the gross range narrow it; count=only agrees with the pages', async () => {
     const h = issuingHarness();

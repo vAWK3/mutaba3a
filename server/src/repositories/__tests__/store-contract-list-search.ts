@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CreateExpenseInput, ExpenseFilter, LedgerStore, Organization, ReceivableFilter } from '../ports.js';
+import type { BillFilter, CreateBillInput, CreateExpenseInput, ExpenseFilter, LedgerStore, Organization, ReceivableFilter } from '../ports.js';
 import { amountRangeOf, listSearchOf } from '../../search/list-search.js';
 
 /**
@@ -211,6 +211,72 @@ export function describeListSearchContract(name: string, makeStore: () => Promis
       expect(listSearchOf('%')!.nameKey).toBe('');
       expect(await names('cotton')).toEqual(['100% Cotton']);
       expect(await names('nothing')).toEqual([]);
+    });
+  });
+  describe(`${name} LedgerStore bill search contract (MUT-2014)`, () => {
+    const noAudit = () => [];
+    async function billWorld(store: LedgerStore) {
+      const w = await world(store);
+      const carmel = (await store.vendors.resolve({ organizationId: w.a.id, name: 'Carmel Print' }, at(0)))!;
+      const amal = (await store.vendors.resolve({ organizationId: w.a.id, name: 'مكتبة الأمل' }, at(0)))!;
+      const bill = (over: Partial<CreateBillInput> = {}): CreateBillInput => ({
+        organizationId: w.a.id,
+        vendorId: carmel.id,
+        vendor: 'Carmel Print',
+        currency: 'ILS',
+        grossMinor: 125_000n,
+        vatTreatment: null,
+        vatRateBasisPoints: null,
+        netMinor: null,
+        vatMinor: null,
+        issueDate: '2026-10-01',
+        dueDate: '2026-10-31',
+        title: null,
+        reference: null,
+        notes: null,
+        categoryId: null,
+        createdByUserId: w.user.id,
+        receiptId: null,
+        ...over,
+      });
+      const create = async (over: Partial<CreateBillInput>, ms: number) => {
+        const r = await store.bills.create(bill(over), at(ms), noAudit);
+        if (r.kind !== 'created') throw new Error(r.kind);
+        return r.bill;
+      };
+      const titles = async (filter: BillFilter) => (await store.bills.list(w.a.id, filter, page)).items.map((b) => b.title).sort();
+      return { ...w, carmel, amal, create, titles };
+    }
+
+    it('matches the title, reference, notes, the supplier as typed, its name and name key, or the gross', async () => {
+      const store = await makeStore();
+      const w = await billWorld(store);
+      await w.create({ title: 'Toner', reference: 'INV-4471' }, 1);
+      await w.create({ title: 'Paper', notes: 'monthly PAPER run', grossMinor: 30_000n }, 2);
+      await w.create({ title: 'Books', vendorId: w.amal.id, vendor: 'مكتبة الأمل', grossMinor: 9_900n }, 3);
+      await w.create({ title: '100% cotton', grossMinor: 4_000n }, 4);
+      expect(await w.titles({ search: listSearchOf('carmel')! })).toEqual(['100% cotton', 'Paper', 'Toner']);
+      expect(await w.titles({ search: listSearchOf('inv-4471')! })).toEqual(['Toner']);
+      expect(await w.titles({ search: listSearchOf('paper')! })).toEqual(['Paper']);
+      expect(await w.titles({ search: listSearchOf('الامل')! })).toEqual(['Books']);
+      expect(await w.titles({ search: listSearchOf('١٢٥٠')! })).toEqual(['Toner']);
+      expect(await w.titles({ search: listSearchOf('%')! })).toEqual(['100% cotton']);
+    });
+
+    it('filters by status, category and an amount range in one currency, combined with the search; counts agree with the pages', async () => {
+      const store = await makeStore();
+      const w = await billWorld(store);
+      const cat = await store.expenseCategories.create(w.a.id, { name: 'Printing', color: null }, at(0));
+      await w.create({ title: 'small', grossMinor: 1_000n, categoryId: cat.id }, 1);
+      await w.create({ title: 'mid', grossMinor: 5_000n, categoryId: cat.id }, 2);
+      await w.create({ title: 'big', grossMinor: 90_000n }, 3);
+      await w.create({ title: 'usd', currency: 'USD', grossMinor: 5_000n }, 4);
+      expect(await w.titles({ categoryId: cat.id })).toEqual(['mid', 'small']);
+      expect(await w.titles({ currency: 'ILS', amountRange: amountRangeOf({ currency: 'ILS', amountMin: '10.00', amountMax: '50.00' }) })).toEqual(['mid', 'small']);
+      expect(await w.titles({ status: 'OPEN', currency: 'ILS', categoryId: cat.id, amountRange: amountRangeOf({ currency: 'ILS', amountMin: '20.00' }), search: listSearchOf('carmel')! })).toEqual(['mid']);
+      expect(await store.bills.count(w.a.id, { search: listSearchOf('carmel')! }, 9999)).toBe(4);
+      expect(await store.bills.count(w.a.id, { search: listSearchOf('carmel')! }, 2)).toBe(2);
+      expect(await store.bills.count(w.a.id, { currency: 'USD' }, 9999)).toBe(1);
     });
   });
 }

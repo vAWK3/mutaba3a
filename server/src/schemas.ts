@@ -9643,7 +9643,7 @@ export const BillSchema = z
   })
   .openapi('Bill');
 
-export const BillPageSchema = z.object({ items: z.array(BillSchema), nextCursor: z.string().nullable() }).openapi('BillPage');
+export const BillPageSchema = z.object({ items: z.array(BillSchema), nextCursor: z.string().nullable(), count: countOnlyField }).openapi('BillPage');
 
 export const BillPaymentOnBillSchema = z
   .object({
@@ -9850,6 +9850,10 @@ export const ListBillsQuerySchema = z.object({
   from: IsoDateSchema.optional().openapi({ param: { description: 'MUT-1486: bills due on or after this day (the Date filter, inclusive).' } }),
   to: IsoDateSchema.optional().openapi({ param: { description: 'MUT-1486: bills due on or before this day (inclusive; the same as dueOnOrBefore, which wins when both are sent is not defined: send one).' } }),
   overdue: z.enum(['true']).optional().openapi({ param: { description: 'Only OPEN bills due before the profile\'s today' } }),
+  q: z.string().trim().min(1).max(100).optional().openapi({ description: 'MUT-2014: search. Matches the title, the supplier\'s reference, notes, the vendor as typed, the supplier\'s name and aliases (case-insensitive, any script, diacritics ignored for suppliers), or an amount equal to the gross (typed with or without separators, Western or Arabic-Indic digits). `%` and `_` are literal. Combines with every other filter. Since 1.475.0-mut2014.' }),
+  categoryId: uuid.optional().openapi({ description: 'MUT-2014: only bills in this expense category.' }),
+  ...amountRangeQuery,
+  count: countOnlyQuery,
 });
 
 export const BillIdParamSchema = z.object({ billId: uuid });
