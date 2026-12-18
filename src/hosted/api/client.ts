@@ -1542,8 +1542,9 @@ export const api = {
   /** MUT-1468: an expense that was not paid yet becomes a bill, atomically (the expense is deleted, its receipts move). */
   makeBill: (profileId: string, expenseId: string, body: MakeBillFromExpenseRequest, version: string, idempotencyKey: string) =>
     request<Bill>('POST', `/v1/expenses/${encodeURIComponent(expenseId)}/make-bill`, { profileId, body, ifMatchVersion: version, idempotencyKey }),
-  deleteExpense: (profileId: string, expenseId: string) =>
-    request<void>('DELETE', `/v1/expenses/${encodeURIComponent(expenseId)}`, { profileId }),
+  /** MUT-2206: `keepalive` sends a delete held behind an Undo toast as the tab closes. */
+  deleteExpense: (profileId: string, expenseId: string, keepalive = false) =>
+    request<void>('DELETE', `/v1/expenses/${encodeURIComponent(expenseId)}`, { profileId, keepalive }),
   /** MUT-307: an owner or bookkeeper approves or rejects a waiting expense (If-Match; a reason to reject). */
   decideExpense: (profileId: string, expenseId: string, body: Schemas['ExpenseDecisionRequest'], version: string) =>
     request<Expense>('POST', `/v1/expenses/${encodeURIComponent(expenseId)}/decision`, { profileId, body, ifMatchVersion: version }),

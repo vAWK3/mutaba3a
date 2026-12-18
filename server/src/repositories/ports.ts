@@ -9761,6 +9761,12 @@ export interface BillFilter {
   /** MUT-313: issued (`issueDate`) on or after / on or before this day (the VAT summary's invoice basis). */
   issuedFrom?: IsoDate;
   issuedTo?: IsoDate;
+  /** MUT-2014: free-text search (`listSearchOf`): the title, reference, notes, the vendor as typed, the supplier's name or name key, or an amount equal to the gross. */
+  search?: ListSearch;
+  /** MUT-2014: the gross within this range (minor units of `currency`, which the route requires with it). */
+  amountRange?: AmountRange;
+  /** MUT-2014: the expense category on the bill. */
+  categoryId?: string;
 }
 
 /** Soonest due first: (dueDate, id) ascending. */
@@ -9896,6 +9902,8 @@ export interface BillRepository {
   /** A live bill of this profile, or null. */
   getById(organizationId: string, id: string): Promise<BillRecord | null>;
   list(organizationId: string, filter: BillFilter, page: { limit: number; cursor: BillCursor | null }): Promise<{ items: BillRecord[]; nextCursor: BillCursor | null }>;
+  /** MUT-2014: how many live bills the filter keeps, counting no further than `cap` (`count=only`). */
+  count(organizationId: string, filter: BillFilter, cap: number): Promise<number>;
   /** Every live OPEN bill of the profile (the payables summary). */
   openBills(organizationId: string): Promise<BillRecord[]>;
   /**

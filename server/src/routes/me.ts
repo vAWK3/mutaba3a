@@ -444,6 +444,8 @@ export async function buildMe(
   // MUT-1853 (ADR-541): tax details required, for everyone at once (after the phone build that reads it is live).
   if (taxDetailsRequiredOn && !features.includes('tax_details_required')) features.push('tax_details_required');
   if (sectionToolsOn && !features.includes('section_tools')) features.push('section_tools');
+  // MUT-2014: GET /v1/bills searches (q, amount, count=only); the phone's Expenses search asks it for open bills only when named.
+  if (sectionToolsOn && !features.includes('bill_search')) features.push('bill_search');
   if (businessTermsOn && !features.includes('business_terms')) features.push('business_terms');
   // MUT-2001 (ADR-626): accountant client requests, for everyone at once.
   if (accountantRequestsOn && !features.includes('accountant_requests')) features.push('accountant_requests');

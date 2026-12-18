@@ -2311,6 +2311,7 @@ DESIGN.md's destructive confirm as one component: `InPlaceConfirm({ message, can
 
 ### Toast action — `src/hosted/components/Toast.tsx`
 `show(message, { tone, action: { label, onAction } })`: a `.press` link-button in either tone; using it closes the toast; hover/focus holds the 6 s timer.
+MUT-2206: `onClose?: () => void` runs once when the toast goes without its action (ran out, or another toast replaced it, or the provider unmounts); the held-delete pattern sends its write there.
 MUT-722: `detail?: string` adds a quieter second line under the message (`.hp-toast-detail`), read with it in the polite region; used by the save toast's "Finish setting up invoicing" hint.
 
 ### useSetupHint — `src/hosted/components/setupHint.ts`
@@ -2738,6 +2739,7 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `src/hosted/components/PlanLimitNotice.tsx` | `PlanLimitNotice`, `UpgradeToSolo` | Issue drawer, receipts gallery, Home drop zone, expense receipts, New profile, Home notices, Billing |
 | `src/hosted/components/StarterPlan.tsx` | `UsageMeter`, `LeftLine`, `StarterBilling`, `PickActiveBusiness`, `ContinueFreeOnStarter` (with `data/starterQueries.ts` `useChooseActiveBusiness`) | Billing drawer, the pick dialog, `LapseGate` |
 | `src/hosted/components/PickActiveBusinessDialog.tsx` | `PickActiveBusinessDialog` (BlockingDialog) | `AuthGate` |
+| `src/hosted/components/WhereLoggingStartsDialog.tsx` (MUT-2134) | `WhereLoggingStartsDialog({ profile })` (BlockingDialog + RadioCards): the one-time "Logging starts in" question over an open new-expense or new-income drawer; Not now; saves `defaultProfileId`, event `default_profile_chosen` `first_entry` | `ProfileLayout` (`AuthGate`) |
 | `src/hosted/components/UsageNotice.tsx` | `UsageNotice` (Home's 80/90/limit) | `LandingNotices` |
 | `src/hosted/pages/onboarding/SoloTrialStep.tsx` | `SoloTrialStep`, `SOLO_TRIAL_CHECKOUT` (dark) | `AuthGate` |
 

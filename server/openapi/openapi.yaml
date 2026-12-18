@@ -28888,6 +28888,11 @@ components:
         nextCursor:
           type: string
           nullable: true
+        count:
+          type: integer
+          minimum: 0
+          maximum: 9999
+          description: "MUT-1988: only with `count=only`: how many rows the filters keep, capped at 9999; `items` is then empty. Since 1.434.0-mut1988."
       required:
         - items
         - nextCursor
@@ -70992,6 +70997,48 @@ paths:
           required: false
           description: Only OPEN bills due before the profile's today
           name: overdue
+          in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+            description: "MUT-2014: search. Matches the title, the supplier's reference, notes, the vendor as typed, the supplier's name and aliases (case-insensitive, any script, diacritics ignored for suppliers), or an amount equal to the gross (typed with or without separators, Western or Arabic-Indic digits). `%` and `_` are literal. Combines with every other filter. Since 1.475.0-mut2014."
+          required: false
+          description: "MUT-2014: search. Matches the title, the supplier's reference, notes, the vendor as typed, the supplier's name and aliases (case-insensitive, any script, diacritics ignored for suppliers), or an amount equal to the gross (typed with or without separators, Western or Arabic-Indic digits). `%` and `_` are literal. Combines with every other filter. Since 1.475.0-mut2014."
+          name: q
+          in: query
+        - schema:
+            type: string
+            format: uuid
+            description: "MUT-2014: only bills in this expense category."
+          required: false
+          description: "MUT-2014: only bills in this expense category."
+          name: categoryId
+          in: query
+        - schema:
+            type: string
+            pattern: ^-?\d+(\.\d+)?$
+            description: "MUT-1988: amount at least this, in `currency` (422 AMOUNT_NEEDS_CURRENCY without it; 422 AMOUNT_RANGE_INVALID above `amountMax`)."
+          required: false
+          description: "MUT-1988: amount at least this, in `currency` (422 AMOUNT_NEEDS_CURRENCY without it; 422 AMOUNT_RANGE_INVALID above `amountMax`)."
+          name: amountMin
+          in: query
+        - schema:
+            type: string
+            pattern: ^-?\d+(\.\d+)?$
+            description: "MUT-1988: amount at most this, in `currency`."
+          required: false
+          description: "MUT-1988: amount at most this, in `currency`."
+          name: amountMax
+          in: query
+        - schema:
+            type: string
+            enum:
+              - only
+            description: "MUT-1988: `only` answers a page with `items` empty and `count` set (the rows the filters keep, capped at 9999); `limit` and `cursor` are ignored."
+          required: false
+          description: "MUT-1988: `only` answers a page with `items` empty and `count` set (the rows the filters keep, capped at 9999); `limit` and `cursor` are ignored."
+          name: count
           in: query
       responses:
         "200":

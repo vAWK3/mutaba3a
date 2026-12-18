@@ -161,7 +161,8 @@ export type BooksCheckEvent =
   | 'books_check_record_opened'
   | 'books_check_record_edited'
   | 'books_check_record_deleted'
-  | 'books_check_record_removed';
+  | 'books_check_record_removed'
+  | 'books_check_record_undone';
 export function trackBooksCheck(event: BooksCheckEvent, properties: Record<string, string> = {}): void {
   void trackPortal(event, properties);
 }

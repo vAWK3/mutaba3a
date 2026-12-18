@@ -32,7 +32,7 @@ import { HOSTED_CURRENCIES } from '../../format/currencies';
 import { formatDay } from '../../format/dates';
 import { LOW_CONFIDENCE, suggestionToFormValues, type SuggestedField, type SuggestionPrefill } from '../../lib/receiptSuggestion';
 import { vendorDefaultFills } from '../../lib/vendorDefaults';
-import { useMe, useProfile, useWriteGate } from '../../session/me';
+import { useMe, useOptionalProfile, useProfile, useWriteGate } from '../../session/me';
 import { mayMoveReceiptsFrom } from '../../data/roleAccess';
 import { MoveReceiptDrawerHost } from '../../components/MoveReceiptDrawer';
 import { LinkToDrawer } from '../../components/linked/LinkToDrawer';
@@ -98,6 +98,8 @@ export function ReceiptReviewPage({ receiptId, search = {}, setSearch = () => {}
 }
 
 export interface ReceiptReviewDrawerProps {
+  /** The receipt's profile: an accountant's client book has no profile open (MUT-2206: no `useProfile` here). */
+  profileId: string;
   receiptId: string;
   onClose: () => void;
   /** Approved, moved, linked or billed. */
@@ -111,12 +113,15 @@ export interface ReceiptReviewDrawerProps {
  * MUT-2091 (ux §2, pick B): the receipt review as a wide drawer over the Books check. Delete keeps its in-place confirm
  * (the server holds the receipt 30 days, with no Undo here). Read-only shows the original only.
  */
-export function ReceiptReviewDrawer({ receiptId, onClose, onDone, onDeleted, readOnly = false }: ReceiptReviewDrawerProps) {
-  const profile = useProfile();
+export function ReceiptReviewDrawer({ profileId, receiptId, onClose, onDone, onDeleted, readOnly: asked = false }: ReceiptReviewDrawerProps) {
+  const open = useOptionalProfile();
+  const profile = open?.id === profileId ? open : null;
+  // Outside the receipt's own profile (an accountant's client book) the receipt is shown, never changed.
+  const readOnly = asked || profile === null;
   const { t } = useLanguage();
   const showToast = useToast();
   const [search, setSearch] = useState<ReceiptReviewSearch>({});
-  const remove = useDeleteLibraryReceipt(profile.id);
+  const remove = useDeleteLibraryReceipt(profileId);
   const { open: confirming, ask: askDelete, cancel: cancelDelete, close: closeDelete, triggerRef: deleteTriggerRef } = useConfirmStep();
   const host = useMemo(() => ({ onDone }), [onDone]);
   const onDelete = () =>
@@ -139,16 +144,16 @@ export function ReceiptReviewDrawer({ receiptId, onClose, onDone, onDeleted, rea
   return (
     <Drawer size="wide" title={t('hosted.receipts.review.title')} onClose={onClose} closeLabel={t('common.close')} readOnly={readOnly} footer={footer}>
       <ReceiptReviewHost.Provider value={host}>
-        {readOnly ? <ReadOnlyReceipt receiptId={receiptId} profile={profile} /> : <ReceiptReviewBody receiptId={receiptId} profile={profile} back={null} search={search} setSearch={setSearch} />}
+        {readOnly || !profile ? <ReadOnlyReceipt receiptId={receiptId} profileId={profileId} /> : <ReceiptReviewBody receiptId={receiptId} profile={profile} back={null} search={search} setSearch={setSearch} />}
       </ReceiptReviewHost.Provider>
     </Drawer>
   );
 }
 
-function ReadOnlyReceipt({ receiptId, profile }: { receiptId: string; profile: HostedProfile }) {
-  const receipt = useReceipt(profile.id, receiptId);
+function ReadOnlyReceipt({ receiptId, profileId }: { receiptId: string; profileId: string }) {
+  const receipt = useReceipt(profileId, receiptId);
   if (!receipt.data) return <BrandLoader size={40} />;
-  return <ReceiptPreview profileId={profile.id} receipt={receipt.data} />;
+  return <ReceiptPreview profileId={profileId} receipt={receipt.data} />;
 }
 
 function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { receiptId: string; profile: HostedProfile; back: ReactNode; search: ReceiptReviewSearch; setSearch: (next: ReceiptReviewSearch) => void }) {

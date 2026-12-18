@@ -1020,6 +1020,8 @@ export const STORE_ACCESS: StoreAccess = {
     createFromExpense: { write: 'bills' },
     getById: { read: 'bills' },
     list: { read: 'bills' },
+    // MUT-2014: `count=only` on the list.
+    count: { read: 'bills' },
     openBills: { read: 'bills' },
     // MUT-1197: the accountant's desk counts, read from his own session like entries.clientDeskCounts.
     overdueCounts: 'sessionOnly',
