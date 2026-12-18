@@ -1467,6 +1467,8 @@ export const api = {
     request<IssuedDocumentPreview>('POST', '/v1/issued-documents/preview', { profileId, body, signal }),
   dueSuggestion: (profileId: string, customerId: string | null, signal?: AbortSignal) =>
     request<DueSuggestion>('GET', `/v1/issuing/due-suggestion${customerId ? `?customerId=${encodeURIComponent(customerId)}` : ''}`, { profileId, signal }),
+  lastOrderRef: (profileId: string, customerId: string, signal?: AbortSignal) =>
+    request<Schemas['OrderRefSuggestion']>('GET', `/v1/issuing/order-ref-suggestion?customerId=${encodeURIComponent(customerId)}`, { profileId, signal }),
   /** Irreversible: the document takes the next number. A retry with the same key returns the same document. */
   issueDocument: (profileId: string, body: IssueDocumentRequest, idempotencyKey: string) =>
     request<IssuedDocument>('POST', '/v1/issued-documents', { profileId, body, idempotencyKey }),

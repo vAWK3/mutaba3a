@@ -256,6 +256,7 @@ const ISSUING_OPERATIONS = [
   // MUT-1607: a per-document due date suggestion.
   'GET /v1/issuing/due-suggestion',
   'GET /v1/issuing/type-suggestion',
+  'GET /v1/issuing/order-ref-suggestion',
   'POST /v1/issued-documents/preview',
   'POST /v1/issued-documents',
   'GET /v1/issued-documents',

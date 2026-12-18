@@ -168,6 +168,8 @@
           "he": "עברית"
         },
         "saveLine": "הוספה למחירון",
+        "saveForNext": "לשמור לפעם הבאה?",
+        "notNow": "לא עכשיו",
         "savedToast": "נוסף למחירון",
         "exists": "כבר קיים במחירון",
         "failed": "לא נשמר. נסו שוב.",
@@ -5742,6 +5744,7 @@
       "description": "תיאור",
       "orderRef": "מס׳ ההזמנה של הלקוח",
       "orderRefAdd": "+ מס׳ ההזמנה של הלקוח",
+      "orderRefFromLast": "מהמסמך האחרון של הלקוח",
       "descriptionRequired": "תארו את השורה הזו.",
       "quantity": "כמות",
       "price": "מחיר",

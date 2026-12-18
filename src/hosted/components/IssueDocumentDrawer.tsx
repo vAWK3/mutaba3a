@@ -17,13 +17,14 @@ import { IssueRefusalBanner, type BannerAction } from './issuing/IssueRefusalBan
 import { IssueHelpPane } from './issuing/IssueHelpPane';
 import { formatMonth } from '../format/ledger';
 import { canAddClient } from '../data/incomeAffordances';
-import { issuedKey, openPdf, useConvertStart, useDocumentPreview, useDueSuggestion, useIssueDocument } from '../data/issuedQueries';
+import { issuedKey, openPdf, useConvertStart, useDocumentPreview, useDueSuggestion, useIssueDocument, useLastOrderRef } from '../data/issuedQueries';
 import { setupKey, useIssuer, useIssuingCounters, useIssuingSetup, useTypeSuggestion } from '../data/issuingQueries';
 import { splitByOffer } from '../data/documentTypes';
 import { EXIT_TIME, clockIn, linesFromPrefill, notesTotal, positiveNoteQuantity, unitKind, validNotePrice, type NoteLine } from '../data/deliveryNote';
 import { DeliveryNoteFields } from './issuing/DeliveryNoteFields';
 import { LineDescription } from './issuing/LineDescription';
-import { linesFromSavedBucket, ORDER_REF_MAX, priceListOn, takesOrderRef } from '../data/priceList';
+import { SaveForNextSheet } from './issuing/SaveForNextSheet';
+import { linesFromSavedBucket, ORDER_REF_MAX, priceListOn, saveCandidates, takesOrderRef, type SaveCandidate } from '../data/priceList';
 import { formatDecimal } from '../format/DecimalAmount';
 import { todayInZone } from '../format/dates';
 import { profileKey, useMeOrNull, useWritableFor } from '../session/me';
@@ -262,7 +263,14 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   // Integration (MUT-2217 + MUT-2219): a repeat date's start carries its schedule's order number into the same field.
   const [orderRef, setOrderRef] = useState(start.customerOrderRef ?? '');
   const [orderOpen, setOrderOpen] = useState(Boolean(start.customerOrderRef));
+  // MUT-2217: until the person types, the order number is this customer's last one (the server's read, behind saved_items); a start's own (a repeat, a quote) wins.
+  const [orderEdited, setOrderEdited] = useState(false);
+  const lastOrderRef = useLastOrderRef(profile.id, customerId || null, priceList && takesOrderRef(docType) && !quote && !start.customerOrderRef);
+  const orderSuggested = !orderEdited && !orderRef ? (lastOrderRef.data?.customerOrderRef ?? '') : '';
+  const orderValue = orderRef || orderSuggested;
   const [fromList, setFromList] = useState<ReadonlySet<number>>(new Set());
+  // MUT-2217: after Issue, the typed lines offered for the price list; the document is already issued, so closing finishes it.
+  const [saveOffer, setSaveOffer] = useState<{ doc: IssuedDocument; candidates: SaveCandidate[] } | null>(null);
   const [vatIncluded, setVatIncluded] = useState<boolean | null>(start.pricesIncludeVat ?? null);
   const [documentDate, setDocumentDate] = useState(today);
   // MUT-1580: the due date is suggested (this customer's last, the profile's last, the legacy terms) until the person types one.
@@ -410,7 +418,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           ...(isQuote ? { validUntil } : {}),
           ...(start.fromRepeat ? { fromRepeat: start.fromRepeat } : {}),
           // The field shows with the price list (saved_items); without it, a start's own order number (a repeat, a quote) still goes through.
-          ...(takesOrderRef(docType) && (priceList ? orderRef.trim() : start.customerOrderRef) ? { customerOrderRef: priceList ? orderRef.trim() : start.customerOrderRef } : {}),
+          ...(takesOrderRef(docType) && (priceList ? orderValue.trim() : start.customerOrderRef) ? { customerOrderRef: priceList ? orderValue.trim() : start.customerOrderRef } : {}),
           // The outcome and its note join at Issue (submit), so typing the note never asks for a new preview.
           ...(quote && share ? { fromQuote: { id: quote.id, share } } : {}),
           ...(quote && docDiscount ? { discount: docDiscount } : {}),
@@ -672,9 +680,15 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
 
   // The Repeat row: only where repeating is on, for a type that can repeat, with a customer, and not for a date a schedule asked for.
   const repeatRowShown = repeatOn(me?.user.features) && (REPEATABLE as readonly string[]).includes(docType) && customerId !== '' && !start.fromRepeat;
+  // MUT-2217: the typed lines offered for the price list once the document is issued (and its repeat saved); none → done.
+  const finishIssue = (doc: IssuedDocument) => {
+    const offer = priceList && writable && !linked ? saveCandidates(lines, fromList, pricesIncludeVat) : [];
+    if (offer.length > 0) setSaveOffer({ doc, candidates: offer });
+    else onIssued(doc);
+  };
   const afterIssue = (doc: IssuedDocument) => {
     const end = repeatRowShown && repeat ? endOf(repeat) : null;
-    if (!repeat || !end) return onIssued(doc);
+    if (!repeat || !end) return finishIssue(doc);
     api
       .createRepeatSchedule(profile.id, { fromDocumentId: doc.id, interval: repeat.interval, day: repeat.day, firstDate: repeat.firstDate, end })
       .then(() => {
@@ -683,7 +697,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
         void queryClient.invalidateQueries({ queryKey: profileKey(profile.id, 'documents-due') });
       })
       .catch(() => toast(t('hosted.repeat.notSaved')))
-      .finally(() => onIssued(doc));
+      .finally(() => finishIssue(doc));
   };
 
   const send = (sent: IssueDocumentRequest, via?: 'continue') => {
@@ -892,6 +906,14 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     shown.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
   }, [issue.error, clientView, formId, refusalText]);
 
+  if (saveOffer) {
+    const finish = () => onIssued(saveOffer.doc);
+    return (
+      <Drawer title={t('hosted.issue.title')} onClose={finish} closeLabel={t('common.close')}>
+        <SaveForNextSheet profileId={profile.id} language={(language_ ?? 'he') as 'ar' | 'en' | 'he'} currency={currency} candidates={saveOffer.candidates} onDone={finish} />
+      </Drawer>
+    );
+  }
   return (
     <Drawer
       help="issue-document"
@@ -1357,15 +1379,19 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           {/* Epic MUT-2005 (dark): the order number ships with the price list (MUT-2217), behind saved_items. */}
           {priceList && takesOrderRef(docType) && (
             <div className="hp-issue-order-ref">
-              {orderOpen || orderRef ? (
+              {orderOpen || orderValue ? (
                 <Input
                   label={t('hosted.issue.orderRef')}
                   id={`${formId}-order-ref`}
-                  value={orderRef}
+                  value={orderValue}
+                  hint={orderSuggested ? t('hosted.issue.orderRefFromLast') : undefined}
                   dir="ltr"
                   maxLength={ORDER_REF_MAX}
-                  autoFocus={orderOpen && !orderRef}
-                  onChange={(e) => setOrderRef(e.target.value)}
+                  autoFocus={orderOpen && !orderValue}
+                  onChange={(e) => {
+                    setOrderEdited(true);
+                    setOrderRef(e.target.value);
+                  }}
                   data-testid="issue-order-ref"
                 />
               ) : (

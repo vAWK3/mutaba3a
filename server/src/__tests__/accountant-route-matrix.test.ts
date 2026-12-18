@@ -119,6 +119,7 @@ const ALLOWED_GETS = [
   // MUT-1607 (due suggestion), the document-consent read, MUT-1486 (the VAT period that holds today): reads, never a write.
   'GET /v1/issuing/due-suggestion',
   'GET /v1/issuing/type-suggestion',
+  'GET /v1/issuing/order-ref-suggestion',
   'GET /v1/issuing/document-consents',
   'GET /v1/expenses/vat-period',
   // MUT-1795: the VAT at risk on the client's Needs receipt (read, as Needs receipt).
@@ -288,6 +289,7 @@ beforeAll(async () => {
     { filename: 'invoice-3381.pdf', mimeType: 'application/pdf', sizeBytes: 64, storageKey: externalKey, customerId: customer.id, paymentId: null, requestId: null },
   );
   ids.externalInvoiceId = external.record.id;
+  QUERIES['GET /v1/issuing/order-ref-suggestion'] = `?customerId=${customer.id}`;
   QUERIES['GET /v1/issuing/external-invoices'] = `?entryKind=OWED&entryIds=${ids.receivableId}`;
   accountant = await shared(h, owner, profileId);
   await expenseOn(h, accountant, accountant.personalId, 'My own lunch');

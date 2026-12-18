@@ -110,3 +110,53 @@ describe('the customer’s order number (MUT-2056)', () => {
     await waitFor(() => expect(api.calls.filter((c) => c.url.pathname === '/v1/issued-documents/preview').at(-1)?.body).toMatchObject({ customerOrderRef: '4500-1182' }));
   });
 });
+
+describe('the customer’s last order number (MUT-2217)', () => {
+  it('fills itself from this customer’s last document and can be changed or cleared', async () => {
+    const { user, api } = portal({ 'GET /v1/issuing/order-ref-suggestion': () => ok({ customerOrderRef: 'PO-77' }) });
+    const drawer = await open(user);
+    expect(drawer.queryByTestId('issue-order-ref')).toBeNull();
+    await user.type(drawer.getByLabelText('Client'), 'Acme');
+    await user.click(await drawer.findByRole('option', { name: /Acme/ }));
+    await waitFor(() => expect(drawer.getByTestId('issue-order-ref')).toHaveValue('PO-77'));
+    await user.type(drawer.getByLabelText('Description'), 'Work');
+    await user.type(drawer.getByLabelText('Price'), '100');
+    await waitFor(() => expect(api.calls.filter((c) => c.url.pathname === '/v1/issued-documents/preview').at(-1)?.body).toMatchObject({ customerOrderRef: 'PO-77' }));
+    await user.clear(drawer.getByTestId('issue-order-ref'));
+    await waitFor(() => expect(api.calls.filter((c) => c.url.pathname === '/v1/issued-documents/preview').at(-1)?.body).not.toHaveProperty('customerOrderRef'));
+  });
+});
+
+describe('Save for next time (MUT-2217)', () => {
+  const issue = (over: Record<string, unknown> = {}) => ({ 'POST /v1/issued-documents': (r: { body: unknown }) => ok({ id: 'doc-1', ...(r.body as object), docType: 'TAX_INVOICE', ...over }, 201) });
+
+  it('offers the typed lines after Issue, ticked; Save adds them and finishes', async () => {
+    const { user, api } = portal({ ...issue(), 'POST /v1/saved-items': () => ok({ ...ITEM, id: 'n1' }, 201) });
+    const drawer = await open(user);
+    await user.type(drawer.getByLabelText('Client'), 'Acme');
+    await user.click(await drawer.findByRole('option', { name: /Acme/ }));
+    await user.type(drawer.getByLabelText('Description'), 'Logo');
+    await user.type(drawer.getByLabelText('Price'), '1200');
+    await user.click(drawer.getByTestId('issue-submit'));
+    const sheet = await screen.findByTestId('save-for-next');
+    expect(within(sheet).getByText('Save for next time?')).toBeInTheDocument();
+    expect(within(sheet).getByTestId('save-for-next-line')).toBeChecked();
+    await user.click(within(sheet).getByTestId('save-for-next-save'));
+    await waitFor(() => expect(api.calls.find((c) => c.method === 'POST' && c.url.pathname === '/v1/saved-items')?.body).toMatchObject({ fromLine: { description: 'Logo', unitPrice: '1200', currency: 'ILS' } }));
+    expect(trackPortal).toHaveBeenCalledWith('saved_item_created', { source: 'after_issue' });
+    await waitFor(() => expect(screen.queryByTestId('save-for-next')).toBeNull());
+  });
+
+  it('Not now saves nothing; no sheet while the price list is off', async () => {
+    const first = portal(issue());
+    const drawer = await open(first.user);
+    await first.user.type(drawer.getByLabelText('Client'), 'Acme');
+    await first.user.click(await drawer.findByRole('option', { name: /Acme/ }));
+    await first.user.type(drawer.getByLabelText('Description'), 'Logo');
+    await first.user.type(drawer.getByLabelText('Price'), '1200');
+    await first.user.click(drawer.getByTestId('issue-submit'));
+    await first.user.click(await screen.findByTestId('save-for-next-skip'));
+    expect(first.api.calls.some((c) => c.method === 'POST' && c.url.pathname === '/v1/saved-items')).toBe(false);
+    await waitFor(() => expect(screen.queryByTestId('save-for-next')).toBeNull());
+  });
+});

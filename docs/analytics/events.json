@@ -1100,7 +1100,14 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-2007 (contract 2.204.0, epic MUT-2005): a person saved an item for document lines. Never its name or price.",
       "properties": {
-        "source": { "type": "enum", "values": ["settings", "save_line", "suggestion"], "description": "From the Price list page (settings), \"Add to price list\" on a document line (save_line), or a suggestion on the Price list page (suggestion, MUT-2217; contract 2.204.0)." }
+        "source": { "type": "enum", "values": ["settings", "save_line", "suggestion", "after_issue"], "description": "From the Price list page (settings), \"Add to price list\" on a document line (save_line), a suggestion on the Price list page (suggestion, MUT-2217; contract 2.207.0), or the Save for next time sheet after issuing (after_issue)." }
+      }
+    },
+    "saved_item_picked": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2217 (contract 2.207.0, epic MUT-2005): a line was filled from the price list in the issue form. Never the item, its name or price.",
+      "properties": {
+        "from": { "type": "enum", "values": ["suggest", "list", "recent"], "description": "suggest = picked from what the typed text matched; list = from the list shown before typing; recent = from \"From your documents\" (a line typed three times or more)." }
       }
     },
     "saved_item_archived": {

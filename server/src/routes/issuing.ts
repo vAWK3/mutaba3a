@@ -113,6 +113,8 @@ import {
   IssuingSettingsSchema,
   IssuingSettingsPatchSchema,
   DueSuggestionQuerySchema,
+  OrderRefSuggestionQuerySchema,
+  OrderRefSuggestionSchema,
   TypeSuggestionQuerySchema,
   TypeSuggestionSchema,
   DueSuggestionSchema,
@@ -1733,6 +1735,26 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         store.issuing.getIssuer(organization.id),
       ]);
       return c.json(suggestDue({ customer, profile, paymentTermsDays: issuer?.paymentTermsDays ?? null }), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/issuing/order-ref-suggestion',
+      tags: ['Issuing'],
+      summary: 'The order number a new document to this customer starts with (MUT-2217)',
+      description: 'The customer order number on the customer\'s newest document that carries one (credit notes excluded), else null. Read-only; the person may change or clear it. 404 for a customer that is not in the profile.',
+      security: PERSON_OR_MALAFAT,
+      middleware: [requireScope('issuing:read')] as const,
+      request: { query: OrderRefSuggestionQuerySchema },
+      responses: { 200: json('The suggestion', OrderRefSuggestionSchema), ...validationResponse, ...notFoundResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const organization = await issuingProfile(c, 'read');
+      const { customerId } = c.req.valid('query');
+      if (!(await store.customers.getById(organization.id, customerId))) throw new ApiError('NOT_FOUND', 'Not found');
+      return c.json({ customerOrderRef: await store.issuing.lastOrderRef(organization.id, customerId) }, 200);
     },
   );
 

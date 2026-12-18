@@ -9336,6 +9336,11 @@ export interface IssuingRepository {
    * for one issued before the column, its Owed's due date; `customerId` null = the whole profile. Read-only, for the
    * due-date suggestion.
    */
+  /**
+   * MUT-2217 (epic MUT-2005): the customer order number on this customer's newest document that carries one (credit notes
+   * excluded); null when none ever did. Read-only, for the issue drawer's prefill.
+   */
+  lastOrderRef(organizationId: string, customerId: string): Promise<string | null>;
   dueHistory(organizationId: string, customerId: string | null, limit: number): Promise<Array<{ documentDate: IsoDate; dueDate: IsoDate | null; receivableDueDate: IsoDate | null }>>;
   /**
    * MUT-2151 (epic MUT-2132): the types of the newest opening documents (newest issued first); `customerId` null = the whole
