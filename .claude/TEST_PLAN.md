@@ -6945,3 +6945,6 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `IncomeInvoices.test.tsx`: the pill opens `/owed`.
 - QA (not run, sprint): `portal.income-documents.to-review-in-place`.
 - **MUT-2008 (API 1.479.0-mut2008, ADR-657): repeat schedules (server).** `routes-repeat-schedules.test.ts` (copy an issued document, nothing before the first date; a due date in To issue and the count, issued once from issue-start, 409 REPEAT_ALREADY_ISSUED, next date; skip advances, three listed plus overflow; 13 dates with no action: no document, no Owed, counter unchanged; auto-pause on an archived customer; pause/resume (pause dates not owed), If-Match, end by count ends itself; REPEAT_MISMATCH, REPEAT_DATE_INVALID, flag off 404; pure occurrence rules: last day, clamping, 2 and 12 months, ends). `src/hosted/local/__tests__/repeatSchedules.test.ts` (signed out: dark, no REPEAT item). Owed: test:db for the occurrence's ON CONFLICT path under a race.
+
+## MUT-2219 (repeat a document, portal)
+- Rules: `data/__tests__/repeatRules.test.ts`. UI: `components/repeat/__tests__/Repeat.test.tsx` (the To issue rows, Issue with `fromRepeat`, Skip with Undo, set, the rail, flag off, a quote). QA: `qa/features/portal/repeat.yaml`, `qa/specs/portal/repeat.spec.ts`.

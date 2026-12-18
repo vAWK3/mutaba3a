@@ -3167,3 +3167,6 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 
 ## Home Add lane (MUT-2090)
 `src/hosted/pages/home/add/`: `AddLane` (three cards under an sr-only "Add" heading), `ReceiptsAction`, `IncomeAction`, `StatementsAction` (the statements card and its `StatementRow`s), `StatementDay` (Automatic + 1-28 grid, `aria-pressed`, arrows). `src/hosted/components/paymentAccounts/AccountName.tsx` (`<AccountName>`: "Isracard •••• 4821", the name in a `<bdi>`, the digits an LTR run that never shrinks) with `accountNaming.ts` (`useKindWord`, `accountText`). Pure rules in `src/hosted/data/statementRows.ts`; data in `statementScheduleQueries.ts` (`useStatementSchedule`, `useSetStatementDay`). Tests: `StatementsLane.test.tsx`, `statementRows.test.ts`.
+
+## RepeatBlock, RepeatDrawer, RepeatSummary, RepeatDueRow (MUT-2219)
+- `src/hosted/components/repeat/`: the document page's Repeat block and its schedule rail, the set/edit drawer, the one-line summary, and a repeat date's To issue row. Rules in `data/repeatRules.ts`, queries in `data/repeatQueries.ts`.

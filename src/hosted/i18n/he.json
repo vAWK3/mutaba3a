@@ -27,6 +27,57 @@
     "loadingSlow": "עדיין נטען…"
   },
   "hosted": {
+      "repeat": {
+        "title": "חזרה",
+        "action": "חזרה…",
+        "newRepeat": "חזרה חדשה",
+        "edit": "עריכה",
+        "save": "שמירת החזרה",
+        "everyLabel": "כל",
+        "every": {
+          "1": "חודש",
+          "2": "חודשיים",
+          "12": "שנה"
+        },
+        "everyLine": {
+          "1": "כל חודש",
+          "2": "כל חודשיים",
+          "12": "כל שנה"
+        },
+        "onDay": "ביום",
+        "lastDay": "היום האחרון",
+        "dayN": "יום {day}",
+        "first": "פעם ראשונה",
+        "firstInvalid": "יש לבחור תאריך אחרי היום",
+        "ends": "מסתיים",
+        "never": "אף פעם",
+        "afterN": "אחרי מספר פעמים",
+        "onDate": "בתאריך",
+        "times": "פעמים",
+        "endInvalid": "יש לבדוק את הסיום",
+        "afterCount": {
+          "one": "אחרי פעם אחת",
+          "two": "אחרי פעמיים",
+          "other": "אחרי {count} פעמים"
+        },
+        "until": "עד {date}",
+        "toastSet": "חוזר כל {every} · הבא {next}",
+        "notSaved": "לא נשמר. נסו שוב.",
+        "changedMeanwhile": "השתנה בינתיים. פתחו מחדש.",
+        "paused": "מושהה",
+        "repeatsEvery": "חוזר כל {every} · הבא {next}",
+        "resume": "חידוש",
+        "pause": "השהיה",
+        "skipNext": "דילוג על הבא",
+        "skippedToast": "{date} דולג",
+        "undo": "ביטול",
+        "endRepeat": "סיום החזרה",
+        "endAsk": "לסיים את החזרה? {count} שממתינים בהפקה נשארים.",
+        "endAskNone": "לסיים את החזרה?",
+        "repeating": "חוזרים",
+        "late": "באיחור",
+        "skip": "דילוג"
+      },
     "officeBook": {
       "recordIncome": "רישום הכנסה",
       "band": "כרטסת {client}",
@@ -5455,6 +5506,7 @@
         "VALID_UNTIL_INVALID": "בחרו תאריך עד שנה מתאריך ההצעה.",
         "NOT_A_QUOTE": "זו אינה הצעת מחיר.",
         "QUOTE_FULLY_CONVERTED": "הופקה במלואה.",
+        "REPEAT_ALREADY_ISSUED": "כבר הופק מסמך לתאריך הזה.",
         "QUOTE_CANCELLED": "הצעת המחיר בוטלה.",
         "QUOTE_TARGET_NOT_ALLOWED": "אי אפשר להפיק סוג זה מהצעת מחיר.",
         "QUOTE_MISMATCH": "הצעת המחיר השתנתה. פתחו אותה מחדש.",

@@ -84,6 +84,9 @@ export interface IssueStart {
   appliesToDocumentId?: string;
   /** MUT-2167/2168 (contract 2.185.0): what a tax invoice's `appliesToDocumentId` is, for `document_issued.applies_to_type`; counted only, never sent to the API. */
   appliesToType?: 'receipt' | 'transaction_invoice';
+  /** MUT-2219 (MUT-2008): the date of a repeat schedule this issue answers (sent as `fromRepeat`), and the schedule's order number. */
+  fromRepeat?: { scheduleId: string; date: string };
+  customerOrderRef?: string;
   lines?: Line[];
   /** A receipt paying an invoice: the remaining amount. */
   amount?: string;
@@ -390,6 +393,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           ...(takesPayment && start.fromEntry?.kind !== 'received' && start.fromEntry?.kind !== 'bundle' ? { payment: { method, reference: reference.trim() || null, receivedOn } } : {}),
           ...(start.fromEntry ? { fromEntry: start.fromEntry } : {}),
           ...(isQuote ? { validUntil } : {}),
+          ...(start.fromRepeat ? { fromRepeat: start.fromRepeat } : {}),
+          ...(start.customerOrderRef ? { customerOrderRef: start.customerOrderRef } : {}),
           // The outcome and its note join at Issue (submit), so typing the note never asks for a new preview.
           ...(quote && share ? { fromQuote: { id: quote.id, share } } : {}),
           ...(quote && docDiscount ? { discount: docDiscount } : {}),
@@ -663,6 +668,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             // MUT-2141 (contract 2.181.0): how the type and the customer were set; never the customer.
             ...(issueFirst ? { type_source: chosenType && chosenType !== openedType ? 'chosen' : openedSource, type_kept: !chosenType || chosenType === openedType, suggested_type: suggestedTypeProp, buyer_step: start.customerId ? 'preset' : !customerId ? 'skipped' : buyerHow.current } : {}),
             ...(doc.docType === 'TAX_INVOICE' && start.appliesToDocumentId && start.appliesToType ? { applies_to_type: start.appliesToType } : {}),
+            ...(start.fromRepeat ? { from_repeat: true } : {}),
             allocation: doc.allocationSource === 'API' ? 'api' : doc.allocationSource === 'MANUAL' ? 'manual' : 'none',
             // MUT-1966 (contract 2.152.0): why no allocation number was requested, from the preview the person saw.
             allocation_skipped: allocationSkipped === null || doc.allocationSource ? 'none' : allocationSkipped.reason === 'NO_CUSTOMER' ? 'no_customer' : 'customer_no_number',

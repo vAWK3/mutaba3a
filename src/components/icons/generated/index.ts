@@ -89,6 +89,8 @@ export { QuoteIcon } from './QuoteIcon';
 export { QuoteRtlIcon } from './QuoteRtlIcon';
 export { ReceiptIcon } from './ReceiptIcon';
 export { RefreshIcon } from './RefreshIcon';
+export { RepeatIcon } from './RepeatIcon';
+export { RepeatRtlIcon } from './RepeatRtlIcon';
 export { ScanIcon } from './ScanIcon';
 export { ScheduleIcon } from './ScheduleIcon';
 export { SearchIcon } from './SearchIcon';

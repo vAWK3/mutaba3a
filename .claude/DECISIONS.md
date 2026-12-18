@@ -10595,6 +10595,7 @@ The book reuses the income drawers through a synthetic `HostedProfile` (`clientB
 | Overridden | What it said | Replaced by | Why | Date |
 |---|---|---|---|---|
 | ADR-159 §5 ("money records never enter an email"; no amount, currency or date in mail) | No mail names an amount, a currency, a date or a card | The four `card-trial-*` mails only name the plan, price before VAT, the trial's last day and charge day, the card's last 4 digits, the amount charged and the next payment's day (decision 6); `templates.test.ts` allow-lists exactly these | The terms and Visa's trial rules require the person be told what is charged, when, and to which card; Basel, 2026-12-12 | 2026-12-12 |
+| ADR-683 | Repeat rows are their own To issue rows; Skip is held until its Undo goes (MUT-2219, epic MUT-2005, 2026-12-18) |  | 2026-12-18 |
 | Basel's 2026-11-02 "no card digits" call on the card-failed mails (MUT-533) | Mails never show the card's digits | Kept for `card-failed*`; the `card-trial-*` mails show the last 4 digits | Basel, 2026-12-12 (deck note, decision 1) | 2026-12-12 |
 
 **Consequences**:
@@ -12049,3 +12050,8 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 6. **Signed out**: the routes ride the issuing routes and stay dark there (the flag is never on locally); like issued documents, schedules are not in the local snapshot.
 
 **Consequences.** Two additive tables, the repeat routes, REPEAT items in To issue and Home's count. The portal and phone "repeat" tickets build the UI.
+
+## ADR-683: Repeat rows are their own To issue rows; Skip is held until its Undo goes (MUT-2219, epic MUT-2005, 2026-12-18)
+
+**Decision.** A repeat date is a To issue row of its own, outside selection and Issue all; Issue opens the normal drawer from the schedule's issue-start and sends `fromRepeat`; Skip hides the row at once and sends the skip when its Undo toast goes (the server has no un-skip). The document page lists the schedules of its customer and type, since the API links a schedule to no document.
+**Consequences.** A skip is not on the server until the toast goes (a closed tab inside those seconds keeps the row). Number collision: renumber at integration.
