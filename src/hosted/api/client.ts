@@ -1633,7 +1633,7 @@ export const api = {
   updateExpense: (profileId: string, expenseId: string, body: UpdateExpenseRequest, version: string) =>
     request<Expense>('PATCH', `/v1/expenses/${encodeURIComponent(expenseId)}`, { profileId, body, ifMatchVersion: version }),
   // MUT-1472 (ADR-482): the profile's cards and bank accounts (last 4 digits only), and how a vendor was paid last.
-  paymentAccounts: (profileId: string) => request<Schemas['PaymentAccountList']>('GET', '/v1/payment-accounts', { profileId }),
+  paymentAccounts: (profileId: string, options: { includeArchived?: boolean } = {}) => request<Schemas['PaymentAccountList']>('GET', options.includeArchived ? '/v1/payment-accounts?includeArchived=true' : '/v1/payment-accounts', { profileId }),
   createPaymentAccount: (profileId: string, body: CreatePaymentAccountRequest, idempotencyKey: string) =>
     request<PaymentAccount>('POST', '/v1/payment-accounts', { profileId, body, idempotencyKey }),
   updatePaymentAccount: (profileId: string, accountId: string, body: UpdatePaymentAccountRequest, version: number) =>

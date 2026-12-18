@@ -4641,7 +4641,7 @@ export class FakeApi {
     const unprint = () => {
       for (const a of this.accounts) if (a.onDocuments) Object.assign(a, { onDocuments: false, branchCode: null, accountNumber: null, holderName: null, iban: null });
     };
-    if (!id && e.method === 'GET') return json({ items: this.accounts.filter((a) => !a.archived && (!e.query.get('kind') || a.kind === e.query.get('kind'))).map(wire) });
+    if (!id && e.method === 'GET') return json({ items: this.accounts.filter((a) => (!a.archived || e.query.get('includeArchived') === 'true') && (!e.query.get('kind') || a.kind === e.query.get('kind'))).map(wire) });
     if (!id && e.method === 'POST') {
       const b = e.body as Write & { kind: 'CARD' | 'BANK' };
       const tail = b.tail ?? b.accountNumber?.slice(-4) ?? '';
