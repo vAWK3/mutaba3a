@@ -1,3 +1,8 @@
+## 2026-12-18 - Copy (MUT-2124, Basel): Ways to log, one group name; phone guide bundle re-copied
+- Why: the epic table said Ways to record; the portal said Ways to log (en) and דרכים לרישום (he), the phone Ways to record and דרכי רישום.
+- Changed: en Ways to log and he דרכי רישום everywhere; glossary rows ways-to-log and logging-starts-in (md and json); ar help line says «إيقافه يعيدها» (glossary: إيقاف). The spelling change touched two phone guides: bundle re-copied, both sha256 pins moved.
+- Files: `src/hosted/i18n/{he,ar}.json`, `docs/i18n/glossary.{md,json}`, `scripts/__tests__/phone-guides.test.ts`.
+
 ## 2026-12-18 - Portal copy (Basel): Hide Personal names what it hides
 - Why: "Hide Personal" did not say Personal what. Basel approved Hide / Show / hidden personal expenses (ar, he drafts) and the contextual (i) line (approved 2026-12-18; contract 2.193.0: `setting_info_opened.setting` gains `hide_personal`).
 - Changed: `hosted.personalVisibility.{hide,show,hidden}` in en, ar, he; glossary rows; the HidePersonal test and the hide-personal QA feature and spec. `HidePersonalRow` wraps the switch in `InfoToggleHint`; line `hosted.settings.info.hidePersonal`, label the shared "What does this mean?". Phone follows in the Flutter repo.

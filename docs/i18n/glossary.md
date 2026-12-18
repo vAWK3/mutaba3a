@@ -180,6 +180,8 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | profile (P) | Profile | ملف | פרופיל | common | - | none: product word | ar: الملف الشخصي, حساب (as a profile) · en: Books (as a profile) | he: תיק, חשבון משתמש | Never call a profile an account (Model 2). |
 | business-profile (P) | Business | أعمال | עסקי | common | - | none: product word | - | - | The profile kind. The plan named Business is plan-business. |
 | opens-on | Opens on | يفتح على | נפתח במסך | common | - | none: product word | - | - | Settings › Ways to log: Home or Keypad. Not "Home page": two Home words in one row (MUT-2047, draft). |
+| ways-to-log | Ways to log | طرق التسجيل | דרכי רישום | common | - | none: product word | he: דרכים לרישום · en: Ways to record | - | The Settings group (portal and phone). The same verb as the heading under it (MUT-2124, Basel 2026-12-18). |
+| logging-starts-in | Logging starts in | التسجيل يبدأ في | הרישום מתחיל ב | common | - | none: product word | - | - | The heading of the default-profile list under Ways to log (MUT-2124). Hebrew ב attaches to the profile name that follows. |
 | personal-profile (P) | Personal | شخصي | אישי | common | - | none: product word | - | - |  |
 | hide-personal (P) | Hide personal expenses | إخفاء المصاريف الشخصية | הסתר הוצאות אישיות | common | - | none: product word | - | - | The switch on Personal's settings page (MUT-2121, copy approved by Basel 2026-12-17). Hidden Personal is omitted from every list, pick, total and count. |
 | show-personal (P) | Show personal expenses | إظهار المصاريف الشخصية | הצג הוצאות אישיות | common | - | none: product word | - | - | Last row of the profile sheet while Personal is hidden (MUT-2121). |

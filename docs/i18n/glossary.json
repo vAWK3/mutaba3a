@@ -1043,6 +1043,50 @@
     "note": "Settings › Ways to log: Home or Keypad. Not \"Home page\": two Home words in one row (MUT-2047, draft)."
   },
   {
+    "id": "ways-to-log",
+    "en": "Ways to log",
+    "ar": "طرق التسجيل",
+    "he": "דרכי רישום",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [
+        "Ways to record"
+      ],
+      "ar": [],
+      "he": [
+        "דרכים לרישום"
+      ]
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Profiles and account",
+    "note": "The Settings group (portal and phone). The same verb as the heading under it (MUT-2124, Basel 2026-12-18)."
+  },
+  {
+    "id": "logging-starts-in",
+    "en": "Logging starts in",
+    "ar": "التسجيل يبدأ في",
+    "he": "הרישום מתחיל ב",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Profiles and account",
+    "note": "The heading of the default-profile list under Ways to log (MUT-2124). Hebrew ב attaches to the profile name that follows."
+  },
+  {
     "id": "personal-profile",
     "en": "Personal",
     "ar": "شخصي",
