@@ -112,6 +112,14 @@ describe('Hide personal expenses on its settings page', () => {
     expect(track.hidden).not.toHaveBeenCalled();
   });
 
+  it('the (i) beside the switch opens the line that says what to do and what it means', async () => {
+    server(false);
+    const { user } = renderPortal(`/p/${ORG_A}/profiles/${ORG_A}`);
+    await screen.findByRole('switch', { name: 'Hide personal expenses' });
+    await user.click(screen.getByRole('button', { name: 'What does this mean?' }));
+    expect(await screen.findByRole('note')).toHaveTextContent('Turn on to take personal expenses out of your lists, totals and counts. Turn off to bring them back.');
+  });
+
   it('while hidden the switch is on, and turning it off shows Personal', async () => {
     const { state } = server(true);
     const { user } = renderPortal(`/p/${ORG_A}/profiles/${ORG_A}`);

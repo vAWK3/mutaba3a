@@ -1,5 +1,5 @@
 {
-  "version": "2.192.0",
+  "version": "2.193.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1981,7 +1981,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1577 (MUT-1578 pattern): the (i) beside a setting was opened. Once per opening.",
       "properties": {
-        "setting": { "type": "enum", "values": ["usage", "receipt_ai", "tips", "quiet_days", "unclaimed_alerts"], "description": "Which setting's one-line explanation." }
+        "setting": { "type": "enum", "values": ["usage", "receipt_ai", "tips", "quiet_days", "unclaimed_alerts", "hide_personal"], "description": "Which setting's one-line explanation." }
       }
     },
     "home_view_changed": {

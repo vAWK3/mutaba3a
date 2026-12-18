@@ -1,6 +1,6 @@
 ## 2026-12-18 - Portal copy (Basel): Hide Personal names what it hides
-- Why: "Hide Personal" did not say Personal what. Basel approved Hide / Show / hidden personal expenses (ar, he drafts) and a contextual (i) line, which waits for his text approval.
-- Changed: `hosted.personalVisibility.{hide,show,hidden}` in en, ar, he; glossary rows; the HidePersonal test and the hide-personal QA feature and spec. Phone ARB keys follow in the Flutter repo.
+- Why: "Hide Personal" did not say Personal what. Basel approved Hide / Show / hidden personal expenses (ar, he drafts) and the contextual (i) line (approved 2026-12-18; contract 2.193.0: `setting_info_opened.setting` gains `hide_personal`).
+- Changed: `hosted.personalVisibility.{hide,show,hidden}` in en, ar, he; glossary rows; the HidePersonal test and the hide-personal QA feature and spec. `HidePersonalRow` wraps the switch in `InfoToggleHint`; line `hosted.settings.info.hidePersonal`, label the shared "What does this mean?". Phone follows in the Flutter repo.
 - Tests: HidePersonal.test.tsx green. QA: names only, not re-recorded (flow unchanged).
 
 ## 2026-12-18 - Arabic spelling (Basel): one form per word

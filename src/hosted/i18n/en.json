@@ -218,6 +218,7 @@
       "getStarted": "Get started",
       "info": {
         "a11y": "What does this mean?",
+        "hidePersonal": "Turn on to take personal expenses out of your lists, totals and counts. Turn off to bring them back.",
         "usage": "Anonymous counts of what you use. No names or amounts.",
         "receiptAi": "When the normal reading misses a field, AI fills it.",
         "tips": "How many tips you see.",
