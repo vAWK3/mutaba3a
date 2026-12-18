@@ -33,7 +33,17 @@ export interface SeoPage {
   noindexLanguages?: readonly SiteLanguage[];
   /** Listed in sitemap.xml. Frozen terms versions are prerendered but not listed. */
   inSitemap: boolean;
+  /**
+   * MUT-2019: listed in llms.txt under `section`. Every sitemap page opts in and no other page does (a test holds the two
+   * files to one registry). The line's title and note come from `text` here, else from the page's own `text`
+   * (title and description). Drafts and flagged-off pages never opt in.
+   */
+  llms?: { section: LlmsSection; text?: Readonly<Partial<Record<SiteLanguage, { title: string; note: string }>>> };
 }
+
+/** The sections of llms.txt, in order; a section with no page is left out. */
+export const LLMS_SECTIONS = ['product', 'help', 'features', 'tools', 'blog'] as const;
+export type LlmsSection = (typeof LLMS_SECTIONS)[number];
 
 /** A path template `src/main.tsx` renders: the registry's paths with any version folded into `:version`. */
 export type PageTemplate = '/' | '/privacy' | '/terms' | '/terms/:version' | '/partner-terms' | '/help' | '/help/:slug';
@@ -56,9 +66,28 @@ export function landingPages({ termsVersions }: PageSources): SeoPage[] {
       titleKey: 'landing.meta.title',
       descriptionKey: 'landing.hero.subheadline',
       structured: { ar: { kind: 'home' }, en: { kind: 'home' } },
+      llms: {
+        section: 'product',
+        text: {
+          ar: { title: 'متابعة', note: 'من عليه لك مال، وما دخل وما خرج، لكل عملة' },
+          en: { title: 'MTB3A', note: 'who owes you money, what came in and what went out, per currency' },
+        },
+      },
     },
-    { ...LANDING, path: '/privacy', titleKey: 'landing.seo.privacy.title', descriptionKey: 'landing.seo.privacy.description' },
-    { ...LANDING, path: '/terms', titleKey: 'landing.seo.terms.title', descriptionKey: 'landing.seo.terms.description' },
+    {
+      ...LANDING,
+      path: '/privacy',
+      titleKey: 'landing.seo.privacy.title',
+      descriptionKey: 'landing.seo.privacy.description',
+      llms: { section: 'product', text: { ar: { title: 'سياسة الخصوصية', note: 'ما نجمعه وما نحفظه' }, en: { title: 'Privacy policy', note: 'what MTB3A collects and keeps' } } },
+    },
+    {
+      ...LANDING,
+      path: '/terms',
+      titleKey: 'landing.seo.terms.title',
+      descriptionKey: 'landing.seo.terms.description',
+      llms: { section: 'product', text: { ar: { title: 'شروط الاستخدام', note: 'شروط استخدام متابعة' }, en: { title: 'Terms of use', note: 'the terms for using MTB3A' } } },
+    },
     // MUT-585: the partner program's terms, public and prerendered; not a marketing page, so not in the sitemap
     {
       ...LANDING,

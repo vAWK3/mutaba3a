@@ -872,6 +872,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         case 'issued':
           // MUT-1952: the owner's issue after the accountant's approval closes the hold (the decider stays as recorded).
           if (result.created && body.withoutAllocation) await store.issuing.decideAllocationHold({ organizationId: organization.id, requestKey: body.withoutAllocation.heldKey, from: ['CONTINUE_APPROVED'], to: 'ISSUED', at: now }).catch(() => null);
+          // MUT-2007: the saved items the lines were filled from count their use (the lines are copies; best effort, never refuses an issue).
+          if (result.created && c.get('savedItems')) await store.savedItems.touch(organization.id, body.lines.flatMap((l) => (l.savedItemId ? [l.savedItemId] : [])), now).catch(() => undefined);
           if (result.created) await audit(c, 'issued_document.issued', 'issued_document', result.document.id, { docType: result.document.docType, number: result.document.number, ...versionStamp(pack) });
           // MUT-725: the server's own record of an issue on a Malafat firm (Malafat sends no app events).
           if (result.created && isMalafatFirm(organization)) events.issued({ doc_type: result.document.docType.toLowerCase() as Lowercase<IssuedDocType>, surface: surfaceOf(sessionAuth(c)), managed_by: 'malafat' });

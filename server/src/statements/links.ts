@@ -1,6 +1,7 @@
-import { createHmac } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
+import { sessionDigest } from '../auth/sessions.js';
 import { ApiError } from '../errors.js';
-import type { StatementLinkRecord } from '../repositories/ports.js';
+import type { LedgerStore, StatementLinkRecord } from '../repositories/ports.js';
 
 /**
  * MUT-665: the rules of a live statement link. One live link per client and currency (the partial unique index); the
@@ -54,4 +55,26 @@ export function statementLinkOff(): ApiError {
 /** Whether a turned-off link is still within its Undo window at `now`. */
 export function canRestore(link: Pick<StatementLinkRecord, 'revokedAt'>, now: Date): boolean {
   return link.revokedAt !== null && now.getTime() - link.revokedAt.getTime() <= STATEMENT_LINK_RESTORE_MS;
+}
+
+/**
+ * MUT-665 / MUT-2006: the customer's live link in one currency: the one that exists, else a new one (the store keeps one
+ * live link per client and currency). The statement route and the customer reminder both come here, so the rule lives once.
+ */
+export async function ensureLiveLink(
+  store: Pick<LedgerStore, 'statementLinks'>,
+  pepper: string,
+  input: { organizationId: string; customerId: string; currency: string; language: string; userId: string; at: Date },
+): Promise<{ kind: 'created' | 'existing'; link: StatementLinkRecord }> {
+  const id = randomUUID();
+  return store.statementLinks.create({
+    id,
+    organizationId: input.organizationId,
+    customerId: input.customerId,
+    currency: input.currency,
+    language: input.language,
+    tokenDigest: sessionDigest(pepper, statementLinkToken(pepper, id)),
+    createdByUserId: input.userId,
+    at: input.at,
+  });
 }

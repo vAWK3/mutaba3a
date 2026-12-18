@@ -215,6 +215,10 @@ export type AppEnv = {
     linkedPapers: boolean;
     /** MUT-2136 (app-shell.ts, from CATEGORY_SETUP, ADR-648): /v1/me names `category_setup`; Get started has a `categories` step. */
     categorySetup: boolean;
+    /** MUT-2007 (app-shell.ts, from SAVED_ITEMS): `saved_items` in /v1/me; its routes answer 404 while off. */
+    savedItems: boolean;
+    /** MUT-2006 (app-shell.ts, from CUSTOMER_REMINDERS): `customer_reminders` in /v1/me; its routes answer 404 while off. */
+    customerReminders: boolean;
     /** MUT-1662 (app-shell.ts, from WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. */
     writeOff: boolean;
     /** MUT-1662: the sink of the server's own analytics events (`serverEvents` in docs/analytics/events.json): a structured log line until the API has a PostHog client. */

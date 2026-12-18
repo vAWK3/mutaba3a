@@ -20,7 +20,7 @@ import { HOSTED_OFFER_URL } from "./src/content/download-config";
 import { TERMS_MANIFEST_FILE, termsManifest } from "./src/content/legal/termsManifest";
 import { SITE_NAME, cardImageAlt, openGraph } from "./src/pages/landing/seo/head";
 import { sitePages } from "./src/pages/landing/seo/pages";
-import { NOT_FOUND_FILE, ROBOTS_FILE, SITEMAP_FILE, notFoundFile, notFoundHtml, robotsTxt, sitemapXml } from "./src/pages/landing/seo/seoFiles";
+import { LLMS_FILE, NOT_FOUND_FILE, ROBOTS_FILE, SITEMAP_FILE, llmsTxt, notFoundFile, notFoundHtml, robotsTxt, sitemapXml } from "./src/pages/landing/seo/seoFiles";
 import { HELP_DRAFTS_ENV, helpCatalog, type HelpCatalog } from "./src/content/help/catalog";
 import type { HelpReview } from "./src/content/help/types";
 import { helpSeoPages } from "./src/pages/landing/help/helpSeo";
@@ -595,6 +595,7 @@ export function seoFileSources(
   const files: Record<string, string> = {
     [ROBOTS_FILE]: robotsTxt(base),
     [SITEMAP_FILE]: sitemapXml(pages, base),
+    [LLMS_FILE]: llmsTxt(pages, base),
     [NOT_FOUND_FILE]: notFoundHtml(
       [
         { language: "ar", dir: "rtl", title: ar.landing.seo.notFound.title, home: ar.landing.seo.notFound.home, links: helpLink("ar"), contact: contact("ar") },

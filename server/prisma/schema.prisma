@@ -273,6 +273,7 @@ model Organization {
   chequeIntakes         ChequeIntake[]
   vendors               Vendor[]
   vendorNames           VendorName[]
+  savedItems            SavedItem[]
   expenseReceipts       ExpenseReceipt[]
   conversions           Conversion[]
   /// MUT-267: expense groups (trips) and their keep/leave-out marks.
@@ -1320,6 +1321,7 @@ model Customer {
   clientBooks    AccountantClientRecord[] @relation("ClientRecordCustomer")
   /// MUT-2043: when they were last reminded to pay.
   reminder       CustomerReminder?
+  reminderLog    CustomerReminderLog[]
 
   @@index([organizationId, createdAt, id])
   /// MUT-507: the invoice inbox finds the client by the registration number it read.
@@ -4089,6 +4091,29 @@ model CustomerReminder {
   @@map("customer_reminders")
 }
 
+/// MUT-2006 (epic MUT-2005, amends ADR-630 d7): a dated history of the reminders a person sent a customer, per currency:
+/// who, when, which way and for which documents. Never the message (it goes out from the person's own app). A row can
+/// be undone within seconds (`undoneAt`); `customer_reminders` stays the per-customer latest that Home's hide reads.
+model CustomerReminderLog {
+  id               String    @id @default(uuid()) @db.Uuid
+  organizationId   String    @db.Uuid
+  customerId       String    @db.Uuid
+  customer         Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  currency         String    @db.VarChar(3)
+  /// The receivables the reminder listed (ids, no foreign keys).
+  receivableIds    String[]  @db.Uuid
+  /// WHATSAPP, EMAIL, COPY or DOCUMENT_EMAIL (CHECK).
+  channel          String    @db.VarChar(16)
+  messageLanguage  String    @db.VarChar(2)
+  remindedAt       DateTime
+  /// A plain id, no foreign key: the row outlives the person's account.
+  remindedByUserId String?   @db.Uuid
+  undoneAt         DateTime?
+
+  @@index([organizationId, customerId, currency, remindedAt(sort: Desc)])
+  @@map("customer_reminder_log")
+}
+
 /// MUT-2083 (epic MUT-2041, ADR-631): what the bell lists besides threads and requests: the pushes the server sends
 /// (receipts_ready, receipts_asked, period_ready, accountant_accepted), one row per event and person, written where
 /// `EventPush.send` fires; and the person's read of a pending accountant request (kind `request`, no content). The
@@ -6243,4 +6268,37 @@ model SupplierCreditApplication {
   @@index([organizationId, appliedOn])
   @@index([creditId])
   @@map("supplier_credit_applications")
+}
+
+/// MUT-2007 (epic MUT-2005): a profile's saved items: the service or goods it issues again and again, filling a document
+/// line (name in the document's language, price and currency, kind, unit, VAT setting). A copy, never a reference: an issued
+/// line keeps its own text and prices, so editing or archiving an item changes no issued document. Archived, never deleted.
+/// The VAT rate is not stored: it stays dated and is read on the document's date.
+model SavedItem {
+  id               String       @id @default(uuid()) @db.Uuid
+  organizationId   String       @db.Uuid
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// `{ ar?, en?, he? }`, at least one, each up to 200 characters (the route's zod).
+  names            Json
+  /// The names, normalised (vendors/keys.ts), for the duplicate guard.
+  nameKeys         String[]
+  /// The names and the unit, normalised and joined by a newline, for search.
+  searchText       String
+  /// GOODS or SERVICE (the line kinds).
+  kind             String       @db.VarChar(7)
+  unitPriceMinor   BigInt
+  currency         String       @db.VarChar(3)
+  pricesIncludeVat Boolean
+  vatExempt        Boolean
+  unit             String?      @db.VarChar(20)
+  archivedAt       DateTime?
+  useCount         Int          @default(0)
+  lastUsedAt       DateTime?
+  version          Int          @default(1)
+  createdByUserId  String?      @db.Uuid
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@index([organizationId, archivedAt, lastUsedAt(sort: Desc)])
+  @@map("saved_items")
 }

@@ -206,7 +206,16 @@ export function profileHomeRoutes(options: { store: LedgerStore }): OpenAPIHono<
     async (c) => {
       const ctx = await homeContextOf(c, c.req.valid('param').profileId);
       const { customerId } = c.req.valid('json');
-      const done = await store.customerReminders.markReminded({ organizationId: ctx.organization.id, customerId, userId: ctx.userId, at: ctx.now });
+      // MUT-2006: the older phones' Remind goes through the same record: one history row per currency overdue (the emailed
+      // document), else the plain latest as before.
+      const overdue = await store.receivables.list(ctx.organization.id, { customerId, status: 'OPEN', dueBefore: ctx.today }, { limit: 200, cursor: null });
+      const byCurrency = new Map<string, string[]>();
+      for (const r of overdue.items) if (!r.deletedAt && r.dueDate < ctx.today) byCurrency.set(r.currency, [...(byCurrency.get(r.currency) ?? []), r.id]);
+      let done = false;
+      for (const [currency, receivableIds] of byCurrency) {
+        done = (await store.customerReminders.record({ organizationId: ctx.organization.id, customerId, userId: ctx.userId, at: ctx.now, currency, channel: 'DOCUMENT_EMAIL', messageLanguage: 'ar', receivableIds })) !== null || done;
+      }
+      if (byCurrency.size === 0) done = await store.customerReminders.markReminded({ organizationId: ctx.organization.id, customerId, userId: ctx.userId, at: ctx.now });
       if (!done) throw new ApiError('NOT_FOUND', 'No such customer');
       return c.body(null, 204);
     },

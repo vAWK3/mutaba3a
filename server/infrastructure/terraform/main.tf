@@ -1329,6 +1329,22 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2007 (epic MUT-2005): saved_items
+        dynamic "env" {
+          for_each = var.saved_items ? { SAVED_ITEMS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-2006 (epic MUT-2005): customer_reminders
+        dynamic "env" {
+          for_each = var.customer_reminders ? { CUSTOMER_REMINDERS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1164 (epic MUT-1162): the accounting-software export; off = its routes answer 404.
         dynamic "env" {
           for_each = var.accounting_export ? { ACCOUNTING_EXPORT = "true" } : {}

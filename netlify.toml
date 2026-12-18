@@ -60,6 +60,12 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
 
+# MUT-2019: llms.txt for AI assistants is plain text in UTF-8 (the Arabic lines must not be read as Latin-1).
+[[headers]]
+  for = "/llms.txt"
+  [headers.values]
+    Content-Type = "text/plain; charset=utf-8"
+
 # MUT-108: the build names everything under /assets/ with a content hash, so the browser keeps it for a year.
 # Only /assets/*: index.html, sw.js, manifest.webmanifest and the prerendered pages stay revalidated (netlify-asset-cache.test.ts).
 [[headers]]
