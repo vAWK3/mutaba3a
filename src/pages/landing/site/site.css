@@ -9,6 +9,11 @@
 .site-row-line { color: var(--muted); }
 .site-article h2 { margin-block: var(--space-6) var(--space-2); }
 .site-steps { padding-inline-start: var(--space-6); display: grid; gap: var(--space-2); }
+.site-answers { margin-block: var(--space-6); }
+.site-answer { display: grid; gap: var(--space-2); padding-block: var(--space-4); border-block-start: 1px solid var(--border); }
+.site-answer h3 { margin: 0; font-size: 1.125rem; scroll-margin-block-start: var(--space-6); }
+.site-answer p { margin: 0; }
+.site-answer-meta { color: var(--muted); font-size: 0.875rem; }
 .site-note { color: var(--muted); }
 .site-byline { color: var(--muted); }
 .site-calc { display: grid; gap: var(--space-4); margin-block: var(--space-4); }

@@ -1,0 +1,32 @@
+{
+  "kind": "tax",
+  "status": "draft",
+  "ar": {
+    "q": "ما الفرق بين مشتغل مرخّص ومشتغل معفى (عوسيك مورشيه وعوسيك بتور)؟",
+    "a": "المشتغل المرخّص (עוסק מורשה، عوسيك مورشيه) يجبي ضريبة القيمة المضافة ويصدر فواتير ضريبية، ويخصم ضريبة مدخلاته. أما المشتغل المعفى (עוסק פטור، عوسيك بتور) فلا يجبيها ولا يخصم، ويصدر إيصالات فقط. ويحدد حجم الدخل والنشاط أيهما يناسبك، فاسأل محاسبك أو سلطة الضرائب."
+  },
+  "en": {
+    "q": "What is the difference between a licensed dealer and an exempt dealer (osek murshe and osek patur)?",
+    "a": "A licensed dealer (osek murshe) charges VAT, issues tax invoices and can deduct the VAT on purchases. An exempt dealer (osek patur) does not charge VAT or deduct it, and issues receipts only. Your turnover and kind of work decide which one fits you, so ask your accountant or the Tax Authority."
+  },
+  "he": {
+    "q": "מה ההבדל בין עוסק מורשה לעוסק פטור?",
+    "a": "עוסק מורשה גובה מע״מ, מפיק חשבוניות מס ומנכה מע״מ על הוצאותיו. עוסק פטור אינו גובה מע״מ ואינו מנכה אותו, ומפיק קבלות בלבד. היקף ההכנסות וסוג העיסוק קובעים מה מתאים לכם, ולכן כדאי לשאול את רואה החשבון או את רשות המסים לפני שבוחרים סוג עוסק."
+  },
+  "sources": [
+    {
+      "url": "https://www.gov.il/ar/service/vat-apply-online",
+      "label": {
+        "ar": "سلطة الضرائب",
+        "en": "Tax Authority",
+        "he": "רשות המסים"
+      }
+    }
+  ],
+  "reviewer": null,
+  "lastReviewed": null,
+  "linksTo": {
+    "section": "features",
+    "slug": "issue-documents"
+  }
+}

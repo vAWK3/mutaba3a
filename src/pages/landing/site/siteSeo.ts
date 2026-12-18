@@ -4,6 +4,7 @@ import type { PageStructured } from '../seo/jsonLd.ts';
 import type { SeoPage } from '../seo/pages.ts';
 import { HELP_COPY } from '../help/copy.ts';
 import type { HelpLanguage } from '../../../content/help/types.ts';
+import { answersForPath, newestReview, type AnswersCatalog } from '../../../content/answers/catalog.ts';
 import { SITE_COPY } from './siteCopy.ts';
 import { TOOL_SLUGS, liveFeatures, publishedPosts, type FeatureContent, type PostContent } from './siteContent.ts';
 
@@ -71,12 +72,32 @@ function articlePage(
 export interface SiteSources {
   features?: readonly FeatureContent[];
   posts?: readonly PostContent[];
+  /** MUT-2254: the answers bank; a page that shows answers gets their FAQPage and `lastmod`. None = no answers. */
+  answers?: Pick<AnswersCatalog, 'built'>;
 }
 
-export function siteSeoPages({ features = liveFeatures(), posts = publishedPosts() }: SiteSources = {}): SeoPage[] {
+/**
+ * MUT-2254: the FAQPage entries and the sitemap `lastmod` of a page, from the answers it shows (the same
+ * `answersForPath` the visible blocks read), so the markup says exactly what the page says.
+ */
+export function withAnswers(page: SeoPage, answers: Pick<AnswersCatalog, 'built'>): SeoPage {
+  const shown = answersForPath(answers, page.path);
+  if (shown.length === 0) return page;
+  const lastmod = newestReview(shown);
+  return {
+    ...page,
+    structured: perLanguage((l) => ({
+      ...(page.structured?.[l] ?? { kind: 'index' as const }),
+      faq: shown.map((answer) => ({ q: answer.text[l].q, a: answer.text[l].a })),
+    })),
+    ...(lastmod ? { lastmod } : {}),
+  };
+}
+
+export function siteSeoPages({ features = liveFeatures(), posts = publishedPosts(), answers = { built: [] } }: SiteSources = {}): SeoPage[] {
   const tools = (l: HelpLanguage) => SITE_COPY[l].tools;
   const toolOf = (slug: (typeof TOOL_SLUGS)[number], l: HelpLanguage) => (slug === 'vat-calculator' ? tools(l).vat : tools(l).due);
-  return [
+  const pages: SeoPage[] = [
     indexPage('/tools', (l) => SITE_COPY[l].tools.index, (l) => SITE_COPY[l].tools.indexDescription),
     ...TOOL_SLUGS.map((slug) => ({
       ...articlePage('/tools', (l) => SITE_COPY[l].tools.index, slug, (l) => toolOf(slug, l).title, (l) => toolOf(slug, l).description),
@@ -95,4 +116,5 @@ export function siteSeoPages({ features = liveFeatures(), posts = publishedPosts
       articlePage('/blog', (l) => SITE_COPY[l].blog.index, post.slug, (l) => post.title[l], (l) => post.lead[l], post.publishedOn, post.lastReviewedOn ?? undefined),
     ),
   ];
+  return pages.map((page) => withAnswers(page, answers));
 }

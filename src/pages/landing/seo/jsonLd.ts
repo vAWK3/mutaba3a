@@ -4,8 +4,9 @@ import { localizedPath, type SiteLanguage } from './languages.ts';
 /**
  * MUT-693: structured data per page type, as plain objects for the head's `jsonLd` slot (MUT-691). Organization and
  * WebSite on the home page; BreadcrumbList on every help page; Article on explainers, Q and A pages and how-tos.
- * Never FAQPage or HowTo (no rich result for either, research.md) and never SoftwareApplication (it needs a price
- * and ratings). Pure and dependency-free (type imports only), so the prerender and `node --test` load it as is.
+ * ADR-660 (MUT-2248) amends the first rule: FAQPage is allowed, only over the answer blocks the page itself shows
+ * (`faq`, built from the same answers bank, MUT-2254). Never HowTo (retired, research.md). Pure and dependency-free
+ * (type imports only), so the prerender and `node --test` load it as is.
  */
 
 /** What a page declares about itself; the registry carries it, `jsonLdFor` turns it into objects. */
@@ -20,6 +21,8 @@ export interface PageStructured {
   dateModified?: string;
   /** Breadcrumb names in the page's language, each with its root-language path; the last item is the page itself. */
   trail?: ReadonlyArray<{ name: string; path: string }>;
+  /** MUT-2254: the answer blocks the page shows, question and answer text exactly as visible; FAQPage. */
+  faq?: ReadonlyArray<{ q: string; a: string }>;
 }
 
 export interface JsonLdContext {
@@ -79,6 +82,15 @@ export function jsonLdFor(structured: PageStructured | undefined, { origin, lang
         name: item.name,
         item: `${base}${localizedPath(item.path, language)}`,
       })),
+    });
+  }
+
+  if (structured.faq !== undefined && structured.faq.length > 0) {
+    blocks.push({
+      '@context': CONTEXT,
+      '@type': 'FAQPage',
+      inLanguage: language,
+      mainEntity: structured.faq.map(({ q, a }) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
     });
   }
 

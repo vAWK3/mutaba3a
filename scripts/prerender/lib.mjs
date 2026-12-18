@@ -13,6 +13,7 @@ import { HELP_DRAFTS_ENV, helpCatalog } from '../../src/content/help/catalog.ts'
 import { checkAll, parseDate } from '../../src/content/help/reviewRules.ts';
 import { helpSeoPages } from '../../src/pages/landing/help/helpSeo.ts';
 import { siteSeoPages } from '../../src/pages/landing/site/siteSeo.ts';
+import { answersCatalog } from '../../src/content/answers/catalog.ts';
 
 export { outputFile };
 
@@ -98,6 +99,22 @@ export function readHelpSeoPages(contentDir, env = process.env) {
   return helpSeoPages(readHelpCatalog(contentDir, env));
 }
 
+/**
+ * MUT-2254: the answers bank (`src/content/answers/*.json`) as the build sees it. Throws on a file with a problem, so
+ * the build never skips an answer silently; `today` (YYYY-MM-DD) is the clock of the 12-month review window.
+ */
+export function readAnswersCatalog(answersDir, { today } = {}) {
+  const files = existsSync(answersDir)
+    ? readdirSync(answersDir)
+        .filter((name) => name.endsWith('.json'))
+        .sort()
+        .map((name) => ({ name, json: JSON.parse(readFileSync(join(answersDir, name), 'utf8')) }))
+    : [];
+  const catalog = answersCatalog({ files, ...(today ? { today } : {}) });
+  if (catalog.problems.length > 0) throw new Error(`answers:\n  - ${catalog.problems.join('\n  - ')}`);
+  return catalog;
+}
+
 /** A page's head title and description in `language`: its own text (help pages), else its i18n keys. */
 function pageText(page, language, dictionaries) {
   const own = page.text?.[language];
@@ -114,7 +131,7 @@ function pageText(page, language, dictionaries) {
  * Every page × each of its own languages (and its noindex languages, MUT-692), with its URL, output file and head.
  * Throws when a page lists a language with no dictionary and no text of its own, or a text is missing.
  */
-export function prerenderPlan({ termsVersions, origin, dictionaries, help = [], site = siteSeoPages() }) {
+export function prerenderPlan({ termsVersions, origin, dictionaries, help = [], answers = { built: [] }, site = siteSeoPages({ answers }) }) {
   const arabic = dictionaries.ar;
   if (!arabic) throw new Error('the Arabic dictionary is missing');
   const imageAlt = homeCardAlt(arabic);

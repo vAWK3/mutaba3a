@@ -1,0 +1,32 @@
+{
+  "kind": "tax",
+  "status": "draft",
+  "ar": {
+    "q": "ما سقف المشتغل المعفى هذه السنة؟",
+    "a": "للمشتغل المعفى سقف لحجم الدخل السنوي تحدده سلطة الضرائب وتحدّثه كل سنة. إن تجاوزته وجب التسجيل مشتغلًا مرخّصًا، وبدء جباية ضريبة القيمة المضافة وإصدار الفواتير الضريبية. لا نكتب الرقم هنا حتى يُراجَع مع محاسب مسمّى، فراجع الرقم الحالي في صفحة السلطة قبل أن تقرر."
+  },
+  "en": {
+    "q": "What is the exempt dealer ceiling this year?",
+    "a": "An exempt dealer has a ceiling on yearly turnover, which the Tax Authority sets and updates every year. Passing it means registering as a licensed dealer, charging VAT and issuing tax invoices. We do not print the figure here until a named accountant has reviewed it, so check the current number on the Authority page before you decide."
+  },
+  "he": {
+    "q": "מהי תקרת עוסק פטור השנה?",
+    "a": "לעוסק פטור יש תקרה למחזור שנתי, שרשות המסים קובעת ומעדכנת מדי שנה. מי שעובר אותה צריך להירשם כעוסק מורשה, לגבות מע״מ ולהפיק חשבוניות מס. איננו מפרסמים כאן את הסכום עד שרואה חשבון בשם יבדוק אותו, ולכן את הסכום העדכני יש לבדוק בעמוד הרשות לפני שמחליטים."
+  },
+  "sources": [
+    {
+      "url": "https://www.gov.il/he/departments/israel_tax_authority",
+      "label": {
+        "ar": "سلطة الضرائب",
+        "en": "Tax Authority",
+        "he": "רשות המסים"
+      }
+    }
+  ],
+  "reviewer": null,
+  "lastReviewed": null,
+  "linksTo": {
+    "section": "features",
+    "slug": "issue-documents"
+  }
+}

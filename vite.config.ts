@@ -20,8 +20,9 @@ import { HOSTED_OFFER_URL } from "./src/content/download-config";
 import { TERMS_MANIFEST_FILE, termsManifest } from "./src/content/legal/termsManifest";
 import { SITE_NAME, cardImageAlt, openGraph } from "./src/pages/landing/seo/head";
 import { sitePages } from "./src/pages/landing/seo/pages";
-import { LLMS_FILE, NOT_FOUND_FILE, ROBOTS_FILE, SITEMAP_FILE, llmsTxt, notFoundFile, notFoundHtml, robotsTxt, sitemapXml } from "./src/pages/landing/seo/seoFiles";
+import { LLMS_FILE, LLMS_FULL_FILE, NOT_FOUND_FILE, ROBOTS_FILE, SITEMAP_FILE, llmsFullTxt, llmsTxt, notFoundFile, notFoundHtml, robotsTxt, sitemapXml } from "./src/pages/landing/seo/seoFiles";
 import { HELP_DRAFTS_ENV, helpCatalog, type HelpCatalog } from "./src/content/help/catalog";
+import { answersCatalog, type AnswersCatalog } from "./src/content/answers/catalog";
 import type { HelpReview } from "./src/content/help/types";
 import { helpSeoPages } from "./src/pages/landing/help/helpSeo";
 import { siteSeoPages } from "./src/pages/landing/site/siteSeo";
@@ -587,16 +588,18 @@ export function seoFileSources(
   origin: string,
   termsVersions: readonly string[],
   help: Pick<HelpCatalog, "pages" | "languages" | "lastReviewed" | "firstReviewed"> = { pages: [], languages: [], lastReviewed: () => null, firstReviewed: () => null },
+  answers: Pick<AnswersCatalog, "built"> = { built: [] },
 ): Record<string, string> {
   const base = assertHttpsOrigin("MUTABA3A_PUBLIC_ORIGIN", origin);
-  const pages = sitePages({ termsVersions, help: helpSeoPages(help), site: siteSeoPages() });
+  const pages = sitePages({ termsVersions, help: helpSeoPages(help), site: siteSeoPages({ answers }) });
   const helpLink = (language: "ar" | "en" | "he") =>
     help.languages.includes(language) ? [{ href: language === "ar" ? "/help" : `/${language}/help`, label: HELP_COPY[language].toHelp }] : [];
   const contact = (language: "ar" | "en" | "he") => `${HELP_COPY[language].contact} ${SUPPORT_EMAIL}`;
   const files: Record<string, string> = {
     [ROBOTS_FILE]: robotsTxt(base),
     [SITEMAP_FILE]: sitemapXml(pages, base),
-    [LLMS_FILE]: llmsTxt(pages, base),
+    [LLMS_FILE]: llmsTxt(pages, base, { answers: answers.built.length > 0 }),
+    [LLMS_FULL_FILE]: llmsFullTxt(pages, answers, base),
     [NOT_FOUND_FILE]: notFoundHtml(
       [
         { language: "ar", dir: "rtl", title: ar.landing.seo.notFound.title, home: ar.landing.seo.notFound.home, links: helpLink("ar"), contact: contact("ar") },
@@ -649,6 +652,20 @@ function readHelpContent(): HelpCatalog {
   return catalog;
 }
 
+/** The answers bank (MUT-2254); a file with a problem fails the build, a draft is simply not built. */
+function readAnswersContent(): AnswersCatalog {
+  const dir = fileURLToPath(new URL("./src/content/answers/", import.meta.url));
+  const files = existsSync(dir)
+    ? readdirSync(dir)
+        .filter((name) => name.endsWith(".json"))
+        .sort()
+        .map((name) => ({ name, json: JSON.parse(readFileSync(`${dir}${name}`, "utf8")) as unknown }))
+    : [];
+  const catalog = answersCatalog({ files });
+  if (catalog.problems.length > 0) throw new Error(`answers:\n  - ${catalog.problems.join("\n  - ")}`);
+  return catalog;
+}
+
 function seoFiles(): Plugin {
   const dir = fileURLToPath(new URL("./src/content/legal/terms/", import.meta.url));
   return {
@@ -659,7 +676,7 @@ function seoFiles(): Plugin {
         .filter((entry) => entry.isFile())
         .map(({ name }) => ({ name, bytes: readFileSync(`${dir}${name}`) }));
       const versions = termsManifest(files).versions.map(({ version }) => version);
-      const sources = seoFileSources(process.env.MUTABA3A_PUBLIC_ORIGIN ?? DEFAULT_PUBLIC_ORIGIN, versions, readHelpContent());
+      const sources = seoFileSources(process.env.MUTABA3A_PUBLIC_ORIGIN ?? DEFAULT_PUBLIC_ORIGIN, versions, readHelpContent(), readAnswersContent());
       for (const [fileName, source] of Object.entries(sources)) this.emitFile({ type: "asset", fileName, source });
     },
   };

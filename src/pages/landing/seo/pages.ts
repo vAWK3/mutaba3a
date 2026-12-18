@@ -33,6 +33,8 @@ export interface SeoPage {
    * in the sitemap (MUT-692: /he/help/<page> for a page without Hebrew offers Arabic or English, no redirect).
    */
   noindexLanguages?: readonly SiteLanguage[];
+  /** MUT-2254: YYYY-MM-DD, the page's newest content date (its answers' latest review); the sitemap's `lastmod`. */
+  lastmod?: string;
   /** Listed in sitemap.xml. Frozen terms versions are prerendered but not listed. */
   inSitemap: boolean;
   /**

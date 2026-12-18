@@ -1,0 +1,32 @@
+{
+  "kind": "tax",
+  "status": "draft",
+  "ar": {
+    "q": "إيصال أم فاتورة ضريبية: أيهما أصدر؟",
+    "a": "الفاتورة الضريبية تُصدر عند البيع لمن يتعامل معه المشتغل المرخّص، والإيصال يثبت أن الزبون دفع. إن أصدرت الاثنين معًا فاستعمل فاتورة ضريبية/إيصال حين يُدفع المبلغ عند البيع. أما المشتغل المعفى فيصدر إيصالات فقط. ولكل حالة تفاصيلها، فاسأل محاسبك أو راجع صفحة سلطة الضرائب."
+  },
+  "en": {
+    "q": "Receipt or tax invoice: which one do I issue?",
+    "a": "A tax invoice records a sale by a licensed dealer, and a receipt shows the customer has paid. When the money is paid at the time of sale, one tax invoice/receipt document covers both. An exempt dealer issues receipts only. Each case has its details, so ask your accountant or check the Tax Authority page."
+  },
+  "he": {
+    "q": "קבלה או חשבונית מס: מה מפיקים?",
+    "a": "חשבונית מס מתעדת מכירה של עוסק מורשה, וקבלה מעידה שהלקוח שילם. כשהתשלום מתקבל בעת המכירה, מסמך אחד של חשבונית מס/קבלה מכסה את שניהם. עוסק פטור מפיק קבלות בלבד. לכל מקרה יש פרטים משלו, ולכן כדאי לשאול את רואה החשבון או לבדוק בעמוד רשות המסים."
+  },
+  "sources": [
+    {
+      "url": "https://www.gov.il/he/departments/israel_tax_authority",
+      "label": {
+        "ar": "سلطة الضرائب",
+        "en": "Tax Authority",
+        "he": "רשות המסים"
+      }
+    }
+  ],
+  "reviewer": null,
+  "lastReviewed": null,
+  "linksTo": {
+    "section": "features",
+    "slug": "issue-documents"
+  }
+}

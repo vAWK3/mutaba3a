@@ -1,0 +1,32 @@
+{
+  "kind": "tax",
+  "status": "draft",
+  "ar": {
+    "q": "ما نسبة ضريبة القيمة المضافة ومنذ متى؟",
+    "a": "نسبة ضريبة القيمة المضافة العامة 18% منذ 1 كانون الثاني 2025، بعد أن كانت 17%. ولمعرفة المبلغ بعد الضريبة تضرب المبلغ قبلها في 1.18، ولمعرفة المبلغ قبل الضريبة تقسم المبلغ الشامل على 1.18. وتحسبها لك حاسبة ضريبة القيمة المضافة في هذه الصفحة."
+  },
+  "en": {
+    "q": "What is the VAT rate and since when?",
+    "a": "The standard VAT rate is 18% since 1 January 2025, up from 17%. To get an amount with VAT, multiply the pre-VAT amount by 1.18. To get the amount before VAT, divide the inclusive amount by 1.18. The VAT calculator on this page does both for you."
+  },
+  "he": {
+    "q": "מהו שיעור המע״מ ומאיזה תאריך?",
+    "a": "שיעור המע״מ הרגיל הוא 18% מ-1 בינואר 2025, אחרי שהיה 17%. כדי לקבל סכום כולל מע״מ מכפילים את הסכום לפני מע״מ ב-1.18. כדי לקבל את הסכום לפני מע״מ מחלקים את הסכום הכולל ב-1.18. מחשבון המע״מ בעמוד הזה עושה את שני החישובים בשבילכם ומעגל לאגורה."
+  },
+  "sources": [
+    {
+      "url": "https://www.gov.il/he/departments/israel_tax_authority",
+      "label": {
+        "ar": "سلطة الضرائب",
+        "en": "Tax Authority",
+        "he": "רשות המסים"
+      }
+    }
+  ],
+  "reviewer": null,
+  "lastReviewed": null,
+  "linksTo": {
+    "section": "tools",
+    "slug": "vat-calculator"
+  }
+}
