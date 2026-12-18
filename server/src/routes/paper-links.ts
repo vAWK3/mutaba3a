@@ -55,6 +55,7 @@ export function paperLinkRoutes(store: LedgerStore, options: AttachmentOptions, 
     }),
     async (c) => {
       on(c);
+      if (!receiptsLibrary) throw new ApiError('NOT_FOUND', 'Not found'); // it reads the receipts library (MUT-389)
       const s = storage();
       const { documentId } = c.req.valid('param');
       const body = c.req.valid('json');

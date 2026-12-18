@@ -1,3 +1,7 @@
+## 2026-12-18 - API (MUT-2178, release fix): papers/from-receipt answers 404 while RECEIPTS_LIBRARY is off
+
+Why: it reads the receipts library like link-targets, which was gated earlier today; Basel: "should be gated". Files: server/src/routes/paper-links.ts, server/src/__tests__/routes-paper-from-receipt.test.ts.
+
 ## 2026-12-18 - Release-blocking test failures (web and API, no ticket)
 - Why: the release run on main 8f744f9f9 failed 19 tests across web and API; each was sorted into a real bug, a stale test or a stale generated file.
 - Changed (real bugs): `.hp-menu-item-current` text uses `--accent-text` (DESIGN.md: `--accent` as text is 4.78:1); `.hp-section-tab-count` asks for tabular figures only on Plex Mono; `EntityTypeahead.css` drops a literal 32px fallback; `GET /v1/receipts/{id}/link-targets` is mounted only where RECEIPTS_LIBRARY is on; `GET /v1/issuing/paper-matches` is scoped `issuing:write` like its handler's issue right (an accountant's read grant was let in by the tag, then refused by the handler); the earlier-welcome mail's Arabic walkthrough mirrors the guide's glossary words (المصاريف, مستلَم, زبون).
