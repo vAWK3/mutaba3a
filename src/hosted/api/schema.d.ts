@@ -32103,7 +32103,7 @@ export interface paths {
         };
         /**
          * The profile's repeat schedules
-         * @description MUT-2008. Newest first, with what is due and the next date; `customerId` narrows; ended ones with `withEnded=true`. Accountants read. Since 1.479.0-mut2008.
+         * @description MUT-2008. Newest first, with what is due and the next date; `customerId` narrows; ended ones with `withEnded=true`. Accountants read. Since 1.481.0-mut2008.
          */
         get: {
             parameters: {
@@ -32169,7 +32169,7 @@ export interface paths {
         put?: never;
         /**
          * Repeat a document on a schedule
-         * @description MUT-2008 (flag REPEAT_DOCUMENTS). From an issued document (`fromDocumentId`: a tax invoice, payment request or invoice-receipt with a customer) or a draft. Every 1, 2, 12 months on day 1-28 or the last (0), from `firstDate`, until a date, a count or never. It only proposes: each date shows in To issue; nothing is issued, numbered or sent by it. 422 NOT_REPEATABLE (a quote, receipt, credit note or a document without a customer), INTERVAL_INVALID, DAY_INVALID, FIRST_DATE_INVALID, END_INVALID. Who may issue. Audited as repeat_schedule.created. Since 1.479.0-mut2008.
+         * @description MUT-2008 (flag REPEAT_DOCUMENTS). From an issued document (`fromDocumentId`: a tax invoice, payment request or invoice-receipt with a customer) or a draft. Every 1, 2, 12 months on day 1-28 or the last (0), from `firstDate`, until a date, a count or never. It only proposes: each date shows in To issue; nothing is issued, numbered or sent by it. 422 NOT_REPEATABLE (a quote, receipt, credit note or a document without a customer), INTERVAL_INVALID, DAY_INVALID, FIRST_DATE_INVALID, END_INVALID. Who may issue. Audited as repeat_schedule.created. Since 1.481.0-mut2008.
          */
         post: {
             parameters: {
@@ -32255,7 +32255,7 @@ export interface paths {
         };
         /**
          * One repeat schedule
-         * @description MUT-2008. ETag carries its version (PATCH takes If-Match). Since 1.479.0-mut2008.
+         * @description MUT-2008. ETag carries its version (PATCH takes If-Match). Since 1.481.0-mut2008.
          */
         get: {
             parameters: {
@@ -32322,7 +32322,7 @@ export interface paths {
         head?: never;
         /**
          * Change a repeat schedule
-         * @description MUT-2008. The lines (body), interval, day or end. If-Match with its version (409 VERSION_MISMATCH otherwise). Dates already issued or skipped stay as they are. Audited as repeat_schedule.changed. Since 1.479.0-mut2008.
+         * @description MUT-2008. The lines (body), interval, day or end. If-Match with its version (409 VERSION_MISMATCH otherwise). Dates already issued or skipped stay as they are. Audited as repeat_schedule.changed. Since 1.481.0-mut2008.
          */
         patch: {
             parameters: {
@@ -32417,7 +32417,7 @@ export interface paths {
         put?: never;
         /**
          * Pause a repeat schedule
-         * @description MUT-2008. Nothing is due while paused. Since 1.479.0-mut2008.
+         * @description MUT-2008. Nothing is due while paused. Since 1.481.0-mut2008.
          */
         post: {
             parameters: {
@@ -32503,7 +32503,7 @@ export interface paths {
         put?: never;
         /**
          * Resume a repeat schedule
-         * @description MUT-2008. Due again from today: the dates of the pause are not owed afterwards. Since 1.479.0-mut2008.
+         * @description MUT-2008. Due again from today: the dates of the pause are not owed afterwards. Since 1.481.0-mut2008.
          */
         post: {
             parameters: {
@@ -32589,7 +32589,7 @@ export interface paths {
         put?: never;
         /**
          * End a repeat schedule
-         * @description MUT-2008. For good; its issued documents stay. Since 1.479.0-mut2008.
+         * @description MUT-2008. For good; its issued documents stay. Since 1.481.0-mut2008.
          */
         post: {
             parameters: {
@@ -32675,7 +32675,7 @@ export interface paths {
         put?: never;
         /**
          * Skip one date of a repeat schedule
-         * @description MUT-2008. The date leaves To issue and the next one follows (a skip advances like an issue). 422 REPEAT_DATE_INVALID for a date that is not one of its dates or is after today; 409 REPEAT_ALREADY_ISSUED (`documentId`) when it has its document. Since 1.479.0-mut2008.
+         * @description MUT-2008. The date leaves To issue and the next one follows (a skip advances like an issue). 422 REPEAT_DATE_INVALID for a date that is not one of its dates or is after today; 409 REPEAT_ALREADY_ISSUED (`documentId`) when it has its document. Since 1.481.0-mut2008.
          */
         post: {
             parameters: {
@@ -32772,7 +32772,7 @@ export interface paths {
         };
         /**
          * What the issue drawer starts with for one date
-         * @description MUT-2008. The body for POST /v1/issued-documents: the schedule's type, customer, currency, language, order number and lines, `documentDate` the date (or today when `late=today`), and `fromRepeat`. The VAT rate and the allocation rules are those of the issue date, applied by the issue. 422 REPEAT_DATE_INVALID; 422 REPEAT_BODY_INVALID when the stored lines no longer pass the issue's checks. Writes nothing. Since 1.479.0-mut2008.
+         * @description MUT-2008. The body for POST /v1/issued-documents: the schedule's type, customer, currency, language, order number and lines, `documentDate` the date (or today when `late=today`), and `fromRepeat`. The VAT rate and the allocation rules are those of the issue date, applied by the issue. 422 REPEAT_DATE_INVALID; 422 REPEAT_BODY_INVALID when the stored lines no longer pass the issue's checks. Writes nothing. Since 1.481.0-mut2008.
          */
         get: {
             parameters: {
@@ -77084,7 +77084,7 @@ export interface components {
             validUntil?: string;
             /** @description MUT-2056: the customer's own order (PO) number, up to 40 characters, trimmed; empty is none. A quote, tax invoice, payment request, invoice-receipt or delivery note only; a receipt or a credit note refuses it (422 FIELD_NOT_ALLOWED_FOR_TYPE, field customerOrderRef; a credit note copies its tax invoice's). A conversion starts with the quote's. Printed on the document. Since 1.477.0-mut2056. */
             customerOrderRef?: string;
-            /** @description MUT-2008 (ADR-657): issue one date of a repeat schedule (GET /v1/repeat-schedules/{id}/issue-start gives the body). The type, customer and currency must be the schedule's (422 REPEAT_MISMATCH, `details.field`); the date one of its dates (422 REPEAT_DATE_INVALID); not with fromEntry, fromQuote or originalId. One document per date: a second is 409 REPEAT_ALREADY_ISSUED with `documentId`, and nothing is numbered. An ordinary issue otherwise (number, allocation and VAT of the issue date). 422 FEATURE_OFF while REPEAT_DOCUMENTS is off. Since 1.479.0-mut2008. */
+            /** @description MUT-2008 (ADR-657): issue one date of a repeat schedule (GET /v1/repeat-schedules/{id}/issue-start gives the body). The type, customer and currency must be the schedule's (422 REPEAT_MISMATCH, `details.field`); the date one of its dates (422 REPEAT_DATE_INVALID); not with fromEntry, fromQuote or originalId. One document per date: a second is 409 REPEAT_ALREADY_ISSUED with `documentId`, and nothing is numbered. An ordinary issue otherwise (number, allocation and VAT of the issue date). 422 FEATURE_OFF while REPEAT_DOCUMENTS is off. Since 1.481.0-mut2008. */
             fromRepeat?: {
                 /** Format: uuid */
                 scheduleId: string;
@@ -78061,7 +78061,7 @@ export interface components {
         };
         DueItem: {
             kind: components["schemas"]["DueKind"];
-            /** @description The income entry the item is for. MUT-2008: `repeat` for a repeat schedule's date (`id` the schedule, `number` empty, `origin` REPEAT); since 1.479.0-mut2008, only while REPEAT_DOCUMENTS is on. */
+            /** @description The income entry the item is for. MUT-2008: `repeat` for a repeat schedule's date (`id` the schedule, `number` empty, `origin` REPEAT); since 1.481.0-mut2008, only while REPEAT_DOCUMENTS is on. */
             entry: {
                 /** @enum {string} */
                 kind: "owed" | "received" | "repeat";
@@ -78109,11 +78109,11 @@ export interface components {
                 gross: string | null;
             };
             /**
-             * @description MUT-2008 (ADR-657): REPEAT for a repeat schedule's date (issued through its issue-start and `fromRepeat`, never by Issue all); absent for an income entry. Since 1.479.0-mut2008.
+             * @description MUT-2008 (ADR-657): REPEAT for a repeat schedule's date (issued through its issue-start and `fromRepeat`, never by Issue all); absent for an income entry. Since 1.481.0-mut2008.
              * @enum {string}
              */
             origin?: "REPEAT";
-            /** @description MUT-2008: the schedule and date of a REPEAT item. Its `amount` is the lines as typed; the issue computes VAT at its date. Since 1.479.0-mut2008. */
+            /** @description MUT-2008: the schedule and date of a REPEAT item. Its `amount` is the lines as typed; the issue computes VAT at its date. Since 1.481.0-mut2008. */
             repeat?: {
                 /** Format: uuid */
                 scheduleId: string;
@@ -78296,7 +78296,7 @@ export interface components {
         SetNotForInvoiceRequest: {
             value: boolean;
         };
-        /** @description MUT-2008 (ADR-657): a document repeated on a schedule; it only proposes. Since 1.479.0-mut2008. */
+        /** @description MUT-2008 (ADR-657): a document repeated on a schedule; it only proposes. Since 1.481.0-mut2008. */
         RepeatSchedule: {
             /** Format: uuid */
             id: string;

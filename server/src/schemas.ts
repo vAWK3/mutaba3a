@@ -1394,8 +1394,8 @@ export const GetStartedSchema = z.object({ steps: z.array(GetStartedStepSchema),
 export const OfferMailSchema = z.object({ on: z.boolean() }).openapi('OfferMail');
 /** ADR-279: a mail client's one-click unsubscribe (RFC 8058): which mail, and the person's mail-off token, in the URL. */
 export const UnsubscribeQuerySchema = z.object({ mail: z.enum(OPT_OUT_MAILS), token: z.string().min(1).max(200) }).openapi('UnsubscribeQuery');
-const MailCategoryEnum = z.enum(['accountantNotices', 'periodNotices', 'dailyCheckin', 'pilotEnd', 'productNews', 'documentNotices']).openapi({ description: 'MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2010.' });
-export const MailPrefsSchema = z.object({ accountantNotices: OfferMailSchema, periodNotices: OfferMailSchema, dailyCheckin: OfferMailSchema, pilotEnd: OfferMailSchema, productNews: OfferMailSchema, documentNotices: OfferMailSchema.optional().openapi({ description: 'MUT-2010: the documents notices (a quote accepted, a business paper expiring), mail and push. Since 1.477.0-mut2010.' }) }).openapi('MailPrefs');
+const MailCategoryEnum = z.enum(['accountantNotices', 'periodNotices', 'dailyCheckin', 'pilotEnd', 'productNews', 'documentNotices']).openapi({ description: 'MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.479.0-mut2010.' });
+export const MailPrefsSchema = z.object({ accountantNotices: OfferMailSchema, periodNotices: OfferMailSchema, dailyCheckin: OfferMailSchema, pilotEnd: OfferMailSchema, productNews: OfferMailSchema, documentNotices: OfferMailSchema.optional().openapi({ description: 'MUT-2010: the documents notices (a quote accepted, a business paper expiring), mail and push. Since 1.479.0-mut2010.' }) }).openapi('MailPrefs');
 export const MailPrefChangeSchema = z.object({ category: MailCategoryEnum, on: z.boolean() }).strict().openapi('MailPrefChange');
 export const MailCategoryOffRequestSchema = z.object({ token: z.string().min(1).max(200), category: MailCategoryEnum, on: z.boolean() }).strict().openapi('MailCategoryOffRequest');
 export const MailCategoryStateSchema = z.object({ category: MailCategoryEnum, on: z.boolean() }).openapi('MailCategoryState');
@@ -8437,7 +8437,7 @@ export const IssueDocumentRequestSchema = z
     fromRepeat: z
       .object({ scheduleId: uuid, date: IsoDateSchema })
       .optional()
-      .openapi({ description: 'MUT-2008 (ADR-657): issue one date of a repeat schedule (GET /v1/repeat-schedules/{id}/issue-start gives the body). The type, customer and currency must be the schedule\'s (422 REPEAT_MISMATCH, `details.field`); the date one of its dates (422 REPEAT_DATE_INVALID); not with fromEntry, fromQuote or originalId. One document per date: a second is 409 REPEAT_ALREADY_ISSUED with `documentId`, and nothing is numbered. An ordinary issue otherwise (number, allocation and VAT of the issue date). 422 FEATURE_OFF while REPEAT_DOCUMENTS is off. Since 1.479.0-mut2008.' }),
+      .openapi({ description: 'MUT-2008 (ADR-657): issue one date of a repeat schedule (GET /v1/repeat-schedules/{id}/issue-start gives the body). The type, customer and currency must be the schedule\'s (422 REPEAT_MISMATCH, `details.field`); the date one of its dates (422 REPEAT_DATE_INVALID); not with fromEntry, fromQuote or originalId. One document per date: a second is 409 REPEAT_ALREADY_ISSUED with `documentId`, and nothing is numbered. An ordinary issue otherwise (number, allocation and VAT of the issue date). 422 FEATURE_OFF while REPEAT_DOCUMENTS is off. Since 1.481.0-mut2008.' }),
     skipCustomer: z.boolean().optional().openapi({ description: 'MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957.' }),
     lines: z.array(IssueLineRequestSchema).min(1).max(200),
   })
@@ -8749,10 +8749,10 @@ export const QuoteAcceptanceSchema = z
     on: IsoDateSchema.openapi({ description: 'The day it was accepted: the profile\'s day of `at`, or the day the owner gave.' }),
     source: z.enum(['CUSTOMER', 'OWNER']).openapi({ description: 'CUSTOMER: typed on the link. OWNER: marked by the business.' }),
   })
-  .openapi('QuoteAcceptance', { description: `MUT-2010 (ADR-655): a quote's acceptance, a recorded fact beside its derived status (never a status of its own). Since 1.477.0-mut2010.` });
+  .openapi('QuoteAcceptance', { description: `MUT-2010 (ADR-655): a quote's acceptance, a recorded fact beside its derived status (never a status of its own). Since 1.479.0-mut2010.` });
 
 export const IssuedDocumentSchema = IssuedDocumentBaseSchema.extend({
-  acceptance: QuoteAcceptanceSchema.nullable().optional().openapi({ description: 'MUT-2010 (ADR-655): a quote\'s acceptance, a fact beside `quote.status` (an accepted quote can be partly converted too); null when none. Absent on other types and while QUOTE_ACCEPT is off. Since 1.477.0-mut2010.' }),
+  acceptance: QuoteAcceptanceSchema.nullable().optional().openapi({ description: 'MUT-2010 (ADR-655): a quote\'s acceptance, a fact beside `quote.status` (an accepted quote can be partly converted too); null when none. Absent on other types and while QUOTE_ACCEPT is off. Since 1.479.0-mut2010.' }),
   papers: IssuedPaperSchema.array().max(50).optional().openapi({ description: `MUT-2176 (ADR-643): the papers linked to this document, in link order, at most 50; absent while LINKED_PAPERS is off. Never part of \`chain\`. ${ISSUED_PAPERS_SINCE}` }),
   settled: AmountSchema.nullable().openapi({ description: 'Paid + credited on its Owed, at most its gross; null on a credit note' }),
   settlement: z.enum(['OPEN', 'PARTLY_PAID', 'PAID', 'CANCELLED']).nullable().openapi({ description: 'CANCELLED: credit notes cover its gross. Null on a credit note. Since 1.340.0-mut1605 on the single document too.' }),
@@ -8787,7 +8787,7 @@ export const ListIssuedDocumentsQuerySchema = z.object({
   to: IsoDateSchema.optional().openapi({ description: 'MUT-664: documentDate on or before' }),
   state: z.enum(ISSUED_STATE_FILTERS).optional().openapi({ description: 'MUT-1641: unpaid (open and partly paid, overdue or not), overdue (unpaid past its due date in the profile\'s timezone), paid, cancelled. A credit note has no state and shows only without this filter. Since 1.362.0-mut1641.' }),
   quoteState: z.enum(QUOTE_STATE_FILTERS).optional().openapi({ description: `MUT-1975: keeps only quotes in this status (open, partly converted, converted, expired, cancelled), in the profile's day. ${QUOTE_SINCE}` }),
-  accepted: z.enum(['true']).optional().openapi({ description: 'MUT-2010: true keeps only quotes with an acceptance (on the link or marked); combines with `quoteState`. Ignored while QUOTE_ACCEPT is off. Since 1.477.0-mut2010.' }),
+  accepted: z.enum(['true']).optional().openapi({ description: 'MUT-2010: true keeps only quotes with an acceptance (on the link or marked); combines with `quoteState`. Ignored while QUOTE_ACCEPT is off. Since 1.479.0-mut2010.' }),
   notSent: z.enum(['true', 'false']).optional().openapi({ description: 'MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641.' }),
   billing: z
     .enum(['true'])
@@ -8845,7 +8845,7 @@ export const IssuedDocumentEventSchema = z
     amount: AmountSchema.nullable().openapi({ description: 'PAYMENT, PAYMENT_REVERSED, WRITTEN_OFF, WRITE_OFF_UNDONE and CREDITED, in the document\'s own currency.' }),
     number: z.number().int().nullable().openapi({ description: 'ISSUED: the document\'s number; CREDITED: the credit note\'s; PAYMENT on a payment request: the 320/400\'s; CANCELLED: the cancellation\'s.' }),
     docType: IssuedDocTypeSchema.nullable().openapi({ description: 'PAYMENT on a payment request: the referring document\'s type.' }),
-    acceptedName: z.string().nullable().optional().openapi({ description: 'MUT-2010: on ACCEPTED (a quote accepted on its link, `actor` null, or marked by `actor`): the name given. Since 1.477.0-mut2010.' }),
+    acceptedName: z.string().nullable().optional().openapi({ description: 'MUT-2010: on ACCEPTED (a quote accepted on its link, `actor` null, or marked by `actor`): the name given. Since 1.479.0-mut2010.' }),
   })
   .openapi('IssuedDocumentEvent');
 export const IssuedDocumentEventsSchema = z
@@ -9012,7 +9012,7 @@ export const DueItemSchema = z
     kind: DueKindSchema.nullable().openapi({ description: 'The document due; null in the not-for-invoice view' }),
     entry: z
       .object({ kind: z.enum(['owed', 'received', 'repeat']), id: uuid, number: z.string() })
-      .openapi({ description: 'The income entry the item is for. MUT-2008: `repeat` for a repeat schedule\'s date (`id` the schedule, `number` empty, `origin` REPEAT); since 1.479.0-mut2008, only while REPEAT_DOCUMENTS is on.' }),
+      .openapi({ description: 'The income entry the item is for. MUT-2008: `repeat` for a repeat schedule\'s date (`id` the schedule, `number` empty, `origin` REPEAT); since 1.481.0-mut2008, only while REPEAT_DOCUMENTS is on.' }),
     customerId: uuid.nullable(),
     amount: AmountSchema,
     currency: CurrencySchema,
@@ -9035,11 +9035,11 @@ export const DueItemSchema = z
       })
       .optional()
       .openapi({ description: 'MUT-2077 (epic MUT-2025): where the item’s money stands, derived on read like `IncomeBacking.state` (an Owed: TO_COLLECT, PARTLY_COLLECTED, COLLECTED, CREDITED, WRITTEN_OFF; a Received: COLLECTED). Absent in the not-for-invoice view. An older server omits it: the client keeps the old wording. Since 1.445.0-mut2077.' }),
-    origin: z.enum(['REPEAT']).optional().openapi({ description: 'MUT-2008 (ADR-657): REPEAT for a repeat schedule\'s date (issued through its issue-start and `fromRepeat`, never by Issue all); absent for an income entry. Since 1.479.0-mut2008.' }),
+    origin: z.enum(['REPEAT']).optional().openapi({ description: 'MUT-2008 (ADR-657): REPEAT for a repeat schedule\'s date (issued through its issue-start and `fromRepeat`, never by Issue all); absent for an income entry. Since 1.481.0-mut2008.' }),
     repeat: z
       .object({ scheduleId: uuid, date: IsoDateSchema, overflow: z.number().int().openapi({ description: 'Older dates of the schedule still due beyond the three listed (on its oldest listed item; 0 on the others).' }) })
       .optional()
-      .openapi({ description: 'MUT-2008: the schedule and date of a REPEAT item. Its `amount` is the lines as typed; the issue computes VAT at its date. Since 1.479.0-mut2008.' }),
+      .openapi({ description: 'MUT-2008: the schedule and date of a REPEAT item. Its `amount` is the lines as typed; the issue computes VAT at its date. Since 1.481.0-mut2008.' }),
   })
   .openapi('DueItem');
 export const DocumentsDueQuerySchema = z.object({

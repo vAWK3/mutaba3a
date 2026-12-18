@@ -1,4 +1,4 @@
--- MUT-2010 (epic MUT-2005, ADR-649): a quote's public link and its acceptance. Additive: two tables, their indexes and
+-- MUT-2010 (epic MUT-2005, ADR-655): a quote's public link and its acceptance. Additive: two tables, their indexes and
 -- foreign keys to the profile. The quote is a retained legal record without foreign keys (MUT-644), so quoteId is a
 -- plain id. At most one live link per quote, enforced by a partial unique index (Prisma can't declare it).
 --

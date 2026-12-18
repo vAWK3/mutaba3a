@@ -12045,7 +12045,7 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 ## ADR-649: Saved items are per-profile copies, never references; VAT stays dated on the document (MUT-2007, epic MUT-2005, 2026-12-18)
 
 **Decision.** A saved item (`saved_items`) holds names per language, kind, price with its currency, whether VAT is included, an exempt flag and a unit. It fills a document line by copy: the issued line keeps its own text and prices, and the item only counts its use (`useCount`, `lastUsedAt`), so editing or archiving an item can never change an issued document. The VAT rate is never stored on the item: it stays dated and is read on the document's date. Items are archived, never deleted. The same normalised name, currency and price is one item (409 `SAVED_ITEM_EXISTS`). The cap is plan data (`savedItemsMax`, 500 on every plan, MUT-949). Dark behind `SAVED_ITEMS`.
-**Consequences.** One additive table, five routes, a plan-limit field, analytics contract 2.204.0. The records file and signed-out local mode do not carry items yet.
+**Consequences.** One additive table, five routes, a plan-limit field, analytics contract 2.203.0. The records file and signed-out local mode do not carry items yet.
 ## ADR-655: A quote is accepted by a typed name on its link; an acceptance is a recorded fact, not a signature (MUT-2010, epic MUT-2005, 2026-12-18)
 
 **Context.** A quote ended when it was sent. Morning and Zoho let the customer accept on the public page; a click is not a secure electronic signature under the Electronic Signature Law 2001 (research.md), and MUT-1975's derived states must stay untouched.
@@ -12104,7 +12104,7 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 **Alternatives considered.** No FAQPage at all (MUT-693 as is): loses a cheap signal Bing and Copilot read, against Basel's brief. A page per town: Google's doorway definition, and the facts to fill 14 honest pages do not exist yet. Blocking training bots: does not affect citation, but the goal is that assistants know MTB3A.
 
-## ADR-649 (proposed): The accountant review desk lives in the product: a `review` thread kind, versioned items, append-only decisions, bylines only from a decision (MUT-2250, 2026-12-18)
+## ADR-661 (proposed): The accountant review desk lives in the product: a `review` thread kind, versioned items, append-only decisions, bylines only from a decision (MUT-2250, 2026-12-18)
 
 **Status.** Proposed by the epic-ops planner; the placement (option A of MUT-2250) waits for Basel's answer in the Epic Inbox. Plan: `.claude/designs/mut-2250/` (shape.md compares options A-F).
 

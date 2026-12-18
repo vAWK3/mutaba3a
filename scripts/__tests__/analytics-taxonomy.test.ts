@@ -416,8 +416,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.201.0': '012b69539863cddbf75cd96a273c52f6132b4677d4cbde69dbe2c2bf178aed4a',
   // MUT-2138: category_created place gains bill.
   '2.202.0': 'f179c76bd4d2e1fe56620adea0b05316dae5566fad22858b1df82fa530342aa0',
-  // MUT-2020, 2021, 2022 (epic MUT-2248): landing_page_viewed, landing_tool_* and landing_app_cta_seen / landing_store_tapped; landing_cta_clicked gains from tool|feature|blog and placement.
-  '2.203.0': 'f93edf9324b138008416fc1fc9fe0f18bbcd67f7d3873495e1b7f2beb2ac284f',
+  // Integration of epic MUT-2005 (one bump): MUT-2056 has_order_ref; MUT-2006 customer_reminder_sent (place) and server customer_reminded; MUT-2007 saved items; MUT-2010 quote_link_created, quote_marked_accepted; MUT-2012 business_paper_*; MUT-2008 document_repeat_*, from_repeat; phone MUT-2215/2218/2221 saved_item_picked, cheque_bounce_sheet_opened. MUT-2020, 2021, 2022 (epic MUT-2248): landing_page_viewed, landing_tool_* and landing_app_cta_seen / landing_store_tapped; landing_cta_clicked gains from tool|feature|blog and placement.
+  '2.203.0': '631a271c28fb8479319d6d7a13f912b29d9a083a005f7d32c42ffb7443c3307c',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

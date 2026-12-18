@@ -1,5 +1,5 @@
 {
-  "version": "2.204.0",
+  "version": "2.203.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -28,26 +28,9 @@
     }
   },
   "events": {
-    "quote_link_created": {
-      "emitters": ["ios", "android"],
-      "description": "MUT-2215 (epic MUT-2005): the owner made a quote's accept link to share it from the phone. No property: the shared surface says ios or android. Never the link, the quote or the customer."
-    },
     "saved_item_picked": {
       "emitters": ["ios", "android"],
       "description": "MUT-2218 (epic MUT-2005): a person filled a document line from the price list on the phone. Never the item, its name or price."
-    },
-    "document_repeat_set": {
-      "emitters": ["ios", "android"],
-      "description": "MUT-2220 (MUT-2008, epic MUT-2005): a document was set to repeat. Never the customer, a date or an amount.",
-      "properties": {
-        "interval": {"type": "integer", "description": "Months between occurrences: 1, 2 or 12."},
-        "from": {"type": "enum", "values": ["document", "draft"], "description": "Set from an issued document, or from a draft."},
-        "end": {"type": "enum", "values": ["none", "date", "count"], "description": "How the schedule ends."}
-      }
-    },
-    "document_repeat_skipped": {
-      "emitters": ["ios", "android"],
-      "description": "MUT-2220 (MUT-2008, epic MUT-2005): a repeat occurrence was skipped from To issue. Never the customer or a date."
     },
     "cheque_bounce_sheet_opened": {
       "emitters": ["ios", "android"],
@@ -1094,21 +1077,21 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-2006 (contract 2.203.0, epic MUT-2005): the person sent or copied a payment reminder to a customer and the server recorded it. Never the customer, the phone, the text or an amount.",
       "properties": {
-        "surface": { "type": "enum", "values": ["owed_row", "customer_page", "home_card"], "description": "Where Remind was pressed." },
+        "place": { "type": "enum", "values": ["owed_row", "customer_page", "home_card"], "description": "Where Remind was pressed." },
         "channel": { "type": "enum", "values": ["whatsapp", "email", "copy", "document_email"], "description": "How it went out." },
         "is_repeat": { "type": "boolean", "description": "The customer had been reminded in this currency before." }
       }
     },
     "saved_item_created": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2007 (contract 2.204.0, epic MUT-2005): a person saved an item for document lines. Never its name or price.",
+      "description": "MUT-2007 (contract 2.203.0, epic MUT-2005): a person saved an item for document lines. Never its name or price.",
       "properties": {
         "source": { "type": "enum", "values": ["settings", "save_line"], "description": "From the items list in settings, or \"Save this line\" on a document." }
       }
     },
     "saved_item_archived": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2007 (contract 2.204.0, epic MUT-2005): a person archived a saved item. Never its name or price.",
+      "description": "MUT-2007 (contract 2.203.0, epic MUT-2005): a person archived a saved item. Never its name or price.",
       "properties": {}
     },
     "document_issued": {
@@ -1151,7 +1134,8 @@
         "buyer_step": { "type": "enum", "values": ["chosen", "added", "skipped", "preset"], "description": "MUT-2151 (contract 2.181.0, with MUT-1956): how the document's customer was set on the customer step: chosen from the list, added on the spot, skipped (a private sale), or preset by the place that started it. Never the customer. Absent from older senders." },
         "applies_to_type": { "type": "enum", "values": ["receipt", "transaction_invoice"], "description": "MUT-2167/MUT-2168 (contract 2.185.0, epic MUT-2132, ADR-642): a tax invoice issued for an earlier document: a receipt's amount (receipt) or a transaction invoice's open amount (transaction_invoice). Absent on every other document and from older senders." },
         "has_order_ref": { "type": "boolean", "description": "MUT-2056 (contract 2.202.0, epic MUT-2005): the document carries the customer's own order number (the value is never sent). Absent on a receipt and from older senders." },
-        "lines_from_saved": { "type": "enum", "values": ["none", "one", "two_to_three", "four_plus"], "description": "MUT-2007 (contract 2.204.0, epic MUT-2005): how many of the document's lines were filled from a saved item (a bucket, never which). Absent from older senders." }
+        "lines_from_saved": { "type": "enum", "values": ["none", "one", "two_to_three", "four_plus"], "description": "MUT-2007 (contract 2.203.0, epic MUT-2005): how many of the document's lines were filled from a saved item (a bucket, never which). Absent from older senders." },
+        "from_repeat": { "type": "boolean", "description": "MUT-2008 (contract 2.203.0, ADR-657): the document was issued for a repeat schedule's date (from To issue or the schedule). Absent or false otherwise." }
       }
     },
     "record_without_document_tapped": {
@@ -3110,7 +3094,7 @@
     },
     "business_paper_saved": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2012 (epic MUT-2005, ADR-656; contract 2.204.0): a business paper was saved (PUT /v1/business-papers/{kind} answered). Never the file name, a number or the paper's contents.",
+      "description": "MUT-2012 (epic MUT-2005, ADR-656; contract 2.203.0): a business paper was saved (PUT /v1/business-papers/{kind} answered). Never the file name, a number or the paper's contents.",
       "properties": {
         "kind": {"type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence"], "description": "The paper's kind."},
         "has_expiry": {"type": "boolean", "description": "An expiry date was given."},
@@ -3119,11 +3103,32 @@
     },
     "business_paper_shared": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2012 (contract 2.204.0): a share link to a business paper was made. Never the link, the file name or a number.",
+      "description": "MUT-2012 (contract 2.203.0): a share link to a business paper was made. Never the link, the file name or a number.",
       "properties": {
         "kind": {"type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence"], "description": "The paper's kind."},
         "expires_days": {"type": "enum", "values": ["1", "7", "30"], "description": "How long the link works."}
       }
+    },
+    "document_repeat_set": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2008 (epic MUT-2005, ADR-657; contract 2.203.0): a repeat schedule was made (POST /v1/repeat-schedules answered). Never the customer, an amount or a date.",
+      "properties": {
+        "interval": {"type": "enum", "values": ["1", "2", "12"], "description": "Months between dates."},
+        "from": {"type": "enum", "values": ["document", "draft"], "description": "Made from an issued document or from the drawer's draft."},
+        "end": {"type": "enum", "values": ["none", "date", "count"], "description": "How it ends."}
+      }
+    },
+    "document_repeat_changed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2008 (contract 2.203.0): a repeat schedule was changed, paused, resumed or ended.",
+      "properties": {
+        "change": {"type": "enum", "values": ["lines", "interval", "day", "end", "paused", "resumed", "ended"], "description": "What changed."}
+      }
+    },
+    "document_repeat_skipped": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2008 (contract 2.203.0): one date of a repeat schedule was skipped. Never the date.",
+      "properties": {}
     }
   },
   "serverEvents": {
@@ -3374,14 +3379,14 @@
       }
     },
     "business_paper_reminder_sent": {
-      "description": "MUT-2012 (ADR-656; contract 2.204.0): sent by the API's daily sweep when a paper's expiry reminder went to its owners. A log line until the API has a PostHog client. Never the kind's holder, a file name or a date.",
+      "description": "MUT-2012 (ADR-656; contract 2.203.0): sent by the API's daily sweep when a paper's expiry reminder went to its owners. A log line until the API has a PostHog client. Never the kind's holder, a file name or a date.",
       "properties": {
         "threshold": {"type": "enum", "values": ["30", "7", "0"], "description": "Days before the expiry (0 = it lapsed)."},
         "environment": {"type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)."}
       }
     },
     "business_paper_link_viewed": {
-      "description": "MUT-2012 (contract 2.204.0): sent by the API when a business paper's share link opens. No identifiers.",
+      "description": "MUT-2012 (contract 2.203.0): sent by the API when a business paper's share link opens. No identifiers.",
       "properties": {
         "kind": {"type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence"], "description": "The paper's kind."},
         "environment": {"type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)."}

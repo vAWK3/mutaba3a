@@ -3314,7 +3314,7 @@ model QuoteLink {
   @@map("quote_links")
 }
 
-/// MUT-2010 (ADR-649): a quote's acceptance, a recorded fact and never a signature. One per quote. CUSTOMER: a typed
+/// MUT-2010 (ADR-655): a quote's acceptance, a recorded fact and never a signature. One per quote. CUSTOMER: a typed
 /// name on the link; OWNER: Mark as accepted. No IP is stored.
 model QuoteAcceptance {
   quoteId          String       @id @db.Uuid
