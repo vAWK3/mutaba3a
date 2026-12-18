@@ -421,13 +421,13 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       return <ExpensesPage search={omitShellOverlay(expensesRoute.useSearch())} setSearch={useReplaceSearch()} />;
     },
   });
-  const expenseViewRedirect = (path: string, view: ExpenseView) =>
+  const expenseViewRedirect = (path: string, view: ExpenseView, layout?: 'grid') =>
     createRoute({
       getParentRoute: () => profileRoute,
       path,
       beforeLoad: ({ location, params }) => {
         const raw = location.search as Raw;
-        throw redirect({ to: '/p/$profileId/expenses', params, search: { ...pickShellOverlay(raw), ...parseExpensesViewPage({ ...raw, view }) } as never, replace: true });
+        throw redirect({ to: '/p/$profileId/expenses', params, search: { ...pickShellOverlay(raw), ...parseExpensesViewPage({ ...raw, view, ...(layout ? { layout } : {}) }) } as never, replace: true });
       },
     });
 
@@ -454,8 +454,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
-  /** Expenses › Receipts (MUT-260 D1): now Expenses' To review view (MUT-1418). */
-  const receiptsRoute = expenseViewRedirect('/expenses/receipts', 'review');
+  /** Expenses › Receipts (MUT-260 D1): now Documents' grid (MUT-2150; Receipts' grid before, To review before that). */
+  const receiptsRoute = expenseViewRedirect('/expenses/receipts', 'receipts', 'grid');
 
   /** MUT-1062 (epic MUT-1055): Spent › Books check, a tab after Receipts. The page sends the person to Receipts when the check isn't theirs. */
   const booksCheckRoute = createRoute({

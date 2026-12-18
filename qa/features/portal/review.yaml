@@ -160,3 +160,13 @@ features:
       - Open the item and press Ignore
     expect:
       - POST /v1/books-check/findings/{id}/dismiss is called for that finding, the line collapses, the toast reads Ignored with Undo
+  - id: from-expenses-line
+    title: The line on Expenses opens To review filtered to expenses, and its count equals that list (MUT-2150)
+    tier: secondary
+    tickets: [MUT-2150]
+    paths:
+      - src/hosted/pages/review/ReviewLine.tsx
+    steps:
+      - Open Expenses, read «To review · n ›», press it
+    expect:
+      - The address is /review?view=expenses and the list holds n rows

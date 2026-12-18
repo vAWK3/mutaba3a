@@ -12032,4 +12032,4 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 6. **A 409 CATEGORY_NAME_TAKEN names `existingId`**, so an inline New category selects the category that already holds the name.
 7. **Server unflagged and additive; clients behind `CATEGORY_SETUP`** (`category_setup` in /v1/me), so portal and phone turn on together. Local mode runs the same routes (format 43 adds the category's `groupKey`).
 
-**Consequences.** One small column on `expense_categories`, one on `organizations`, three routes, analytics contract 2.199.0. More templates add entries and a specific group without moving the general order.
+**Consequences.** One small column on `expense_categories`, one on `organizations`, three routes, analytics contract 2.201.0. More templates add entries and a specific group without moving the general order.

@@ -227,7 +227,7 @@ main.wf{padding:16px;max-width:1720px;margin:0 auto}
 <div class="top">
   <h1>MUT-2132 · Issue first</h1>
   <div class="seg" id="altSeg" role="group" aria-label="Alternative">
-    <button data-alt="A" aria-pressed="true">A · Issue + type chips</button>
+    <button data-alt="A" aria-pressed="true">A · Issue + type chips <span class="rec">Picked 2026-12-17</span></button>
     <button data-alt="B" aria-pressed="false">B · Type launcher</button>
     <button data-alt="C" aria-pressed="false">C · Customer first + chain</button>
   </div>
@@ -255,7 +255,7 @@ main.wf{padding:16px;max-width:1720px;margin:0 auto}
   'use strict';
   var L = {ar:0,en:1,he:2};
   var S = {alt:'A',lang:'ar',theme:'light',scene:'entry',menu:false,launcher:false,linked:false,cstep:false,pick:null};
-  try{ var saved = JSON.parse(window.localStorage.getItem('mut2132wf')||'{}'); for(var k in saved){ if(k in S && k!=='menu' && k!=='launcher' && k!=='linked' && k!=='cstep' && k!=='pick') S[k]=saved[k]; } }catch(e){}
+  try{ var saved = JSON.parse(window.localStorage.getItem('mut2132wf')||'{}'); for(var k in saved){ if(k in S && k!=='alt' && k!=='menu' && k!=='launcher' && k!=='linked' && k!=='cstep' && k!=='pick') S[k]=saved[k]; } }catch(e){}
   function save(){ try{ window.localStorage.setItem('mut2132wf', JSON.stringify({alt:S.alt,lang:S.lang,theme:S.theme,scene:S.scene})); }catch(e){} }
 
   var T = {
@@ -328,7 +328,7 @@ main.wf{padding:16px;max-width:1720px;margin:0 auto}
   function steps(id){
     switch(id){
       case 'QT7': return {main:{act:'issueFromQuote',to:'ti',amt:29000,go:'issue-pref'},others:[{act:'issueFromQuote',to:'tax',amt:29000},{act:'issueFromQuote',to:'tir',amt:29000},{act:'cancelQuote',danger:true}]};
-      case 'TI12': return {main:{act:'recordPayment',to:'tir',amt:19000},others:[{act:'issueTaxOpen',to:'tax',amt:19000},{act:'cancelTI',danger:true}]};
+      case 'TI12': return {main:{act:'recordPayment',to:'tir',amt:19000},others:[{act:'cancelTI',danger:true}]}; /* 'Issue tax invoice for the open amount' removed 2026-12-17: not offered, waits on the accountant's Q2 */
       case 'T44': return {main:{act:'recordPayment',to:'rec',amt:6000},others:[{act:'creditNote',to:'cn'}]};
       case 'T46': return {main:{act:'issueForRecorded',to:'rec',amt:6500},others:[{act:'creditNote',to:'cn'}]};
       case 'E4': return {main:{act:'recordPayment',to:'rec',amt:9600},others:[{act:'cancelTI',danger:true}]};
@@ -336,7 +336,6 @@ main.wf{padding:16px;max-width:1720px;margin:0 auto}
     }
   }
   function actLabel(s){
-    if(s.act==='issueTaxOpen') return [ 'إصدار فاتورة ضريبية','Issue tax invoice','הפקת חשבונית מס' ][L[S.lang]];
     return t(s.act);
   }
   function stepMeta(s){ if(!s.to||s.act==='creditNote') return ''; return tn(s.to)+(s.amt? ' · '+money(s.amt):''); }
@@ -681,7 +680,7 @@ main.wf{padding:16px;max-width:1720px;margin:0 auto}
 
   function renderChrome(){
     var th=THESIS[S.alt];
-    document.getElementById('thesis').innerHTML='<h2>'+th.h+(th.rec?'<span class="rec">Recommended</span>':'')+'</h2>'+th.p.map(function(p){return '<p>'+p+'</p>';}).join('');
+    document.getElementById('thesis').innerHTML='<h2>'+th.h+(th.rec?'<span class="rec">Picked 2026-12-17</span>':'')+'</h2>'+th.p.map(function(p){return '<p>'+p+'</p>';}).join('');
     var sc=document.getElementById('scenes'), h='', g='';
     SCENES.forEach(function(s){ if(s.g!==g){ g=s.g; h+='<span class="grp">'+g+'</span>'; } h+='<button data-scene="'+s.id+'" aria-pressed="'+(s.id===S.scene)+'">'+s.label+'</button>'; });
     sc.innerHTML=h;

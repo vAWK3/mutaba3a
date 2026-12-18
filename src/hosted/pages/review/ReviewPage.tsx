@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Navigate } from '@tanstack/react-router';
+import { Navigate, useRouterState } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { useLanguage } from '../../../lib/i18n/core';
@@ -64,12 +64,15 @@ function ReviewBody({ view, open, setView, setOpen, embedded }: { view: ReviewVi
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const busy = !writable || !online || confirm.isPending || route.isPending || file.isPending || setKind.isPending || remove.isPending;
 
+  // MUT-2150: the door the person came through (Expenses' or Income's line) rides in the link's state; none is the list itself.
+  const doorState = useRouterState({ select: (s) => (s.location.state as { reviewPlace?: string } | undefined)?.reviewPlace });
+  const door = doorState === 'expenses' || doorState === 'income' ? doorState : 'list';
   const opened = useRef(false);
   useEffect(() => {
     if (opened.current || !counts.data) return;
     opened.current = true;
-    void trackPortal('review_opened', { place: 'list', count: counts.data.total, unknown_count: counts.data.unknownDirection });
-  }, [counts.data]);
+    void trackPortal('review_opened', { place: door, count: counts.data.total, unknown_count: counts.data.unknownDirection });
+  }, [counts.data, door]);
 
   const items = list.data ?? [];
   const openItem = open ? items.find((i) => i.id === open) : undefined;

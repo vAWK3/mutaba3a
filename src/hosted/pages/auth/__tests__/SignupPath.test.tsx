@@ -271,7 +271,7 @@ describe('the private path (C)', () => {
   it('C4 Arabic uses the right-to-left scene for scan 2 and scan 3; English the neutral one', async () => {
     localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
     const user = (await openSignup({ [CHECK]: ok200({ ...signupLink(), locale: 'ar' }) })).user;
-    await user.click(await screen.findByRole('button', { name: 'لمصروفاتي الشخصية' }));
+    await user.click(await screen.findByRole('button', { name: 'لمصاريفي الشخصية' }));
     await user.type(await screen.findByLabelText('كلمة المرور الجديدة'), PASSWORD);
     await user.click(screen.getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: 'أنشئ الحساب' }));
