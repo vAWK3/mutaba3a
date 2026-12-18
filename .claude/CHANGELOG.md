@@ -130,6 +130,10 @@
 - Why: pen-test hardening; a file declared PNG or PDF was trusted on the uploader's word (only size and declared type were compared).
 - Changed: `verifyUploadedObject` (the one `complete` check every signed-URL upload goes through: attachments, receipts, MCP `start_receipt_upload`, papers, payslips, Form 101, support files) reads the first 16 bytes and compares them with the declared type (pdf, jpeg, png, heic for payroll); a mismatch is quarantined (remove when no quarantine bucket) and answers the existing 422 UPLOAD_MISMATCH. A declared type outside that table is not sniffed. No new message, flag or route: invisible hardening. ClamAV gate unchanged.
 - Files: `server/src/attachments/{magic-bytes,verify,storage}.ts` (the memory double returns a well-formed header for objects put without bytes), test `attachments/__tests__/verify.test.ts`.
+## 2026-12-18 - Server (MUT-2242, epic MUT-2232): document send, daily caps per person and per account
+- Why: pen-test hardening; with open signup and several profiles per person, the only send limit was 60 an hour per profile.
+- Changed: `sendIssuedDocument` also checks a day's cap per person (200, the sender's user id, across every profile) and per account (400, the payer's usage subject, else the profile); a send with inline consent (an address nobody agreed for yet) counts double against the person's cap. A refusal is the existing 429 RATE_LIMITED with Retry-After (the batch skips as RATE_LIMITED); the first refusal a day per scope calls `reporter.captureMessage('warning', 'document_send_daily_cap')` (the alert). Consent text unchanged: inline consent still needs the sender's own act per send and is the weighted path. Invisible hardening, no flag, no new copy.
+- Files: `server/src/issuing/{send,send-action}.ts`, `routes/issuing.ts`, `app.ts`, test `routes-issuing-send.test.ts`.
 ## 2026-12-18 - Website QA (MUT-2020, 2021, 2022, epic MUT-2005): release-QA specs for the tools, feature pages, blog and app call to action; copy approval recorded
 
 - Why: the website tools had no QA feature or spec (sprint, no QA); Basel approved the ar/en/he copy on 2026-12-18.

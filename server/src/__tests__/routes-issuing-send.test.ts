@@ -23,13 +23,13 @@ class FlakyTransport implements MailTransport {
   }
 }
 
-function sendHarness(options: { limit?: number; customerEmail?: boolean; language?: string } = {}) {
+function sendHarness(options: { limit?: number; personDay?: number; accountDay?: number; customerEmail?: boolean; language?: string } = {}) {
   const store = new MemoryLedgerStore();
   const transport = new FlakyTransport();
   const logger = pino({ level: 'silent' });
   const clock = T0;
   const mailer = createMailer({ transport, store, logger, now: () => clock, fromAddress: 'no-reply@mail.example.test', replyTo: 'help@example.test', limits: { daily: 500, securityReserve: 50, perRecipient: 50 } });
-  const h = issuingHarness({ store, mailer, documentSend: true, ...(options.limit ? { documentSendLimiter: new SlidingWindowRateLimiter(options.limit, 3_600_000) } : {}) });
+  const h = issuingHarness({ store, mailer, documentSend: true, ...(options.limit ? { documentSendLimiter: new SlidingWindowRateLimiter(options.limit, 3_600_000) } : {}), ...(options.personDay ? { documentSendDailyPersonLimiter: new SlidingWindowRateLimiter(options.personDay, 86_400_000) } : {}), ...(options.accountDay ? { documentSendDailyAccountLimiter: new SlidingWindowRateLimiter(options.accountDay, 86_400_000) } : {}) });
   // The harness reads its outbox (invites, setup mails) from `transport`: point it at ours.
   const out = { ...h, transport: transport.inner } as typeof h;
   const mails = (to?: string) => transport.inner.list(to ? { to } : {}).filter((m) => m.template === 'issued-document');
@@ -141,6 +141,37 @@ describe('send an issued document by email (MUT-1435)', () => {
     const off = issuingHarness();
     const w2 = await invoicing(off);
     expect((await send(off, w2, { to: 'x@example.com', consent: CONSENT })).status).toBe(404);
+  });
+
+  it('a person\'s daily cap holds across every profile they send from; an inline-consent send counts double (MUT-2242)', async () => {
+    const { h, mails } = sendHarness({ personDay: 4 });
+    const w1 = await invoicing(h);
+    const w2 = await invoicing(h);
+    await consentFor(h, w1, 'dana@example.com');
+    await consentFor(h, w2, 'dana@example.com');
+    // The first owner also works in the second profile as a bookkeeper: two profiles, one person.
+    await h.store.memberships.grant(w1.owner.userId, w2.profileId, h.now());
+    await reroleMember(h.store, w1.owner.userId, w2.profileId, 'BOOKKEEPER');
+    expect((await send(h, w1, { to: 'dana@example.com' })).status).toBe(200);
+    expect((await send(h, w2, { to: 'dana@example.com' }, idem(), w1.owner.on(w2.profileId))).status).toBe(200);
+    expect((await send(h, w1, { to: 'new@example.com', consent: CONSENT })).status).toBe(200);
+    const refused = await send(h, w1, { to: 'dana@example.com' });
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get('retry-after')).toBeTruthy();
+    expect(mails()).toHaveLength(3);
+    // Another person is unaffected.
+    expect((await send(h, w2, { to: 'dana@example.com' })).status).toBe(200);
+  });
+
+  it('an account\'s daily cap refuses further sends with a Retry-After (MUT-2242)', async () => {
+    const { h } = sendHarness({ accountDay: 2 });
+    const w = await invoicing(h);
+    await consentFor(h, w, 'dana@example.com');
+    expect((await send(h, w, { to: 'dana@example.com' })).status).toBe(200);
+    expect((await send(h, w, { to: 'dana@example.com' })).status).toBe(200);
+    const refused = await send(h, w, { to: 'dana@example.com' });
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get('retry-after')).toBeTruthy();
   });
 
   it('the mailed link serves the PDF to anyone with it, and nothing else', async () => {

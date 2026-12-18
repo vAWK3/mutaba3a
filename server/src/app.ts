@@ -680,6 +680,9 @@ export interface AppDependencies {
   smsDlr?: { secret: string } | null;
   /** MUT-1435: the budget of document sends per profile (tests); default 60 an hour. */
   documentSendLimiter?: RateLimiter;
+  /** MUT-2242: the day's caps per person and per account (tests inject small ones). */
+  documentSendDailyPersonLimiter?: RateLimiter;
+  documentSendDailyAccountLimiter?: RateLimiter;
   /** MUT-1489 (REVIEW_INBOX): `/v1/review*` and `review_inbox` in /v1/me features. Absent = off: the routes answer 404 before auth. */
   reviewInbox?: boolean;
   /**
@@ -1474,7 +1477,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     // MUT-507: where the invoice inbox is mounted (below, under the same condition).
     issuedElsewhereLinks: Boolean(deps.invoiceInbox && deps.receiptReading && deps.attachments),
     // MUT-1435: the mailer, the pepper that signs links and where they point; sending itself is dark behind DOCUMENT_SEND.
-    documentSend: { enabled: deps.documentSend ?? false, mailer, pepper: sessions.pepper, linkOrigin: sessions.portalOrigin ?? null, limiter: deps.documentSendLimiter ?? limiterFor('documentSend', DOCUMENT_SEND_POLICY.perProfilePerHour, 3_600_000), sms: deps.documentSms ?? null },
+    documentSend: { enabled: deps.documentSend ?? false, mailer, pepper: sessions.pepper, linkOrigin: sessions.portalOrigin ?? null, limiter: deps.documentSendLimiter ?? limiterFor('documentSend', DOCUMENT_SEND_POLICY.perProfilePerHour, 3_600_000), dailyPersonLimiter: deps.documentSendDailyPersonLimiter ?? limiterFor('documentSendPersonDay', DOCUMENT_SEND_POLICY.perPersonPerDay, 86_400_000), dailyAccountLimiter: deps.documentSendDailyAccountLimiter ?? limiterFor('documentSendAccountDay', DOCUMENT_SEND_POLICY.perAccountPerDay, 86_400_000), onDailyCap: (scope, info) => reporter.captureMessage('warning', 'document_send_daily_cap', { scope, organizationId: info.organizationId }), sms: deps.documentSms ?? null },
     // MUT-1489: the sources To review can reach on this deployment.
     review: { receipts: deps.receiptsLibrary ?? false, reconcile: Boolean(deps.booksReconcile && deps.booksCheck), statements: statementsOn, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off' },
     // MUT-571/572: hosted only, like the PDF.
