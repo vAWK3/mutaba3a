@@ -489,13 +489,13 @@ A personal profile keeps the words below, with the `business_terms` flag on or o
 |---|---|---|---|---|---|
 | owed | Owed | المستحق (kind chip: مستحق) | חוב פתוח | `hosted.invoices.tabs.owed`, `hosted.income.kindOwed` | To collect (to-collect) |
 | owed-list | Owed | المستحق | חובות פתוחים | `hosted.deeper.receivables.label` | To collect |
-| received | Received | المستلَم (kind chip: مستلم) | התקבל | `hosted.invoices.tabs.received`, `hosted.income.kindReceived` | Collected |
+| received | Received | المستلَم (kind chip: مستلَم) | התקבל | `hosted.invoices.tabs.received`, `hosted.income.kindReceived` | Collected |
 | partly-received | Partly received | مستلَم جزئيًا | התקבל חלקית | `hosted.status.item.PARTIALLY_PAID` | Partly collected |
-| settled | Settled | مسدّد (a customer: مسدَّد) | מסולק | `hosted.status.item.PAID`, `hosted.status.customer.SETTLED` | Collected |
+| settled | Settled | مسدّد | מסולק | `hosted.status.item.PAID`, `hosted.status.customer.SETTLED` | Collected |
 | outstanding | Outstanding (a customer who owes) | عليه مستحقات | חוב פתוח | `hosted.status.customer.OUTSTANDING` | To collect |
 | spent | Spent | المصروف | הוצאות (in a sentence: הוצא) | `hosted.reports.hero.spent` (Reports) | no change |
 | add-income | + Add income | + إضافة دخل | + הוספת הכנסה | `hosted.income.add` | no change |
 
 Rules for a personal profile: no document requirement, no document state, no VAT mode, no Bills, so no To pay / Paid / Partly paid and no "Without document". Money is totalled per currency (ADR-004), as everywhere.
 
-**TODO for Basel (not changed here, only noticed):** the Arabic spells the same state with and without a shadda across rows: مسدّد (item) against مسدَّد (customer, open), and المستلَم (tab) against مستلم (kind chip). Pick one spelling per word; the glossary does not rewrite a shipped string on its own.
+**Resolved (Basel, 2026-12-18):** one Arabic spelling per word: مسدّد (shadda only) for settled/paid and مستلَم (fatha) for received, so the received amount stays distinct from the person receiving it (مستلِم). Every shipped string uses these.

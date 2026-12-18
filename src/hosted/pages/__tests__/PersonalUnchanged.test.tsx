@@ -71,11 +71,11 @@ describe('the personal words in the dictionaries (MUT-2031)', () => {
     'hosted.invoices.tabs.owed': { en: 'Owed', ar: 'المستحق', he: 'חוב פתוח' },
     'hosted.invoices.tabs.received': { en: 'Received', ar: 'المستلَم', he: 'התקבל' },
     'hosted.income.kindOwed': { en: 'Owed', ar: 'مستحق', he: 'חוב פתוח' },
-    'hosted.income.kindReceived': { en: 'Received', ar: 'مستلم', he: 'התקבל' },
+    'hosted.income.kindReceived': { en: 'Received', ar: 'مستلَم', he: 'התקבל' },
     'hosted.status.item.PARTIALLY_PAID': { en: 'Partly received', ar: 'مستلَم جزئيًا', he: 'התקבל חלקית' },
     'hosted.status.item.PAID': { en: 'Settled', ar: 'مسدّد', he: 'מסולק' },
     'hosted.status.customer.OUTSTANDING': { en: 'Outstanding', ar: 'عليه مستحقات', he: 'חוב פתוח' },
-    'hosted.status.customer.SETTLED': { en: 'Settled', ar: 'مسدَّد', he: 'מסולק' },
+    'hosted.status.customer.SETTLED': { en: 'Settled', ar: 'مسدّد', he: 'מסולק' },
   };
   for (const [path, words] of Object.entries(PINNED)) {
     it(`${path} reads ${words.en}`, () => {
