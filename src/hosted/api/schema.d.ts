@@ -71843,6 +71843,8 @@ export interface components {
              * @enum {string}
              */
             keepIn?: "here" | "other";
+            /** @description MUT-2091: receipts taken out of a same-number group (R2, FILE_TOGETHER) before it is filed; they stay as they are. 422 VALIDATION_FAILED reason NOT_A_GROUP on another action, NOT_IN_GROUP for an id the group doesn’t name, NOTHING_LEFT when no receipt would be left. Since 1.474.0-mut2091. */
+            excludeReceiptIds?: string[];
         };
         BooksCheckDismissed: {
             finding: components["schemas"]["BooksCheckFinding"];

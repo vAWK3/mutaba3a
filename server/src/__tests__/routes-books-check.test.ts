@@ -569,6 +569,42 @@ describe('MUT-1219 the report and receipt checks carry what the views draw', () 
     const b = await upload(off, q, 'b.pdf', read);
     expect((await off.app.request(`/v1/receipts/${a}/approve`, json(approveBody({ fileWith: [b] }), q.as(idem())))).status).toBe(422);
   });
+
+  it('MUT-2091: apply takes receipts out of a same-number group (`excludeReceiptIds`); those stay To review', async () => {
+    const h = harness();
+    const p = await personOn(h, 'SOLO');
+    const doc = { vendorName: 'Netlify', totalMinor: '1900', currency: 'USD', date: '2026-11-20', documentNumber: 'UESWCH-00020' };
+    const invoice = await upload(h, p, 'Invoice-UESWCH-00020.pdf', doc);
+    const receipt = await upload(h, p, 'Receipt-2741-7744.pdf', doc);
+    const copy = await upload(h, p, 'Receipt-UESWCH-00020-b.pdf', doc);
+    expect((await h.app.request(`/v1/receipts/${invoice}/approve`, json(approveBody(), p.as(idem())))).status).toBe(201);
+    await run(h, p.as());
+    const group = (await read_(h, p, '/v1/books-check/latest')).findings.find((f: Loose) => f.rule === 'R2');
+    expect(group).toMatchObject({ action: 'FILE_TOGETHER' });
+    expect(group.actionArgs.expenseId).toEqual(expect.any(String));
+    // Leaving no receipt to file is refused; so is an id that isn't in the group.
+    const none = await post(h, p.as(), `/v1/books-check/findings/${group.id}/apply`, { excludeReceiptIds: [invoice, receipt, copy] });
+    expect(none.status).toBe(422);
+    expect((await read(none)).error.details.reason).toBe('NOTHING_LEFT');
+    const stranger = await post(h, p.as(), `/v1/books-check/findings/${group.id}/apply`, { excludeReceiptIds: [group.actionArgs.expenseId] });
+    expect(stranger.status).toBe(422);
+    expect((await read(stranger)).error.details.reason).toBe('NOT_IN_GROUP');
+    const applied = await post(h, p.as(), `/v1/books-check/findings/${group.id}/apply`, { excludeReceiptIds: [copy] });
+    expect(applied.status).toBe(200);
+    expect((await read_(h, p, `/v1/receipts/${receipt}`)).filingStatus).toBe('FILED');
+    expect((await read_(h, p, `/v1/receipts/${copy}`)).filingStatus).toBe('TO_REVIEW');
+  });
+
+  it('MUT-2091: `excludeReceiptIds` is refused on any action but a same-number group', async () => {
+    const h = harness();
+    const p = await personOn(h, 'SOLO');
+    const { receiptId } = await seedMatch(h, p);
+    await run(h, p.as());
+    const match = (await read_(h, p, '/v1/books-check/latest')).findings.find((f: Loose) => f.rule === 'R5');
+    const refused = await post(h, p.as(), `/v1/books-check/findings/${match.id}/apply`, { excludeReceiptIds: [receiptId] });
+    expect(refused.status).toBe(422);
+    expect((await read(refused)).error.details.reason).toBe('NOT_A_GROUP');
+  });
 });
 
 describe('MUT-1654 the period picker (ADR-497 D11)', () => {

@@ -156,7 +156,12 @@ export type BooksCheckEvent =
   | 'books_check_teaser_seen'
   | 'books_check_upgrade_clicked'
   | 'books_check_window_changed'
-  | 'books_check_returned';
+  | 'books_check_returned'
+  // MUT-2091 (contract 2.195.0, epic MUT-2086): a row's record opened, saved, deleted, or taken out of an R2 group.
+  | 'books_check_record_opened'
+  | 'books_check_record_edited'
+  | 'books_check_record_deleted'
+  | 'books_check_record_removed';
 export function trackBooksCheck(event: BooksCheckEvent, properties: Record<string, string> = {}): void {
   void trackPortal(event, properties);
 }

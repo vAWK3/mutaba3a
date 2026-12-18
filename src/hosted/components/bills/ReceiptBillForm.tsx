@@ -18,6 +18,7 @@ import { createBillBody, emptyBillValues, useBillForm, type BillFormValues } fro
 import { billRefusal, endsAttempt } from './billApiErrors';
 import { closedMonthOf } from '../../data/closeRules';
 import { ClosedMonthNotice } from '../ClosedMonthNotice';
+import { useReviewOnward } from '../../pages/views/receiptReviewHost';
 
 /**
  * A To-review receipt as a bill (MUT-309, S7, D1 A, AC1): the review page's Bill choice. The receipt's reading fills
@@ -31,6 +32,7 @@ export function ReceiptBillForm({ profile, receipt, onBilled }: { profile: Hoste
   const { t } = useLanguage();
   const showToast = useToast();
   const navigate = useNavigate();
+  const onward = useReviewOnward();
   const queryClient = useQueryClient();
   const queue = useReceipts(profile.id, 'to_review');
   const create = useCreateBill(profile.id);
@@ -83,7 +85,7 @@ export function ReceiptBillForm({ profile, receipt, onBilled }: { profile: Hoste
         tone: 'info',
         action: { label: t('hosted.bills.posted.open'), onAction: () => void navigate({ to: `/p/${profile.id}/expenses`, search: { view: 'bills', bill: bill.id } }) },
       });
-      void navigate({ to: next ? `/p/${profile.id}/expenses/receipts/${next}` : `/p/${profile.id}/expenses/receipts` });
+      onward(next ? `/p/${profile.id}/expenses/receipts/${next}` : `/p/${profile.id}/expenses/receipts`);
     } catch (error) {
       if (endsAttempt(error)) attempt.succeeded();
       if (error instanceof ApiError && apiErrorReason(error) === 'RECEIPT_ALREADY_FILED') {

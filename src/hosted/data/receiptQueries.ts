@@ -195,6 +195,15 @@ export function useAddReceipt(profileId: string, expenseId: string) {
   });
 }
 
+/** MUT-2091: a library receipt deleted from its review drawer (the Books check); the library and the check refresh. */
+export function useDeleteLibraryReceipt(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (receiptId: string) => api.deleteLibraryReceipt(profileId, receiptId),
+    onSuccess: () => invalidateReceipts(queryClient, profileId),
+  });
+}
+
 export function useDeleteReceipt(profileId: string, expenseId: string) {
   const queryClient = useQueryClient();
   return useMutation({

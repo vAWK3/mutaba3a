@@ -71,6 +71,48 @@ features:
       - Run the check and open Books check
     expect:
       - No same-number group holds them; no row offers Record as one expense for receipts of different amounts
+  - id: open-record
+    title: A record a row names opens over the page, and a save re-checks the row
+    tier: secondary
+    tickets: [MUT-2091]
+    paths:
+      - src/hosted/pages/check/recordChanges.ts
+      - src/hosted/pages/views/receiptReviewHost.ts
+    steps:
+      - Open Books check and pick an "Expense with no receipt" row
+      - Press the expense in the pane
+      - Change its amount and press Save
+    expect:
+      - The expense drawer opens over the page with the list still in view
+      - After Save the toast says "Saved" and the row shows "Checking…", then leaves or shows the new amount
+  - id: delete-record
+    title: An expense or a receipt can be deleted from Books check, after its confirm
+    tier: secondary
+    tickets: [MUT-2091]
+    steps:
+      - Open an expense from a Books check row and press Delete, then Delete in the confirm
+      - Open a receipt from a same-number group and press Delete, then Delete in the confirm
+    expect:
+      - The toasts say "Expense deleted" and "Receipt deleted"; each row re-checks and leaves when nothing is left to fix
+  - id: remove-from-group
+    title: Remove takes a receipt out of a same-number group before filing it
+    tier: secondary
+    tickets: [MUT-2091]
+    steps:
+      - Open a same-number group of three receipts with an expense
+      - Press Remove on one receipt
+      - Press File onto expense
+    expect:
+      - The removed receipt leaves the pane with "Removed from the group" and Undo
+      - The other two are filed onto the expense; the removed one stays in Receipts To review
+  - id: read-only-records
+    title: A read-only profile opens records to read, with nothing to change
+    tier: secondary
+    tickets: [MUT-2091]
+    steps:
+      - On a lapsed profile, open Books check and press a record in the pane
+    expect:
+      - The record opens with no Save and no Delete; the pane has no Remove, next step or Ignore
   - id: teaser
     title: A free or trial plan sees the counts and See plans, never a row
     tier: secondary
