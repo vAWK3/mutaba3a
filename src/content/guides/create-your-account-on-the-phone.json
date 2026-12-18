@@ -13,7 +13,7 @@
       "scene": "guide-signup-1"
     },
     {
-      "text": { "ar": "عند «ماذا ستتابع؟» اختر «لعمل تجاري» أو «لمصروفاتي الشخصية».", "en": "At What will you track?, choose For a business or For my own expenses." },
+      "text": { "ar": "عند «ماذا ستتابع؟» اختر «لعمل تجاري» أو «لمصاريفي الشخصية».", "en": "At What will you track?, choose For a business or For my own expenses." },
       "scene": "guide-signup-2"
     },
     {
@@ -25,5 +25,5 @@
       "scene": "guide-signup-4"
     }
   ],
-  "note": { "ar": "تتابع مصروفاتك الشخصية؟ اقرأ الشاشات الثلاث ثم اضغط «صوّر إيصالًا».", "en": "Tracking your own expenses? Read the three screens, then press Scan a receipt." }
+  "note": { "ar": "تتابع مصاريفك الشخصية؟ اقرأ الشاشات الثلاث ثم اضغط «صوّر إيصالًا».", "en": "Tracking your own expenses? Read the three screens, then press Scan a receipt." }
 }
