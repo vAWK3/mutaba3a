@@ -989,6 +989,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-582: the partner funnel (the link page is the portal's; the rest follow on the phone with MUT-584).
       partner_link_opened: ['portal'],
       partner_signup_attributed: ['portal', 'ios', 'android'],
+      // MUT-2006, MUT-2274 (epic MUT-2005): reminders and the ways to pay they carry.
+      customer_reminder_sent: ['portal', 'ios', 'android'],
+      pay_methods_changed: ['portal', 'ios', 'android'],
       partner_page_viewed: ['portal', 'ios', 'android'],
       partner_link_copied: ['portal', 'ios', 'android'],
       // MUT-982/983/984/985 (epic MUT-977): accountant messages; the client's two also come from the phone.

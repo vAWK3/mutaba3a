@@ -1391,6 +1391,8 @@ export const STORE_ACCESS: StoreAccess = {
     restore: 'sessionOnly',
     findByTokenDigest: 'operator',
     recordOpen: 'operator',
+    // MUT-2274: a send's snapshot of the ways to pay, from the owner's or bookkeeper's session (MUT-2275 wires it).
+    setPay: 'sessionOnly',
   },
   /** MUT-2008: repeat schedules are issuing data: who may issue writes them (the route checks the role); accountants read. */
   repeatSchedules: {
@@ -1443,6 +1445,12 @@ export const STORE_ACCESS: StoreAccess = {
     findByTokenDigest: 'operator',
     recordOpen: 'operator',
   },
+  /**
+   * MUT-2274 (epic MUT-2005): the business's ways to pay sit with its Business details (issuing); a customer's choice is
+   * customer data. Owners and co-owners write both (the routes check); accountants read. The public page reads beneath the guard.
+   */
+  payMethods: { get: { read: 'issuing' }, replace: { write: 'issuing' } },
+  customerPayMethods: { get: { read: 'customers' }, set: { write: 'customers' }, clear: { write: 'customers' } },
   /**
    * MUT-314 (ADR-248): a period download's estimate and name lookups. Expense data (vendors, receipts), so an API key
    * never reaches them; every read-only guard (accountant, share link, the download stream) lets them through.

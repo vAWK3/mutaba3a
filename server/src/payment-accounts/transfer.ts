@@ -41,7 +41,7 @@ export function assertBusinessDetailsOn(c: Context<AppEnv>, carries: boolean, fi
  * Owners and co-owners. Where firm roles apply (MUT-305), the firm's OWNER role; elsewhere every member is an owner of
  * the profile (its creator, a co-owner, a member of a firm without roles), as ADR-482's writes already treat them.
  */
-function isOwner(auth: ReturnType<typeof sessionAuth>): boolean {
+export function isOwner(auth: ReturnType<typeof sessionAuth>): boolean {
   if (auth.access !== 'member') return false;
   return auth.firmRole ? auth.firmRole === 'OWNER' : true;
 }
@@ -51,6 +51,11 @@ export function assertTransferWriter(c: Context<AppEnv>): void {
   const auth = sessionAuth(c);
   if (auth.access !== 'member' || isOwner(auth)) return;
   throw new ApiError('ROLE_NOT_PERMITTED', 'Only the profile’s owners change the details printed on invoices', { action: TRANSFER_ACTION, role: auth.firmRole ?? auth.membershipRole });
+}
+
+/** MUT-2274: owners, co-owners and bookkeepers read an account's full details (ADR-488 d4), whatever the flags. */
+export function readsFullBankDetails(auth: ReturnType<typeof sessionAuth>): boolean {
+  return isOwner(auth) || (auth.access === 'member' && auth.firmRole === 'BOOKKEEPER');
 }
 
 /** What this reader sees of an account (ADR-488 d4): full for owners, co-owners and bookkeepers; a summary otherwise; nothing new while off. */

@@ -205,7 +205,8 @@ describe('every route sits inside the matrix', () => {
     // MUT-2176: GET /v1/issuing/paper-matches is one more session read.
     // Two reads merged on 2026-12-18 without this count (it read 115 on mac-main); MUT-2012: the business papers' three reads (list, history, file; dark here, 404); MUT-2008: the repeat schedules' three reads (list, one, issue-start); MUT-2007: the saved items' list (dark here, 404).
     // MUT-2057: the cheque return reasons (pack data) make 123.
-    expect(SESSION_READS.length).toBe(123);
+    // MUT-2274: the business's ways to pay and a customer's (dark here, 404) make 125.
+    expect(SESSION_READS.length).toBe(125);
   });
 
   it.each(SCOPED.map((op) => [op.key, op] as const))('%s: each scope is a matrix row, granted by every principal it declares', (_key, op) => {
@@ -264,7 +265,7 @@ describe('a session on a key-only operation (hosted-portal.md §5 layer 2)', () 
   // MUT-568: issuing is switched off (404) on a profile whose owner lacks `invoicing`, as on this operator firm (its 200: routes-issuing.test.ts); MUT-1651's Without document is gated the same way.
   // MUT-642: the business lookup needs ?number=, so sent bare it is a 422 before anything else; so does the supplier-credits suggestion (a receiptId or creditId, MUT-1800).
   // MUT-507: the invoice inbox and (MUT-1297) its copies address are a Business profile's (403 PROFILE_KIND_NOT_ALLOWED on a firm; their 200: routes-income-invoices and routes-invoice-copies tests).
-  const okOn = (op: { path: string }) => (op.path === '/v1/expenses/streak' ? 409 : /^\/v1\/(issuer|issuing|issued-documents|documents-due|income\/without-document|business-papers|repeat-schedules|saved-items)/.test(op.path) ? 404 : op.path === '/v1/business-lookup' || op.path === '/v1/supplier-credits/suggest' ? 422 : op.path.startsWith('/v1/income-invoices') || op.path.startsWith('/v1/invoice-copies') ? 403 : 200);
+  const okOn = (op: { path: string }) => (op.path === '/v1/expenses/streak' ? 409 : /^\/v1\/(issuer|issuing|issued-documents|documents-due|income\/without-document|business-papers|repeat-schedules|saved-items|pay-methods)/.test(op.path) ? 404 : op.path === '/v1/business-lookup' || op.path === '/v1/supplier-credits/suggest' ? 422 : op.path.startsWith('/v1/income-invoices') || op.path.startsWith('/v1/invoice-copies') ? 403 : 200);
 
   it.each(SESSION_READS.filter((op) => !op.path.includes(':')).map((op) => [op.key, op] as const))('%s answers 200 to a session (a read row)', async (_key, op) => {
     expect((await send(h, op, as(a.org.id))).status).toBe(okOn(op));
