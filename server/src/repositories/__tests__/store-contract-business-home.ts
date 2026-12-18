@@ -58,5 +58,29 @@ export function describeBusinessHomeStoreContract(name: string, makeStore: () =>
       expect(await store.customerReminders.lastRemindedOf(other.org.id, [customer.id])).toEqual(new Map());
       expect(await store.customerReminders.lastRemindedOf(owner.org.id, [])).toEqual(new Map());
     });
+
+    it('customerReminders (MUT-2006): a history per currency, Undo inside the window only, the latest falling back', async () => {
+      const store = await makeStore();
+      const owner = await person(store);
+      const other = await person(store);
+      const customer = await store.customers.create({ organizationId: owner.org.id, name: 'Haddad', email: null, phone: null, notes: null }, at(0));
+      const theirs = await store.customers.create({ organizationId: other.org.id, name: 'Khatib', email: null, phone: null, notes: null }, at(0));
+      const input = (over: Partial<Parameters<typeof store.customerReminders.record>[0]> = {}) => ({ organizationId: owner.org.id, customerId: customer.id, userId: owner.user.id, at: at(10), currency: 'ILS', channel: 'WHATSAPP' as const, messageLanguage: 'ar', receivableIds: [] as string[], ...over });
+      expect(await store.customerReminders.record(input({ customerId: theirs.id }))).toBeNull();
+      const first = (await store.customerReminders.record(input()))!;
+      const second = (await store.customerReminders.record(input({ at: at(20), currency: 'USD', channel: 'COPY' })))!;
+      const third = (await store.customerReminders.record(input({ at: at(30) })))!;
+      expect((await store.customerReminders.history(owner.org.id, customer.id, { limit: 20 })).map((r) => r.id)).toEqual([third.id, second.id, first.id]);
+      expect((await store.customerReminders.history(owner.org.id, customer.id, { currency: 'USD', limit: 20 })).map((r) => r.id)).toEqual([second.id]);
+      expect([...(await store.customerReminders.lastByCurrency(owner.org.id, customer.id)).entries()].map(([c, r]) => [c, r.id]).sort()).toEqual([['ILS', third.id], ['USD', second.id]]);
+      expect(await store.customerReminders.lastRemindedOf(owner.org.id, [customer.id])).toEqual(new Map([[customer.id, at(30)]]));
+      // Undo: someone else's, and past the window, fail; the person's own inside it works once and the latest falls back.
+      expect(await store.customerReminders.undo({ organizationId: owner.org.id, id: third.id, userId: other.user.id, at: at(30), windowMs: 10_000 })).toBe(false);
+      expect(await store.customerReminders.undo({ organizationId: owner.org.id, id: third.id, userId: owner.user.id, at: new Date(at(30).getTime() + 11_000), windowMs: 10_000 })).toBe(false);
+      expect(await store.customerReminders.undo({ organizationId: owner.org.id, id: third.id, userId: owner.user.id, at: new Date(at(30).getTime() + 5_000), windowMs: 10_000 })).toBe(true);
+      expect(await store.customerReminders.undo({ organizationId: owner.org.id, id: third.id, userId: owner.user.id, at: new Date(at(30).getTime() + 6_000), windowMs: 10_000 })).toBe(false);
+      expect(await store.customerReminders.lastRemindedOf(owner.org.id, [customer.id])).toEqual(new Map([[customer.id, at(20)]]));
+      expect((await store.customerReminders.history(owner.org.id, customer.id, { currency: 'ILS', limit: 20 })).map((r) => r.id)).toEqual([first.id]);
+    });
   });
 }

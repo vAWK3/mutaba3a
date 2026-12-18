@@ -3719,6 +3719,8 @@ export const OfficeWriterSchema = z.object({ kind: z.literal('office'), name: z.
 export const CustomerSchema = z
   .object({
     id: uuid,
+    /** MUT-2006 (CUSTOMER_REMINDERS): when the customer was last reminded to pay; null when never. Absent while the flag is off. */
+    lastRemindedAt: z.string().datetime().nullable().optional(),
     name: z.string(),
     email: z.string().nullable(),
     phone: z.string().nullable(),
@@ -4650,6 +4652,8 @@ export const ReceivableSchema = z
     id: uuid,
     /** MUT-1777 (ADR-512 d5): "Added by ‹office›": present when an accountant's office recorded or amended it. Additive since 1.395.0-mut1777. */
     createdBy: OfficeWriterSchema.optional(),
+    /** MUT-2006 (CUSTOMER_REMINDERS): when the customer was last reminded to pay; null when never. Absent while the flag is off. */
+    lastRemindedAt: z.string().datetime().nullable().optional(),
     customerId: uuid,
     /** Null for an "Owed" capture with no matter (MUT-65); always set for INSTALLMENT/RETAINER_CHARGE. */
     projectId: uuid.nullable(),

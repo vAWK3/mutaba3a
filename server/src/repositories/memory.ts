@@ -33,7 +33,7 @@ import { MemoryBillingInvoices } from './memory-billing-invoices.js';
 import { MemoryBooksCheck } from './memory-books-check.js';
 import { MemoryConsents } from './memory-consents.js';
 import { MemoryStepUp } from './memory-step-up.js';
-import type { BrandPackRecord, BrandPackRepository, BusinessBrandRecord, BusinessBrandRepository, CustomerReminderRepository, FixLinkTemplates, NotificationEventRecord, NotificationRepository } from './ports.js';
+import type { BrandPackRecord, BrandPackRepository, BusinessBrandRecord, BusinessBrandRepository, CustomerReminderLogRecord, CustomerReminderRepository, FixLinkTemplates, NotificationEventRecord, NotificationRepository } from './ports.js';
 import type { AccountantClientRequestRecord, AccountantRequestRepository } from './ports.js';
 import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditTarget, SupplierCreditView } from './ports.js';
 import { creditLeft, creditStatusFor, leavesReview, sameVendorName, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
@@ -551,6 +551,11 @@ function pilotEndNoticeKey(n: Pick<PilotEndNoticeRecord, 'userId' | 'grantId' | 
 function memorySummary(reading: StatementReading) {
   const s = statementSummaryOf(reading);
   return { periodFrom: s.periodFrom, periodTo: s.periodTo, totalMinor: s.totalMinor, summaryCurrency: s.currency };
+}
+
+/** MUT-2006: a history row as the port reads it (without the undo mark). */
+function logRecordOf(r: CustomerReminderLogRecord): CustomerReminderLogRecord {
+  return { id: r.id, organizationId: r.organizationId, customerId: r.customerId, currency: r.currency, receivableIds: [...r.receivableIds], channel: r.channel, messageLanguage: r.messageLanguage, remindedAt: r.remindedAt, remindedByUserId: r.remindedByUserId };
 }
 
 export class MemoryLedgerStore implements LedgerStore {
@@ -5280,7 +5285,40 @@ export class MemoryLedgerStore implements LedgerStore {
 
   /** MUT-2043: the last reminder per customer (customerId → when, who). */
   private readonly reminded = new Map<string, { organizationId: string; at: Date; userId: string }>();
+  /** MUT-2006: the reminders' history, with the undone ones kept apart. */
+  private readonly reminderLog: Array<CustomerReminderLogRecord & { undoneAt: Date | null }> = [];
   readonly customerReminders: CustomerReminderRepository = {
+    record: async (input) => {
+      const customer = this.custs.get(input.customerId);
+      if (!customer || customer.organizationId !== input.organizationId || customer.status !== 'ACTIVE') return null;
+      const row = { id: randomUUID(), organizationId: input.organizationId, customerId: input.customerId, currency: input.currency, receivableIds: [...input.receivableIds], channel: input.channel, messageLanguage: input.messageLanguage, remindedAt: input.at, remindedByUserId: input.userId, undoneAt: null };
+      this.reminderLog.push(row);
+      this.reminded.set(input.customerId, { organizationId: input.organizationId, at: input.at, userId: input.userId });
+      return logRecordOf(row);
+    },
+    undo: async ({ organizationId, id, userId, at, windowMs }) => {
+      const row = this.reminderLog.find((r) => r.id === id && r.organizationId === organizationId);
+      if (!row || row.undoneAt || row.remindedByUserId !== userId || at.getTime() - row.remindedAt.getTime() > windowMs) return false;
+      row.undoneAt = at;
+      const left = this.reminderLog.filter((r) => r.customerId === row.customerId && !r.undoneAt).sort((a, b) => b.remindedAt.getTime() - a.remindedAt.getTime())[0];
+      if (left) this.reminded.set(row.customerId, { organizationId, at: left.remindedAt, userId: left.remindedByUserId ?? userId });
+      else this.reminded.delete(row.customerId);
+      return true;
+    },
+    history: async (organizationId, customerId, { currency, limit }) =>
+      this.reminderLog
+        .filter((r) => r.organizationId === organizationId && r.customerId === customerId && !r.undoneAt && (!currency || r.currency === currency))
+        .sort((a, b) => b.remindedAt.getTime() - a.remindedAt.getTime())
+        .slice(0, limit)
+        .map((r) => logRecordOf(r)),
+    lastByCurrency: async (organizationId, customerId) => {
+      const out = new Map<string, CustomerReminderLogRecord>();
+      for (const r of [...this.reminderLog].sort((a, b) => b.remindedAt.getTime() - a.remindedAt.getTime())) {
+        if (r.organizationId !== organizationId || r.customerId !== customerId || r.undoneAt || out.has(r.currency)) continue;
+        out.set(r.currency, logRecordOf(r));
+      }
+      return out;
+    },
     markReminded: async ({ organizationId, customerId, userId, at }) => {
       const customer = this.custs.get(customerId);
       if (!customer || customer.organizationId !== organizationId || customer.status !== 'ACTIVE') return false;

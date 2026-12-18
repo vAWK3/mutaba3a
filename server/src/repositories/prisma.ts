@@ -408,7 +408,12 @@ import { planBillPayment, splitPlan } from '../bills/allocate.js';
 import { postingFor } from '../bills/posting.js';
 import { billOutstanding, billStatusFor, changesPaidMoney } from '../bills/state.js';
 import { creditLeft, creditStatusFor, leavesReview, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
-import type { CustomerReminderRepository, NotificationReminderKind, NotificationRepository } from './ports.js';
+import type { CustomerReminderLogRecord, CustomerReminderRepository, NotificationReminderKind, NotificationRepository, ReminderChannel } from './ports.js';
+
+/** MUT-2006: a stored reminder row as the port reads it. */
+function reminderLogOf(r: { id: string; organizationId: string; customerId: string; currency: string; receivableIds: string[]; channel: string; messageLanguage: string; remindedAt: Date; remindedByUserId: string | null }): CustomerReminderLogRecord {
+  return { id: r.id, organizationId: r.organizationId, customerId: r.customerId, currency: r.currency, receivableIds: r.receivableIds, channel: r.channel as ReminderChannel, messageLanguage: r.messageLanguage, remindedAt: r.remindedAt, remindedByUserId: r.remindedByUserId };
+}
 import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditStatus, SupplierCreditTarget, SupplierCreditView } from './ports.js';
 import { COPY_REPLAY_MS } from '../issuing/copies.js';
 import { BILL_DOC_TYPES, MONEY_DOC_TYPES, paidByOf, type MoneyDocument } from '../issuing/billing-documents.js';
@@ -4442,6 +4447,35 @@ export class PrismaLedgerStore implements LedgerStore {
 
   /** MUT-2043 (ADR-630): `customer_reminders`, one row per customer, upserted. */
   readonly customerReminders: CustomerReminderRepository = {
+    record: async (input) => {
+      const customer = await this.prisma.customer.findFirst({ where: { id: input.customerId, organizationId: input.organizationId, status: 'ACTIVE' }, select: { id: true } });
+      if (!customer) return null;
+      return this.prisma.$transaction(async (tx) => {
+        const row = await tx.customerReminderLog.create({ data: { organizationId: input.organizationId, customerId: input.customerId, currency: input.currency, receivableIds: [...input.receivableIds], channel: input.channel, messageLanguage: input.messageLanguage, remindedAt: input.at, remindedByUserId: input.userId } });
+        await tx.customerReminder.upsert({ where: { customerId: input.customerId }, create: { customerId: input.customerId, organizationId: input.organizationId, remindedAt: input.at, remindedByUserId: input.userId }, update: { remindedAt: input.at, remindedByUserId: input.userId } });
+        return reminderLogOf(row);
+      });
+    },
+    undo: async ({ organizationId, id, userId, at, windowMs }) =>
+      this.prisma.$transaction(async (tx) => {
+        const row = await tx.customerReminderLog.findFirst({ where: { id, organizationId, remindedByUserId: userId, undoneAt: null } });
+        if (!row || at.getTime() - row.remindedAt.getTime() > windowMs) return false;
+        await tx.customerReminderLog.update({ where: { id }, data: { undoneAt: at } });
+        const left = await tx.customerReminderLog.findFirst({ where: { organizationId, customerId: row.customerId, undoneAt: null }, orderBy: { remindedAt: 'desc' } });
+        if (left) await tx.customerReminder.update({ where: { customerId: row.customerId }, data: { remindedAt: left.remindedAt, remindedByUserId: left.remindedByUserId ?? userId } });
+        else await tx.customerReminder.deleteMany({ where: { customerId: row.customerId } });
+        return true;
+      }),
+    history: async (organizationId, customerId, { currency, limit }) => {
+      const rows = await this.prisma.customerReminderLog.findMany({ where: { organizationId, customerId, undoneAt: null, ...(currency ? { currency } : {}) }, orderBy: { remindedAt: 'desc' }, take: limit });
+      return rows.map(reminderLogOf);
+    },
+    lastByCurrency: async (organizationId, customerId) => {
+      const rows = await this.prisma.customerReminderLog.findMany({ where: { organizationId, customerId, undoneAt: null }, orderBy: { remindedAt: 'desc' } });
+      const out = new Map<string, CustomerReminderLogRecord>();
+      for (const r of rows) if (!out.has(r.currency)) out.set(r.currency, reminderLogOf(r));
+      return out;
+    },
     markReminded: async ({ organizationId, customerId, userId, at }) => {
       const customer = await this.prisma.customer.findFirst({ where: { id: customerId, organizationId, status: 'ACTIVE' }, select: { id: true } });
       if (!customer) return false;

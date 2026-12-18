@@ -39,6 +39,7 @@ import { posthogReceiptAiEvents } from './receipts/ai/posthog-events.js';
 import { posthogAiLimitEvents } from './receipts/ai/limit-reached.js';
 import { posthogCardTrialMailEvents, posthogTrialEvents } from './billing/trial-events.js';
 import { posthogForm101Events } from './payroll/form101/events.js';
+import { posthogServerEvents } from './analytics/server-events.js';
 import { Form101Sealer } from './payroll/form101/seal.js';
 import { trustAnchorsFrom } from './payroll/form101/signer.js';
 import { limiterFor, useSharedRateLimits } from './rate-limit.js';
@@ -342,6 +343,7 @@ const app = createApp({
   ...(posthogEnabled && posthogKey ? { trialEvents: posthogTrialEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   // MUT-1356: card_trial_mail_sent, behind the same telemetry gate.
   // MUT-1902: the employee's Form 101 events, behind the same gate.
+  ...(posthogEnabled && posthogKey ? { serverEvents: posthogServerEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   ...(posthogEnabled && posthogKey ? { form101Events: posthogForm101Events({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   ...(posthogEnabled && posthogKey ? { cardTrialMailEvents: posthogCardTrialMailEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   rateLimiter,
@@ -479,6 +481,8 @@ const app = createApp({
   linkedPapers: config.LINKED_PAPERS,
   // MUT-2136 (ADR-648): the grouped category picker and the categories review in the clients, dark unless CATEGORY_SETUP.
   categorySetup: config.CATEGORY_SETUP,
+  // MUT-2006 (epic MUT-2005): dark unless CUSTOMER_REMINDERS.
+  customerReminders: config.CUSTOMER_REMINDERS,
   // MUT-1662 (ADR-537): Won't be paid, on unless WRITE_OFF=false.
   writeOff: config.WRITE_OFF,
   // MUT-1481 (ADR-534): payment lines, dark unless PAYMENT_LINES.

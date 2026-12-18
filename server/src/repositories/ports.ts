@@ -12267,6 +12267,44 @@ export interface CustomerReminderRepository {
   markReminded(input: { organizationId: string; customerId: string; userId: string; at: Date }): Promise<boolean>;
   /** The last reminder of each of these customers that has one. */
   lastRemindedOf(organizationId: string, customerIds: readonly string[]): Promise<Map<string, Date>>;
+  /**
+   * MUT-2006: writes one history row and moves the customer's latest (the hide above) in the same step. Null when the
+   * customer isn't the profile's or is archived.
+   */
+  record(input: CustomerReminderInput): Promise<CustomerReminderLogRecord | null>;
+  /** Marks the row undone when it is the person's own and `at` is within `windowMs` of it; the latest then falls back to the newest one left. False when it can't be. */
+  undo(input: { organizationId: string; id: string; userId: string; at: Date; windowMs: number }): Promise<boolean>;
+  /** Newest first, undone rows left out; `currency` narrows. */
+  history(organizationId: string, customerId: string, options: { currency?: string; limit: number }): Promise<CustomerReminderLogRecord[]>;
+  /** The latest live reminder per currency of one customer. */
+  lastByCurrency(organizationId: string, customerId: string): Promise<Map<string, CustomerReminderLogRecord>>;
+}
+
+/** MUT-2006: how a reminder went out. COPY is the person copying the text; DOCUMENT_EMAIL is the phone Home's older email. */
+export const REMINDER_CHANNELS = ['WHATSAPP', 'EMAIL', 'COPY', 'DOCUMENT_EMAIL'] as const;
+export type ReminderChannel = (typeof REMINDER_CHANNELS)[number];
+
+export interface CustomerReminderInput {
+  organizationId: string;
+  customerId: string;
+  userId: string;
+  at: Date;
+  currency: string;
+  channel: ReminderChannel;
+  messageLanguage: string;
+  receivableIds: readonly string[];
+}
+
+export interface CustomerReminderLogRecord {
+  id: string;
+  organizationId: string;
+  customerId: string;
+  currency: string;
+  receivableIds: string[];
+  channel: ReminderChannel;
+  messageLanguage: string;
+  remindedAt: Date;
+  remindedByUserId: string | null;
 }
 
 // ---- MUT-2083 (epic MUT-2041, ADR-631): the bell's own rows --------------------------------------------------------

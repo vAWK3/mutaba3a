@@ -54,6 +54,8 @@ export const PURGE_PROFILE_TABLES = [
   'walk_in_customers',
   // MUT-2043: a customer's last payment reminder names the customer, so it goes first (also ON DELETE CASCADE).
   'customer_reminders',
+  // MUT-2006: the history of those reminders, the same way.
+  'customer_reminder_log',
   'customers',
   'vat_rates',
   'receivables',
@@ -393,6 +395,8 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'issued_document_notes.createdByUserId',
   // MUT-2043: who last reminded a customer to pay; a plain id (the date stays, without who).
   'customer_reminders.remindedByUserId',
+  // MUT-2006: who sent a reminder; a plain id.
+  'customer_reminder_log.remindedByUserId',
   // MUT-1472: who added a card or bank account; a plain id.
   'payment_accounts.createdByUserId',
   // MUT-1443: who recorded a cheque; a plain id.

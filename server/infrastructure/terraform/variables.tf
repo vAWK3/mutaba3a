@@ -856,6 +856,12 @@ variable "linked_papers" {
   default     = false
 }
 
+variable "customer_reminders" {
+  description = "MUT-2006 (epic MUT-2005): sets CUSTOMER_REMINDERS=true: `customer_reminders` in /v1/me and its routes."
+  type        = bool
+  default     = false
+}
+
 variable "category_setup" {
   description = "MUT-2136 (epic MUT-1402, ADR-648): sets CATEGORY_SETUP=true: /v1/me names `category_setup` (the portal and phone show grouped categories, New category and the categories review) and Get started gains the `categories` step on business profiles. Needs the mut2136 migration. The category groups, offers and review routes are additive and on either way. false (default) = the clients keep today's category picker."
   type        = bool

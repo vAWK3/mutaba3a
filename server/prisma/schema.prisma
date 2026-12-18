@@ -1320,6 +1320,7 @@ model Customer {
   clientBooks    AccountantClientRecord[] @relation("ClientRecordCustomer")
   /// MUT-2043: when they were last reminded to pay.
   reminder       CustomerReminder?
+  reminderLog    CustomerReminderLog[]
 
   @@index([organizationId, createdAt, id])
   /// MUT-507: the invoice inbox finds the client by the registration number it read.
@@ -4087,6 +4088,29 @@ model CustomerReminder {
 
   @@index([organizationId])
   @@map("customer_reminders")
+}
+
+/// MUT-2006 (epic MUT-2005, amends ADR-630 d7): a dated history of the reminders a person sent a customer, per currency:
+/// who, when, which way and for which documents. Never the message (it goes out from the person's own app). A row can
+/// be undone within seconds (`undoneAt`); `customer_reminders` stays the per-customer latest that Home's hide reads.
+model CustomerReminderLog {
+  id               String    @id @default(uuid()) @db.Uuid
+  organizationId   String    @db.Uuid
+  customerId       String    @db.Uuid
+  customer         Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  currency         String    @db.VarChar(3)
+  /// The receivables the reminder listed (ids, no foreign keys).
+  receivableIds    String[]  @db.Uuid
+  /// WHATSAPP, EMAIL, COPY or DOCUMENT_EMAIL (CHECK).
+  channel          String    @db.VarChar(16)
+  messageLanguage  String    @db.VarChar(2)
+  remindedAt       DateTime
+  /// A plain id, no foreign key: the row outlives the person's account.
+  remindedByUserId String?   @db.Uuid
+  undoneAt         DateTime?
+
+  @@index([organizationId, customerId, currency, remindedAt(sort: Desc)])
+  @@map("customer_reminder_log")
 }
 
 /// MUT-2083 (epic MUT-2041, ADR-631): what the bell lists besides threads and requests: the pushes the server sends

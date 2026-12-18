@@ -18,3 +18,14 @@ export function readPhone(raw: string): string | null {
   const digits = value.replace(/\D/g, '').length;
   return digits >= PHONE_MIN_DIGITS && digits <= PHONE_MAX_DIGITS ? value : null;
 }
+
+/**
+ * International digits for wa.me: "+972 52-123-4567" or "00972…" → "972521234567"; anything else (a local number) → null.
+ * MUT-2006: one normaliser for the operator's pilot notice and the customer reminder's WhatsApp number.
+ */
+export function whatsappDigits(phone: string | null): string | null {
+  if (!phone) return null;
+  const compact = phone.replace(/[\s().-]/g, '');
+  const match = /^(?:\+|00)(\d{8,15})$/.exec(compact);
+  return match ? match[1]! : null;
+}

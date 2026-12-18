@@ -9184,6 +9184,10 @@ components:
           format: uuid
         createdBy:
           $ref: "#/components/schemas/OfficeWriter"
+        lastRemindedAt:
+          type: string
+          nullable: true
+          format: date-time
         customerId:
           type: string
           format: uuid
@@ -12337,6 +12341,10 @@ components:
         id:
           type: string
           format: uuid
+        lastRemindedAt:
+          type: string
+          nullable: true
+          format: date-time
         name:
           type: string
         email:
@@ -24769,6 +24777,184 @@ components:
           maxLength: 64
       required:
         - token
+    CustomerReminderDraft:
+      type: object
+      properties:
+        customerName:
+          type: string
+        contact:
+          type: object
+          properties:
+            email:
+              type: string
+              nullable: true
+            whatsapp:
+              type: string
+              nullable: true
+              description: International digits for wa.me, or null for a local number.
+          required:
+            - email
+            - whatsapp
+        language:
+          type: string
+          enum:
+            - ar
+            - he
+            - en
+        currency:
+          $ref: "#/components/schemas/Currency"
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              receivableId:
+                type: string
+                format: uuid
+              documentType:
+                type: string
+                nullable: true
+                description: The issued document of this Owed, when it has one.
+              documentNumber:
+                type: string
+                nullable: true
+              dueDate:
+                type: string
+                pattern: ^\d{4}-\d{2}-\d{2}$
+                description: Calendar date in the organization timezone, YYYY-MM-DD
+              daysLate:
+                type: integer
+              outstanding:
+                type: string
+                description: A decimal string in the draft’s currency.
+            required:
+              - receivableId
+              - documentType
+              - documentNumber
+              - dueDate
+              - daysLate
+              - outstanding
+        statementUrl:
+          type: string
+        lastRemindedAt:
+          type: string
+          nullable: true
+          format: date-time
+        lastChannel:
+          type: string
+          nullable: true
+          enum:
+            - whatsapp
+            - email
+            - copy
+            - document_email
+            - null
+        askFirst:
+          type: boolean
+          description: "True when this customer was reminded in this currency in the last 7 days: the client asks before sending another."
+      required:
+        - customerName
+        - contact
+        - language
+        - currency
+        - items
+        - statementUrl
+        - lastRemindedAt
+        - lastChannel
+        - askFirst
+    CustomerReminderDraftRequest:
+      type: object
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        language:
+          type: string
+          enum:
+            - ar
+            - he
+            - en
+          description: "The language of the message and of the statement link the draft makes. Default: ar."
+      required:
+        - currency
+    CustomerReminderRecorded:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        remindedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - remindedAt
+    CustomerReminderRecordRequest:
+      type: object
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        channel:
+          type: string
+          enum:
+            - whatsapp
+            - email
+            - copy
+            - document_email
+        language:
+          type: string
+          enum:
+            - ar
+            - he
+            - en
+        receivableIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 50
+          description: "The Owed the message listed. Default: everything overdue now in the currency."
+        surface:
+          type: string
+          enum:
+            - portal
+            - ios
+            - android
+      required:
+        - currency
+        - channel
+    CustomerReminderHistory:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              currency:
+                $ref: "#/components/schemas/Currency"
+              channel:
+                type: string
+                enum:
+                  - whatsapp
+                  - email
+                  - copy
+                  - document_email
+              remindedAt:
+                type: string
+                format: date-time
+              count:
+                type: integer
+            required:
+              - id
+              - currency
+              - channel
+              - remindedAt
+              - count
+      required:
+        - items
     BillingOverview:
       type: object
       properties:
@@ -67714,6 +67900,242 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "429":
           description: Too many requests from this address
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/customers/{customerId}/reminders/draft:
+    post:
+      tags:
+        - Customers
+      summary: "The facts of a payment reminder: overdue items in one currency, the contact and the statement link (MUT-2006)"
+      description: Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off. Reuses the customer’s live statement link in the currency, or makes one in `language`. 409 NOTHING_OVERDUE when nothing is overdue in that currency. 429 after 30 drafts per person per hour. Writes nothing else; the message is the client’s.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerReminderDraftRequest"
+      responses:
+        "200":
+          description: The draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReminderDraft"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: NOTHING_OVERDUE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/customers/{customerId}/reminders:
+    post:
+      tags:
+        - Customers
+      summary: Record that the person reminded a customer (MUT-2006)
+      description: Writes one dated history row (who, when, channel, currency, the Owed listed, the message language) and moves the customer’s latest reminder, which Home’s 3-day hide reads. Never the message. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerReminderRecordRequest"
+      responses:
+        "201":
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReminderRecorded"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: NOTHING_OVERDUE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    get:
+      tags:
+        - Customers
+      summary: The reminders sent to a customer, newest first (MUT-2006)
+      description: Up to 20, undone ones left out; `currency` narrows. For the customer page’s collapsed list.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+        - schema:
+            $ref: "#/components/schemas/Currency"
+          required: false
+          name: currency
+          in: query
+      responses:
+        "200":
+          description: The history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReminderHistory"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/customer-reminders/{reminderId}/undo:
+    post:
+      tags:
+        - Customers
+      summary: Undo a recorded reminder within ten seconds (MUT-2006)
+      description: The sheet’s Undo after Copy. The person’s own reminder only; 409 REMINDER_UNDO_EXPIRED after the window. The customer’s latest falls back to the previous one.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: reminderId
+          in: path
+      responses:
+        "204":
+          description: Undone
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: REMINDER_UNDO_EXPIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
           content:
             application/json:
               schema:
