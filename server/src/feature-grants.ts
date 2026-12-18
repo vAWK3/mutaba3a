@@ -26,6 +26,8 @@ export const GRANTABLE_FLAGS = {
   list_export: 'listExport',
   // MUT-2017: the iQR on newly issued documents (ISSUED_IQR). Server only: never named in /v1/me.
   issued_iqr: 'issuedIqr',
+  // MUT-2274: ways to pay on the statement link (HOW_TO_PAY). Resolved on the profile's owner (`grantedOnProfile`), as the public page is.
+  how_to_pay: 'howToPay',
 } as const satisfies Partial<Record<Feature, keyof AppEnv['Variables']>>;
 
 export type GrantableFeature = keyof typeof GRANTABLE_FLAGS;

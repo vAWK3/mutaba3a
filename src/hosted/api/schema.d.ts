@@ -17607,6 +17607,8 @@ export interface paths {
                     status?: components["schemas"]["EntityStatus"];
                     provider?: components["schemas"]["Provider"];
                     externalId?: string;
+                    /** @description MUT-2222: the name contains this text, case-insensitive (the Customers page's search; a list export passes it). */
+                    q?: string;
                 };
                 header?: never;
                 path?: never;
@@ -27665,6 +27667,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/issuing/order-ref-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The order number a new document to this customer starts with (MUT-2217)
+         * @description The customer order number on the customer's newest document that carries one (credit notes excluded), else null. Read-only; the person may change or clear it. 404 for a customer that is not in the profile.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description The customer being issued to. */
+                    customerId: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The suggestion */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrderRefSuggestion"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/issuing/type-suggestion": {
         parameters: {
             query?: never;
@@ -32241,7 +32330,7 @@ export interface paths {
         put?: never;
         /**
          * Repeat a document on a schedule
-         * @description MUT-2008 (flag REPEAT_DOCUMENTS). From an issued document (`fromDocumentId`: a tax invoice, payment request or invoice-receipt with a customer) or a draft. Every 1, 2, 12 months on day 1-28 or the last (0), from `firstDate`, until a date, a count or never. It only proposes: each date shows in To issue; nothing is issued, numbered or sent by it. 422 NOT_REPEATABLE (a quote, receipt, credit note or a document without a customer), INTERVAL_INVALID, DAY_INVALID, FIRST_DATE_INVALID, END_INVALID. Who may issue. Audited as repeat_schedule.created. Since 1.477.0-mut2005.
+         * @description MUT-2008 (flag REPEAT_DOCUMENTS). From an issued document (`fromDocumentId`: a tax invoice, payment request or invoice-receipt with a customer) or a draft. Every 1, 2, 3, 12 months on day 1-28 or the last (0), from `firstDate`, until a date, a count or never. It only proposes: each date shows in To issue; nothing is issued, numbered or sent by it. 422 NOT_REPEATABLE (a quote, receipt, credit note or a document without a customer), INTERVAL_INVALID, DAY_INVALID, FIRST_DATE_INVALID, END_INVALID. Who may issue. Audited as repeat_schedule.created. Since 1.477.0-mut2005.
          */
         post: {
             parameters: {
@@ -32312,6 +32401,85 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/issued-documents/{documentId}/repeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A document's repeat schedule
+         * @description MUT-2219 (gaps, flag REPEAT_DOCUMENTS). The schedule of THIS document: `schedule` is the one set from it (null when none; ended ones only with `withEnded=true`), `issuedFrom` the schedule and date it was issued for when it came from a repeat. 404 for an unknown document. Accountants read. Since 1.477.0-mut2005.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    withEnded?: "true";
+                };
+                header?: never;
+                path: {
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The document's repeat */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentRepeat"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -36411,6 +36579,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/statement-links/pay-event": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The statement page’s beacon: opened, or a way to pay used (MUT-2274)
+         * @description Public, no sign-in, through the page’s own guards (same origin, the address’s budget, the token). The page loads no analytics of its own: this records `pay_page_opened` (at most once per link per 30 minutes) or `pay_method_used` as server events, with no person, customer, name or amount. Never counts an open. `used` needs `method` and `action` (422). 404 where the page shows no ways to pay (HOW_TO_PAY off for the profile).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StatementPayEventRequest"];
+                };
+            };
+            responses: {
+                /** @description Recorded */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason STATEMENT_LINK_UNAVAILABLE: unknown token, archived client, or a closed or closing account */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description STATEMENT_LINK_OFF: the owner turned this link off (the visitor sees the same page as for 404) */
+                410: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Too many requests from this address */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/statement-links/pdf": {
         parameters: {
             query?: never;
@@ -36940,6 +37194,393 @@ export interface paths {
             };
         };
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pay-methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The business’s ways to pay, in order (MUT-2274)
+         * @description Live ways only, each with what a customer sees. Owners and co-owners write; bookkeepers, accountants and staff read (403 ROLE_NOT_PERMITTED on a write). Owners, co-owners and bookkeepers read the full bank details; others read the account number and IBAN as their last 4. 404 while HOW_TO_PAY is off and the owner holds no `how_to_pay` grant; 404 NOT_A_BUSINESS_PROFILE on a personal profile.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The ways to pay */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PayMethodList"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Replace the business’s ways to pay (MUT-2274, If-Match)
+         * @description The whole ordered set (Undo = PUT of the previous one). A way left out is turned off on every link at once; one added reaches a customer with the next send. BANK_TRANSFER shows the account printed on invoices: naming it (`paymentAccountId` = `printedAccount.id`) turns it on for customers; 409 NO_PRINTED_ACCOUNT without one, 409 BANK_SHARE_NOT_CONFIRMED when the printed account changed since it was read. PAY_LINK: 422 PAY_LINK_INVALID unless https, no user name or password, at most 300 characters. 422 DUPLICATE_KIND, FIELD_NOT_ALLOWED. 409 VERSION_MISMATCH when the set moved. Owners and co-owners write; bookkeepers, accountants and staff read (403 ROLE_NOT_PERMITTED on a write). Owners, co-owners and bookkeepers read the full bank details; others read the account number and IBAN as their last 4. 404 while HOW_TO_PAY is off and the owner holds no `how_to_pay` grant; 404 NOT_A_BUSINESS_PROFILE on a personal profile.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PutPayMethodsRequest"];
+                };
+            };
+            responses: {
+                /** @description The ways to pay now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PayMethodList"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customerId}/pay-methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The ways to pay chosen for one customer (MUT-2274)
+         * @description Their own choice, or the business’s on-by-default ways, and what a send shows them now. Owners and co-owners write; bookkeepers, accountants and staff read (403 ROLE_NOT_PERMITTED on a write). Owners, co-owners and bookkeepers read the full bank details; others read the account number and IBAN as their last 4. 404 while HOW_TO_PAY is off and the owner holds no `how_to_pay` grant; 404 NOT_A_BUSINESS_PROFILE on a personal profile.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    customerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The customer’s ways to pay */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CustomerPayMethods"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Choose the ways to pay for one customer (MUT-2274)
+         * @description Ids of the business’s live ways (422 UNKNOWN_PAY_METHOD otherwise); an empty list shows this customer none. 409 BANK_SHARE_NOT_CONFIRMED when the bank transfer’s account is no longer the one printed on invoices. Owners and co-owners write; bookkeepers, accountants and staff read (403 ROLE_NOT_PERMITTED on a write). Owners, co-owners and bookkeepers read the full bank details; others read the account number and IBAN as their last 4. 404 while HOW_TO_PAY is off and the owner holds no `how_to_pay` grant; 404 NOT_A_BUSINESS_PROFILE on a personal profile.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    customerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PutCustomerPayMethodsRequest"];
+                };
+            };
+            responses: {
+                /** @description The customer’s ways to pay */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CustomerPayMethods"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * The customer follows the business’s ways to pay again (MUT-2274)
+         * @description Clears the customer’s own choice; 204 either way. Owners and co-owners write; bookkeepers, accountants and staff read (403 ROLE_NOT_PERMITTED on a write). Owners, co-owners and bookkeepers read the full bank details; others read the account number and IBAN as their last 4. 404 while HOW_TO_PAY is off and the owner holds no `how_to_pay` grant; 404 NOT_A_BUSINESS_PROFILE on a personal profile.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    customerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Cleared */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -76418,6 +77059,22 @@ export interface components {
                 number: string;
                 bankCode: string;
                 bankName: string | null;
+                /** @description MUT-2216: the day the bank returned it, as recorded; null when none was. */
+                returnedOn: string | null;
+                /** @description MUT-2216: the bank's reason in each language; null for OTHER or none. */
+                returnReason: {
+                    ar: string;
+                    en: string;
+                    he: string;
+                } | null;
+                /** @description MUT-2216: the person's words for OTHER. */
+                returnReasonNote: string | null;
+                /** @description MUT-2216: what the bank charged for the return. */
+                bankFee: {
+                    /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                    amount: string;
+                    currency: components["schemas"]["Currency"];
+                } | null;
             } | null;
         } | {
             id: string;
@@ -79211,6 +79868,11 @@ export interface components {
              */
             source: "CUSTOMER" | "PROFILE" | "TERMS" | "NONE";
         };
+        /** @description MUT-2217: the customer's last order number, to prefill a new document. */
+        OrderRefSuggestion: {
+            /** @description The customer order number on this customer's newest document that carries one (credit notes excluded); null when none ever did. */
+            customerOrderRef: string | null;
+        };
         /** @description MUT-2151: the type a new document starts on (`docType` is always one the profile's dealer type may issue; a quote only while QUOTES is on). An opening document is not a credit note, not issued against another document, not issued from a quote and not cancelled. Read-only; the route answers whatever the ISSUE_FIRST flag says. */
         TypeSuggestion: {
             docType: components["schemas"]["IssuedDocType"];
@@ -80982,18 +81644,28 @@ export interface components {
                 customerOrderRef?: string | null;
                 body: components["schemas"]["RepeatBody"];
             };
-            /** @description Months between dates: 1, 2 or 12. */
-            interval: 1 | 2 | 12;
+            /** @description Months between dates: 1, 2, 3 or 12 (3 since MUT-2219). */
+            interval: 1 | 2 | 3 | 12;
             /** @description 1 to 28, or 0 for the last day of the month. */
             day: number;
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
             firstDate: string;
             end: components["schemas"]["RepeatEnd"];
         };
+        /** @description MUT-2219 (gaps): a document's repeat, both ways. Since 1.477.0-mut2005. */
+        DocumentRepeat: {
+            schedule: components["schemas"]["RepeatSchedule"] & unknown;
+            /** @description The schedule and date this document was issued for, when it came from a repeat; null otherwise. */
+            issuedFrom: {
+                schedule: components["schemas"]["RepeatSchedule"];
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                date: string;
+            } | null;
+        };
         PatchRepeatScheduleRequest: {
             body?: components["schemas"]["RepeatBody"];
-            /** @description Months between dates: 1, 2 or 12. */
-            interval?: 1 | 2 | 12;
+            /** @description Months between dates: 1, 2, 3 or 12 (3 since MUT-2219). */
+            interval?: 1 | 2 | 3 | 12;
             /** @description 1 to 28, or 0 for the last day of the month. */
             day?: number;
             end?: components["schemas"]["RepeatEnd"];
@@ -81568,9 +82240,65 @@ export interface components {
                 credit: string;
                 balance: string;
             }[];
+            /** @description MUT-2274: the ways to pay the last send of this link chose, live and complete now. Absent while HOW_TO_PAY is off (and the owner holds no `how_to_pay` grant); null when none resolve. Bank details and the payment link only within 60 days of the last send. */
+            pay?: {
+                /** @description In the business’s order; empty when none resolve. */
+                methods: components["schemas"]["PayMethodPublic"][];
+            } | null;
+        };
+        PayMethodPublic: {
+            /** @enum {string} */
+            kind: "BANK_TRANSFER";
+            /** @description The Israeli bank code; the clients name the bank from it. */
+            bankCode: string | null;
+            /** @description A bank outside the Israeli list, by name. */
+            bankName: string | null;
+            branchCode: string | null;
+            /** @description In full on the public page and for owners, co-owners and bookkeepers; "••" and the last 4 for others. */
+            accountNumber: string | null;
+            holderName: string | null;
+            iban: string | null;
+        } | {
+            /** @enum {string} */
+            kind: "PAY_LINK";
+            /** @description https only; opened with rel="noopener noreferrer". */
+            url: string;
+        } | {
+            /** @enum {string} */
+            kind: "PHONE";
+            /** @description Business details’ phone, read live. */
+            phone: string;
+        } | {
+            /** @enum {string} */
+            kind: "OFFICE";
+            address: string;
+            city: string | null;
+            hours: string | null;
+        } | {
+            /** @enum {string} */
+            kind: "CHEQUE";
+            payee: string;
+        } | {
+            /** @enum {string} */
+            kind: "CASH";
         };
         StatementLinkTokenRequest: {
             token: string;
+        };
+        StatementPayEventRequest: {
+            token: string;
+            /** @enum {string} */
+            event: "opened" | "used";
+            /**
+             * @description `used` only, required there.
+             * @enum {string}
+             */
+            method?: "bank" | "pay_link" | "phone" | "office" | "cheque" | "cash";
+            /**
+             * @description `used` only, required there.
+             * @enum {string}
+             */
+            action?: "copy" | "copy_all" | "call" | "maps" | "open";
         };
         SavedItem: {
             /** Format: uuid */
@@ -81637,6 +82365,73 @@ export interface components {
             pricesIncludeVat?: boolean;
             vatExempt?: boolean;
             unit?: string | null;
+        };
+        PayMethodList: {
+            /** @description Send it back as If-Match with the next PUT. */
+            version: number;
+            /** @description The bank account printed on invoices, the one BANK_TRANSFER shows; null when there is none. */
+            printedAccount: {
+                /** Format: uuid */
+                id: string;
+                tail: string;
+                bankCode: string | null;
+                bankName: string | null;
+            } | null;
+            methods: components["schemas"]["PayMethod"][];
+        };
+        PayMethod: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["PayMethodKind"];
+            /** @description Offered to every customer unless their own choice or the send says otherwise. */
+            onByDefault: boolean;
+            /**
+             * Format: uuid
+             * @description BANK_TRANSFER: the printed account the owner turned on.
+             */
+            paymentAccountId: string | null;
+            /** @description PAY_LINK: the business’s own https payment page. */
+            url: string | null;
+            /** @description CHEQUE: null prints the legal name. */
+            chequePayee: string | null;
+            officeHours: string | null;
+            /**
+             * Format: date-time
+             * @description BANK_TRANSFER: when the owner turned this account on for customers.
+             */
+            bankSharedAt: string | null;
+            /** @description False when something it shows is missing now (no phone or address in Business details, or the account printed on invoices changed): customers don’t see it until it is. */
+            complete: boolean;
+            shows: components["schemas"]["PayMethodPublic"] & unknown;
+        };
+        /** @enum {string} */
+        PayMethodKind: "BANK_TRANSFER" | "PAY_LINK" | "PHONE" | "OFFICE" | "CHEQUE" | "CASH";
+        PutPayMethodsRequest: {
+            methods: components["schemas"]["PayMethodInput"][];
+        };
+        PayMethodInput: {
+            kind: components["schemas"]["PayMethodKind"];
+            onByDefault: boolean;
+            /**
+             * Format: uuid
+             * @description BANK_TRANSFER only, required: the printed account shown to the owner (`printedAccount.id`). Sending it turns that account on for customers.
+             */
+            paymentAccountId?: string | null;
+            /** @description PAY_LINK only, required: https, at most 300 characters. */
+            url?: string | null;
+            chequePayee?: string | null;
+            officeHours?: string | null;
+        };
+        CustomerPayMethods: {
+            /** @description True when the customer has their own choice; false = they follow the business. */
+            custom: boolean;
+            /** @description The ways chosen for this customer (their own, else the business’s on-by-default ones), live ones only. */
+            payMethodIds: string[];
+            /** @description What a send to this customer shows now, in order (bank details and the payment link for 60 days after the send). */
+            shows: components["schemas"]["PayMethodPublic"][];
+        };
+        PutCustomerPayMethodsRequest: {
+            payMethodIds: string[];
         };
         CustomerReminderDraft: {
             customerName: string;
@@ -81782,6 +82577,16 @@ export interface components {
                 name: string;
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                 on: string;
+                /**
+                 * @description OWNER: the business marked it (`on` is the day it gave, `at` when it recorded it).
+                 * @enum {string}
+                 */
+                source: "CUSTOMER" | "OWNER";
+                /**
+                 * Format: date-time
+                 * @description When it was recorded (server time, UTC), so the page shows the time as well as the day.
+                 */
+                at: string;
             } | null;
             /** @description POST /v1/quote-links/pdf with the same token gives the PDF (false on a server that renders none). */
             pdf: boolean;
@@ -82793,6 +83598,19 @@ export interface components {
                 /** Format: uuid */
                 recordId?: string;
             }[];
+            /** @description MUT-2222: each row not added (skipped or refused) with the cells it had in the file, for "Download the rows not added". Read from the file while it is kept (24 hours after the commit), never stored: absent when every row was added or the file is gone. Never logged. */
+            notAdded?: {
+                /** @description The file's header row. */
+                header: string[];
+                rows: {
+                    rowIndex: number;
+                    /** @enum {string} */
+                    result: "skipped" | "refused";
+                    reason?: string;
+                    /** @description The row's own cells, as in the file. */
+                    cells: string[];
+                }[];
+            };
         };
         ContactImportCommitRequest: {
             mapping: components["schemas"]["ContactImportMapping"];

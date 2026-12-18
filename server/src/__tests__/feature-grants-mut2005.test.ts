@@ -14,7 +14,7 @@ const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: '
 const LINES = [{ description: 'Website', kind: 'SERVICE', quantity: '1', unitPrice: '4000.00' }];
 /** The features a client reads in /v1/me (the server-only grants are never named there). */
 const CLIENT_FEATURES = GRANTABLE_FEATURES.filter((f) => !(SERVER_ONLY_GRANTS as readonly string[]).includes(f));
-const ALL_ON = { savedItems: true, customerReminders: true, quoteAccept: true, businessPapers: true, repeatDocuments: true, contactImport: true, listExport: true };
+const ALL_ON = { savedItems: true, customerReminders: true, quoteAccept: true, businessPapers: true, repeatDocuments: true, contactImport: true, listExport: true, howToPay: true };
 
 function harness(flagsOn: boolean): AccountantHarness {
   return issuingHarness({ store: new MemoryLedgerStore(), quotes: true, ...(flagsOn ? ALL_ON : {}) });
@@ -35,6 +35,7 @@ async function owner(h: AccountantHarness, name: string) {
   };
   const status = async (method: string, path: string, body?: Record<string, unknown>) =>
     (await h.app.request(path, body ? json(body, { ...on, ...idem() }, method) : { method, headers: on })).status;
+  const issueQuote = async () => read(await h.app.request('/v1/issued-documents', json({ docType: 'QUOTE', documentDate: '2026-11-06', currency: 'ILS', language: 'ar', customerId: customer.id, lines: LINES }, { ...on, ...idem() })));
   /** One read or write per feature: 404 means off. */
   const doors = async (): Promise<Record<string, number>> => ({
     saved_items: await status('GET', '/v1/saved-items'),
@@ -47,8 +48,13 @@ async function owner(h: AccountantHarness, name: string) {
       return (await h.app.request('/v1/contact-imports', { method: 'POST', headers: { ...on, ...idem() }, body: form })).status;
     })(),
     list_export: await status('POST', '/v1/list-exports', { list: 'customers', format: 'csv' }),
+    // MUT-2274: ways to pay (the profile owner's grant, as the statement page).
+    how_to_pay: await status('GET', '/v1/pay-methods'),
+    // MUT-2217 gaps: the order number prefill ships with the price list.
+    saved_items_order_ref: await status('GET', `/v1/issuing/order-ref-suggestion?customerId=${customer.id}`),
+    // MUT-2219 gaps: a document's own repeat.
+    repeat_documents_of_document: await status('GET', `/v1/issued-documents/${(await issueQuote()).id}/repeat`),
   });
-  const issueQuote = async () => read(await h.app.request('/v1/issued-documents', json({ docType: 'QUOTE', documentDate: '2026-11-06', currency: 'ILS', language: 'ar', customerId: customer.id, lines: LINES }, { ...on, ...idem() })));
   const link = (id: string) => h.app.request(`/v1/issued-documents/${id}/accept-link`, { method: 'POST', headers: on });
   return { userId: p.userId, profileId, features, doors, issueQuote, link };
 }

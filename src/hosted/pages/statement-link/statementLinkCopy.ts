@@ -97,6 +97,14 @@ export function browserLanguage(languages: readonly string[] = typeof navigator 
 
 const LOCALES: Record<StatementLinkLanguage, string> = { ar: 'ar-PS-u-nu-latn', he: 'he-IL', en: 'en-GB' };
 
+/** "30 تشرين الثاني 2026, 21:40": an instant in the viewer's zone, always 24-hour (MUT-2214). */
+export function longInstant(iso: string, language: StatementLinkLanguage): string {
+  const at = new Date(iso);
+  const day = new Intl.DateTimeFormat(LOCALES[language], { day: 'numeric', month: 'long', year: 'numeric' }).format(at);
+  const time = new Intl.DateTimeFormat(LOCALES[language], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at);
+  return `${day}, ${time}`;
+}
+
 /** "30 تشرين الثاني 2026": Levantine Arabic months (MUT-587), Latin digits. */
 export function longDate(iso: string, language: StatementLinkLanguage): string {
   const [y, m, d] = iso.split('-').map(Number);

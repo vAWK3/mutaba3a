@@ -122,7 +122,7 @@ describe('statementViewModel', () => {
 describe('a bounced cheque line (MUT-1830)', () => {
   const bounced = line({ id: 'b1', kind: 'PAYMENT_REVERSAL', date: '2026-11-05', debitMinor: 10000n, creditMinor: 0n, runningMinor: 10000n, payment: { id: 'p1', method: 'CASH', reference: null, receiptNumber: null, reversalReasonCode: 'CHEQUE_BOUNCED' } as never });
   const movement = (language: 'en' | 'ar' | 'he', cheque?: { number: string; bankCode: string; bankName: string | null }) =>
-    statementViewModel(input({ language, page: page([bounced]), cheques: cheque ? new Map([['b1', cheque]]) : undefined })).lines[0]!.movement;
+    statementViewModel(input({ language, page: page([bounced]), cheques: cheque ? new Map([['b1', { ...cheque, returnedOn: null, returnReason: null, returnReasonNote: null, bankFee: null }]]) : undefined })).lines[0]!.movement;
 
   it('names the cheque number and its bank in the statement language', () => {
     expect(movement('en', { number: '004811', bankCode: '10', bankName: null })).toBe('Cheque bounced 004811 · Bank Leumi');

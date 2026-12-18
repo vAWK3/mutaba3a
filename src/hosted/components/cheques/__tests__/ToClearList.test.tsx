@@ -43,7 +43,7 @@ beforeEach(() => {
   fetchMock.mockReset();
   fetchMock.mockImplementation((input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = String(input);
-    if (url.includes('/return-reasons')) return Promise.resolve(json({ source: 'BoI', versionDate: '2024-01-01', items: [{ code: '2', labels: { ar: 'رصيد غير كاف', en: 'Insufficient funds', he: 'אין כיסוי' }, common: true, hidden: false }] }));
+    if (url.includes('/return-reasons')) return Promise.resolve(json({ source: 'BoI', versionDate: '2024-01-01', items: [{ code: '2', labels: { ar: 'رصيد غير كاف', en: 'Insufficient funds', he: 'אין כיסוי' }, common: true, hidden: false }, { code: '9', labels: { ar: 'توقيع مختلف', en: 'Signature differs', he: 'חתימה שונה' }, common: false, hidden: false }, { code: '14', labels: { ar: 'شيك قديم', en: 'Stale cheque', he: 'שיק מיושן' }, common: false, hidden: false }] }));
     if ((init.method ?? 'GET') === 'GET') return Promise.resolve(json({ items: ROWS, nextCursor: null }));
     if (url.endsWith('/bounce')) return Promise.resolve(json({ cheque: cheque({ id: 'c1', state: 'BOUNCED', version: 3, toClear: false }), paymentStatus: 'REVERSED', reopenedReceivableIds: ['r1'], owedId: null, billId: null }));
     if (url.endsWith('/undo-deposit')) return Promise.resolve(json({ cheque: cheque({ id: 'c2', state: 'IN_HAND', version: 3 }), paymentStatus: 'POSTED', reopenedReceivableIds: [], owedId: null, billId: null }));
@@ -92,6 +92,21 @@ describe('ToClearList', () => {
     await waitFor(() => expect(posts().length).toBe(2));
     expect(posts()[1]!.url).toContain('/v1/cheques/c1/undo-bounce');
     expect(posts()[1]!.headers['If-Match']).toBe('3');
+  });
+
+  it('More reasons has a search box that narrows the rest (MUT-2216)', async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(await screen.findByTestId('cheque-bounce-c1'));
+    await user.click(await screen.findByTestId('bounce-more'));
+    expect(screen.getByTestId('bounce-reason-9')).toBeInTheDocument();
+    expect(screen.getByTestId('bounce-reason-14')).toBeInTheDocument();
+    await user.type(screen.getByTestId('bounce-search'), 'stale');
+    expect(screen.queryByTestId('bounce-reason-9')).toBeNull();
+    expect(screen.getByTestId('bounce-reason-14')).toBeInTheDocument();
+    await user.clear(screen.getByTestId('bounce-search'));
+    await user.type(screen.getByTestId('bounce-search'), 'zzz');
+    expect(screen.getByText('No reason found')).toBeInTheDocument();
   });
 
   it('Deposited acts at once with no confirm step, and Undo sends undo-deposit (MUT-1825)', async () => {

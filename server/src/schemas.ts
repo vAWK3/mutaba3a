@@ -3909,6 +3909,7 @@ export const ListCustomersQuerySchema = z.object({
   status: EntityStatusSchema.optional(),
   provider: ProviderSchema.default('MALAFAT'),
   externalId: z.string().min(1).max(128).optional(),
+  q: z.string().trim().min(1).max(100).optional().openapi({ description: 'MUT-2222: the name contains this text, case-insensitive (the Customers page\'s search; a list export passes it).' }),
 });
 
 export const ListProjectsQuerySchema = z.object({
@@ -4977,7 +4978,17 @@ export const StatementLineSchema = z
       /** MUT-443: set when the reversal was a correction (POST /v1/payments/{id}/correct); null for a plain reverse. MUT-1825: CHEQUE_BOUNCED when a cheque bounced (the statement’s “Cheque bounced” line). */
       reasonCode: z.union([CreditReasonCodeSchema, z.literal('CHEQUE_BOUNCED')]).nullable(),
       /** MUT-1830 (since 1.411.0-mut1830): the bounced cheque (CHEQUE_BOUNCED only): its number and bank, never the account; null otherwise. `bankName` is the bank as typed, for one outside the Israeli list. */
-      cheque: z.object({ number: z.string(), bankCode: z.string(), bankName: z.string().nullable() }).nullable(),
+      cheque: z
+        .object({
+          number: z.string(),
+          bankCode: z.string(),
+          bankName: z.string().nullable(),
+          returnedOn: IsoDateSchema.nullable().openapi({ description: 'MUT-2216: the day the bank returned it, as recorded; null when none was.' }),
+          returnReason: z.object({ ar: z.string(), en: z.string(), he: z.string() }).nullable().openapi({ description: 'MUT-2216: the bank\'s reason in each language; null for OTHER or none.' }),
+          returnReasonNote: z.string().nullable().openapi({ description: 'MUT-2216: the person\'s words for OTHER.' }),
+          bankFee: z.object({ amount: AmountSchema, currency: CurrencySchema }).nullable().openapi({ description: 'MUT-2216: what the bank charged for the return.' }),
+        })
+        .nullable(),
     }),
     z.object({
       ...StatementLineBase,
@@ -8158,6 +8169,14 @@ export const DueSuggestionSchema = z
     source: z.enum(['CUSTOMER', 'PROFILE', 'TERMS', 'NONE']).openapi({ description: 'CUSTOMER: this customer\'s last invoice or payment request. PROFILE: the profile\'s last. TERMS: the legacy payment-terms default. NONE.' }),
   })
   .openapi('DueSuggestion', { description: 'MUT-1607: the due date a new tax invoice or payment request starts with. Since 1.345.0-mut1607.' });
+
+/** MUT-2217 (epic MUT-2005): the order number the issue drawer prefills for a customer. */
+export const OrderRefSuggestionQuerySchema = z.object({ customerId: uuid.openapi({ description: 'The customer being issued to.' }) });
+export const OrderRefSuggestionSchema = z
+  .object({
+    customerOrderRef: z.string().nullable().openapi({ description: 'The customer order number on this customer\'s newest document that carries one (credit notes excluded); null when none ever did.' }),
+  })
+  .openapi('OrderRefSuggestion', { description: 'MUT-2217: the customer\'s last order number, to prefill a new document.' });
 
 /** MUT-2151 (epic MUT-2132, ADR-637): the document type the issue form opens on. */
 export const TypeSuggestionQuerySchema = z.object({ customerId: uuid.optional().openapi({ description: 'The client being issued to; without one, the business\'s last opening document, then the default.' }) });
@@ -11395,6 +11414,13 @@ export const ContactImportResultSchema = z
     importId: uuid,
     counts: z.object({ created: z.number().int(), skipped: z.number().int(), merged: z.number().int(), refused: z.number().int() }),
     rows: z.array(z.object({ rowIndex: z.number().int(), result: z.enum(['created', 'skipped', 'merged', 'refused']), reason: z.string().optional(), recordId: uuid.optional() })),
+    notAdded: z
+      .object({
+        header: z.array(z.string()).openapi({ description: 'The file\'s header row.' }),
+        rows: z.array(z.object({ rowIndex: z.number().int(), result: z.enum(['skipped', 'refused']), reason: z.string().optional(), cells: z.array(z.string()).openapi({ description: 'The row\'s own cells, as in the file.' }) })),
+      })
+      .optional()
+      .openapi({ description: 'MUT-2222: each row not added (skipped or refused) with the cells it had in the file, for "Download the rows not added". Read from the file while it is kept (24 hours after the commit), never stored: absent when every row was added or the file is gone. Never logged.' }),
   })
   .openapi('ContactImportResult', { description: `MUT-2009: the answer per row. A second commit of the same import answers this one again. ${CONTACT_IMPORT_SINCE}` });
 // ---- MUT-2211 (epic MUT-2005, ADR-672): export a list as CSV or Excel ----

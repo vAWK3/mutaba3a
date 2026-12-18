@@ -1,3 +1,6 @@
+import { formatMoney, type Currency } from '../money.js';
+import { reasonLabels } from '../cheques/return.js';
+import type { IsoDate } from '../dates.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import type { StatementLine } from './build.js';
 
@@ -7,6 +10,11 @@ export interface StatementChequeRef {
   bankCode: string;
   /** The bank's name as typed, for a bank outside the Israeli list; null otherwise. */
   bankName: string | null;
+  /** MUT-2216: what the person recorded when it bounced; null before MUT-2057's return pane. */
+  returnedOn: IsoDate | null;
+  returnReason: { ar: string; en: string; he: string } | null;
+  returnReasonNote: string | null;
+  bankFee: { amount: string; currency: Currency } | null;
 }
 
 /** The cheque of each CHEQUE_BOUNCED reversal on a page, by line id; empty when the page has none. */
@@ -17,7 +25,12 @@ export async function chequeRefsFor(store: Pick<LedgerStore, 'cheques'>, organiz
   const refs = new Map<string, StatementChequeRef>();
   for (const line of bounced) {
     const cheque = cheques.get(line.payment!.id);
-    if (cheque) refs.set(line.id, { number: cheque.number, bankCode: cheque.bankCode, bankName: cheque.bankName ?? null });
+    if (cheque) refs.set(line.id, { number: cheque.number, bankCode: cheque.bankCode, bankName: cheque.bankName ?? null,
+        returnedOn: cheque.returnedOn,
+        returnReason: reasonLabels(cheque.returnReasonCode),
+        returnReasonNote: cheque.returnReasonNote,
+        bankFee: cheque.bankFeeMinor === null || cheque.bankFeeCurrency === null ? null : { amount: formatMoney({ minor: cheque.bankFeeMinor, currency: cheque.bankFeeCurrency as Currency }), currency: cheque.bankFeeCurrency as Currency },
+      });
   }
   return refs;
 }

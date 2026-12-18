@@ -40,6 +40,7 @@ import { MemoryBooksCheck } from './memory-books-check.js';
 import { MemoryConsents } from './memory-consents.js';
 import { MemoryStepUp } from './memory-step-up.js';
 import type { BrandPackRecord, BrandPackRepository, BusinessBrandRecord, BusinessBrandRepository, CustomerReminderLogRecord, CustomerReminderRepository, FixLinkTemplates, SavedItemRecord, SavedItemRepository, NotificationEventRecord, NotificationRepository } from './ports.js';
+import type { CustomerPayMethodsRecord, CustomerPayMethodsRepository, PayMethodRecord, PayMethodRepository } from './ports.js';
 import type { AccountantClientRequestRecord, AccountantRequestRepository } from './ports.js';
 import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditTarget, SupplierCreditView } from './ports.js';
 import { creditLeft, creditStatusFor, leavesReview, sameVendorName, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
@@ -703,6 +704,10 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-2010: quote links by id, and acceptances by quote id. */
   private readonly quoteLinkMap = new Map<string, QuoteLinkRecord>();
   private readonly quoteAcceptanceMap = new Map<string, QuoteAcceptanceRecord>();
+  /** MUT-2274: ways to pay (archived ones kept), each profile's set version, and customers' choices. Deliberately not in snapshot()/restore(): the signed-out portal has no statement links to carry them (business profiles, HOW_TO_PAY, hosted only). */
+  private readonly payMethodMap = new Map<string, PayMethodRecord>();
+  private readonly payMethodVersions = new Map<string, number>();
+  private readonly customerPayMethodMap = new Map<string, CustomerPayMethodsRecord>();
   /**
    * MUT-568 (ADR-260): the issuing core, outside the snapshot too: the signed-out portal can't issue (its profiles are
    * personal and have no feature grants), and a new snapshot map would change the shipped local format.
@@ -2785,6 +2790,10 @@ export class MemoryLedgerStore implements LedgerStore {
       const d = this.issuedDocMap.get(id);
       return d && d.organizationId === organizationId ? cloneIssued(d) : null;
     },
+    lastOrderRef: async (organizationId, customerId) =>
+      [...this.issuedDocMap.values()]
+        .filter((d) => d.organizationId === organizationId && d.customerId === customerId && d.docType !== 'CREDIT_NOTE' && Boolean(d.customerOrderRef))
+        .sort((a, b) => b.issuedAt.getTime() - a.issuedAt.getTime() || (a.id < b.id ? 1 : -1))[0]?.customerOrderRef ?? null,
     dueHistory: async (organizationId, customerId, limit) =>
       [...this.issuedDocMap.values()]
         .filter((d) => d.organizationId === organizationId && (d.docType === 'TAX_INVOICE' || d.docType === 'PAYMENT_REQUEST') && (customerId === null || d.customerId === customerId))
@@ -3909,6 +3918,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const link: StatementLinkRecord = {
         id: input.id, organizationId: input.organizationId, customerId: input.customerId, currency: input.currency, language: input.language,
         tokenDigest: input.tokenDigest, createdByUserId: input.createdByUserId, createdAt: input.at, revokedAt: null, openCount: 0, lastOpenedAt: null,
+        payMethodIds: null, payDetailsUntil: null,
       };
       this.statementLinkMap.set(link.id, link);
       return { kind: 'created', link: { ...link } };
@@ -3945,6 +3955,74 @@ export class MemoryLedgerStore implements LedgerStore {
       if (!link) return;
       link.openCount += 1;
       link.lastOpenedAt = at;
+    },
+    setPay: async ({ organizationId, id, payMethodIds, payDetailsUntil, language }) => {
+      const link = this.statementLinkMap.get(id);
+      if (!link || link.organizationId !== organizationId || link.revokedAt !== null) return null;
+      link.payMethodIds = [...payMethodIds];
+      link.payDetailsUntil = payDetailsUntil;
+      if (language !== undefined) link.language = language;
+      return { ...link, payMethodIds: [...payMethodIds] };
+    },
+  };
+
+  /** MUT-2274: the live set in order. */
+  private livePayMethods(organizationId: string): PayMethodRecord[] {
+    return [...this.payMethodMap.values()].filter((m) => m.organizationId === organizationId && m.archivedAt === null).sort((a, b) => a.position - b.position).map((m) => ({ ...m }));
+  }
+
+  readonly payMethods: PayMethodRepository = {
+    get: async (organizationId) => ({ version: this.payMethodVersions.get(organizationId) ?? 1, methods: this.livePayMethods(organizationId) }),
+    replace: async ({ organizationId, methods, expectedVersion, userId, at }) => {
+      if (!this.orgs.has(organizationId)) return { kind: 'not_found' };
+      const version = this.payMethodVersions.get(organizationId) ?? 1;
+      if (version !== expectedVersion) return { kind: 'stale', record: { version, methods: this.livePayMethods(organizationId) } };
+      const live = new Map(this.livePayMethods(organizationId).map((m) => [m.kind, m]));
+      const kept = new Set(methods.map((m) => m.kind));
+      for (const old of live.values()) if (!kept.has(old.kind)) this.payMethodMap.set(old.id, { ...old, archivedAt: at, updatedAt: at });
+      methods.forEach((input, position) => {
+        const old = live.get(input.kind);
+        const consentMoved = input.kind === 'BANK_TRANSFER' && old?.paymentAccountId !== input.paymentAccountId;
+        const row: PayMethodRecord = {
+          id: old?.id ?? randomUUID(),
+          organizationId,
+          kind: input.kind,
+          position,
+          onByDefault: input.onByDefault,
+          paymentAccountId: input.paymentAccountId,
+          url: input.url,
+          chequePayee: input.chequePayee,
+          officeHours: input.officeHours,
+          bankSharedConfirmedAt: input.kind !== 'BANK_TRANSFER' ? null : consentMoved ? at : (old?.bankSharedConfirmedAt ?? at),
+          bankSharedConfirmedByUserId: input.kind !== 'BANK_TRANSFER' ? null : consentMoved ? userId : (old?.bankSharedConfirmedByUserId ?? userId),
+          archivedAt: null,
+          createdAt: old?.createdAt ?? at,
+          updatedAt: at,
+        };
+        this.payMethodMap.set(row.id, row);
+      });
+      this.payMethodVersions.set(organizationId, version + 1);
+      return { kind: 'updated', record: { version: version + 1, methods: this.livePayMethods(organizationId) } };
+    },
+  };
+
+  readonly customerPayMethods: CustomerPayMethodsRepository = {
+    get: async (organizationId, customerId) => {
+      const row = this.customerPayMethodMap.get(customerId);
+      return row && row.organizationId === organizationId ? { ...row, payMethodIds: [...row.payMethodIds] } : null;
+    },
+    set: async ({ organizationId, customerId, payMethodIds, userId, at }) => {
+      const customer = this.custs.get(customerId);
+      if (!customer || customer.organizationId !== organizationId || customer.status !== 'ACTIVE') return null;
+      const row: CustomerPayMethodsRecord = { customerId, organizationId, payMethodIds: [...payMethodIds], updatedAt: at, updatedByUserId: userId };
+      this.customerPayMethodMap.set(customerId, row);
+      return { ...row, payMethodIds: [...payMethodIds] };
+    },
+    clear: async (organizationId, customerId) => {
+      const row = this.customerPayMethodMap.get(customerId);
+      if (!row || row.organizationId !== organizationId) return false;
+      this.customerPayMethodMap.delete(customerId);
+      return true;
     },
   };
 
@@ -5544,7 +5622,7 @@ export class MemoryLedgerStore implements LedgerStore {
     list: async (organizationId, filter: CustomerFilter, page) => {
       const ids = await this.entityIdsForExternal(organizationId, 'CUSTOMER', filter);
       const rows = [...this.custs.values()].filter(
-        (c) => c.organizationId === organizationId && (!filter.status || c.status === filter.status) && (ids === null || ids.has(c.id)),
+        (c) => c.organizationId === organizationId && (!filter.status || c.status === filter.status) && (!filter.q || c.name.toLocaleLowerCase().includes(filter.q.toLocaleLowerCase())) && (ids === null || ids.has(c.id)),
       );
       return paginate(rows, page);
     },

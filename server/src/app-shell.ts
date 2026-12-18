@@ -102,6 +102,8 @@ export interface ApiShellDependencies {
   listExport?: boolean;
   /** MUT-2017 (ISSUED_IQR): the iQR on newly issued documents. Absent = off (dark for the MUT-2005 ship; `issued_iqr` grant per person). */
   issuedIqr?: boolean;
+  /** MUT-2274 (HOW_TO_PAY): ways to pay for everyone; off, only where the owner holds the `how_to_pay` grant. Absent = off. */
+  howToPay?: boolean;
   /** MUT-1662 (WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. Absent = ON. */
   writeOff?: boolean;
   /** MUT-1481 (PAYMENT_LINES, ADR-534): several payment lines on one issued document; off, more than one is 422 PAYMENT_LINES_OFF. Absent = off. */
@@ -225,6 +227,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('contactImport', deps.contactImport ?? false);
     c.set('listExport', deps.listExport ?? false);
     c.set('issuedIqr', deps.issuedIqr ?? false);
+    c.set('howToPay', deps.howToPay ?? false);
     c.set('writeOff', deps.writeOff ?? true);
     c.set('serverEvents', logger);
     c.set('paymentLines', deps.paymentLines ?? false);
