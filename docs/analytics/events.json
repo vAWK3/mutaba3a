@@ -28,6 +28,31 @@
     }
   },
   "events": {
+    "quote_link_created": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2215 (epic MUT-2005): the owner made a quote's accept link to share it from the phone. No property: the shared surface says ios or android. Never the link, the quote or the customer."
+    },
+    "saved_item_picked": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2218 (epic MUT-2005): a person filled a document line from the price list on the phone. Never the item, its name or price."
+    },
+    "document_repeat_set": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2220 (MUT-2008, epic MUT-2005): a document was set to repeat. Never the customer, a date or an amount.",
+      "properties": {
+        "interval": {"type": "integer", "description": "Months between occurrences: 1, 2 or 12."},
+        "from": {"type": "enum", "values": ["document", "draft"], "description": "Set from an issued document, or from a draft."},
+        "end": {"type": "enum", "values": ["none", "date", "count"], "description": "How the schedule ends."}
+      }
+    },
+    "document_repeat_skipped": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2220 (MUT-2008, epic MUT-2005): a repeat occurrence was skipped from To issue. Never the customer or a date."
+    },
+    "cheque_bounce_sheet_opened": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2221 (MUT-2057, epic MUT-2005): the person opened the bounce sheet of a received cheque. Never the cheque or its drawer."
+    },
     "vat_at_risk_shown": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1796 (epic MUT-1402, contract 2.179.0): the VAT line showed on Needs receipt, once per page view or screen visit. The state, how many expenses (bucketed) and the filer's rhythm; never an amount, a supplier or a month.",
