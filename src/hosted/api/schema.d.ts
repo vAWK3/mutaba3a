@@ -81694,6 +81694,16 @@ export interface components {
                 name: string;
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                 on: string;
+                /**
+                 * @description OWNER: the business marked it (`on` is the day it gave, `at` when it recorded it).
+                 * @enum {string}
+                 */
+                source: "CUSTOMER" | "OWNER";
+                /**
+                 * Format: date-time
+                 * @description When it was recorded (server time, UTC), so the page shows the time as well as the day.
+                 */
+                at: string;
             } | null;
             /** @description POST /v1/quote-links/pdf with the same token gives the PDF (false on a server that renders none). */
             pdf: boolean;

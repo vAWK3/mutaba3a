@@ -10,7 +10,7 @@ import { useToast } from '../../../components/Toast';
 import { issuedKey } from '../../../data/issuedQueries';
 import { profileKey } from '../../../session/me';
 import { acceptanceDayLimits, mailtoQuote, whatsappQuote } from '../../../data/quoteAccept';
-import { formatDay } from '../../../format/dates';
+import { formatAcceptedAt } from '../../../format/dates';
 
 /**
  * MUT-2214 (epic MUT-2005, MUT-2010; W1 Get paid, A + Mark as accepted): the owner's side of a quote's acceptance.
@@ -80,7 +80,7 @@ export function QuoteAcceptBlock({ profileId, doc, canIssue, number }: { profile
           {t('hosted.quote.accepted')}
         </StateChip>
         <span>
-          <bdi>{acceptance.name}</bdi> · {formatDay(acceptance.on, language)}
+          <bdi>{acceptance.name}</bdi> · {formatAcceptedAt(acceptance, language)}
         </span>
         {canIssue && acceptance.source === 'OWNER' && status !== 'CONVERTED' && (doc.quote?.conversions.length ?? 0) === 0 && (
           <Button variant="ghost" size="sm" isLoading={undo.isPending} onClick={() => undo.mutate()} data-testid="quote-unmark">

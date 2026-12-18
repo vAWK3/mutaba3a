@@ -94,7 +94,7 @@ const PublicQuoteSchema = z
     currency: z.string(),
     lines: z.array(z.object({ description: z.string(), quantity: z.string(), unitPrice: z.string(), discount: z.string(), net: z.string() })),
     totals: z.object({ net: z.string(), vat: z.string(), gross: z.string(), discount: z.string() }).openapi({ description: 'In the quote\'s one currency (ADR-4).' }),
-    acceptance: z.object({ name: z.string(), on: IsoDateSchema }).nullable(),
+    acceptance: z.object({ name: z.string(), on: IsoDateSchema, source: z.enum(['CUSTOMER', 'OWNER']).openapi({ description: 'OWNER: the business marked it (`on` is the day it gave, `at` when it recorded it).' }), at: z.string().datetime().openapi({ description: 'When it was recorded (server time, UTC), so the page shows the time as well as the day.' }) }).nullable(),
     pdf: z.boolean().openapi({ description: 'POST /v1/quote-links/pdf with the same token gives the PDF (false on a server that renders none).' }),
   })
   .openapi('PublicQuote', { description: `MUT-2010: what a quote's link shows. Nothing else of the profile. ${SINCE}` });
@@ -293,7 +293,7 @@ export function quoteLinkRoutes(options: QuoteLinkRouteOptions): OpenAPIHono<App
       currency: doc.currency,
       lines: doc.lines.map((l) => ({ description: l.description, quantity: quantity(l.quantityMilli), unitPrice: money(l.unitPriceMinor), discount: money(l.discountMinor), net: money(l.netMinor) })),
       totals: { net: money(doc.netMinor), vat: money(doc.vatMinor), gross: money(doc.grossMinor), discount: money(doc.discountMinor) },
-      acceptance: acceptance ? { name: acceptance.name, on: acceptance.acceptedOn } : null,
+      acceptance: acceptance ? { name: acceptance.name, on: acceptance.acceptedOn, source: acceptance.source, at: acceptance.acceptedAt.toISOString() } : null,
       pdf: issuedPdf !== null,
     };
   }
