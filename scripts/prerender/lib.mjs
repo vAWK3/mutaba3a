@@ -12,6 +12,7 @@ import { outputFile } from '../../src/pages/landing/seo/seoFiles.ts';
 import { HELP_DRAFTS_ENV, helpCatalog } from '../../src/content/help/catalog.ts';
 import { checkAll, parseDate } from '../../src/content/help/reviewRules.ts';
 import { helpSeoPages } from '../../src/pages/landing/help/helpSeo.ts';
+import { siteSeoPages } from '../../src/pages/landing/site/siteSeo.ts';
 
 export { outputFile };
 
@@ -113,11 +114,11 @@ function pageText(page, language, dictionaries) {
  * Every page × each of its own languages (and its noindex languages, MUT-692), with its URL, output file and head.
  * Throws when a page lists a language with no dictionary and no text of its own, or a text is missing.
  */
-export function prerenderPlan({ termsVersions, origin, dictionaries, help = [] }) {
+export function prerenderPlan({ termsVersions, origin, dictionaries, help = [], site = siteSeoPages() }) {
   const arabic = dictionaries.ar;
   if (!arabic) throw new Error('the Arabic dictionary is missing');
   const imageAlt = homeCardAlt(arabic);
-  return sitePages({ termsVersions, help }).flatMap((page) =>
+  return sitePages({ termsVersions, help, site }).flatMap((page) =>
     [...page.languages, ...(page.noindexLanguages ?? [])].map((language) => {
       const urlPath = localizedPath(page.path, language);
       const head = pageHead(page, language, origin, { ...pageText(page, language, dictionaries), imageAlt });

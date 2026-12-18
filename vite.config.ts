@@ -24,6 +24,7 @@ import { LLMS_FILE, NOT_FOUND_FILE, ROBOTS_FILE, SITEMAP_FILE, llmsTxt, notFound
 import { HELP_DRAFTS_ENV, helpCatalog, type HelpCatalog } from "./src/content/help/catalog";
 import type { HelpReview } from "./src/content/help/types";
 import { helpSeoPages } from "./src/pages/landing/help/helpSeo";
+import { siteSeoPages } from "./src/pages/landing/site/siteSeo";
 import { HELP_COPY, SUPPORT_EMAIL } from "./src/pages/landing/help/copy";
 import { parseTelemetryFlag, TELEMETRY_FLAGS, telemetryBuildMode, type TelemetryGate, type TelemetryTool } from "./src/lib/telemetry/telemetryGate";
 
@@ -588,7 +589,7 @@ export function seoFileSources(
   help: Pick<HelpCatalog, "pages" | "languages" | "lastReviewed" | "firstReviewed"> = { pages: [], languages: [], lastReviewed: () => null, firstReviewed: () => null },
 ): Record<string, string> {
   const base = assertHttpsOrigin("MUTABA3A_PUBLIC_ORIGIN", origin);
-  const pages = sitePages({ termsVersions, help: helpSeoPages(help) });
+  const pages = sitePages({ termsVersions, help: helpSeoPages(help), site: siteSeoPages() });
   const helpLink = (language: "ar" | "en" | "he") =>
     help.languages.includes(language) ? [{ href: language === "ar" ? "/help" : `/${language}/help`, label: HELP_COPY[language].toHelp }] : [];
   const contact = (language: "ar" | "en" | "he") => `${HELP_COPY[language].contact} ${SUPPORT_EMAIL}`;

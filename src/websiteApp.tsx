@@ -11,6 +11,13 @@ export interface WebsitePages {
   PartnerTermsPage: ComponentType<{ search?: string }>;
   HelpIndexPage: ComponentType;
   HelpArticlePage: ComponentType<{ slug: string }>;
+  /** MUT-2020, 2021, 2022: the tools, features and blog pages. */
+  ToolsIndexPage: ComponentType;
+  ToolPage: ComponentType<{ slug: string }>;
+  FeaturesIndexPage: ComponentType;
+  FeaturePage: ComponentType<{ slug: string }>;
+  BlogIndexPage: ComponentType;
+  BlogPostPage: ComponentType<{ slug: string }>;
 }
 
 /**
@@ -27,10 +34,19 @@ export function WebsiteApp({ address, pages, search }: { address: LandingPageAdd
   const { route, path, language } = address;
   const page = { path, language };
   const { LandingPage, PrivacyPolicyPage, TermsPage, PartnerTermsPage, HelpIndexPage, HelpArticlePage } = pages;
+  const { ToolsIndexPage, ToolPage, FeaturesIndexPage, FeaturePage, BlogIndexPage, BlogPostPage } = pages;
 
   // MUT-692: help pages take their language from the URL alone (Hebrew included), outside the landing's providers
   if (route === "/help") return <HelpShell language={language}><HelpIndexPage /></HelpShell>;
   if (route === "/help/:slug") return <HelpShell language={language}><HelpArticlePage slug={path.slice("/help/".length)} /></HelpShell>;
+
+  // MUT-2020, 2021, 2022: the same frame as help, the URL's language alone
+  if (route === "/tools") return <HelpShell language={language}><ToolsIndexPage /></HelpShell>;
+  if (route === "/tools/:slug") return <HelpShell language={language}><ToolPage slug={path.slice("/tools/".length)} /></HelpShell>;
+  if (route === "/features") return <HelpShell language={language}><FeaturesIndexPage /></HelpShell>;
+  if (route === "/features/:slug") return <HelpShell language={language}><FeaturePage slug={path.slice("/features/".length)} /></HelpShell>;
+  if (route === "/blog") return <HelpShell language={language}><BlogIndexPage /></HelpShell>;
+  if (route === "/blog/:slug") return <HelpShell language={language}><BlogPostPage slug={path.slice("/blog/".length)} /></HelpShell>;
 
   if (route === "/") return <LandingShell page={page}><LandingPage /></LandingShell>;
   if (route === "/privacy") return <LandingShell page={page}><PrivacyPolicyPage search={search} /></LandingShell>;

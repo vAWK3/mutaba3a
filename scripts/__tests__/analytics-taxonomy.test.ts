@@ -416,6 +416,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.201.0': '012b69539863cddbf75cd96a273c52f6132b4677d4cbde69dbe2c2bf178aed4a',
   // MUT-2138: category_created place gains bill.
   '2.202.0': 'f179c76bd4d2e1fe56620adea0b05316dae5566fad22858b1df82fa530342aa0',
+  // MUT-2020, 2021, 2022 (epic MUT-2248): landing_page_viewed, landing_tool_* and landing_app_cta_seen / landing_store_tapped; landing_cta_clicked gains from tool|feature|blog and placement.
+  '2.203.0': 'f93edf9324b138008416fc1fc9fe0f18bbcd67f7d3873495e1b7f2beb2ac284f',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -603,6 +605,14 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(emitters).toEqual({
       $pageview: ['landing'],
       landing_cta_clicked: ['landing'],
+      landing_page_viewed: ['landing'],
+      landing_tool_viewed: ['landing'],
+      landing_tool_input_changed: ['landing'],
+      landing_tool_result_shown: ['landing'],
+      landing_tool_result_copied: ['landing'],
+      landing_tool_result_shared: ['landing'],
+      landing_app_cta_seen: ['landing'],
+      landing_store_tapped: ['landing'],
       app_first_opened: ['ios', 'android'],
       quick_surface_opened: ['ios', 'android'],
       portal_opened: ['portal'],

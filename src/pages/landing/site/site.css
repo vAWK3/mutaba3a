@@ -1,0 +1,44 @@
+/*
+ * MUT-2020, 2021, 2022 (W4 final): the tools, features and blog pages on the help centre's frame (help.css) and the
+ * theme tokens, light and dark. Logical properties only, so Arabic and Hebrew lay out right to left by themselves.
+ */
+.site-list { list-style: none; margin: var(--space-4) 0; padding: 0; display: grid; gap: var(--space-2); }
+.site-row { display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding-inline: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.site-row a { flex: 1; display: grid; gap: var(--space-1); padding-block: var(--space-3); color: var(--text); text-decoration: none; }
+.site-row-name { font-weight: var(--weight-semibold); }
+.site-row-line { color: var(--muted); }
+.site-article h2 { margin-block: var(--space-6) var(--space-2); }
+.site-steps { padding-inline-start: var(--space-6); display: grid; gap: var(--space-2); }
+.site-note { color: var(--muted); }
+.site-byline { color: var(--muted); }
+.site-calc { display: grid; gap: var(--space-4); margin-block: var(--space-4); }
+.site-form { display: grid; gap: var(--space-3); max-width: 28rem; }
+.site-form label { display: grid; gap: var(--space-1); }
+.site-form input[type='text'], .site-form input[type='date'], .site-filter input[type='search'] { min-height: 44px; padding-inline: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--text); font: inherit; }
+.site-form fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.site-radio { display: inline-flex !important; grid-auto-flow: column; align-items: center; gap: var(--space-2) !important; min-height: 44px; }
+.site-result { padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); display: grid; gap: var(--space-3); }
+.site-result-main { font-size: 1.75rem; font-weight: var(--weight-semibold); margin: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: baseline; }
+.site-result-main span { font-size: 1rem; font-weight: var(--weight-medium); color: var(--muted); }
+.site-result-parts { display: flex; gap: var(--space-6); margin: 0; }
+.site-result-parts dt { color: var(--muted); }
+.site-result-parts dd { margin: 0; font-weight: var(--weight-semibold); }
+.site-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; }
+.site-filter { display: grid; gap: var(--space-3); margin-block: var(--space-4); }
+.site-filter > div { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.site-chip { min-height: 44px; padding-inline: var(--space-4); border-radius: var(--radius-pill); border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.site-chip[aria-pressed='true'] { background: var(--surface-2); font-weight: var(--weight-semibold); }
+.site-cta { margin-block: var(--space-6); display: grid; gap: var(--space-3); }
+.site-cta-line { margin: 0; color: var(--muted); }
+.site-cta-phone { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.site-cta[data-os='ios'] [data-store='android'], .site-cta[data-os='android'] [data-store='ios'] { display: none; }
+.site-cta-desktop { display: none; gap: var(--space-4); align-items: center; }
+.site-cta-qr { width: 128px; height: 128px; flex: none; background: #fff; padding: var(--space-2); border-radius: var(--radius-md); }
+.site-cta-qr svg { width: 100%; height: 100%; display: block; }
+@media (hover: hover) and (pointer: fine) {
+  .site-cta-phone { display: none; }
+  .site-cta-desktop { display: flex; }
+}
+@media (max-width: 720px) {
+  .help-header-section { display: none; }
+}
