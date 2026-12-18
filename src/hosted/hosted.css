@@ -3373,6 +3373,9 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 .hp-category-count { font-size: var(--text-label); color: var(--muted); }
 .hp-category-archived { margin-top: var(--space-6); }
 .hp-category-archived-title { font-size: var(--text-label); font-weight: var(--weight-medium); color: var(--muted); margin: 0; }
+.hp-category-group { margin-block-start: var(--space-4); }
+.hp-category-group-title { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-label); font-weight: var(--weight-semibold); color: var(--text-secondary); margin: 0 0 var(--space-1); }
+.hp-group-icon { display: inline-flex; flex-shrink: 0; }
 .hp-category-row-archived .hp-passkey-name { color: var(--muted); }
 
 /* MUT-1019: /join, the invitation chip above the title and the store links below the form (phone-width only). */

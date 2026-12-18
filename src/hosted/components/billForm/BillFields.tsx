@@ -9,6 +9,7 @@ import { HOSTED_CURRENCIES } from '../../format/currencies';
 import { ExpenseVatRow } from '../expenseForm/ExpenseVatRow';
 import type { HostedExpenseForm } from '../expenseForm/useHostedExpenseForm';
 import { VendorPicker } from '../VendorPicker';
+import { CategoryPicker, useCategorySetup } from '../categoryPicker/CategoryPicker';
 import type { BillForm, BillFormValues } from './billForm';
 import { DateInput } from '../../../components/ui/DateInput';
 
@@ -37,6 +38,7 @@ export function BillFields({ form, profileId, idPrefix = 'hosted-bill', locked =
   const { control, formState, setValue, getFieldState } = form;
   const errors = formState.errors;
   const categories = useExpenseCategories(profileId).data ?? [];
+  const categorySetup = useCategorySetup();
   const [issueDate, dueDate, categoryId] = useWatch({ control, name: ['issueDate', 'dueDate', 'categoryId'] });
   const disabled = readOnly;
   const moneyDisabled = readOnly || locked;
@@ -185,14 +187,18 @@ export function BillFields({ form, profileId, idPrefix = 'hosted-bill', locked =
           name="categoryId"
           control={control}
           render={({ field }) => (
-            <Select id={id('category')} disabled={disabled} {...field}>
-              <option value="">—</option>
-              {shown.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </Select>
+            categorySetup ? (
+              <CategoryPicker profileId={profileId} id={id('category')} value={field.value ?? ''} onChange={field.onChange} onBlur={field.onBlur} place="bill" canCreate={!disabled} disabled={disabled} clearable />
+            ) : (
+              <Select id={id('category')} disabled={disabled} {...field}>
+                <option value="">—</option>
+                {shown.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </Select>
+            )
           )}
         />
       </div>

@@ -6610,6 +6610,12 @@
       }
     },
     "categories": {
+      "picker": {
+        "search": "Search or add",
+        "newNamed": "New category «{name}»",
+        "under": "Under",
+        "add": "Add"
+      },
       "title": "Categories",
       "new": "New category",
       "name": "Name",

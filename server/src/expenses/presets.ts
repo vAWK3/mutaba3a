@@ -199,6 +199,13 @@ export function presetNameKeys(key: string): string[] {
   return [...(NAME_KEYS_BY_KEY.get(key) ?? [])];
 }
 
+/** MUT-2138: every name of a seeded category in the three languages (what a picker's search matches); empty for a typed name. */
+export function presetNamesOf(storedName: string): string[] {
+  const key = presetKeyForName(storedName);
+  const names = key === null ? undefined : NAMES_BY_KEY.get(key);
+  return names ? [...new Set([names.ar, names.en, names.he])] : [];
+}
+
 /** MUT-2136: the live entry for a preset key (its current names, colour and group); undefined for an unknown key. */
 export function presetEntry(key: string): CategoryTemplate | undefined {
   return ENTRY_BY_KEY.get(key);

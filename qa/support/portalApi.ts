@@ -251,9 +251,24 @@ export function attachment(n: number, a: { filename: string; kind?: 'INVOICE' | 
  * A category as GET /v1/expense-categories answers it. MUT-464: a seeded one (`seeded` given) is named in the request's
  * Accept-Language, else the account's, as the server does; a typed one keeps `name` in both.
  */
-export function category(n: number, name: string, seeded?: { presetKey: string; ar: string }) {
-  return { id: uid(0xf, n), name, presetKey: seeded?.presetKey ?? null, color: null, archived: false, version: 1, createdAt: STAMP, updatedAt: STAMP, ...(seeded ? { nameAr: seeded.ar } : {}) };
+export function category(n: number, name: string, seeded?: { presetKey: string; ar: string; he?: string; group?: CategoryGroupSeed }) {
+  const group = seeded?.group ?? CATEGORY_GROUPS.other;
+  return { id: uid(0xf, n), name, presetKey: seeded?.presetKey ?? null, color: null, archived: false, group: { key: group.key, order: group.order, name: group.name }, icon: group.icon, version: 1, createdAt: STAMP, updatedAt: STAMP, ...(seeded ? { nameAr: seeded.ar, nameHe: seeded.he ?? seeded.ar } : {}) };
 }
+
+/** MUT-2138: a category group as the API answers it (`group`, and its header `icon`); `Other` is the default. */
+export interface CategoryGroupSeed {
+  key: string;
+  order: number;
+  name: string;
+  icon: string;
+}
+export const CATEGORY_GROUPS: Record<'workplace' | 'workers' | 'animals' | 'other', CategoryGroupSeed> = {
+  workplace: { key: 'workplace', order: 1, name: 'Workplace', icon: 'workplace' },
+  workers: { key: 'workers', order: 2, name: 'Workers', icon: 'employees' },
+  animals: { key: 'animals', order: 9, name: 'Animals', icon: 'animals' },
+  other: { key: 'other', order: 99, name: 'Other', icon: 'tag' },
+};
 
 interface StubReceipt {
   id: string;
@@ -2623,13 +2638,23 @@ export class FakeApi {
       const lang = asked === 'en' || asked === 'ar' || asked === 'he' ? asked : language;
       const withArchived = q('includeArchived') === 'true';
       const live = (c: ReturnType<typeof category>) => this.expenses.filter((x) => x.categoryId === c.id).length;
-      return json({ items: this.categories.filter((c) => withArchived || !c.archived).map(({ nameAr, ...c }: ReturnType<typeof category> & { nameAr?: string }) => ({ ...(nameAr && lang === 'ar' ? { ...c, name: nameAr } : c), expenseCount: live(c) })) });
+      // MUT-2138: a seeded category names itself in the other languages too (`otherNames`), so a picker finds it by any of them.
+      return json({
+        items: this.categories.filter((c) => withArchived || !c.archived).map(({ nameAr, nameHe, ...c }: ReturnType<typeof category> & { nameAr?: string; nameHe?: string }) => {
+          const shown = nameAr && lang === 'ar' ? nameAr : c.name;
+          const names = nameAr ? [c.name, nameAr, ...(nameHe ? [nameHe] : [])] : [];
+          return { ...c, name: shown, otherNames: names.filter((n) => n !== shown), expenseCount: live(c) };
+        }),
+      });
     }
     // MUT-964: the category editor's writes. A name in use (any letter case) answers 409 CATEGORY_NAME_TAKEN.
     if (resource === 'expense-categories' && method === 'POST') {
-      const b = (e.body ?? {}) as { name: string };
-      if (this.categories.some((c) => c.name.toLowerCase() === b.name.toLowerCase())) return json({ error: { code: 'CONFLICT', message: 'taken', details: { reason: 'CATEGORY_NAME_TAKEN' } } }, 409);
-      const made = category(this.serial++, b.name);
+      const b = (e.body ?? {}) as { name: string; groupKey?: keyof typeof CATEGORY_GROUPS };
+      const twin = this.categories.find((c: ReturnType<typeof category> & { nameAr?: string; nameHe?: string }) => [c.name, c.nameAr, c.nameHe].some((n) => n && n.toLowerCase() === b.name.toLowerCase()));
+      if (twin) return json({ error: { code: 'CONFLICT', message: 'taken', details: { reason: 'CATEGORY_NAME_TAKEN', existingId: twin.id } } }, 409);
+      const made = { ...category(this.serial++, b.name), otherNames: [] as string[] };
+      const group = CATEGORY_GROUPS[b.groupKey ?? 'other'] ?? CATEGORY_GROUPS.other;
+      Object.assign(made, { group: { key: group.key, order: group.order, name: group.name }, icon: group.icon });
       this.categories.push(made);
       return json(made, 201);
     }

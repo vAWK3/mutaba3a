@@ -13,6 +13,9 @@ paths:
   - src/hosted/pages/views/PaymentsList.tsx
   - src/hosted/pages/views/ReceivablesList.tsx
   - src/hosted/data/expenseQueries.ts
+  - src/hosted/components/categoryPicker/CategoryPicker.tsx
+  - src/hosted/components/categoryPicker/categoryMatch.ts
+  - src/components/ui/EntityTypeahead.tsx
 features:
   - id: editor
     title: Add, rename, archive and restore an expense category from the drawer beside the Expenses title
@@ -55,3 +58,33 @@ features:
       - Open Expenses on the Malafat firm
     expect:
       - Only the expense with madeIn MALAFAT carries the caption
+  - id: picker-groups
+    title: The category field lists categories under group headers with their icons, and searches by name (MUT-2138)
+    tier: secondary
+    tickets: [MUT-2138]
+    steps:
+      - Open a new expense with CATEGORY_SETUP on and open the Category field
+      - Type "off", then press Enter
+    expect:
+      - The options sit under Workplace, Animals and Other headers, each with its icon, and New category is last
+      - Typing filters the list and groups with no hit disappear; Enter chooses the first match
+  - id: new-inline
+    title: A missing category is added inside the expense form and chosen at once, nothing typed is lost (MUT-2138)
+    tier: secondary
+    tickets: [MUT-2138]
+    steps:
+      - Type an amount, then type Courier in Category and choose New category «Courier»
+      - Choose the group Workplace and Add
+    expect:
+      - POST /v1/expense-categories gets the name and groupKey workplace
+      - Category shows Courier and the amount is still there
+  - id: match-other-language
+    title: A name that exists in another language selects the existing category and offers no New row (MUT-2138)
+    tier: secondary
+    tickets: [MUT-2138]
+    steps:
+      - Open the Category field in English and type the Arabic name of Feed
+      - Press Enter
+    expect:
+      - Only Feed is listed, with its Arabic name beside it, and there is no New category row
+      - Category shows Feed and nothing is posted

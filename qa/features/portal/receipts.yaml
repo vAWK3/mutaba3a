@@ -78,6 +78,18 @@ features:
       - The vendor field suggests the profile's saved vendor Yellow Cab, and picking it prefills its last category
       - POST /v1/receipts/{id}/approve gets the expense with an Idempotency-Key and no suggested field
       - The toast says "Filed" and the next To-review receipt opens; the last one returns to the gallery
+  - id: review-new-category
+    title: Add a category from the receipt review and file the expense with it (MUT-2138)
+    tier: secondary
+    tickets: [MUT-2138]
+    paths:
+      - src/hosted/components/categoryPicker/CategoryPicker.tsx
+    steps:
+      - Open a To-review receipt, type Snacks in Category and choose New category «Snacks»
+      - Add, then Approve and file
+    expect:
+      - Category shows Snacks, the prefilled amount is kept
+      - POST /v1/expense-categories gets Snacks, and the approve call carries its id as categoryId
   - id: first-email-approval
     title: An emailed receipt carries a small email icon whose words show only on hover or tap; approving it, the first time too, just says Filed (MUT-1142, MUT-1080)
     tier: secondary

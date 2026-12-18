@@ -40802,6 +40802,16 @@ export interface paths {
                     to?: string;
                     /** @description Only OPEN bills due before the profile's today */
                     overdue?: "true";
+                    /** @description MUT-2014: search. Matches the title, the supplier's reference, notes, the vendor as typed, the supplier's name and aliases (case-insensitive, any script, diacritics ignored for suppliers), or an amount equal to the gross (typed with or without separators, Western or Arabic-Indic digits). `%` and `_` are literal. Combines with every other filter. Since 1.475.0-mut2014. */
+                    q?: string;
+                    /** @description MUT-2014: only bills in this expense category. */
+                    categoryId?: string;
+                    /** @description MUT-1988: amount at least this, in `currency` (422 AMOUNT_NEEDS_CURRENCY without it; 422 AMOUNT_RANGE_INVALID above `amountMax`). */
+                    amountMin?: string;
+                    /** @description MUT-1988: amount at most this, in `currency`. */
+                    amountMax?: string;
+                    /** @description MUT-1988: `only` answers a page with `items` empty and `count` set (the rows the filters keep, capped at 9999); `limit` and `cursor` are ignored. */
+                    count?: "only";
                 };
                 header?: never;
                 path?: never;
@@ -73946,6 +73956,8 @@ export interface components {
             name: string;
             /** @description MUT-464: the preset entry this category is (`other` for the automatic Other), or null for one a person named. Worked out from the name, never stored. */
             presetKey: string | null;
+            /** @description MUT-2138: a seeded category’s names in the other languages (ar, en, he), so a picker finds it by any of them; empty for a name a person typed. Since 1.475.0-mut2136. */
+            otherNames: string[];
             color: string | null;
             archived: boolean;
             group: components["schemas"]["CategoryGroupRef"];
@@ -78843,6 +78855,8 @@ export interface components {
         BillPage: {
             items: components["schemas"]["Bill"][];
             nextCursor: string | null;
+            /** @description MUT-1988: only with `count=only`: how many rows the filters keep, capped at 9999; `items` is then empty. Since 1.434.0-mut1988. */
+            count?: number;
         };
         CreateBillRequest: {
             /** @description The vendor as typed; saved as a vendor of the profile (MUT-254). Blank: 422 VENDOR_REQUIRED */

@@ -1329,3 +1329,31 @@ test('Expenses is one page: To review, Receipts (List and Grid) and the old addr
     await expect(page).toHaveURL(new RegExp(`${BASE}\\?view=review&status=filed$`));
   });
 });
+
+test('A category is added from the receipt review and the filed expense carries it', { tag: '@portal.receipts.review-new-category' }, async ({ page, step }) => {
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    categories: [groceries, travel],
+    extraFeatures: ['category_setup'],
+    receipts: [libraryReceipt(1, { filename: 'shufersal.jpg', mimeType: 'image/jpeg', suggested: phoneRead })],
+  });
+  const first = libraryReceipt(1).id;
+
+  await step('Open the receipt and type a category that does not exist', async () => {
+    await api.open(page, `${BASE}/receipts`);
+    await page.getByRole('link', { name: 'Open shufersal.jpg' }).click();
+    await page.getByRole('combobox', { name: 'Category' }).fill('Snacks');
+    await page.getByRole('option', { name: 'New category «Snacks»' }).click();
+    await page.getByRole('button', { name: 'Add' }).click();
+    await expect(page.getByRole('combobox', { name: 'Category' })).toHaveValue('Snacks');
+    await expect(page.getByLabel('Amount')).toHaveValue('84.20');
+  });
+
+  await step('Approve and file sends the new category', async () => {
+    await page.getByRole('button', { name: 'Approve and file' }).click();
+    const made = api.last('POST', /^\/v1\/expense-categories$/);
+    expect(made?.body).toMatchObject({ name: 'Snacks' });
+    const approve = api.last('POST', new RegExp(`^/v1/receipts/${first}/approve$`));
+    expect((approve?.body as { categoryId?: string }).categoryId).toBeTruthy();
+  });
+});

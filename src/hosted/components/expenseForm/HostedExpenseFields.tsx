@@ -26,6 +26,7 @@ import { PaymentAccountLine } from '../paymentAccounts/PaymentAccountLine';
 import { accountKindOf, mayManageAccounts } from '../../data/paymentAccountRules';
 import { useVendorLastPayment } from '../../data/paymentAccountQueries';
 import { ExpenseVatRow } from './ExpenseVatRow';
+import { CategoryPicker, useCategorySetup } from '../categoryPicker/CategoryPicker';
 import type { HostedExpenseForm } from './useHostedExpenseForm';
 
 /**
@@ -79,6 +80,8 @@ export interface HostedExpenseFieldsProps {
   vendorSuggestions?: boolean;
   /** MUT-574: the saved expense's kept allocation check (an edit); only a problem shows, under the number. */
   keptCheck?: ExpenseAllocationCheck | null;
+  /** MUT-2138: which form the category picker's New category is used in (the `category_created` event). */
+  categoryPlace?: 'expense_form' | 'receipt_review';
 }
 
 /** The amount typed so far, as the API's minor units; undefined while empty or not a valid amount. */
@@ -102,8 +105,9 @@ const AMOUNT_SETTLE_MS = 300;
 /** MUT-303: the values a vendor's defaults put in the form, so they can be said and later replaced. */
 export type VendorFilled = { currency?: string; vatTreatment?: string; categoryId?: string };
 
-export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddClient = false, readOnly = false, idPrefix = 'hosted-expense', hints, unreadHints, firm = false, allocationNumberNeeded = false, prefillDefaults = false, readFields, vendorFilled: keptFilled, onVendorFill, paidHow, vendorSuggestions = false, keptCheck = null }: HostedExpenseFieldsProps) {
+export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddClient = false, readOnly = false, idPrefix = 'hosted-expense', hints, unreadHints, firm = false, allocationNumberNeeded = false, prefillDefaults = false, readFields, vendorFilled: keptFilled, onVendorFill, paidHow, vendorSuggestions = false, keptCheck = null, categoryPlace = 'expense_form' }: HostedExpenseFieldsProps) {
   const { t, language } = useLanguage();
+  const categorySetup = useCategorySetup();
   const { form, categories, labels, clientFlash, picks, unpaid, vendorOrigin } = expenseForm;
   const profile = useOptionalProfile();
   const termDays = termDaysOf(profile ?? {});
@@ -229,6 +233,15 @@ export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddCl
         labels={labels}
         hints={fieldHints}
         unreadHints={{ ...unreadHints, ...(allocationFill.lines.amount ? { amount: allocationFill.lines.amount } : {}), ...(allocationFill.lines.date ? { date: allocationFill.lines.date } : {}) }}
+        renderCategory={
+          categorySetup
+            ? (field) => (
+                <div data-suggested={field.suggested}>
+                  <CategoryPicker profileId={profileId} id={field.id} value={field.value} onChange={field.onChange} onBlur={field.onBlur} invalid={field.invalid} place={categoryPlace} canCreate={!readOnly} disabled={readOnly} />
+                </div>
+              )
+            : undefined
+        }
         categoryAddon={
           categoryOffer ? (
             <button
