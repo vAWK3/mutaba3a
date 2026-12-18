@@ -44,8 +44,16 @@ export function isMalafatMoney(profile: Pick<HostedProfile, 'writerOfRecord'>): 
 }
 
 /** Whether the portal may offer money writes here at all: a Malafat firm by role (the published rules decide which), anything else by ownership. */
-export function writesItsMoney(profile: Pick<HostedProfile, 'owned' | 'managedInMalafat' | 'writerOfRecord'>): boolean {
-  return isMalafatMoney(profile) || ownsItsRecords(profile);
+export function writesItsMoney(profile: Pick<HostedProfile, 'owned' | 'managedInMalafat' | 'writerOfRecord' | 'moneyInMtb3a'>): boolean {
+  return isMalafatMoney(profile) || ownsItsRecords(profile) || ownsItsMoneyInMtb3a(profile);
+}
+
+/**
+ * MUT-1899 (ADR-662): a Malafat-synced profile whose money MTB3A owns: the partner who owns it writes its income, clients
+ * and receipts here; its members and matters stay Malafat's.
+ */
+export function ownsItsMoneyInMtb3a(profile: Pick<HostedProfile, 'owned' | 'moneyInMtb3a'>): boolean {
+  return profile.owned && profile.moneyInMtb3a === true;
 }
 
 /**

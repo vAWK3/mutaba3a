@@ -50,7 +50,21 @@ export function ClientBusinessDetails({ profileId, client, writable }: { profile
             </>
           )}
           <dt>{t('hosted.client.business.taxId')}</dt>
-          <dd dir="ltr">{client.taxId ?? '—'}</dd>
+          <dd dir="ltr" data-testid="client-tax-id">
+            {client.noTaxId ? (
+              // MUT-1899: an optional gap is flagged here, in the client's own details, never in the middle of a flow.
+              <span className="hp-business-gap" data-testid="client-no-tax-id">
+                {t('hosted.client.business.noTaxId')}
+                {writable && (
+                  <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
+                    {t('hosted.client.business.addTaxId')}
+                  </Button>
+                )}
+              </span>
+            ) : (
+              client.taxId
+            )}
+          </dd>
           <dt>{t('hosted.client.business.email')}</dt>
           <dd dir="ltr" data-testid="client-email">{client.email ?? t('hosted.client.business.noEmail')}</dd>
           <dt>{t('hosted.client.business.phone')}</dt>

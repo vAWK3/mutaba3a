@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.477.0-mut2005
+  version: 1.494.0-mut1899
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -699,6 +699,8 @@ components:
           type: boolean
         managedInMalafat:
           type: boolean
+        moneyInMtb3a:
+          type: boolean
         role:
           $ref: "#/components/schemas/MembershipRole"
         requireApproval:
@@ -839,6 +841,7 @@ components:
         - team
         - business
         - managedInMalafat
+        - moneyInMtb3a
         - role
         - requireApproval
         - closedThroughMonth
@@ -6694,6 +6697,8 @@ components:
             $ref: "#/components/schemas/Scope"
         integration:
           $ref: "#/components/schemas/Integration"
+        moneyInMtb3a:
+          type: boolean
         server:
           type: object
           properties:
@@ -6718,6 +6723,7 @@ components:
         - optionalScopes
         - missingOptionalScopes
         - integration
+        - moneyInMtb3a
         - server
     Organization:
       type: object
@@ -12478,6 +12484,8 @@ components:
         taxId:
           type: string
           nullable: true
+        noTaxId:
+          type: boolean
         address:
           type: string
           nullable: true
@@ -12533,6 +12541,7 @@ components:
         - notes
         - vatTreatment
         - taxId
+        - noTaxId
         - address
         - country
         - taxIdScheme
@@ -12615,6 +12624,9 @@ components:
           maxLength: 120
         externalReference:
           $ref: "#/components/schemas/ExternalReference"
+        linkTo:
+          type: string
+          format: uuid
       required:
         - name
     CustomerPage:
@@ -13382,6 +13394,9 @@ components:
           maxLength: 2000
         externalReference:
           $ref: "#/components/schemas/ExternalReference"
+        linkTo:
+          type: string
+          format: uuid
       required:
         - name
     ProjectPage:
@@ -29778,6 +29793,12 @@ components:
         rateUnusual:
           type: boolean
           description: "The VAT rate read is neither 0 nor the standard rate: confirm it."
+        draft:
+          type: boolean
+          description: "MUT-2210: the document is marked as a draft: suggestion `draft`, skipped by default. Since 1.478.0-mut2210."
+        copy:
+          type: boolean
+          description: "MUT-2210: the document is marked «copy true to original»; of an entry that already holds an invoice it is suggested `duplicate`. Since 1.478.0-mut2210."
         suggestion:
           $ref: "#/components/schemas/IncomeInvoiceSuggestion"
         matchedCustomer:
@@ -29830,6 +29851,8 @@ components:
         - issuer
         - billToYou
         - rateUnusual
+        - draft
+        - copy
         - suggestion
         - matchedCustomer
         - duplicateOf
@@ -29932,6 +29955,7 @@ components:
             - credit
             - duplicate
             - move_to_receipts
+            - draft
         candidates:
           type: array
           items:
@@ -34627,9 +34651,17 @@ components:
           type: string
           enum:
             - business_identity.changed
+            - customer.changed
+            - matter.created
+          description: "MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. Ignore a type you do not know."
         profileId:
           type: string
           format: uuid
+        entityId:
+          type: string
+          nullable: true
+          format: uuid
+          description: The customer or project of an entity event; null for business_identity.changed. Since 1.480.0-mut1899.
         version:
           type: integer
           description: The version the change produced; re-read when yours is older.
@@ -34640,6 +34672,7 @@ components:
         - seq
         - type
         - profileId
+        - entityId
         - version
         - occurredAt
       description: "Ids and a version, never a value: re-read the business identity. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970."
@@ -35110,6 +35143,30 @@ components:
       required:
         - grant
         - revoked
+    OperatorMoneyOwner:
+      type: object
+      properties:
+        organizationId:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+        moneyOwnerMtb3aAt:
+          type: string
+          nullable: true
+          format: date-time
+          description: "Null = off: Malafat’s ledger rules apply; set = MTB3A owns this profile’s money since then"
+      required:
+        - organizationId
+        - tenantId
+        - moneyOwnerMtb3aAt
+    OperatorMoneyOwnerRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+        - enabled
     OperatorConnectPartnerResponse:
       type: object
       properties:
@@ -81185,6 +81242,58 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/OperatorMalafatDelegation"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: 'CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator (or, on a decision, no review for this user)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT with details.reason NOT_MALAFAT_FED: no CONNECTED Malafat integration on this profile"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/organizations/{organizationId}/money-owner:
+    post:
+      tags:
+        - Operator
+      summary: Let MTB3A own the money of a Malafat-synced profile, or give it back (MUT-1899, ADR-662)
+      description: On, the profile’s money (income, expenses, statements, the invoice inbox) is written here as on any Business; its members stay Malafat’s. Off returns it to Malafat’s ledger rules. Audited.
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: organizationId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorMoneyOwnerRequest"
+      responses:
+        "200":
+          description: The switch as it now stands
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorMoneyOwner"
         "401":
           description: Not signed in
           content:

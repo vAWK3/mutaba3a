@@ -972,6 +972,8 @@
         "email": "Email",
         "phone": "Phone",
         "noEmail": "No email yet",
+        "noTaxId": "No tax ID",
+        "addTaxId": "Add",
         "kind": "Type",
         "person": "Person",
         "business": "Business",
@@ -1525,6 +1527,8 @@
       "method": "Method",
       "matter": "Matter (optional)",
       "matterPlaceholder": "Choose a matter",
+      "matterQuiet": "Matter: {name}",
+      "matterChange": "Change",
       "notes": "Notes (optional)",
       "notesPlaceholder": "Anything worth remembering",
       "saved": {
@@ -5907,6 +5911,14 @@
           "other": "{count} documents to review"
         }
       },
+      "noTaxId": {
+        "title": "Clients without a tax ID",
+        "seeAll": "Show clients without a tax ID",
+        "count": {
+          "one": "{count} client without a tax ID",
+          "other": "{count} clients without a tax ID"
+        }
+      },
       "overdue": {
         "title": "Customers overdue",
         "seeAll": "Show all customers overdue",
@@ -8679,7 +8691,8 @@
       "banner": {
         "duplicate": "Invoice {number} is already here",
         "bill": "A bill to you from {issuer}",
-        "billNoIssuer": "A bill to you"
+        "billNoIssuer": "A bill to you",
+        "draft": "Marked as a draft"
       },
       "refusal": {
         "FIELD_MISSING": "Fill this in.",

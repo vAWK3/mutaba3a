@@ -120,7 +120,7 @@ describe('profile export pages', () => {
 });
 
 describe('localProfileOf', () => {
-  const base: Organization = { id: 'org', name: 'X', slug: 'x', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', personalOwnerUserId: null, ownerUserId: null, profileType: null, memberSyncAt: null, addressLine1: null, city: null, postalCode: null, addressCountry: null, version: 1, createdAt: AT };
+  const base: Organization = { id: 'org', name: 'X', slug: 'x', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', personalOwnerUserId: null, ownerUserId: null, profileType: null, memberSyncAt: null, moneyOwnerMtb3aAt: null, addressLine1: null, city: null, postalCode: null, addressCountry: null, version: 1, createdAt: AT };
 
   it("keeps the exporter's own profiles as they are", () => {
     const personal = { ...base, personalOwnerUserId: 'me', ownerUserId: 'me', profileType: 'PERSONAL' as const };

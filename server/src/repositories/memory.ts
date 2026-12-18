@@ -492,7 +492,7 @@ import { pickOffice } from '../accountants/office.js';
  * 43 (MUT-2136, ADR-648): `expCats` gained `groupKey` (null on every category a device holds: resolved
  *    from the preset entry). (`orgs` gained an optional `categoriesReviewedAt`, written only once set.)
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 43;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 44;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
@@ -794,8 +794,15 @@ export class MemoryLedgerStore implements LedgerStore {
       if (input.personalOwnerUserId && !this.people.has(input.personalOwnerUserId)) {
         throw new ForeignKeyViolation('organizations.personalOwnerUserId');
       }
-      const org: Organization = { id: randomUUID(), ...input, personalOwnerUserId: input.personalOwnerUserId ?? null, ownerUserId: null, profileType: null, version: 1, memberSyncAt: null, ...addressColumnsFor(null), createdAt: new Date() };
+      const org: Organization = { id: randomUUID(), ...input, personalOwnerUserId: input.personalOwnerUserId ?? null, ownerUserId: null, profileType: null, version: 1, memberSyncAt: null, moneyOwnerMtb3aAt: null, ...addressColumnsFor(null), createdAt: new Date() };
       this.orgs.set(org.id, org);
+      return { ...org };
+    },
+    setMoneyOwnerMtb3a: async ({ id, enabled, at, audit }) => {
+      const org = this.orgs.get(id);
+      if (!org) return null;
+      org.moneyOwnerMtb3aAt = enabled ? (org.moneyOwnerMtb3aAt ?? at) : null;
+      this.pushEvents(audit, at);
       return { ...org };
     },
     getById: async (id) => clone(this.orgs.get(id)),
@@ -810,7 +817,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const { at, address, issuesInvoicesElsewhere, customersPayByTransfer, transferAccount, ...fields } = input;
       // MUT-1296: written only when on (the requireApproval precedent), so the local snapshot's shape and version stay.
       // MUT-1606: the transfer answer likewise, only once answered (absent reads null).
-      const organization: Organization = { id: randomUUID(), ...fields, ...addressColumnsFor(address), ...(issuesInvoicesElsewhere === true ? { issuesInvoicesElsewhere: true } : {}), ...(typeof customersPayByTransfer === 'boolean' ? { customersPayByTransfer } : {}), personalOwnerUserId: null, ownerUserId, version: 1, memberSyncAt: null, createdAt: at };
+      const organization: Organization = { id: randomUUID(), ...fields, ...addressColumnsFor(address), ...(issuesInvoicesElsewhere === true ? { issuesInvoicesElsewhere: true } : {}), ...(typeof customersPayByTransfer === 'boolean' ? { customersPayByTransfer } : {}), personalOwnerUserId: null, ownerUserId, version: 1, memberSyncAt: null, moneyOwnerMtb3aAt: null, createdAt: at };
       if (typeof customersPayByTransfer === 'boolean' && fields.profileType !== 'BUSINESS') throw new StateConflict('organizations', 'only a business profile answers how its customers pay');
       const membership: MembershipRecord = { userId: ownerUserId, organizationId: organization.id, role: 'OWNER', createdAt: at };
       this.orgs.set(organization.id, organization);
@@ -4622,7 +4629,7 @@ export class MemoryLedgerStore implements LedgerStore {
       createdAt: input.at,
       updatedAt: input.at,
     };
-    const personalOrganization: Organization = { id: randomUUID(), ...input.personal, personalOwnerUserId: user.id, ownerUserId: user.id, profileType: 'PERSONAL', version: 1, memberSyncAt: null, ...addressColumnsFor(null), createdAt: new Date() };
+    const personalOrganization: Organization = { id: randomUUID(), ...input.personal, personalOwnerUserId: user.id, ownerUserId: user.id, profileType: 'PERSONAL', version: 1, memberSyncAt: null, moneyOwnerMtb3aAt: null, ...addressColumnsFor(null), createdAt: new Date() };
     const memberships: MembershipRecord[] = [personalOrganization.id, ...(input.organizationId ? [input.organizationId] : [])].map((organizationId) => ({
       userId: user.id,
       organizationId,
@@ -6394,6 +6401,7 @@ export class MemoryLedgerStore implements LedgerStore {
             (!filter.origin || p.origin === filter.origin) &&
             (!filter.receiptNumber || p.receiptNumber === filter.receiptNumber) &&
             (filter.amountMinor === undefined || p.amountMinor === filter.amountMinor) &&
+            (filter.amountMinor !== undefined || !filter.amountRange || inAmountRange(p.amountMinor, filter.amountRange)) &&
             (!filter.currency || p.currency === filter.currency) &&
             (!filter.allocationState || (p.status === 'POSTED' && allocationStateOf(p) === filter.allocationState)),
         ),
@@ -8671,6 +8679,7 @@ export class MemoryLedgerStore implements LedgerStore {
           customerId = (taxId ? active.find((c) => c.taxId === taxId)?.id : undefined) ?? null;
           if (!customerId && !name) return refused('CUSTOMER_REQUIRED_FOR_OWED');
           customerId ??= clientByName(active.slice(0, CLIENT_NAME_SCAN_MAX).map((c) => ({ id: c.id, name: c.name, taxId: c.taxId ?? null })), name, taxId);
+          if (!customerId && write.customer.findOnly) return refused('CUSTOMER_NOT_FOUND');
         }
         if (!this.orgs.has(organizationId)) throw new ForeignKeyViolation('customers.organizationId');
         break;
@@ -8858,6 +8867,7 @@ export class MemoryLedgerStore implements LedgerStore {
     businessIdentityVersion: (organizationId) => this.partnerEventRows.businessIdentityVersion(organizationId),
     feed: (provider, page) => this.partnerEventRows.feed(provider, page),
     laggingConnections: (before) => this.partnerEventRows.laggingConnections(before),
+    entityChanged: (organizationId, type, entityId, version, at) => this.partnerEventRows.entityChanged(organizationId, type, entityId, version, at),
   };
   /** MUT-1599: internal notes on issued documents; each write appends its own audit row. */
   private readonly documentNoteRows = new MemoryDocumentNotes((event) => this.audit.append(event));

@@ -8,6 +8,7 @@ import type { Row } from '../../receipts/extract/types.js';
 import type { OcrResult } from '../../receipts/ocr-client.js';
 import type { SuggestedField, SuggestionSource } from '../../repositories/ports.js';
 import { readDocType } from './doc-type.js';
+import { readMarks } from './marks.js';
 import { readDueDate } from './due-date.js';
 import { readMoneyFields, type Amount } from './money-fields.js';
 import { isBillToYou, readBilledTo } from './parties.js';
@@ -58,6 +59,7 @@ export function readIssuedInvoice(ocr: OcrResult, options: ReadIssuedInvoiceOpti
     issuer: { name: issuerName, registrationNo: issuerRegistration },
     billToYou: isBillToYou({ rows, issuerName: issuerName?.value ?? null, issuerRegistration: issuerRegistration?.value ?? null, own: options.own }),
     rateUnusual: money.rateUnusual,
+    ...readMarks(rows),
   };
 }
 

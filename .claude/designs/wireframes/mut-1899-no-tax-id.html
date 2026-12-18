@@ -1,0 +1,46 @@
+<!doctype html><meta charset="utf-8"><title>MUT-1899 No tax ID: 3 alternatives</title>
+<style>
+body{font:14px system-ui;background:#f4f4f1;margin:0;padding:24px;color:#222}
+h1{font-size:20px}h2{font-size:16px;margin:32px 0 4px}p.n{color:#666;margin:0 0 12px;max-width:760px}
+.row{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+.desk{width:560px;background:#fff;border:1px solid #ccc;border-radius:8px;padding:14px}
+.ph{width:300px;background:#fff;border:1px solid #ccc;border-radius:26px;padding:16px}
+.tabs{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}.tabs span{padding:4px 10px;border:1px solid #bbb;border-radius:14px;font-size:12px}
+.tabs .on{background:#222;color:#fff}.tabs .warn{border-color:#c77d00;color:#8a5600}
+.r{display:flex;justify-content:space-between;padding:8px 2px;border-bottom:1px solid #eee}.r small{color:#888}
+.card{border:1px solid #c77d00;background:#fff8ea;border-radius:8px;padding:10px;margin:8px 0;display:flex;justify-content:space-between;align-items:center}
+.card b{color:#8a5600}.btn{border:1px solid #222;border-radius:6px;padding:3px 10px;font-size:12px;background:#fff}
+.f{margin:8px 0}.f label{display:block;font-size:12px;color:#666}.f div{border:1px solid #bbb;border-radius:6px;padding:6px;min-height:18px}
+.f.a div{border-color:#c77d00;background:#fff8ea;color:#8a5600}
+.cap{font-size:11px;color:#999;margin-bottom:4px}
+</style>
+<h1>MUT-1899: "No tax ID" flag. Pick A, B or C.</h1>
+<p class="n">Rule (ADR-662 d6): every customer should have a tax ID; missing is allowed, never blocks, flagged so you or an assistant can fill it in (from MTB3A or Malafat). Rows stay bare (no per-row chips).</p>
+
+<h2>A. A filter on Clients</h2><p class="n">One extra tab with a count. Nothing on the rows. Open a client, fill the ID, it leaves the tab.</p>
+<div class="row">
+<div class="desk"><div class="cap">Portal, Clients</div><b>Clients</b>
+<div class="tabs"><span class="on">All 42</span><span>Owing 9</span><span class="warn">No tax ID 7</span></div>
+<div class="r"><span>Haddad</span><small>₪ 4,200</small></div><div class="r"><span>Cohen &amp; Co</span><small>₪ 0</small></div><div class="r"><span>Nasser</span><small>₪ 1,150</small></div></div>
+<div class="ph"><div class="cap">Phone, Clients</div><b>Clients</b>
+<div class="tabs"><span class="on">All</span><span>Owing</span><span class="warn">No tax ID 7</span></div>
+<div class="r"><span>Haddad</span><small>₪ 4,200</small></div><div class="r"><span>Cohen &amp; Co</span><small>₪ 0</small></div></div></div>
+
+<h2>B. A card on Home to-dos</h2><p class="n">Surfaces in Receipts &amp; to-dos next to the other gaps; opens Clients filtered. Clients page stays untouched.</p>
+<div class="row">
+<div class="desk"><div class="cap">Portal, Home</div><b>To do</b>
+<div class="card"><span><b>7 clients</b> have no tax ID</span><span class="btn">Add</span></div>
+<div class="card" style="border-color:#bbb;background:#fafafa"><span>3 receipts to review</span><span class="btn">Open</span></div></div>
+<div class="ph"><div class="cap">Phone, Home</div><b>To do</b>
+<div class="card"><span><b>7 clients</b> have no tax ID</span><span class="btn">Add</span></div>
+<div class="card" style="border-color:#bbb;background:#fafafa"><span>3 receipts</span><span class="btn">Open</span></div></div></div>
+
+<h2>C. Only where it matters: the client and the invoice</h2><p class="n">Empty tax ID field is highlighted in the client drawer and shown as one line when you issue or approve an invoice for that client. No list, no card.</p>
+<div class="row">
+<div class="desk"><div class="cap">Portal, client drawer</div><b>Nasser</b>
+<div class="f"><label>Phone</label><div>050 123 4567</div></div>
+<div class="f a"><label>Tax ID</label><div>No tax ID · Add</div></div></div>
+<div class="ph"><div class="cap">Phone, approve invoice</div><b>Invoice 3381</b>
+<div class="r"><span>Nasser</span><small>₪ 1,150</small></div>
+<div class="f a"><label>Tax ID</label><div>No tax ID · Add</div></div>
+<div class="btn" style="text-align:center;margin-top:8px">Approve</div></div></div>

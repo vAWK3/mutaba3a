@@ -5,6 +5,7 @@ import { validationError } from '../agreements/compose.js';
 import { ApiError } from '../errors.js';
 import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
+import { adoptionTarget, announce } from '../malafat/two-way.js';
 import { capReached, nameTaken, patchDates, projectCapacity, projectDates, projectName, projectsOff } from '../projects/rules.js';
 import { ForeignKeyViolation, InsufficientCapacity, UniqueViolation } from '../repositories/memory.js';
 import type { IntegrationProvider, JsonObject, LedgerStore, ProjectRecord, UpdateProjectPatch } from '../repositories/ports.js';
@@ -99,10 +100,20 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         if (customer.status === 'ARCHIVED') throw new ApiError('VALIDATION_FAILED', 'The customer is archived', { field: 'customerId', reason: 'CUSTOMER_ARCHIVED' });
       }
 
+      if (body.linkTo && !reference) throw validationError('LINK_NEEDS_REFERENCE', '`linkTo` needs an `externalReference`', { field: 'linkTo' });
       if (reference) {
         await requireConnectedIntegration(store, organization.id, reference.provider);
         const existing = await findByReference(store, organization.id, reference);
         if (existing) return c.json(serializeProject(await sameCustomerOrConflict(existing.project, customerId), existing.ref), 200);
+        // MUT-1899 (ADR-662 d4, d5): a matter made in MTB3A becomes Malafat's when Malafat links it (`linkTo`).
+        const adopt = await adoptionTarget(store, organization, 'PROJECT', reference.provider, { linkTo: body.linkTo });
+        if (adopt) {
+          const project = (await store.projects.getById(organization.id, adopt))!;
+          await sameCustomerOrConflict(project, customerId);
+          const ref = await store.externalReferences.link({ organizationId: organization.id, entityType: 'PROJECT', entityId: adopt, ...reference }, now);
+          await audit(c, 'project.linked', adopt, { externalReference: reference });
+          return c.json(serializeProject(project, ref), 200);
+        }
       }
 
       const name = v2 ? projectName(body.name) : body.name;
@@ -129,6 +140,7 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
 
       await audit(c, 'project.created', project.id, { customerId: project.customerId, currency: project.currency, ...(v2 ? { hasCustomer: project.customerId !== null } : {}), ...(reference ? { externalReference: reference } : {}) });
       const ref = reference ? await store.externalReferences.findByExternalId(organization.id, reference.provider, 'PROJECT', reference.externalId) : null;
+      if (!reference) await announce(store, organization, 'matter.created', project, now);
       return c.json(serializeProject(project, ref), 201);
     },
   );

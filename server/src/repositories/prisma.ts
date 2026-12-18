@@ -558,6 +558,14 @@ export class PrismaLedgerStore implements LedgerStore {
 
   readonly organizations: OrganizationRepository = {
     create: (input) => translate(() => this.prisma.organization.create({ data: input })),
+    setMoneyOwnerMtb3a: ({ id, enabled, at, audit }) =>
+      this.prisma.$transaction(async (tx) => {
+        const existing = await tx.organization.findUnique({ where: { id } });
+        if (!existing) return null;
+        const organization = await tx.organization.update({ where: { id }, data: { moneyOwnerMtb3aAt: enabled ? (existing.moneyOwnerMtb3aAt ?? at) : null } });
+        if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows([...audit], at) });
+        return organization;
+      }),
     getById: (id) => this.prisma.organization.findUnique({ where: { id } }),
     getByIds: (ids) => this.prisma.organization.findMany({ where: { id: { in: [...ids] } } }),
     getBySlug: (slug) => this.prisma.organization.findUnique({ where: { slug } }),
@@ -5375,7 +5383,7 @@ export class PrismaLedgerStore implements LedgerStore {
           ...(filter.status ? { status: filter.status } : {}),
           ...(filter.origin ? { origin: filter.origin } : {}),
           ...(filter.receiptNumber ? { receiptNumber: filter.receiptNumber } : {}),
-          ...(filter.amountMinor !== undefined ? { amountMinor: filter.amountMinor } : {}),
+          ...(filter.amountMinor !== undefined ? { amountMinor: filter.amountMinor } : filter.amountRange ? { amountMinor: { ...(filter.amountRange.minMinor !== undefined ? { gte: filter.amountRange.minMinor } : {}), ...(filter.amountRange.maxMinor !== undefined ? { lte: filter.amountRange.maxMinor } : {}) } } : {}),
           ...(filter.currency ? { currency: filter.currency } : {}),
           ...(filter.receivedBefore || filter.receivedAfter ? { receivedOn: { ...(filter.receivedBefore ? { lte: filter.receivedBefore } : {}), ...(filter.receivedAfter ? { gte: filter.receivedAfter } : {}) } } : {}),
           // Every OR-shaped condition goes in AND: spread side by side, the cursor's OR used to replace the project's (MUT-61).
@@ -11906,6 +11914,7 @@ async function inboxCustomerTx(tx: Tx, organizationId: string, customer: InboxAp
     const active = await tx.customer.findMany({ where: { organizationId, status: 'ACTIVE' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: CLIENT_NAME_SCAN_MAX, select: { id: true, name: true, taxId: true } });
     const named = clientByName(active, customer.name, customer.taxId);
     if (named) return { customerId: named, created: false };
+    if (customer.findOnly) throw inboxRefusal('CUSTOMER_NOT_FOUND');
     return { customerId: (await createCustomerTx(tx, { organizationId, name: customer.name, email: null, phone: null, notes: null, taxId: customer.taxId }, at)).id, created: true };
   }
   const marker = await tx.walkInCustomer.findUnique({ where: { organizationId } });

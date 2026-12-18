@@ -19,6 +19,8 @@ export function invoiceItem(overrides: Partial<IncomeInvoice> & { fields?: Parti
     editedFields: [],
     issuer: { name: 'Haddad & Partners', registrationNo: '514000000' },
     billToYou: false,
+    draft: false,
+    copy: false,
     rateUnusual: false,
     suggestion: { action: 'add', candidates: [] },
     matchedCustomer: null,
