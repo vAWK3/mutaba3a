@@ -88,6 +88,11 @@
 - Why: Basel decided the 7 drift cases from the after-web-v0.19.1 QA run. Product: a business with no categories saw only "No categories yet" and never the Suggested offers.
 - Changed: `CategoriesDrawer` Empty state renders `CategorySuggested` above it (category_setup only; same component and copy); its New category action stays. Specs: categories picker-groups, match-other-language and new-inline locators scoped to the category listbox and `exact` Add; delivery-note switch-owner Tax invoice chip no longer matches Tax invoice/receipt; get-started card-appears and dismiss-removes expect "Scan your first document" (MUT-2035).
 - Files: `src/hosted/components/CategoriesDrawer.tsx`, `src/hosted/components/__tests__/CategoriesDrawerSuggested.test.tsx`, `qa/specs/portal/{categories,delivery-note,get-started}.spec.ts`.
+## 2026-12-18 - Portal + API (MUT-2216 gaps, epic MUT-2005): reason search, recorded return facts shown
+- Changed: "More reasons" in the bounce drawer has a search box (code or any language). The recorded reason, return day and fee show on the reopened Owed (read from the cheque by `bouncedChequeId`) and on the client statement's "Cheque bounced" line; the statement line's `cheque` gains `returnedOn`, `returnReason`, `returnReasonNote`, `bankFee`.
+- Files: `components/cheques/{BounceDrawer,BouncedChequeFacts,returnFacts}`, `pages/views/ReceivablesList.tsx`, `components/ledger/LedgerCard.tsx`, `server/src/statements/cheque-refs.ts`, `schemas.ts`.
+- Tests: `ToClearList.test.tsx`, `returnFacts.test.ts`, `routes-cheques.test.ts`. Server `tsc` crashed on memory in the light lane (not run); vitest of the route passes.
+
 ## 2026-12-18 - Portal (MUT-2216, epic MUT-2005): Bounced on a received cheque asks for the bank's reason, day and fee
 - Why: the server (MUT-2057) now keeps the return details; the portal bounced at once with none.
 - Changed: Bounced on Received › To clear opens `BounceDrawer` (common reasons as chips, More reasons, Other reason with the bank's words, Returned on, optional Bank fee, Save the fee as an expense); Mark as bounced waits for a reason and posts them with the bounce; toast "Marked as bounced · fee in expenses" with Undo. Issued cheques are unchanged. No new analytics event (the API sends `cheque_bounced`, 2.210.0).
