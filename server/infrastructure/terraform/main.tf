@@ -1329,6 +1329,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2274 (epic MUT-2005): how_to_pay; off = only owners with the `how_to_pay` grant.
+        dynamic "env" {
+          for_each = var.how_to_pay ? { HOW_TO_PAY = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-2006 (epic MUT-2005): customer_reminders
         dynamic "env" {
           for_each = var.customer_reminders ? { CUSTOMER_REMINDERS = "true" } : {}
