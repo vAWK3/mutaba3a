@@ -138,6 +138,11 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
   const summary = summaryOf(findings);
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [changedIds, setChangedIds] = useState<ReadonlySet<string>>(new Set());
+  // MUT-2089: a row whose record went since the check reads Changed since the check, with Check again.
+  const shownChanged = useMemo(() => {
+    const gone = allGroups.flatMap((g) => g.rows).filter((r) => r.gone).map((r) => r.id);
+    return gone.length === 0 ? changedIds : new Set([...changedIds, ...gone]);
+  }, [allGroups, changedIds]);
   const [chosenExpense, setChosenExpense] = useState<Record<string, string>>({});
   const [dismissedOpen, setDismissedOpen] = useState(false);
 
@@ -472,7 +477,7 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
               key={group.kind}
               group={group}
               selectedId={selected?.id ?? null}
-              changedIds={changedIds}
+              changedIds={shownChanged}
               onSelect={setPickedId}
               onExpand={() => setExpanded((current) => new Set(current).add(group.kind))}
             />
@@ -482,7 +487,7 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
           <Pane
             key={selected.id}
             row={selected}
-            changed={changedIds.has(selected.id)}
+            changed={shownChanged.has(selected.id)}
             chosen={chosenExpense[selected.id] ?? selected.candidates[0]?.expenseId ?? ''}
             onChoose={(expenseId) => setChosenExpense((current) => ({ ...current, [selected.id]: expenseId }))}
             readOnly={readOnly}
@@ -505,7 +510,7 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
           <ul className="hp-bc-pairs">
             {shownPairs.map((row) => {
               const gone = leavingPairs.has(row.id);
-              const state: PairState = changedIds.has(row.id) ? 'changed' : stalePairs.has(row.id) || row.finding.status === 'STALE' ? 'stale' : 'open';
+              const state: PairState = shownChanged.has(row.id) ? 'changed' : stalePairs.has(row.id) || row.finding.status === 'STALE' ? 'stale' : 'open';
               return (
                 <PairCard
                   key={row.id}

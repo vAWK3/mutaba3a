@@ -232,3 +232,12 @@ describe('MUT-1422: the expense gaps', () => {
     expect(summaryOf(findings)).toEqual({ fixAll: 0, need: 5 });
   });
 });
+
+describe('MUT-2089: a record gone since the check', () => {
+  it('marks the row gone when a record it names is not in subjects, never when the server named none', () => {
+    const r4 = (expenseId: string) => finding({ rule: 'R4', confidence: 'SUGGESTED', action: 'ADD_RECEIPT', actionArgs: { expenseId }, expenseIds: [expenseId] }, 90);
+    expect(rowOf(r4(E(1)), subjects).gone).toBe(false);
+    expect(rowOf(r4(E(9)), subjects).gone).toBe(true);
+    expect(rowOf(r4(E(9))).gone).toBe(false);
+  });
+});

@@ -103,6 +103,8 @@ export interface Row {
   candidates: Candidate[];
   /** Locked to a bill (MUT-308): no button, only Dismiss. */
   postedByBill: boolean;
+  /** MUT-2089: a record it names is gone (deleted since the check): the row reads Changed since the check, never blanks. */
+  gone: boolean;
   /** An R8 pair; null on every other rule. */
   pair: PairInfo | null;
 }
@@ -152,7 +154,10 @@ export function rowOf(finding: BooksCheckFinding, subjects: BooksCheckSubjects =
   const args = finding.actionArgs;
   const receipt = (id: string, role: SideRole = 'receipt') => receiptSide(subjects.receipts[id], id, role);
   const expense = (id: string) => expenseSide(subjects.expenses[id], id);
-  const base = { id: finding.id, finding, kind: KIND_OF_RULE[finding.rule], exact: finding.confidence === 'EXACT', fixAll: isFixAllRow(finding), candidates: candidatesOf(finding, subjects), pair: null as PairInfo | null };
+  // MUT-2089: only judged when the server named the records (an older server or counts access sends none).
+  const named = subjects !== NO_SUBJECTS;
+  const gone = named && (finding.receiptIds.some((id) => !subjects.receipts[id]) || finding.expenseIds.some((id) => !subjects.expenses[id]));
+  const base = { id: finding.id, finding, kind: KIND_OF_RULE[finding.rule], exact: finding.confidence === 'EXACT', fixAll: isFixAllRow(finding), candidates: candidatesOf(finding, subjects), pair: null as PairInfo | null, gone };
   const lockedExpenseIds = [...finding.expenseIds, ...base.candidates.map((c) => c.expenseId)];
   const postedByBill = lockedExpenseIds.some((id) => subjects.expenses[id]?.postedByBill === true);
   const done = (headline: Side | null, sides: Side[], cause: Cause | null, action: RowAction): Row => ({ ...base, headline, sides, cause, action: postedByBill && action.type !== 'review' ? { type: 'none' } : action, postedByBill });

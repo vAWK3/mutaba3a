@@ -1,4 +1,5 @@
 import { storageKey } from '../attachments/rules.js';
+import { assertExpenseRowWritable, assertExpensePatchWritable } from '../expenses/row-guard.js';
 import { copyChanges, type IssuerIdentityCopy } from '../business-identity/compose.js';
 import { isProofKind } from '../expenses/backing.js';
 import { MemoryOfficeEntries } from './memory-office-entries.js';
@@ -6675,6 +6676,7 @@ export class MemoryLedgerStore implements LedgerStore {
           const bill = this.billMap.get(planned.billId)!;
           const posting = postingFor({ bill, billPaymentId: payment.id, paidOn: input.paidOn, amountMinor: planned.amountMinor, vatPostedBeforeMinor: this.billVatPosted(bill.id), createdByUserId: input.createdByUserId, method: input.method, paymentAccountId: input.paymentAccountId ?? null });
           const expense: ExpenseRecord = { id: randomUUID(), ...posting.expense, vendorId: bill.vendorId, occurredTime: null, version: 1, createdAt: at, updatedAt: at, deletedAt: null };
+          assertExpenseRowWritable(expense);
           assertExpenseVatColumns(expense);
           this.exps.set(expense.id, expense);
           const allocation: BillAllocationRecord = { id: randomUUID(), organizationId, billPaymentId: payment.id, billId: bill.id, amountMinor: planned.amountMinor, vatMinor: posting.vatMinor, expenseId: expense.id, createdAt: new Date(at.getTime() + i) };
@@ -6941,6 +6943,8 @@ export class MemoryLedgerStore implements LedgerStore {
 
   readonly expenses: ExpenseRepository = {
     create: async (input: CreateExpenseInput, at) => {
+      // MUT-2089: never an empty expense, whatever path writes it (a statement's money back may be negative).
+      assertExpenseRowWritable(input, { allowNegative: input.captureSource === STATEMENT_CAPTURE_SOURCE });
       if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('expenses.organizationId');
       // The Postgres foreign key (MUT-182 R17: a type change can delete a category between a route's check and this insert).
       if (input.categoryId !== null && !this.expCats.has(input.categoryId)) throw new ForeignKeyViolation('expenses_categoryId_fkey');
@@ -7042,6 +7046,7 @@ export class MemoryLedgerStore implements LedgerStore {
       return { items, nextCursor: rows.length > page.limit && last ? { occurredOn: last.occurredOn, id: last.id } : null };
     },
     update: async (organizationId, id, expectedVersion, patch: UpdateExpensePatch, at, own, options) => {
+      assertExpensePatchWritable(patch);
       const e = this.exps.get(id);
       if (!e || e.organizationId !== organizationId || e.deletedAt || !ownsRow(e, own)) return { kind: 'not_found' };
       // MUT-312 (§9.2): the old date and the new one (Postgres checks before its version check too).
@@ -8866,6 +8871,8 @@ export class MemoryLedgerStore implements LedgerStore {
             vendorId: entry.expense.vendorId ?? null, allocationNumber: entry.expense.allocationNumber ?? null, occurredTime: entry.expense.occurredTime ?? null,
             version: 1, createdAt: at, updatedAt: at, deletedAt: null,
           };
+          // MUT-2089: as createExpenseRow in Postgres (a statement's money back may be negative).
+          assertExpenseRowWritable(record, { allowNegative: true });
           this.exps.set(record.id, record);
           made.expenseIds.push(record.id);
           made.profileOf![record.id] = target;

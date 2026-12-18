@@ -6902,3 +6902,8 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Units: `linkedPapers.test.ts` (outcome table, waiting payments, visibility matrix); `LinkedPapers.test.tsx` (Link row alone, read-only, paper row without an amount, Unlink with Undo, the link pane from To review).
 - Server: `routes-paper-links.test.ts`, `routes-paper-from-receipt.test.ts`.
 - QA: `qa/features/portal/linked-papers.yaml`, `qa/specs/portal/linked-papers.spec.ts` written, not run (sprint); `link-from-issued` is manual until the issuing fake has papers.
+
+## MUT-2089: Books check rows with no record; empty expenses (ADR-645)
+- `server/src/__tests__/books-check-gone-records.test.ts`: a deleted expense's R4 leaves the report and its count; API 422 for no, zero and negative amounts; the store refuses empty rows on create and update (both stores share the guard; local mode is the memory store); the guard's reasons; a zero statement row refused at Confirm; `liveFindings` unit.
+- `src/hosted/data/__tests__/booksCheckRules.test.ts`: `Row.gone`.
+- QA owed: `portal.books-check.gone-record`.
