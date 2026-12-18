@@ -242,6 +242,7 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const { organization } = c.get('auth');
       const actor = actorOf(c);
       const body = c.req.valid('json');
+      await refuseMalafatSourced(c, store, organization, c.req.valid('param').customerId);
       const patch: UpdateCustomerPatch = {};
       if (body.name !== undefined) patch.name = body.name;
       if (body.email !== undefined) patch.email = body.email;
@@ -441,4 +442,14 @@ async function findByReference(store: LedgerStore, organizationId: string, refer
   if (!ref) return null;
   const customer = await store.customers.getById(organizationId, ref.entityId);
   return customer ? { customer, ref } : null;
+}
+
+/**
+ * MUT-1899 (ADR-649 d8): while Malafat's sync still writes a client on a profile whose money MTB3A owns, a person's edit
+ * would be overwritten, so it is refused 409 MALAFAT_SOURCED (the hold). Lifted with the sync's rethink (slice 2).
+ */
+async function refuseMalafatSourced(c: Context<AppEnv>, store: LedgerStore, organization: Organization, customerId: string): Promise<void> {
+  if (c.get('auth').kind !== 'session' || organization.memberSyncAt === null || organization.moneyOwnerMtb3aAt === null) return;
+  const refs = await store.externalReferences.findByEntities(organization.id, 'CUSTOMER', [customerId]);
+  if (refs.some((r) => r.provider === 'MALAFAT')) throw new ApiError('CONFLICT', 'This client comes from Malafat and is not edited here yet', { reason: 'MALAFAT_SOURCED' });
 }

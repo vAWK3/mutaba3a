@@ -3727,6 +3727,8 @@ export const CustomerSchema = z
     vatTreatment: VatTreatmentSchema.nullable(),
     /** MUT-642: VAT, company or ID number, 9 digits; printed on issued documents. MUT-1866: free text (≤ 32) for a client abroad. */
     taxId: z.string().nullable(),
+    /** MUT-1899 (ADR-649 d6): true while the client has no tax ID; derived, never blocks. Since 1.477.0-mut1899. */
+    noTaxId: z.boolean(),
     address: z.string().nullable(),
     /** MUT-1866: ISO 3166-1 alpha-2; null = the issuer's country (every client before). Since 1.418.0-mut1866. */
     country: z.string().length(2).nullable(),
@@ -7647,7 +7649,7 @@ export const ProvisionPartnerProfileBaseSchema = z.object({
   timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }).default('Asia/Jerusalem'),
 });
 
-/** MUT-1899 (ADR-649 d7): the operator's per-profile switch "MTB3A owns the money". */
+/** MUT-1899 (ADR-649 d7, since 1.477.0-mut1899): the operator's per-profile switch "MTB3A owns the money". */
 export const OperatorMoneyOwnerRequestSchema = z.object({ enabled: z.boolean() }).openapi('OperatorMoneyOwnerRequest');
 export const OperatorMoneyOwnerSchema = z
   .object({

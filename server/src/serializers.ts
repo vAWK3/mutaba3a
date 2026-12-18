@@ -267,6 +267,8 @@ export function serializeCustomer(c: CustomerRecord, reference?: ExternalReferen
     notes: c.notes,
     vatTreatment: c.vatTreatment,
     taxId: c.taxId,
+    // MUT-1899 (ADR-649 d6): derived, never blocking: the client has no tax ID yet.
+    noTaxId: !c.taxId,
     address: c.address,
     country: c.country ?? null,
     taxIdScheme: isForeignCustomer(c) ? ('FOREIGN' as const) : ('IL_TAX_ID' as const),

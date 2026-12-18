@@ -48771,6 +48771,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/organizations/{organizationId}/money-owner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let MTB3A own the money of a Malafat-synced profile, or give it back (MUT-1899, ADR-649)
+         * @description On, the profile’s money (income, expenses, statements, the invoice inbox) is written here as on any Business; its members stay Malafat’s. Off returns it to Malafat’s ledger rules. Audited.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organizationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OperatorMoneyOwnerRequest"];
+                };
+            };
+            responses: {
+                /** @description The switch as it now stands */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorMoneyOwner"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator (or, on a decision, no review for this user) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT with details.reason NOT_MALAFAT_FED: no CONNECTED Malafat integration on this profile */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/organizations/{organizationId}/integrations/{provider}": {
         parameters: {
             query?: never;
@@ -72156,6 +72237,7 @@ export interface components {
             notes: string | null;
             vatTreatment: components["schemas"]["VatTreatment"] & unknown;
             taxId: string | null;
+            noTaxId: boolean;
             address: string | null;
             country: string | null;
             /** @enum {string} */
@@ -80567,6 +80649,19 @@ export interface components {
         RevokeEntitlementGrantResponse: {
             grant: components["schemas"]["EntitlementGrant"];
             revoked: boolean;
+        };
+        OperatorMoneyOwner: {
+            /** Format: uuid */
+            organizationId: string;
+            tenantId: string;
+            /**
+             * Format: date-time
+             * @description Null = off: Malafat’s ledger rules apply; set = MTB3A owns this profile’s money since then
+             */
+            moneyOwnerMtb3aAt: string | null;
+        };
+        OperatorMoneyOwnerRequest: {
+            enabled: boolean;
         };
         OperatorConnectPartnerResponse: {
             integration: components["schemas"]["Integration"];

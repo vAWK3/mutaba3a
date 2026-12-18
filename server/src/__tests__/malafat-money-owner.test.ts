@@ -104,6 +104,19 @@ describe('writing on a switched profile', () => {
     expect(after.status, await after.clone().text()).toBe(201);
   });
 
+  it('a client Malafat wrote is refused 409 MALAFAT_SOURCED to a session, one made here is editable (the hold)', async () => {
+    const { h, firm, as } = await firmWithInbox();
+    const key = { authorization: `Bearer ${firm.orgKey}` };
+    const fromMalafat = await read(await h.app.request('/v1/customers', json({ name: 'Haddad', externalReference: { provider: 'MALAFAT', externalId: `c-${Math.random()}` } }, { ...key, ...idem() })));
+    await switchOn(h, firm);
+    const own = await read(await h.app.request('/v1/customers', json({ name: 'Cohen' }, { ...as, ...idem() })));
+    const patch = (id: string, version: number) => h.app.request(`/v1/customers/${id}`, json({ phone: '0501234567' }, { ...as, 'if-match': String(version) }, 'PATCH'));
+    expect((await patch(own.id, own.version)).status).toBe(200);
+    const refused = await patch(fromMalafat.id, fromMalafat.version);
+    expect(refused.status).toBe(409);
+    expect((await read(refused)).error.details).toMatchObject({ reason: 'MALAFAT_SOURCED' });
+  });
+
   it('a switched profile keeps Malafat-synced members read-only', async () => {
     const { h, firm, as } = await firmWithInbox();
     await switchOn(h, firm);

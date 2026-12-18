@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.476.0-mut2136
+  version: 1.477.0-mut1899
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -12355,6 +12355,8 @@ components:
         taxId:
           type: string
           nullable: true
+        noTaxId:
+          type: boolean
         address:
           type: string
           nullable: true
@@ -12410,6 +12412,7 @@ components:
         - notes
         - vatTreatment
         - taxId
+        - noTaxId
         - address
         - country
         - taxIdScheme
@@ -33112,6 +33115,30 @@ components:
       required:
         - grant
         - revoked
+    OperatorMoneyOwner:
+      type: object
+      properties:
+        organizationId:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+        moneyOwnerMtb3aAt:
+          type: string
+          nullable: true
+          format: date-time
+          description: "Null = off: Malafat’s ledger rules apply; set = MTB3A owns this profile’s money since then"
+      required:
+        - organizationId
+        - tenantId
+        - moneyOwnerMtb3aAt
+    OperatorMoneyOwnerRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+        - enabled
     OperatorConnectPartnerResponse:
       type: object
       properties:
@@ -76557,6 +76584,58 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/OperatorMalafatDelegation"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: 'CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator (or, on a decision, no review for this user)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT with details.reason NOT_MALAFAT_FED: no CONNECTED Malafat integration on this profile"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/organizations/{organizationId}/money-owner:
+    post:
+      tags:
+        - Operator
+      summary: Let MTB3A own the money of a Malafat-synced profile, or give it back (MUT-1899, ADR-649)
+      description: On, the profile’s money (income, expenses, statements, the invoice inbox) is written here as on any Business; its members stay Malafat’s. Off returns it to Malafat’s ledger rules. Audited.
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: organizationId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorMoneyOwnerRequest"
+      responses:
+        "200":
+          description: The switch as it now stands
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorMoneyOwner"
         "401":
           description: Not signed in
           content:
