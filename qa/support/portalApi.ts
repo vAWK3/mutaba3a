@@ -693,7 +693,7 @@ export interface FakeApiSeed {
   /** MUT-1409 (CLIENT_IDENTITY on): each profile's tax identity as seeded (qa/support/identityStub.ts); {} = on, nothing answered yet. */
   identity?: Record<string, Partial<StubIdentity>>;
   /** MUT-260: vendors already saved on the profile (as earlier expenses would have), with their last category. */
-  vendors?: { name: string; categoryId?: string; currency?: string; vat?: VendorVatStub; usual?: { amount: string; currency: string } }[];
+  vendors?: { name: string; categoryId?: string; currency?: string; vat?: VendorVatStub; usual?: { amount: string; currency: string }; registrationNo?: string; phone?: string; email?: string; id?: string }[];
   /**
    * MUT-561: each owned profile's accountants (MUT-559), which turns accountant access on (/v1/me carries `clients`).
    * Absent: the server has ACCOUNTANT_ACCESS off, so /v1/me has no `clients` and every …/accountants call answers 404.
@@ -1313,7 +1313,7 @@ export class FakeApi {
   private readonly expenses;
   private readonly expenseMoveChanges;
   /** MUT-254 (A18): vendors as the server saves them, matched on a minimal exact key (case and spacing only). */
-  private readonly vendors: { id: string; name: string; keys: Set<string>; lastCategoryId: string | null; lastCurrency: string | null; lastVat: VendorVatStub | null; lastUsed: number; usual?: { amount: string; currency: string } }[] = [];
+  private readonly vendors: { id: string; name: string; keys: Set<string>; lastCategoryId: string | null; lastCurrency: string | null; lastVat: VendorVatStub | null; lastUsed: number; usual?: { amount: string; currency: string }; registrationNo?: string; phone?: string; email?: string }[] = [];
   private readonly conversions;
   /** MUT-665: live statement links as the server keeps them: one live link per client and currency; the token is the id's. */
   readonly statementLinks: StubStatementLink[] = [];
@@ -1635,6 +1635,8 @@ export class FakeApi {
       this.linkVendor(v.name, v.categoryId ?? null, { currency: v.currency, vat: v.vat ?? null });
       // MUT-1031: a vendor's usual amount, as GET /v1/vendors reports it when stable.
       if (v.usual) this.vendors.find((x) => x.name === v.name.trim())!.usual = v.usual;
+      // MUT-2251: the details a vendor page shows (a vendor with none reads "No tax ID").
+      Object.assign(this.vendors.find((x) => x.name === v.name.trim())!, { registrationNo: v.registrationNo, phone: v.phone, email: v.email, ...(v.id ? { id: v.id } : {}) });
     }
   }
 
@@ -2702,6 +2704,7 @@ export class FakeApi {
       return json(found);
     }
     if (resource === 'expenses') return this.expenseAnswer(e, id, sub, subId, action);
+    if (resource === 'vendors' && method === 'GET' && id) return this.vendorDetailAnswer(id);
     if (resource === 'vendors' && method === 'GET') return this.vendorAnswer(e);
     if (resource === 'expense-groups') return this.groupAnswer(e, id, sub, subId);
     if (resource === 'fx-rates' && method === 'GET') return this.fxRates === 'unavailable' ? json({ error: { code: 'FX_RATES_UNAVAILABLE', message: 'No rates' } }, 503) : json(this.fxRates);
@@ -4569,8 +4572,15 @@ export class FakeApi {
       .filter((v) => !q || v.name.toLowerCase().includes(q))
       .sort((a, b) => b.lastUsed - a.lastUsed)
       .slice(0, limit)
-      .map((v) => ({ id: v.id, name: v.name, matchedName: v.name, exact: v.keys.has(q.replace(/\s+/g, ' ')), registrationNo: null, phone: null, email: null, lastCategoryId: v.lastCategoryId, lastCurrency: v.lastCurrency, lastVat: v.lastVat, suggestedCategoryId: v.lastCategoryId, usualAmount: v.usual ? { amount: v.usual.amount, amountMinor: v.usual.amount.replace('.', ''), currency: v.usual.currency } : null }));
+      .map((v) => ({ id: v.id, name: v.name, matchedName: v.name, exact: v.keys.has(q.replace(/\s+/g, ' ')), registrationNo: v.registrationNo ?? null, phone: v.phone ?? null, email: v.email ?? null, lastCategoryId: v.lastCategoryId, lastCurrency: v.lastCurrency, lastVat: v.lastVat, suggestedCategoryId: v.lastCategoryId, usualAmount: v.usual ? { amount: v.usual.amount, amountMinor: v.usual.amount.replace('.', ''), currency: v.usual.currency } : null }));
     return json({ items, ranking: ranked ? 'context' : 'recent' });
+  }
+
+  /** GET /v1/vendors/{vendorId} (MUT-2251): the vendor page's details; 404 for a vendor the profile does not have. */
+  private vendorDetailAnswer(id: string) {
+    const v = this.vendors.find((x) => x.id === id);
+    if (!v) return notFound();
+    return json({ id: v.id, name: v.name, registrationNo: v.registrationNo ?? null, phone: v.phone ?? null, email: v.email ?? null, lastCategoryId: v.lastCategoryId, version: 1 });
   }
 
   private scheduleWire() {
@@ -4670,6 +4680,8 @@ export class FakeApi {
         const rows = this.expenses
           .filter((x) => !x.profileId || x.profileId === e.headers['x-mutaba3a-profile'])
           .filter((x) => (!q('categoryId') || x.categoryId === q('categoryId')) && (!q('customerId') || x.customerId === q('customerId')))
+          // MUT-2251 / MUT-2252: a vendor's page and a payment account's page list their own expenses.
+          .filter((x) => (!q('vendorId') || x.vendorId === q('vendorId')) && (!q('paymentAccountId') || (x as { paymentAccountId?: string }).paymentAccountId === q('paymentAccountId')))
           .filter((x) => (!q('from') || x.occurredOn >= q('from')!) && (!q('to') || x.occurredOn <= q('to')!))
           .filter((x) => !group || (q('groupMembership') === 'excluded' ? this.isLeftOut(group, x) : this.isMember(group, x)))
           .sort((a, b) => (a.occurredOn === b.occurredOn ? (a.id < b.id ? 1 : -1) : a.occurredOn < b.occurredOn ? 1 : -1))
@@ -4916,8 +4928,11 @@ export class FakeApi {
 
 /** An expense as lists and writes return it: the receipts belong to the detail read only. */
 function listed(item: StubExpense) {
-  const copy: Partial<StubExpense> = { ...item };
+  const copy: Partial<StubExpense> & { firstReceipt?: { id: string; kind: string } | null } = { ...item };
   delete copy.receipts;
+  // MUT-2251: the list names the first ready receipt (its kind is a plain RECEIPT here), as the server's list does.
+  const ready = item.receipts.find((r) => r.status === 'READY');
+  copy.firstReceipt = ready ? { id: ready.id, kind: 'RECEIPT' } : null;
   return copy;
 }
 
