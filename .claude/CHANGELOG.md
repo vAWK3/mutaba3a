@@ -1,3 +1,8 @@
+## 2026-12-18 - Docs (MUT-1325, epic MUT-2005): the document-types table
+- Why: Basel's option A (2026-12-15): one row per Tax Authority document type, with a call and whether it needs a registration update.
+- Changed: `.claude/designs/mut-1325-document-types.md`, one row per type of spec 1.31 Appendix 1 plus 331, 332 and 348 (what it is, records, allocation, what MTB3A would build and its size, competitors marked secondary, existing ticket, call, registration). The registration answers point to it and say 200 must be ticked when `DELIVERY_NOTES` goes on.
+- Files: `.claude/designs/mut-1325-document-types.md`, `docs/operations/tax-authority/registration/online-form-answers.md`. No code; no tickets filed (proposals listed in the doc for Basel).
+
 ## 2026-12-18 - Website (MUT-2019, epic MUT-2005): llms.txt for AI assistants
 - Why: iCount publishes one; mtb3a.com answered 404 for /llms.txt.
 - Changed: `/llms.txt` is generated at build with the sitemap from the one page registry: `# MTB3A`, one summary line each in Arabic, Hebrew and English, then `## Product` and `## Help` (Features, Tools and Blog appear when those pages ship) with `- [title](url): note` lines, canonical URLs only. A page opts in with `llms` in the registry; every sitemap page does and no other (a test holds the two files to one registry). Netlify serves it `text/plain; charset=utf-8`; the gate's web smoke list checks it. Summary and the three product notes are draft wording (Arabic through arabic-copy-pass, Hebrew by a native reviewer) until Basel approves; help notes are the help pages' own descriptions.
