@@ -1,4 +1,4 @@
-import type { Language } from '../../../lib/i18n/core';
+import type { Language } from '../../../lib/i18n/types';
 import { isolateAmount } from '../../../lib/utils';
 import { formatDecimal } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';

@@ -144,9 +144,7 @@ const ALLOWED_GETS = [
   'GET /v1/receivables/written-off',
   'GET /v1/receivables/{receivableId}',
   'GET /v1/receivables/{receivableId}/credits',
-  // MUT-2008 (REPEAT_DOCUMENTS) and MUT-2007 (SAVED_ITEMS): reads under the grant.
-  'GET /v1/repeat-schedules',
-  'GET /v1/repeat-schedules/{scheduleId}',
+  // MUT-2007 (SAVED_ITEMS): reads under the grant (MUT-2008's repeat reads are listed beside documents due).
   'GET /v1/saved-items',
   'GET /v1/summaries/activity',
   'GET /v1/summaries/customers/{customerId}',

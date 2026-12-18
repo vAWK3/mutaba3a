@@ -83,6 +83,15 @@ describe('the customer order number (MUT-2056)', () => {
 });
 
 describe('the order number suggestion (MUT-2217)', () => {
+  // Epic MUT-2005 (dark): the prefill ships with the price list, behind saved_items.
+  const harness = () => issuingHarness({ store: new MemoryLedgerStore(), quotes: true, savedItems: true });
+
+  it('404 while saved_items is off for the person (no flag, no grant)', async () => {
+    const h = issuingHarness({ store: new MemoryLedgerStore(), quotes: true });
+    const w = await world(h);
+    expect((await h.app.request(`/v1/issuing/order-ref-suggestion?customerId=${w.customerId}`, { headers: w.on })).status).toBe(404);
+  });
+
   it('is the customer’s newest order number, null before any, and another customer’s never leaks', async () => {
     const h = harness();
     const w = await world(h);

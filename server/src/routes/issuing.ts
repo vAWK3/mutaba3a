@@ -1,5 +1,5 @@
 import { grantedAllocator } from '../issuing/allocation-grant.js';
-import { featureOn } from '../feature-grants.js';
+import { featureOn, requireFeature } from '../feature-grants.js';
 import { requestUsage } from '../usage/request.js';
 import { readShortLinkToken } from '../issuing/sms-text.js';
 import type { SmsTransport } from '../sms/ports.js';
@@ -1746,7 +1746,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       summary: 'The order number a new document to this customer starts with (MUT-2217)',
       description: 'The customer order number on the customer\'s newest document that carries one (credit notes excluded), else null. Read-only; the person may change or clear it. 404 for a customer that is not in the profile.',
       security: PERSON_OR_MALAFAT,
-      middleware: [requireScope('issuing:read')] as const,
+      // Epic MUT-2005 (dark): the prefill ships with the price list, behind saved_items (flag or the person's grant), before validation.
+      middleware: [requireScope('issuing:read'), requireFeature(store, 'saved_items')] as const,
       request: { query: OrderRefSuggestionQuerySchema },
       responses: { 200: json('The suggestion', OrderRefSuggestionSchema), ...validationResponse, ...notFoundResponse, ...errorResponses },
     }),
