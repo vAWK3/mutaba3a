@@ -140,7 +140,7 @@
 }
 
 .entity-typeahead-dropdown [role='group'] .entity-typeahead-option {
-  padding-inline-start: var(--space-8, 32px);
+  padding-inline-start: var(--space-8);
 }
 
 /* The New category panel: a name field, Under chips, Add. */

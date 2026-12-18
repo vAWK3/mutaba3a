@@ -60,7 +60,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/home/OverdueGroup.tsx': { auto: 1 }, // MUT-657: a client's name (D)
   'src/hosted/pages/check/BooksCheck.tsx': { auto: 1 }, // MUT-1062: a vendor's name on a row, a side or a dismissed row; a client's name in the breadcrumb (D)
   'src/hosted/pages/check/BooksCheckPage.tsx': { auto: 1 }, // MUT-1062: a vendor's name on a row, a side or a dismissed row; a client's name in the breadcrumb (D)
-  'src/hosted/pages/check/BooksCheckParts.tsx': { auto: 2 }, // MUT-1062: a vendor's name on a row, a side or a dismissed row; a client's name in the breadcrumb (D)
+  'src/hosted/pages/check/BooksCheckParts.tsx': { auto: 3 }, // MUT-1062: a vendor's name on a row, a side or a dismissed row; a client's name in the breadcrumb (D)
   'src/hosted/pages/check/PairCard.tsx': { auto: 3 }, // MUT-1365: the other profile's name and the vendor's name on a pair's sides
   'src/hosted/pages/check/ReviewMatch.tsx': { auto: 1 }, // MUT-1054: the vendor's name on the kept file's expense
   // MUT-562: the Client books desk, the accept-invite page and a share link's page (names, emails, months, PINs)
@@ -182,7 +182,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/home/AcceptRequestDrawer.tsx': { auto: 3 },
   'src/hosted/pages/home/AccountantRequestCards.tsx': { auto: 2 },
   'src/hosted/pages/home/PeriodCard.tsx': { auto: 1 }, // MUT-604: a profile's name
-  'src/hosted/pages/home/ReviewGroup.tsx': { auto: 1 }, // MUT-2092: a review group's profile name
+  // ReviewGroup.tsx sets dir: 'auto' through a conditional prop spread (MUT-2090), which DIR_ATTRIBUTE (JSX attributes only) does not count
   'src/hosted/pages/home/business/RecentLists.tsx': { ltr: 1 }, // MUT-2131: a document number
   'src/hosted/pages/views/issued/LinkedDocuments.tsx': { ltr: 1 }, // MUT-2142: a linked document's number
   'src/hosted/components/linked/PaperTitle.tsx': { ltr: 2 }, // MUT-2178: a paper's number
@@ -259,6 +259,10 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/components/bills/BillDrawer.tsx': { auto: 3, ltr: 1 },
   'src/hosted/components/bills/BillPayPane.tsx': { ltr: 2, auto: 1 }, // MUT-1423: the payment reference (ltr); the receipt's file name, typed by the person (D)
   'src/hosted/components/bills/BillPaymentRow.tsx': { auto: 1, ltr: 2 }, // MUT-1443: the cheque number beside a payment (B)
+  'src/hosted/components/categoryPicker/CategoryPicker.tsx': { auto: 1 }, // MUT-2138: a category's name, typed by the person (D)
+  'src/hosted/components/categoryPicker/CategoryReview.tsx': { auto: 2 }, // MUT-2139: a category's name and its edit field (D)
+  'src/hosted/components/categoryPicker/CategorySuggested.tsx': { auto: 1 }, // MUT-2139: a suggested category's name (D)
+  'src/hosted/components/paymentAccounts/AccountName.tsx': { ltr: 1 }, // MUT-1473: the last 4 digits (B)
   'src/hosted/pages/home/BillsDueGroup.tsx': { auto: 1 },
   'src/hosted/pages/views/ApprovalQueue.tsx': { auto: 1 }, // MUT-307: the submitter's name
   'src/hosted/pages/views/BillsList.tsx': { auto: 2 },

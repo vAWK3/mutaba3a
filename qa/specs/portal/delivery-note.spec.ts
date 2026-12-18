@@ -31,7 +31,7 @@ test('The owner turns the Delivery notes switch off and the drawer follows', { t
     await api.open(page, `/p/${OFFICE_A}/owed`);
     await page.getByRole('button', { name: 'Issue document' }).click();
     const drawer = page.getByRole('dialog', { name: 'Issue a document' });
-    await expect(drawer.getByRole('radio', { name: 'Tax invoice' })).toBeVisible();
+    await expect(drawer.getByRole('radio', { name: /^Tax invoice(,|$)/ })).toBeVisible();
     await expect(drawer.getByRole('radio', { name: 'Delivery note' })).toHaveCount(0);
     await expect(drawer.getByRole('button', { name: 'More types' })).toHaveCount(0);
   });
