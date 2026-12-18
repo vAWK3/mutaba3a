@@ -246,3 +246,19 @@ describe('MUT-1472: nothing about an account reaches a log or an audit event', (
     expect(metadata).not.toMatch(/(?<![\w-])7319(?![\w-])|Zebracard|Quokkacard/);
   });
 });
+
+describe('MUT-2252: GET /v1/expenses?paymentAccountId= (the account page)', () => {
+  it('lists only the expenses paid from that account, archived account included', async () => {
+    const { h, rana, add, patch } = await setup();
+    const visa = await read(await add(rana, { kind: 'CARD', tail: '4821', label: 'Visa' }));
+    const other = await read(await add(rana, { kind: 'CARD', tail: '0093' }));
+    const spend = (paymentAccountId: string, title: string) =>
+      h.app.request('/v1/expenses', json({ occurredOn: '2026-10-20', amount: '12.00', currency: 'ILS', title, paidWith: 'CARD', paymentAccountId }, { ...rana.as, ...idem() }));
+    expect((await spend(visa.id, 'Fuel')).status).toBe(201);
+    expect((await spend(other.id, 'Lunch')).status).toBe(201);
+    const of = async (id: string) => ((await read(await h.app.request(`/v1/expenses?paymentAccountId=${id}`, { headers: rana.as }))).items as Loose[]).map((e) => e.title);
+    expect(await of(visa.id)).toEqual(['Fuel']);
+    expect((await patch(rana, visa, { archived: true })).status).toBe(200);
+    expect(await of(visa.id)).toEqual(['Fuel']);
+  });
+});

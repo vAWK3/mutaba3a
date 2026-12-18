@@ -273,3 +273,11 @@ export function useDeleteExpense(profileId: string) {
     onSuccess: () => invalidateExpenses(queryClient, profileId),
   });
 }
+
+/**
+ * MUT-2252 / MUT-2251: an entity home's own expenses, paid from one card or bank account, or bought from one supplier.
+ * Newest first, 50 a page, every approval state; the list filters (category, dates) don't apply here.
+ */
+export function useEntityExpenses(profileId: string, by: { paymentAccountId: string } | { vendorId: string }) {
+  return useCursorList<ExpenseListItem>(profileKey(profileId, 'expenses', 'entity', by), (cursor) => api.expenses(profileId, { limit: PAGE_LIMIT, ...by, ...(cursor ? { cursor } : {}) }));
+}

@@ -74,19 +74,26 @@ export function RemindDrawer({ profile, customerId, customerName, currency: give
     if (asked.current === key) return;
     asked.current = key;
     setFailed(false);
-    draftMutation.mutate(
-      { currency, language: language ?? 'ar' },
-      {
-        onSuccess: (next) => {
-          setDraft(next);
-          setTicked(new Set(next.items.map((i) => i.receivableId)));
-          setEdited(null);
-          setAsking(null);
-          if (language === undefined) setLanguage(messageLanguageOf(next.language));
-        },
-        onError: () => setFailed(true),
-      },
-    );
+    // mutateAsync and a `live` flag, not callbacks on mutate(): React StrictMode (the dev server, release QA) mounts the effect twice
+    // and drops a mutate() callback of the first run, which left the drawer on "Loading..." for ever.
+    let live = true;
+    draftMutation
+      .mutateAsync({ currency, language: language ?? 'ar' })
+      .then((next) => {
+        if (!live) return;
+        setDraft(next);
+        setTicked(new Set(next.items.map((i) => i.receivableId)));
+        setEdited(null);
+        setAsking(null);
+        if (language === undefined) setLanguage(messageLanguageOf(next.language));
+      })
+      .catch(() => {
+        if (live) setFailed(true);
+      });
+    return () => {
+      live = false;
+      asked.current = '';
+    };
     // draftMutation is stable enough: it only reports through the callbacks above.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currency, language, nonce, online]);

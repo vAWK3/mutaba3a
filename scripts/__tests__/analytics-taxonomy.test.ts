@@ -422,6 +422,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.204.0': '95f8aadc121da72c1b66e9021d33bcbb9eef0052064715fa28174525ceb6174b',
   // Integration of epic MUT-2005, pass three (one bump): MUT-2274 pay_methods_changed {scope, count, has_bank}, has_pay_methods on customer_reminder_sent and serverEvents.customer_reminded, serverEvents pay_page_opened and pay_method_used; the gaps: saved_item_created.source after_issue, document_repeat_set.interval 3 and from issue|offer, document_repeat_offer_declined.
   '2.205.0': 'ea63cfdea6094cb87ff61724a44b2aa8d98f4c9f803b8d77ecee0e4129bdc462',
+  // Release blockers 2026-12-18: moment_shown and moment_answered list push_business_paper_expiring and push_quote_accepted (catalog 1.14.0). The phone's fixture must carry the same bytes.
+  '2.206.0': 'c88b0736f1d095d754232c86343825d5fa4836afeecdeebdbc79f2a82b882f9f',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

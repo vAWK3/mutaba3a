@@ -208,7 +208,8 @@ describe('every route sits inside the matrix', () => {
     // MUT-2274: the business's ways to pay and a customer's (dark here, 404) make 125.
     // MUT-2219 gaps: a document's repeat (GET /v1/issued-documents/{documentId}/repeat) makes 126.
     // MUT-2217 gaps: the order number suggestion (GET /v1/issuing/order-ref-suggestion; dark here, 404) makes 127.
-    expect(SESSION_READS.length).toBe(127);
+    // MUT-2251 entity homes: one supplier (GET /v1/vendors/{vendorId}) makes 128.
+    expect(SESSION_READS.length).toBe(128);
   });
 
   it.each(SCOPED.map((op) => [op.key, op] as const))('%s: each scope is a matrix row, granted by every principal it declares', (_key, op) => {

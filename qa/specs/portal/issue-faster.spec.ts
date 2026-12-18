@@ -9,12 +9,12 @@ import { FakeApi, uid } from '../../support/portalApi';
 const item = (over: Record<string, unknown> = {}) => ({ id: 'a1111111-1111-4111-8111-111111111111', names: { en: 'Design day' }, kind: 'SERVICE', unitPrice: '800.00', currency: 'ILS', pricesIncludeVat: false, vatExempt: false, unit: null, archivedAt: null, useCount: 0, lastUsedAt: null, version: 1, ...over });
 
 const world = () =>
-  new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], invoicing: 'ready', clients: 1, clientNames: ['Al-Nour Development'], extraFeatures: ['saved_items'], documentFeatures: { actions: true } });
+  new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], invoicing: 'ready', clients: 1, clientNames: ['Al-Nour Development'], extraFeatures: ['saved_items', 'quotes'], documentFeatures: { actions: true } });
 
 test('A typed line goes to the price list and the next document picks it', { tag: '@portal.issue-faster.saved-items' }, async ({ page, step }) => {
   const api = world();
   const items: Record<string, unknown>[] = [];
-  await page.route('**/v1/saved-items**', (route) => {
+  await api.stub('**/v1/saved-items**', (route) => {
     if (route.request().method() === 'POST') {
       items.push(item());
       return route.fulfill({ status: 201, json: items[0] });
@@ -27,7 +27,7 @@ test('A typed line goes to the price list and the next document picks it', { tag
     await api.open(page, `/p/${OFFICE_A}/owed?view=documents`);
     await page.getByTestId('issue-open').click();
     await drawer.getByLabel('Description').fill('Design day');
-    await drawer.getByLabel('Price').fill('800');
+    await drawer.getByLabel('Price', { exact: true }).fill('800');
     await drawer.getByTestId('line-add-to-list').click();
     await expect(page.getByText('Added to price list')).toBeVisible();
   });
@@ -37,14 +37,14 @@ test('A typed line goes to the price list and the next document picks it', { tag
     await drawer.getByLabel('Description').fill('Des');
     await drawer.getByTestId('line-picker-option').first().click();
     await expect(drawer.getByLabel('Description')).toHaveValue('Design day');
-    await expect(drawer.getByLabel('Price')).toHaveValue('800.00');
+    await expect(drawer.getByLabel('Price', { exact: true })).toHaveValue('800.00');
   });
 });
 
 test('The price list page lists items and archives with Undo', { tag: '@portal.issue-faster.price-list-page' }, async ({ page, step }) => {
   const api = world();
-  await page.route('**/v1/saved-items/*/archive', (route) => route.fulfill({ json: item({ archivedAt: new Date().toISOString() }) }));
-  await page.route('**/v1/saved-items**', (route) => route.fulfill({ json: { items: [item()] } }));
+  await api.stub('**/v1/saved-items/*/archive', (route) => route.fulfill({ json: item({ archivedAt: new Date().toISOString() }) }));
+  await api.stub('**/v1/saved-items**', (route) => route.fulfill({ json: { items: [item()] } }));
 
   await step('Open the Price list page', async () => {
     await api.open(page, `/p/${OFFICE_A}/price-list`);
@@ -68,11 +68,11 @@ test('The order number on a quote reaches the issued document', { tag: '@portal.
     await page.getByTestId('issue-open').click();
     await drawer.getByRole('radio', { name: 'Quote' }).click();
     await drawer.getByRole('combobox', { name: 'Client' }).fill('Al-Nour');
-    await drawer.getByRole('option', { name: /Al-Nour/ }).click();
+    await drawer.getByRole('option', { name: /Al-Nour/ }).first().click();
     await drawer.getByTestId('issue-order-ref-add').click();
     await drawer.getByLabel('Customer’s order no.').fill('4500-1182');
     await drawer.getByLabel('Description').fill('Brand identity');
-    await drawer.getByLabel('Price').fill('4000');
+    await drawer.getByLabel('Price', { exact: true }).fill('4000');
     await drawer.getByTestId('issue-submit').click();
   });
 
@@ -254,4 +254,41 @@ test('A line typed three times in recent documents shows in the picker and fills
     await expect(drawer.getByLabel('Description')).toHaveValue('Site visit');
     await expect(drawer.getByLabel('Price')).toHaveValue('350.00');
   });
+
+test('The next document starts with the customer’s last order number, and issuing offers Save for next time', { tag: '@portal.issue-faster.save-after-issue' }, async ({ page, step }) => {
+  const api = world();
+  const created: unknown[] = [];
+  await api.stub('**/v1/issuing/order-ref-suggestion**', (route) => route.fulfill({ json: { customerOrderRef: '4500-1182' } }));
+  await api.stub('**/v1/saved-items**', (route) => {
+    if (route.request().method() === 'POST') {
+      created.push(route.request().postDataJSON());
+      return route.fulfill({ status: 201, json: item() });
+    }
+    return route.fulfill({ json: { items: [] } });
+  });
+  const drawer = page.getByRole('dialog', { name: 'Issue a document' });
+
+  await step('Open the issue form and pick the customer: the order number is filled from the last document', async () => {
+    await api.open(page, `/p/${OFFICE_A}/owed?view=documents`);
+    await page.getByTestId('issue-open').click();
+    await drawer.getByRole('combobox', { name: 'Client' }).fill('Al-Nour');
+    await drawer.getByRole('option', { name: /Al-Nour/ }).first().click();
+    await expect(drawer.getByLabel('Customer’s order no.')).toHaveValue('4500-1182');
+    await expect(drawer.getByText('From this customer’s last document')).toBeVisible();
+  });
+
+  await step('Type a line and Issue: the sheet offers the line, ticked', async () => {
+    await drawer.getByLabel('Description').fill('Design day');
+    await drawer.getByLabel('Price', { exact: true }).fill('800');
+    await drawer.getByTestId('issue-submit').click();
+    await expect(page.getByTestId('save-for-next')).toBeVisible();
+    await expect(page.getByTestId('save-for-next-line')).toBeChecked();
+  });
+
+  await step('Press Save: the line joins the price list', async () => {
+    await page.getByTestId('save-for-next-save').click();
+    await expect(page.getByText('Added to price list')).toBeVisible();
+  });
+
+  expect(created).toMatchObject([{ fromLine: { description: 'Design day', unitPrice: '800' } }]);
 });

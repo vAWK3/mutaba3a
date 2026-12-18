@@ -9500,6 +9500,7 @@ function expenseWhere(f: ExpenseFilter): Prisma.ExpenseWhereInput {
     ...(f.unlinked ? { customerId: null } : {}),
     ...(f.paidWith ? { paidWith: { in: [...f.paidWith] } } : {}),
     ...(f.vendorId ? { vendorId: f.vendorId } : {}),
+    ...(f.paymentAccountId ? { paymentAccountId: f.paymentAccountId } : {}),
     ...(f.amountRange ? { amountMinor: { ...(f.amountRange.minMinor !== undefined ? { gte: f.amountRange.minMinor } : {}), ...(f.amountRange.maxMinor !== undefined ? { lte: f.amountRange.maxMinor } : {}) } } : {}),
     // One AND array: the group clause and the search each need their own OR.
     // MUT-2069: `withDocument` is an OR of its own too (its receipts, or its bill's).

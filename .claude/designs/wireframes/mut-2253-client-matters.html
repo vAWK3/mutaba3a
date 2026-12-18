@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>mut-2253-client-matters wireframes</title><style>
+:root{--ink:#1d1b26;--mute:#5d5a6b;--line:#d9d6e3;--soft:#f6f4fb;--canvas:#fbfaf7;--acc:#4b3fa6;--lav:#ece9fb;--mint:#e3f5ea;--mintInk:#1c6b3c;--butter:#fff4cf;--butterInk:#7a5a00;--rose:#fde7ea;--roseInk:#a1253a}
+*{box-sizing:border-box}body{font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);margin:0;padding:24px;background:#fff}
+h1{font-size:20px;margin:0 0 4px}.lede{color:var(--mute);margin:0 0 22px;max-width:980px}
+.alt{border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:28px}.alt>h2{margin:0 0 4px;font-size:17px}.why{margin:0 0 14px;color:var(--mute);max-width:980px}
+.row{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}.cap{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:0 0 6px}
+.frame{border:1px solid var(--line);border-radius:10px;background:var(--canvas);position:relative;overflow:hidden}.desk{width:820px;min-height:360px;padding:16px}.phone{width:330px;min-height:560px;padding:12px;border-radius:26px}
+.pill{display:flex;gap:6px;justify-content:center;margin:-4px 0 12px}.pill span{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:#fff}.pill .on{background:var(--lav);border-color:var(--lav)}
+.title{font-family:Georgia,serif;font-weight:700;font-size:21px}.sub{color:var(--mute);font-size:12px}
+.tabs{display:flex;gap:16px;border-bottom:1px solid var(--line);margin:12px 0}.tabs span{padding:6px 0;font-size:13px;color:var(--mute)}.tabs .on{color:var(--acc);border-bottom:2px solid var(--acc);font-weight:600}
+.strip{display:flex;gap:18px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0;flex-wrap:wrap}.stat .k{font-size:11px;color:var(--mute)}.stat .v{font-family:ui-monospace,monospace;font-weight:600}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:8px;font-size:13px}th,td{text-align:start;padding:7px 9px;border-bottom:1px solid var(--line)}th{font-size:11px;color:var(--mute);font-weight:600}td.n,th.n{text-align:end;font-family:ui-monospace,monospace}
+.rows{background:#fff;border:1px solid var(--line);border-radius:8px}.r{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;border-bottom:1px solid var(--line);min-height:44px}.r:last-child{border-bottom:0}.r .m{font-size:12px;color:var(--mute)}.n{font-family:ui-monospace,monospace}
+.chip{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:600}.warn{background:var(--butter);color:var(--butterInk)}.err{background:var(--rose);color:var(--roseInk)}.ok{background:var(--mint);color:var(--mintInk)}.sel{background:var(--lav);color:var(--acc)}
+.link{color:var(--acc);font-weight:600}.btn{display:inline-block;border:1px solid var(--line);border-radius:8px;padding:5px 11px;font-size:13px;background:#fff}.btn.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:340px;background:#fff;border-inline-start:1px solid var(--line);box-shadow:-8px 0 24px rgba(0,0,0,.08);padding:14px}
+.sheet{position:absolute;inset-inline:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(0,0,0,.1);padding:12px;min-height:330px}
+.dim{opacity:.35}.cols{display:grid;grid-template-columns:260px 1fr;gap:14px}.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.kv .k{font-size:11px;color:var(--mute)}.kv .v{font-weight:600}
+.bar{position:absolute;inset-inline:10px;bottom:10px;display:flex;justify-content:space-around;background:#fff;border:1px solid var(--line);border-radius:16px;padding:7px;font-size:11px}.bar .on{color:var(--acc);font-weight:700}
+.pick{font-size:12px;background:var(--soft);border-radius:8px;padding:8px 10px;margin-top:12px}.note{font-size:12px;color:var(--mute);margin-top:6px}
+.copy td{font-size:12px}.rtl{direction:rtl}
+</style></head><body>
+<h1>MUT-2253 · Matters on the client</h1>
+<p class="lede">Today a client's matters appear only inside Details, as one table per currency (agreed, posted, paid, outstanding). The ask: a clear, read-only list of the client's matters with their money and documents. No creating or managing matters here: Malafat does that (ADR-662 d4).</p>
+
+<div class="alt"><h2>A · A Matters tab on the client</h2>
+<p class="why">The client's tabs become Ledger · Documents · Matters · Details. One row per matter: owed, collected, documents count; a matter in two currencies shows two amounts. A row opens a read-only drawer with that matter's entries and documents.</p>
+<div class="row"><div><p class="cap">Desktop · tab + drawer</p><div class="frame desk">
+<div class="sub">‹ Customers</div><div class="title">Acme Trading Ltd</div>
+<div class="tabs"><span>Ledger</span><span>Documents</span><span class="on">Matters</span><span>Details</span></div>
+<table style="width:440px"><tr><th>Matter</th><th class="n">To collect</th><th class="n">Collected</th><th class="n">Docs</th></tr>
+<tr style="background:var(--lav)"><td>300/2 — Lease dispute</td><td class="n">₪ 12,000</td><td class="n">₪ 8,000</td><td class="n">5</td></tr>
+<tr><td>300/1 — General</td><td class="n">₪ 0</td><td class="n">₪ 2,400</td><td class="n">3</td></tr>
+<tr><td>300/3 — Retainer 2027</td><td class="n">$ 1,500</td><td class="n">—</td><td class="n">1</td></tr></table>
+<div class="drawer"><div class="title" style="font-size:18px">300/2 — Lease dispute</div><div class="sub">Managed in Malafat</div><div class="strip"><div class="stat"><div class="k">Agreed</div><div class="v">₪ 20,000</div></div><div class="stat"><div class="k">To collect</div><div class="v">₪ 12,000</div></div></div><div class="rows"><div class="r"><div>Tax invoice 1042<div class="m">1 Dec · <span class="chip err">Overdue</span></div></div><span class="n">₪ 6,000</span></div><div class="r"><div>Receipt 2211<div class="m">10 Nov</div></div><span class="n">₪ 8,000</span></div></div></div>
+</div></div>
+<div><p class="cap">Phone</p><div class="frame phone"><div class="title">Acme Trading Ltd</div><div class="tabs"><span>Ledger</span><span>Docs</span><span class="on">Matters</span><span>Details</span></div><div class="rows"><div class="r"><div>300/2 — Lease dispute<div class="m">Collected ₪ 8,000 · 5 docs</div></div><span class="n">₪ 12,000</span></div><div class="r"><div>300/1 — General<div class="m">Collected ₪ 2,400 · 3 docs</div></div><span class="n">₪ 0</span></div><div class="r"><div>300/3 — Retainer 2027<div class="m">1 doc</div></div><span class="n">$ 1,500</span></div></div><div class="bar"><span>Home</span><span>Income</span><span>Expenses</span><span class="on">Customers</span></div></div></div></div>
+<div class="pick"><b>Trade-off:</b> clearest home for matters; a fourth tab (only on profiles that have matters, so most profiles keep three).</div></div>
+
+<div class="alt"><h2>B · Matter chips that filter the Ledger and Documents</h2>
+<p class="why">No new tab. Above the Ledger (and Documents) a row of chips: All · each matter with what's left to collect. Choosing a chip narrows the ledger and the strip to that matter. The totals per matter are the chips themselves.</p>
+<div class="row"><div><p class="cap">Desktop · Ledger narrowed to a matter</p><div class="frame desk">
+<div class="title">Acme Trading Ltd</div>
+<div class="tabs"><span class="on">Ledger</span><span>Documents</span><span>Details</span></div>
+<div><span class="chip">All</span> <span class="chip sel">Lease dispute · ₪ 12,000</span> <span class="chip">General · ₪ 0</span> <span class="chip">Retainer 2027 · $ 1,500</span></div>
+<div class="strip"><div class="stat"><div class="k">To collect</div><div class="v">₪ 12,000</div></div><div class="stat"><div class="k">Overdue</div><div class="v">₪ 6,000</div></div><div class="stat"><div class="k">Collected</div><div class="v">₪ 8,000</div></div></div>
+<table><tr><th>Date</th><th>Document</th><th class="n">Amount</th><th class="n">Left</th></tr><tr><td>1 Dec</td><td>Tax invoice 1042 <span class="chip err">Overdue</span></td><td class="n">₪ 6,000</td><td class="n">₪ 6,000</td></tr><tr><td>10 Nov</td><td>Receipt 2211</td><td class="n">₪ 8,000</td><td class="n">—</td></tr></table>
+</div></div>
+<div><p class="cap">Phone</p><div class="frame phone"><div class="title">Acme Trading Ltd</div><div class="tabs"><span class="on">Ledger</span><span>Docs</span><span>Details</span></div><div style="white-space:nowrap;overflow:hidden"><span class="chip">All</span> <span class="chip sel">Lease dispute · ₪ 12,000</span> <span class="chip">General</span></div><div class="strip"><div class="stat"><div class="k">To collect</div><div class="v">₪ 12,000</div></div><div class="stat"><div class="k">Collected</div><div class="v">₪ 8,000</div></div></div><div class="rows"><div class="r"><div>Tax invoice 1042<div class="m">1 Dec · <span class="chip err">Overdue</span></div></div><span class="n">₪ 6,000</span></div></div><div class="bar"><span>Home</span><span>Income</span><span>Expenses</span><span class="on">Customers</span></div></div></div></div>
+<div class="pick"><b>Trade-off:</b> no new tab and works on the ledger people already use; Basel's earlier "no filter" view on the No tax ID mark may apply here too, and many matters overflow the chip row.</div></div>
+
+<div class="alt"><h2>C · Matter cards in Details, each opening a drawer</h2>
+<p class="why">Keep matters in Details, but replace the per-currency table with one card per matter (name, to collect, collected, docs), ordered by what's left to collect. A card opens the same read-only drawer as A.</p>
+<div class="row"><div><p class="cap">Desktop</p><div class="frame desk">
+<div class="title">Acme Trading Ltd</div><div class="tabs"><span>Ledger</span><span>Documents</span><span class="on">Details</span></div>
+<div class="sub">Business details · Contacts (unchanged)</div>
+<div class="grid2" style="grid-template-columns:repeat(3,1fr);margin-top:10px"><div class="card"><b>300/2 — Lease dispute</b><div class="n" style="margin-top:6px">₪ 12,000 to collect</div><div class="sub">Collected ₪ 8,000 · 5 docs</div></div><div class="card"><b>300/3 — Retainer 2027</b><div class="n" style="margin-top:6px">$ 1,500 to collect</div><div class="sub">1 doc</div></div><div class="card"><b>300/1 — General</b><div class="n" style="margin-top:6px">Nothing to collect</div><div class="sub">Collected ₪ 2,400 · 3 docs</div></div></div>
+</div></div>
+<div><p class="cap">Phone</p><div class="frame phone"><div class="title">Acme Trading Ltd</div><div class="tabs"><span>Ledger</span><span>Docs</span><span class="on">Details</span></div><div class="card" style="margin-bottom:8px"><b>Lease dispute</b><div class="n">₪ 12,000 to collect</div><div class="sub">Collected ₪ 8,000 · 5 docs</div></div><div class="card"><b>Retainer 2027</b><div class="n">$ 1,500 to collect</div></div><div class="bar"><span>Home</span><span>Income</span><span>Expenses</span><span class="on">Customers</span></div></div></div></div>
+<div class="pick"><b>Trade-off:</b> least change to the page; matters stay behind Details, which is where people look for contacts, not money.</div></div>
+<p class="note">Copy is English for review; ar/he go through the copy pass after the pick. Phone frames stand for the Flutter app.</p>
+</body></html>

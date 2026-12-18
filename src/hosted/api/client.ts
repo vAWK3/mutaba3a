@@ -803,7 +803,8 @@ const CHANGE_PASSWORD_PATH = '/v1/me/password';
 // MUT-535: the monthly summary's opt-out page is the server's: it changes an account's mail, signed in here or not.
 // MUT-710: mailing a new second-step code is the server's: the page is signed out while it runs.
 // MUT-1384 (ADR-470 §8): a signed-out question goes to the server, never the in-page backend.
-const ALWAYS_REMOTE = /^\/v1\/(upload-links|sessions|account-setup|self-service|signups|account-recovery|sign-in-codes|passkey-challenges|oauth|accountant-invites|invitations|share-links|business-paper-links|form-101|join|auth\/malafat|mail-preferences|two-factor|receipt-email\/verify|support\/public)(\/|\?|$)/;
+// MUT-2214: a customer opens a quote link signed out; its view, accept and PDF are the server's, never the in-page backend's (release QA found the page "couldn't be opened").
+const ALWAYS_REMOTE = /^\/v1\/(upload-links|sessions|account-setup|self-service|signups|account-recovery|sign-in-codes|passkey-challenges|oauth|accountant-invites|invitations|share-links|business-paper-links|quote-links|form-101|join|auth\/malafat|mail-preferences|two-factor|receipt-email\/verify|support\/public)(\/|\?|$)/;
 /**
  * MUT-562: a share link's visitor routes answer 401 SHARE_VIEW_EXPIRED when the visitor's 8 hours end. That is the
  * link page's own PIN-again state, never the end of whoever is signed in on this browser.
@@ -1637,6 +1638,8 @@ export const api = {
     request<PaymentAccount>('POST', '/v1/payment-accounts', { profileId, body, idempotencyKey }),
   updatePaymentAccount: (profileId: string, accountId: string, body: UpdatePaymentAccountRequest, version: number) =>
     request<PaymentAccount>('PATCH', `/v1/payment-accounts/${encodeURIComponent(accountId)}`, { profileId, body, ifMatchVersion: String(version) }),
+  /** MUT-2251: the vendor page's details. */
+  vendor: (profileId: string, vendorId: string) => request<Schemas['VendorDetail']>('GET', `/v1/vendors/${encodeURIComponent(vendorId)}`, { profileId }),
   vendorLastPayment: (profileId: string, vendorId: string) => request<VendorLastPayment>('GET', `/v1/vendors/${encodeURIComponent(vendorId)}/last-payment`, { profileId }),
   /** MUT-1468: an expense that was not paid yet becomes a bill, atomically (the expense is deleted, its receipts move). */
   makeBill: (profileId: string, expenseId: string, body: MakeBillFromExpenseRequest, version: string, idempotencyKey: string) =>

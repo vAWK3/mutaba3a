@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>mut-2252-payment-account-home wireframes</title><style>
+:root{--ink:#1d1b26;--mute:#5d5a6b;--line:#d9d6e3;--soft:#f6f4fb;--canvas:#fbfaf7;--acc:#4b3fa6;--lav:#ece9fb;--mint:#e3f5ea;--mintInk:#1c6b3c;--butter:#fff4cf;--butterInk:#7a5a00;--rose:#fde7ea;--roseInk:#a1253a}
+*{box-sizing:border-box}body{font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);margin:0;padding:24px;background:#fff}
+h1{font-size:20px;margin:0 0 4px}.lede{color:var(--mute);margin:0 0 22px;max-width:980px}
+.alt{border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:28px}.alt>h2{margin:0 0 4px;font-size:17px}.why{margin:0 0 14px;color:var(--mute);max-width:980px}
+.row{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}.cap{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:0 0 6px}
+.frame{border:1px solid var(--line);border-radius:10px;background:var(--canvas);position:relative;overflow:hidden}.desk{width:820px;min-height:360px;padding:16px}.phone{width:330px;min-height:560px;padding:12px;border-radius:26px}
+.pill{display:flex;gap:6px;justify-content:center;margin:-4px 0 12px}.pill span{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:#fff}.pill .on{background:var(--lav);border-color:var(--lav)}
+.title{font-family:Georgia,serif;font-weight:700;font-size:21px}.sub{color:var(--mute);font-size:12px}
+.tabs{display:flex;gap:16px;border-bottom:1px solid var(--line);margin:12px 0}.tabs span{padding:6px 0;font-size:13px;color:var(--mute)}.tabs .on{color:var(--acc);border-bottom:2px solid var(--acc);font-weight:600}
+.strip{display:flex;gap:18px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0;flex-wrap:wrap}.stat .k{font-size:11px;color:var(--mute)}.stat .v{font-family:ui-monospace,monospace;font-weight:600}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:8px;font-size:13px}th,td{text-align:start;padding:7px 9px;border-bottom:1px solid var(--line)}th{font-size:11px;color:var(--mute);font-weight:600}td.n,th.n{text-align:end;font-family:ui-monospace,monospace}
+.rows{background:#fff;border:1px solid var(--line);border-radius:8px}.r{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;border-bottom:1px solid var(--line);min-height:44px}.r:last-child{border-bottom:0}.r .m{font-size:12px;color:var(--mute)}.n{font-family:ui-monospace,monospace}
+.chip{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:600}.warn{background:var(--butter);color:var(--butterInk)}.err{background:var(--rose);color:var(--roseInk)}.ok{background:var(--mint);color:var(--mintInk)}.sel{background:var(--lav);color:var(--acc)}
+.link{color:var(--acc);font-weight:600}.btn{display:inline-block;border:1px solid var(--line);border-radius:8px;padding:5px 11px;font-size:13px;background:#fff}.btn.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:340px;background:#fff;border-inline-start:1px solid var(--line);box-shadow:-8px 0 24px rgba(0,0,0,.08);padding:14px}
+.sheet{position:absolute;inset-inline:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(0,0,0,.1);padding:12px;min-height:330px}
+.dim{opacity:.35}.cols{display:grid;grid-template-columns:260px 1fr;gap:14px}.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.kv .k{font-size:11px;color:var(--mute)}.kv .v{font-weight:600}
+.bar{position:absolute;inset-inline:10px;bottom:10px;display:flex;justify-content:space-around;background:#fff;border:1px solid var(--line);border-radius:16px;padding:7px;font-size:11px}.bar .on{color:var(--acc);font-weight:700}
+.pick{font-size:12px;background:var(--soft);border-radius:8px;padding:8px 10px;margin-top:12px}.note{font-size:12px;color:var(--mute);margin-top:6px}
+.copy td{font-size:12px}.rtl{direction:rtl}
+</style></head><body>
+<h1>MUT-2252 · Payment account home</h1>
+<p class="lede">Bank accounts and cards (card = last 4 digits) get a home: add, edit, remove (history kept), and per account its payments, expenses and statements. Today they only appear as a line inside drawers.</p>
+
+<div class="alt"><h2>A · A section of the profile's settings</h2>
+<p class="why">Profile settings (<code>/profiles/$id/accounts</code>) gets "Payment accounts": a RowGroup of accounts with Add. A row opens the account page: this month in and out, its activity, its statements, and Edit / Remove.</p>
+<div class="row"><div><p class="cap">Desktop · settings list → account</p><div class="frame desk">
+<div class="cols"><div class="rows"><div class="r"><span class="sub">Profile settings</span></div><div class="r"><span>Business details</span></div><div class="r"><span>Invoicing</span></div><div class="r" style="background:var(--lav)"><span>Payment accounts</span></div><div class="r"><span>Sharing</span></div></div>
+<div><div class="title" style="font-size:18px">Payment accounts <span class="btn" style="font-size:12px">Add</span></div>
+<div class="rows" style="margin-top:8px"><div class="r"><div>Leumi · 12-345678<div class="m">Bank account · ILS</div></div><span class="link">›</span></div><div class="r"><div>Visa ••4821<div class="m">Card · statement day 2</div></div><span class="link">›</span></div><div class="r"><div>Isracard ••0093<div class="m">Card</div></div><span class="link">›</span></div></div>
+<div class="note">Removed accounts: a line at the end, "2 removed · Show".</div></div></div>
+</div></div>
+<div><p class="cap">Phone · account page</p><div class="frame phone"><div class="sub">‹ Payment accounts</div><div class="title">Visa ••4821</div><div class="sub">Card · statement day 2 · <span class="link">Edit</span></div>
+<div class="strip"><div class="stat"><div class="k">December</div><div class="v">₪ 3,214</div></div><div class="stat"><div class="k">Without receipt</div><div class="v">4</div></div></div>
+<div class="tabs"><span class="on">Activity</span><span>Statements</span></div>
+<div class="rows"><div class="r"><div>Paz<div class="m">14 Dec · Fuel</div></div><span class="n">₪ 240</span></div><div class="r"><div>Wolt<div class="m">12 Dec · <span class="chip warn">Without receipt</span></div></div><span class="n">₪ 86</span></div><div class="r"><div>Bezeq<div class="m">3 Dec</div></div><span class="n">₪ 389</span></div></div></div></div></div>
+<div class="pick"><b>Trade-off:</b> where people expect to manage accounts; the account's money is two levels deep in settings.</div></div>
+
+<div class="alt"><h2>B · "Accounts" under ✦ More, one card per account</h2>
+<p class="why">A page of its own, reached from ✦ More (next to Reports) and from any account line. Each account is a card with this month's in/out and what needs attention; the card opens the account page (tabs Activity · Statements · Details).</p>
+<div class="row"><div><p class="cap">Desktop</p><div class="frame desk">
+<div class="pill"><span>Home</span><span>Income</span><span>Expenses</span><span>Customers</span><span class="on">✦</span></div>
+<div class="title">Accounts <span class="btn" style="font-size:12px">Add</span></div>
+<div class="grid2" style="grid-template-columns:repeat(3,1fr);margin-top:10px">
+<div class="card"><b>Leumi</b><div class="sub">12-345678 · Bank</div><div class="n" style="margin-top:6px">In ₪ 18,400 · Out ₪ 6,120</div><div class="m sub">December</div></div>
+<div class="card"><b>Visa ••4821</b><div class="sub">Card · day 2</div><div class="n" style="margin-top:6px">₪ 3,214</div><div><span class="chip warn">4 without receipt</span></div></div>
+<div class="card"><b>Isracard ••0093</b><div class="sub">Card</div><div class="n" style="margin-top:6px">₪ 512</div><div><span class="chip warn">Statement due</span></div></div></div>
+</div></div>
+<div><p class="cap">Phone</p><div class="frame phone"><div class="title">Accounts</div><div class="rows" style="margin-top:8px"><div class="r"><div>Leumi<div class="m">Bank · In ₪ 18,400 · Out ₪ 6,120</div></div><span>›</span></div><div class="r"><div>Visa ••4821<div class="m">₪ 3,214 · <span class="chip warn">4 without receipt</span></div></div><span>›</span></div><div class="r"><div>Isracard ••0093<div class="m">₪ 512</div></div><span>›</span></div></div><div style="margin-top:10px"><span class="btn pri">Add account</span></div><div class="bar"><span>Home</span><span>Income</span><span>Expenses</span><span>Customers</span><span class="on">✦</span></div></div></div></div>
+<div class="pick"><b>Trade-off:</b> accounts become a first-class place with their money up front; one more page in ✦ and totals shown openly (the Home totals rule is Home-only, but worth a look).</div></div>
+
+<div class="alt"><h2>C · A drawer from every account line, management in settings</h2>
+<p class="why">Wherever an account line shows (a payment, a statement, an expense), tapping it opens the account drawer (<code>?account=id</code>): details, this month, last activity, Edit / Remove. Adding and the full list stay in profile settings as in A, without an account page.</p>
+<div class="row"><div><p class="cap">Desktop · from an expense</p><div class="frame desk">
+<div class="dim"><div class="title">Expenses</div><table><tr><th>Date</th><th>Vendor</th><th>Paid with</th><th class="n">Amount</th></tr><tr><td>14 Dec</td><td>Paz</td><td><u>Visa ••4821</u></td><td class="n">₪ 240</td></tr><tr><td>12 Dec</td><td>Wolt</td><td>Visa ••4821</td><td class="n">₪ 86</td></tr></table></div>
+<div class="drawer"><div class="title" style="font-size:18px">Visa ••4821</div><div class="sub">Card · statement day 2</div><div class="strip"><div class="stat"><div class="k">December</div><div class="v">₪ 3,214</div></div><div class="stat"><div class="k">Last statement</div><div class="v">2 Dec</div></div></div><div class="rows"><div class="r"><span>14 Dec · Paz</span><span class="n">₪ 240</span></div><div class="r"><span>12 Dec · Wolt</span><span class="n">₪ 86</span></div><div class="r"><span class="link">All of this card ›</span></div></div><div style="margin-top:10px"><span class="link">Edit</span> · <span class="link" style="color:var(--roseInk)">Remove</span></div></div>
+</div></div>
+<div><p class="cap">Phone · sheet</p><div class="frame phone"><div class="dim"><div class="title">Expenses</div><div class="rows"><div class="r"><span>Paz · Visa ••4821</span><span class="n">₪ 240</span></div></div></div><div class="sheet"><div class="title" style="font-size:18px">Visa ••4821</div><div class="strip"><div class="stat"><div class="k">December</div><div class="v">₪ 3,214</div></div></div><div class="rows"><div class="r"><span>14 Dec · Paz</span><span class="n">₪ 240</span></div><div class="r"><span class="link">All of this card ›</span></div></div><div style="margin-top:8px"><span class="link">Edit</span> · <span class="link">Remove</span></div></div></div></div></div>
+<div class="pick"><b>Trade-off:</b> reachable from where people already are; "All of this card" is Expenses filtered, so the account has no page of its own.</div></div>
+<p class="note">Copy is English for review; ar/he go through the copy pass after the pick. Phone frames stand for the Flutter app.</p>
+</body></html>

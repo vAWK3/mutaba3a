@@ -29,7 +29,7 @@ test('The customer accepts a quote from its link', { tag: '@portal.quote-accept.
   await page.route('**/v1/quote-links/view', (route) => route.fulfill({ json: publicQuote() }));
   await page.route('**/v1/quote-links/accept', (route) => {
     sent.push(route.request().postDataJSON());
-    return route.fulfill({ json: publicQuote({ state: 'accepted', acceptance: { name: 'Dana Levi', on: daysAgo(0), at: new Date().toISOString(), source: 'CUSTOMER' } }) });
+    return route.fulfill({ json: publicQuote({ state: 'accepted', acceptance: { name: 'Dana Levi', on: daysAgo(0), at: '2026-12-06T19:40:00.000Z', source: 'CUSTOMER' } }) });
   });
   await page.setViewportSize({ width: 390, height: 800 });
 
@@ -46,6 +46,9 @@ test('The customer accepts a quote from its link', { tag: '@portal.quote-accept.
     await page.getByLabel('Your name').fill('Dana Levi');
     await page.getByRole('button', { name: 'Accept quote' }).click();
     await expect(page.getByTestId('quote-link-accepted')).toContainText('Accepted · Dana Levi');
+    // the accepted time: the day and the 24-hour time, no am/pm
+    await expect(page.getByTestId('quote-link-accepted')).toContainText(/6 December 2026, \d{2}:\d{2}/);
+    await expect(page.getByTestId('quote-link-accepted')).not.toContainText(/[AP]M/);
     await expect(page.getByRole('button', { name: 'Accept quote' })).toHaveCount(0);
   });
 
@@ -74,16 +77,12 @@ test('The owner shares the link and marks the quote accepted', { tag: '@portal.q
     issuedDocs: { [OFFICE_A]: [{ docType: 'QUOTE', number: 7, customerId: C1, customerName: 'Al-Nour Development', gross: '0.00', documentDate: daysAgo(4), lines: [{ description: 'Brand identity', unitPrice: '4000.00' }] }] },
   });
   let acceptance: Record<string, unknown> | null = null;
-  await page.route('**/accept-link', (route) => route.fulfill({ status: 201, json: { id: 'l1', url: 'https://app.example.test/q#qa-token', createdAt: new Date().toISOString(), openCount: 0, lastOpenedAt: null } }));
-  await page.route('**/acceptance', (route) => {
+  await api.stub('**/accept-link', (route) => route.fulfill({ status: 201, json: { id: 'l1', url: 'https://app.example.test/q#qa-token', createdAt: new Date().toISOString(), openCount: 0, lastOpenedAt: null } }));
+  await api.stub('**/acceptance', (route) => {
     acceptance = { name: 'Dana Levi', at: new Date().toISOString(), on: daysAgo(0), source: 'OWNER' };
     return route.fulfill({ status: 201, json: acceptance });
   });
-  await page.route(`**/v1/issued-documents/${QUOTE}`, async (route) => {
-    const response = await route.fetch();
-    const body = (await response.json()) as Record<string, unknown>;
-    return route.fulfill({ response, json: { ...body, acceptance } });
-  });
+  api.patchAnswer(`**/v1/issued-documents/${QUOTE}`, (body) => ({ ...body, acceptance }));
 
   await step('Open the quote and press Share link', async () => {
     await api.open(page, `/p/${OFFICE_A}/documents/issued/${QUOTE}`);
@@ -98,6 +97,7 @@ test('The owner shares the link and marks the quote accepted', { tag: '@portal.q
     await page.getByTestId('quote-mark-save').click();
     await expect(page.getByTestId('quote-accepted-chip')).toHaveText('Accepted');
     await expect(page.getByTestId('quote-accepted')).toContainText('Dana Levi');
+    await expect(page.getByTestId('quote-accepted')).toContainText(/\d{2}:\d{2}/);
     await expect(page.getByTestId('quote-unmark')).toBeVisible();
   });
 });

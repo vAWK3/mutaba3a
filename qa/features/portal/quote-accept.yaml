@@ -21,7 +21,7 @@ features:
     expect:
       - The page shows the business, the lines, the total and Not a tax document
       - Under two characters the field asks for the full name and nothing is sent
-      - After Accept the button is gone and the page reads Accepted with the name and the date
+      - After Accept the button is gone and the page reads Accepted with the name, the date and the 24-hour time (no am/pm)
   - id: expired
     title: A quote past its valid-until date says so and offers no button
     tier: secondary

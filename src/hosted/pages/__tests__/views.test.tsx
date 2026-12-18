@@ -159,9 +159,38 @@ describe('Client detail', () => {
     });
     expect(await screen.findByRole('heading', { name: 'Al-Quds Bakery' })).toBeInTheDocument();
     expect(await screen.findByText('Last payment: Oct 1, 2026')).toBeInTheDocument();
-    const matters = screen.getByRole('table', { name: 'Matters' });
+    // MUT-2253: the matters moved to their own tab.
+    expect(screen.queryByRole('table', { name: 'Matters' })).not.toBeInTheDocument();
+  });
+
+  it('lists the matters with their money on the Matters tab and opens one read-only (MUT-2253)', async () => {
+    const M1 = '00000000-0000-4000-8000-000000000001';
+    const { user, api } = portal(`/p/${ORG_A}/clients/${C1}?tab=matters`, {
+      'GET /v1/customers/c1111111-1111-4111-8111-111111111111': () => ok(CUSTOMERS[0]),
+      'GET /v1/summaries/customers/c1111111-1111-4111-8111-111111111111': () => ok(summary()),
+      'GET /v1/projects': () => ok(page([{ ...PROJECTS[0], id: M1 }])),
+      'GET /v1/receivables': () => ok(page([{ ...receivable('r-1', C1, M1, '6000.00', 'OVERDUE'), title: 'Hearing fee' }])),
+    });
+    const matters = await screen.findByRole('table', { name: 'Matters' });
     expect(within(matters).getByText('Lease dispute')).toBeInTheDocument();
-    expect(within(matters).getByText('₪20,000.00')).toBeInTheDocument();
+    expect(within(matters).getByText('₪9,000.00')).toBeInTheDocument();
+    await user.click(within(matters).getByRole('button', { name: /Lease dispute/ }));
+    const drawer = await screen.findByRole('dialog', { name: 'Lease dispute' });
+    expect(within(drawer).getByText('Managed in Malafat')).toBeInTheDocument();
+    expect(within(drawer).getByText('₪20,000.00')).toBeInTheDocument();
+    expect(await within(drawer).findByText('Hearing fee')).toBeInTheDocument();
+    expect(api.calls.some((c) => c.url.pathname === '/v1/receivables' && c.url.searchParams.get('projectId') === M1)).toBe(true);
+    expect(within(drawer).queryByRole('button', { name: /edit/i })).not.toBeInTheDocument();
+  });
+
+  it('has no Matters tab for a client with no matter money (MUT-2253)', async () => {
+    portal(`/p/${ORG_A}/clients/${C1}?tab=matters`, {
+      'GET /v1/customers/c1111111-1111-4111-8111-111111111111': () => ok(CUSTOMERS[0]),
+      'GET /v1/summaries/customers/c1111111-1111-4111-8111-111111111111': () => ok({ ...summary(), currencies: [{ ...summary().currencies[0], projects: [] }] }),
+      [`GET /v1/customers/${C1}/statement`]: () => fail(404, 'NOT_FOUND'),
+    });
+    expect(await screen.findByRole('tab', { name: 'Details' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Matters' })).not.toBeInTheDocument();
   });
 
   it('opens on the ledger card for this client (MUT-664); Details carries the read-only notice', async () => {

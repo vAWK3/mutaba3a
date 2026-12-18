@@ -59,6 +59,7 @@ const EXPENSE_OPERATIONS = [
   'DELETE /v1/expense-groups/{groupId}',
   // MUT-254 (ADR-183): the vendor typeahead belongs to the expenses domain.
   'GET /v1/vendors',
+  'GET /v1/vendors/{vendorId}',
   'GET /v1/suppliers',
   'PUT /v1/expense-groups/{groupId}/expenses/{expenseId}',
   'DELETE /v1/expense-groups/{groupId}/expenses/{expenseId}',

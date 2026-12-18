@@ -405,6 +405,7 @@
         "invoicing": "הפקת מסמכים",
         "employees": "עובדים",
         "categories": "קטגוריות",
+        "accounts": "אמצעי תשלום",
         "import": "ייבוא מקובץ",
         "export": "ייצוא",
         "members": "חברים",
@@ -948,6 +949,24 @@
       "nameTooLong": "השם ארוך מ־200 תווים.",
       "settled": "מסולק"
     },
+    "vendorPage": {
+      "open": "{name} ›",
+      "back": "הוצאות",
+      "tabs": {
+        "ledger": "תנועות",
+        "documents": "מסמכים",
+        "details": "פרטים"
+      },
+      "thisYear": "השנה",
+      "noExpenses": "עדיין אין הוצאות מול ספק זה",
+      "noDocuments": "עדיין אין קבלה או חשבונית ספק",
+      "more": "הצגת עוד",
+      "taxId": "מספר עוסק או ח.פ.",
+      "noTaxId": "אין מספר עוסק או ח.פ.",
+      "phone": "טלפון",
+      "email": "דוא\"ל",
+      "category": "קטגוריה ברירת מחדל"
+    },
     "client": {
       "back": "כל הלקוחות",
       "clientBook": "ספרי הלקוח",
@@ -957,6 +976,7 @@
       "tabs": {
         "ledger": "כרטסת לקוח",
         "documents": "מסמכים",
+        "matters": "עניינים",
         "details": "פרטים"
       },
       "lastPayment": "תשלום אחרון: {date}",
@@ -966,6 +986,9 @@
       "dueToday": "לתשלום היום",
       "notYetDue": "טרם מועד התשלום",
       "unallocated": "טרם הוקצה",
+      "matterDrawer": {
+        "managed": "מנוהל ב-Malafat"
+      },
       "matters": "עניינים",
       "matterColumns": {
         "matter": "עניין",
@@ -6166,6 +6189,7 @@
         "seeAll": "הצגת לקוחות בלי מספר עוסק או ח.פ.",
         "count": {
           "one": "לקוח אחד בלי מספר עוסק או ח.פ.",
+          "two": "שני לקוחות בלי מספר עוסק או ח.פ.",
           "other": "{count} לקוחות בלי מספר עוסק או ח.פ."
         }
       },
@@ -9274,6 +9298,10 @@
     "paymentAccounts": {
       "card": "כרטיס",
       "account": "חשבון",
+      "removed": "הוסרו ({n})",
+      "removedOne": "הוסר",
+      "thisMonth": "החודש",
+      "noActivity": "עדיין אין הוצאות ששולמו מחשבון זה",
       "addCard": "הוספת כרטיס",
       "addBank": "הוספת חשבון בנק",
       "add": "הוספה",

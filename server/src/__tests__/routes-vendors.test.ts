@@ -384,3 +384,18 @@ describe('vendor defaults: currency and VAT (MUT-303)', () => {
     });
   });
 });
+
+describe('GET /v1/vendors/{vendorId} and ?vendorId= on expenses (MUT-2251)', () => {
+  it('answers the vendor page: its name, no tax ID as null, its default category; 404 on another profile', async () => {
+    const { app, as, b, create, category } = await setup();
+    const phone = await category('Phone');
+    const first = await create({ vendor: 'Bezeq', categoryId: phone.id });
+    await create({ vendor: 'Paz' });
+    const res = await app.request(`/v1/vendors/${first.vendorId}`, { headers: as() });
+    expect(res.status).toBe(200);
+    expect(await read(res)).toMatchObject({ id: first.vendorId, name: 'Bezeq', registrationNo: null, lastCategoryId: phone.id });
+    const list = await read(await app.request(`/v1/expenses?vendorId=${first.vendorId}`, { headers: as() }));
+    expect(list.items.map((e: Loose) => e.vendor)).toEqual(['Bezeq']);
+    expect((await app.request(`/v1/vendors/${first.vendorId}`, { headers: as(b.id) })).status).toBe(404);
+  });
+});

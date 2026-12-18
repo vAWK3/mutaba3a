@@ -6618,6 +6618,8 @@ export interface ExpenseFilter {
   paidWith?: readonly PaymentMethod[];
   /** MUT-1988: this supplier's expenses (`vendorId`). */
   vendorId?: string;
+  /** MUT-2252: paid from this card or bank account (the account's own page). */
+  paymentAccountId?: string;
   /** MUT-1988: the amount range in `currency`'s minor units (the route insists on a currency). */
   amountRange?: AmountRange;
 }
