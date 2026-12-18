@@ -44,8 +44,9 @@ export const PartnerBusinessIdentityWrittenSchema = PartnerBusinessIdentitySchem
 export const PartnerEventSchema = z
   .object({
     seq: z.number().int().openapi({ description: 'Orders the feed. Pass the last one you handled as `after`.' }),
-    type: z.enum(['business_identity.changed']),
+    type: z.enum(['business_identity.changed', 'customer.changed', 'matter.created']).openapi({ description: 'MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. Ignore a type you do not know.' }),
     profileId: z.string().uuid(),
+    entityId: z.string().uuid().nullable().openapi({ description: 'The customer or project of an entity event; null for business_identity.changed. Since 1.480.0-mut1899.' }),
     version: z.number().int().openapi({ description: 'The version the change produced; re-read when yours is older.' }),
     occurredAt: z.string().datetime(),
   })

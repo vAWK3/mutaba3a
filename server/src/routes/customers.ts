@@ -21,6 +21,7 @@ import { defaultPack } from '../jurisdictions/index.js';
 import { customerTaxIdGap, type CustomerTaxFacts } from '../tax-identity/required.js';
 import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
+import { adoptionTarget, announce } from '../malafat/two-way.js';
 import { UniqueViolation } from '../repositories/memory.js';
 import type { IntegrationProvider, CustomerRecord, IssuedDocumentRecord, LedgerStore, Organization, UpdateCustomerPatch } from '../repositories/ports.js';
 import {
@@ -141,14 +142,22 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (auth.kind === 'session' && reference) {
         throw validationError('EXTERNAL_REFERENCE_NOT_ALLOWED', 'A session has no external reference to link', { field: 'externalReference' });
       }
+      if (body.linkTo && !reference) throw validationError('LINK_NEEDS_REFERENCE', '`linkTo` needs an `externalReference`', { field: 'linkTo' });
 
+      const { country, taxId } = countryAndTaxId(body.country, body.taxId);
       if (reference) {
         await requireConnectedIntegration(store, organization.id, reference.provider);
         const existing = await findByReference(store, organization.id, reference);
         if (existing) return c.json(serializeCustomer(existing.customer, existing.ref), 200);
+        // MUT-1899 (ADR-649 d3): on a profile whose money MTB3A owns, Malafat's client adopts the customer made here.
+        const adopt = await adoptionTarget(store, organization, 'CUSTOMER', reference.provider, { linkTo: body.linkTo, taxId });
+        if (adopt) {
+          const ref = await store.externalReferences.link({ organizationId: organization.id, entityType: 'CUSTOMER', entityId: adopt, ...reference }, now);
+          await store.audit.append({ organizationId: organization.id, actorType: actor.actorType, actorId: actor.actorId, action: 'customer.linked', entityType: 'customer', entityId: adopt, metadata: { externalReference: reference }, requestId: c.get('requestId') });
+          return c.json(serializeCustomer((await store.customers.getById(organization.id, adopt))!, ref), 200);
+        }
       }
 
-      const { country, taxId } = countryAndTaxId(body.country, body.taxId);
       const kindFields = customerKindFields(body.kind ?? 'PERSON', body.contactName);
       assertCustomerTaxId(c, { kind: kindFields.kind, taxId, country }, true);
       let customer: CustomerRecord;
@@ -177,6 +186,7 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         requestId: c.get('requestId'),
       });
       const ref = reference ? await store.externalReferences.findByExternalId(organization.id, reference.provider, 'CUSTOMER', reference.externalId) : null;
+      if (!reference) await announce(store, organization, 'customer.changed', customer, now);
       return c.json(serializeCustomer(customer, ref), 201);
     },
   );
@@ -242,7 +252,6 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const { organization } = c.get('auth');
       const actor = actorOf(c);
       const body = c.req.valid('json');
-      await refuseMalafatSourced(c, store, organization, c.req.valid('param').customerId);
       const patch: UpdateCustomerPatch = {};
       if (body.name !== undefined) patch.name = body.name;
       if (body.email !== undefined) patch.email = body.email;
@@ -302,6 +311,7 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         requestId: c.get('requestId'),
       });
       const refs = await referencesByEntity(store, organization.id, 'CUSTOMER', [result.record.id]);
+      if (c.get('auth').kind !== 'apiKey') await announce(store, organization, 'customer.changed', result.record, c.get('now')());
       return c.json(serializeCustomer(result.record, refs.get(result.record.id)), 200);
     },
   );
@@ -444,12 +454,3 @@ async function findByReference(store: LedgerStore, organizationId: string, refer
   return customer ? { customer, ref } : null;
 }
 
-/**
- * MUT-1899 (ADR-649 d8): while Malafat's sync still writes a client on a profile whose money MTB3A owns, a person's edit
- * would be overwritten, so it is refused 409 MALAFAT_SOURCED (the hold). Lifted with the sync's rethink (slice 2).
- */
-async function refuseMalafatSourced(c: Context<AppEnv>, store: LedgerStore, organization: Organization, customerId: string): Promise<void> {
-  if (c.get('auth').kind !== 'session' || organization.memberSyncAt === null || organization.moneyOwnerMtb3aAt === null) return;
-  const refs = await store.externalReferences.findByEntities(organization.id, 'CUSTOMER', [customerId]);
-  if (refs.some((r) => r.provider === 'MALAFAT')) throw new ApiError('CONFLICT', 'This client comes from Malafat and is not edited here yet', { reason: 'MALAFAT_SOURCED' });
-}

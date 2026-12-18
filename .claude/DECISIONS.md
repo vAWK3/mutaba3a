@@ -12060,3 +12060,10 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 **Overrides.** MUT-1894 decision 2 and BAR-37 decision 2 (Malafat as sole owner of clients; MTB3A never creates them), and MUT-1899's third acceptance criterion (no client created by an import). Matters remain Malafat's, so the second half of those decisions stands.
 
 **Consequences.** MUT-1899 grows from lifting one gate to a switch, the General-matter rule and the entity's roles; MUT-1894 becomes the general version of decision 7. Malafat's client screens (MAL tickets) read from MTB3A after 2027-01-14. Until decision 8 is lifted, an import on Sader links to an existing customer by tax ID or exact name and otherwise asks, and does not create one.
+
+**Amendment, 2026-12-18 (Basel: "do the full integration between Malafat and MTB3A"; mechanism for d3, d5; d8 lifted).**
+- d8 is lifted: on a switched profile a person edits every client, Malafat's included, and an import creates clients. Malafat pushes no renames (its sync links lazily and only PATCHes `vatTreatment`, with If-Match), so nothing overwrites an edit made here.
+- d5 by pull, not push: MTB3A records `customer.changed` (create, edit, a client an import made) and `matter.created` on the existing partner feed `/partner/v1/{provider}/events` (ADR-557), for the profile's MALAFAT connection only, with `entityId`. Malafat re-reads with its key. MTB3A never calls Malafat.
+- d3 linking: Malafat's `POST /v1/customers|projects` with its `externalReference` adopts instead of copying: `linkTo` names the entity, or a customer with the same tax ID is taken. 409 ALREADY_LINKED, 422 LINK_NOT_ALLOWED off a switched profile.
+- d4: "New matter" is made in MTB3A as a project of the client and announced as `matter.created`; Malafat creates its matter and links it with `linkTo`, after which it is Malafat's. The General matter is Malafat's own (it makes one per client); for a client made here, Malafat makes it when it adopts the client and links it back.
+- Events are written after the request's own write, not in its transaction; a lost one is repaired by Malafat's periodic re-read of GET /v1/customers.

@@ -104,17 +104,13 @@ describe('writing on a switched profile', () => {
     expect(after.status, await after.clone().text()).toBe(201);
   });
 
-  it('a client Malafat wrote is refused 409 MALAFAT_SOURCED to a session, one made here is editable (the hold)', async () => {
+  it('a client Malafat wrote is editable here once the switch is on (ADR-649 d8 lifted, 2026-12-18)', async () => {
     const { h, firm, as } = await firmWithInbox();
     const key = { authorization: `Bearer ${firm.orgKey}` };
     const fromMalafat = await read(await h.app.request('/v1/customers', json({ name: 'Haddad', externalReference: { provider: 'MALAFAT', externalId: `c-${Math.random()}` } }, { ...key, ...idem() })));
     await switchOn(h, firm);
-    const own = await read(await h.app.request('/v1/customers', json({ name: 'Cohen' }, { ...as, ...idem() })));
-    const patch = (id: string, version: number) => h.app.request(`/v1/customers/${id}`, json({ phone: '0501234567' }, { ...as, 'if-match': String(version) }, 'PATCH'));
-    expect((await patch(own.id, own.version)).status).toBe(200);
-    const refused = await patch(fromMalafat.id, fromMalafat.version);
-    expect(refused.status).toBe(409);
-    expect((await read(refused)).error.details).toMatchObject({ reason: 'MALAFAT_SOURCED' });
+    const res = await h.app.request(`/v1/customers/${fromMalafat.id}`, json({ phone: '0501234567' }, { ...as, 'if-match': String(fromMalafat.version) }, 'PATCH'));
+    expect(res.status, await res.clone().text()).toBe(200);
   });
 
   it('a switched profile keeps Malafat-synced members read-only', async () => {
@@ -175,3 +171,69 @@ describe('POST /v1/operator/organizations/{id}/money-owner', () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe('MUT-1899 (ADR-649 d3, d5): the two-way link on a switched profile', () => {
+  const ref = () => ({ provider: 'MALAFAT', externalId: `m-${Math.random().toString(36).slice(2)}` });
+  const keyOf = (firm: MalafatFirm) => ({ authorization: `Bearer ${firm.orgKey}` });
+  const feed = async (h: DelegatedHarness) => h.store.partnerEvents.feed('MALAFAT', { afterSeq: 0, limit: 500, at: h.now() });
+
+  it('a client made here is announced to Malafat; Malafat’s own writes and an unswitched profile announce nothing', async () => {
+    const { h, firm, as } = await firmWithInbox();
+    const quiet = await read(await h.app.request('/v1/customers', json({ name: 'Before' }, { ...keyOf(firm), ...idem() })));
+    await switchOn(h, firm);
+    const made = await read(await h.app.request('/v1/customers', json({ name: 'Cohen' }, { ...as, ...idem() })));
+    await h.app.request(`/v1/customers/${made.id}`, json({ phone: '0501234567' }, { ...as, 'if-match': String(made.version) }, 'PATCH'));
+    await h.app.request('/v1/customers', json({ name: 'From Malafat', externalReference: ref() }, { ...keyOf(firm), ...idem() }));
+    const events = (await feed(h)).filter((e) => e.organizationId === firm.organizationId);
+    expect(events.map((e) => [e.type, e.entityId, e.version])).toEqual([
+      ['customer.changed', made.id, 1],
+      ['customer.changed', made.id, 2],
+    ]);
+    expect(events.some((e) => e.entityId === quiet.id)).toBe(false);
+  });
+
+  it('Malafat’s link adopts the customer with the same tax ID instead of a second copy', async () => {
+    const { h, firm, as } = await firmWithInbox();
+    await switchOn(h, firm);
+    const made = await read(await h.app.request('/v1/customers', json({ name: 'Gamma Ltd', kind: 'BUSINESS', taxId: '512345679' }, { ...as, ...idem() })));
+    const linked = await h.app.request('/v1/customers', json({ name: 'Gamma', taxId: '512345679', externalReference: ref() }, { ...keyOf(firm), ...idem() }));
+    expect(linked.status, await linked.clone().text()).toBe(200);
+    const body = await read(linked);
+    expect(body.id).toBe(made.id);
+    expect(body.externalReference).toMatchObject({ provider: 'MALAFAT' });
+  });
+
+  it('linkTo adopts a named customer once; a second Malafat record for it is 409 ALREADY_LINKED', async () => {
+    const { h, firm, as } = await firmWithInbox();
+    await switchOn(h, firm);
+    const made = await read(await h.app.request('/v1/customers', json({ name: 'Levi' }, { ...as, ...idem() })));
+    const first = await h.app.request('/v1/customers', json({ name: 'Levi', externalReference: ref(), linkTo: made.id }, { ...keyOf(firm), ...idem() }));
+    expect(first.status, await first.clone().text()).toBe(200);
+    const second = await h.app.request('/v1/customers', json({ name: 'Levi', externalReference: ref(), linkTo: made.id }, { ...keyOf(firm), ...idem() }));
+    expect(second.status).toBe(409);
+    expect((await read(second)).error.details).toMatchObject({ reason: 'ALREADY_LINKED' });
+  });
+
+  it('linkTo is refused on a profile whose money Malafat still owns', async () => {
+    const { h, firm } = await firmWithInbox();
+    const made = await read(await h.app.request('/v1/customers', json({ name: 'Levi', externalReference: ref() }, { ...keyOf(firm), ...idem() })));
+    const res = await h.app.request('/v1/customers', json({ name: 'Levi', externalReference: ref(), linkTo: made.id }, { ...keyOf(firm), ...idem() }));
+    expect(res.status).toBe(422);
+    expect((await read(res)).error.details).toMatchObject({ reason: 'LINK_NOT_ALLOWED' });
+  });
+
+  it('a matter made here is announced as matter.created, and Malafat adopts it with linkTo', async () => {
+    const { h, firm, as } = await firmWithInbox();
+    await switchOn(h, firm);
+    const client = await read(await h.app.request('/v1/customers', json({ name: 'Haddad' }, { ...as, ...idem() })));
+    const matter = await h.app.request('/v1/projects', json({ name: 'Retainer 2027', customerId: client.id, currency: 'ILS' }, { ...as, ...idem() }));
+    expect(matter.status, await matter.clone().text()).toBe(201);
+    const project = await read(matter);
+    const events = (await feed(h)).filter((e) => e.type === 'matter.created');
+    expect(events.map((e) => e.entityId)).toEqual([project.id]);
+    const adopted = await h.app.request('/v1/projects', json({ name: 'M-12 — Retainer 2027', customerId: client.id, currency: 'ILS', externalReference: ref(), linkTo: project.id }, { ...keyOf(firm), ...idem() }));
+    expect(adopted.status, await adopted.clone().text()).toBe(200);
+    expect((await read(adopted)).id).toBe(project.id);
+  });
+});
+

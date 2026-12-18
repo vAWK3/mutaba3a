@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.479.0-mut1899
+  version: 1.480.0-mut1899
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -12498,6 +12498,9 @@ components:
           maxLength: 120
         externalReference:
           $ref: "#/components/schemas/ExternalReference"
+        linkTo:
+          type: string
+          format: uuid
       required:
         - name
     CustomerPage:
@@ -13265,6 +13268,9 @@ components:
           maxLength: 2000
         externalReference:
           $ref: "#/components/schemas/ExternalReference"
+        linkTo:
+          type: string
+          format: uuid
       required:
         - name
     ProjectPage:
@@ -32644,9 +32650,17 @@ components:
           type: string
           enum:
             - business_identity.changed
+            - customer.changed
+            - matter.created
+          description: "MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. Ignore a type you do not know."
         profileId:
           type: string
           format: uuid
+        entityId:
+          type: string
+          nullable: true
+          format: uuid
+          description: The customer or project of an entity event; null for business_identity.changed. Since 1.480.0-mut1899.
         version:
           type: integer
           description: The version the change produced; re-read when yours is older.
@@ -32657,6 +32671,7 @@ components:
         - seq
         - type
         - profileId
+        - entityId
         - version
         - occurredAt
       description: "Ids and a version, never a value: re-read the business identity. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970."

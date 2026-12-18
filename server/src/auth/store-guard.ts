@@ -388,7 +388,8 @@ export const STORE_ACCESS: StoreAccess = {
   businessBrand: { get: { read: 'issuing' }, save: { write: 'issuing' }, changed: { write: 'issuing' } },
   // MUT-1970 (ADR-557): the partner outbox. Written only inside the identity writers' own transactions; read by the
   // partner door and the drift job, both on the store beneath the guard (no person).
-  partnerEvents: { businessIdentityVersion: 'operator', feed: 'operator', laggingConnections: 'operator' },
+  // MUT-1899: an entity event is bookkeeping of a write the route already allowed.
+  partnerEvents: { businessIdentityVersion: 'operator', feed: 'operator', laggingConnections: 'operator', entityChanged: 'control' },
   audit: { append: 'control', listByOrganization: 'read', list: 'read' },
   idempotency: { claim: 'control', get: 'read', complete: 'control', fail: 'control' },
   // MUT-131: partitioned by user, not organization — an API key has no person behind it (MUT-66's rationale for inboxEntries, below).

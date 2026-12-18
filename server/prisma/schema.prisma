@@ -4231,9 +4231,11 @@ model PartnerEvent {
   provider       IntegrationProvider
   integrationId  String              @db.Uuid
   organizationId String              @db.Uuid
-  /// business_identity.changed
+  /// business_identity.changed | customer.changed | matter.created
   type           String              @db.VarChar(64)
   version        Int
+  /// MUT-1899: the customer or project of customer.changed / matter.created
+  entityId       String?             @db.Uuid
   createdAt      DateTime
   deliveredAt    DateTime?
 

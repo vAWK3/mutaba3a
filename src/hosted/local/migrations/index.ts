@@ -448,6 +448,12 @@ export function addCategoryGroupFields(snapshot: StoredSnapshot): StoredSnapshot
   return { ...snapshot, maps: { ...snapshot.maps, expCats: new Map([...expCats].map(([id, c]) => [id, { ...c, groupKey: null }])) } };
 }
 
+/** MUT-1899 (ADR-649 d7), 43 → 44: a profile gains the operator's "MTB3A owns the money" stamp; never set on a device: null. */
+export function addMoneyOwner(snapshot: StoredSnapshot): StoredSnapshot {
+  const orgs = snapshot.maps.orgs as Map<string, Omit<Organization, 'moneyOwnerMtb3aAt'>>;
+  return { ...snapshot, maps: { ...snapshot.maps, orgs: new Map([...orgs].map(([id, o]) => [id, { ...o, moneyOwnerMtb3aAt: null }])) } };
+}
+
 /** MUT-642, 20 → 21: a customer gains a VAT/company number and an address, both unknown on a device: null. */
 function addCustomerTaxId(snapshot: StoredSnapshot): StoredSnapshot {
   const custs = snapshot.maps.custs as Map<string, Omit<CustomerRecord, 'taxId' | 'address'>>;
@@ -525,6 +531,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { from: 40, to: 41, migrate: addCustomerCountry },
   { from: 41, to: 42, migrate: addStatementDay },
   { from: 42, to: 43, migrate: addCategoryGroupFields },
+  { from: 43, to: 44, migrate: addMoneyOwner },
 ];
 
 /**

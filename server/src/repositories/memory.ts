@@ -483,7 +483,7 @@ import { pickOffice } from '../accountants/office.js';
  * 43 (MUT-2136, ADR-648): `expCats` gained `groupKey` (null on every category a device holds: resolved
  *    from the preset entry). (`orgs` gained an optional `categoriesReviewedAt`, written only once set.)
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 43;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 44;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
@@ -8681,6 +8681,7 @@ export class MemoryLedgerStore implements LedgerStore {
     businessIdentityVersion: (organizationId) => this.partnerEventRows.businessIdentityVersion(organizationId),
     feed: (provider, page) => this.partnerEventRows.feed(provider, page),
     laggingConnections: (before) => this.partnerEventRows.laggingConnections(before),
+    entityChanged: (organizationId, type, entityId, version, at) => this.partnerEventRows.entityChanged(organizationId, type, entityId, version, at),
   };
   /** MUT-1599: internal notes on issued documents; each write appends its own audit row. */
   private readonly documentNoteRows = new MemoryDocumentNotes((event) => this.audit.append(event));

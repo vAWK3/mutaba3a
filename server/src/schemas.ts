@@ -3774,6 +3774,8 @@ export const CreateCustomerRequestSchema = z
     contactName: z.string().trim().min(1).max(120).optional(),
     /** When present and already known, the existing customer is returned (200) instead of a duplicate. */
     externalReference: ExternalReferenceSchema.optional(),
+    /** MUT-1899 (ADR-649 d3): with `externalReference`, on a profile whose money MTB3A owns: adopt this existing entity instead of creating one (409 ALREADY_LINKED when it has a Malafat reference; 422 LINK_NOT_ALLOWED elsewhere). An API key only. Since 1.480.0-mut1899. */
+    linkTo: z.string().uuid().optional(),
   })
   .openapi('CreateCustomerRequest');
 
@@ -3833,6 +3835,8 @@ export const CreateProjectRequestSchema = z
     endOn: IsoDateSchema.optional(),
     notes: projectNotes.optional(),
     externalReference: ExternalReferenceSchema.optional(),
+    /** MUT-1899 (ADR-649 d3): with `externalReference`, on a profile whose money MTB3A owns: adopt this existing entity instead of creating one (409 ALREADY_LINKED when it has a Malafat reference; 422 LINK_NOT_ALLOWED elsewhere). An API key only. Since 1.480.0-mut1899. */
+    linkTo: z.string().uuid().optional(),
   })
   .openapi('CreateProjectRequest');
 

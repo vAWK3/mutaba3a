@@ -667,7 +667,7 @@ describe('what the portal’s and the phone’s lists read (MUT-509)', () => {
   });
 });
 
-describe('MUT-1899 link or ask on a Malafat-synced profile whose money MTB3A owns', () => {
+describe('MUT-1899 import on a Malafat-synced profile whose money MTB3A owns', () => {
   const synced = (w: World) => {
     const org = (w.store as unknown as { orgs: Map<string, { memberSyncAt: Date | null; moneyOwnerMtb3aAt: Date | null }> }).orgs.get(w.profileId)!;
     org.memberSyncAt = new Date('2026-11-12T10:00:00Z');
@@ -683,24 +683,23 @@ describe('MUT-1899 link or ask on a Malafat-synced profile whose money MTB3A own
     expect(body.results[0]).toMatchObject({ status: 'approved', outcome: { customerId } });
   });
 
-  it('asks (CUSTOMER_NOT_FOUND) when no client matches, and creates none', async () => {
+  it('creates the client when none matches (ADR-649 d8 lifted: Malafat learns it from the partner feed)', async () => {
     const w = await world();
     synced(w);
     const before = (await w.store.customers.list(w.profileId, {}, { limit: 100, cursor: null })).items.length;
     const [id] = await uploaded(w, ['tax']);
-    const res = await approve(w, { items: [{ id, action: 'add' }] });
-    expect(res.status, await res.clone().text()).toBe(200);
-    expect((await read(res)).results[0]).toMatchObject({ status: 'refused', reason: 'CUSTOMER_NOT_FOUND' });
-    expect((await w.store.customers.list(w.profileId, {}, { limit: 100, cursor: null })).items.length).toBe(before);
+    const body = await approved(w, { items: [{ id, action: 'add' }] });
+    expect(body.results[0]).toMatchObject({ status: 'approved' });
+    expect((await w.store.customers.list(w.profileId, {}, { limit: 100, cursor: null })).items.length).toBe(before + 1);
   });
 
-  it('refuses a client typed in to create, and accepts one picked by id', async () => {
+  it('creates a client typed in, and accepts one picked by id', async () => {
     const w = await world();
     const picked = await client(w, 'Someone', '123456782');
     synced(w);
     const [a, b] = await uploaded(w, ['tax', 'ir']);
     const created = await read(await approve(w, { items: [{ id: a, action: 'add', customer: { name: 'New Co', taxId: REG } }] }));
-    expect(created.results[0]).toMatchObject({ status: 'refused', reason: 'CUSTOMER_NOT_FOUND' });
+    expect(created.results[0]).toMatchObject({ status: 'approved' });
     const body = await approved(w, { items: [{ id: b, action: 'add', method: 'BANK', customer: { id: picked } }] });
     expect(body.results[0]).toMatchObject({ status: 'approved', outcome: { customerId: picked } });
   });

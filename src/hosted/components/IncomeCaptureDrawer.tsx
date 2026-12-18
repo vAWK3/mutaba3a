@@ -437,7 +437,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, i
             value={field.value}
             onChange={field.onChange}
             placeholder={t('hosted.income.matterPlaceholder')}
-            canCreate={canAddClient(profile, writable) && !profile.managedInMalafat}
+            canCreate={canAddClient(profile, writable) && (!profile.managedInMalafat || profile.moneyInMtb3a === true)}
             currency={currency}
             onCreatingChange={picks.track}
           />

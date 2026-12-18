@@ -72287,6 +72287,8 @@ export interface components {
             kind?: components["schemas"]["CustomerKind"];
             contactName?: string;
             externalReference?: components["schemas"]["ExternalReference"];
+            /** Format: uuid */
+            linkTo?: string;
         };
         CustomerPage: {
             items: components["schemas"]["Customer"][];
@@ -72561,6 +72563,8 @@ export interface components {
             endOn?: string;
             notes?: string;
             externalReference?: components["schemas"]["ExternalReference"];
+            /** Format: uuid */
+            linkTo?: string;
         };
         ProjectPage: {
             items: components["schemas"]["Project"][];
@@ -80482,10 +80486,18 @@ export interface components {
         PartnerEvent: {
             /** @description Orders the feed. Pass the last one you handled as `after`. */
             seq: number;
-            /** @enum {string} */
-            type: "business_identity.changed";
+            /**
+             * @description MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. Ignore a type you do not know.
+             * @enum {string}
+             */
+            type: "business_identity.changed" | "customer.changed" | "matter.created";
             /** Format: uuid */
             profileId: string;
+            /**
+             * Format: uuid
+             * @description The customer or project of an entity event; null for business_identity.changed. Since 1.480.0-mut1899.
+             */
+            entityId: string | null;
             /** @description The version the change produced; re-read when yours is older. */
             version: number;
             /** Format: date-time */

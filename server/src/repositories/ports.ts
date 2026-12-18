@@ -11403,7 +11403,8 @@ export interface PayrollFileRecord extends ScanState {
 // ---- MUT-1882 (ADR-543, Mthool ADR 0001): the people directory, who works where -----------------------------------
 
 /** MUT-1970 (ADR-557): what the partner outbox carries. Ids and a version, never a value. */
-export type PartnerEventType = 'business_identity.changed';
+/** MUT-1899 (ADR-649 d5): `customer.changed` and `matter.created` go to Malafat only, for a profile whose money MTB3A owns. */
+export type PartnerEventType = 'business_identity.changed' | 'customer.changed' | 'matter.created';
 
 export interface PartnerEventRecord {
   /** Orders the feed, per server; an app keeps the last one it handled. */
@@ -11412,8 +11413,10 @@ export interface PartnerEventRecord {
   integrationId: string;
   organizationId: string;
   type: PartnerEventType;
-  /** The business identity's version the change produced. */
+  /** The business identity's version the change produced; for an entity event, the entity's version. */
   version: number;
+  /** MUT-1899: the customer or project an entity event names; null for `business_identity.changed`. */
+  entityId: string | null;
   createdAt: Date;
   /** When the app read past it (its cursor moved beyond `seq`); null while undelivered. */
   deliveredAt: Date | null;
@@ -11429,6 +11432,12 @@ export interface PartnerEventRepository {
   feed(provider: IntegrationProvider, page: { afterSeq: number; limit: number; at: Date }): Promise<PartnerEventRecord[]>;
   /** Per app, the CONNECTED connections holding an event recorded before `before` and still undelivered (the daily drift count). */
   laggingConnections(before: Date): Promise<Record<IntegrationProvider, number>>;
+  /**
+   * MUT-1899 (ADR-649 d5): records an entity event for the profile's CONNECTED Malafat connection (none: nothing). The
+   * caller decides the profile qualifies (`moneyInMtb3a`). Not in the writer's transaction: a lost event is repaired by
+   * the app's periodic re-read of GET /v1/customers.
+   */
+  entityChanged(organizationId: string, type: Exclude<PartnerEventType, 'business_identity.changed'>, entityId: string, version: number, at: Date): Promise<void>;
 }
 
 export type PeopleEventType = 'EMPLOYEE_CREATED' | 'EMPLOYEE_UPDATED' | 'EMPLOYEE_ENDED';
