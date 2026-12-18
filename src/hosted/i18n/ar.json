@@ -103,6 +103,21 @@
         "currencyChoice": "العملة",
         "documentsTicked": "المستندات"
       },
+      "quote": {
+        "accepted": "مقبول",
+        "shareLink": "مشاركة الرابط",
+        "markAccepted": "تسجيل القبول",
+        "undoMark": "تراجع",
+        "copy": "نسخ",
+        "copied": "نُسخ الرابط",
+        "whatsapp": "واتساب",
+        "mail": "بريد",
+        "mailSubject": "{number}",
+        "shareMessage": "{number}: {url}",
+        "markName": "الاسم",
+        "markDay": "التاريخ",
+        "failed": "لم يُحفظ. حاول مجددًا."
+      },
     "officeBook": {
       "recordIncome": "تسجيل دخل",
       "band": "دفتر {client}",
@@ -5414,7 +5429,8 @@
           "partly": "صدر جزئيًا",
           "converted": "صدر",
           "expired": "منتهي",
-          "cancelled": "ملغى"
+          "cancelled": "ملغى",
+          "accepted": "مقبول"
         },
         "chip": {
           "quotes": "عروض الأسعار",
@@ -9174,7 +9190,8 @@
         "receipts_ready": "قُرئت الإيصالات",
         "receipts_asked": "طُلبت إيصالات",
         "period_ready": "{client}: فترة جاهزة للمراجعة",
-        "accountant_accepted": "قُبلت الدعوة · {accountant}"
+        "accountant_accepted": "قُبلت الدعوة · {accountant}",
+        "quote_accepted": "قُبل عرض السعر · {quote}"
       }
     },
     "special": {

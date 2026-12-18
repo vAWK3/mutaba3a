@@ -91,6 +91,21 @@
         "currencyChoice": "מטבע",
         "documentsTicked": "מסמכים"
       },
+      "quote": {
+        "accepted": "אושרה",
+        "shareLink": "שיתוף קישור",
+        "markAccepted": "סימון כמאושרת",
+        "undoMark": "ביטול",
+        "copy": "העתקה",
+        "copied": "הקישור הועתק",
+        "whatsapp": "וואטסאפ",
+        "mail": "מייל",
+        "mailSubject": "{number}",
+        "shareMessage": "{number}: {url}",
+        "markName": "שם",
+        "markDay": "תאריך",
+        "failed": "לא נשמר. נסו שוב."
+      },
     "officeBook": {
       "recordIncome": "רישום הכנסה",
       "band": "כרטסת {client}",
@@ -5321,7 +5336,8 @@
           "partly": "הופקו חלקית",
           "converted": "הופקו",
           "expired": "פג תוקפן",
-          "cancelled": "בוטלו"
+          "cancelled": "בוטלו",
+          "accepted": "אושרה"
         },
         "chip": {
           "quotes": "הצעות מחיר",
@@ -8711,7 +8727,8 @@
         "receipts_ready": "הקבלות נקראו",
         "receipts_asked": "התבקשו קבלות",
         "period_ready": "{client}: תקופה מוכנה לבדיקה",
-        "accountant_accepted": "ההזמנה אושרה · {accountant}"
+        "accountant_accepted": "ההזמנה אושרה · {accountant}",
+        "quote_accepted": "הצעת המחיר אושרה · {quote}"
       }
     },
     "special": {

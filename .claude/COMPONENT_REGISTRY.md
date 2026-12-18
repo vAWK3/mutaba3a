@@ -3171,3 +3171,5 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 
 ## RemindDrawer, RemindButton, RemindedMark, CustomerReminders, LateToPayCard (MUT-2212)
 - `src/hosted/components/reminders/`: the one Remind drawer (every entry point), the text button that opens it, the «ذُكّر قبل ٣ أيام» mark, the customer page's late block with collapsed history; `pages/home/LateToPayCard.tsx` is Home's weekly card. Rules and message deck in `data/reminderRules.ts`; Owed grouping in `data/owedGroups.ts`. Reuse these for any reminder entry; never compose a reminder message elsewhere.
+## QuoteLinkPage, QuoteAcceptBlock (MUT-2214)
+- `src/hosted/pages/quote-link/`: the public `/q` page and its own three-language deck (the quote's language, as the statement page). `pages/views/issued/QuoteAcceptBlock.tsx`: the owner's Share link, Mark as accepted, Accepted chip and Undo on a quote's page. Helpers in `data/quoteAccept.ts`.

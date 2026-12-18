@@ -36,6 +36,9 @@ export interface QuoteSource {
 /** The preview's answer for a conversion. */
 export type PreviewFromQuote = NonNullable<Schemas['IssuedDocumentPreview']['fromQuote']>;
 
+/** MUT-2214 (MUT-2010): the server sends `quote_accept` while QUOTE_ACCEPT is on (and quotes with it). */
+export const quoteAcceptOn = (features: readonly string[] | undefined): boolean => features?.includes('quote_accept') === true;
+
 export const quotesOn = (features: readonly string[] | undefined): boolean => features?.includes('quotes') === true;
 
 const dealerOf = (rules: IssuingRules | undefined | null, dealerType: string | undefined) => rules?.rules?.dealerTypes.find((d) => d.value === dealerType);

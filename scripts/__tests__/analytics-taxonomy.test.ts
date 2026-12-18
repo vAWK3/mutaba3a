@@ -1034,6 +1034,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       document_repeat_set: ['portal', 'ios', 'android'],
       document_repeat_changed: ['portal', 'ios', 'android'],
       document_repeat_skipped: ['portal', 'ios', 'android'],
+      // MUT-2214: the quote page's two cookieless counts.
+      quote_page_viewed: ['portal'],
+      quote_accept_clicked: ['portal'],
     });
   });
 

@@ -1,5 +1,5 @@
 {
-  "version": "2.203.0",
+  "version": "2.206.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -3086,6 +3086,18 @@
       "properties": {
         "first": {"type": "boolean", "description": "The link was made now (201), not copied again (200)."}
       }
+    },
+    "quote_page_viewed": {
+      "emitters": ["portal"],
+      "description": "MUT-2214 (epic MUT-2005; contract 2.206.0): a quote's public page opened, once per page view, sent the public pages' cookieless way (no person id, nothing stored). The state it showed; never the token, the quote, the customer or an amount.",
+      "properties": {
+        "state": {"type": "enum", "values": ["open", "accepted", "expired", "closed"], "description": "What the page showed."}
+      }
+    },
+    "quote_accept_clicked": {
+      "emitters": ["portal"],
+      "description": "MUT-2214 (contract 2.206.0): Accept pressed on a quote's public page with a name of two characters or more, once per press (the cookieless public-page way). Never the name.",
+      "properties": {}
     },
     "quote_marked_accepted": {
       "emitters": ["portal", "ios", "android"],

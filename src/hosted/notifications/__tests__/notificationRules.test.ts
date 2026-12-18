@@ -24,7 +24,11 @@ describe('where a notification row leads', () => {
     expect(destinationOf(item({ profileId: null, target: { type: 'accountant' } }))).toBeNull();
     expect(destinationOf(item({ kind: 'request', target: { type: 'request' } }))).toBeNull();
   });
-  it('knows the four pushed reminders only', () => {
+  it('a quote accepted on its link opens that quote (MUT-2214)', () => {
+    expect(destinationOf(item({ reminderKind: 'quote_accepted', target: { type: 'document', profileId: P, documentId: 'd1' } }))).toEqual({ kind: 'page', to: `/p/${P}/documents/issued/d1` });
+  });
+  it('knows the pushed reminders only', () => {
+    expect(isReminderKind('quote_accepted')).toBe(true);
     expect(isReminderKind('period_ready')).toBe(true);
     expect(isReminderKind('later_kind')).toBe(false);
     expect(isReminderKind(null)).toBe(false);

@@ -215,6 +215,8 @@ export interface IssuedDocumentsQuery {
   state?: 'unpaid' | 'overdue' | 'paid' | 'cancelled';
   /** MUT-1975: with docType QUOTE, only quotes in this state. */
   quoteState?: 'open' | 'partly' | 'converted' | 'expired' | 'cancelled';
+  /** MUT-2214: with docType QUOTE, only quotes that were accepted (QUOTE_ACCEPT). */
+  accepted?: 'true';
   notSent?: 'true';
   /** MUT-2069 (layout C): only the documents that each stand for one amount, with `paidBy`. */
   billing?: 'true';
@@ -223,8 +225,9 @@ export interface IssuedDocumentsQuery {
   cursor?: string | null;
 }
 const countsQuery = (query: IssuedDocumentsQuery) => {
-  const { state, sort, cursor, quoteState, ...rest } = query;
+  const { state, sort, cursor, quoteState, accepted, ...rest } = query;
   void quoteState;
+  void accepted;
   void state;
   void sort;
   void cursor;
@@ -1454,6 +1457,14 @@ export const api = {
   /** MUT-662 (D18): cancels a payment request with a record of its own; no Undo. The same key returns the same result. */
   cancelPaymentRequest: (profileId: string, documentId: string, reason: string | null, idempotencyKey: string) =>
     request<IssuedDocument>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/cancel`, { profileId, body: { reason }, idempotencyKey }),
+  /** MUT-2214 (MUT-2010): a quote's live accept link (made on the first call), Mark as accepted, its removal, and the public page's three calls. */
+  quoteAcceptLink: (profileId: string, documentId: string) => request<Schemas['QuoteLink']>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/accept-link`, { profileId, body: {} }),
+  markQuoteAccepted: (profileId: string, documentId: string, body: Schemas['QuoteMarkAcceptedRequest']) =>
+    request<Schemas['QuoteAcceptance']>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/acceptance`, { profileId, body }),
+  removeQuoteAcceptance: (profileId: string, documentId: string) => request<void>('DELETE', `/v1/issued-documents/${encodeURIComponent(documentId)}/acceptance`, { profileId }),
+  viewQuoteLink: (token: string, signal?: AbortSignal) => request<Schemas['PublicQuote']>('POST', '/v1/quote-links/view', { body: { token }, signal }),
+  acceptQuoteLink: (token: string, name: string) => request<Schemas['PublicQuote']>('POST', '/v1/quote-links/accept', { body: { token, name } }),
+  quoteLinkPdf: async (token: string) => (await send('POST', '/v1/quote-links/pdf', { body: { token }, accept: 'application/pdf' })).blob(),
   /** The draft PDF (watermarked), as a file. */
   draftPdf: async (profileId: string, body: IssueDocumentRequest) =>
     (await send('POST', '/v1/issued-documents/preview/pdf', { profileId, body, accept: 'application/pdf' })).blob(),

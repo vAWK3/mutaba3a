@@ -87,6 +87,21 @@
         "currencyChoice": "Currency",
         "documentsTicked": "Documents"
       },
+      "quote": {
+        "accepted": "Accepted",
+        "shareLink": "Share link",
+        "markAccepted": "Mark as accepted",
+        "undoMark": "Undo",
+        "copy": "Copy",
+        "copied": "Link copied",
+        "whatsapp": "WhatsApp",
+        "mail": "Mail",
+        "mailSubject": "{number}",
+        "shareMessage": "{number}: {url}",
+        "markName": "Name",
+        "markDay": "Date",
+        "failed": "Not saved. Try again."
+      },
     "officeBook": {
       "recordIncome": "Record income",
       "band": "{client} · client book",
@@ -5095,7 +5110,8 @@
           "partly": "Partly issued",
           "converted": "Issued",
           "expired": "Expired",
-          "cancelled": "Cancelled"
+          "cancelled": "Cancelled",
+          "accepted": "Accepted"
         },
         "chip": {
           "quotes": "Quotes",
@@ -8558,7 +8574,8 @@
         "receipts_ready": "Receipts read",
         "receipts_asked": "Receipts requested",
         "period_ready": "{client}: period ready for review",
-        "accountant_accepted": "Invite accepted · {accountant}"
+        "accountant_accepted": "Invite accepted · {accountant}",
+        "quote_accepted": "Quote accepted · {quote}"
       }
     },
     "special": {

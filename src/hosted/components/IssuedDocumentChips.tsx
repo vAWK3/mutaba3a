@@ -22,6 +22,9 @@ export interface QuotesChip {
   on: boolean;
   state: QuoteState | undefined;
   counts: Record<QuoteState, number> | undefined;
+  /** MUT-2214: the Accepted filter (QUOTE_ACCEPT); undefined while the flag is off. */
+  accepted?: boolean | undefined;
+  onAccepted?: (on: boolean) => void;
   onToggle: (on: boolean) => void;
   onState: (next: QuoteState | undefined) => void;
 }
@@ -63,6 +66,11 @@ export function IssuedDocumentChips({ counts, state, notSent, showNotSent, disab
               {quotes.counts && <bdi className="hp-doc-chip-count"> {quotes.counts[key]}</bdi>}
             </button>
           ))}
+          {quotes.accepted !== undefined && quotes.onAccepted && (
+            <button type="button" className="hp-doc-chip" aria-pressed={quotes.accepted} disabled={disabled} onClick={() => quotes.onAccepted?.(!quotes.accepted)} data-testid="issued-quote-chip-accepted">
+              {t('hosted.issue.list.quoteChip.accepted')}
+            </button>
+          )}
         </div>
       )}
       {showNotSent && (
