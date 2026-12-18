@@ -198,6 +198,10 @@ export class ChequesStub {
     if (seg[1] === 'cheque-bundles' && method === 'POST') return this.bundle(body ?? {});
     if (seg[1] !== 'cheques') return undefined;
     if (seg[2] === 'read' && method === 'POST') return this.readOne();
+    if (seg[2] === 'return-reasons' && method === 'GET') {
+      const item = (code: string, en: string, common: boolean) => ({ code, labels: { ar: en, en, he: en }, common, hidden: false });
+      return json({ source: 'Bank of Israel, appendix 305 section A', versionDate: '2024-01-01', items: [item('2', 'Insufficient funds', true), item('3', 'Account closed', true), item('6', 'Payment stopped', true), item('12', 'Signature differs', false)] });
+    }
     if (seg[2] === 'to-confirm') return this.toConfirm(method, seg[3], seg[4], body, ifMatch);
     if (method === 'GET' && !seg[2]) {
       const direction = query.get('direction');

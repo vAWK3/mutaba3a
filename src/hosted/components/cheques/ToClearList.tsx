@@ -10,6 +10,7 @@ import { trackPortal } from '../../analytics/portalAnalytics';
 import { useChequeChange, useToClear, useToConfirm } from '../../data/chequeQueries';
 import { DecimalAmount, formatDecimal } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
+import { BounceDrawer } from './BounceDrawer';
 import { bankNameOfCode } from './chequeForm';
 import { HostedTable, type Column } from '../HostedTable';
 import { Empty, QueryView } from '../QueryView';
@@ -53,6 +54,8 @@ export function ToClearList({ profileId, direction, today, writable, from, onOpe
   const waiting = (useToConfirm(profileId, confirmOn).data ?? []).filter((i) => i.classifiedAs !== 'CHEQUE_ISSUED').length > 0;
   const [busy, setBusy] = useState<string | null>(null);
   const [closedMonth, setClosedMonth] = useState<string | null>(null);
+  // MUT-2216: Bounced on a received cheque asks for the bank's reason, day and fee first.
+  const [bouncing, setBouncing] = useState<ChequeRow | null>(null);
   const opened = useRef(false);
 
   useEffect(() => {
@@ -161,7 +164,7 @@ export function ToClearList({ profileId, direction, today, writable, from, onOpe
           writable ? (
             <span className="hp-cheque-row-actions">
               {rowActions(row, today).map((a) => (
-                <Button key={a.key} type="button" variant={a.key === 'bounce' || a.key === 'return' ? 'ghost' : 'secondary'} size="sm" disabled={busy !== null} onClick={() => void run(row, a.action)} data-testid={`cheque-${a.key}-${row.id}`}>
+                <Button key={a.key} type="button" variant={a.key === 'bounce' || a.key === 'return' ? 'ghost' : 'secondary'} size="sm" disabled={busy !== null} onClick={() => (a.action === 'bounce' && direction === 'RECEIVED' ? setBouncing(row) : void run(row, a.action))} data-testid={`cheque-${a.key}-${row.id}`}>
                   {t(`hosted.cheques.action.${a.key}`)}
                 </Button>
               ))}
@@ -176,6 +179,7 @@ export function ToClearList({ profileId, direction, today, writable, from, onOpe
 
   return (
     <div className="hp-cheque-groups">
+      {bouncing && <BounceDrawer profileId={profileId} row={bouncing} today={today} onClose={() => setBouncing(null)} {...(onOpenAfter ? { onOpenAfter } : {})} />}
       {closedMonth && profile && <ClosedMonthNotice month={closedMonth} profile={profile} />}
       {confirmOn && <ToConfirmGroup profile={profile} writable={writable} />}
       <QueryView queries={[list]} data={list.data} isEmpty={(rows) => rows.length === 0} empty={waiting ? null : <Empty title={t('hosted.cheques.empty')} />}>

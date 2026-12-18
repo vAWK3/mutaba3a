@@ -62,17 +62,34 @@ features:
       - Deposited posts to the cheque with its version in If-Match and says so, with no confirm
       - The past-due deposited cheque offers Cleared?, the one due later offers only Bounced
   - id: bounce-undo
-    title: Bounced says the amount is owed again and Undo takes it back the same day
+    title: Bounced takes the bank's reason, then Undo takes it back the same day
     tier: secondary
     tickets: [MUT-1415]
     paths:
       - src/hosted/components/cheques/ToClearList.tsx
     steps:
       - Open Received › To clear and press Bounced on a cheque
-      - Press Undo in the toast
+      - Pick the bank's reason in the drawer and press Mark as bounced, then press Undo in the toast
     expect:
-      - POST /v1/cheques/{id}/bounce goes with the cheque's version and the toast reads "Cheque bounced · … owed again"
+      - POST /v1/cheques/{id}/bounce goes with the cheque's version and the toast reads "Marked as bounced"
       - Undo posts undo-bounce with the new version and the cheque is back in To clear
+  - id: bounce-reason
+    title: Bounced opens the return pane; Mark as bounced waits for the bank's reason, and the day and bank fee go with the bounce
+    tier: secondary
+    tickets: [MUT-2216]
+    paths:
+      - src/hosted/components/cheques/BounceDrawer.tsx
+      - src/hosted/components/cheques/bounceForm.ts
+      - src/hosted/components/cheques/ToClearList.tsx
+      - src/hosted/data/chequeQueries.ts
+    steps:
+      - Open Received › To clear and press Bounced on a cheque
+      - Press Mark as bounced with no reason
+      - Pick a reason, type a bank fee and press Mark as bounced
+    expect:
+      - The drawer stays open and asks for the bank's reason until one is picked
+      - POST /v1/cheques/{id}/bounce carries the reason code, the day and the fee with Save as an expense on
+      - The toast reads "Marked as bounced"
   - id: email-to-confirm
     title: An emailed cheque waits To confirm at the top of To clear; Confirm opens it prefilled and records it as Received
     tier: secondary
