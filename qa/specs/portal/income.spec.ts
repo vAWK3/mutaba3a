@@ -1322,3 +1322,20 @@ test('Owed on an exempt dealer: no VAT choice is shown or sent', { tag: '@portal
 
   expect(api.last('POST', /^\/v1\/income$/)?.body).not.toHaveProperty('pricesIncludeVat');
 });
+
+/** MUT-2031 (ADR-644): a personal profile keeps its words while the business ones are on for the person. Written with the build (sprint mode), not run. */
+test('a personal profile keeps Owed and Received on Income while business_terms is on', { tag: '@portal.income.personal-words-unchanged' }, async ({ page, step }) => {
+  const PERSONAL = 'b0000000-0000-4000-8000-000000000002';
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), { ...office(PERSONAL, 'Personal'), type: 'PERSONAL' }], clients: 2, extraFeatures: ['business_terms'] });
+
+  await step('Switch to the personal profile while the server names business_terms', async () => {
+    await api.open(page, `/p/${PERSONAL}/owed`, 'en');
+  });
+
+  await step('Open Income', async () => {
+    await expect(page.getByRole('tab', { name: 'Owed' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Received' })).toBeVisible();
+    await expect(page.getByText('To collect', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Collected', { exact: true })).toHaveCount(0);
+  });
+});

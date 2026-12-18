@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { ApiError, type Me, type TaxIdentity } from '../../api/client';
 import { me as meOf, profile } from '../../__tests__/harness';
+import { isBusinessProfile } from '../profileKind';
 import {
   asksTrack,
   businessAddressOpen,
   businessDetailsOpen,
-  isBusinessProfile,
   dealerTypeOf,
   draftOf,
   hasValidCheckDigit,

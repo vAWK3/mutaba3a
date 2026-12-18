@@ -10,7 +10,7 @@ import type { HostedProfile, ProfileType, ProfileTypeChange, UpdateProfileReques
 import { trackPortal } from '../analytics/portalAnalytics';
 import { termDaysOf } from '../data/billRules';
 import { changedFields, isShared, ownsItsRecords, profileEditability } from '../data/profileRules';
-import { isBusinessProfile } from '../data/taxIdentityRules';
+import { isBusinessProfile } from '../data/profileKind';
 import { fetchTypeChangePreview, useUpdateProfile } from '../data/profileQueries';
 import { HOSTED_CURRENCIES } from '../format/currencies';
 import { ME_KEY, meQuery, useMe } from '../session/me';

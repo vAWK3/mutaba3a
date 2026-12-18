@@ -1,4 +1,5 @@
 import { ApiError, apiErrorReason, type BusinessType, type HostedProfile, type IncomeTaxTrack, type ProfileActivity, type Me, type TaxIdentity, type UpdateTaxIdentityRequest } from '../api/client';
+import { isBusinessProfile } from './profileKind';
 
 /**
  * MUT-1409 (epic MUT-1400, ADR-474): what the portal may ask and show of a business profile's tax identity. Pure, so
@@ -24,14 +25,6 @@ export const clientIdentityOn = (me: Pick<Me, 'user'>): boolean => me.user.featu
 
 /** MUT-1962 (ADR-554): `/v1/me` says Invoicing reads the business details (ONE_BUSINESS_IDENTITY): the address lives in Business details and step 1 shows done rows. */
 export const oneBusinessIdentityOn = (me: Pick<Me, 'user'>): boolean => me.user.features.includes('one_business_identity');
-
-/**
- * A business as the server counts it (`business: true`): a profile typed Business, or a firm Malafat syncs. That firm has
- * no owner, and the type column is tied to the owner (CHECK), so its type is null while the server still says business.
- * Every Business details gate reads this, never `type === 'BUSINESS'` alone (a Malafat firm could not open them).
- */
-export const isBusinessProfile = (profile: Pick<HostedProfile, 'type' | 'business'> | null | undefined): boolean =>
-  profile?.type === 'BUSINESS' || (profile?.type == null && profile?.business === true);
 
 /** MUT-1964: the business address is the owner's to edit, on a business profile, with the flag on (the PATCH takes owners and co-owners). */
 export const businessAddressOpen = (me: Me, profile: Pick<HostedProfile, 'type' | 'business' | 'owned'> | null | undefined): boolean => oneBusinessIdentityOn(me) && isBusinessProfile(profile) && profile?.owned === true;

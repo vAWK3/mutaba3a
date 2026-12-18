@@ -597,3 +597,16 @@ features:
     expect:
       - No VAT included checkbox is shown
       - POST /v1/income carries no pricesIncludeVat
+  - id: personal-words-unchanged
+    title: A personal profile keeps Owed and Received on Income while the server names business_terms (MUT-2031)
+    tier: secondary
+    tickets: [MUT-2031]
+    paths:
+      - src/hosted/data/profileKind.ts
+      - src/hosted/i18n/BusinessTerms.tsx
+    steps:
+      - Switch to the personal profile while the server names business_terms
+      - Open Income
+    expect:
+      - The views read Owed and Received, as before
+      - No To collect or Collected appears on the page
