@@ -292,7 +292,7 @@ export function chequeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         const change = await transition(c, existing, action, expected, c.req.valid('query').dueDate, returnBody);
         await auditCheque(store, c, organization.id, user.id, 'cheque.state_changed', change.cheque, { from: existing.state, owedId: change.owedId });
         // docs/analytics/events.json `serverEvents.cheque_bounced` (contract 2.204.0): the code and whether a fee came, nothing else.
-        if (action === 'bounce') c.get('serverEvents').info({ event: 'cheque_bounced', ...(change.cheque.returnReasonCode ? { reason_code: change.cheque.returnReasonCode } : {}), has_fee: change.cheque.bankFeeMinor !== null, fee_saved: change.cheque.feeExpenseId !== null }, 'cheque_bounced');
+        if (action === 'bounce') c.get('serverEvents').info({ event: 'cheque_bounced', ...(change.cheque.returnReasonCode ? { reason_code: /^\d+$/.test(change.cheque.returnReasonCode) ? Number(change.cheque.returnReasonCode) : 0 } : {}), bank_charged: change.cheque.bankFeeMinor !== null, charge_saved: change.cheque.feeExpenseId !== null }, 'cheque_bounced');
         return c.json({ ...change, cheque: serializeCheque(change.cheque) }, 200);
       } catch (err) {
         if (err instanceof StateConflict) throw new ApiError('CONFLICT', 'The payment changed meanwhile; re-read it', { reason: err.reason });

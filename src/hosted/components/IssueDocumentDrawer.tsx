@@ -404,7 +404,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           ...(start.fromEntry ? { fromEntry: start.fromEntry } : {}),
           ...(isQuote ? { validUntil } : {}),
           ...(start.fromRepeat ? { fromRepeat: start.fromRepeat } : {}),
-          ...(takesOrderRef(docType) && orderRef.trim() ? { customerOrderRef: orderRef.trim() } : {}),
+          // The field shows with the price list (saved_items); without it, a start's own order number (a repeat, a quote) still goes through.
+          ...(takesOrderRef(docType) && (priceList ? orderRef.trim() : start.customerOrderRef) ? { customerOrderRef: priceList ? orderRef.trim() : start.customerOrderRef } : {}),
           // The outcome and its note join at Issue (submit), so typing the note never asks for a new preview.
           ...(quote && share ? { fromQuote: { id: quote.id, share } } : {}),
           ...(quote && docDiscount ? { discount: docDiscount } : {}),
@@ -1332,7 +1333,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             )}
           </div>
           )}
-          {takesOrderRef(docType) && (
+          {/* Epic MUT-2005 (dark): the order number ships with the price list (MUT-2217), behind saved_items. */}
+          {priceList && takesOrderRef(docType) && (
             <div className="hp-issue-order-ref">
               {orderOpen || orderRef ? (
                 <Input

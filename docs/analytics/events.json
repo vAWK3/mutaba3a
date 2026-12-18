@@ -3355,9 +3355,9 @@
     "cheque_bounced": {
       "description": "MUT-2057 (epic MUT-2005, contract 2.204.0): a received cheque was marked bounced, once per bounce, from the portal or the phone. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never a number, an account, a note, a client or an id.",
       "properties": {
-        "reason_code": { "type": "string", "description": "The bank's reason code from the profile country's list, or OTHER; absent when the bounce carried no return details." },
-        "has_fee": { "type": "boolean", "description": "The return carried a bank fee." },
-        "fee_saved": { "type": "boolean", "description": "The fee was saved as an expense." }
+        "reason_code": { "type": "integer", "description": "The bank's reason code from the profile country's list (Israel: the Bank of Israel's numbers); 0 = OTHER; absent when the bounce carried no return details." },
+        "bank_charged": { "type": "boolean", "description": "The return carried the bank's charge." },
+        "charge_saved": { "type": "boolean", "description": "The charge was saved as an expense." }
       }
     },
     "contacts_import_started": {

@@ -419,7 +419,7 @@ const PINNED_VERSIONS: Record<string, string> = {
   // MUT-2020, 2021, 2022 (epic MUT-2248): landing_page_viewed, landing_tool_* and landing_app_cta_seen / landing_store_tapped; landing_cta_clicked gains from tool|feature|blog and placement.
   '2.203.0': 'f93edf9324b138008416fc1fc9fe0f18bbcd67f7d3873495e1b7f2beb2ac284f',
   // Integration of epic MUT-2005 (one bump over the site tools' 2.203.0): MUT-2056 has_order_ref; MUT-2006/2212 customer_reminder_sent (place) and server customer_reminded; MUT-2007/2217 saved_item_created|archived|picked (from, source suggestion); MUT-2010/2214 quote_link_created, quote_marked_accepted, quote_page_viewed, quote_accept_clicked, server quote_accepted|quote_link_viewed; MUT-2012/2224 business_paper_* (shared gains channel); MUT-2008/2219 document_repeat_*, from_repeat, interval an integer, refusal code repeat_already_issued; MUT-2057 server cheque_bounced, phone cheque_bounce_sheet_opened; MUT-2009 server contacts_import_started|finished; MUT-2211 server list_exported; MUT-2017 document_history_opened.has_iqr; bucket values snake_case.
-  '2.204.0': '19873d89fcdd928773bb2c25d8245a53006399d253b4e0fa4be16e88a07165df',
+  '2.204.0': '95f8aadc121da72c1b66e9021d33bcbb9eef0052064715fa28174525ceb6174b',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -1118,7 +1118,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
   it('2.145.0: the document history and notes events carry buckets and kinds, never text, names or amounts (MUT-1598)', () => {
     const shape = (event: string) => Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, (p as { values?: string[] }).values ?? null]));
     const types = ['tax_invoice', 'tax_invoice_receipt', 'receipt', 'credit_note', 'payment_request', 'quote', 'delivery_note'];
-    expect(shape('document_history_opened')).toEqual({ doc_type: types, from: ['page', 'panel'], via: ['delivery', 'row'] });
+    expect(shape('document_history_opened')).toEqual({ doc_type: types, from: ['page', 'panel'], via: ['delivery', 'row'], has_iqr: null });
     expect(shape('document_note_added')).toEqual({ doc_type: types, length_bucket: ['up_to_50', 'from_51_to_200', 'over_200'], by: ['owner', 'member', 'accountant'] });
     expect(shape('document_note_edited')).toEqual({});
     expect(shape('document_note_deleted')).toEqual({});

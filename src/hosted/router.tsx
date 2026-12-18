@@ -67,6 +67,7 @@ import { StatementLinkPage } from './pages/statement-link/StatementLinkPage';
 import { QuoteLinkPage } from './pages/quote-link/QuoteLinkPage';
 import { BusinessPaperLinkPage } from './pages/business-paper-link/BusinessPaperLinkPage';
 import { PriceListPage } from './pages/price-list/PriceListPage';
+import { priceListOn } from './data/priceList';
 import { ClientBooksPage } from './pages/client-books/ClientBooksPage';
 import { ClientBookPage } from './pages/client-books/ClientBookPage';
 import { ClientDetailsPage } from './pages/client-books/ClientDetailsPage';
@@ -77,7 +78,7 @@ import { ConversationsRedirect } from './conversations/ConversationsRedirect';
 import { HostedShell } from './shell/HostedShell';
 import { supportsViewTransitionTypes, viewTransitionOption } from './shell/pageMotion';
 import { LEGACY_PROFILES_SEGMENT, YOU_PARTS, isProfileSection, isSettingsGroup, legacyYouPath, legacyYouRedirect, parseYouSearch, profilePagePath, profileSheetPath, youPath, type ProfileSection, type SettingsGroup } from './shell/youRoutes';
-import { useMe, useProfile } from './session/me';
+import { useMe, useMeOrNull, useProfile } from './session/me';
 import { useReviewInbox } from './data/reviewQueries';
 import { useIsOperator } from './session/features';
 import { OperatorLayout } from './pages/operator/OperatorLayout';
@@ -404,7 +405,12 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     ...PAGE_CRASH,
     path: '/price-list',
     component: function PriceList() {
-      return <PriceListPage profile={useProfile()} />;
+      const profile = useProfile();
+      const me = useMeOrNull();
+      // Epic MUT-2005 (dark): only for a person whose /v1/me names saved_items (flag or grant); a direct URL goes Home.
+      if (!me) return null;
+      if (!priceListOn(me.user.features)) return <Navigate to={`/p/${profile.id}`} replace />;
+      return <PriceListPage profile={profile} />;
     },
   });
 
