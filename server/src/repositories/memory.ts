@@ -684,7 +684,7 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly shareLinkViewerMap = new Map<string, ShareLinkViewerRecord>();
   /** MUT-665. Deliberately not in snapshot()/restore(): the signed-out portal has no statement links. */
   private readonly statementLinkMap = new Map<string, StatementLinkRecord>();
-  /** MUT-2274: ways to pay (archived ones kept), each profile's set version, and customers' choices. */
+  /** MUT-2274: ways to pay (archived ones kept), each profile's set version, and customers' choices. Deliberately not in snapshot()/restore(): the signed-out portal has no statement links to carry them (business profiles, HOW_TO_PAY, hosted only). */
   private readonly payMethodMap = new Map<string, PayMethodRecord>();
   private readonly payMethodVersions = new Map<string, number>();
   private readonly customerPayMethodMap = new Map<string, CustomerPayMethodsRecord>();
