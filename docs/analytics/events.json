@@ -1,5 +1,5 @@
 {
-  "version": "2.202.0",
+  "version": "2.203.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2979,6 +2979,18 @@
       "properties": {
         "kind": { "type": "enum", "values": ["message", "inquiry", "request", "reminder"], "description": "What the row was (the notifications list's `kind`). Contract 2.174.0 (MUT-2084): reworded so the website bundle carries no API path." }
       }
+    },
+    "quote_link_created": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2010 (epic MUT-2005, ADR-655; contract 2.203.0): the owner made or copied a quote's accept link (POST …/accept-link answered). Never the quote's number, the customer or an amount.",
+      "properties": {
+        "first": {"type": "boolean", "description": "The link was made now (201), not copied again (200)."}
+      }
+    },
+    "quote_marked_accepted": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2010 (contract 2.203.0): the owner used Mark as accepted for a yes given another way. Never the name, the quote's number or an amount.",
+      "properties": {}
     }
   },
   "serverEvents": {
@@ -3201,6 +3213,21 @@
       "properties": {
         "tax_year": { "type": "integer", "description": "The form's tax year." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "quote_accepted": {
+      "description": "MUT-2010 (ADR-655; contract 2.203.0): sent by the API when a customer accepts a quote on its link (expired_attempt false), or tries to after its valid-until date (expired_attempt true, refused). A log line until the API has a PostHog client (as issuing's events). No person profile; never a name, a number, a profile or an amount.",
+      "properties": {
+        "days_to_accept_bucket": {"type": "enum", "values": ["0", "1", "2-3", "4-7", "8-14", "15-30", "31+"], "description": "Days from the quote's date to the acceptance (or the attempt), bucketed."},
+        "expired_attempt": {"type": "boolean", "description": "The attempt came after the valid-until date and was refused."},
+        "environment": {"type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)."}
+      }
+    },
+    "quote_link_viewed": {
+      "description": "MUT-2010 (contract 2.203.0): sent by the API when a quote link's page opens. No identifiers: the page's state only.",
+      "properties": {
+        "state": {"type": "enum", "values": ["open", "accepted", "expired", "closed"], "description": "What the page showed."},
+        "environment": {"type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)."}
       }
     }
   }

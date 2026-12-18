@@ -27,6 +27,8 @@ export interface StatusRow {
   delivery: DeliveryState;
   /** MUT-1975: a quote's status (quote.ts); null or absent on every other type. */
   quoteStatus?: QuoteStatus | null;
+  /** MUT-2010: a quote with an acceptance. */
+  accepted?: boolean;
 }
 
 export interface StatusFilter {
@@ -34,6 +36,8 @@ export interface StatusFilter {
   notSent?: boolean;
   /** MUT-1975: keeps only quotes in this status. */
   quoteState?: QuoteStateFilter;
+  /** MUT-2010: keeps only quotes with an acceptance. */
+  accepted?: boolean;
 }
 
 /** Chip counts: numbers only, never money (ADR-004). `notSent` is null while sending is off. */
@@ -79,6 +83,7 @@ function matchesState(row: StatusRow, state: IssuedStateFilter): boolean {
 export function matchesStatus(row: StatusRow, filter: StatusFilter): boolean {
   if (filter.notSent && row.delivery !== 'NOT_SENT') return false;
   if (filter.quoteState && !(row.quoteStatus && matchesQuoteState({ status: row.quoteStatus }, filter.quoteState))) return false;
+  if (filter.accepted && !row.accepted) return false;
   return !filter.state || matchesState(row, filter.state);
 }
 

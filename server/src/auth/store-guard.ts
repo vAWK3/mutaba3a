@@ -1390,6 +1390,21 @@ export const STORE_ACCESS: StoreAccess = {
     recordOpen: 'operator',
   },
   /**
+   * MUT-2010: who may issue creates and revokes a quote's link and marks it accepted (the route checks the issuing role);
+   * a quote's read carries its acceptance (`acceptancesOf`, a read). The public page reads, counts opens and records a
+   * customer's acceptance on the store beneath any guard, so those methods are refused to every principal.
+   */
+  quoteLinks: {
+    create: { write: 'issuing' },
+    findLive: { read: 'issuing' },
+    revokeLive: { write: 'issuing' },
+    acceptancesOf: { read: 'issuing' },
+    accept: { write: 'issuing' },
+    removeOwnerAcceptance: { write: 'issuing' },
+    findByTokenDigest: 'operator',
+    recordOpen: 'operator',
+  },
+  /**
    * MUT-314 (ADR-248): a period download's estimate and name lookups. Expense data (vendors, receipts), so an API key
    * never reaches them; every read-only guard (accountant, share link, the download stream) lets them through.
    */

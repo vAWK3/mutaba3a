@@ -12035,3 +12035,16 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 **Consequences.** One small column on `expense_categories`, one on `organizations`, three routes, analytics contract 2.202.0. More templates add entries and a specific group without moving the general order.
 **Consequences.** One small column on `expense_categories`, one on `organizations`, three routes, analytics contract 2.201.0. More templates add entries and a specific group without moving the general order.
+
+## ADR-655: A quote is accepted by a typed name on its link; an acceptance is a recorded fact, not a signature (MUT-2010, epic MUT-2005, 2026-12-18)
+
+**Context.** A quote ended when it was sent. Morning and Zoho let the customer accept on the public page; a click is not a secure electronic signature under the Electronic Signature Law 2001 (research.md), and MUT-1975's derived states must stay untouched.
+
+**Decisions.**
+1. **One live link per quote**, token = HMAC of the link's own id (`links/token.ts`, shared with statement links), so the owner copies the same URL again, a revoked link stays dead and a new link has a new token. The link stops opening when the quote is cancelled or fully converted, or 30 days past its valid-until date (one uniform 404).
+2. **Acceptance is a fact beside the status**, not a status: `quote_acceptances` (one per quote) and `acceptance` on the read; the TS state and the `issued_document_states` view are unchanged, so a quote can be accepted and partly converted at once. It records the typed name, server time, the day, a SHA-256 of the issued content and the browser family; never an IP (a keyed hash only, in the rate limiter's window). Nothing calls it a signature.
+3. **The owner's Mark as accepted** (source OWNER) records a yes given another way; it can be undone while nothing was converted. A customer's acceptance is never removed.
+4. **Lock screen keeps ADR-352**: the push says the quote's number only; the typed name is in the mail and the app.
+5. **A new mail category, `documentNotices`**, carries the quote-accepted mail and push (and MUT-2012's paper reminders).
+
+**Consequences.** Two additive tables, seven routes behind `QUOTE_ACCEPT`, one push kind, one bell kind, one mail. The UI tickets (portal `/q` page and owner side, phone) build on this.

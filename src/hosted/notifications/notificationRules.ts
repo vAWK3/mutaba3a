@@ -36,6 +36,9 @@ export function destinationOf(item: NotificationItem): NotificationDestination {
       return profileId ? { kind: 'page', to: `/p/${profileId}` } : null;
     case 'accountant':
       return profileId ? { kind: 'page', to: `/p/${profileId}` } : null;
+    // MUT-2010: a quote accepted on its link opens the profile's documents.
+    case 'document':
+      return profileId ? { kind: 'page', to: `/p/${profileId}/documents` } : null;
   }
 }
 

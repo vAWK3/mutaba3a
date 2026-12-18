@@ -1392,8 +1392,8 @@ export const GetStartedSchema = z.object({ steps: z.array(GetStartedStepSchema),
 export const OfferMailSchema = z.object({ on: z.boolean() }).openapi('OfferMail');
 /** ADR-279: a mail client's one-click unsubscribe (RFC 8058): which mail, and the person's mail-off token, in the URL. */
 export const UnsubscribeQuerySchema = z.object({ mail: z.enum(OPT_OUT_MAILS), token: z.string().min(1).max(200) }).openapi('UnsubscribeQuery');
-const MailCategoryEnum = z.enum(['accountantNotices', 'periodNotices', 'dailyCheckin', 'pilotEnd', 'productNews']);
-export const MailPrefsSchema = z.object({ accountantNotices: OfferMailSchema, periodNotices: OfferMailSchema, dailyCheckin: OfferMailSchema, pilotEnd: OfferMailSchema, productNews: OfferMailSchema }).openapi('MailPrefs');
+const MailCategoryEnum = z.enum(['accountantNotices', 'periodNotices', 'dailyCheckin', 'pilotEnd', 'productNews', 'documentNotices']).openapi({ description: 'MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2010.' });
+export const MailPrefsSchema = z.object({ accountantNotices: OfferMailSchema, periodNotices: OfferMailSchema, dailyCheckin: OfferMailSchema, pilotEnd: OfferMailSchema, productNews: OfferMailSchema, documentNotices: OfferMailSchema.optional().openapi({ description: 'MUT-2010: the documents notices (a quote accepted, a business paper expiring), mail and push. Since 1.477.0-mut2010.' }) }).openapi('MailPrefs');
 export const MailPrefChangeSchema = z.object({ category: MailCategoryEnum, on: z.boolean() }).strict().openapi('MailPrefChange');
 export const MailCategoryOffRequestSchema = z.object({ token: z.string().min(1).max(200), category: MailCategoryEnum, on: z.boolean() }).strict().openapi('MailCategoryOffRequest');
 export const MailCategoryStateSchema = z.object({ category: MailCategoryEnum, on: z.boolean() }).openapi('MailCategoryState');
@@ -8726,7 +8726,18 @@ export const IssuedPaperMatchesSchema = z
   })
   .openapi('IssuedPaperMatches', { description: `MUT-2176: the profile's issued documents a paper probably belongs to, best first (the shared matcher: number, then party and amount, then recent). Only orders the picker. ${ISSUED_PAPERS_SINCE}` });
 
+/** MUT-2010 */
+export const QuoteAcceptanceSchema = z
+  .object({
+    name: z.string().openapi({ description: 'The name typed on the link, or given with Mark as accepted. Never called a signature.' }),
+    at: z.string().datetime().openapi({ description: 'When it was recorded (server time).' }),
+    on: IsoDateSchema.openapi({ description: 'The day it was accepted: the profile\'s day of `at`, or the day the owner gave.' }),
+    source: z.enum(['CUSTOMER', 'OWNER']).openapi({ description: 'CUSTOMER: typed on the link. OWNER: marked by the business.' }),
+  })
+  .openapi('QuoteAcceptance', { description: `MUT-2010 (ADR-655): a quote's acceptance, a recorded fact beside its derived status (never a status of its own). Since 1.477.0-mut2010.` });
+
 export const IssuedDocumentSchema = IssuedDocumentBaseSchema.extend({
+  acceptance: QuoteAcceptanceSchema.nullable().optional().openapi({ description: 'MUT-2010 (ADR-655): a quote\'s acceptance, a fact beside `quote.status` (an accepted quote can be partly converted too); null when none. Absent on other types and while QUOTE_ACCEPT is off. Since 1.477.0-mut2010.' }),
   papers: IssuedPaperSchema.array().max(50).optional().openapi({ description: `MUT-2176 (ADR-643): the papers linked to this document, in link order, at most 50; absent while LINKED_PAPERS is off. Never part of \`chain\`. ${ISSUED_PAPERS_SINCE}` }),
   settled: AmountSchema.nullable().openapi({ description: 'Paid + credited on its Owed, at most its gross; null on a credit note' }),
   settlement: z.enum(['OPEN', 'PARTLY_PAID', 'PAID', 'CANCELLED']).nullable().openapi({ description: 'CANCELLED: credit notes cover its gross. Null on a credit note. Since 1.340.0-mut1605 on the single document too.' }),
@@ -8761,6 +8772,7 @@ export const ListIssuedDocumentsQuerySchema = z.object({
   to: IsoDateSchema.optional().openapi({ description: 'MUT-664: documentDate on or before' }),
   state: z.enum(ISSUED_STATE_FILTERS).optional().openapi({ description: 'MUT-1641: unpaid (open and partly paid, overdue or not), overdue (unpaid past its due date in the profile\'s timezone), paid, cancelled. A credit note has no state and shows only without this filter. Since 1.362.0-mut1641.' }),
   quoteState: z.enum(QUOTE_STATE_FILTERS).optional().openapi({ description: `MUT-1975: keeps only quotes in this status (open, partly converted, converted, expired, cancelled), in the profile's day. ${QUOTE_SINCE}` }),
+  accepted: z.enum(['true']).optional().openapi({ description: 'MUT-2010: true keeps only quotes with an acceptance (on the link or marked); combines with `quoteState`. Ignored while QUOTE_ACCEPT is off. Since 1.477.0-mut2010.' }),
   notSent: z.enum(['true', 'false']).optional().openapi({ description: 'MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641.' }),
   billing: z
     .enum(['true'])
@@ -8784,7 +8796,7 @@ export const IssuedDocumentViewLinkSchema = z
   .openapi('IssuedDocumentViewLink');
 
 /** MUT-1641 (M3): the list's filters minus `state`, for its chip counts. */
-export const IssuedDocumentCountsQuerySchema = ListIssuedDocumentsQuerySchema.omit({ state: true, quoteState: true, sort: true, limit: true, cursor: true, count: true, include: true });
+export const IssuedDocumentCountsQuerySchema = ListIssuedDocumentsQuerySchema.omit({ state: true, quoteState: true, accepted: true, sort: true, limit: true, cursor: true, count: true, include: true });
 export const IssuedDocumentCountsSchema = z
   .object({
     all: z.number().int(),
@@ -8818,6 +8830,7 @@ export const IssuedDocumentEventSchema = z
     amount: AmountSchema.nullable().openapi({ description: 'PAYMENT, PAYMENT_REVERSED, WRITTEN_OFF, WRITE_OFF_UNDONE and CREDITED, in the document\'s own currency.' }),
     number: z.number().int().nullable().openapi({ description: 'ISSUED: the document\'s number; CREDITED: the credit note\'s; PAYMENT on a payment request: the 320/400\'s; CANCELLED: the cancellation\'s.' }),
     docType: IssuedDocTypeSchema.nullable().openapi({ description: 'PAYMENT on a payment request: the referring document\'s type.' }),
+    acceptedName: z.string().nullable().optional().openapi({ description: 'MUT-2010: on ACCEPTED (a quote accepted on its link, `actor` null, or marked by `actor`): the name given. Since 1.477.0-mut2010.' }),
   })
   .openapi('IssuedDocumentEvent');
 export const IssuedDocumentEventsSchema = z

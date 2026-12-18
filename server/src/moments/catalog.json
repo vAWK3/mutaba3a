@@ -32,6 +32,7 @@
     { "id": "push.receipts_asked", "class": "accountant", "surfaces": ["push"], "interrupting": false, "source": { "kind": "server", "detector": "receipts_asked_push" }, "goal": "moment_opened", "goalWindowDays": 3 },
     { "id": "push.period_ready", "class": "accountant", "surfaces": ["push"], "interrupting": false, "source": { "kind": "server", "detector": "period_ready_push" }, "goal": "moment_opened", "goalWindowDays": 3 },
     { "id": "push.form101_sent", "class": "accountant", "surfaces": ["push"], "interrupting": false, "source": { "kind": "server", "detector": "form101_sent_push" }, "goal": "moment_opened", "goalWindowDays": 3 },
+    { "id": "push.quote_accepted", "class": "service", "surfaces": ["push"], "interrupting": false, "source": { "kind": "server", "detector": "quote_accepted_push" }, "goal": "moment_opened", "goalWindowDays": 3 },
 
     { "id": "celebration.milestone", "class": "celebration", "surfaces": ["phone", "portal"], "interrupting": true, "source": { "kind": "client", "detector": "milestone" }, "freeInSaveConfirmation": true, "goal": "entry_logged", "goalWindowDays": 7 },
     { "id": "celebration.streak", "class": "celebration", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "client", "detector": "streak" }, "freeInSaveConfirmation": true, "goal": "entry_logged", "goalWindowDays": 7 },

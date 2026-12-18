@@ -180,6 +180,9 @@ import type {
   ShareLinkRepository,
   StatementLinkRecord,
   StatementLinkRepository,
+  QuoteAcceptanceRecord,
+  QuoteLinkRecord,
+  QuoteLinkRepository,
   ShareLinkViewerRecord,
   AgreementRecord,
   AgreementRepository,
@@ -678,6 +681,9 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly shareLinkViewerMap = new Map<string, ShareLinkViewerRecord>();
   /** MUT-665. Deliberately not in snapshot()/restore(): the signed-out portal has no statement links. */
   private readonly statementLinkMap = new Map<string, StatementLinkRecord>();
+  /** MUT-2010: quote links by id, and acceptances by quote id. */
+  private readonly quoteLinkMap = new Map<string, QuoteLinkRecord>();
+  private readonly quoteAcceptanceMap = new Map<string, QuoteAcceptanceRecord>();
   /**
    * MUT-568 (ADR-260): the issuing core, outside the snapshot too: the signed-out portal can't issue (its profiles are
    * personal and have no feature grants), and a new snapshot map would change the shipped local format.
@@ -3150,7 +3156,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const state = stateOf(d, owed, creditNotes, request, today);
       const quote = d.docType === 'QUOTE' ? this.quoteRowsOf(d) : null;
       const quoteStatus = quote ? quoteFacts({ grossMinor: d.grossMinor, validUntil: d.validUntil ?? d.documentDate }, quote.conversions, quote.cancellation, today).status : null;
-      out.set(d.id, { settlement: state.settlement, overdue: state.overdue, outstandingMinor: state.outstandingMinor, delivery: deliveryOf(this.deliveryCopiesOf(d.id)).state, quoteStatus });
+      out.set(d.id, { settlement: state.settlement, overdue: state.overdue, outstandingMinor: state.outstandingMinor, delivery: deliveryOf(this.deliveryCopiesOf(d.id)).state, quoteStatus, accepted: quote ? this.quoteAcceptanceMap.has(d.id) : false });
     }
     return out;
   }
@@ -3907,6 +3913,64 @@ export class MemoryLedgerStore implements LedgerStore {
       link.lastOpenedAt = at;
     },
   };
+
+  readonly quoteLinks: QuoteLinkRepository = {
+    create: async (input) => {
+      if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('quote_links.organizationId');
+      const live = this.liveQuoteLink(input.organizationId, input.quoteId);
+      if (live) return { kind: 'existing', link: { ...live } };
+      if ([...this.quoteLinkMap.values()].some((l) => l.tokenDigest === input.tokenDigest)) throw new UniqueViolation('quote_links.tokenDigest');
+      const link: QuoteLinkRecord = { id: input.id, organizationId: input.organizationId, quoteId: input.quoteId, tokenDigest: input.tokenDigest, createdByUserId: input.createdByUserId, createdAt: input.at, revokedAt: null, openCount: 0, lastOpenedAt: null };
+      this.quoteLinkMap.set(link.id, link);
+      return { kind: 'created', link: { ...link } };
+    },
+    findLive: async (organizationId, quoteId) => {
+      const link = this.liveQuoteLink(organizationId, quoteId);
+      return link ? { ...link } : null;
+    },
+    findByTokenDigest: async (tokenDigest) => {
+      const link = [...this.quoteLinkMap.values()].find((l) => l.tokenDigest === tokenDigest);
+      return link ? { ...link } : null;
+    },
+    revokeLive: async ({ organizationId, quoteId, at }) => {
+      const link = this.liveQuoteLink(organizationId, quoteId);
+      if (!link) return null;
+      link.revokedAt = at;
+      return { ...link };
+    },
+    recordOpen: async ({ id, at }) => {
+      const link = this.quoteLinkMap.get(id);
+      if (!link) return;
+      link.openCount += 1;
+      link.lastOpenedAt = at;
+    },
+    acceptancesOf: async (organizationId, quoteIds) => {
+      const out = new Map<string, QuoteAcceptanceRecord>();
+      for (const id of quoteIds) {
+        const a = this.quoteAcceptanceMap.get(id);
+        if (a && a.organizationId === organizationId) out.set(id, { ...a });
+      }
+      return out;
+    },
+    accept: async (input) => {
+      const existing = this.quoteAcceptanceMap.get(input.quoteId);
+      if (existing) return { kind: 'existing', acceptance: { ...existing } };
+      const doc = this.issuedDocMap.get(input.quoteId);
+      if (!doc || doc.organizationId !== input.organizationId) throw new ForeignKeyViolation('quote_acceptances.quoteId');
+      this.quoteAcceptanceMap.set(input.quoteId, { ...input });
+      return { kind: 'created', acceptance: { ...input } };
+    },
+    removeOwnerAcceptance: async (organizationId, quoteId) => {
+      const a = this.quoteAcceptanceMap.get(quoteId);
+      if (!a || a.organizationId !== organizationId || a.source !== 'OWNER') return false;
+      this.quoteAcceptanceMap.delete(quoteId);
+      return true;
+    },
+  };
+
+  private liveQuoteLink(organizationId: string, quoteId: string): QuoteLinkRecord | undefined {
+    return [...this.quoteLinkMap.values()].find((l) => l.organizationId === organizationId && l.quoteId === quoteId && l.revokedAt === null);
+  }
 
   private liveStatementLink(organizationId: string, customerId: string, currency: string): StatementLinkRecord | undefined {
     return [...this.statementLinkMap.values()].find((l) => l.organizationId === organizationId && l.customerId === customerId && l.currency === currency && l.revokedAt === null);
@@ -9482,6 +9546,8 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const [key, viewer] of this.shareLinkViewerMap) if (!this.shareLinkMap.has(viewer.shareLinkId)) this.shareLinkViewerMap.delete(key);
     // MUT-665: ON DELETE CASCADE, the profile's statement links.
     for (const [key, link] of this.statementLinkMap) if (deleted.has(link.organizationId)) this.statementLinkMap.delete(key);
+    for (const [key, link] of this.quoteLinkMap) if (deleted.has(link.organizationId)) this.quoteLinkMap.delete(key);
+    for (const [key, acceptance] of this.quoteAcceptanceMap) if (deleted.has(acceptance.organizationId)) this.quoteAcceptanceMap.delete(key);
     // SET NULL, as in Postgres: a subscription is the payer's, and the payer's own are deleted with their account.
     for (const sub of this.billingSubs.values()) if (sub.organizationId !== null && deleted.has(sub.organizationId)) sub.organizationId = null;
     for (const key of this.counters.keys()) if (deleted.has(key.slice(0, key.indexOf(':')))) this.counters.delete(key);
@@ -9560,6 +9626,8 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const link of this.shareLinkMap.values()) if (link.createdByUserId === id) link.createdByUserId = null;
     // MUT-665: statement links the person made on profiles that survive stay with no creator (SET NULL).
     for (const link of this.statementLinkMap.values()) if (link.createdByUserId === id) link.createdByUserId = null;
+    for (const link of this.quoteLinkMap.values()) if (link.createdByUserId === id) link.createdByUserId = null;
+    for (const acceptance of this.quoteAcceptanceMap.values()) if (acceptance.recordedByUserId === id) acceptance.recordedByUserId = null;
     // MUT-763: customers this accountant provisioned stay, with no accountant on record (SET NULL).
     for (const origin of this.provisionOrigins.values()) if (origin.accountantUserId === id) origin.accountantUserId = null;
     this.provisionOrigins.delete(id);

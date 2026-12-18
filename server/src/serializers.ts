@@ -1168,6 +1168,7 @@ export function serializeDocumentEvent(e: DocumentEvent, currency: string, hideR
     amount: e.amountMinor === undefined ? null : formatMoney({ minor: e.amountMinor, currency: (e.currency ?? currency) as Currency }),
     number: e.number ?? null,
     docType: e.docType ?? null,
+    ...(e.kind === 'ACCEPTED' ? { acceptedName: e.acceptedName ?? null } : {}),
   };
 }
 

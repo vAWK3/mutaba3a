@@ -562,7 +562,11 @@ const SHARE_LINK_OPERATIONS = ['POST /v1/profiles/{profileId}/share-links', 'GET
 
 /** MUT-228: reference exchange rates — session-only, naming no X-Mutaba3a-Profile (like /v1/me). */
 /** MUT-665: an owner's live statement links (session-only, on the profile named by X-Mutaba3a-Profile). */
-const STATEMENT_LINK_OPERATIONS = ['GET /v1/customers/{customerId}/statement-links', 'POST /v1/customers/{customerId}/statement-links', 'DELETE /v1/statement-links/{linkId}', 'POST /v1/statement-links/{linkId}/restore'];
+const STATEMENT_LINK_OPERATIONS = [
+  'GET /v1/customers/{customerId}/statement-links', 'POST /v1/customers/{customerId}/statement-links', 'DELETE /v1/statement-links/{linkId}', 'POST /v1/statement-links/{linkId}/restore',
+  // MUT-2010: a quote's link and Mark as accepted, the same way (session or device, on X-Mutaba3a-Profile).
+  'POST /v1/issued-documents/{documentId}/accept-link', 'DELETE /v1/issued-documents/{documentId}/accept-link', 'POST /v1/issued-documents/{documentId}/acceptance', 'DELETE /v1/issued-documents/{documentId}/acceptance',
+];
 const FX_OPERATIONS = ['GET /v1/fx-rates'];
 
 /** MUT-270: the entries feed — session-only, naming no X-Mutaba3a-Profile (it reads across the person's memberships). */
@@ -948,6 +952,8 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
   'POST /v1/period-downloads/stream', 'POST /v1/share-links/download-ticket',
   // MUT-665: a live statement link's visitor has no account; the token travels in the body.
   'POST /v1/statement-links/view', 'POST /v1/statement-links/pdf',
+  // MUT-2010: a quote link's visitor has no account; the token travels in the body.
+  'POST /v1/quote-links/view', 'POST /v1/quote-links/accept', 'POST /v1/quote-links/pdf',
   // MUT-595: Sign in with Malafat; the person is not signed in yet.
   'GET /v1/auth/malafat/office', 'GET /v1/auth/malafat/start', 'GET /v1/auth/malafat/callback', 'POST /v1/auth/malafat/exchange', 'POST /v1/auth/malafat/link', 'POST /v1/auth/malafat/link/two-factor', 'POST /v1/auth/malafat/consent',
   // MUT-535 (D8): the monthly summary's opt-out page; the signed token in the body is its credential and it changes one switch.

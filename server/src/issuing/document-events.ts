@@ -21,8 +21,9 @@ import type { IssuedDocType } from './types.js';
  * | CANCELLED        | a payment request's (MUT-1975: or a quote's) cancellation record       |
  * | CONVERTED        | MUT-1975: on a quote, one per conversion (the document issued, its share) |
  * | FROM_QUOTE       | MUT-1975: on a document issued from a quote (the quote's number)         |
+ * | ACCEPTED         | MUT-2010: a quote's acceptance (its own row; added by the route, quote-accept.ts) |
  */
-export const DOCUMENT_EVENT_KINDS = ['ISSUED', 'SENT', 'SEND_FAILED', 'BOUNCED', 'SHARED', 'DOWNLOADED', 'PAYMENT', 'PAYMENT_REVERSED', 'WRITTEN_OFF', 'WRITE_OFF_UNDONE', 'CREDITED', 'CANCELLED', 'CONVERTED', 'FROM_QUOTE'] as const;
+export const DOCUMENT_EVENT_KINDS = ['ISSUED', 'SENT', 'SEND_FAILED', 'BOUNCED', 'SHARED', 'DOWNLOADED', 'PAYMENT', 'PAYMENT_REVERSED', 'WRITTEN_OFF', 'WRITE_OFF_UNDONE', 'CREDITED', 'CANCELLED', 'CONVERTED', 'FROM_QUOTE', 'ACCEPTED'] as const;
 export type DocumentEventKind = (typeof DOCUMENT_EVENT_KINDS)[number];
 
 export interface DocumentEvent {
@@ -40,6 +41,8 @@ export interface DocumentEvent {
   /** The document's own number on ISSUED; the credit note's, the referring 320/400's or the cancellation's otherwise. */
   number?: number;
   docType?: IssuedDocType;
+  /** MUT-2010: ACCEPTED: the name typed on the link or given with Mark as accepted. */
+  acceptedName?: string;
 }
 
 export interface DocumentEventCopy {

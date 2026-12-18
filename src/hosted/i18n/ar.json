@@ -5761,7 +5761,8 @@
           "credited": "إشعار دائن {number} · {amount}",
           "cancelled": "أُلغي",
           "converted": "صدر {document} بمبلغ {amount}",
-          "fromQuote": "صدر حسب {document}"
+          "fromQuote": "صدر حسب {document}",
+          "accepted": "قبله {name}"
         },
         "mark": {
           "original": "الأصل",

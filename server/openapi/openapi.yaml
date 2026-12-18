@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.476.0-mut2136
+  version: 1.477.0-mut2010
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -5850,8 +5850,9 @@ components:
             - receipts_asked
             - period_ready
             - accountant_accepted
+            - quote_accepted
             - null
-          description: "For `reminder`: the push it came from, so the client words it."
+          description: "For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2010; clients skip a kind they don't know."
         profileId:
           type: string
           nullable: true
@@ -5891,6 +5892,8 @@ components:
             - receipts
             - period
             - accountant
+            - document
+          description: "MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2010."
         threadId:
           type: string
           format: uuid
@@ -5902,6 +5905,9 @@ components:
           format: uuid
         periodKey:
           type: string
+        documentId:
+          type: string
+          format: uuid
       required:
         - type
     PeriodStatusResponse:
@@ -20736,6 +20742,33 @@ components:
         - $ref: "#/components/schemas/IssuedDocumentBase"
         - type: object
           properties:
+            acceptance:
+              type: object
+              nullable: true
+              properties:
+                name:
+                  type: string
+                  description: The name typed on the link, or given with Mark as accepted. Never called a signature.
+                at:
+                  type: string
+                  format: date-time
+                  description: When it was recorded (server time).
+                on:
+                  type: string
+                  pattern: ^\d{4}-\d{2}-\d{2}$
+                  description: "The day it was accepted: the profile's day of `at`, or the day the owner gave."
+                source:
+                  type: string
+                  enum:
+                    - CUSTOMER
+                    - OWNER
+                  description: "CUSTOMER: typed on the link. OWNER: marked by the business."
+              required:
+                - name
+                - at
+                - on
+                - source
+              description: "MUT-2010 (ADR-655): a quote's acceptance, a fact beside `quote.status` (an accepted quote can be partly converted too); null when none. Absent on other types and while QUOTE_ACCEPT is off. Since 1.477.0-mut2010."
             papers:
               type: array
               items:
@@ -21849,6 +21882,7 @@ components:
             - CANCELLED
             - CONVERTED
             - FROM_QUOTE
+            - ACCEPTED
         actorUserId:
           type: string
           nullable: true
@@ -21916,6 +21950,10 @@ components:
             - $ref: "#/components/schemas/IssuedDocType"
             - nullable: true
               description: "PAYMENT on a payment request: the referring document's type."
+        acceptedName:
+          type: string
+          nullable: true
+          description: "MUT-2010: on ACCEPTED (a quote accepted on its link, `actor` null, or marked by `actor`): the name given. Since 1.477.0-mut2010."
       required:
         - at
         - kind
@@ -24755,6 +24793,212 @@ components:
           maxLength: 64
       required:
         - token
+    QuoteLink:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+          description: The page `/q#<token>`; the token is in the fragment and never reaches a server log.
+        createdAt:
+          type: string
+          format: date-time
+        openCount:
+          type: integer
+        lastOpenedAt:
+          type: string
+          nullable: true
+          format: date-time
+      required:
+        - id
+        - url
+        - createdAt
+        - openCount
+        - lastOpenedAt
+      description: "MUT-2010: a quote's live public link. Since 1.477.0-mut2010."
+    QuoteAcceptance:
+      type: object
+      properties:
+        name:
+          type: string
+          description: The name typed on the link, or given with Mark as accepted. Never called a signature.
+        at:
+          type: string
+          format: date-time
+          description: When it was recorded (server time).
+        on:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "The day it was accepted: the profile's day of `at`, or the day the owner gave."
+        source:
+          type: string
+          enum:
+            - CUSTOMER
+            - OWNER
+          description: "CUSTOMER: typed on the link. OWNER: marked by the business."
+      required:
+        - name
+        - at
+        - on
+        - source
+      description: "MUT-2010 (ADR-655): a quote's acceptance, a recorded fact beside its derived status (never a status of its own). Since 1.477.0-mut2010."
+    QuoteMarkAcceptedRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 200
+          description: "2 to 80 characters after trimming: who said yes."
+        acceptedOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "The day they said yes: not before the quote's date, not after today."
+      required:
+        - name
+        - acceptedOn
+      additionalProperties: false
+    PublicQuote:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+            - open
+            - accepted
+            - expired
+            - closed
+          description: "open: takes an acceptance. accepted: `acceptance` says by whom. expired: past its valid-until date. closed: the business already invoiced part of it."
+        language:
+          type: string
+          enum:
+            - he
+            - ar
+            - en
+        business:
+          type: object
+          properties:
+            name:
+              type: string
+            logo:
+              type: string
+              nullable: true
+              description: "A data: URL of the logo the quote prints, when it has one."
+          required:
+            - name
+            - logo
+        number:
+          type: string
+          description: "As printed: QT-0012."
+        date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        validUntil:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        customer:
+          type: object
+          properties:
+            name:
+              type: string
+          required:
+            - name
+        currency:
+          type: string
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              description:
+                type: string
+              quantity:
+                type: string
+              unitPrice:
+                type: string
+              discount:
+                type: string
+              net:
+                type: string
+            required:
+              - description
+              - quantity
+              - unitPrice
+              - discount
+              - net
+        totals:
+          type: object
+          properties:
+            net:
+              type: string
+            vat:
+              type: string
+            gross:
+              type: string
+            discount:
+              type: string
+          required:
+            - net
+            - vat
+            - gross
+            - discount
+          description: In the quote's one currency (ADR-4).
+        acceptance:
+          type: object
+          nullable: true
+          properties:
+            name:
+              type: string
+            on:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+          required:
+            - name
+            - on
+        pdf:
+          type: boolean
+          description: POST /v1/quote-links/pdf with the same token gives the PDF (false on a server that renders none).
+      required:
+        - state
+        - language
+        - business
+        - number
+        - date
+        - validUntil
+        - customer
+        - currency
+        - lines
+        - totals
+        - acceptance
+        - pdf
+      description: "MUT-2010: what a quote's link shows. Nothing else of the profile. Since 1.477.0-mut2010."
+    QuoteLinkTokenRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 64
+      required:
+        - token
+    QuoteLinkAcceptRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 64
+        name:
+          type: string
+          maxLength: 200
+          description: 2 to 80 characters after trimming.
+      required:
+        - token
+        - name
     BillingOverview:
       type: object
       properties:
@@ -37029,6 +37273,10 @@ components:
           $ref: "#/components/schemas/OfferMail"
         productNews:
           $ref: "#/components/schemas/OfferMail"
+        documentNotices:
+          allOf:
+            - $ref: "#/components/schemas/OfferMail"
+            - description: "MUT-2010: the documents notices (a quote accepted, a business paper expiring), mail and push. Since 1.477.0-mut2010."
       required:
         - accountantNotices
         - periodNotices
@@ -37046,6 +37294,8 @@ components:
             - dailyCheckin
             - pilotEnd
             - productNews
+            - documentNotices
+          description: "MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2010."
         on:
           type: boolean
       required:
@@ -37062,6 +37312,8 @@ components:
             - dailyCheckin
             - pilotEnd
             - productNews
+            - documentNotices
+          description: "MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2010."
         on:
           type: boolean
       required:
@@ -37083,6 +37335,8 @@ components:
             - dailyCheckin
             - pilotEnd
             - productNews
+            - documentNotices
+          description: "MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2010."
         on:
           type: boolean
       required:
@@ -62580,6 +62834,15 @@ paths:
             type: string
             enum:
               - "true"
+            description: "MUT-2010: true keeps only quotes with an acceptance (on the link or marked); combines with `quoteState`. Ignored while QUOTE_ACCEPT is off. Since 1.477.0-mut2010."
+          required: false
+          description: "MUT-2010: true keeps only quotes with an acceptance (on the link or marked); combines with `quoteState`. Ignored while QUOTE_ACCEPT is off. Since 1.477.0-mut2010."
+          name: accepted
+          in: query
+        - schema:
+            type: string
+            enum:
+              - "true"
               - "false"
             description: "MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641."
           required: false
@@ -67700,6 +67963,405 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "429":
           description: Too many requests from this address
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/{documentId}/accept-link:
+    post:
+      tags:
+        - Quote links
+      summary: A quote's link the customer accepts it on
+      description: "MUT-2010 (flag QUOTE_ACCEPT). One live link per quote: made on the first call (201), the same link and URL on every later one (200). Who may issue. 422 NOT_A_QUOTE; 409 CONFLICT (details.reason QUOTE_LINK_CLOSED) on a cancelled or fully converted quote or more than 30 days past its valid-until date. 60 links an hour per person. Since 1.477.0-mut2010."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+      responses:
+        "200":
+          description: The live link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteLink"
+        "201":
+          description: Made
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteLink"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: QUOTE_LINK_CLOSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Quote links
+      summary: Turn a quote's link off
+      description: MUT-2010. The link stops opening for good (a later POST makes a new one, with a new URL). 404 when it has no live link. Since 1.477.0-mut2010.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+      responses:
+        "200":
+          description: Turned off
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  revoked:
+                    type: boolean
+                    enum:
+                      - true
+                required:
+                  - revoked
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/{documentId}/acceptance:
+    post:
+      tags:
+        - Quote links
+      summary: Mark a quote as accepted
+      description: "MUT-2010: for a yes given another way (phone, WhatsApp). Records the acceptance (source OWNER) once; when the quote is already accepted, answers that acceptance (200). Who may issue. 422 NOT_A_QUOTE, 422 VALIDATION_FAILED (name 2-80 characters; acceptedOn not before the quote's date nor after today); 409 CONFLICT (reason QUOTE_CANCELLED). Nobody is notified. Since 1.477.0-mut2010."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteMarkAcceptedRequest"
+      responses:
+        "200":
+          description: Already accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteAcceptance"
+        "201":
+          description: Marked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteAcceptance"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: QUOTE_CANCELLED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Quote links
+      summary: Undo Mark as accepted
+      description: "MUT-2010: removes an acceptance the business marked, while nothing was converted from the quote (409 CONFLICT reason QUOTE_CONVERTED). A customer's acceptance on the link is never removed (409 CONFLICT reason ACCEPTED_BY_CUSTOMER). 404 when it has none. Since 1.477.0-mut2010."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+      responses:
+        "200":
+          description: Removed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  removed:
+                    type: boolean
+                    enum:
+                      - true
+                required:
+                  - removed
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: QUOTE_CONVERTED or ACCEPTED_BY_CUSTOMER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/quote-links/view:
+    post:
+      tags:
+        - Quote links
+      summary: The quote a link opens
+      description: MUT-2010. Public, no sign-in; the token from the link's fragment, in the body. 30 views a minute per link. Counts an open. Since 1.477.0-mut2010.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteLinkTokenRequest"
+      responses:
+        "200":
+          description: The quote
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicQuote"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND (details.reason QUOTE_LINK_UNAVAILABLE): unknown or turned-off link, a cancelled or fully converted quote, more than 30 days past its valid-until date, a closed or closing account, or QUOTE_ACCEPT off. One answer for every cause."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Too many requests (Retry-After)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/quote-links/accept:
+    post:
+      tags:
+        - Quote links
+      summary: Accept the quote
+      description: "MUT-2010. Public. The typed name (2 to 80 characters). Only while the quote is open: past its valid-until date 409 CONFLICT (details.reason QUOTE_EXPIRED); partly invoiced 409 CONFLICT (QUOTE_CLOSED). Once accepted, any later call answers the first acceptance (idempotent). Records the name, the server time, a SHA-256 of the quote's content and the browser family; never the address. The owners are told (push with the quote's number only, mail, the bell). 5 accepts an hour per link and per address. Since 1.477.0-mut2010."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteLinkAcceptRequest"
+      responses:
+        "200":
+          description: Accepted (now or before)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicQuote"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND (details.reason QUOTE_LINK_UNAVAILABLE): unknown or turned-off link, a cancelled or fully converted quote, more than 30 days past its valid-until date, a closed or closing account, or QUOTE_ACCEPT off. One answer for every cause."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: QUOTE_EXPIRED or QUOTE_CLOSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Too many requests (Retry-After)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/quote-links/pdf:
+    post:
+      tags:
+        - Quote links
+      summary: The quote as a PDF
+      description: MUT-2010. Public. The quote as printed, marked as a copy; records no copy. 404 on a server that renders no PDF. Since 1.477.0-mut2010.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteLinkTokenRequest"
+      responses:
+        "200":
+          description: The PDF
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND (details.reason QUOTE_LINK_UNAVAILABLE): unknown or turned-off link, a cancelled or fully converted quote, more than 30 days past its valid-until date, a closed or closing account, or QUOTE_ACCEPT off. One answer for every cause."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Too many requests (Retry-After)
           content:
             application/json:
               schema:
@@ -79779,6 +80441,7 @@ paths:
               - daily-checkin
               - pilot-end
               - product-news
+              - document-notices
           required: true
           name: mail
           in: query

@@ -5458,7 +5458,8 @@
           "credited": "Credit note {number} · {amount}",
           "cancelled": "Cancelled",
           "converted": "Issued {document} for {amount}",
-          "fromQuote": "Issued from {document}"
+          "fromQuote": "Issued from {document}",
+          "accepted": "Accepted by {name}"
         },
         "mark": {
           "original": "Original",

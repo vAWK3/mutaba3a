@@ -1043,6 +1043,52 @@ const accountantAccepted: Copy<'accountant-accepted'> = {
 };
 
 /**
+ * MUT-2010: a customer accepted a quote on its link. Which quote, the name they typed, which profile; one button to the
+ * quote. Never called a signature. The footer is the document-notices category's own way out.
+ */
+const quoteAccepted: Copy<'quote-accepted'> = {
+  ar: ({ quoteNumber, acceptedName, profileName, link, offLink }) => ({
+    subject: `قُبِل عرض السعر ${quoteNumber}`,
+    preheader: `قبله ${acceptedName}.`,
+    headline: `قُبِل عرض السعر ${quoteNumber}`,
+    intro: [[`قبل ${acceptedName} عرض السعر ${quoteNumber} من الرابط.`]],
+    details: [
+      { label: 'عرض السعر', value: quoteNumber },
+      { label: 'الاسم', value: acceptedName },
+      { label: 'الملف', value: profileName },
+    ],
+    action: { label: 'افتح عرض السعر', href: link },
+    optOut: categoryOptOut('ar', offLink),
+  }),
+  en: ({ quoteNumber, acceptedName, profileName, link, offLink }) => ({
+    subject: `Quote ${quoteNumber} was accepted`,
+    preheader: `Accepted by ${acceptedName}.`,
+    headline: `Quote ${quoteNumber} was accepted`,
+    intro: [[`${acceptedName} accepted quote ${quoteNumber} from its link.`]],
+    details: [
+      { label: 'Quote', value: quoteNumber },
+      { label: 'Name', value: acceptedName },
+      { label: 'Profile', value: profileName },
+    ],
+    action: { label: 'Open the quote', href: link },
+    optOut: categoryOptOut('en', offLink),
+  }),
+  he: ({ quoteNumber, acceptedName, profileName, link, offLink }) => ({
+    subject: `הצעת המחיר ${quoteNumber} התקבלה`,
+    preheader: `אושרה על ידי ${acceptedName}.`,
+    headline: `הצעת המחיר ${quoteNumber} התקבלה`,
+    intro: [[`${acceptedName} אישר/ה את הצעת המחיר ${quoteNumber} מהקישור.`]],
+    details: [
+      { label: 'הצעת מחיר', value: quoteNumber },
+      { label: 'שם', value: acceptedName },
+      { label: 'פרופיל', value: profileName },
+    ],
+    action: { label: 'פתיחת הצעת המחיר', href: link },
+    optOut: categoryOptOut('he', offLink),
+  }),
+};
+
+/**
  * MUT-1410 (epic MUT-1400, ADR-474 d5): the accountant changed the owner's business details. Who, which profile, which
  * fields by name (never a value), one button to Business details. Labels as the portal's (ux.md §5 `tax.*`). The footer
  * is the accountant-notices category's way out.
@@ -2712,6 +2758,7 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'period-ready': periodReady,
   'receipts-requested': receiptsRequested,
   'accountant-accepted': accountantAccepted,
+  'quote-accepted': quoteAccepted,
   'vat-period-accountant-digest': vatPeriodAccountantDigest,
   'receipt-sender-verify': receiptSenderVerify,
   'daily-checkin': dailyCheckin,

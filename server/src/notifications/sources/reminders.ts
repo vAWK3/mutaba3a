@@ -1,7 +1,7 @@
 import { windowStart, profileNameFor, type NotificationContext } from '../context.js';
 import { NOTIFICATION_LIMIT, type NotificationItem, type NotificationTarget } from '../types.js';
 
-const targetOf = (kind: NonNullable<NotificationItem['reminderKind']>, profileId: string | null, periodKey: string | null): NotificationTarget => {
+const targetOf = (kind: NonNullable<NotificationItem['reminderKind']>, profileId: string | null, periodKey: string | null, eventKey: string): NotificationTarget => {
   const profile = profileId ? { profileId } : {};
   const period = periodKey ? { periodKey } : {};
   switch (kind) {
@@ -12,7 +12,17 @@ const targetOf = (kind: NonNullable<NotificationItem['reminderKind']>, profileId
     case 'receipts_asked':
     case 'period_ready':
       return { type: 'period', ...profile, ...period };
+    case 'quote_accepted': {
+      const documentId = acceptedQuoteIdOf(eventKey);
+      return { type: 'document', ...profile, ...(documentId ? { documentId } : {}) };
+    }
   }
+};
+
+/** MUT-2010: the quote a quote_accepted event came from: its key is `quote-accepted:<quoteId>:<userId>`. */
+export const acceptedQuoteIdOf = (eventKey: string): string | null => {
+  const [prefix, quoteId] = eventKey.split(':');
+  return prefix === 'quote-accepted' && quoteId ? quoteId : null;
 };
 
 /** The grant an accountant_accepted event came from: its key is `grant-accepted:<grantId>` (`:<userId>` when sent to each owner). */
@@ -62,7 +72,7 @@ export async function reminderItems(ctx: NotificationContext): Promise<Notificat
         subject,
         at: r.createdAt.toISOString(),
         read: r.readAt !== null,
-        target: targetOf(r.kind, r.profileId, r.subjectRef),
+        target: targetOf(r.kind, r.profileId, r.subjectRef, r.eventKey),
       };
     }),
   );

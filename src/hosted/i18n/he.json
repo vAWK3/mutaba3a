@@ -5680,7 +5680,8 @@
           "credited": "חשבונית מס זיכוי {number} · {amount}",
           "cancelled": "בוטל",
           "converted": "הופק {document} על סך {amount}",
-          "fromQuote": "הופק על פי {document}"
+          "fromQuote": "הופק על פי {document}",
+          "accepted": "אושרה על ידי {name}"
         },
         "mark": {
           "original": "מקור",
