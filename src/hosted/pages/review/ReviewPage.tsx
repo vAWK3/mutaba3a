@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Navigate } from '@tanstack/react-router';
+import { Navigate, useRouterState } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { useLanguage } from '../../../lib/i18n/core';
@@ -41,7 +41,12 @@ export function ReviewPage({ search = {}, setSearch = () => undefined }: ReviewP
   return <ReviewBody view={view} open={search.item} setView={(v) => keep({ view: v })} setOpen={(item) => keep({ view, ...(item ? { item } : {}) })} />;
 }
 
-function ReviewBody({ view, open, setView, setOpen }: { view: ReviewView; open: string | undefined; setView: (view: ReviewView) => void; setOpen: (id: string | undefined) => void }) {
+/** MUT-2227: Income's State filter shows To review's income view in place: no page header, no view chips, the same rows and drawer. */
+export function ReviewInline({ open, setOpen }: { open: string | undefined; setOpen: (id: string | undefined) => void }) {
+  return <ReviewBody view="income" open={open} setView={() => undefined} setOpen={setOpen} embedded />;
+}
+
+function ReviewBody({ view, open, setView, setOpen, embedded }: { view: ReviewView; open: string | undefined; setView: (view: ReviewView) => void; setOpen: (id: string | undefined) => void; embedded?: boolean }) {
   const profile = useProfile();
   const { t } = useLanguage();
   const tp = useTp();
@@ -59,12 +64,15 @@ function ReviewBody({ view, open, setView, setOpen }: { view: ReviewView; open: 
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const busy = !writable || !online || confirm.isPending || route.isPending || file.isPending || setKind.isPending || remove.isPending;
 
+  // MUT-2150: the door the person came through (Expenses' or Income's line) rides in the link's state; none is the list itself.
+  const doorState = useRouterState({ select: (s) => (s.location.state as { reviewPlace?: string } | undefined)?.reviewPlace });
+  const door = doorState === 'expenses' || doorState === 'income' ? doorState : 'list';
   const opened = useRef(false);
   useEffect(() => {
     if (opened.current || !counts.data) return;
     opened.current = true;
-    void trackPortal('review_opened', { place: 'list', count: counts.data.total, unknown_count: counts.data.unknownDirection });
-  }, [counts.data]);
+    void trackPortal('review_opened', { place: door, count: counts.data.total, unknown_count: counts.data.unknownDirection });
+  }, [counts.data, door]);
 
   const items = list.data ?? [];
   const openItem = open ? items.find((i) => i.id === open) : undefined;
@@ -162,7 +170,7 @@ function ReviewBody({ view, open, setView, setOpen }: { view: ReviewView; open: 
 
   return (
     <>
-      <PageHeader title={t('hosted.review.title')} />
+      {!embedded && <PageHeader title={t('hosted.review.title')} />}
       {openItem && (
         <ReviewDrawer
           profileId={profile.id}
@@ -185,7 +193,7 @@ function ReviewBody({ view, open, setView, setOpen }: { view: ReviewView; open: 
           onCreditDone={() => setOpen(afterConfirm(items, openItem.id)?.id)}
         />
       )}
-      <SegmentedTabs<ReviewView> label={t('hosted.review.views.label')} options={chips} value={view} onChange={setView} />
+      {!embedded && <SegmentedTabs<ReviewView> label={t('hosted.review.views.label')} options={chips} value={view} onChange={setView} />}
       {chosen.length > 0 && (
         <div className="hp-review-bulk">
           <Button onClick={() => confirmItems(chosen)} disabled={busy}>

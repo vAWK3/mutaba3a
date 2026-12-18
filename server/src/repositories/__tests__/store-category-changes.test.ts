@@ -4,7 +4,7 @@ import { PrismaLedgerStore } from '../prisma.js';
 import type { LedgerStore } from '../ports.js';
 
 /**
- * MUT-2136 (ADR-647): `expenseCategories.applyChanges`, the one write behind a template offer and the categories
+ * MUT-2136 (ADR-648): `expenseCategories.applyChanges`, the one write behind a template offer and the categories
  * review, behaves the same in the memory store (tests, local mode) and Postgres.
  */
 function describeCategoryChanges(name: string, make: () => Promise<LedgerStore>, options: { concurrent: boolean }) {

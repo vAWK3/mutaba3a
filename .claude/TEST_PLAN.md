@@ -6926,8 +6926,21 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - QA (not recorded, sprint): `portal.books-check.open-record`, `delete-record`, `remove-from-group`, `read-only-records`.
 
 
+## MUT-2136: category groups, templates, offers and the categories review (ADR-648)
+- `presets.test.ts`: Employee expenses after Salaries in both lists, never one of Salaries' name keys; a stored «معاشات» still is Salaries; every business entry has a known group; template entries never share a name with the general list in ar/en/he.
+- `templates.test.ts`: template = general minus `off` plus own; offers skip twins in any language, restore archived, `off` only live and unused; group order and resolution.
+- `routes-expense-category-setup.test.ts`: group/icon on every category; `groupKey` on create; 409 `existingId`; offers per template; apply (viewer language, own categories unchanged, idempotent, concurrent, unknown key 422, seeds first); review (add/archive/restore, reviewedAt); Get started step on/off, reset by type change; personal 404, accountant 403.
+- `store-category-changes.test.ts` (memory and Postgres): `applyChanges` twin skip, restore, archive, other profile's ids ignored, two concurrent applies add one row.
+- `routes-firm-roles` (submitter applies an offer), `routes-accounting-export` (offered category unmapped), local `categoryGroups.test.ts` and format 43.
+- QA: `portal.categories.groups-offers-review` (manual, API) until MUT-2138/2139 record theirs.
+
 ## MUT-2073: Income opens on Documents with one State filter
 - `incomeViews.test.ts`: `incomeStatesFor` order (All · To collect · Collected, To issue/To attach with issuing, To review last with its count); `parseIncomePage` keeps an explicit `view=owed`.
 - `IncomeDocuments.test.tsx`: Receivables link opens To collect; bare Income is All with no tabs; issues-elsewhere profile opens Documents with To attach; To review entry with count and dot, event `to_review`, navigates to the inbox; To issue is a menu entry, no bucket row.
 - `destinations.test.ts`: the pill's Income is `/owed`.
 - QA (not run, sprint): `portal.income-documents.opens-on-documents` and the changed documents-states, -segments, -buckets flows.
+
+## MUT-2227: To review in place
+- `IncomeDocuments.test.tsx`: To review sets `state=to-review` and shows the inbox list with no tabs, `money_list_viewed to_review`; `/owed/invoices?filter=` redirects there with the filter; review inbox on: no `/review` navigation, no tabs.
+- `IncomeInvoices.test.tsx`: the pill opens `/owed`.
+- QA (not run, sprint): `portal.income-documents.to-review-in-place`.

@@ -3,7 +3,7 @@ import { CATEGORY_GROUPS, resolveGroupAndIcon } from '../category-groups.js';
 import { FARM_ENTRIES, GENERAL_PRESET } from '../presets.js';
 import { OFFERABLE_KEYS, offersFor, TEMPLATES, templateEntries } from '../templates.js';
 
-/** MUT-2136 (ADR-647): templates as preset-key lists, offers as a pure read, groups as server data. */
+/** MUT-2136 (ADR-648): templates as preset-key lists, offers as a pure read, groups as server data. */
 const row = (id: string, name: string, archived = false) => ({ id, name, archivedAt: archived ? new Date(0) : null });
 const offer = (rows: ReturnType<typeof row>[], key: string, counts: Record<string, number> = {}) => offersFor(rows, counts).find((o) => o.key === key)!;
 

@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Found on the Web</title>
+<meta name="description" content="MUT-2005 W4: three whole alternatives for mtb3a.com's calculators, feature pages and blog, at desktop and phone widths.">
+<style>
+:root{
+  --bg:#FCF6ED;--surface:#FFFCF7;--surface-2:#F4F2FB;--line:#E6E2ED;--line-strong:#C9C2D6;--text:#392F4B;--muted:#564E68;
+  --accent:#795DBA;--accent-solid:#5E439E;--link:#5E439E;--on-accent:#FDF8F0;--lav:#E0D7FF;--lav-ink:#4D387E;
+  --mint:#BAEBD4;--mint-ink:#00513E;--rose:#FFCED5;--rose-ink:#742B35;--butter:#F6E8B3;--butter-ink:#67450A;--peach:#FED4B9;
+  --page:#EFEAE2;--page-ink:#2a2233;--note:#fff;--shadow:0 10px 30px rgba(57,47,75,.14);
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --sans:"Thmanyah Sans",-apple-system,"SF Arabic","Geeza Pro","Segoe UI",system-ui,sans-serif;
+  --display:"Thmanyah Serif Display",Georgia,"SF Arabic",serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#221B2D;--surface:#2E273C;--surface-2:#3B334C;--line:#4B435A;--line-strong:#6A6180;--text:#F4EEE4;--muted:#BAB3C8;
+  --accent:#BCA9F7;--accent-solid:#C8B7FF;--link:#C8B7FF;--on-accent:#2B1F3F;--lav:#453A64;--lav-ink:#DBCEFF;
+  --mint:#134E39;--mint-ink:#A5E9CA;--rose:#62313A;--rose-ink:#FFC2CB;--butter:#57451E;--butter-ink:#F0DE99;--peach:#5F371B;
+  --page:#17121f;--page-ink:#efe9f5;--note:#221B2D;}}
+:root[data-theme="dark"]{
+  --bg:#221B2D;--surface:#2E273C;--surface-2:#3B334C;--line:#4B435A;--line-strong:#6A6180;--text:#F4EEE4;--muted:#BAB3C8;
+  --accent:#BCA9F7;--accent-solid:#C8B7FF;--link:#C8B7FF;--on-accent:#2B1F3F;--lav:#453A64;--lav-ink:#DBCEFF;
+  --mint:#134E39;--mint-ink:#A5E9CA;--rose:#62313A;--rose-ink:#FFC2CB;--butter:#57451E;--butter-ink:#F0DE99;--peach:#5F371B;
+  --page:#17121f;--page-ink:#efe9f5;--note:#221B2D;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--page-ink);font:15px/1.5 var(--sans)}
+button,input,select{font:inherit;color:inherit}
+.wrap{max-width:1500px;margin:0 auto;padding:20px 16px 40px}
+h1.pg{font-size:22px;margin:0 0 4px}
+.lead0{margin:0 0 14px;max-width:900px;opacity:.85}
+.bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:8px 0}
+.seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:999px;overflow:hidden;background:var(--note)}
+.seg button{border:0;background:transparent;padding:7px 14px;min-height:36px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent-solid);color:var(--on-accent)}
+.lbl{font-size:12px;text-transform:uppercase;letter-spacing:.06em;opacity:.7}
+.card{background:var(--note);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:12px 0}
+.card h2{margin:0 0 6px;font-size:17px}
+.card dl{display:grid;grid-template-columns:110px 1fr;gap:4px 12px;margin:0}
+.card dt{font-weight:600}.card dd{margin:0}
+.steps,.conds{display:flex;flex-wrap:wrap;gap:6px}
+.steps button,.conds button{border:1px solid var(--line-strong);background:var(--note);border-radius:10px;padding:6px 11px;cursor:pointer;min-height:34px}
+.steps button[aria-pressed="true"],.conds button[aria-pressed="true"]{border-color:var(--accent-solid);box-shadow:inset 0 0 0 1px var(--accent-solid);font-weight:600}
+.frames{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start;margin-top:14px}
+.cap{font-size:12px;opacity:.75;margin-top:6px}
+.reco{border-color:var(--accent)}
+/* site */
+.desk,.phone{background:var(--bg);color:var(--text);border:1px solid var(--line-strong);overflow:hidden;display:flex;flex-direction:column;font-family:var(--sans);position:relative}
+.desk{width:1040px;max-width:100%;height:720px;border-radius:12px}
+.phone{width:375px;height:780px;border-radius:44px;border:8px solid #1d1a22}
+.url{display:flex;align-items:center;gap:8px;padding:8px 14px;background:var(--surface-2);border-bottom:1px solid var(--line);font-family:var(--mono);font-size:12px;direction:ltr}
+.url span{background:var(--surface);border-radius:8px;padding:4px 10px;flex:1;color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.scroll{flex:1;overflow:auto}
+.hd{display:flex;align-items:center;gap:16px;padding:12px 28px;border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:2}
+.phone .hd{padding:10px 16px;gap:10px}
+.wm{font-family:var(--display);font-weight:700;font-size:20px}
+.nav{display:flex;gap:4px}
+.nav a{padding:8px 12px;border-radius:999px;color:var(--muted);text-decoration:none;min-height:40px;display:inline-flex;align-items:center;cursor:pointer}
+.nav a.on{color:var(--text);background:var(--surface-2);font-weight:600}
+.lang{display:flex;gap:2px;margin-inline-start:auto}
+.lang a{min-width:40px;min-height:40px;display:grid;place-items:center;border-radius:999px;color:var(--muted);font-weight:600;font-size:13px;cursor:pointer}
+.lang a.on{background:var(--surface-2);color:var(--text)}
+.burger{margin-inline-start:auto;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center}
+.ct{max-width:760px;margin:0 auto;padding:22px 28px 40px}
+.phone .ct{padding:16px 16px 30px}
+.crumb{font-size:13px;color:var(--muted);margin-bottom:6px}
+.crumb a{color:var(--link);cursor:pointer}
+h1.t{font-family:var(--display);font-size:32px;line-height:1.15;margin:0 0 8px;letter-spacing:-.01em}
+.phone h1.t{font-size:26px}
+.ld{font-size:17px;color:var(--muted);margin:0 0 18px}
+h2.h{font-size:20px;margin:26px 0 8px}
+.tool{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:var(--shadow)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.phone .row2{grid-template-columns:1fr}
+.f{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.f label{font-size:13px;color:var(--muted)}
+.in{border:1px solid var(--line-strong);border-radius:12px;padding:10px 12px;background:var(--surface-2);min-height:46px;font-size:18px;font-family:var(--mono);width:100%}
+.in.err{border-color:var(--rose-ink);box-shadow:inset 0 0 0 1px var(--rose-ink)}
+.ferr{color:var(--rose-ink);font-size:13px}
+.choice{display:inline-flex;border:1px solid var(--line-strong);border-radius:12px;overflow:hidden;flex-wrap:wrap}
+.choice button{border:0;background:transparent;padding:8px 12px;min-height:44px;cursor:pointer}
+.choice button[aria-pressed="true"]{background:var(--lav);color:var(--lav-ink);font-weight:600}
+.res{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px}
+.phone .res{grid-template-columns:1fr}
+.res div{background:var(--surface-2);border-radius:14px;padding:10px 12px}
+.res b{display:block;font-family:var(--mono);font-size:22px;font-weight:500}
+.res .big{background:var(--lav);color:var(--lav-ink)}
+.ans{background:var(--lav);color:var(--lav-ink);border-radius:16px;padding:14px 16px;margin-top:6px}
+.ans b{font-size:24px;display:block}
+.mono{font-family:var(--mono)}
+table.ex{border-collapse:collapse;width:100%;font-size:14px}
+table.ex td,table.ex th{border-bottom:1px solid var(--line);padding:8px;text-align:start}
+table.ex th{color:var(--muted);font-weight:600}
+.quiet{margin-top:28px;padding-top:14px;border-top:1px solid var(--line);color:var(--muted)}
+.quiet a{color:var(--link);font-weight:600;cursor:pointer}
+.ft{padding:18px 28px;border-top:1px solid var(--line);font-size:13px;color:var(--muted);display:flex;gap:16px;flex-wrap:wrap}
+.ph{display:inline-flex;align-items:center;justify-content:center;border:1px dashed var(--line-strong);border-radius:12px;color:var(--muted);font-size:11px;padding:4px 8px;font-family:var(--mono);direction:ltr;unicode-bidi:isolate;text-align:center}
+.flist{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.phone .flist{grid-template-columns:1fr}
+.fi{display:flex;gap:12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px;min-height:64px;cursor:pointer;text-decoration:none;color:inherit}
+.fi:active,.btn:active{transform:scale(.98)}
+.fi .n{font-weight:600}.fi .s{font-size:13px;color:var(--muted)}
+.chev{margin-inline-start:auto;color:var(--muted)}
+.steps3{counter-reset:s;list-style:none;padding:0;margin:0}
+.steps3 li{counter-increment:s;display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+.steps3 li::before{content:counter(s);width:28px;height:28px;border-radius:50%;background:var(--surface-2);display:grid;place-items:center;font-family:var(--mono);flex:none}
+.by{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);margin:0 0 16px}
+.by b{color:var(--text);font-weight:600}
+.posts .fi{align-items:flex-start;flex-direction:column;gap:2px}
+.mag{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.phone .mag{grid-template-columns:1fr}
+.mc{background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden;cursor:pointer}
+.mc .im{height:110px;display:grid;place-items:center;background:var(--surface-2)}
+.mc .tx{padding:12px}
+.tag{font-size:12px;font-weight:600;border-radius:8px;padding:2px 8px;background:var(--surface-2);color:var(--muted)}
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:24px;align-items:center;padding:30px 28px;background:var(--surface);border-bottom:1px solid var(--line)}
+.phone .hero{grid-template-columns:1fr;padding:20px 16px}
+.btn{border:0;border-radius:12px;min-height:44px;padding:0 16px;cursor:pointer;background:var(--accent-solid);color:var(--on-accent);font-weight:600}
+.btn.sec{background:var(--surface);color:var(--text);border:1px solid var(--line-strong)}
+.big .in{font-size:28px;min-height:60px}
+.bigres{font-family:var(--mono);font-size:40px;font-weight:500;line-height:1.1}
+.search{display:flex;align-items:center;gap:8px;border:1px solid var(--line-strong);border-radius:999px;padding:6px 14px;background:var(--surface);min-height:44px;flex:1;max-width:360px;color:var(--muted)}
+.qlist .fi .tag{margin-inline-start:auto}
+.embed{border:2px solid var(--lav);border-radius:20px;padding:14px;margin:14px 0}
+.empty{text-align:center;padding:30px 10px;color:var(--muted)}
+.empty a{color:var(--link);font-weight:600;cursor:pointer;margin:0 6px}
+.nojs{background:var(--butter);color:var(--butter-ink);border-radius:10px;padding:6px 10px;font-size:12px;margin-bottom:10px;display:inline-block}
+@media (max-width:700px){.card dl{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+(function(){
+'use strict';
+var root=document.getElementById('app');
+function store(k,v){try{if(v===undefined)return window.localStorage.getItem(k);window.localStorage.setItem(k,v);}catch(e){return null;}}
+var st={alt:'A',lang:'ar',theme:store('w4theme')||'light',page:'vat',cond:'normal',amount:'1000',mode:'ex',date:'2027-03-10',term:60,base:'eom',feature:'statement',post:'shotef'};
+var LI={ar:0,en:1,he:2};
+var S={
+brand:['متابعة','MTB3A','MTB3A'],help:['المساعدة','Help','עזרה'],tools:['أدوات','Tools','כלים'],features:['الميزات','Features','תכונות'],blog:['المدونة','Blog','בלוג'],
+signin:['الدخول','Sign in','כניסה'],signup:['أنشئ حسابًا','Create an account','פתיחת חשבון'],
+vatT:['حاسبة ضريبة القيمة المضافة','VAT calculator','מחשבון מע״מ'],vatL:['المبلغ قبل الضريبة أو شاملها، بنسبة 18%.','Before or including VAT, at 18%.','לפני מע״מ או כולל, בשיעור 18%.'],
+amount:['المبلغ','Amount','סכום'],exVat:['قبل الضريبة','Before VAT','לפני מע״מ'],incVat:['شامل الضريبة','Including VAT','כולל מע״מ'],vat:['الضريبة','VAT','מע״מ'],total:['المجموع','Total','סה״כ'],
+rateFrom:['النسبة 18% منذ 1 كانون الثاني 2025','Rate 18% since 1 Jan 2025','שיעור 18% מ-1 בינואר 2025'],enterAmount:['أدخل مبلغًا','Enter an amount','הזינו סכום'],
+dueT:['حاسبة موعد الدفع','Payment due-date calculator','מחשבון מועד תשלום'],dueL:['شوطف+ أو من تاريخ الفاتورة.','Shotef+ or from the invoice date.','שוטף+ או מתאריך החשבונית.'],
+invDate:['تاريخ الفاتورة','Invoice date','תאריך החשבונית'],term:['المدة بالأيام','Days','ימים'],countFrom:['العدّ من','Count from','סופרים מ'],eom:['آخر الشهر (شوطف)','End of month (shotef)','סוף החודש (שוטף)'],fromInv:['تاريخ الفاتورة','Invoice date','תאריך החשבונית'],
+dueOn:['موعد الدفع','Due date','לתשלום עד'],example:['مثال','Example','דוגמה'],how:['كيف يُحسب','How it counts','איך זה מחושב'],
+eomHow:['شوطف+30 يبدأ العدّ من آخر يوم في شهر الفاتورة: فاتورة في 10 آذار ← 31 آذار + 30 يومًا = 30 نيسان.','Shotef+30 starts counting on the last day of the invoice month: invoice on 10 Mar → 31 Mar + 30 days = 30 Apr.','שוטף+30 מתחיל לספור מהיום האחרון בחודש החשבונית: חשבונית ב-10 במרץ ← 31 במרץ + 30 ימים = 30 באפריל.'],
+vatHow:['من المبلغ قبل الضريبة: الضريبة = المبلغ × 18%. من المبلغ الشامل: قبل الضريبة = المبلغ ÷ 1.18.','From a pre-VAT amount: VAT = amount × 18%. From a VAT-inclusive amount: before VAT = amount ÷ 1.18.','מסכום לפני מע״מ: מע״מ = סכום × 18%. מסכום כולל: לפני מע״מ = סכום ÷ 1.18.'],
+related:['ذات صلة','Related','קשור'],issueTool:['أصدر فواتيرك بموعد دفع محسوب','Issue invoices with the due date set','להפיק חשבוניות עם מועד תשלום מחושב'],
+quiet:['تصدر فواتيرك وتتابع من دفع؟','Issue invoices and track who paid?','מפיקים חשבוניות ועוקבים מי שילם?'],
+nojs:['بلا JavaScript: مثال ثابت','JavaScript off: a fixed example','ללא JavaScript: דוגמה קבועה'],
+copyRes:['نسخ النتيجة','Copy result','העתקת התוצאה'],shareLink:['رابط لهذه النتيجة','Link to this result','קישור לתוצאה'],
+featuresL:['ما تفعله متابعة اليوم.','What MTB3A does today.','מה MTB3A עושה היום.'],worksOn:['على الهاتف والويب','On phone and web','בטלפון ובאינטרנט'],howWorks:['كيف','How','איך'],
+blogL:['شرح قصير، يراجعه محاسب.','Short explainers, reviewed by an accountant.','הסברים קצרים, בבדיקת רואה חשבון.'],
+published:['نُشر','Published','פורסם'],reviewedBy:['راجعه','Reviewed by','נבדק על ידי'],lastRev:['آخر مراجعة','Last reviewed','נבדק לאחרונה'],
+noPosts:['لا مقالات بهذه اللغة بعد.','No posts in this language yet.','אין עדיין מאמרים בשפה הזו.'],
+search:['ابحث عن سؤال','Search a question','חיפוש שאלה'],answers:['إجابات','Answers','תשובות'],kTool:['أداة','Tool','כלי'],kFeat:['ميزة','Feature','תכונה'],kPost:['مقال','Article','מאמר'],all:['الكل','All','הכל'],
+privacy:['الخصوصية','Privacy','פרטיות'],terms:['الشروط','Terms','תנאים'],contact:['راسلنا','Contact','צור קשר'],
+reviewer:['[اسم المحاسب المراجِع]','[Reviewer name, accountant]','[שם רואה החשבון הבודק]'],
+calcHere:['احسبها هنا','Work it out here','חשבו כאן'],weekday:['يوم {d}','a {d}','יום {d}']
+};
+function t(k,v){var a=S[k];var s=a?a[LI[st.lang]]:k;if(v)for(var p in v)s=s.split('{'+p+'}').join(v[p]);return s;}
+var MON={ar:['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'],en:['January','February','March','April','May','June','July','August','September','October','November','December'],he:['בינואר','בפברואר','במרץ','באפריל','במאי','ביוני','ביולי','באוגוסט','בספטמבר','באוקטובר','בנובמבר','בדצמבר']};
+var DAYS={ar:['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'],en:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],he:['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת']};
+function dstr(d){return d.getUTCDate()+' '+MON[st.lang][d.getUTCMonth()]+' '+d.getUTCFullYear();}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function money(n){return '₪ '+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+var RATE=0.18;
+function vatCalc(){var a=parseFloat(String(st.amount).replace(/,/g,''));if(!(a>0))return null;var ex=st.mode==='ex'?a:a/(1+RATE);ex=Math.round(ex*100)/100;var inc=st.mode==='ex'?Math.round(a*(1+RATE)*100)/100:a;return {ex:ex,vat:Math.round((inc-ex)*100)/100,inc:inc};}
+function dueCalc(){var p=String(st.date).split('-').map(Number);if(p.length!==3||!p[0])return null;var base;if(st.base==='eom')base=new Date(Date.UTC(p[0],p[1],0));else base=new Date(Date.UTC(p[0],p[1]-1,p[2]));var d=new Date(base.getTime()+st.term*86400000);return {base:base,due:d,inv:new Date(Date.UTC(p[0],p[1]-1,p[2]))};}
+
+var FEAT=[['issue',['إصدار المستندات من الهاتف','Issue documents from your phone','הפקת מסמכים מהטלפון'],['فاتورة ضريبية، إيصال، فاتورة ضريبية/إيصال.','Tax invoice, receipt, tax invoice/receipt.','חשבונית מס, קבלה, חשבונית מס/קבלה.']],
+['share',['إيصالات بالمشاركة','Receipts by sharing','קבלות בשיתוף'],['من واتساب أو الصور، دفعة واحدة.','From WhatsApp or Photos, many at once.','מוואטסאפ או מהתמונות, כמה בבת אחת.']],
+['email',['إيصالات من البريد','Receipts from your email','קבלות מהמייל'],['حوِّل الرسالة إلى عنوانك في متابعة.','Forward the mail to your MTB3A address.','מעבירים את המייל לכתובת שלכם ב-MTB3A.']],
+['statement',['كشف حساب لزبونك','A statement for your customer','דף חשבון ללקוח'],['رابط واحد يرى فيه زبونك ما عليه.','One link where your customer sees what is open.','קישור אחד שבו הלקוח רואה מה פתוח.']],
+['accountant',['محاسبك يرى ما يحتاجه','Your accountant sees what they need','רואה החשבון רואה מה שצריך'],['دعوة واحدة، دون إرسال ملفات.','One invite, no files to send.','הזמנה אחת, בלי לשלוח קבצים.']],
+['cheques',['الشيكات','Cheques','שיקים'],['من الاستلام إلى الإيداع والصرف.','From received to deposited and cleared.','מקבלה דרך הפקדה ועד פירעון.']],
+['bank',['مصروف من رسالة البنك','Expenses from bank texts','הוצאה מהודעת הבנק'],['الصق رسالة البطاقة، يُملأ المصروف.','Paste the card text, the expense fills in.','מדביקים את הודעת הכרטיס, וההוצאה מתמלאת.']]];
+var FSTEPS={statement:[['افتح صفحة الزبون.','Open the customer.','פותחים את הלקוח.'],['شارك رابط كشف الحساب.','Share the statement link.','משתפים את הקישור לדף החשבון.'],['يرى ما عليه ويدفع.','They see what is open and pay.','הלקוח רואה מה פתוח ומשלם.']]};
+var POSTS=[['shotef',['شوطف+60: متى يُدفع المبلغ؟','Shotef+60: when is it paid?','שוטף+60: מתי משלמים?'],[2026,12,14],'due'],
+['invoice-or-receipt',['فاتورة أم إيصال: ما الفرق؟','Invoice or receipt: what is the difference?','חשבונית או קבלה: מה ההבדל?'],[2026,12,9],'docs'],
+['vat-18',['ضريبة القيمة المضافة 18%: كيف تحسبها','VAT at 18%: how to work it out','מע״מ 18%: איך מחשבים'],[2026,12,3],'vat'],
+['allocation',['متى تحتاج رقم تخصيص؟','When do you need an allocation number?','מתי צריך מספר הקצאה?'],[2026,11,27],'docs']];
+function L3(a){return a[LI[st.lang]];}
+function pfx(){return st.lang==='ar'?'':'/'+st.lang;}
+
+var ALT={
+A:{name:'A · Siblings of the help centre',thesis:'Tools, Features and Blog are three more sections of the help centre: the same header, language switch, reading column and footer. A calculator page puts the working tool first, then one worked example, then two lines on how it counts. A feature page is a short explainer with one still and three steps. A post is the help explainer with a date, a named reviewer and a last-reviewed date.',best:'One template family the prerender already handles (real HTML, works with JavaScript off), so seven feature pages and the blog are content, not new pages. Calm and consistent with the help people already land on; the answer is above the fold on a phone.',cost:'Quietest of the three: no hero, no big figures, so it sells less on its own. Feature pages look like help articles, so the difference between "how to" and "what it is" lives in the title only.',learns:'Morning\'s magazine (answer first, then the example); Stripe docs (one reading column, tools inline).'},
+B:{name:'B · Tools as a product',thesis:'The calculators get their own wide pages with large inputs and a large result, a copy and a link-to-this-result; feature pages are small landing pages (hero, phone still, three benefit rows); the blog is a magazine grid with topic chips.',best:'Most shareable (a result link a person can send in WhatsApp), most visual, strongest pull towards the product on a feature page.',cost:'Three new templates and their copy to keep true in ar/en/he; more marketing voice than Basel\'s minimal rule likes; heavier pages on a phone; a hero image per feature for Claude Design.',learns:'Calculator.net and Omni (tool-first pages with shareable results); Morning feature pages (hero + benefits).'},
+C:{name:'C · Answers woven together',thesis:'Every page is titled as the question people search ("When is shotef+60 paid?"). The calculators also live inside the posts that need them, and one Answers index with a search lists tools, features and posts together, each marked with its kind.',best:'Matches how people search and how AI assistants quote pages; a post never sends the reader away to compute; one index to keep instead of three.',cost:'Blurs help, blog and features: harder to read the from=tool|feature|blog counter and harder to keep "only live features" visible; a calculator embedded in many posts multiplies what needs re-checking when the VAT rate changes.',learns:'Kol Zchut (question titles); Google\'s "People also ask" pattern; Wise\'s guides with inline calculators.'}
+};
+var PAGES=['vat','due','features','feature','blog','post'];
+var PNAMES={vat:'VAT calculator',due:'Due-date calculator',features:'Features index',feature:'Feature page',blog:'Blog index',post:'Blog post'};
+var CONDS={vat:['normal','inputError','noJs'],due:['normal','noJs'],features:['normal'],feature:['normal'],blog:['normal','noPosts'],post:['normal','noJs']};
+var CNAMES={normal:'Normal',inputError:'Input error',noJs:'JavaScript off',noPosts:'Nothing in this language'};
+function path(){var m={vat:'/tools/vat-calculator',due:'/tools/payment-due-date',features:'/features',feature:'/features/'+st.feature,blog:'/blog',post:'/blog/'+st.post};var p=m[st.page];if(st.alt==='C'&&(st.page==='features'||st.page==='blog'))p='/answers';return 'mtb3a.com'+pfx()+p;}
+
+/* ---------- pieces ---------- */
+function header(phone){
+  var nav=[['help','help'],['vat','tools'],['features','features'],['blog','blog']].map(function(n){var on=(n[0]==='vat'&&(st.page==='vat'||st.page==='due'))||(n[0]==='features'&&/^feature/.test(st.page))||(n[0]==='blog'&&(st.page==='blog'||st.page==='post'));return '<a data-page="'+n[0]+'" class="'+(on?'on':'')+'">'+t(n[1])+'</a>';}).join('');
+  var lang='<div class="lang">'+['ar','en','he'].map(function(l){return '<a data-set="lang:'+l+'" class="'+(l===st.lang?'on':'')+'" lang="'+l+'">'+({ar:'ع',en:'EN',he:'עב'})[l]+'</a>';}).join('')+'</div>';
+  var srch=st.alt==='C'&&!phone?'<span class="search"><span class="ph">[icon: search]</span>'+t('search')+'</span>':'';
+  if(phone)return '<div class="hd"><span class="wm">'+t('brand')+'</span><button class="burger" aria-label="menu">☰</button></div>';
+  return '<div class="hd"><span class="wm">'+t('brand')+'</span><nav class="nav">'+(st.alt==='C'?'<a data-page="features" class="'+(st.page==='features'||st.page==='blog'?'on':'')+'">'+t('answers')+'</a><a data-page="help">'+t('help')+'</a>':nav)+'</nav>'+srch+lang+'<a class="nav" style="color:var(--muted)">'+t('signin')+'</a></div>';
+}
+function footer(){return '<div class="ft"><span>'+t('brand')+'</span><span>'+t('privacy')+'</span><span>'+t('terms')+'</span><span>'+t('contact')+' <bdi dir="ltr">support@mtb3a.com</bdi></span></div>';}
+function quiet(){return '<p class="quiet">'+t('quiet')+' <a data-act="signup">'+t('signup')+'</a></p>';}
+function crumb(sec,page){return '<div class="crumb"><a data-page="'+page+'">'+t(sec)+'</a> ›</div>';}
+function seg(name,opts,cur){return '<div class="choice" role="group">'+opts.map(function(o){return '<button data-'+name+'="'+o[0]+'" aria-pressed="'+(String(o[0])===String(cur))+'">'+o[1]+'</button>';}).join('')+'</div>';}
+
+function vatTool(big){
+  if(st.cond==='noJs')return '<span class="nojs">'+t('nojs')+'</span><table class="ex"><tr><th>'+t('exVat')+'</th><th>'+t('vat')+' 18%</th><th>'+t('total')+'</th></tr><tr><td class="mono"><bdi>₪ 1,000.00</bdi></td><td class="mono"><bdi>₪ 180.00</bdi></td><td class="mono"><bdi>₪ 1,180.00</bdi></td></tr><tr><td class="mono"><bdi>₪ 847.46</bdi></td><td class="mono"><bdi>₪ 152.54</bdi></td><td class="mono"><bdi>₪ 1,000.00</bdi></td></tr></table>';
+  var bad=st.cond==='inputError';
+  var r=bad?null:vatCalc();
+  var res=r?'<div class="res"><div>'+t('exVat')+'<b data-out="ex"><bdi>'+money(r.ex)+'</bdi></b></div><div>'+t('vat')+' 18%<b data-out="vat"><bdi>'+money(r.vat)+'</bdi></b></div><div class="big">'+t('total')+'<b data-out="inc"><bdi>'+money(r.inc)+'</bdi></b></div></div>':'';
+  if(big&&r)res='<div style="margin-top:10px"><div style="color:var(--muted)">'+t('total')+'</div><div class="bigres" data-out="inc"><bdi>'+money(r.inc)+'</bdi></div><div style="color:var(--muted);margin-top:6px">'+t('exVat')+' <span class="mono" data-out="ex"><bdi>'+money(r.ex)+'</bdi></span> · '+t('vat')+' <span class="mono" data-out="vat"><bdi>'+money(r.vat)+'</bdi></span></div><p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec">'+t('copyRes')+'</button><button class="btn sec">'+t('shareLink')+'</button></p></div>';
+  return '<div class="'+(big?'big':'')+'"><div class="f"><label for="amt-'+(big?'b':'a')+'">'+t('amount')+' (₪)</label><input class="in'+(bad?' err':'')+'" inputmode="decimal" dir="ltr" data-in="amount" value="'+(bad?'':esc(st.amount))+'" aria-invalid="'+bad+'">'+(bad?'<span class="ferr" role="alert">'+t('enterAmount')+'</span>':'')+'</div><div class="f">'+seg('mode',[['ex',t('exVat')],['inc',t('incVat')]],st.mode)+'</div>'+res+'<p style="font-size:13px;color:var(--muted);margin:10px 0 0">'+t('rateFrom')+'</p></div>';
+}
+function dueTool(big){
+  if(st.cond==='noJs')return '<span class="nojs">'+t('nojs')+'</span><table class="ex"><tr><th>'+t('invDate')+'</th><th>'+t('term')+'</th><th>'+t('dueOn')+'</th></tr><tr><td>10 '+MON[st.lang][2]+'</td><td>'+t('eom').split(' (')[0]+' + 30</td><td>30 '+MON[st.lang][3]+'</td></tr><tr><td>10 '+MON[st.lang][2]+'</td><td>'+t('eom').split(' (')[0]+' + 60</td><td>30 '+MON[st.lang][4]+'</td></tr><tr><td>10 '+MON[st.lang][2]+'</td><td>'+t('fromInv')+' + 30</td><td>9 '+MON[st.lang][3]+'</td></tr></table>';
+  var r=dueCalc();
+  var terms=[30,45,60,90,120].map(function(n){return [n,String(n)];});
+  var ans=r?'<div class="ans"><div>'+t('dueOn')+'</div><b data-out="due">'+dstr(r.due)+'</b><span data-out="wd">'+t('weekday',{d:DAYS[st.lang][r.due.getUTCDay()]})+'</span></div>':'';
+  if(big&&r)ans='<div style="margin-top:10px"><div style="color:var(--muted)">'+t('dueOn')+'</div><div class="bigres" style="font-family:var(--display)" data-out="due">'+dstr(r.due)+'</div><div style="color:var(--muted)" data-out="wd">'+t('weekday',{d:DAYS[st.lang][r.due.getUTCDay()]})+'</div><p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec">'+t('copyRes')+'</button><button class="btn sec">'+t('shareLink')+'</button></p></div>';
+  return '<div class="'+(big?'big':'')+'"><div class="row2"><div class="f"><label>'+t('invDate')+'</label><input class="in" type="date" dir="ltr" data-in="date" value="'+esc(st.date)+'"><span style="font-size:13px;color:var(--muted)" data-out="inv">'+(r?dstr(r.inv):'')+'</span></div><div class="f"><label>'+t('term')+'</label>'+seg('term',terms,st.term)+'</div></div><div class="f"><label>'+t('countFrom')+'</label>'+seg('base',[['eom',t('eom')],['inv',t('fromInv')]],st.base)+'</div>'+ans+'</div>';
+}
+
+/* ---------- pages per alternative ---------- */
+function pageVat(phone){
+  var a=st.alt;
+  if(a==='B')return '<div class="hero" style="grid-template-columns:1fr"><div>'+crumb('tools','vat')+'<h1 class="t">'+t('vatT')+'</h1><p class="ld">'+t('vatL')+'</p></div><div class="tool">'+vatTool(true)+'</div></div><div class="ct"><h2 class="h">'+t('how')+'</h2><p>'+t('vatHow')+'</p><h2 class="h">'+t('tools')+'</h2><a class="fi" data-page="due"><span class="n">'+t('dueT')+'</span><span class="chev">›</span></a>'+quiet()+'</div>';
+  var title=a==='C'?['كم الضريبة على مبلغ؟ (18%)','How much VAT is on an amount? (18%)','כמה מע״מ על סכום? (18%)'][LI[st.lang]]:t('vatT');
+  return '<div class="ct">'+crumb(a==='C'?'answers':'tools',a==='C'?'features':'vat')+'<h1 class="t">'+title+'</h1><p class="ld">'+t('vatL')+'</p><div class="tool">'+vatTool(false)+'</div><h2 class="h">'+t('example')+'</h2><table class="ex"><tr><th>'+t('exVat')+'</th><th>'+t('vat')+'</th><th>'+t('total')+'</th></tr><tr><td class="mono"><bdi>₪ 2,500.00</bdi></td><td class="mono"><bdi>₪ 450.00</bdi></td><td class="mono"><bdi>₪ 2,950.00</bdi></td></tr></table><h2 class="h">'+t('how')+'</h2><p>'+t('vatHow')+'</p><h2 class="h">'+t('related')+'</h2><a class="fi" data-page="due"><span class="n">'+t('dueT')+'</span><span class="chev">›</span></a><a class="fi" style="margin-top:8px" data-page="post" data-post="vat-18"><span class="n">'+L3(POSTS[2][1])+'</span><span class="chev">›</span></a>'+quiet()+'</div>';
+}
+function pageDue(phone){
+  var a=st.alt;
+  if(a==='B')return '<div class="hero" style="grid-template-columns:1fr"><div>'+crumb('tools','vat')+'<h1 class="t">'+t('dueT')+'</h1><p class="ld">'+t('dueL')+'</p></div><div class="tool">'+dueTool(true)+'</div></div><div class="ct"><h2 class="h">'+t('how')+'</h2><p>'+t('eomHow')+'</p>'+quiet()+'</div>';
+  var title=a==='C'?L3(POSTS[0][1]):t('dueT');
+  return '<div class="ct">'+crumb(a==='C'?'answers':'tools',a==='C'?'features':'vat')+'<h1 class="t">'+title+'</h1><p class="ld">'+t('dueL')+'</p><div class="tool">'+dueTool(false)+'</div><h2 class="h">'+t('how')+'</h2><p>'+t('eomHow')+'</p><h2 class="h">'+t('related')+'</h2><a class="fi" data-page="post" data-post="shotef"><span class="n">'+L3(POSTS[0][1])+'</span><span class="chev">›</span></a>'+quiet()+'</div>';
+}
+function featItem(f,kind){return '<a class="fi" data-page="feature" data-feature="'+f[0]+'"><span class="ph">[D? icon: '+f[0]+']</span><span><span class="n">'+L3(f[1])+'</span><br><span class="s">'+L3(f[2])+'</span></span>'+(kind?'<span class="tag" style="margin-inline-start:auto">'+t('kFeat')+'</span>':'<span class="chev">›</span>')+'</a>';}
+function answersIndex(filter){
+  var tabs=seg('afilter',[['all',t('all')],['tool',t('tools')],['feature',t('features')],['post',t('blog')]],filter);
+  var items=[];
+  if(filter==='all'||filter==='tool'){items.push('<a class="fi" data-page="due"><span class="n">'+L3(POSTS[0][1])+'</span><span class="tag" style="margin-inline-start:auto">'+t('kTool')+'</span></a>');items.push('<a class="fi" data-page="vat"><span class="n">'+['كم الضريبة على مبلغ؟ (18%)','How much VAT is on an amount? (18%)','כמה מע״מ על סכום? (18%)'][LI[st.lang]]+'</span><span class="tag" style="margin-inline-start:auto">'+t('kTool')+'</span></a>');}
+  if(filter==='all'||filter==='feature')FEAT.slice(0,filter==='all'?3:7).forEach(function(f){items.push(featItem(f,true));});
+  if(filter==='all'||filter==='post'){if(st.cond==='noPosts')items.push(noPosts());else POSTS.slice(1).forEach(function(p){items.push('<a class="fi" data-page="post" data-post="'+p[0]+'"><span class="n">'+L3(p[1])+'</span><span class="tag" style="margin-inline-start:auto">'+t('kPost')+'</span></a>');});}
+  return '<div class="ct"><h1 class="t">'+t('answers')+'</h1><p><span class="search" style="max-width:none">'+'<span class="ph">[icon: search]</span>'+t('search')+'</span></p><p>'+tabs+'</p><div class="qlist" style="display:flex;flex-direction:column;gap:8px">'+items.join('')+'</div>'+quiet()+'</div>';
+}
+function pageFeatures(){
+  if(st.alt==='C')return answersIndex(st.afilter||'feature');
+  var list=FEAT.map(function(f){return featItem(f,false);}).join('');
+  if(st.alt==='B')return '<div class="ct" style="max-width:960px"><h1 class="t">'+t('features')+'</h1><p class="ld">'+t('featuresL')+'</p><div class="mag">'+FEAT.map(function(f){return '<div class="mc" data-page="feature" data-feature="'+f[0]+'"><div class="im"><span class="ph">[D? still: '+f[0]+' hero]</span></div><div class="tx"><b>'+L3(f[1])+'</b><div style="font-size:13px;color:var(--muted)">'+L3(f[2])+'</div></div></div>';}).join('')+'</div>'+quiet()+'</div>';
+  return '<div class="ct"><h1 class="t">'+t('features')+'</h1><p class="ld">'+t('featuresL')+'</p><div class="flist">'+list+'</div>'+quiet()+'</div>';
+}
+function pageFeature(phone){
+  var f=FEAT.filter(function(x){return x[0]===st.feature;})[0]||FEAT[3];
+  var steps=(FSTEPS[f[0]]||FSTEPS.statement).map(function(s){return '<li>'+L3(s)+'</li>';}).join('');
+  var rel='<a class="fi" data-page="help"><span class="n">'+['كيف يرى زبونك كشف الحساب','How your customer sees the statement','איך הלקוח רואה את דף החשבון'][LI[st.lang]]+'</span><span class="chev">›</span></a>';
+  if(st.alt==='B')return '<div class="hero"><div>'+crumb('features','features')+'<h1 class="t" style="font-size:40px">'+L3(f[1])+'</h1><p class="ld">'+L3(f[2])+'</p><p style="color:var(--muted)">'+t('worksOn')+'</p></div><div><span class="ph" style="width:100%;height:'+(phone?'200':'300')+'px">[D? still: phone showing '+f[0]+']</span></div></div><div class="ct"><div class="flist">'+(FSTEPS[f[0]]||FSTEPS.statement).map(function(s,i){return '<div class="fi" style="cursor:default"><span class="ph">[D? icon: step '+(i+1)+']</span><span class="n">'+L3(s)+'</span></div>';}).join('')+'</div>'+quiet()+'</div>';
+  var title=st.alt==='C'?['كيف أرسل لزبوني ما عليه؟','How do I show a customer what they owe?','איך מראים ללקוח מה פתוח?'][LI[st.lang]]:L3(f[1]);
+  return '<div class="ct">'+crumb(st.alt==='C'?'answers':'features','features')+'<h1 class="t">'+title+'</h1><p class="ld">'+L3(f[2])+'</p><span class="ph" style="width:100%;height:'+(phone?'180':'240')+'px">[D? still: '+f[0]+' on phone and web]</span><h2 class="h">'+t('howWorks')+'</h2><ol class="steps3">'+steps+'</ol><p style="color:var(--muted)">'+t('worksOn')+'</p><h2 class="h">'+t('related')+'</h2>'+rel+quiet()+'</div>';
+}
+function noPosts(){var o=['ar','en','he'].filter(function(l){return l!==st.lang;});return '<div class="empty"><p>'+t('noPosts')+'</p>'+o.map(function(l){return '<a data-set="lang:'+l+'" lang="'+l+'">'+({ar:'العربية',en:'English',he:'עברית'})[l]+'</a>';}).join('')+'</div>';}
+function pDate(p){var d=p[2];return d[2]+' '+MON[st.lang][d[1]-1]+' '+d[0];}
+function pageBlog(){
+  if(st.alt==='C')return answersIndex(st.afilter||'post');
+  var empty=st.cond==='noPosts';
+  if(st.alt==='B'){var chips=seg('topic',[['all',t('all')],['due',t('dueOn')],['vat',t('vat')],['docs',['مستندات','Documents','מסמכים'][LI[st.lang]]]],'all');
+    return '<div class="ct" style="max-width:960px"><h1 class="t">'+t('blog')+'</h1><p class="ld">'+t('blogL')+'</p><p>'+chips+'</p>'+(empty?noPosts():'<div class="mag">'+POSTS.map(function(p){return '<div class="mc" data-page="post" data-post="'+p[0]+'"><div class="im"><span class="ph">[D? still: '+p[0]+']</span></div><div class="tx"><b>'+L3(p[1])+'</b><div style="font-size:13px;color:var(--muted)">'+pDate(p)+'</div></div></div>';}).join('')+'</div>')+quiet()+'</div>';}
+  return '<div class="ct"><h1 class="t">'+t('blog')+'</h1><p class="ld">'+t('blogL')+'</p>'+(empty?noPosts():'<div class="posts" style="display:flex;flex-direction:column;gap:8px">'+POSTS.map(function(p){return '<a class="fi" data-page="post" data-post="'+p[0]+'"><span class="n">'+L3(p[1])+'</span><span class="s">'+pDate(p)+'</span></a>';}).join('')+'</div>')+quiet()+'</div>';
+}
+function pagePost(phone){
+  var p=POSTS.filter(function(x){return x[0]===st.post;})[0]||POSTS[0];
+  var by='<div class="by"><span>'+t('published')+' <b>'+pDate(p)+'</b></span><span>'+t('reviewedBy')+' <b>'+t('reviewer')+'</b></span><span>'+t('lastRev')+' <b>'+pDate(POSTS[0])+'</b></span></div>';
+  var lead=['شوطف+60 يعني: آخر يوم في شهر الفاتورة، ثم 60 يومًا.','Shotef+60 means: the last day of the invoice month, then 60 days.','שוטף+60 פירושו: היום האחרון בחודש החשבונית, ועוד 60 ימים.'][LI[st.lang]];
+  var ex='<table class="ex"><tr><th>'+t('invDate')+'</th><th>'+t('dueOn')+'</th></tr><tr><td>10 '+MON[st.lang][2]+' 2027</td><td>30 '+MON[st.lang][4]+' 2027</td></tr><tr><td>28 '+MON[st.lang][1]+' 2027</td><td>29 '+MON[st.lang][3]+' 2027</td></tr></table>';
+  var calc=st.alt==='C'?'<div class="embed"><b>'+t('calcHere')+'</b>'+dueTool(false)+'</div>':'<a class="fi" data-page="due"><span class="n">'+t('dueT')+'</span><span class="chev">›</span></a>';
+  var title=L3(p[1]);
+  var head=st.alt==='B'?'<div class="hero" style="grid-template-columns:1fr"><div>'+crumb('blog','blog')+'<h1 class="t">'+title+'</h1>'+by+'</div><span class="ph" style="height:'+(phone?'140':'200')+'px">[D? still: '+p[0]+' header]</span></div><div class="ct">':'<div class="ct">'+crumb(st.alt==='C'?'answers':'blog',st.alt==='C'?'features':'blog')+'<h1 class="t">'+title+'</h1>'+by;
+  return head+'<p class="ld">'+lead+'</p><h2 class="h">'+t('example')+'</h2>'+ex+'<h2 class="h">'+t('how')+'</h2><p>'+t('eomHow')+'</p>'+calc+'<h2 class="h">'+t('related')+'</h2><a class="fi" data-page="post" data-post="invoice-or-receipt"><span class="n">'+L3(POSTS[1][1])+'</span><span class="chev">›</span></a>'+quiet()+'</div>';
+}
+function pageHelp(){return '<div class="ct"><h1 class="t">'+t('help')+'</h1><span class="ph">[existing help centre, MUT-692]</span></div>';}
+function site(phone){
+  var body={vat:pageVat,due:pageDue,features:pageFeatures,feature:pageFeature,blog:pageBlog,post:pagePost,help:pageHelp}[st.page](phone);
+  return '<div class="url"><span>'+esc(path())+'</span></div><div class="scroll">'+header(phone)+body+footer()+'</div>';
+}
+
+/* ---------- page ---------- */
+function segB(name,opts,cur){return '<span class="lbl">'+name+'</span><div class="seg" role="group" aria-label="'+name+'">'+opts.map(function(o){return '<button data-set="'+name.toLowerCase()+':'+o+'" aria-pressed="'+(o===cur)+'">'+o+'</button>';}).join('')+'</div>';}
+function render(){
+  document.documentElement.setAttribute('data-theme',st.theme);
+  var A=ALT[st.alt],dir=st.lang==='en'?'ltr':'rtl';
+  if(!CONDS[st.page]||CONDS[st.page].indexOf(st.cond)<0)st.cond='normal';
+  var pages=PAGES.map(function(p){return '<button data-step="'+p+'" aria-pressed="'+(p===st.page)+'">'+PNAMES[p]+'</button>';}).join('');
+  var conds=(CONDS[st.page]||['normal']).map(function(c){return '<button data-cond="'+c+'" aria-pressed="'+(c===st.cond)+'">'+CNAMES[c]+'</button>';}).join('');
+  root.innerHTML='<h1 class="pg">W4 · Found on the web <span style="font-weight:400;opacity:.7">(MUT-2020, MUT-2021, MUT-2022)</span></h1>'+
+  '<p class="lead0">mtb3a.com: the VAT and payment due-date calculators, the Features index and a feature page, the blog index and a post. Desktop and phone widths, three whole alternatives. The calculators work; links inside the frames move between pages.</p>'+
+  '<div class="bar">'+segB('Alt',['A','B','C'],st.alt)+segB('Lang',['ar','en','he'],st.lang)+segB('Theme',['light','dark'],st.theme)+'</div>'+
+  '<div class="card"><h2>'+A.name+'</h2><dl><dt>Thesis</dt><dd>'+A.thesis+'</dd><dt>Best at</dt><dd>'+A.best+'</dd><dt>Costs</dt><dd>'+A.cost+'</dd><dt>Learns from</dt><dd>'+A.learns+'</dd></dl></div>'+
+  '<div class="bar"><span class="lbl">Page</span><div class="steps">'+pages+'</div><span class="lbl">State</span><div class="conds">'+conds+'</div></div>'+
+  '<div class="frames"><div><div class="desk" dir="'+dir+'" lang="'+st.lang+'" data-frame="desk">'+site(false)+'</div><div class="cap">Desktop, 1040 wide</div></div><div><div class="phone" dir="'+dir+'" lang="'+st.lang+'" data-frame="phone">'+site(true)+'</div><div class="cap">Phone browser, 375</div></div></div>'+
+  '<div class="card reco"><h2>Recommendation: A</h2><p style="margin:0">A is the help centre people already reach, extended: one template family the prerender already turns into real HTML, the answer above the fold on a phone (principle 1, answer where they are), one quiet sign-up link at the end (principle 5, calm), and seven feature pages that are content in the help schema rather than new layouts, so "nothing unbuilt is described" stays checkable against the flag table. Take one piece of B: the "Link to this result" on the calculators (the URL carries the inputs), because a due date gets sent in WhatsApp. C\'s question titles can be used inside A for posts; its single Answers index would blur the from=tool|feature|blog counter.</p></div>';
+}
+function updateOutputs(){
+  var r=vatCalc(),q=dueCalc();
+  [].forEach.call(root.querySelectorAll('[data-out]'),function(el){var k=el.getAttribute('data-out');
+    if(r&&(k==='ex'||k==='vat'||k==='inc'))el.innerHTML='<bdi>'+money(r[k])+'</bdi>';
+    if(q&&k==='due')el.textContent=dstr(q.due);
+    if(q&&k==='wd')el.textContent=t('weekday',{d:DAYS[st.lang][q.due.getUTCDay()]});
+    if(q&&k==='inv')el.textContent=dstr(q.inv);});
+  [].forEach.call(root.querySelectorAll('[data-in]'),function(el){var k=el.getAttribute('data-in');if(document.activeElement!==el&&el.value!==st[k])el.value=st[k];});
+}
+root.addEventListener('input',function(e){var el=e.target;if(!el.dataset||!el.dataset.in)return;st[el.dataset.in]=el.value;updateOutputs();});
+root.addEventListener('click',function(e){
+  var el=e.target.closest('[data-set],[data-step],[data-page],[data-cond],[data-mode],[data-term],[data-base],[data-afilter],[data-topic],[data-act]');
+  if(!el)return;var d=el.dataset;
+  if(d.set){var p=d.set.split(':');if(p[0]==='alt')st.alt=p[1];if(p[0]==='lang')st.lang=p[1];if(p[0]==='theme'){st.theme=p[1];store('w4theme',p[1]);}}
+  else if(d.step){st.page=d.step;st.afilter=null;}
+  else if(d.page){st.page=d.page;if(d.feature)st.feature=d.feature;if(d.post)st.post=d.post;st.afilter=null;}
+  else if(d.cond){st.cond=d.cond;}
+  else if(d.mode){st.mode=d.mode;}
+  else if(d.term){st.term=+d.term;}
+  else if(d.base){st.base=d.base;}
+  else if(d.afilter){st.afilter=d.afilter;}
+  else if(d.topic){}
+  else if(d.act==='signup'){}
+  render();
+});
+render();
+})();
+</script>
+</body>
+</html>

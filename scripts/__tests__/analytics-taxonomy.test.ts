@@ -408,8 +408,14 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.196.0': 'de5585d78b58df131eabdc329f0b2d2fdea2ee3879a0832bcedaac64eeddb8ce',
   // MUT-2073 (epic MUT-1404): money_bucket_opened gains bucket to_review (Income's State filter).
   '2.197.0': 'a70ece2a598f8d20d41ae6db6b54a9d7a8c1b6d212c5354c073125fc220b85d8',
+  // MUT-2227 (epic MUT-1404): money_list_viewed gains state to_review (Income's To review in place).
+  '2.198.0': '0c0bf14f834c8e040aacbecefa8f20b027615bea36523a31153b374a7146ded1',
+  // MUT-2150: expense_view_opened gains layout and view documents; review_opened's place is sent by the Expenses and Income lines.
+  '2.200.0': '99c5b9688a352d0614f0e21d376385f653a88e19fcba032f4e63e43252852964',
   // MUT-2136 (epic MUT-1402): category_created {place, group}, category_offer_applied, categories_review_shown|completed|skipped, expense_client_switch_toggled; portal, ios, android.
-  '2.198.0': '24fdad530e8292ed0a4c56857afcfc4c866e4277f744151a4068402d3a3c4725',
+  '2.201.0': '012b69539863cddbf75cd96a273c52f6132b4677d4cbde69dbe2c2bf178aed4a',
+  // MUT-2138: category_created place gains bill.
+  '2.202.0': 'f179c76bd4d2e1fe56620adea0b05316dae5566fad22858b1df82fa530342aa0',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

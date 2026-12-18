@@ -480,7 +480,7 @@ import { pickOffice } from '../accountants/office.js';
  * 39 (MUT-1825): `cheques` gained `bankName` (null on every cheque a device holds).
  * 41 (MUT-1866): `custs` gained `country` (null on every customer a device holds: the issuer's country).
  * 42 (MUT-2088, ADR-640): `paymentAccounts` gained `statementDay` (null on every account a device holds: learning).
- * 43 (MUT-2136, ADR-647): `expCats` gained `groupKey` (null on every category a device holds: resolved
+ * 43 (MUT-2136, ADR-648): `expCats` gained `groupKey` (null on every category a device holds: resolved
  *    from the preset entry). (`orgs` gained an optional `categoriesReviewedAt`, written only once set.)
  */
 export const CURRENT_STORE_SNAPSHOT_VERSION = 43;

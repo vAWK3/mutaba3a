@@ -115,7 +115,7 @@ export interface Organization {
   /** MUT-2028: the VAT choice an Owed opens on (true VAT included, false Before VAT). Optional: absent reads false. */
   owedPricesIncludeVat?: boolean;
   /**
-   * MUT-2136 (ADR-647): when the person last finished the categories review (setup or Get started); a type change clears
+   * MUT-2136 (ADR-648): when the person last finished the categories review (setup or Get started); a type change clears
    * it. Optional: absent reads null (the memory store writes it only once set).
    */
   categoriesReviewedAt?: Date | null;

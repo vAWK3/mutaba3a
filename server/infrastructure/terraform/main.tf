@@ -1321,7 +1321,7 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
-        # MUT-2136 (ADR-647): grouped categories and the categories review in the clients; off = today's picker.
+        # MUT-2136 (ADR-648): grouped categories and the categories review in the clients; off = today's picker.
         dynamic "env" {
           for_each = var.category_setup ? { CATEGORY_SETUP = "true" } : {}
           content {

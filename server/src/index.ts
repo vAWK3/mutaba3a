@@ -477,7 +477,7 @@ const app = createApp({
   deliveryNotes: config.DELIVERY_NOTES,
   // MUT-2175 (ADR-643): papers linked from outside MTB3A, dark unless LINKED_PAPERS.
   linkedPapers: config.LINKED_PAPERS,
-  // MUT-2136 (ADR-647): the grouped category picker and the categories review in the clients, dark unless CATEGORY_SETUP.
+  // MUT-2136 (ADR-648): the grouped category picker and the categories review in the clients, dark unless CATEGORY_SETUP.
   categorySetup: config.CATEGORY_SETUP,
   // MUT-1662 (ADR-537): Won't be paid, on unless WRITE_OFF=false.
   writeOff: config.WRITE_OFF,

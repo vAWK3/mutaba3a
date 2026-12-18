@@ -88,7 +88,7 @@ export function expenseCategoryRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/expense-categories',
       tags: ['Expenses'],
       summary: 'Add an expense category',
-      description: '409 CATEGORY_NAME_TAKEN when the profile already has the name in any letter case, or has the seeded category it names in the other language; `details.existingId` is that category (MUT-2136, since 1.475.0-mut2136), so a picker selects it instead. `groupKey` puts it under a group (else its preset entry\'s, else Other).',
+      description: '409 CATEGORY_NAME_TAKEN when the profile already has the name in any letter case, or has the seeded category it names in the other language; `details.existingId` is that category (MUT-2136, since 1.476.0-mut2136), so a picker selects it instead. `groupKey` puts it under a group (else its preset entry\'s, else Other).',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:write'), idempotent(store, 'expense-categories.create')] as const,
       request: { headers: IdempotencyHeaderSchema, body: jsonBody(CreateExpenseCategoryRequestSchema) },
@@ -132,7 +132,7 @@ export function expenseCategoryRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     },
   );
 
-  // ---- MUT-2136 (ADR-647): templates, offers and the categories review ---------------------------------------------
+  // ---- MUT-2136 (ADR-648): templates, offers and the categories review ---------------------------------------------
 
   app.openapi(
     createRoute({
@@ -141,7 +141,7 @@ export function expenseCategoryRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Expenses'],
       summary: 'What each template would add, restore or switch off on this business profile',
       description:
-        'Per template (general, wholesale, services, farm_livestock): `add` the entries the profile has in no language or wording, `restore` those it has only archived, `off` the live entries that don\'t fit the template and no expense uses. An existing business sees Employee expenses under general. Business profiles only (404 on a personal one); 403 READ_ONLY_PROFILE for an accountant. Since 1.475.0-mut2136.',
+        'Per template (general, wholesale, services, farm_livestock): `add` the entries the profile has in no language or wording, `restore` those it has only archived, `off` the live entries that don\'t fit the template and no expense uses. An existing business sees Employee expenses under general. Business profiles only (404 on a personal one); 403 READ_ONLY_PROFILE for an accountant. Since 1.476.0-mut2136.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:write')] as const,
       responses: { 200: { description: 'Offers', content: { 'application/json': { schema: CategoryOffersSchema } } }, ...notFoundResponse, ...errorResponses },
@@ -171,7 +171,7 @@ export function expenseCategoryRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Expenses'],
       summary: 'Add or restore the offered entries the person tapped',
       description:
-        'One transaction: each preset key is added in the request language, restored when the profile has it archived, and skipped when it now has it in any language (no 409). Keys outside every template answer 422. Audited as expense_category.offer_applied. Business profiles only. Since 1.475.0-mut2136.',
+        'One transaction: each preset key is added in the request language, restored when the profile has it archived, and skipped when it now has it in any language (no 409). Keys outside every template answer 422. Audited as expense_category.offer_applied. Business profiles only. Since 1.476.0-mut2136.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:write'), idempotent(store, 'expense-categories.offers-apply')] as const,
       request: { headers: IdempotencyHeaderSchema, body: jsonBody(ApplyCategoryOffersRequestSchema) },
@@ -195,7 +195,7 @@ export function expenseCategoryRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Expenses'],
       summary: 'Finish or skip the categories review (setup or Get started)',
       description:
-        'One transaction: `add` preset keys (as offers/apply), `archive` and `restore` category ids of this profile (archive never deletes; expenses keep the category). `done` stamps the profile reviewed, which ticks the Get started `categories` step; `skipped` changes nothing else and leaves the step open. Audited as expense_category.reviewed. Business profiles only. Since 1.475.0-mut2136.',
+        'One transaction: `add` preset keys (as offers/apply), `archive` and `restore` category ids of this profile (archive never deletes; expenses keep the category). `done` stamps the profile reviewed, which ticks the Get started `categories` step; `skipped` changes nothing else and leaves the step open. Audited as expense_category.reviewed. Business profiles only. Since 1.476.0-mut2136.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:write'), idempotent(store, 'expense-categories.review')] as const,
       request: { headers: IdempotencyHeaderSchema, body: jsonBody(ReviewCategoriesRequestSchema) },

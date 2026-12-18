@@ -205,7 +205,7 @@ export function parseExpensesViewPage(raw: Raw): ExpensesViewSearch {
             ? { ...parseExpensesPage(raw), ...pickBillDrawer(parseBillsPage(raw)) }
             : { ...parseExpensesPage(raw), ...parseReceiptsPage(raw), ...(view === undefined ? pickBillDrawer(parseBillsPage(raw)) : {}) };
   const state = view === 'documents' || view === undefined || view === 'bills' || view === 'receipts' ? oneOf(raw.state, EXPENSE_DOC_STATES) : undefined;
-  return compact({ view, layout: view === 'receipts' || view === undefined ? layout : undefined, state, ...own }) as ExpensesViewSearch;
+  return compact({ view, layout: view === 'receipts' || view === 'documents' || view === undefined ? layout : undefined, state, ...own }) as ExpensesViewSearch;
 }
 
 export interface ConversionFilters {
@@ -452,7 +452,7 @@ export type QuoteState = (typeof QUOTE_STATES)[number];
 
 export interface DocumentsListSearch {
   /** The older table's chip (unpaid, overdue, paid, cancelled), or layout C's segment (to-collect, collected). */
-  state?: DocState | Exclude<IncomeDocState, 'all'>;
+  state?: DocState | Exclude<IncomeDocState, 'all'> | 'to-review';
   /** MUT-1975: the Quotes chip (quotes only; the payment chips don't apply), and a quote state within it. */
   quotes?: true;
   quoteState?: QuoteState;
@@ -495,7 +495,9 @@ export const INCOME_VIEWS = ['owed', 'received', 'to-issue', 'documents'] as con
 export type IncomeView = (typeof INCOME_VIEWS)[number];
 export const DEFAULT_INCOME_VIEW: IncomeView = 'owed';
 
-export type IncomePageSearch = IncomeDrawerSearch & { view?: IncomeView } & Omit<ReceivableFilters, 'status'> &
+/** MUT-2227: `?state=to-review` is the State filter's To review, in place: the inbox's keys (invoice, filter, copies) or the review list's `item`. */
+export type IncomeToReviewSearch = Omit<InvoicesPageSearch, 'view'> & { item?: string };
+export type IncomePageSearch = IncomeDrawerSearch & IncomeToReviewSearch & { view?: IncomeView } & Omit<ReceivableFilters, 'status'> &
   Omit<PaymentFilters, 'status'> & { status?: ReceivableStatusFilter | PaymentStatusFilter } & {
     /** MUT-1652 (MUT-1650 D9): `?withoutDocument=1` opens the Without document drawer over Documents. */
     withoutDocument?: true;
@@ -505,6 +507,10 @@ export type IncomePageSearch = IncomeDrawerSearch & { view?: IncomeView } & Omit
 export const parseIncomeView = (raw: Raw): IncomeView => oneOf(raw.view, INCOME_VIEWS) ?? DEFAULT_INCOME_VIEW;
 export function parseIncomePage(raw: Raw): IncomePageSearch {
   const view = parseIncomeView(raw);
+  if (view === 'documents' && raw.state === 'to-review') {
+    const { view: _inboxView, ...inbox } = parseInvoicesPage(raw); // eslint-disable-line @typescript-eslint/no-unused-vars
+    return compact({ view, state: 'to-review', ...inbox, item: id(raw.item), ...parseIncomeDrawer(raw) }) as IncomePageSearch;
+  }
   const own = view === 'owed' ? { ...parseReceivables(raw), writtenOff: raw.writtenOff === '1' || raw.writtenOff === true ? (true as const) : undefined } : view === 'received' ? parsePayments(raw) : view === 'documents' ? { ...parseDocumentsList(raw), withoutDocument: raw.withoutDocument === '1' || raw.withoutDocument === true ? (true as const) : undefined } : {};
   // MUT-2073: a bare address is Income's own opening view (Documents on a business profile); `?view=owed` is kept, it is what an old Receivables link names.
   return compact({ view: view === DEFAULT_INCOME_VIEW && raw.view !== DEFAULT_INCOME_VIEW ? undefined : view, ...own, ...parseIncomeDrawer(raw) }) as IncomePageSearch;

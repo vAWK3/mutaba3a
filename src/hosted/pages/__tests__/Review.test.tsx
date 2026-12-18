@@ -108,9 +108,19 @@ describe('To review', () => {
     expect(api.count('GET /v1/review')).toBe(0);
   });
 
-  it('Expenses gets a To review tab with the count, only while the flag is on', async () => {
+  it('Expenses gets one To review line with the expenses count, only while the flag is on (MUT-2150)', async () => {
     portal(`/p/${ORG_A}/expenses`, [reviewItem({ id: `receipt:${REVIEW_ID[1]}`, kind: 'RECEIPT' })], { 'GET /v1/expenses': () => ok({ items: [], nextCursor: null }) });
-    expect(await screen.findByRole('link', { name: 'To review · 1' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'To review · 1 ›' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /^To review/ })).toHaveLength(1);
+  });
+
+  it('the Expenses line counts what its list holds, and opening it reports the door (MUT-2150)', async () => {
+    const out = reviewItem({ id: `receipt:${REVIEW_ID[1]}`, kind: 'RECEIPT' });
+    const income = reviewItem({ id: `receipt:${REVIEW_ID[2]}`, kind: 'RECEIPT', direction: 'IN' });
+    const { router } = portal(`/p/${ORG_A}/expenses`, [out, income], { 'GET /v1/expenses': () => ok({ items: [], nextCursor: null }) });
+    fireEvent.click(await screen.findByRole('link', { name: 'To review · 1 ›' }));
+    await waitFor(() => expect(locationOf(router)).toBe(`${REVIEW}?view=expenses`));
+    await waitFor(() => expect(trackPortal).toHaveBeenCalledWith('review_opened', { place: 'expenses', count: 2, unknown_count: 0 }));
   });
 
   it('shows what kind of document a receipt is, and a correction is one pick that saves as the person\'s', async () => {

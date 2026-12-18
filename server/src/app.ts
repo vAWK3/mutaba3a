@@ -698,7 +698,7 @@ export interface AppDependencies {
   deliveryNotes?: boolean;
   /** MUT-2175 (LINKED_PAPERS, ADR-643): linked papers (`linked[]`, `papers[]`, the link routes). Absent = off: the fields are absent, the routes answer 404, /v1/me never names `linked_papers`. */
   linkedPapers?: boolean;
-  /** MUT-2136 (CATEGORY_SETUP, ADR-647): `category_setup` in /v1/me features and the Get started `categories` step. Absent = off. */
+  /** MUT-2136 (CATEGORY_SETUP, ADR-648): `category_setup` in /v1/me features and the Get started `categories` step. Absent = off. */
   categorySetup?: boolean;
   /** MUT-1662 (WRITE_OFF, ADR-537): Won't be paid. Absent = ON (the default); false: its routes answer 404 before authentication and /v1/me never names `write_off`. */
   writeOff?: boolean;
@@ -916,7 +916,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.475.0-mut2136';
+export const API_VERSION = '1.476.0-mut2136';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 

@@ -303,7 +303,7 @@ export async function buildMe(
   deliveryNotesOn = false,
   /** MUT-2175 (LINKED_PAPERS, ADR-643): `linked_papers` in features. */
   linkedPapersOn = false,
-  /** MUT-2136 (CATEGORY_SETUP, ADR-647): `category_setup` in features. */
+  /** MUT-2136 (CATEGORY_SETUP, ADR-648): `category_setup` in features. */
   categorySetupOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
@@ -461,7 +461,7 @@ export async function buildMe(
   if (deliveryNotesOn && !features.includes('delivery_notes')) features.push('delivery_notes');
   // MUT-2175 (ADR-643): papers linked from outside, for everyone at once.
   if (linkedPapersOn && !features.includes('linked_papers')) features.push('linked_papers');
-  // MUT-2136 (ADR-647): grouped categories and the categories review, for everyone at once (portal and phone together).
+  // MUT-2136 (ADR-648): grouped categories and the categories review, for everyone at once (portal and phone together).
   if (categorySetupOn && !features.includes('category_setup')) features.push('category_setup');
   // MUT-1962 (ADR-554): one business identity, for everyone at once.
   if (oneBusinessIdentityOn && !features.includes('one_business_identity')) features.push('one_business_identity');

@@ -84,7 +84,7 @@ export interface ApiShellDependencies {
   deliveryNotes?: boolean;
   /** MUT-2175 (LINKED_PAPERS, ADR-643): linked papers, and `linked_papers` in /v1/me. Absent = off. */
   linkedPapers?: boolean;
-  /** MUT-2136 (CATEGORY_SETUP, ADR-647): `category_setup` in /v1/me and the Get started `categories` step. Absent = off. */
+  /** MUT-2136 (CATEGORY_SETUP, ADR-648): `category_setup` in /v1/me and the Get started `categories` step. Absent = off. */
   categorySetup?: boolean;
   /** MUT-1662 (WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. Absent = ON. */
   writeOff?: boolean;

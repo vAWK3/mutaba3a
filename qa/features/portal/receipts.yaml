@@ -493,3 +493,16 @@ features:
       - The vendor and amount stay empty; one muted line reads "This week's AI reads are used · Resets Sunday, December 20" with See plans; no review ask shows
       - See plans opens Billing on Subscribe
       - The switch is on and its line says the week's reads are used and the reset weekday
+  - id: legacy-links
+    title: 'The old receipts addresses still land: /expenses/receipts opens the grid, ?view=review opens To review filtered to expenses (MUT-2150)'
+    tier: secondary
+    tickets: [MUT-2150]
+    paths:
+      - src/hosted/pages/expenses/ExpensesPage.tsx
+      - src/hosted/router.tsx
+    steps:
+      - Open /expenses/receipts on a server with the review inbox
+      - Open /expenses?view=review
+    expect:
+      - The first opens Expenses with layout=grid and no To review filter
+      - The second becomes /review?view=expenses

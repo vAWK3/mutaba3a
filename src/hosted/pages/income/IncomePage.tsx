@@ -26,6 +26,10 @@ import { incomeDocumentState, incomeViewAvailable, incomeViewForDocuments, useIn
 import { IncomeDocumentsList, type IncomeListSearch } from '../views/IncomeDocumentsList';
 import { PageHeader } from '../views/shared';
 import { ReviewLine } from '../review/ReviewLine';
+import { ReviewInline } from '../review/ReviewPage';
+import { InvoiceCopiesRow } from '../../components/invoices/InvoiceCopiesRow';
+import { InvoicesBody } from '../views/InvoicesPage';
+import { useIncomeListViewed } from '../../analytics/moneyLists';
 import { IncomeStateFilter } from './IncomeStateFilter';
 import { IncomeViewSwitch } from './IncomeViewSwitch';
 import { OwedStrip } from './OwedStrip';
@@ -67,6 +71,9 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
   const first = useIssueFirstLead();
   const local = useIsLocalMode();
   useIncomeViewOpened(view, local);
+  // MUT-2227: the State filter's To review, in place: the inbox's list (or To review's income view) under the same button.
+  const toReview = layoutC && view === 'documents' && search.state === 'to-review';
+  useIncomeListViewed('to-review', toReview);
 
   const openAdd = () => go({ ...filters, newIncome: (view === 'received' || (layoutC && view === 'documents' && docState === 'collected')) && kinds.includes('received') ? 'received' : kinds.includes('owed') ? 'owed' : kinds[0] } as IncomePageSearch);
   // The header copy carries ADD_BUTTON_ATTR (focus returns there after a save); an empty state reuses it without.
@@ -101,13 +108,24 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
         </span>
       </PageHeader>
       {layoutC ? (
-        <IncomeStateFilter active={view === 'to-issue' ? 'to-issue' : docState} setSearch={setSearch} />
+        <IncomeStateFilter active={view === 'to-issue' ? 'to-issue' : toReview ? 'to-review' : docState} setSearch={setSearch} />
       ) : (
         <IncomeViewSwitch active={view} />
       )}
-      <ReviewLine profileId={profile.id} />
+      {!toReview && <ReviewLine profileId={profile.id} />}
       {waitsForSetup ? (
         <Skeleton />
+      ) : toReview ? (
+        facts.review ? (
+          <ReviewInline open={search.item} setOpen={(item) => go({ state: 'to-review', ...(item ? { item } : {}) } as IncomePageSearch)} />
+        ) : (
+          <InvoicesBody
+            embedded
+            search={{ ...(search.filter ? { filter: search.filter } : {}), ...(search.invoice ? { invoice: search.invoice } : {}), ...(search.copies ? { copies: search.copies } : {}) }}
+            setSearch={(next) => go({ state: 'to-review', ...next } as IncomePageSearch)}
+            top={<InvoiceCopiesRow search={{ ...(search.copies ? { copies: search.copies } : {}) }} setSearch={(next) => go({ state: 'to-review', ...next } as IncomePageSearch)} />}
+          />
+        )
       ) : view === 'owed' ? (
         <>
           <OwedStrip filters={{ currency: filters.currency }} setFilters={(next) => go({ ...filters, ...next })} />

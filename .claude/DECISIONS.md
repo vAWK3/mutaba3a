@@ -11385,7 +11385,7 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 **Decisions.**
 1. The Income destination always opens on Documents, whether the business issues here or elsewhere.
 2. From Documents the person splits or filters (owed, received, to issue, and the rest). The exact tab or filter layout is open and needs a wireframe.
-3. (MUT-2073, Basel picked wireframe B, 2026-12-18) One State filter, no row of tabs: a button beside the list opens All · To collect · Collected · To issue (To attach while the profile issues elsewhere) · To review. To review opens the invoice inbox's own page (not a filter in place); a dot on the button says invoices wait. Scope: business profiles with `business_terms` and issuing set up; the others keep Owed/Received. `?view=owed` stays in an address so an old Receivables link opens To collect, a bare `/owed` is All.
+3. (MUT-2073, Basel picked wireframe B, 2026-12-18) One State filter, no row of tabs: a button beside the list opens All · To collect · Collected · To issue (To attach while the profile issues elsewhere) · To review. To review shows in place (MUT-2227, Basel 2026-12-18): the inbox's list, or To review's income view, under the same button, at `?state=to-review`; a dot on the button says invoices wait. Scope: business profiles with `business_terms` and issuing set up; the others keep Owed/Received. `?view=owed` stays in an address so an old Receivables link opens To collect, a bare `/owed` is All.
 
 ## ADR-604: One checkout for the suite: one Stripe account, Barmajiyat Ltd sells, MTB3A's billing is the suite checkout (overrides ADR-547 d12; confirms ADR-514 d6 and ADR-543 d2), 2026-12-15
 
@@ -12019,7 +12019,7 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 **Consequences.** Four events (contract 2.195.0) shared with the phone (MUT-2094). The phone follows the same rules with its sheets.
 
 
-## ADR-647: Category groups and icons are server data; templates are preset-key lists; the categories review is a stored act (MUT-2136, epic MUT-1402, 2026-12-18)
+## ADR-648: Category groups and icons are server data; templates are preset-key lists; the categories review is a stored act (MUT-2136, epic MUT-1402, 2026-12-18)
 
 **Context.** A business profile started with one office-shaped list, no Employee expenses, no groups and no icons (pilot sheep farm, 2026-12-17). The portal, the phone and local mode must show the same groups, and nothing may be added to a person's list without their tap. Plan: `.claude/designs/mut-1402/backlog-2026-12-18/plan.md` (D1–D16, Revisions 1–2) and Basel's answers on MUT-2136 (comments 19155, 19163, 19167).
 
@@ -12033,4 +12033,5 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 7. **Every category answers with `otherNames` (MUT-2138)**: a seeded category's names in the other languages (ar, en, he), so the portal's picker (and the phone's) search all three without a copy of the preset table; empty for a name a person typed. Additive on `ExpenseCategory`.
 8. **Server unflagged and additive; clients behind `CATEGORY_SETUP`** (`category_setup` in /v1/me), so portal and phone turn on together. Local mode runs the same routes (format 43 adds the category's `groupKey`).
 
-**Consequences.** One small column on `expense_categories`, one on `organizations`, three routes, analytics contract 2.198.0. More templates add entries and a specific group without moving the general order.
+**Consequences.** One small column on `expense_categories`, one on `organizations`, three routes, analytics contract 2.202.0. More templates add entries and a specific group without moving the general order.
+**Consequences.** One small column on `expense_categories`, one on `organizations`, three routes, analytics contract 2.201.0. More templates add entries and a specific group without moving the general order.

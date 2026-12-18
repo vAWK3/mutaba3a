@@ -3,7 +3,7 @@ import { GENERAL_PRESET } from '../expenses/presets.js';
 import { accountantHarness, businessOf, idem, json, person, read, shared, type AccountantHarness, type Loose, type Person } from './helpers/accountants.js';
 
 /**
- * MUT-2136 (ADR-647): Employee expenses, category groups and icons, templates, the offers an existing profile gets and
+ * MUT-2136 (ADR-648): Employee expenses, category groups and icons, templates, the offers an existing profile gets and
  * the categories review (setup and Get started). Server half; the clients land with MUT-2138/2139/2203/2205.
  */
 const OLD_GENERAL = GENERAL_PRESET.filter((t) => t.key !== 'employee_expenses').map((t) => ({ name: t.key === 'salaries' ? 'معاشات' : t.name, color: t.color }));

@@ -1,7 +1,7 @@
 import { billsVisible } from '../../data/billRules';
-import { useLanguage } from '../../../lib/i18n/core';
 import { useNeedsReceipt } from '../../data/bankStatementQueries';
-import { needsCountOf, needsCountText, needsCountsByCurrency } from '../../data/needsReceiptCounts';
+import { needsCountOf } from '../../data/needsReceiptCounts';
+import { useReviewInbox } from '../../data/reviewQueries';
 import { useReceiptsAvailability } from '../../data/receiptQueries';
 import { useChequesOn, useToClear } from '../../data/chequeQueries';
 import { useBusinessTerms } from '../../i18n/BusinessTerms';
@@ -12,7 +12,7 @@ import type { ExpenseViewFacts } from './expensesViews';
 /** MUT-1418: what decides which Expenses views a profile has, read once for the page and for the pages beside it. */
 export function useExpenseViewFacts(): ExpenseViewFacts & { ready: boolean } {
   const profile = useProfile();
-  const { language } = useLanguage();
+  const reviewOn = useReviewInbox();
   const local = useIsLocalMode();
   const receipts = useReceiptsAvailability(profile.id);
   // MUT-1862: a firm's submitter cannot read it (403), so it is not asked for.
@@ -26,11 +26,11 @@ export function useExpenseViewFacts(): ExpenseViewFacts & { ready: boolean } {
   return {
     documents: businessTerms && billsVisible(profile, local),
     toClear: chequesOn ? (toClear.data?.length ?? 0) : null,
-    library: receipts.availability === 'on',
+    // MUT-2150: where To review is the inbox, Expenses has its line, not the receipts library's chip.
+    library: receipts.availability === 'on' && !reviewOn,
     toReview: receipts.toReview ?? 0,
     bills: billsVisible(profile, local),
     needs: local || profile.role === 'SUBMITTER' ? null : needsCountOf(needs.data),
-    needsText: local || profile.role === 'SUBMITTER' ? undefined : needsCountText(needsCountsByCurrency(needs.data), language),
     ready: receipts.availability !== 'checking',
   };
 }
