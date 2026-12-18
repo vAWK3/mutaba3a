@@ -11,7 +11,8 @@ import { SITE_COPY } from './siteCopy';
  * MUT-2248 (W4 final): the one quiet app action on a tools, features or blog page. A phone gets the store link for its
  * own store (App Store on an iPhone, Google Play on Android, chosen by user agent after load; both, as plain links,
  * until then and without JavaScript). A desktop gets a QR code to the get-the-app page with the site's UTM, and "Or use
- * it on the web". No pop-up, no sticky bar. The official store badge artwork is not in the repo yet: the links are text.
+ * it on the web". No pop-up, no sticky bar. The links are the official store badges, picked by the page's language
+ * (Arabic, Israel for Hebrew, US/UK for English; `public/badges/`).
  */
 export function AppCta({ kind, placement }: { kind: SiteKind; placement: CtaPlacement }) {
   const language = useHelpLanguage();
@@ -43,13 +44,13 @@ export function AppCta({ kind, placement }: { kind: SiteKind; placement: CtaPlac
       <p className="site-cta-line">{copy.line}</p>
       <div className="site-cta-phone">
         {ios && (
-          <a className="help-button" href={ios} data-store="ios" onClick={tapped('app_store')}>
-            {copy.getApp} · {copy.appStore}
+          <a className="site-badge-link" href={ios} data-store="ios" onClick={tapped('app_store')}>
+            <img className="site-badge" src={`/badges/app-store-${language}.svg`} alt={`${copy.getApp} · ${copy.appStore}`} height={44} />
           </a>
         )}
         {android && (
-          <a className="help-button" href={android} data-store="android" onClick={tapped('play_store')}>
-            {copy.getApp} · {copy.googlePlay}
+          <a className="site-badge-link" href={android} data-store="android" onClick={tapped('play_store')}>
+            <img className="site-badge" src={`/badges/google-play-${language}.svg`} alt={`${copy.getApp} · ${copy.googlePlay}`} height={44} />
           </a>
         )}
       </div>

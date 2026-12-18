@@ -75,12 +75,14 @@ export interface OpenGraphInput {
   description: string;
   /** The card image's alt text; the card shows the Arabic home headline on every page. */
   imageAlt: string;
+  /** MUT-2020: a page's own card (a site-root path, 1200x630) in place of the shared one. */
+  imagePath?: string;
 }
 
 /** Open Graph and Twitter tags (MUT-104, extended per language by MUT-691). */
-export function openGraph({ origin, path, language, otherLanguages, title, description, imageAlt }: OpenGraphInput): Pick<PageHead, 'og' | 'twitter'> {
+export function openGraph({ origin, path, language, otherLanguages, title, description, imageAlt, imagePath }: OpenGraphInput): Pick<PageHead, 'og' | 'twitter'> {
   const base = httpsOrigin(origin);
-  const image = `${base}${SOCIAL_CARD.path}`;
+  const image = `${base}${imagePath ?? SOCIAL_CARD.path}`;
   const og: Array<[string, string]> = [
     ['og:type', 'website'],
     ['og:site_name', SITE_NAME[language]],
@@ -133,6 +135,7 @@ export function pageHead(page: SeoPage, language: SiteLanguage, origin: string, 
       title: text.title,
       description: text.description,
       imageAlt: text.imageAlt,
+      ...(page.image?.[language] ? { imagePath: page.image[language] } : {}),
     }),
     jsonLd: [],
     ...(noindex ? { noindex: true } : {}),

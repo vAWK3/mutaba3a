@@ -30,6 +30,8 @@
 .site-chip[aria-pressed='true'] { background: var(--surface-2); font-weight: var(--weight-semibold); }
 .site-cta { margin-block: var(--space-6); display: grid; gap: var(--space-3); }
 .site-cta-line { margin: 0; color: var(--muted); }
+.site-badge-link { display: inline-flex; line-height: 0; }
+.site-badge { height: 44px; width: auto; display: block; }
 .site-cta-phone { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .site-cta[data-os='ios'] [data-store='android'], .site-cta[data-os='android'] [data-store='ios'] { display: none; }
 .site-cta-desktop { display: none; gap: var(--space-4); align-items: center; }

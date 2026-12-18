@@ -24,6 +24,8 @@ export interface SeoPage {
   vars?: Readonly<Record<string, string>>;
   /** The title and description written out per language (help pages carry their own, MUT-692). Wins over the keys. */
   text?: Readonly<Partial<Record<SiteLanguage, { title: string; description: string }>>>;
+  /** MUT-2020: the page's own share card per language (a site-root path of a 1200x630 image), in place of the shared card. */
+  image?: Readonly<Partial<Record<SiteLanguage, string>>>;
   /** Structured data per language (MUT-693): the home page's Organization and WebSite, a help page's Article and breadcrumbs. */
   structured?: Readonly<Partial<Record<SiteLanguage, PageStructured>>>;
   /**
