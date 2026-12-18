@@ -10,8 +10,6 @@ export interface ExpenseViewFacts {
   toReview: number;
   bills: boolean;
   needs: number | null;
-  /** MUT-1487: Needs receipt's count per currency ("3 ₪ · 1 $"); the plain count when absent. */
-  needsText?: string;
   /** MUT-1424: the cheques the business paid with that are still to clear; null where CHEQUES is off. The chip hides at 0. */
   toClear?: number | null;
   /** MUT-2070 (layout C): a business profile with `business_terms` that reads bills. Documents then replaces Bills and Receipts. */
@@ -29,7 +27,7 @@ export function expenseViewChips(facts: ExpenseViewFacts, active?: ExpenseView |
     return [
       ...(facts.library ? [{ value: 'review' as const, ...(facts.toReview > 0 ? { count: facts.toReview } : {}) }] : []),
       { value: 'documents' as const },
-      ...(facts.needs !== null && facts.needs > 0 ? [{ value: 'needs' as const, count: facts.needsText || facts.needs }] : []),
+      ...(facts.needs !== null && facts.needs > 0 ? [{ value: 'needs' as const, count: facts.needs }] : []),
       ...(toClear !== null && (toClear > 0 || active === 'clear') ? [{ value: 'clear' as const, ...(toClear > 0 ? { count: toClear } : {}) }] : []),
     ];
   }
@@ -37,7 +35,7 @@ export function expenseViewChips(facts: ExpenseViewFacts, active?: ExpenseView |
     ...(facts.library ? [{ value: 'review' as const, ...(facts.toReview > 0 ? { count: facts.toReview } : {}) }] : []),
     ...(facts.bills ? [{ value: 'bills' as const }] : []),
     { value: 'receipts' as const },
-    ...(facts.needs !== null && facts.needs > 0 ? [{ value: 'needs' as const, count: facts.needsText || facts.needs }] : []),
+    ...(facts.needs !== null && facts.needs > 0 ? [{ value: 'needs' as const, count: facts.needs }] : []),
     // Hidden at 0; it stays while it is the open view, so the last cheque leaving shows "Nothing to clear." rather than a vanished page.
     ...(toClear !== null && (toClear > 0 || active === 'clear') ? [{ value: 'clear' as const, ...(toClear > 0 ? { count: toClear } : {}) }] : []),
   ];
@@ -57,7 +55,7 @@ export function expenseViewShown(requested: ExpenseView | undefined, facts: Expe
 
 /** Old Expenses addresses and the view each one is now (ADR-192 E1). */
 export const LEGACY_EXPENSE_PATHS: Record<string, { view: ExpenseView; layout?: 'grid' }> = {
-  'expenses/receipts': { view: 'review' },
+  'expenses/receipts': { view: 'receipts', layout: 'grid' },
   'expenses/bills': { view: 'bills' },
   'expenses/needs-receipt': { view: 'needs' },
 };

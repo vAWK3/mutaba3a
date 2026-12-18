@@ -2,10 +2,8 @@ import { useMemo } from 'react';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
-import { useTp } from '../../../lib/i18n/plural';
 import { BillDrawer } from '../../components/bills/BillDrawer';
 import { NewBillDrawer } from '../../components/bills/NewBillDrawer';
-import { BucketRow } from '../../components/documentFirst/BucketRow';
 import { WithoutReceipt } from '../../components/documentFirst/WithoutReceipt';
 import { ExpenseDrawer } from '../../components/ExpenseDrawer';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
@@ -13,15 +11,13 @@ import { Scene } from '../../components/Scene';
 import { trackExpenseBucketOpened, useExpenseListViewed } from '../../analytics/moneyLists';
 import { billsWritable } from '../../data/billRules';
 import { useBills } from '../../data/billQueries';
-import { useNeedsReceipt } from '../../data/bankStatementQueries';
 import { useExpenses } from '../../data/expenseQueries';
 import { EXPENSE_DOC_STATES, type ExpenseDocState, type ExpensesViewSearch } from '../../data/filters';
 import { issuingEligible, useIssuer } from '../../data/issuingQueries';
 import { canAddClient } from '../../data/incomeAffordances';
 import { useMeOrNull, useProfile, useWriteGate } from '../../session/me';
 import { ExpensesNav } from '../expenses/ExpensesNav';
-import { useExpenseViewFacts } from '../expenses/useExpenseViewFacts';
-import { bucketsShown, composeDocumentRows, needsBucketCurrencies, type DocumentRow } from '../expenses/expenseDocumentRows';
+import { bucketsShown, composeDocumentRows, type DocumentRow } from '../expenses/expenseDocumentRows';
 import { ExpenseDocumentRow, ExpenseDocumentsHead } from './ExpenseDocumentRow';
 import { PageHeader, ShowMore } from './shared';
 import './expenseDocuments.css';
@@ -42,9 +38,7 @@ export function ExpenseDocumentsList({ search, state, setSearch }: ExpenseDocume
   const profile = useProfile();
   const me = useMeOrNull();
   const { t } = useLanguage();
-  const tp = useTp();
   const { writable } = useWriteGate();
-  const facts = useExpenseViewFacts();
   const canWrite = billsWritable(profile, writable);
   const wantBills = state !== 'paid';
   const wantPaid = state !== 'to-pay';
@@ -79,10 +73,6 @@ export function ExpenseDocumentsList({ search, state, setSearch }: ExpenseDocume
     </Button>
   ) : null;
   const creating = Boolean(search.newExpense) && writable;
-  const needsCount = facts.needs ?? 0;
-  // Needs receipt's row names its count and what is waiting, per currency (the page reads every page of it).
-  const needsList = useNeedsReceipt(profile.id, needsCount > 0 && bucketsShown(state));
-  const needsCurrencies = useMemo(() => needsBucketCurrencies((needsList.data?.groups ?? []).flatMap((g) => g.items)), [needsList.data]);
   const moreBills = wantBills && bills.hasNextPage;
   const morePaid = wantPaid && paid.hasNextPage;
 
@@ -92,7 +82,7 @@ export function ExpenseDocumentsList({ search, state, setSearch }: ExpenseDocume
         {addButton}
         {recordButton}
       </PageHeader>
-      <ExpensesNav active="documents" />
+      <ExpensesNav active="documents" layout="list" />
       <SegmentedTabs<ExpenseDocState>
         label={t('hosted.expenseDocuments.filter.label')}
         options={segments}
@@ -130,18 +120,6 @@ export function ExpenseDocumentsList({ search, state, setSearch }: ExpenseDocume
       </QueryView>
       {bucketsShown(state) && (
         <>
-          {needsCount > 0 && (
-            <BucketRow
-              kind="expense"
-              label={t('hosted.documentFirst.needsReceipt')}
-              countText={facts.needsText || tp('hosted.documentFirst.expensesCount', needsCount)}
-              currencies={needsCurrencies}
-              onOpen={() => {
-                trackExpenseBucketOpened('needs_receipt');
-                setSearch({ view: 'needs' } as ExpensesViewSearch);
-              }}
-            />
-          )}
           <WithoutReceipt
             period={{ from: search.from, to: search.to }}
             enabled

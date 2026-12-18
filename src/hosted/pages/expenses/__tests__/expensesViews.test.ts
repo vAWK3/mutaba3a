@@ -17,8 +17,8 @@ describe('expenseViewChips', () => {
       { value: 'needs', count: 2 },
     ]);
   });
-  it('shows Needs receipt\'s count per currency when the facts carry it (MUT-1487)', () => {
-    expect(expenseViewChips({ ...base, needs: 4, needsText: '3 ₪ · 1 $' }).at(-1)).toEqual({ value: 'needs', count: '3 ₪ · 1 $' });
+  it('shows Needs receipt as one plain count, never per currency (MUT-2150)', () => {
+    expect(expenseViewChips({ ...base, needs: 72 }).at(-1)).toEqual({ value: 'needs', count: 72 });
   });
   it('has no To review without the library, and no Needs receipt while nothing needs one', () => {
     expect(expenseViewChips({ ...base, library: false, needs: 0 }).map((c) => c.value)).toEqual(['receipts']);
@@ -63,7 +63,7 @@ describe('parseExpensesViewPage', () => {
 /** MUT-2070 (layout C): a business profile with business_terms opens on Documents. */
 describe('Documents (MUT-2070)', () => {
   const BILL = 'e1111111-1111-4111-8111-111111111111';
-  const c: ExpenseViewFacts = { library: true, toReview: 2, bills: true, needs: 3, needsText: '3', documents: true };
+  const c: ExpenseViewFacts = { library: true, toReview: 2, bills: true, needs: 3, documents: true };
   it('replaces Bills and Receipts: To review · Documents · Needs receipt', () => {
     expect(expenseViewChips(c).map((x) => x.value)).toEqual(['review', 'documents', 'needs']);
   });
@@ -92,5 +92,14 @@ describe('Documents (MUT-2070)', () => {
     expect(parseExpensesViewPage({ view: 'documents', state: 'to-pay', bill: BILL })).toEqual({ view: 'documents', state: 'to-pay', bill: BILL });
     expect(parseExpensesViewPage({ state: 'paid', expense: BILL })).toEqual({ state: 'paid', expense: BILL });
     expect(parseExpensesViewPage({ view: 'documents', state: 'nope' })).toEqual({ view: 'documents' });
+  });
+});
+
+describe('legacy receipts addresses (MUT-2150)', () => {
+  it('sends /expenses/receipts to the grid and keeps layout on Documents', async () => {
+    const { LEGACY_EXPENSE_PATHS } = await import('../expensesViews');
+    expect(LEGACY_EXPENSE_PATHS['expenses/receipts']).toEqual({ view: 'receipts', layout: 'grid' });
+    expect(parseExpensesViewPage({ view: 'documents', layout: 'grid' })).toMatchObject({ view: 'documents', layout: 'grid' });
+    expect(parseExpensesViewPage({ view: 'receipts', layout: 'grid' })).toMatchObject({ view: 'receipts', layout: 'grid' });
   });
 });

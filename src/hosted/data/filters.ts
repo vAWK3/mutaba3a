@@ -205,7 +205,7 @@ export function parseExpensesViewPage(raw: Raw): ExpensesViewSearch {
             ? { ...parseExpensesPage(raw), ...pickBillDrawer(parseBillsPage(raw)) }
             : { ...parseExpensesPage(raw), ...parseReceiptsPage(raw), ...(view === undefined ? pickBillDrawer(parseBillsPage(raw)) : {}) };
   const state = view === 'documents' || view === undefined || view === 'bills' || view === 'receipts' ? oneOf(raw.state, EXPENSE_DOC_STATES) : undefined;
-  return compact({ view, layout: view === 'receipts' || view === undefined ? layout : undefined, state, ...own }) as ExpensesViewSearch;
+  return compact({ view, layout: view === 'receipts' || view === 'documents' || view === undefined ? layout : undefined, state, ...own }) as ExpensesViewSearch;
 }
 
 export interface ConversionFilters {

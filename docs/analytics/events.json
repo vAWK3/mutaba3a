@@ -1,5 +1,5 @@
 {
-  "version": "2.195.0",
+  "version": "2.196.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -457,7 +457,8 @@
       "emitters": ["portal"],
       "description": "MUT-1418 (epic MUT-1404, contract 2.49.0): a person landed on one of Expenses' views. Once per view shown. Never an amount, a vendor or a receipt.",
       "properties": {
-        "view": { "type": "enum", "values": ["review", "bills", "receipts", "needs"], "description": "The view Expenses opened on." },
+        "view": { "type": "enum", "values": ["documents", "review", "bills", "needs", "clear"], "description": "The view Expenses opened on. MUT-2150: documents includes what was Receipts; review only where the server has no review inbox (the receipts library's To review chip)." },
+        "layout": { "type": "enum", "values": ["list", "grid"], "description": "MUT-2150 (contract 2.196.0): with view documents, the layout shown; grid is the receipts grid." },
         "filter": { "type": "enum", "values": ["supplier", "date", "vat_period"], "description": "MUT-1423: set when the person narrowed Bills or Needs receipt by Supplier or Date; the event then reports that use of the filter, not a new view. MUT-1486: vat_period when the Date preset was the profile's VAT period." }
       }
     },
@@ -2226,7 +2227,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1489 (epic MUT-1402, contract 2.65.0): the person opened To review (everything waiting before the books, money in and out). Once per opening. Counts only; never an amount, a name or file text.",
       "properties": {
-        "place": { "type": "enum", "values": ["home", "expenses", "income", "list", "bar"], "description": "The door: Home's waiting lane, a filtered line on Expenses or Income, the list itself, or the phone's top-bar To review." },
+        "place": { "type": "enum", "values": ["home", "expenses", "income", "list", "bar"], "description": "The door: Home's waiting lane, a filtered line on Expenses or Income (MUT-2150: the portal sends expenses and income from those lines), the list itself, or the phone's top-bar To review." },
         "count": { "type": "integer", "description": "How many items were waiting." },
         "unknown_count": { "type": "integer", "description": "How many of them lacked their direction." }
       }

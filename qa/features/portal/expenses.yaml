@@ -897,3 +897,18 @@ features:
     expect:
       - The figure button is there and filters the list
       - Add receipts and Later are not there
+  - id: header-one-row
+    title: Expenses draws each place once in one row, with Needs receipt as a plain count and To review as one line under it (MUT-2150)
+    tier: secondary
+    tickets: [MUT-2150]
+    paths:
+      - src/hosted/pages/expenses/ExpensesNav.tsx
+      - src/hosted/pages/expenses/expensesViews.ts
+      - src/hosted/pages/review/ReviewLine.tsx
+    steps:
+      - Open Expenses on a server with the review inbox, at desktop width and at 360 px
+      - Read the row and the line under it
+    expect:
+      - The row holds Documents, Statements and Books check once each, with no To review tab or chip
+      - «To review · n ›» is one line under the row and its n is the expenses waiting
+      - The row stays on one line at 360 px, scrolling inside itself
