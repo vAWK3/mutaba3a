@@ -153,13 +153,13 @@ Keys go under `hosted.reviews.*` (reviewer) and `hosted.operator.reviews.*` (ope
 | reviews.yourAnswer | Your answer | إجابتك | התשובה שלך |
 | reviews.addNote | Add a note | أضف ملاحظة | הוספת הערה |
 | reviews.sendAnswer | Send answer | أرسل الإجابة | שליחת התשובה |
-| reviews.fromMeeting | From the meeting, {date} | من اللقاء، {date} | מהפגישה, {date} |
+| reviews.fromMeeting | From the meeting, {date} | من الاجتماع، {date} | מהפגישה, {date} |
 | reviews.confirm | Confirm | تأكيد | אימות |
 | reviews.correct | Correct | تصحيح | תיקון |
 | reviews.sendCorrection | Send correction | أرسل التصحيح | שליחת התיקון |
 | reviews.approveVersion | Approve version {n} | اعتمد النسخة {n} | אישור גרסה {n} |
 | reviews.askChanges | Ask for changes | اطلب تعديلًا | בקשת שינויים |
-| reviews.whatChange | What should change? | ما الذي يجب تعديله؟ | מה לשנות? |
+| reviews.whatChange | What should change? | ما المطلوب تعديله؟ | מה לשנות? |
 | reviews.changedIn | Changed in version {n} | ما تغيّر في النسخة {n} | מה השתנה בגרסה {n} |
 | reviews.showVersion / hideVersion | Show version {n} / Hide version {n} | اعرض النسخة {n} / أخفِ النسخة {n} | הצגת גרסה {n} / הסתרת גרסה {n} |
 | reviews.yourNoteOn | Your note on version {n} | ملاحظتك على النسخة {n} | ההערה שלך על גרסה {n} |
@@ -167,37 +167,37 @@ Keys go under `hosted.reviews.*` (reviewer) and `hosted.operator.reviews.*` (ope
 | reviews.notes | Notes | ملاحظات | הערות |
 | reviews.writeNote | Write a note | اكتب ملاحظة | כתיבת הערה |
 | reviews.toast.answered | Answer sent | أُرسلت الإجابة | התשובה נשלחה |
-| reviews.toast.confirmed | Confirmed | تمّ التأكيد | אומת |
-| reviews.toast.approved | Approved | اعتُمدت | אושר |
+| reviews.toast.confirmed | Confirmed | تم التأكيد | אומת |
+| reviews.toast.approved | Approved | تم الاعتماد | אושר |
 | reviews.toast.changes | Sent | أُرسل | נשלח |
 | reviews.nameTitle | Your name on the page | اسمك على الصفحة | השם שלך בדף |
 | reviews.approveName | Approve and show this name | اعتمد واعرض هذا الاسم | אישור והצגת השם |
-| reviews.byline (public, also web) | Reviewed by {name}, {date} | راجعه {name}، {date} | נבדק על ידי {name}, {date} |
+| reviews.byline (public, also web) | Reviewed by {name}, {date} | المراجعة: {name}، {date} | נבדק על ידי {name}, {date} |
 | reviews.answeredOn | Your answer · {date} | إجابتك · {date} | התשובה שלך · {date} |
-| reviews.confirmedOn | Confirmed · {date} | أكّدتها · {date} | אומת · {date} |
-| reviews.approvedOn | Approved version {n} · {date} | اعتمدتَ النسخة {n} · {date} | אישרת גרסה {n} · {date} |
-| reviews.locked | Locked | مقفلة | נעול |
-| reviews.changesOn | You asked for changes · {date} | طلبتَ تعديلًا · {date} | ביקשת שינויים · {date} |
-| reviews.closedBy | Closed by MTB3A | أغلقتها متابعة | נסגר על ידי MTB3A |
-| reviews.newer | Version {n} came in | وصلت النسخة {n} | הגיעה גרסה {n} |
-| reviews.show | Show | اعرضها | הצגה |
+| reviews.confirmedOn | Confirmed · {date} | تم التأكيد · {date} | אומת · {date} |
+| reviews.approvedOn | Approved version {n} · {date} | تم اعتماد النسخة {n} · {date} | אישרת גרסה {n} · {date} |
+| reviews.locked | Locked | مقفل | נעול |
+| reviews.changesOn | You asked for changes · {date} | طُلب تعديل · {date} | ביקשת שינויים · {date} |
+| reviews.closedBy | Closed by MTB3A | أُغلق من متابعة | נסגר על ידי MTB3A |
+| reviews.newer | New version {n} | نسخة جديدة {n} | הגיעה גרסה {n} |
+| reviews.show | Show | اعرض | הצגה |
 | reviews.empty | Nothing to review | لا شيء للمراجعة | אין מה לבדוק |
 | reviews.allDone | Nothing left | لم يبقَ شيء | לא נשאר כלום |
 | reviews.historyEmpty | Nothing here yet | لا شيء بعد | אין כאן עדיין כלום |
-| reviews.offline | Offline. Your answer is kept. | لا اتصال. إجابتك محفوظة. | אין חיבור. התשובה נשמרה. |
-| reviews.sendFailed | Not sent. Your answer is kept. | لم تُرسَل. إجابتك محفوظة. | לא נשלח. התשובה נשמרה. |
+| reviews.offline | You're offline. Your answer is saved. | لا اتصال. إجابتك محفوظة. | אין חיבור. התשובה נשמרה. |
+| reviews.sendFailed | Not sent. Your answer is saved. | لم تُرسَل. إجابتك محفوظة. | לא נשלח. התשובה נשמרה. |
 | reviews.nOfM (C) | {i} of {n} | {i} من {n} | {i} מתוך {n} |
 | reviews.list (C) | List | القائمة | רשימה |
 | reviews.deskLine (C) | {n} to review · Open | {n} للمراجعة · افتح | {n} לבדיקה · פתיחה |
-| account.reviewerName | Name on reviewed pages | الاسم على الصفحات المراجَعة | השם בדפים שנבדקו |
+| account.reviewerName | Name on reviewed pages | الاسم على الصفحات المراجعة | השם בדפים שנבדקו |
 | operator.tabs.reviews | Reviews | المراجعات | בדיקות |
 | operator.reviews.new | New review | مراجعة جديدة | בדיקה חדשה |
-| operator.reviews.status.* | Open · To confirm · Answered · Approved · Changes asked · Closed | مفتوح · للتأكيد · تمّت الإجابة · مُعتمَد · مطلوب تعديل · مغلق | פתוח · לאימות · נענה · אושר · נדרשים שינויים · סגור |
+| operator.reviews.status.* | Open · To confirm · Answered · Approved · Changes asked · Closed | مفتوح · للتأكيد · تمت الإجابة · معتمد · مطلوب تعديل · مغلق | פתוח · לאימות · נענה · אושר · נדרשים שינויים · סגור |
 | operator.reviews.kind | Question · Page | سؤال · صفحة | שאלה · דף |
 | operator.reviews.fields | Title · Text · Options · Add option · Page link · Attach · Reviewer | العنوان · النص · الخيارات · أضف خيارًا · رابط الصفحة · أرفق · المراجِع | כותרת · טקסט · אפשרויות · הוספת אפשרות · קישור לדף · צירוף · בודק |
 | operator.reviews.errors | Add a title · Only mtb3a.com links | أضف عنوانًا · روابط mtb3a.com فقط | חסרה כותרת · רק קישורים ל-mtb3a.com |
-| operator.reviews.recordMeeting | Record meeting answer | سجّل إجابة اللقاء | רישום תשובה מהפגישה |
-| operator.reviews.saidOn | Said on | قيلت في | נאמר ב |
+| operator.reviews.recordMeeting | Record meeting answer | سجّل إجابة الاجتماع | רישום תשובה מהפגישה |
+| operator.reviews.saidOn | Said on | بتاريخ | נאמר ב |
 | operator.reviews.sendToConfirm | Send to confirm | أرسل للتأكيد | שליחה לאימות |
 | operator.reviews.newVersion | New version | نسخة جديدة | גרסה חדשה |
 | operator.reviews.whatChanged | What changed | ما الذي تغيّر | מה השתנה |
@@ -209,6 +209,22 @@ Keys go under `hosted.reviews.*` (reviewer) and `hosted.operator.reviews.*` (ope
 | mail.button | Open | افتح | פתיחה |
 
 Points for the copy passes: «راجعه» puts the reviewer's name as the subject of a past verb, so check that it reads naturally with any name. In Hebrew, "בודק" is male and generic; check what the pilot prefers for the reviewer role. Each Hebrew button uses the noun form, like the existing he.json. All Arabic stays common words (memory: «تابع» not «تتمة»).
+
+### Copy pass 2026-12-18 (DRAFT until Basel approves; he needs a native Hebrew review)
+
+Arabic (arabic-copy-pass, MSA, common words, product rules from the glossary). No text from the English was translated; each cell was read as Arabic.
+- Gender-neutral status lines: «اعتمدتَ / طلبتَ / أكّدتها» addressed a masculine reader or an unknown noun. Now «تم اعتماد النسخة {n}», «طُلب تعديل», «تم التأكيد». «مقفلة» became «مقفل» (it follows no fixed noun).
+- Byline «راجعه {name}» put the item as a masculine object (pages are feminine). Now «المراجعة: {name}، {date}», which works with any name and any item.
+- «اللقاء» became «الاجتماع» (the common word); «قيلت في» became «بتاريخ» (field label next to a date); «اعرضها» became «اعرض» (no pronoun); «ما الذي يجب تعديله؟» became «ما المطلوب تعديله؟».
+- «وصلت النسخة {n}» became «نسخة جديدة {n}» (matches the English and the operator's «نسخة جديدة»).
+- Tashkeel dropped where not needed (تمت، معتمد، المراجعة); «تمّ» spelled «تم».
+- «المحاسب»-side words stay common; «زبون» and «عميل» do not appear in this deck. Dates go through getLocale (Levantine month names). Western digits.
+- Kept on purpose: imperative buttons (match shipped «أكّد» / «افتح»; the glossary rule 6 prefers verbal nouns, so Basel decides), «متابعة» as the product name (the portal ar.json already uses it; CLAUDE.md says "MTB3A" in Latin, so Basel decides), «المراجِع» for the reviewer role.
+- Checker `arabic_deslop.py`: not run on the markdown table (it reads string values, not table cells); read by hand. Second-model pass not completed (no rival-family CLI on this Mac).
+
+English (slopmonster, read by hand; strings are too short for the checker): «kept» became «saved» in the two offline lines («Offline.» became «You're offline.»); «Version {n} came in» became «New version {n}». Nothing else needed a change.
+
+Hebrew (not changed, needs a native review). Recommended name for the page: **בדיקות** (title and tab). It is the plural of the glossary's «לבדיקה» root and reads as a list of things sent for checking. Not «לבדיקה» (that is Home's To review group and the {n} line, MUT-2092), not «אישורים» (reads as certificates and collides with the Tax Authority approvals, epic MUT-1884). Flags: «בודק» for the reviewer reads as inspector or tester, check «סוקר» or «מאשר» with the pilot; «אימות» (Confirm) carries a login-verification sense, consider «אישור» for Confirm and a distinct verb for Approve; «נאמר ב» needs the date glued with a hyphen in the UI.
 
 ## 6. The mail (server, `review_notice_sent`)
 - At most one a day, at 08:00 Israel time. Never between 20:00 and 08:00, and never from Friday 14:00 to Saturday 20:00. Sent only when an item became open (new, new version, meeting answer) since the last mail. Skipped if he already opened Reviews after the item arrived.
