@@ -160,6 +160,6 @@ describe('MUT-2211: limits, tickets and privacy', () => {
     const logs = w.logs.join('\n');
     expect(logs).not.toContain('SECRET-NAME-77');
     expect(logs).not.toContain('secret@x.com');
-    expect(w.logs.some((l) => l.includes('"event":"list_exported"') && l.includes('"rows_bucket":"1-10"') && l.includes('"filtered":true'))).toBe(true);
+    expect(w.logs.some((l) => l.includes('"event":"list_exported"') && l.includes('"rows_bucket":"up_to_10"') && l.includes('"filtered":true'))).toBe(true);
   });
 });

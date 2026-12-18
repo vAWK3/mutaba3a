@@ -189,8 +189,8 @@ describe('MUT-2009: preview and commit, customers', () => {
       expect(audits).not.toContain(secret);
       expect(w.logs.join('\n')).not.toContain(secret);
     }
-    expect(w.logs.some((l) => l.includes('contacts_import_started') && l.includes('"rows_bucket":"1-10"'))).toBe(true);
-    expect(w.logs.some((l) => l.includes('contacts_import_finished') && l.includes('"created_bucket":"1-10"'))).toBe(true);
+    expect(w.logs.some((l) => l.includes('contacts_import_started') && l.includes('"rows_bucket":"up_to_10"'))).toBe(true);
+    expect(w.logs.some((l) => l.includes('contacts_import_finished') && l.includes('"created_bucket":"up_to_10"'))).toBe(true);
   });
 
   it('is another profile’s import not found; an expired one too', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GRANTABLE_FEATURES } from '../feature-grants.js';
+import { GRANTABLE_FEATURES, SERVER_ONLY_GRANTS } from '../feature-grants.js';
 import { FEATURES } from '../features.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import { ADMIN, businessOf, idem, issuingHarness, json, person, read, SAME_ORIGIN, type AccountantHarness } from './helpers/accountants.js';
@@ -12,6 +12,8 @@ import { ADMIN, businessOf, idem, issuingHarness, json, person, read, SAME_ORIGI
  */
 const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 const LINES = [{ description: 'Website', kind: 'SERVICE', quantity: '1', unitPrice: '4000.00' }];
+/** The features a client reads in /v1/me (the server-only grants are never named there). */
+const CLIENT_FEATURES = GRANTABLE_FEATURES.filter((f) => !(SERVER_ONLY_GRANTS as readonly string[]).includes(f));
 const ALL_ON = { savedItems: true, customerReminders: true, quoteAccept: true, businessPapers: true, repeatDocuments: true, contactImport: true, listExport: true };
 
 function harness(flagsOn: boolean): AccountantHarness {
@@ -73,9 +75,10 @@ describe('epic MUT-2005 features: flag or the person’s grant', () => {
     const h = harness(false);
     const a = await owner(h, 'Basel');
     const b = await owner(h, 'Other');
-    for (const f of GRANTABLE_FEATURES) expect((await grant(h, a.userId, f)).status).toBe(200);
+    for (const f of [...GRANTABLE_FEATURES, 'iqr_reader']) expect((await grant(h, a.userId, f)).status).toBe(200);
     const featuresA = await a.features();
-    for (const f of GRANTABLE_FEATURES) expect(featuresA).toContain(f);
+    for (const f of CLIENT_FEATURES) expect(featuresA).toContain(f);
+    for (const f of SERVER_ONLY_GRANTS) expect(featuresA).not.toContain(f);
     for (const [feature, code] of Object.entries(await a.doors())) expect([feature, code === 404]).toEqual([feature, false]);
     const featuresB = await b.features();
     for (const f of GRANTABLE_FEATURES) expect(featuresB).not.toContain(f);
@@ -95,7 +98,7 @@ describe('epic MUT-2005 features: flag or the person’s grant', () => {
     const h = harness(true);
     const b = await owner(h, 'Other');
     const features = await b.features();
-    for (const f of GRANTABLE_FEATURES) expect(features).toContain(f);
+    for (const f of CLIENT_FEATURES) expect(features).toContain(f);
     for (const [feature, code] of Object.entries(await b.doors())) expect([feature, code === 404]).toEqual([feature, false]);
   });
 

@@ -574,6 +574,8 @@ const STATEMENT_LINK_OPERATIONS = [
   'POST /v1/issued-documents/{documentId}/accept-link', 'DELETE /v1/issued-documents/{documentId}/accept-link', 'POST /v1/issued-documents/{documentId}/acceptance', 'DELETE /v1/issued-documents/{documentId}/acceptance',
   // MUT-2012: business papers and their links, the same way.
   'GET /v1/business-papers', 'POST /v1/business-papers/{kind}/upload', 'POST /v1/business-papers/files/{fileId}/complete', 'PUT /v1/business-papers/{kind}', 'PATCH /v1/business-papers/{kind}', 'DELETE /v1/business-papers/{kind}', 'POST /v1/business-papers/{kind}/restore', 'GET /v1/business-papers/{kind}/history', 'GET /v1/business-papers/{kind}/file', 'POST /v1/business-papers/{kind}/links', 'GET /v1/business-papers/links', 'DELETE /v1/business-paper-links/{linkId}',
+  // MUT-2057: the bank's cheque return reasons; MUT-2009: contact imports; MUT-2211: a list export (the same way).
+  'GET /v1/cheques/return-reasons', 'POST /v1/contact-imports', 'POST /v1/contact-imports/{importId}/preview', 'POST /v1/contact-imports/{importId}/commit', 'POST /v1/list-exports',
 ];
 const FX_OPERATIONS = ['GET /v1/fx-rates'];
 
@@ -964,6 +966,8 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
   'POST /v1/quote-links/view', 'POST /v1/quote-links/accept', 'POST /v1/quote-links/pdf',
   // MUT-2012: a business paper link's visitor has no account; the token travels in the body.
   'POST /v1/business-paper-links/view',
+  // MUT-2211: a list export's file, by its one-time ticket (public: the browser downloads it).
+  'GET /v1/list-exports/stream', 'POST /v1/list-exports/stream',
   // MUT-595: Sign in with Malafat; the person is not signed in yet.
   'GET /v1/auth/malafat/office', 'GET /v1/auth/malafat/start', 'GET /v1/auth/malafat/callback', 'POST /v1/auth/malafat/exchange', 'POST /v1/auth/malafat/link', 'POST /v1/auth/malafat/link/two-factor', 'POST /v1/auth/malafat/consent',
   // MUT-535 (D8): the monthly summary's opt-out page; the signed token in the body is its credential and it changes one switch.

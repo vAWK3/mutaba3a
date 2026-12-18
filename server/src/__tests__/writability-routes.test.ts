@@ -204,7 +204,8 @@ describe('every route sits inside the matrix', () => {
     // MUT-2071: the books balances (GET /v1/summaries/books), a read; MUT-1975: one quote read; MUT-1883: the business brand; MUT-1795: the VAT at risk.
     // MUT-2176: GET /v1/issuing/paper-matches is one more session read.
     // Two reads merged on 2026-12-18 without this count (it read 115 on mac-main); MUT-2012: the business papers' three reads (list, history, file; dark here, 404); MUT-2008: the repeat schedules' three reads (list, one, issue-start); MUT-2007: the saved items' list (dark here, 404).
-    expect(SESSION_READS.length).toBe(122);
+    // MUT-2057: the cheque return reasons (pack data) make 123.
+    expect(SESSION_READS.length).toBe(123);
   });
 
   it.each(SCOPED.map((op) => [op.key, op] as const))('%s: each scope is a matrix row, granted by every principal it declares', (_key, op) => {

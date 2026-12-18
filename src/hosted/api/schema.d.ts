@@ -24779,7 +24779,7 @@ export interface paths {
         };
         /**
          * The bank’s reasons for returning a cheque, as data
-         * @description MUT-2057: the list of the profile’s country (Israel: Bank of Israel appendix 305 section A) with its source and version date; empty `items` where a country has none (a reason is then `OTHER` with a note). Since 1.490.0-mut2057, contract 2.210.0; 404 while CHEQUES is off.
+         * @description MUT-2057: the list of the profile’s country (Israel: Bank of Israel appendix 305 section A) with its source and version date; empty `items` where a country has none (a reason is then `OTHER` with a note). Since 1.477.0-mut2005, contract 2.204.0; 404 while CHEQUES is off.
          */
         get: {
             parameters: {
@@ -28362,7 +28362,7 @@ export interface paths {
                     state?: "unpaid" | "overdue" | "paid" | "cancelled";
                     /** @description MUT-1975: keeps only quotes in this status (open, partly converted, converted, expired, cancelled), in the profile's day. Since 1.450.0-mut1975. */
                     quoteState?: "open" | "partly" | "converted" | "expired" | "cancelled";
-                    /** @description MUT-2010: true keeps only quotes with an acceptance (on the link or marked); combines with `quoteState`. Ignored while QUOTE_ACCEPT is off. Since 1.479.0-mut2010. */
+                    /** @description MUT-2010: true keeps only quotes with an acceptance (on the link or marked); combines with `quoteState`. Ignored while QUOTE_ACCEPT is off. Since 1.477.0-mut2005. */
                     accepted?: "true";
                     /** @description MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641. */
                     notSent?: "true" | "false";
@@ -32175,7 +32175,7 @@ export interface paths {
         };
         /**
          * The profile's repeat schedules
-         * @description MUT-2008. Newest first, with what is due and the next date; `customerId` narrows; ended ones with `withEnded=true`. Accountants read. Since 1.481.0-mut2008.
+         * @description MUT-2008. Newest first, with what is due and the next date; `customerId` narrows; ended ones with `withEnded=true`. Accountants read. Since 1.477.0-mut2005.
          */
         get: {
             parameters: {
@@ -32241,7 +32241,7 @@ export interface paths {
         put?: never;
         /**
          * Repeat a document on a schedule
-         * @description MUT-2008 (flag REPEAT_DOCUMENTS). From an issued document (`fromDocumentId`: a tax invoice, payment request or invoice-receipt with a customer) or a draft. Every 1, 2, 12 months on day 1-28 or the last (0), from `firstDate`, until a date, a count or never. It only proposes: each date shows in To issue; nothing is issued, numbered or sent by it. 422 NOT_REPEATABLE (a quote, receipt, credit note or a document without a customer), INTERVAL_INVALID, DAY_INVALID, FIRST_DATE_INVALID, END_INVALID. Who may issue. Audited as repeat_schedule.created. Since 1.481.0-mut2008.
+         * @description MUT-2008 (flag REPEAT_DOCUMENTS). From an issued document (`fromDocumentId`: a tax invoice, payment request or invoice-receipt with a customer) or a draft. Every 1, 2, 12 months on day 1-28 or the last (0), from `firstDate`, until a date, a count or never. It only proposes: each date shows in To issue; nothing is issued, numbered or sent by it. 422 NOT_REPEATABLE (a quote, receipt, credit note or a document without a customer), INTERVAL_INVALID, DAY_INVALID, FIRST_DATE_INVALID, END_INVALID. Who may issue. Audited as repeat_schedule.created. Since 1.477.0-mut2005.
          */
         post: {
             parameters: {
@@ -32327,7 +32327,7 @@ export interface paths {
         };
         /**
          * One repeat schedule
-         * @description MUT-2008. ETag carries its version (PATCH takes If-Match). Since 1.481.0-mut2008.
+         * @description MUT-2008. ETag carries its version (PATCH takes If-Match). Since 1.477.0-mut2005.
          */
         get: {
             parameters: {
@@ -32394,7 +32394,7 @@ export interface paths {
         head?: never;
         /**
          * Change a repeat schedule
-         * @description MUT-2008. The lines (body), interval, day or end. If-Match with its version (409 VERSION_MISMATCH otherwise). Dates already issued or skipped stay as they are. Audited as repeat_schedule.changed. Since 1.481.0-mut2008.
+         * @description MUT-2008. The lines (body), interval, day or end. If-Match with its version (409 VERSION_MISMATCH otherwise). Dates already issued or skipped stay as they are. Audited as repeat_schedule.changed. Since 1.477.0-mut2005.
          */
         patch: {
             parameters: {
@@ -32489,7 +32489,7 @@ export interface paths {
         put?: never;
         /**
          * Pause a repeat schedule
-         * @description MUT-2008. Nothing is due while paused. Since 1.481.0-mut2008.
+         * @description MUT-2008. Nothing is due while paused. Since 1.477.0-mut2005.
          */
         post: {
             parameters: {
@@ -32575,7 +32575,7 @@ export interface paths {
         put?: never;
         /**
          * Resume a repeat schedule
-         * @description MUT-2008. Due again from today: the dates of the pause are not owed afterwards. Since 1.481.0-mut2008.
+         * @description MUT-2008. Due again from today: the dates of the pause are not owed afterwards. Since 1.477.0-mut2005.
          */
         post: {
             parameters: {
@@ -32661,7 +32661,7 @@ export interface paths {
         put?: never;
         /**
          * End a repeat schedule
-         * @description MUT-2008. For good; its issued documents stay. Since 1.481.0-mut2008.
+         * @description MUT-2008. For good; its issued documents stay. Since 1.477.0-mut2005.
          */
         post: {
             parameters: {
@@ -32747,7 +32747,7 @@ export interface paths {
         put?: never;
         /**
          * Skip one date of a repeat schedule
-         * @description MUT-2008. The date leaves To issue and the next one follows (a skip advances like an issue). 422 REPEAT_DATE_INVALID for a date that is not one of its dates or is after today; 409 REPEAT_ALREADY_ISSUED (`documentId`) when it has its document. Since 1.481.0-mut2008.
+         * @description MUT-2008. The date leaves To issue and the next one follows (a skip advances like an issue). 422 REPEAT_DATE_INVALID for a date that is not one of its dates or is after today; 409 REPEAT_ALREADY_ISSUED (`documentId`) when it has its document. Since 1.477.0-mut2005.
          */
         post: {
             parameters: {
@@ -32844,7 +32844,7 @@ export interface paths {
         };
         /**
          * What the issue drawer starts with for one date
-         * @description MUT-2008. The body for POST /v1/issued-documents: the schedule's type, customer, currency, language, order number and lines, `documentDate` the date (or today when `late=today`), and `fromRepeat`. The VAT rate and the allocation rules are those of the issue date, applied by the issue. 422 REPEAT_DATE_INVALID; 422 REPEAT_BODY_INVALID when the stored lines no longer pass the issue's checks. Writes nothing. Since 1.481.0-mut2008.
+         * @description MUT-2008. The body for POST /v1/issued-documents: the schedule's type, customer, currency, language, order number and lines, `documentDate` the date (or today when `late=today`), and `fromRepeat`. The VAT rate and the allocation rules are those of the issue date, applied by the issue. 422 REPEAT_DATE_INVALID; 422 REPEAT_BODY_INVALID when the stored lines no longer pass the issue's checks. Writes nothing. Since 1.477.0-mut2005.
          */
         get: {
             parameters: {
@@ -37310,7 +37310,7 @@ export interface paths {
         put?: never;
         /**
          * A quote's link the customer accepts it on
-         * @description MUT-2010 (flag QUOTE_ACCEPT). One live link per quote: made on the first call (201), the same link and URL on every later one (200). Who may issue. 422 NOT_A_QUOTE; 409 CONFLICT (details.reason QUOTE_LINK_CLOSED) on a cancelled or fully converted quote or more than 30 days past its valid-until date. 60 links an hour per person. Since 1.479.0-mut2010.
+         * @description MUT-2010 (flag QUOTE_ACCEPT). One live link per quote: made on the first call (201), the same link and URL on every later one (200). Who may issue. 422 NOT_A_QUOTE; 409 CONFLICT (details.reason QUOTE_LINK_CLOSED) on a cancelled or fully converted quote or more than 30 days past its valid-until date. 60 links an hour per person. Since 1.477.0-mut2005.
          */
         post: {
             parameters: {
@@ -37399,7 +37399,7 @@ export interface paths {
         };
         /**
          * Turn a quote's link off
-         * @description MUT-2010. The link stops opening for good (a later POST makes a new one, with a new URL). 404 when it has no live link. Since 1.479.0-mut2010.
+         * @description MUT-2010. The link stops opening for good (a later POST makes a new one, with a new URL). 404 when it has no live link. Since 1.477.0-mut2005.
          */
         delete: {
             parameters: {
@@ -37487,7 +37487,7 @@ export interface paths {
         put?: never;
         /**
          * Mark a quote as accepted
-         * @description MUT-2010: for a yes given another way (phone, WhatsApp). Records the acceptance (source OWNER) once; when the quote is already accepted, answers that acceptance (200). Who may issue. 422 NOT_A_QUOTE, 422 VALIDATION_FAILED (name 2-80 characters; acceptedOn not before the quote's date nor after today); 409 CONFLICT (reason QUOTE_CANCELLED). Nobody is notified. Since 1.479.0-mut2010.
+         * @description MUT-2010: for a yes given another way (phone, WhatsApp). Records the acceptance (source OWNER) once; when the quote is already accepted, answers that acceptance (200). Who may issue. 422 NOT_A_QUOTE, 422 VALIDATION_FAILED (name 2-80 characters; acceptedOn not before the quote's date nor after today); 409 CONFLICT (reason QUOTE_CANCELLED). Nobody is notified. Since 1.477.0-mut2005.
          */
         post: {
             parameters: {
@@ -37580,7 +37580,7 @@ export interface paths {
         };
         /**
          * Undo Mark as accepted
-         * @description MUT-2010: removes an acceptance the business marked, while nothing was converted from the quote (409 CONFLICT reason QUOTE_CONVERTED). A customer's acceptance on the link is never removed (409 CONFLICT reason ACCEPTED_BY_CUSTOMER). 404 when it has none. Since 1.479.0-mut2010.
+         * @description MUT-2010: removes an acceptance the business marked, while nothing was converted from the quote (409 CONFLICT reason QUOTE_CONVERTED). A customer's acceptance on the link is never removed (409 CONFLICT reason ACCEPTED_BY_CUSTOMER). 404 when it has none. Since 1.477.0-mut2005.
          */
         delete: {
             parameters: {
@@ -37677,7 +37677,7 @@ export interface paths {
         put?: never;
         /**
          * The quote a link opens
-         * @description MUT-2010. Public, no sign-in; the token from the link's fragment, in the body. 30 views a minute per link. Counts an open. Since 1.479.0-mut2010.
+         * @description MUT-2010. Public, no sign-in; the token from the link's fragment, in the body. 30 views a minute per link. Counts an open. Since 1.477.0-mut2005.
          */
         post: {
             parameters: {
@@ -37756,7 +37756,7 @@ export interface paths {
         put?: never;
         /**
          * Accept the quote
-         * @description MUT-2010. Public. The typed name (2 to 80 characters). Only while the quote is open: past its valid-until date 409 CONFLICT (details.reason QUOTE_EXPIRED); partly invoiced 409 CONFLICT (QUOTE_CLOSED). Once accepted, any later call answers the first acceptance (idempotent). Records the name, the server time, a SHA-256 of the quote's content and the browser family; never the address. The owners are told (push with the quote's number only, mail, the bell). 5 accepts an hour per link and per address. Since 1.479.0-mut2010.
+         * @description MUT-2010. Public. The typed name (2 to 80 characters). Only while the quote is open: past its valid-until date 409 CONFLICT (details.reason QUOTE_EXPIRED); partly invoiced 409 CONFLICT (QUOTE_CLOSED). Once accepted, any later call answers the first acceptance (idempotent). Records the name, the server time, a SHA-256 of the quote's content and the browser family; never the address. The owners are told (push with the quote's number only, mail, the bell). 5 accepts an hour per link and per address. Since 1.477.0-mut2005.
          */
         post: {
             parameters: {
@@ -37844,7 +37844,7 @@ export interface paths {
         put?: never;
         /**
          * The quote as a PDF
-         * @description MUT-2010. Public. The quote as printed, marked as a copy; records no copy. 404 on a server that renders no PDF. Since 1.479.0-mut2010.
+         * @description MUT-2010. Public. The quote as printed, marked as a copy; records no copy. 404 on a server that renders no PDF. Since 1.477.0-mut2005.
          */
         post: {
             parameters: {
@@ -37921,7 +37921,7 @@ export interface paths {
         };
         /**
          * The profile's business papers, one row per kind
-         * @description MUT-2012 (flag BUSINESS_PAPERS). Every kind of the pack in its order, with the current file or none, its dates and state in the profile's day. Owners and co-owners; an accountant reads. Since 1.480.0-mut2012.
+         * @description MUT-2012 (flag BUSINESS_PAPERS). Every kind of the pack in its order, with the current file or none, its dates and state in the profile's day. Owners and co-owners; an accountant reads. Since 1.477.0-mut2005.
          */
         get: {
             parameters: {
@@ -37998,7 +37998,7 @@ export interface paths {
         put?: never;
         /**
          * Start a paper file upload
-         * @description MUT-2012. PDF, JPEG, PNG or HEIC up to 15 MB. PUT the bytes to upload.url, then POST /v1/business-papers/files/{fileId}/complete, then PUT /v1/business-papers/{kind} with it. Owners and co-owners. Since 1.480.0-mut2012.
+         * @description MUT-2012. PDF, JPEG, PNG or HEIC up to 15 MB. PUT the bytes to upload.url, then POST /v1/business-papers/files/{fileId}/complete, then PUT /v1/business-papers/{kind} with it. Owners and co-owners. Since 1.477.0-mut2005.
          */
         post: {
             parameters: {
@@ -38089,7 +38089,7 @@ export interface paths {
         put?: never;
         /**
          * Finish a paper file upload
-         * @description MUT-2012. Verifies the object (422 UPLOAD_INCOMPLETE or UPLOAD_MISMATCH as an attachment's) and queues its scan; it can be opened and shared once clean. Idempotent. Since 1.480.0-mut2012.
+         * @description MUT-2012. Verifies the object (422 UPLOAD_INCOMPLETE or UPLOAD_MISMATCH as an attachment's) and queues its scan; it can be opened and shared once clean. Idempotent. Since 1.477.0-mut2005.
          */
         post: {
             parameters: {
@@ -38174,7 +38174,7 @@ export interface paths {
         get?: never;
         /**
          * Save a file as the kind's current paper
-         * @description MUT-2012. The completed file (attachmentId) becomes the current paper (201); the one before stays in the history (200, replaced). 422 FILE_NOT_FOUND for a file that is not an uploaded paper file of this profile or is already another paper's; 422 EXPIRES_BEFORE_ISSUED. Owners and co-owners. Audited as business_paper.saved. Since 1.480.0-mut2012.
+         * @description MUT-2012. The completed file (attachmentId) becomes the current paper (201); the one before stays in the history (200, replaced). 422 FILE_NOT_FOUND for a file that is not an uploaded paper file of this profile or is already another paper's; 422 EXPIRES_BEFORE_ISSUED. Owners and co-owners. Audited as business_paper.saved. Since 1.477.0-mut2005.
          */
         put: {
             parameters: {
@@ -38260,7 +38260,7 @@ export interface paths {
         post?: never;
         /**
          * Remove the current paper
-         * @description MUT-2012. Kept 30 days for the undo (POST …/restore), then removed with its file. Links already made keep serving it until they end. Audited as business_paper.removed. Since 1.480.0-mut2012.
+         * @description MUT-2012. Kept 30 days for the undo (POST …/restore), then removed with its file. Links already made keep serving it until they end. Audited as business_paper.removed. Since 1.477.0-mut2005.
          */
         delete: {
             parameters: {
@@ -38325,7 +38325,7 @@ export interface paths {
         head?: never;
         /**
          * Change the current paper's dates
-         * @description MUT-2012. A new expiry starts its reminders again. 404 when the kind has no paper. Since 1.480.0-mut2012.
+         * @description MUT-2012. A new expiry starts its reminders again. 404 when the kind has no paper. Since 1.477.0-mut2005.
          */
         patch: {
             parameters: {
@@ -38412,7 +38412,7 @@ export interface paths {
         put?: never;
         /**
          * Undo removing a paper
-         * @description MUT-2012. The kind's last removed paper, within 30 days, while the kind has no current one (409 CONFLICT reason PAPER_EXISTS). 404 when there is none to restore. Since 1.480.0-mut2012.
+         * @description MUT-2012. The kind's last removed paper, within 30 days, while the kind has no current one (409 CONFLICT reason PAPER_EXISTS). 404 when there is none to restore. Since 1.477.0-mut2005.
          */
         post: {
             parameters: {
@@ -38497,7 +38497,7 @@ export interface paths {
         };
         /**
          * A kind's earlier versions
-         * @description MUT-2012. Replaced or removed versions of the last 30 days, newest first. Owners, co-owners and an accountant. Since 1.480.0-mut2012.
+         * @description MUT-2012. Replaced or removed versions of the last 30 days, newest first. Owners, co-owners and an accountant. Since 1.477.0-mut2005.
          */
         get: {
             parameters: {
@@ -38577,7 +38577,7 @@ export interface paths {
         };
         /**
          * Open the current paper's file
-         * @description MUT-2012. A signed link to the file, working 120 seconds, only once it is scanned and clean (409 CONFLICT reason FILE_NOT_READY before). Owners, co-owners and an accountant. Since 1.480.0-mut2012.
+         * @description MUT-2012. A signed link to the file, working 120 seconds, only once it is scanned and clean (409 CONFLICT reason FILE_NOT_READY before). Owners, co-owners and an accountant. Since 1.477.0-mut2005.
          */
         get: {
             parameters: {
@@ -38666,7 +38666,7 @@ export interface paths {
         put?: never;
         /**
          * Share the current paper by link
-         * @description MUT-2012. A link (`/bp#token`) to the current version as it is now: a later replacement does not change what it shows. It ends after 1, 7, 30 days (7 by default) or when turned off. 10 live links per profile (409 CONFLICT reason LINK_CAP). 404 when the kind has no paper; 409 FILE_NOT_READY before the scan. No PIN. Owners and co-owners. Since 1.480.0-mut2012.
+         * @description MUT-2012. A link (`/bp#token`) to the current version as it is now: a later replacement does not change what it shows. It ends after 1, 7, 30 days (7 by default) or when turned off. 10 live links per profile (409 CONFLICT reason LINK_CAP). 404 when the kind has no paper; 409 FILE_NOT_READY before the scan. No PIN. Owners and co-owners. Since 1.477.0-mut2005.
          */
         post: {
             parameters: {
@@ -38764,7 +38764,7 @@ export interface paths {
         };
         /**
          * The live share links
-         * @description MUT-2012. Not turned off and not ended, newest first, with their opens. Owners and co-owners. Since 1.480.0-mut2012.
+         * @description MUT-2012. Not turned off and not ended, newest first, with their opens. Owners and co-owners. Since 1.477.0-mut2005.
          */
         get: {
             parameters: {
@@ -38844,7 +38844,7 @@ export interface paths {
         post?: never;
         /**
          * Turn a share link off
-         * @description MUT-2012. For good; 404 when unknown or already off. Owners and co-owners. Since 1.480.0-mut2012.
+         * @description MUT-2012. For good; 404 when unknown or already off. Owners and co-owners. Since 1.477.0-mut2005.
          */
         delete: {
             parameters: {
@@ -38920,7 +38920,7 @@ export interface paths {
         put?: never;
         /**
          * The paper a link opens
-         * @description MUT-2012. Public, no sign-in, no PIN; the token from the link's fragment, in the body. The version that was shared, even after a replacement. 404 (one answer for every cause): unknown, turned off or ended, its file gone or not clean, a closed or closing account, or BUSINESS_PAPERS off. 30 views a minute per link. Counts an open. Since 1.480.0-mut2012.
+         * @description MUT-2012. Public, no sign-in, no PIN; the token from the link's fragment, in the body. The version that was shared, even after a replacement. 404 (one answer for every cause): unknown, turned off or ended, its file gone or not clean, a closed or closing account, or BUSINESS_PAPERS off. 30 views a minute per link. Counts an open. Since 1.477.0-mut2005.
          */
         post: {
             parameters: {
@@ -38999,7 +38999,7 @@ export interface paths {
         put?: never;
         /**
          * Daily: expiry reminders and the removal of old versions (Cloud Scheduler)
-         * @description MUT-2012. For each current paper with an expiry: one push and bell row to every owner 30 days and 7 days before it and the day after it lapses (each once; the person's switches and quiet hours apply). Then versions replaced or removed more than 30 days ago go with their links and files. Counts only. 404 while BUSINESS_PAPERS is off, after the job token. Since 1.480.0-mut2012.
+         * @description MUT-2012. For each current paper with an expiry: one push and bell row to every owner 30 days and 7 days before it and the day after it lapses (each once; the person's switches and quiet hours apply). Then versions replaced or removed more than 30 days ago go with their links and files. Counts only. 404 while BUSINESS_PAPERS is off, after the job token. Since 1.477.0-mut2005.
          */
         post: {
             parameters: {
@@ -41529,7 +41529,7 @@ export interface paths {
         put?: never;
         /**
          * Upload a CSV or Excel file of customers or suppliers
-         * @description The file is scanned (INFECTED or a scanner outage: 422 FILE_REJECTED, 503 SCAN_UNAVAILABLE) and stored; only a clean one is read. CSV: UTF-8 with or without a BOM, UTF-16, Windows-1255 or 1256; comma, semicolon or tab. XLSX: the first sheet, or `sheet`. Up to 5 MB (413) and 2,000 rows (422 TOO_MANY_ROWS). Answers the columns with the suggested matching. The file is deleted 7 days after the upload. Since 1.491.0-mut2009, contract 2.211.0; 404 while CONTACT_IMPORT is off.
+         * @description The file is scanned (INFECTED or a scanner outage: 422 FILE_REJECTED, 503 SCAN_UNAVAILABLE) and stored; only a clean one is read. CSV: UTF-8 with or without a BOM, UTF-16, Windows-1255 or 1256; comma, semicolon or tab. XLSX: the first sheet, or `sheet`. Up to 5 MB (413) and 2,000 rows (422 TOO_MANY_ROWS). Answers the columns with the suggested matching. The file is deleted 7 days after the upload. Since 1.477.0-mut2005, contract 2.204.0; 404 while CONTACT_IMPORT is off.
          */
         post: {
             parameters: {
@@ -41608,7 +41608,7 @@ export interface paths {
         put?: never;
         /**
          * What each row would do, with the column matching chosen; nothing is written
-         * @description Per row: `create`, `duplicate` (the record and why: the same tax or registration number, or the same normalised name), `duplicate_in_file` or `invalid` (the field and a fixed reason). 422 MAPPING_NAME_REQUIRED, MAPPING_FIELD_INVALID, MAPPING_COLUMN_INVALID. Since 1.491.0-mut2009, contract 2.211.0; 404 while CONTACT_IMPORT is off.
+         * @description Per row: `create`, `duplicate` (the record and why: the same tax or registration number, or the same normalised name), `duplicate_in_file` or `invalid` (the field and a fixed reason). 422 MAPPING_NAME_REQUIRED, MAPPING_FIELD_INVALID, MAPPING_COLUMN_INVALID. Since 1.477.0-mut2005, contract 2.204.0; 404 while CONTACT_IMPORT is off.
          */
         post: {
             parameters: {
@@ -41698,7 +41698,7 @@ export interface paths {
         put?: never;
         /**
          * Write what the person confirmed
-         * @description Rows are written 200 at a time. A duplicate is never created without `create` in `decisions` (by rowIndex); `skip` leaves a row out; `merge_empty_fields` fills a customer's empty fields from the file. Once per import: a second commit answers the first result. 409 IMPORT_IN_PROGRESS while another commit of it runs. Since 1.491.0-mut2009, contract 2.211.0; 404 while CONTACT_IMPORT is off.
+         * @description Rows are written 200 at a time. A duplicate is never created without `create` in `decisions` (by rowIndex); `skip` leaves a row out; `merge_empty_fields` fills a customer's empty fields from the file. Once per import: a second commit answers the first result. 409 IMPORT_IN_PROGRESS while another commit of it runs. Since 1.477.0-mut2005, contract 2.204.0; 404 while CONTACT_IMPORT is off.
          */
         post: {
             parameters: {
@@ -41762,6 +41762,209 @@ export interface paths {
                 };
                 /** @description Validation or idempotency-key failure */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/list-exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export a list as CSV or Excel, as filtered on screen
+         * @description The list's own route is read with `filters` (the same query it takes, so 422 and 403 are its own), page by page, so the rows are the list's rows. Up to 20000 rows (422 EXPORT_TOO_LARGE with `count`, at least that many: narrow the filter). CSV: UTF-8 with a BOM and the formula guard; XLSX: right to left for ar and he. Each amount in its own currency with a currency column. Answers a 120-second ticket for the stream. income = the Income list (`/v1/receivables`). Since 1.477.0-mut2005, contract 2.204.0; 404 while LIST_EXPORT is off.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ListExportRequest"];
+                };
+            };
+            responses: {
+                /** @description The file is ready */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ListExportStarted"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/list-exports/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The same, by link: ?ticket=
+         * @description For a browser download. As the POST.
+         */
+        get: {
+            parameters: {
+                query: {
+                    ticket: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The file, as an attachment */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                        "text/csv": string;
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * The file a list export ticket names, once
+         * @description The ticket in the body, within 120 seconds. The file is removed as it is served: a second call, an expired or a forged ticket is one answer, 404 DOWNLOAD_UNAVAILABLE. Since 1.477.0-mut2005.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ListExportStreamRequest"];
+                };
+            };
+            responses: {
+                /** @description The file, as an attachment */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                        "text/csv": string;
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -55123,7 +55326,7 @@ export interface paths {
         put?: never;
         /**
          * Delete the files and rows of expired imports (Cloud Scheduler, daily)
-         * @description MUT-2009. An import is kept 24 hours after its commit, or 7 days after its upload. Safe to repeat. Counts only. Since 1.491.0-mut2009.
+         * @description MUT-2009. An import is kept 24 hours after its commit, or 7 days after its upload. Safe to repeat. Counts only. Since 1.477.0-mut2005.
          */
         post: {
             parameters: {
@@ -73331,7 +73534,7 @@ export interface components {
             /** @enum {string} */
             kind: "message" | "inquiry" | "request" | "reminder";
             /**
-             * @description For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.479.0-mut2010; clients skip a kind they don't know. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.480.0-mut2012.
+             * @description For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005.
              * @enum {string|null}
              */
             reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | "quote_accepted" | "business_paper_expiring" | null;
@@ -73347,7 +73550,7 @@ export interface components {
         };
         NotificationTarget: {
             /**
-             * @description MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.479.0-mut2010. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.480.0-mut2012.
+             * @description MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005.
              * @enum {string}
              */
             type: "thread" | "request" | "receipts" | "period" | "accountant" | "document" | "business_papers";
@@ -75150,7 +75353,7 @@ export interface components {
                 imageFileId: string | null;
                 /** Format: uuid */
                 readId: string | null;
-                /** @description MUT-2057 (since 1.490.0-mut2057, contract 2.210.0): the day the bank returned it; null unless BOUNCED with a recorded return. */
+                /** @description MUT-2057 (since 1.477.0-mut2005, contract 2.204.0): the day the bank returned it; null unless BOUNCED with a recorded return. */
                 returnedOn: string | null;
                 /** @description MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`. */
                 returnReasonCode: string | null;
@@ -75320,7 +75523,7 @@ export interface components {
                 imageFileId: string | null;
                 /** Format: uuid */
                 readId: string | null;
-                /** @description MUT-2057 (since 1.490.0-mut2057, contract 2.210.0): the day the bank returned it; null unless BOUNCED with a recorded return. */
+                /** @description MUT-2057 (since 1.477.0-mut2005, contract 2.204.0): the day the bank returned it; null unless BOUNCED with a recorded return. */
                 returnedOn: string | null;
                 /** @description MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`. */
                 returnReasonCode: string | null;
@@ -76465,7 +76668,7 @@ export interface components {
                 imageFileId: string | null;
                 /** Format: uuid */
                 readId: string | null;
-                /** @description MUT-2057 (since 1.490.0-mut2057, contract 2.210.0): the day the bank returned it; null unless BOUNCED with a recorded return. */
+                /** @description MUT-2057 (since 1.477.0-mut2005, contract 2.204.0): the day the bank returned it; null unless BOUNCED with a recorded return. */
                 returnedOn: string | null;
                 /** @description MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`. */
                 returnReasonCode: string | null;
@@ -78135,7 +78338,7 @@ export interface components {
                 imageFileId: string | null;
                 /** Format: uuid */
                 readId: string | null;
-                /** @description MUT-2057 (since 1.490.0-mut2057, contract 2.210.0): the day the bank returned it; null unless BOUNCED with a recorded return. */
+                /** @description MUT-2057 (since 1.477.0-mut2005, contract 2.204.0): the day the bank returned it; null unless BOUNCED with a recorded return. */
                 returnedOn: string | null;
                 /** @description MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`. */
                 returnReasonCode: string | null;
@@ -78284,7 +78487,7 @@ export interface components {
             imageFileId: string | null;
             /** Format: uuid */
             readId: string | null;
-            /** @description MUT-2057 (since 1.490.0-mut2057, contract 2.210.0): the day the bank returned it; null unless BOUNCED with a recorded return. */
+            /** @description MUT-2057 (since 1.477.0-mut2005, contract 2.204.0): the day the bank returned it; null unless BOUNCED with a recorded return. */
             returnedOn: string | null;
             /** @description MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`. */
             returnReasonCode: string | null;
@@ -79378,9 +79581,9 @@ export interface components {
             exitTime?: string;
             /** @description MUT-1975 (ADR-627): a quote only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): until when it stands. Default: the quote's date + 30 days. Before the date or more than 365 days after it: 422 VALID_UNTIL_INVALID. Since 1.450.0-mut1975. */
             validUntil?: string;
-            /** @description MUT-2056: the customer's own order (PO) number, up to 40 characters, trimmed; empty is none. A quote, tax invoice, payment request, invoice-receipt or delivery note only; a receipt or a credit note refuses it (422 FIELD_NOT_ALLOWED_FOR_TYPE, field customerOrderRef; a credit note copies its tax invoice's). A conversion starts with the quote's. Printed on the document. Since 1.477.0-mut2056. */
+            /** @description MUT-2056: the customer's own order (PO) number, up to 40 characters, trimmed; empty is none. A quote, tax invoice, payment request, invoice-receipt or delivery note only; a receipt or a credit note refuses it (422 FIELD_NOT_ALLOWED_FOR_TYPE, field customerOrderRef; a credit note copies its tax invoice's). A conversion starts with the quote's. Printed on the document. Since 1.477.0-mut2005. */
             customerOrderRef?: string;
-            /** @description MUT-2008 (ADR-657): issue one date of a repeat schedule (GET /v1/repeat-schedules/{id}/issue-start gives the body). The type, customer and currency must be the schedule's (422 REPEAT_MISMATCH, `details.field`); the date one of its dates (422 REPEAT_DATE_INVALID); not with fromEntry, fromQuote or originalId. One document per date: a second is 409 REPEAT_ALREADY_ISSUED with `documentId`, and nothing is numbered. An ordinary issue otherwise (number, allocation and VAT of the issue date). 422 FEATURE_OFF while REPEAT_DOCUMENTS is off. Since 1.481.0-mut2008. */
+            /** @description MUT-2008 (ADR-657): issue one date of a repeat schedule (GET /v1/repeat-schedules/{id}/issue-start gives the body). The type, customer and currency must be the schedule's (422 REPEAT_MISMATCH, `details.field`); the date one of its dates (422 REPEAT_DATE_INVALID); not with fromEntry, fromQuote or originalId. One document per date: a second is 409 REPEAT_ALREADY_ISSUED with `documentId`, and nothing is numbered. An ordinary issue otherwise (number, allocation and VAT of the issue date). 422 FEATURE_OFF while REPEAT_DOCUMENTS is off. Since 1.477.0-mut2005. */
             fromRepeat?: {
                 /** Format: uuid */
                 scheduleId: string;
@@ -79469,7 +79672,7 @@ export interface components {
         };
         /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
         IssuedDocument: components["schemas"]["IssuedDocumentBase"] & {
-            /** @description MUT-2010 (ADR-655): a quote's acceptance, a fact beside `quote.status` (an accepted quote can be partly converted too); null when none. Absent on other types and while QUOTE_ACCEPT is off. Since 1.479.0-mut2010. */
+            /** @description MUT-2010 (ADR-655): a quote's acceptance, a fact beside `quote.status` (an accepted quote can be partly converted too); null when none. Absent on other types and while QUOTE_ACCEPT is off. Since 1.477.0-mut2005. */
             acceptance?: {
                 /** @description The name typed on the link, or given with Mark as accepted. Never called a signature. */
                 name: string;
@@ -79849,11 +80052,11 @@ export interface components {
             /** @description MUT-1975: until when a quote stands; null on every other type. Since 1.450.0-mut1975. */
             validUntil: string | null;
             quote: components["schemas"]["QuoteFacts"];
-            /** @description MUT-2056: the customer's own order number; null when none (and on every receipt). Since 1.477.0-mut2056. */
+            /** @description MUT-2056: the customer's own order number; null when none (and on every receipt). Since 1.477.0-mut2005. */
             customerOrderRef: string | null;
             /** @description MUT-2143: when a delivery note's goods left (HH:mm); null when not given and on every other type. Since 1.468.0-mut2143. */
             exitTime: string | null;
-            /** @description MUT-2017 (ADR-673): the PDF carries an iQR (a QR with the document's own data for the buyer's expense app). Decided at issue; false on every document issued before it. Since 1.493.0-mut2017, contract 2.213.0. */
+            /** @description MUT-2017 (ADR-673): the PDF carries an iQR (a QR with the document's own data for the buyer's expense app). Decided at issue; false on every document issued before it. Since 1.477.0-mut2005, contract 2.204.0. */
             hasIqr: boolean;
             deliveryNote: components["schemas"]["DeliveryNoteFacts"];
             /** @description MUT-1975: the quote this document was converted from, and the share it covers; null otherwise (and where a document is only issued). Since 1.450.0-mut1975. */
@@ -79940,7 +80143,7 @@ export interface components {
             /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
             discount: string;
             pricesIncludeVat: boolean;
-            /** @description MUT-2056: the quote's customer order number (the drawer may change it); null when none. Since 1.477.0-mut2056. */
+            /** @description MUT-2056: the quote's customer order number (the drawer may change it); null when none. Since 1.477.0-mut2005. */
             customerOrderRef: string | null;
         };
         /** @description MUT-1641: a document's log, oldest first: issued, sent, failed or bounced sends, shares, downloads, payments and their reversals, write-offs and their undo, credit notes, a cancellation. Read from the rows its state stands on. Since 1.362.0-mut1641. */
@@ -79986,7 +80189,7 @@ export interface components {
             /** @description ISSUED: the document's number; CREDITED: the credit note's; PAYMENT on a payment request: the 320/400's; CANCELLED: the cancellation's. */
             number: number | null;
             docType: components["schemas"]["IssuedDocType"] & unknown;
-            /** @description MUT-2010: on ACCEPTED (a quote accepted on its link, `actor` null, or marked by `actor`): the name given. Since 1.479.0-mut2010. */
+            /** @description MUT-2010: on ACCEPTED (a quote accepted on its link, `actor` null, or marked by `actor`): the name given. Since 1.477.0-mut2005. */
             acceptedName?: string | null;
         };
         CancelPaymentRequest: {
@@ -80378,7 +80581,7 @@ export interface components {
         };
         DueItem: {
             kind: components["schemas"]["DueKind"];
-            /** @description The income entry the item is for. MUT-2008: `repeat` for a repeat schedule's date (`id` the schedule, `number` empty, `origin` REPEAT); since 1.481.0-mut2008, only while REPEAT_DOCUMENTS is on. */
+            /** @description The income entry the item is for. MUT-2008: `repeat` for a repeat schedule's date (`id` the schedule, `number` empty, `origin` REPEAT); since 1.477.0-mut2005, only while REPEAT_DOCUMENTS is on. */
             entry: {
                 /** @enum {string} */
                 kind: "owed" | "received" | "repeat";
@@ -80426,11 +80629,11 @@ export interface components {
                 gross: string | null;
             };
             /**
-             * @description MUT-2008 (ADR-657): REPEAT for a repeat schedule's date (issued through its issue-start and `fromRepeat`, never by Issue all); absent for an income entry. Since 1.481.0-mut2008.
+             * @description MUT-2008 (ADR-657): REPEAT for a repeat schedule's date (issued through its issue-start and `fromRepeat`, never by Issue all); absent for an income entry. Since 1.477.0-mut2005.
              * @enum {string}
              */
             origin?: "REPEAT";
-            /** @description MUT-2008: the schedule and date of a REPEAT item. Its `amount` is the lines as typed; the issue computes VAT at its date. Since 1.481.0-mut2008. */
+            /** @description MUT-2008: the schedule and date of a REPEAT item. Its `amount` is the lines as typed; the issue computes VAT at its date. Since 1.477.0-mut2005. */
             repeat?: {
                 /** Format: uuid */
                 scheduleId: string;
@@ -80613,7 +80816,7 @@ export interface components {
         SetNotForInvoiceRequest: {
             value: boolean;
         };
-        /** @description MUT-2008 (ADR-657): a document repeated on a schedule; it only proposes. Since 1.481.0-mut2008. */
+        /** @description MUT-2008 (ADR-657): a document repeated on a schedule; it only proposes. Since 1.477.0-mut2005. */
         RepeatSchedule: {
             /** Format: uuid */
             id: string;
@@ -81414,7 +81617,7 @@ export interface components {
                 count: number;
             }[];
         };
-        /** @description MUT-2010: a quote's live public link. Since 1.479.0-mut2010. */
+        /** @description MUT-2010: a quote's live public link. Since 1.477.0-mut2005. */
         QuoteLink: {
             /** Format: uuid */
             id: string;
@@ -81426,7 +81629,7 @@ export interface components {
             /** Format: date-time */
             lastOpenedAt: string | null;
         };
-        /** @description MUT-2010 (ADR-655): a quote's acceptance, a recorded fact beside its derived status (never a status of its own). Since 1.479.0-mut2010. */
+        /** @description MUT-2010 (ADR-655): a quote's acceptance, a recorded fact beside its derived status (never a status of its own). Since 1.477.0-mut2005. */
         QuoteAcceptance: {
             /** @description The name typed on the link, or given with Mark as accepted. Never called a signature. */
             name: string;
@@ -81449,7 +81652,7 @@ export interface components {
             /** @description The day they said yes: not before the quote's date, not after today. */
             acceptedOn: string;
         };
-        /** @description MUT-2010: what a quote's link shows. Nothing else of the profile. Since 1.479.0-mut2010. */
+        /** @description MUT-2010: what a quote's link shows. Nothing else of the profile. Since 1.477.0-mut2005. */
         PublicQuote: {
             /**
              * @description open: takes an acceptance. accepted: `acceptance` says by whom. expired: past its valid-until date. closed: the business already invoiced part of it.
@@ -81611,7 +81814,7 @@ export interface components {
             /** @description 1, 7 or 30; 7 when absent. */
             expiresInDays?: 1 | 7 | 30;
         };
-        /** @description MUT-2012: what a business paper's link shows. Nothing else of the profile. Since 1.480.0-mut2012. */
+        /** @description MUT-2012: what a business paper's link shows. Nothing else of the profile. Since 1.477.0-mut2005. */
         PublicBusinessPaper: {
             business: {
                 name: string;
@@ -81918,7 +82121,7 @@ export interface components {
             members?: number;
             /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
             employees?: number;
-            /** @description MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.478.0-mut2007. */
+            /** @description MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.477.0-mut2005. */
             savedItemsMax?: number;
         };
         BillingPlanLaunch: {
@@ -82001,7 +82204,7 @@ export interface components {
                     members?: number;
                     /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
                     employees?: number;
-                    /** @description MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.478.0-mut2007. */
+                    /** @description MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.477.0-mut2005. */
                     savedItemsMax?: number;
                 };
             }[];
@@ -82412,7 +82615,7 @@ export interface components {
             retried: number;
             rowsDeleted: number;
         };
-        /** @description MUT-2009: the file was scanned, stored and read; the columns come with the server's suggested matching (ar, he and en header synonyms). Since 1.491.0-mut2009, contract 2.211.0; 404 while CONTACT_IMPORT is off. */
+        /** @description MUT-2009: the file was scanned, stored and read; the columns come with the server's suggested matching (ar, he and en header synonyms). Since 1.477.0-mut2005, contract 2.204.0; 404 while CONTACT_IMPORT is off. */
         ContactImportCreated: {
             /** Format: uuid */
             importId: string;
@@ -82439,7 +82642,7 @@ export interface components {
         };
         /** @enum {string} */
         ContactImportKind: "customers" | "suppliers";
-        /** @description MUT-2009: what each row would do. Nothing is written. Since 1.491.0-mut2009, contract 2.211.0; 404 while CONTACT_IMPORT is off. */
+        /** @description MUT-2009: what each row would do. Nothing is written. Since 1.477.0-mut2005, contract 2.204.0; 404 while CONTACT_IMPORT is off. */
         ContactImportPreview: {
             rows: {
                 rowIndex: number;
@@ -82484,7 +82687,7 @@ export interface components {
             country?: number;
             registrationNo?: number;
         };
-        /** @description MUT-2009: the answer per row. A second commit of the same import answers this one again. Since 1.491.0-mut2009, contract 2.211.0; 404 while CONTACT_IMPORT is off. */
+        /** @description MUT-2009: the answer per row. A second commit of the same import answers this one again. Since 1.477.0-mut2005, contract 2.204.0; 404 while CONTACT_IMPORT is off. */
         ContactImportResult: {
             /** Format: uuid */
             importId: string;
@@ -82509,6 +82712,36 @@ export interface components {
             decisions?: {
                 [key: string]: "create" | "skip" | "merge_empty_fields";
             };
+        };
+        /** @description MUT-2211: the file is ready for 120 seconds; `rows` are the data rows in it. */
+        ListExportStarted: {
+            ticket: string;
+            /** Format: date-time */
+            expiresAt: string;
+            rows: number;
+            filename: string;
+        };
+        ListExportRequest: {
+            /** @enum {string} */
+            list: "income" | "expenses" | "customers" | "documents" | "suppliers";
+            /** @enum {string} */
+            format: "csv" | "xlsx";
+            /**
+             * @description The headers' language; an Arabic or Hebrew XLSX is right to left.
+             * @default en
+             * @enum {string}
+             */
+            language: "ar" | "en" | "he";
+            /**
+             * @description The query the list route takes, as the screen sends it (repeatable keys as arrays). `limit`, `cursor` and `count` are ignored.
+             * @default {}
+             */
+            filters: {
+                [key: string]: string | number | boolean | string[];
+            };
+        };
+        ListExportStreamRequest: {
+            ticket: string;
         };
         StatementSchedule: {
             accounts: components["schemas"]["StatementScheduleItem"][];
@@ -83548,7 +83781,7 @@ export interface components {
                 imageFileId: string | null;
                 /** Format: uuid */
                 readId: string | null;
-                /** @description MUT-2057 (since 1.490.0-mut2057, contract 2.210.0): the day the bank returned it; null unless BOUNCED with a recorded return. */
+                /** @description MUT-2057 (since 1.477.0-mut2005, contract 2.204.0): the day the bank returned it; null unless BOUNCED with a recorded return. */
                 returnedOn: string | null;
                 /** @description MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`. */
                 returnReasonCode: string | null;
@@ -85916,7 +86149,7 @@ export interface components {
                     members?: number;
                     /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
                     employees?: number;
-                    /** @description MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.478.0-mut2007. */
+                    /** @description MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.477.0-mut2005. */
                     savedItemsMax?: number;
                 };
                 solo?: {
@@ -85938,7 +86171,7 @@ export interface components {
                     members?: number;
                     /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
                     employees?: number;
-                    /** @description MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.478.0-mut2007. */
+                    /** @description MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.477.0-mut2005. */
                     savedItemsMax?: number;
                 };
                 business?: {
@@ -85960,7 +86193,7 @@ export interface components {
                     members?: number;
                     /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
                     employees?: number;
-                    /** @description MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.478.0-mut2007. */
+                    /** @description MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.477.0-mut2005. */
                     savedItemsMax?: number;
                 };
                 firm?: {
@@ -85982,7 +86215,7 @@ export interface components {
                     members?: number;
                     /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
                     employees?: number;
-                    /** @description MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.478.0-mut2007. */
+                    /** @description MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.477.0-mut2005. */
                     savedItemsMax?: number;
                 };
             };
@@ -86531,7 +86764,7 @@ export interface components {
         };
         MailCategoryState: {
             /**
-             * @description MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.479.0-mut2010.
+             * @description MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005.
              * @enum {string}
              */
             category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews" | "documentNotices";
@@ -86539,7 +86772,7 @@ export interface components {
         };
         MailPrefChange: {
             /**
-             * @description MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.479.0-mut2010.
+             * @description MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005.
              * @enum {string}
              */
             category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews" | "documentNotices";
@@ -86548,7 +86781,7 @@ export interface components {
         MailCategoryOffRequest: {
             token: string;
             /**
-             * @description MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.479.0-mut2010.
+             * @description MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005.
              * @enum {string}
              */
             category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews" | "documentNotices";
@@ -87660,7 +87893,7 @@ export interface components {
                 imageFileId: string | null;
                 /** Format: uuid */
                 readId: string | null;
-                /** @description MUT-2057 (since 1.490.0-mut2057, contract 2.210.0): the day the bank returned it; null unless BOUNCED with a recorded return. */
+                /** @description MUT-2057 (since 1.477.0-mut2005, contract 2.204.0): the day the bank returned it; null unless BOUNCED with a recorded return. */
                 returnedOn: string | null;
                 /** @description MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`. */
                 returnReasonCode: string | null;

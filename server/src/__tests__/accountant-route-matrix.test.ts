@@ -100,6 +100,8 @@ const ALLOWED_GETS = [
   // MUT-1443 (ADR-493): the client's cheques (to clear, bounced); never a write.
   'GET /v1/cheques',
   'GET /v1/cheques/{chequeId}',
+  // MUT-2057: the bank's return reasons (pack data).
+  'GET /v1/cheques/return-reasons',
   'GET /v1/cheques/to-confirm',
   // Supplier credit notes sit beside the bills the accountant reads; never a write.
   'GET /v1/supplier-credits',

@@ -39,26 +39,15 @@ export type ChequeIntakeOutcome = Schemas['ChequeIntakeOutcome'];
 export type ChequeReturnReasons = Schemas['ChequeReturnReasons'];
 /** MUT-2057 (MUT-2216): what a bounce records of the return; the whole body is optional. */
 export type BounceChequeRequest = Schemas['BounceChequeRequest'];
-/** MUT-2009 (MUT-2222): customers and suppliers imported from a CSV or Excel file. Hand-typed from the server's schemas until the contract is merged and `schema.d.ts` regenerated. */
-export type ContactImportKind = 'customers' | 'suppliers';
-export type ContactImportField = 'name' | 'taxId' | 'email' | 'phone' | 'address' | 'contactName' | 'kind' | 'country' | 'registrationNo';
+/** MUT-2009 (MUT-2222): customers and suppliers imported from a CSV or Excel file. */
+export type ContactImportKind = Schemas['ContactImportKind'];
+export type ContactImportField = NonNullable<Schemas['ContactImportField']>;
 export type ContactImportMapping = Partial<Record<ContactImportField, number>>;
-export interface ContactImportCreated {
-  importId: string;
-  rowCount: number;
-  columns: { index: number; header: string; sample: string[]; suggested: ContactImportField | null }[];
-}
-export type ContactImportOutcome = 'create' | 'duplicate' | 'duplicate_in_file' | 'invalid';
-export interface ContactImportPreview {
-  rows: { rowIndex: number; outcome: ContactImportOutcome; name?: string; existingId?: string; why?: 'tax_id' | 'name'; ofRow?: number; field?: ContactImportField; reason?: string }[];
-  counts: Record<ContactImportOutcome, number>;
-}
-export type ContactImportDecision = 'create' | 'skip' | 'merge_empty_fields';
-export interface ContactImportResult {
-  importId: string;
-  counts: { created: number; skipped: number; merged: number; refused: number };
-  rows: { rowIndex: number; result: 'created' | 'skipped' | 'merged' | 'refused'; reason?: string; recordId?: string }[];
-}
+export type ContactImportCreated = Schemas['ContactImportCreated'];
+export type ContactImportPreview = Schemas['ContactImportPreview'];
+export type ContactImportOutcome = ContactImportPreview['rows'][number]['outcome'];
+export type ContactImportDecision = NonNullable<Schemas['ContactImportCommitRequest']['decisions']>[string];
+export type ContactImportResult = Schemas['ContactImportResult'];
 /** MUT-2211 (MUT-2222): a list exported as CSV or Excel. */
 export type ListExportRequest = Schemas['ListExportRequest'];
 export type ListExportStarted = Schemas['ListExportStarted'];
