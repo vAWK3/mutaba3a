@@ -648,6 +648,7 @@ const OPERATOR_OPERATIONS = [
   // MUT-593: the per-firm Malafat switch.
   'POST /v1/operator/organizations/{organizationId}/integrations/{provider}/delegation',
   'POST /v1/operator/organizations/{organizationId}/malafat-delegation',
+  'POST /v1/operator/organizations/{organizationId}/money-owner',
   // MUT-764: approving an accountant to create customers, and the accounts not yet claimed.
   'GET /v1/operator/accounts/{userId}/accountant-provisioning',
   'PUT /v1/operator/accounts/{userId}/accountant-provisioning',
