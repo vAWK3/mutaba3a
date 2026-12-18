@@ -3,7 +3,7 @@ import { useTp } from '../../../lib/i18n/plural';
 import { HomeGroup } from './HomeGroup';
 
 /**
- * MUT-1899 (ADR-649 d6): clients still without a tax ID, one calm count (never a filter, never a chip on a row). It opens
+ * MUT-1899 (ADR-662 d6): clients still without a tax ID, one calm count (never a filter, never a chip on a row). It opens
  * the first such client, whose own details carry the flag and the Add button. The caller hides it at zero.
  */
 export function NoTaxIdGroup({ profileId, count, firstClientId }: { profileId: string; count: number; firstClientId: string }) {

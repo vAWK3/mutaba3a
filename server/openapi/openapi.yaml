@@ -66028,7 +66028,7 @@ paths:
       tags:
         - Issuing
       summary: The issued documents a paper probably belongs to (MUT-2176)
-      description: "The \"Matches\" group of the Link to… picker: the profile's newest issued documents ranked by the shared matcher against what the paper names (party, number, amount, date within 14 days). It only orders the choices; nothing links without a person's tap. At most 20. 404 while LINKED_PAPERS is off. Since 1.470.0-mut2176."
+      description: "The \"Matches\" group of the Link to… picker: the profile's newest issued documents ranked by the shared matcher against what the paper names (party, number, amount, date within 14 days). It only orders the choices; nothing links without a person's tap. At most 20. Needs the right to issue (an accountant's read grant is refused). 404 while LINKED_PAPERS is off. Since 1.470.0-mut2176."
       security:
         - session: []
         - deviceSession: []
@@ -76642,7 +76642,7 @@ paths:
     post:
       tags:
         - Operator
-      summary: Let MTB3A own the money of a Malafat-synced profile, or give it back (MUT-1899, ADR-649)
+      summary: Let MTB3A own the money of a Malafat-synced profile, or give it back (MUT-1899, ADR-662)
       description: On, the profile’s money (income, expenses, statements, the invoice inbox) is written here as on any Business; its members stay Malafat’s. Off returns it to Malafat’s ledger rules. Audited.
       security:
         - session: []

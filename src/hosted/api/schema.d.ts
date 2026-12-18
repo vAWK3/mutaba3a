@@ -48781,7 +48781,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Let MTB3A own the money of a Malafat-synced profile, or give it back (MUT-1899, ADR-649)
+         * Let MTB3A own the money of a Malafat-synced profile, or give it back (MUT-1899, ADR-662)
          * @description On, the profile’s money (income, expenses, statements, the invoice inbox) is written here as on any Business; its members stay Malafat’s. Off returns it to Malafat’s ledger rules. Audited.
          */
         post: {

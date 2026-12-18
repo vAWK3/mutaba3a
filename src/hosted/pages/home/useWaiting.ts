@@ -72,7 +72,7 @@ export function useWaiting(profile: HostedProfile, availability: ReceiptsAvailab
   // MUT-312 (U6): the month waiting to be closed, for the people who close it.
   const notClosed = mayApproveExpenses(profile) && !local ? monthNotClosed(profile.closedThroughMonth, today) : null;
 
-  // MUT-1899 (ADR-649 d6): clients still without a tax ID, one calm line on a Business profile; never a filter.
+  // MUT-1899 (ADR-662 d6): clients still without a tax ID, one calm line on a Business profile; never a filter.
   const noTaxId = !local && profile.type === 'BUSINESS' ? clientsWithoutTaxId(names.data?.values()) : [];
   const noTaxIdCount = noTaxId.length;
   const noTaxIdFirst = noTaxId[0]?.id ?? null;

@@ -44,7 +44,7 @@ export type StoreAccess = { readonly [R in keyof Repositories]: { readonly [M in
 
 export const STORE_ACCESS: StoreAccess = {
   organizations: {
-    // MUT-1899 (ADR-649 d7): the operator's per-profile switch (operator console, on the raw store).
+    // MUT-1899 (ADR-662 d7): the operator's per-profile switch (operator console, on the raw store).
     setMoneyOwnerMtb3a: 'operator',
     create: 'operator',
     getById: 'read',

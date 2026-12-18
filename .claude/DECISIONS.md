@@ -490,7 +490,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-646 | Books check pane B: records open their drawers over the page, a change re-checks by a new run, R2 Remove is an apply argument (MUT-2091, epic MUT-2086, 2026-12-18) |  | 2026-12-18 |
 | ADR-647 | Books check Undo holds an expense delete until its toast goes; the open record lives in the address (MUT-2206, MUT-2207, epic MUT-2086, 2026-12-18) |  | 2026-12-18 |
 | ADR-648 | Category groups and icons are server data; templates are preset-key lists; the categories review is a stored act (MUT-2136, epic MUT-1402, 2026-12-18) |  | 2026-12-18 |
-| ADR-649 | The tax entity is owned by MTB3A, partner apps extend it with roles and dynamic fields; on a Malafat-synced profile MTB3A owns the financial side (MUT-1899; overrides MUT-1894 decision 2 and BAR-37 decision 2; extends ADR-542, ADR-543, ADR-557), 2026-12-18 | Accepted (Basel, 2026-12-18). Decision 8 holds the existing Sader clients until the plan in decisions 1 to 5 is written. | 2026-12-18 |
+| ADR-662 | The tax entity is owned by MTB3A, partner apps extend it with roles and dynamic fields; on a Malafat-synced profile MTB3A owns the financial side (MUT-1899; overrides MUT-1894 decision 2 and BAR-37 decision 2; extends ADR-542, ADR-543, ADR-557), 2026-12-18 | Accepted (Basel, 2026-12-18). Decision 8 holds the existing Sader clients until the plan in decisions 1 to 5 is written. | 2026-12-18 |
 <!-- index:end -->
 
 ---
@@ -12041,7 +12041,7 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 **Consequences.** One small column on `expense_categories`, one on `organizations`, three routes, analytics contract 2.202.0. More templates add entries and a specific group without moving the general order.
 **Consequences.** One small column on `expense_categories`, one on `organizations`, three routes, analytics contract 2.201.0. More templates add entries and a specific group without moving the general order.
 
-## ADR-649: The tax entity is owned by MTB3A, partner apps extend it with roles and dynamic fields; on a Malafat-synced profile MTB3A owns the financial side (MUT-1899; overrides MUT-1894 decision 2 and BAR-37 decision 2; extends ADR-542, ADR-543, ADR-557), 2026-12-18
+## ADR-662: The tax entity is owned by MTB3A, partner apps extend it with roles and dynamic fields; on a Malafat-synced profile MTB3A owns the financial side (MUT-1899; overrides MUT-1894 decision 2 and BAR-37 decision 2; extends ADR-542, ADR-543, ADR-557), 2026-12-18
 
 **Status:** Accepted (Basel, 2026-12-18). Decision 8 holds the existing Sader clients until the plan in decisions 1 to 5 is written.
 

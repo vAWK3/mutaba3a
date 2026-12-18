@@ -1,6 +1,6 @@
 # MUT-1899: MTB3A owns the money of a Malafat-synced profile; the invoice import is smart from day one
 
-Status: DRAFT for Basel's approval (2026-12-18). Decision: ADR-649. Deadline: slice 1 in the 2026-12-22 API + web release; slice 2 after 2027-01-14 unless noted.
+Status: DRAFT for Basel's approval (2026-12-18). Decision: ADR-662. Deadline: slice 1 in the 2026-12-22 API + web release; slice 2 after 2027-01-14 unless noted.
 Jira: MUT-1899 (this), MUT-2210 (inbox gaps), MUT-1894 (the general version), MUT-2246 (accountant questions). First profile: "Sader Law Firm" (sader@basel.ps).
 
 ## 1. Problem
@@ -12,7 +12,7 @@ Sader Law Firm is connected to Malafat by an operator token and is Malafat-synce
 
 Basel needs to import the firm's 2026 invoices, record its expenses and confirm its statements here by 2027-01-14. None of that can be written on this profile today.
 
-## 2. Decisions it builds on (ADR-649)
+## 2. Decisions it builds on (ADR-662)
 
 One tax entity owned by MTB3A; add-ons add roles and dynamic fields; matters stay Malafat's with a General matter per client; MTB3A is the customer source and Malafat reads it; "No tax ID" flag; a per-profile switch "MTB3A owns the money"; existing Sader clients on hold.
 
@@ -23,7 +23,7 @@ One tax entity owned by MTB3A; add-ons add roles and dynamic fields; matters sta
 1. **Switch.** `Integration.moneyOwnerMtb3aAt DateTime?` and `moneyOwnerMtb3aBy`, additive migration. Set and cleared only by an operator action, audited (`integration.money_owner_changed`), the same pattern as `delegationEnabledAt` / `setDelegation`. Null = today's behaviour. Sader is switched on by the operator after the deploy (an item in `docs/operations/before-release.md`).
 2. **Writer of record.** `profileWriterOf` returns `null` when the integration is CONNECTED and the switch is set. Everything keyed on `writerOfRecord` then behaves as on an ordinary Business with no code change: scopes (`sessionScopesFor`), the writability matrix, `incomeCaptureRulesFor` (no matter needed, any customer), the payments, receivables and customers routes.
 3. **Money guards that read `isMalafatFirm`.** One new helper, `malafatBlocksMoney(organization, integration)`, true only when the profile is Malafat-synced and the switch is off. The money guards use it: the inbox gate (`income-invoices/gate.ts`), `expenses/writable-profiles.ts`, `bank-statements/context.ts`, `routes/bank-statements.ts`, `mcp/context.ts`. The guards about people stay on `isMalafatFirm`: `routes/members.ts`, `owner-invites.ts`, `co-owners`, `firm.ts`. Members stay read-only and synced. Issuing (`issuing/managed-by.ts`, `invoicing-on.ts`) is out of slice 1: Sader issues elsewhere for now.
-4. **Per-record protection for Malafat-sourced customers (the hold).** On a switched profile, a customer or matter that has a Malafat `ExternalReference` stays read-only for sessions, with one reason (`MALAFAT_SOURCED`). Everything else is editable. This is what keeps ADR-649 decision 8: Malafat's next push cannot silently overwrite an edit. Tax ID on such a customer is fixed in Malafat (it pushes) until the hold lifts.
+4. **Per-record protection for Malafat-sourced customers (the hold).** On a switched profile, a customer or matter that has a Malafat `ExternalReference` stays read-only for sessions, with one reason (`MALAFAT_SOURCED`). Everything else is editable. This is what keeps ADR-662 decision 8: Malafat's next push cannot silently overwrite an edit. Tax ID on such a customer is fixed in Malafat (it pushes) until the hold lifts.
 5. **The import never creates a customer on a switched profile that has Malafat-sourced customers** (decision 8). The row's customer cell links by tax ID, then exact name, to an existing customer; otherwise it asks (pick one, or leave the row without a client). New customers are created by import only after the hold lifts (slice 2).
 6. **Smart matching, unchanged but verified on this profile.** `income-invoices/match.ts`: document number, then customer + amount + date window (±14 days); candidates include Malafat-sourced Owed and Received. A match proposes Link/Settle and writes nothing to the Malafat-sourced entry except the attached file; a duplicate number is flagged and skipped by default. MUT-2210 adds the draft flag and the "copy true to original" duplicate.
 7. **"No tax ID" flag.** A derived flag on a customer with no tax ID (a foreign client with a free-text number counts as having one). It shows in the review table's customer cell and in the customer's drawer, and never blocks an import or an Owed. The existing issue-time rule stays (MUT-1853). Wireframes (three alternatives) before any UI code.
@@ -31,7 +31,7 @@ One tax entity owned by MTB3A; add-ons add roles and dynamic fields; matters sta
 
 ### Slice 2: matters, customer events, Malafat reading (after 2027-01-14)
 
-- General matter rule and the matter picker on Owed for a Malafat-synced profile (ADR-649 decision 4): preselect when one, choose, or create a new one through Malafat (needs the Malafat partner route).
+- General matter rule and the matter picker on Owed for a Malafat-synced profile (ADR-662 decision 4): preselect when one, choose, or create a new one through Malafat (needs the Malafat partner route).
 - `customer.created|updated` events to partners, `GET` of the entity for Malafat's screens, writes through the partner API (decisions 3 and 5). Needs MAL tickets.
 - Roles and dynamic fields model (`entity_roles`, `entity_fields`) per add-on.
 - Lifting the hold on existing Sader clients, then import creating customers; Malafat sync rethought (the plan decision 8 promises).

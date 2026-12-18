@@ -85,7 +85,7 @@ export interface Organization {
   version: number;
   /** MUT-594 (ADR-254 D2): members come from Malafat's sync since this instant; null = managed in MTB3A. */
   memberSyncAt: Date | null;
-  /** MUT-1899 (ADR-649 d7): MTB3A owns this Malafat-synced profile's money since this instant; null = Malafat's ledger. */
+  /** MUT-1899 (ADR-662 d7): MTB3A owns this Malafat-synced profile's money since this instant; null = Malafat's ledger. */
   moneyOwnerMtb3aAt: Date | null;
   /**
    * MUT-307 (firm-books §5.1): a submitter's new expense waits for approval while this is on and team features are on
@@ -358,7 +358,7 @@ export type UpdateOwnedOrganizationResult =
 
 export interface OrganizationRepository {
   create(input: CreateOrganizationInput): Promise<Organization>;
-  /** MUT-1899 (ADR-649 d7): the operator's switch, with its audit rows in the same transaction; null for an unknown organization. */
+  /** MUT-1899 (ADR-662 d7): the operator's switch, with its audit rows in the same transaction; null for an unknown organization. */
   setMoneyOwnerMtb3a(input: { id: string; enabled: boolean; at: Date; audit: AuditEventInput[] }): Promise<Organization | null>;
   getById(id: string): Promise<Organization | null>;
   /** MUT-861: many organizations in one read (a job's batch); ids that match nothing are absent. */
@@ -11403,7 +11403,7 @@ export interface PayrollFileRecord extends ScanState {
 // ---- MUT-1882 (ADR-543, Mthool ADR 0001): the people directory, who works where -----------------------------------
 
 /** MUT-1970 (ADR-557): what the partner outbox carries. Ids and a version, never a value. */
-/** MUT-1899 (ADR-649 d5): `customer.changed` and `matter.created` go to Malafat only, for a profile whose money MTB3A owns. */
+/** MUT-1899 (ADR-662 d5): `customer.changed` and `matter.created` go to Malafat only, for a profile whose money MTB3A owns. */
 export type PartnerEventType = 'business_identity.changed' | 'customer.changed' | 'matter.created';
 
 export interface PartnerEventRecord {
@@ -11433,7 +11433,7 @@ export interface PartnerEventRepository {
   /** Per app, the CONNECTED connections holding an event recorded before `before` and still undelivered (the daily drift count). */
   laggingConnections(before: Date): Promise<Record<IntegrationProvider, number>>;
   /**
-   * MUT-1899 (ADR-649 d5): records an entity event for the profile's CONNECTED Malafat connection (none: nothing). The
+   * MUT-1899 (ADR-662 d5): records an entity event for the profile's CONNECTED Malafat connection (none: nothing). The
    * caller decides the profile qualifies (`moneyInMtb3a`). Not in the writer's transaction: a lost event is repaired by
    * the app's periodic re-read of GET /v1/customers.
    */
@@ -12001,7 +12001,7 @@ export type InboxApprovalCustomer =
    * `taxId`; else the one active client whose folded name is `name` (`clientByName`); else a new client with both. No
    * name and no client with the number: CUSTOMER_REQUIRED_FOR_OWED.
    */
-  /** MUT-1899 (ADR-649 d8): `findOnly` on a Malafat-synced profile: a client that is not found is CUSTOMER_NOT_FOUND (the person picks one), never created. */
+  /** MUT-1899 (ADR-662 d8): `findOnly` on a Malafat-synced profile: a client that is not found is CUSTOMER_NOT_FOUND (the person picks one), never created. */
   | { kind: 'find_or_create'; taxId: string | null; name: string; findOnly?: boolean };
 
 /** The Owed an approval records, its client aside (resolved by `InboxApprovalCustomer`). */

@@ -396,7 +396,7 @@ export const PUBLISHED_HELP_PAGES: readonly HelpPageSource[] = [
       "en"
     ],
     "title": {
-      "ar": "ضريبة القيمة المضافة على المصروفات: ما الذي يلزم لإثباتها؟",
+      "ar": "ضريبة القيمة المضافة على المصاريف: ما الذي يلزم لإثباتها؟",
       "en": "VAT on expenses: what proves it?"
     },
     "lead": {

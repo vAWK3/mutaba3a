@@ -2,7 +2,7 @@ import { ApiError } from '../errors.js';
 import type { ExternalEntityType, IntegrationProvider, LedgerStore, Organization, PartnerEventType } from '../repositories/ports.js';
 
 /**
- * MUT-1899 (ADR-649 d3, d5): the two-way link between MTB3A and Malafat on a profile whose money MTB3A owns.
+ * MUT-1899 (ADR-662 d3, d5): the two-way link between MTB3A and Malafat on a profile whose money MTB3A owns.
  *
  * - MTB3A is the customer's source. A customer or matter a person makes here is announced on the partner feed
  *   (`customer.changed`, `matter.created`); Malafat re-reads it with its key and adds its own client or matter.

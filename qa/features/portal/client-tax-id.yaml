@@ -1,6 +1,6 @@
 app: portal
 area: client-tax-id
-title: A client without a tax ID is flagged in its own details and counted once on Home (MUT-1899, ADR-649 d6)
+title: A client without a tax ID is flagged in its own details and counted once on Home (MUT-1899, ADR-662 d6)
 tier: secondary
 # An optional gap: never a filter, never a chip on a list row, never a popup in a flow. The flag and its Add button live
 # in the client's Details; Home carries one calm line that opens the first such client.

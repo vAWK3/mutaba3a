@@ -322,7 +322,7 @@ export function shareLinkReadOnly(): ApiError {
 export async function profileWriterOf(store: Pick<LedgerStore, 'integrations' | 'organizations'>, organizationId: string): Promise<ProfileWriter> {
   const malafat = await store.integrations.findByOrganizationAndProvider(organizationId, 'MALAFAT');
   if (malafat?.status !== 'CONNECTED') return null;
-  // MUT-1899 (ADR-649 d7): the operator switched "MTB3A owns the money" on: this profile is an ordinary Business for money.
+  // MUT-1899 (ADR-662 d7): the operator switched "MTB3A owns the money" on: this profile is an ordinary Business for money.
   const organization = await store.organizations.getById(organizationId);
   return organization?.moneyOwnerMtb3aAt ? null : 'MALAFAT';
 }

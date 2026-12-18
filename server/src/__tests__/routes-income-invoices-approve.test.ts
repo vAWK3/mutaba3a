@@ -683,7 +683,7 @@ describe('MUT-1899 import on a Malafat-synced profile whose money MTB3A owns', (
     expect(body.results[0]).toMatchObject({ status: 'approved', outcome: { customerId } });
   });
 
-  it('creates the client when none matches (ADR-649 d8 lifted: Malafat learns it from the partner feed)', async () => {
+  it('creates the client when none matches (ADR-662 d8 lifted: Malafat learns it from the partner feed)', async () => {
     const w = await world();
     synced(w);
     const before = (await w.store.customers.list(w.profileId, {}, { limit: 100, cursor: null })).items.length;

@@ -1,7 +1,7 @@
 import type { Customer } from '../api/client';
 
 /**
- * MUT-1899 (ADR-649 d6): every client should have a tax ID; missing is allowed and never blocks. The flag is the server's
+ * MUT-1899 (ADR-662 d6): every client should have a tax ID; missing is allowed and never blocks. The flag is the server's
  * derived `noTaxId` on an active client. Never a filter, never a chip on a row: it shows in the client's own details and
  * as one count on Home that opens the first such client.
  */

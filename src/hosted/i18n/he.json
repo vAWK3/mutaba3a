@@ -246,6 +246,7 @@
       "reload": "טעינה מחדש"
     },
     "auth": {
+      "checking": "בודקים את ההתחברות",
       "title": "התחברות",
       "email": "דוא״ל",
       "password": "סיסמה",
@@ -378,6 +379,7 @@
       "blocked": "ב-{profiles} עובדים אנשים אחרים ואין שותף בעלים. הפכו אחד מהם לשותף בעלים או הסירו אותם לפני סגירת החשבון."
     },
     "setup": {
+      "checking": "בודקים את הקישור",
       "title": {
         "setup": "קביעת סיסמה",
         "reset": "בחירת סיסמה חדשה",
@@ -1389,6 +1391,7 @@
       "timezoneHint": "לא ניתן לשנות אותו מאוחר יותר.",
       "create": "יצירת פרופיל",
       "creating": "יוצר…",
+      "checking": "בודק…",
       "created": "{name} מוכן",
       "saved": "הפרופיל נשמר",
       "openNow": "פתיחה כעת",
@@ -1916,6 +1919,7 @@
         "stale": "כבר לא רלוונטי"
       },
       "dismiss": "התעלמות",
+      "notMatch": "אין התאמה",
       "undo": "ביטול פעולה",
       "toast": {
         "R1": "העותק נמחק",
@@ -2750,6 +2754,7 @@
       }
     },
     "selfService": {
+      "checking": "בודקים שמדובר באדם…",
       "sending": "נשלח…",
       "check": {
         "failed": "הבדיקה לאימות שמדובר באדם לא הצליחה.",
@@ -4403,6 +4408,7 @@
       "until": "עד {month}"
     },
     "accountantInvite": {
+      "checking": "בודקים את ההזמנה…",
       "about": "{owner} מבקש שתקראו את הפרופיל שלו.",
       "aboutNoOwner": "הוזמנתם לקרוא פרופיל.",
       "invited": "{owner} הזמין אתכם לקרוא את «{profile}»",
@@ -4468,6 +4474,7 @@
       }
     },
     "firmInvite": {
+      "checking": "בודקים את ההזמנה…",
       "title": "להצטרף אל {firm}?",
       "line": "בתור {role} · בהזמנת {name}",
       "lineNoName": "בתור {role}",
@@ -8122,6 +8129,7 @@
       }
     },
     "ownerInvite": {
+      "checking": "ההזמנה נפתחת…",
       "invited": "{inviter} הזמינו אותך אל {profile}",
       "handoverInvited": "{inviter} מבקשים להעביר אליך את הבעלות על {profile}",
       "forAddress": "עבור {masked} · מסתיים {date}",

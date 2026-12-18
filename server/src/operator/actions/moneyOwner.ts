@@ -3,7 +3,7 @@ import type { LedgerStore } from '../../repositories/ports.js';
 import { auditActorIdOf, type ActionContext } from '../actor.js';
 
 /**
- * MUT-1899 (ADR-649 d7): the operator's per-profile switch "MTB3A owns the money". Only a profile Malafat feeds (a
+ * MUT-1899 (ADR-662 d7): the operator's per-profile switch "MTB3A owns the money". Only a profile Malafat feeds (a
  * CONNECTED integration) has one. On, the profile's writer of record is not Malafat and the money guards open; members
  * stay Malafat's. Off returns the profile to Malafat's ledger rules. Audited, one row per change.
  */

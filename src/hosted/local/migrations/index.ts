@@ -448,7 +448,7 @@ export function addCategoryGroupFields(snapshot: StoredSnapshot): StoredSnapshot
   return { ...snapshot, maps: { ...snapshot.maps, expCats: new Map([...expCats].map(([id, c]) => [id, { ...c, groupKey: null }])) } };
 }
 
-/** MUT-1899 (ADR-649 d7), 43 → 44: a profile gains the operator's "MTB3A owns the money" stamp; never set on a device: null. */
+/** MUT-1899 (ADR-662 d7), 43 → 44: a profile gains the operator's "MTB3A owns the money" stamp; never set on a device: null. */
 export function addMoneyOwner(snapshot: StoredSnapshot): StoredSnapshot {
   const orgs = snapshot.maps.orgs as Map<string, Omit<Organization, 'moneyOwnerMtb3aAt'>>;
   return { ...snapshot, maps: { ...snapshot.maps, orgs: new Map([...orgs].map(([id, o]) => [id, { ...o, moneyOwnerMtb3aAt: null }])) } };

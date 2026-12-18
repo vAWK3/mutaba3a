@@ -72,7 +72,7 @@ export function isBusinessProfile(organization: Pick<Organization, 'personalOwne
 }
 
 /**
- * MUT-1899 (ADR-649 d7): whether Malafat's ledger rules still bar the money on this profile: it is Malafat-synced and
+ * MUT-1899 (ADR-662 d7): whether Malafat's ledger rules still bar the money on this profile: it is Malafat-synced and
  * the operator has not switched "MTB3A owns the money" on. The money guards (invoice inbox, expenses, statements, the
  * person's agent) read this; the people guards (members, owners, co-owners) stay on `isMalafatFirm`.
  */

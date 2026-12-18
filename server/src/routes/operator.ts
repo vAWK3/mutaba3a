@@ -516,7 +516,7 @@ export function operatorRoutes(options: OperatorRouteOptions): OpenAPIHono<AppEn
       method: 'post',
       path: '/v1/operator/organizations/{organizationId}/money-owner',
       tags: ['Operator'],
-      summary: 'Let MTB3A own the money of a Malafat-synced profile, or give it back (MUT-1899, ADR-649)',
+      summary: 'Let MTB3A own the money of a Malafat-synced profile, or give it back (MUT-1899, ADR-662)',
       description: 'On, the profile’s money (income, expenses, statements, the invoice inbox) is written here as on any Business; its members stay Malafat’s. Off returns it to Malafat’s ledger rules. Audited.',
       security: SESSION,
       request: { params: OrganizationIdParam, body: { required: true, content: { 'application/json': { schema: OperatorMoneyOwnerRequestSchema } } } },

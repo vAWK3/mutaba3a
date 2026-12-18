@@ -149,7 +149,7 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         await requireConnectedIntegration(store, organization.id, reference.provider);
         const existing = await findByReference(store, organization.id, reference);
         if (existing) return c.json(serializeCustomer(existing.customer, existing.ref), 200);
-        // MUT-1899 (ADR-649 d3): on a profile whose money MTB3A owns, Malafat's client adopts the customer made here.
+        // MUT-1899 (ADR-662 d3): on a profile whose money MTB3A owns, Malafat's client adopts the customer made here.
         const adopt = await adoptionTarget(store, organization, 'CUSTOMER', reference.provider, { linkTo: body.linkTo, taxId });
         if (adopt) {
           const ref = await store.externalReferences.link({ organizationId: organization.id, entityType: 'CUSTOMER', entityId: adopt, ...reference }, now);

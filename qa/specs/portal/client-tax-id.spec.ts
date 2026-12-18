@@ -2,7 +2,7 @@ import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
 import { FakeApi, customerSummary } from '../../support/portalApi';
 
-/** MUT-1899 (ADR-649 d6): the optional "No tax ID" gap lives in the client's details, and once on Home. */
+/** MUT-1899 (ADR-662 d6): the optional "No tax ID" gap lives in the client's details, and once on Home. */
 
 const C1 = customer(0).id;
 

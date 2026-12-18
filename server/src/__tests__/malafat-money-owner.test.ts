@@ -11,7 +11,7 @@ import { ADMIN, json, read } from './helpers/oauth-agent.js';
 import { harness as operatorHarness, json as opJson, operator, post, read as opRead, type Harness } from './helpers/operator-harness.js';
 
 /**
- * MUT-1899 (ADR-649 d7): the operator's per-profile switch "MTB3A owns the money". Off, a Malafat-synced profile is
+ * MUT-1899 (ADR-662 d7): the operator's per-profile switch "MTB3A owns the money". Off, a Malafat-synced profile is
  * Malafat's ledger as before; on, the profile's writer of record is not Malafat and the money guards open.
  */
 
@@ -39,7 +39,7 @@ async function switchOn(h: DelegatedHarness, firm: MalafatFirm, enabled = true) 
   expect(org).not.toBeNull();
 }
 
-describe('malafatBlocksMoney (ADR-649 d7)', () => {
+describe('malafatBlocksMoney (ADR-662 d7)', () => {
   const org = (memberSyncAt: Date | null, moneyOwnerMtb3aAt: Date | null) => ({ memberSyncAt, moneyOwnerMtb3aAt });
   const at = new Date('2026-12-18T10:00:00Z');
   it('blocks only a Malafat-synced profile whose switch is off', () => {
@@ -104,7 +104,7 @@ describe('writing on a switched profile', () => {
     expect(after.status, await after.clone().text()).toBe(201);
   });
 
-  it('a client Malafat wrote is editable here once the switch is on (ADR-649 d8 lifted, 2026-12-18)', async () => {
+  it('a client Malafat wrote is editable here once the switch is on (ADR-662 d8 lifted, 2026-12-18)', async () => {
     const { h, firm, as } = await firmWithInbox();
     const key = { authorization: `Bearer ${firm.orgKey}` };
     const fromMalafat = await read(await h.app.request('/v1/customers', json({ name: 'Haddad', externalReference: { provider: 'MALAFAT', externalId: `c-${Math.random()}` } }, { ...key, ...idem() })));
@@ -172,7 +172,7 @@ describe('POST /v1/operator/organizations/{id}/money-owner', () => {
   });
 });
 
-describe('MUT-1899 (ADR-649 d3, d5): the two-way link on a switched profile', () => {
+describe('MUT-1899 (ADR-662 d3, d5): the two-way link on a switched profile', () => {
   const ref = () => ({ provider: 'MALAFAT', externalId: `m-${Math.random().toString(36).slice(2)}` });
   const keyOf = (firm: MalafatFirm) => ({ authorization: `Bearer ${firm.orgKey}` });
   const feed = async (h: DelegatedHarness) => h.store.partnerEvents.feed('MALAFAT', { afterSeq: 0, limit: 500, at: h.now() });

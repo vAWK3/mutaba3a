@@ -105,7 +105,7 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         await requireConnectedIntegration(store, organization.id, reference.provider);
         const existing = await findByReference(store, organization.id, reference);
         if (existing) return c.json(serializeProject(await sameCustomerOrConflict(existing.project, customerId), existing.ref), 200);
-        // MUT-1899 (ADR-649 d4, d5): a matter made in MTB3A becomes Malafat's when Malafat links it (`linkTo`).
+        // MUT-1899 (ADR-662 d4, d5): a matter made in MTB3A becomes Malafat's when Malafat links it (`linkTo`).
         const adopt = await adoptionTarget(store, organization, 'PROJECT', reference.provider, { linkTo: body.linkTo });
         if (adopt) {
           const project = (await store.projects.getById(organization.id, adopt))!;

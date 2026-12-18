@@ -98,13 +98,14 @@ test('The category field lists categories under group headers and searches by na
     await drawer.getByRole('combobox', { name: 'Category' }).click();
   });
   await step('The options sit under Workplace, Animals and Other, with New category last', async () => {
-    await expect(drawer.getByRole('group')).toHaveCount(3);
-    await expect(drawer.getByRole('option').last()).toHaveText('New category');
+    const list = drawer.getByRole('listbox');
+    await expect(list.getByRole('group')).toHaveCount(3);
+    await expect(list.getByRole('option').last()).toHaveText('New category');
   });
   await step('Typing filters the list; arrows and Enter choose', async () => {
     await drawer.getByRole('combobox', { name: 'Category' }).fill('off');
-    await expect(drawer.getByRole('option', { name: 'Office Rent' })).toBeVisible();
-    await expect(drawer.getByRole('option', { name: 'Feed' })).toHaveCount(0);
+    await expect(drawer.getByRole('listbox').getByRole('option', { name: 'Office Rent' })).toBeVisible();
+    await expect(drawer.getByRole('listbox').getByRole('option', { name: 'Feed' })).toHaveCount(0);
     await page.keyboard.press('Enter');
     await expect(drawer.getByRole('combobox', { name: 'Category' })).toHaveValue('Office Rent');
   });
@@ -122,7 +123,7 @@ test('A missing category is added inside the expense form and chosen at once', {
   });
   await step('Choose a group and Add', async () => {
     await drawer.getByRole('button', { name: 'Workplace' }).click();
-    await drawer.getByRole('button', { name: 'Add' }).click();
+    await drawer.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(drawer.getByRole('combobox', { name: 'Category' })).toHaveValue('Courier');
     await expect(drawer.getByLabel('Amount')).toHaveValue('12.50');
   });
@@ -136,8 +137,8 @@ test('A name that exists in another language selects the existing category and o
     await api.open(page, `/p/${OFFICE_A}/expenses`);
     await page.getByRole('button', { name: 'Record expense' }).first().click();
     await drawer.getByRole('combobox', { name: 'Category' }).fill('أعلاف');
-    await expect(drawer.getByRole('option')).toHaveCount(1);
-    await expect(drawer.getByRole('option', { name: /Feed/ })).toBeVisible();
+    await expect(drawer.getByRole('listbox').getByRole('option')).toHaveCount(1);
+    await expect(drawer.getByRole('listbox').getByRole('option', { name: /Feed/ })).toBeVisible();
     await page.keyboard.press('Enter');
     await expect(drawer.getByRole('combobox', { name: 'Category' })).toHaveValue('Feed');
   });

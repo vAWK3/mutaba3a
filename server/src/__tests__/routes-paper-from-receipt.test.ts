@@ -12,8 +12,8 @@ const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: '
 const FILE = { filename: 'delivery.pdf', mimeType: 'application/pdf', sizeBytes: 2048 };
 const keyOf = (url: string) => new URL(url).pathname.replace(/^\/+/, '').replace(/^upload\//, '');
 
-const harness = (papers: boolean, storage: MemoryAttachmentStorage) =>
-  issuingHarness({ store: new MemoryLedgerStore(), quotes: true, documentFlow: true, linkedPapers: papers, receiptsLibrary: true, attachments: storage, attachmentUrlTtlSeconds: 600 });
+const harness = (papers: boolean, storage: MemoryAttachmentStorage, receiptsLibrary = true) =>
+  issuingHarness({ store: new MemoryLedgerStore(), quotes: true, documentFlow: true, linkedPapers: papers, receiptsLibrary, attachments: storage, attachmentUrlTtlSeconds: 600 });
 
 async function world(h: AccountantHarness) {
   const owner = await person(h);
@@ -33,6 +33,14 @@ async function world(h: AccountantHarness) {
 }
 
 describe('MUT-2178: a To-review file as a paper of an issued document', () => {
+  it('answers 404 while RECEIPTS_LIBRARY is off, whatever LINKED_PAPERS says', async () => {
+    const h = harness(true, new MemoryAttachmentStorage(), false);
+    const w = await world(h);
+    const doc = await w.issue();
+    const res = await h.app.request(`/v1/issued-documents/${doc.id}/papers/from-receipt`, json({ receiptId: '00000000-0000-4000-8000-000000000000', kind: 'ORDER' }, w.on));
+    expect(res.status).toBe(404);
+  });
+
   it('copies the file, keeps the original in To review, Unlink and Undo work, 404 while off', async () => {
     const storage = new MemoryAttachmentStorage();
     const h = harness(true, storage);

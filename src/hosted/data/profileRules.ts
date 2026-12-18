@@ -49,7 +49,7 @@ export function writesItsMoney(profile: Pick<HostedProfile, 'owned' | 'managedIn
 }
 
 /**
- * MUT-1899 (ADR-649): a Malafat-synced profile whose money MTB3A owns: the partner who owns it writes its income, clients
+ * MUT-1899 (ADR-662): a Malafat-synced profile whose money MTB3A owns: the partner who owns it writes its income, clients
  * and receipts here; its members and matters stay Malafat's.
  */
 export function ownsItsMoneyInMtb3a(profile: Pick<HostedProfile, 'owned' | 'moneyInMtb3a'>): boolean {

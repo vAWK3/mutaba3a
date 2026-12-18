@@ -11,7 +11,7 @@ export type RefusedProfileKind = 'PERSONAL' | 'FIRM' | 'MALAFAT_FIRM';
 
 function refusedKindOf(organization: Organization): RefusedProfileKind | null {
   if (malafatBlocksMoney(organization)) return 'MALAFAT_FIRM';
-  // MUT-1899 (ADR-649 d7): a Malafat-synced profile whose money MTB3A owns is an ordinary Business here, firm or not.
+  // MUT-1899 (ADR-662 d7): a Malafat-synced profile whose money MTB3A owns is an ordinary Business here, firm or not.
   if (isMalafatFirm(organization)) return null;
   const type = profileTypeOf(organization);
   if (type === 'BUSINESS') return null;
