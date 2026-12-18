@@ -9,6 +9,8 @@
 /** Valid in shape, never a real project key: QA builds run the analytics code, and qa/support/posthog.ts answers it. */
 /** support/selfservice-live.mjs's API port; QA_SELFSERVICE_API_PORT moves both off another session's 8791. */
 const SELFSERVICE_API_PORT = Number(process.env.QA_SELFSERVICE_API_PORT ?? 8791);
+/** The portal app's dev-server port; QA_PORTAL_PORT moves it off another session's 5175. */
+const PORTAL_PORT = Number(process.env.QA_PORTAL_PORT ?? 5175);
 export const QA_POSTHOG_KEY = 'phc_releaseQaDummyKeyNeverSent000000';
 /**
  * MUT-149: a dummy key on the org's real ingest host (the build refuses any other host): the portal's crash
@@ -139,10 +141,10 @@ export default {
       // MUT-686: VITE_HEBREW_UI=true shows Hebrew in the portal's picker and rules; the production build sets it too (MUT-1033).
       // `vite --mode hosted` (MUT-43). Specs stub every /v1 call with page.route, so no API runs:
       // a 401 from /v1/me is the signed-out portal, which is all the sign-in specs need.
-      baseURL: 'http://127.0.0.1:5175',
-      attachURL: 'http://127.0.0.1:5175',
-      start: { cmd: `${HEAP_CAPPED} npx vite --config qa/support/qa.vite.ts --mode hosted`, env: { QA_VITE_ROLE: 'portal', VITE_HEBREW_UI: 'true', MUTABA3A_POSTHOG_KEY: QA_POSTHOG_KEY, MUTABA3A_SENTRY_DSN: QA_SENTRY_DSN, ...TELEMETRY_CHECKED_LOCALLY } },
-      ready: 'http://127.0.0.1:5175',
+      baseURL: `http://127.0.0.1:${PORTAL_PORT}`,
+      attachURL: `http://127.0.0.1:${PORTAL_PORT}`,
+      start: { cmd: `${HEAP_CAPPED} npx vite --config qa/support/qa.vite.ts --mode hosted --port ${PORTAL_PORT} --strictPort`, env: { QA_VITE_ROLE: 'portal', VITE_HEBREW_UI: 'true', MUTABA3A_POSTHOG_KEY: QA_POSTHOG_KEY, MUTABA3A_SENTRY_DSN: QA_SENTRY_DSN, ...TELEMETRY_CHECKED_LOCALLY } },
+      ready: `http://127.0.0.1:${PORTAL_PORT}`,
       personas: {},
     },
     'portal-live': {
