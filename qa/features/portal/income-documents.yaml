@@ -10,6 +10,8 @@ paths:
   - src/hosted/pages/income/IncomePage.tsx
   - src/hosted/pages/income/IncomeViewSwitch.tsx
   - src/hosted/pages/income/IncomeStateFilter.tsx
+  - src/hosted/pages/views/InvoicesPage.tsx
+  - src/hosted/pages/review/ReviewPage.tsx
   - src/hosted/shell/destinations.ts
   - src/hosted/pages/views/incomeViews.ts
   - src/hosted/pages/views/incomeDocumentRows.ts
@@ -65,6 +67,17 @@ features:
     expect:
       - The list is Documents on All, with no row of tabs
       - The filter offers All, To collect, Collected and To attach; To review follows where the invoice inbox is on
+  - id: to-review-in-place
+    title: To review in the State filter shows the waiting invoices on the same page, and the old inbox address lands there
+    tier: secondary
+    tickets: [MUT-2227]
+    steps:
+      - Open Income on a business profile that issues in another system, with invoices waiting in the inbox
+      - Choose To review in the State filter
+      - Open the old invoice inbox address
+    expect:
+      - The address names the state and the inbox's list shows under the same State button, with no tabs of its own
+      - The old inbox address opens the same place
   - id: documents-client-page
     title: A client's page lists the client's income documents with their state word
     tier: secondary

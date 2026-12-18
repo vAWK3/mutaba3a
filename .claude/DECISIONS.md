@@ -11385,7 +11385,7 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 **Decisions.**
 1. The Income destination always opens on Documents, whether the business issues here or elsewhere.
 2. From Documents the person splits or filters (owed, received, to issue, and the rest). The exact tab or filter layout is open and needs a wireframe.
-3. (MUT-2073, Basel picked wireframe B, 2026-12-18) One State filter, no row of tabs: a button beside the list opens All · To collect · Collected · To issue (To attach while the profile issues elsewhere) · To review. To review opens the invoice inbox's own page (not a filter in place); a dot on the button says invoices wait. Scope: business profiles with `business_terms` and issuing set up; the others keep Owed/Received. `?view=owed` stays in an address so an old Receivables link opens To collect, a bare `/owed` is All.
+3. (MUT-2073, Basel picked wireframe B, 2026-12-18) One State filter, no row of tabs: a button beside the list opens All · To collect · Collected · To issue (To attach while the profile issues elsewhere) · To review. To review shows in place (MUT-2227, Basel 2026-12-18): the inbox's list, or To review's income view, under the same button, at `?state=to-review`; a dot on the button says invoices wait. Scope: business profiles with `business_terms` and issuing set up; the others keep Owed/Received. `?view=owed` stays in an address so an old Receivables link opens To collect, a bare `/owed` is All.
 
 ## ADR-604: One checkout for the suite: one Stripe account, Barmajiyat Ltd sells, MTB3A's billing is the suite checkout (overrides ADR-547 d12; confirms ADR-514 d6 and ADR-543 d2), 2026-12-15
 
@@ -12032,4 +12032,4 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 6. **A 409 CATEGORY_NAME_TAKEN names `existingId`**, so an inline New category selects the category that already holds the name.
 7. **Server unflagged and additive; clients behind `CATEGORY_SETUP`** (`category_setup` in /v1/me), so portal and phone turn on together. Local mode runs the same routes (format 43 adds the category's `groupKey`).
 
-**Consequences.** One small column on `expense_categories`, one on `organizations`, three routes, analytics contract 2.198.0. More templates add entries and a specific group without moving the general order.
+**Consequences.** One small column on `expense_categories`, one on `organizations`, three routes, analytics contract 2.199.0. More templates add entries and a specific group without moving the general order.
