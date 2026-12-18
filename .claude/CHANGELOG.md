@@ -1,3 +1,7 @@
+## 2026-12-18 - Decisions (Basel): MUT-2120 open items closed
+- Why: Basel walked the open items one by one. All recorded as an ADR-638 addendum; no code change beyond the copy entries above.
+- Files: `.claude/DECISIONS.md`.
+
 ## 2026-12-18 - Copy (Basel): Hebrew Undo is ביטול פעולה
 - Why: plain ביטול is also Cancel; on an Undo button it can read as dismiss.
 - Changed: Hide Personal's Hebrew undo (portal and phone); glossary `undo` note. The other undo strings: MUT-2202 (tech-debt, epic MUT-804).
