@@ -8,8 +8,8 @@ import type { Schemas } from '../api/client';
 export type RepeatSchedule = Schemas['RepeatSchedule'];
 export type RepeatEnd = Schemas['RepeatEnd'];
 
-/** The server takes 1, 2 and 12 months (the copy deck's 3 months is not an interval the server has; see the handoff). */
-export const SERVER_INTERVALS = [1, 2, 12] as const;
+/** The server takes 1, 2, 3 and 12 months (3 since MUT-2219's gaps). */
+export const SERVER_INTERVALS = [1, 2, 3, 12] as const;
 export type RepeatInterval = (typeof SERVER_INTERVALS)[number];
 export const MAX_BILLING_DAY = 28;
 /** The server's day for "the last day of the month". */

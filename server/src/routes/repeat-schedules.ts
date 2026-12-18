@@ -47,7 +47,7 @@ const EndSchema = z
   .discriminatedUnion('kind', [z.object({ kind: z.literal('none') }), z.object({ kind: z.literal('date'), date: IsoDateSchema }), z.object({ kind: z.literal('count'), count: z.number().int().min(1).max(600) })])
   .openapi('RepeatEnd');
 const DaySchema = z.number().int().min(0).max(28).openapi({ description: '1 to 28, or 0 for the last day of the month.' });
-const IntervalSchema = z.union([z.literal(1), z.literal(2), z.literal(12)]).openapi({ description: 'Months between dates: 1, 2 or 12.' });
+const IntervalSchema = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(12)]).openapi({ description: 'Months between dates: 1, 2, 3 or 12 (3 since MUT-2219).' });
 
 const CreateSchema = z
   .object({

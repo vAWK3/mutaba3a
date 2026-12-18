@@ -23629,8 +23629,11 @@ components:
                 - 2
             - type: number
               enum:
+                - 3
+            - type: number
+              enum:
                 - 12
-          description: "Months between dates: 1, 2 or 12."
+          description: "Months between dates: 1, 2, 3 or 12 (3 since MUT-2219)."
         day:
           type: integer
           minimum: 0
@@ -23663,8 +23666,11 @@ components:
                 - 2
             - type: number
               enum:
+                - 3
+            - type: number
+              enum:
                 - 12
-          description: "Months between dates: 1, 2 or 12."
+          description: "Months between dates: 1, 2, 3 or 12 (3 since MUT-2219)."
         day:
           type: integer
           minimum: 0
@@ -65656,7 +65662,7 @@ paths:
       tags:
         - Issuing
       summary: Repeat a document on a schedule
-      description: "MUT-2008 (flag REPEAT_DOCUMENTS). From an issued document (`fromDocumentId`: a tax invoice, payment request or invoice-receipt with a customer) or a draft. Every 1, 2, 12 months on day 1-28 or the last (0), from `firstDate`, until a date, a count or never. It only proposes: each date shows in To issue; nothing is issued, numbered or sent by it. 422 NOT_REPEATABLE (a quote, receipt, credit note or a document without a customer), INTERVAL_INVALID, DAY_INVALID, FIRST_DATE_INVALID, END_INVALID. Who may issue. Audited as repeat_schedule.created. Since 1.479.0-mut2008."
+      description: "MUT-2008 (flag REPEAT_DOCUMENTS). From an issued document (`fromDocumentId`: a tax invoice, payment request or invoice-receipt with a customer) or a draft. Every 1, 2, 3, 12 months on day 1-28 or the last (0), from `firstDate`, until a date, a count or never. It only proposes: each date shows in To issue; nothing is issued, numbered or sent by it. 422 NOT_REPEATABLE (a quote, receipt, credit note or a document without a customer), INTERVAL_INVALID, DAY_INVALID, FIRST_DATE_INVALID, END_INVALID. Who may issue. Audited as repeat_schedule.created. Since 1.479.0-mut2008."
       security:
         - session: []
         - deviceSession: []

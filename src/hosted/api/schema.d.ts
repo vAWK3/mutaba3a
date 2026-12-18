@@ -32169,7 +32169,7 @@ export interface paths {
         put?: never;
         /**
          * Repeat a document on a schedule
-         * @description MUT-2008 (flag REPEAT_DOCUMENTS). From an issued document (`fromDocumentId`: a tax invoice, payment request or invoice-receipt with a customer) or a draft. Every 1, 2, 12 months on day 1-28 or the last (0), from `firstDate`, until a date, a count or never. It only proposes: each date shows in To issue; nothing is issued, numbered or sent by it. 422 NOT_REPEATABLE (a quote, receipt, credit note or a document without a customer), INTERVAL_INVALID, DAY_INVALID, FIRST_DATE_INVALID, END_INVALID. Who may issue. Audited as repeat_schedule.created. Since 1.479.0-mut2008.
+         * @description MUT-2008 (flag REPEAT_DOCUMENTS). From an issued document (`fromDocumentId`: a tax invoice, payment request or invoice-receipt with a customer) or a draft. Every 1, 2, 3, 12 months on day 1-28 or the last (0), from `firstDate`, until a date, a count or never. It only proposes: each date shows in To issue; nothing is issued, numbered or sent by it. 422 NOT_REPEATABLE (a quote, receipt, credit note or a document without a customer), INTERVAL_INVALID, DAY_INVALID, FIRST_DATE_INVALID, END_INVALID. Who may issue. Audited as repeat_schedule.created. Since 1.479.0-mut2008.
          */
         post: {
             parameters: {
@@ -33787,7 +33787,7 @@ export interface paths {
         };
         /**
          * The issued documents a paper probably belongs to (MUT-2176)
-         * @description The "Matches" group of the Link to… picker: the profile's newest issued documents ranked by the shared matcher against what the paper names (party, number, amount, date within 14 days). It only orders the choices; nothing links without a person's tap. At most 20. 404 while LINKED_PAPERS is off. Since 1.470.0-mut2176.
+         * @description The "Matches" group of the Link to… picker: the profile's newest issued documents ranked by the shared matcher against what the paper names (party, number, amount, date within 14 days). It only orders the choices; nothing links without a person's tap. At most 20. Needs the right to issue (an accountant's read grant is refused). 404 while LINKED_PAPERS is off. Since 1.470.0-mut2176.
          */
         get: {
             parameters: {
@@ -77565,8 +77565,8 @@ export interface components {
                 customerOrderRef?: string | null;
                 body: components["schemas"]["RepeatBody"];
             };
-            /** @description Months between dates: 1, 2 or 12. */
-            interval: 1 | 2 | 12;
+            /** @description Months between dates: 1, 2, 3 or 12 (3 since MUT-2219). */
+            interval: 1 | 2 | 3 | 12;
             /** @description 1 to 28, or 0 for the last day of the month. */
             day: number;
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
@@ -77575,8 +77575,8 @@ export interface components {
         };
         PatchRepeatScheduleRequest: {
             body?: components["schemas"]["RepeatBody"];
-            /** @description Months between dates: 1, 2 or 12. */
-            interval?: 1 | 2 | 12;
+            /** @description Months between dates: 1, 2, 3 or 12 (3 since MUT-2219). */
+            interval?: 1 | 2 | 3 | 12;
             /** @description 1 to 28, or 0 for the last day of the month. */
             day?: number;
             end?: components["schemas"]["RepeatEnd"];

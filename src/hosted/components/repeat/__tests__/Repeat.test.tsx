@@ -114,6 +114,17 @@ describe('Repeat on an issued document (MUT-2219)', () => {
     expect(await screen.findByText(/Repeats every month · next/)).toBeInTheDocument();
   });
 
+  it('offers every 3 months and sends interval 3', async () => {
+    const posts: Record<string, unknown>[] = [];
+    const { user } = portal(`/p/${ORG_A}/documents/issued/${DOC}`, docRoutes([], { 'POST /v1/repeat-schedules': (r) => { posts.push(r.body as Record<string, unknown>); return ok(schedule({ interval: 3 }), 201); } }));
+    await user.click(await screen.findByTestId('repeat-open'));
+    const drawer = within(await screen.findByRole('dialog', { name: 'Repeat' }));
+    await user.selectOptions(drawer.getByLabelText('Every'), '3');
+    expect(drawer.getByTestId('repeat-summary')).toHaveTextContent('Every 3 months');
+    await user.click(drawer.getByTestId('repeat-save'));
+    await waitFor(() => expect(posts[0]).toMatchObject({ interval: 3 }));
+  });
+
   it('lists the schedule with Pause, Skip next (a date is due) and an in-place End repeat', async () => {
     const calls: string[] = [];
     const { user } = portal(`/p/${ORG_A}/documents/issued/${DOC}`, docRoutes([schedule({ due: ['2026-12-01'], overflow: 1 })], {
