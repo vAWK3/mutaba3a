@@ -396,7 +396,9 @@
           "other": "تم استيراد {count}"
         },
         "result": "{created} أُنشئ · {merged} حُدّث · {skipped} تُخطّي · {refused} رُفض",
-        "another": "استيراد ملف آخر"
+        "another": "استيراد ملف آخر",
+        "downloadNotAdded": "تنزيل الصفوف غير المضافة",
+        "reason": "السبب"
       },
       "export": {
         "title": "تصدير",

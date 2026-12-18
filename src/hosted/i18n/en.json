@@ -354,7 +354,9 @@
           "other": "{count} imported"
         },
         "result": "{created} created · {merged} updated · {skipped} skipped · {refused} refused",
-        "another": "Import another file"
+        "another": "Import another file",
+        "downloadNotAdded": "Download the rows not added",
+        "reason": "Reason"
       },
       "export": {
         "title": "Export",

@@ -199,7 +199,7 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const q = c.req.valid('query');
       const page = await store.customers.list(
         organization.id,
-        { ...(q.status ? { status: q.status } : {}), ...(q.externalId ? { provider: q.provider, externalId: q.externalId } : {}) },
+        { ...(q.status ? { status: q.status } : {}), ...(q.q ? { q: q.q } : {}), ...(q.externalId ? { provider: q.provider, externalId: q.externalId } : {}) },
         toPageRequest(q),
       );
       const ids = page.items.map((i) => i.id);

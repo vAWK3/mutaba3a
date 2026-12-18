@@ -5612,7 +5612,7 @@ export class MemoryLedgerStore implements LedgerStore {
     list: async (organizationId, filter: CustomerFilter, page) => {
       const ids = await this.entityIdsForExternal(organizationId, 'CUSTOMER', filter);
       const rows = [...this.custs.values()].filter(
-        (c) => c.organizationId === organizationId && (!filter.status || c.status === filter.status) && (ids === null || ids.has(c.id)),
+        (c) => c.organizationId === organizationId && (!filter.status || c.status === filter.status) && (!filter.q || c.name.toLocaleLowerCase().includes(filter.q.toLocaleLowerCase())) && (ids === null || ids.has(c.id)),
       );
       return paginate(rows, page);
     },

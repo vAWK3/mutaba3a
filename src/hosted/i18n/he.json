@@ -365,7 +365,9 @@
           "other": "{count} יובאו"
         },
         "result": "{created} נוצרו · {merged} עודכנו · {skipped} דולגו · {refused} נדחו",
-        "another": "ייבוא קובץ נוסף"
+        "another": "ייבוא קובץ נוסף",
+        "downloadNotAdded": "הורדת השורות שלא נוספו",
+        "reason": "סיבה"
       },
       "export": {
         "title": "ייצוא",

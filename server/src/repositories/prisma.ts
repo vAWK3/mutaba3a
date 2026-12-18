@@ -4743,6 +4743,7 @@ export class PrismaLedgerStore implements LedgerStore {
         where: {
           organizationId,
           ...(filter.status ? { status: filter.status } : {}),
+          ...(filter.q ? { name: { contains: filter.q, mode: 'insensitive' as const } } : {}),
           ...(ids ? { id: { in: ids } } : {}),
           ...cursorWhere(page),
         },
