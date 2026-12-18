@@ -405,6 +405,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.194.0': '23d443b6297950585d47ac3aa11fa660315c9b98162fb2af52087113597a044b',
   // MUT-2091 (epic MUT-2086): books_check_record_opened, _edited, _deleted, _removed; portal, ios, android.
   '2.195.0': 'eb02d9ddb66d05790fd0e59f0daaf35e4f314065a9cd08625a1cecc9feb8680f',
+  // MUT-2150: expense_view_opened gains layout and view documents; review_opened's place is sent by the Expenses and Income lines.
+  '2.196.0': '750cfdf52a346af2280aba272e70f7cdc9be510e5cb7d3db277dc865d3d179e4',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
