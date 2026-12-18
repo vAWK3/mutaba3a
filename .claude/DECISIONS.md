@@ -11385,7 +11385,7 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 **Decisions.**
 1. The Income destination always opens on Documents, whether the business issues here or elsewhere.
 2. From Documents the person splits or filters (owed, received, to issue, and the rest). The exact tab or filter layout is open and needs a wireframe.
-3. (MUT-2073, Basel picked wireframe B, 2026-12-18) One State filter, no row of tabs: a button beside the list opens All · To collect · Collected · To issue (To attach while the profile issues elsewhere) · To review. To review opens the invoice inbox's own page (not a filter in place); a dot on the button says invoices wait. Scope: business profiles with `business_terms` and issuing set up; the others keep Owed/Received. `?view=owed` stays in an address so an old Receivables link opens To collect, a bare `/owed` is All.
+3. (MUT-2073, Basel picked wireframe B, 2026-12-18) One State filter, no row of tabs: a button beside the list opens All · To collect · Collected · To issue (To attach while the profile issues elsewhere) · To review. To review shows in place (MUT-2227, Basel 2026-12-18): the inbox's list, or To review's income view, under the same button, at `?state=to-review`; a dot on the button says invoices wait. Scope: business profiles with `business_terms` and issuing set up; the others keep Owed/Received. `?view=owed` stays in an address so an old Receivables link opens To collect, a bare `/owed` is All.
 
 ## ADR-604: One checkout for the suite: one Stripe account, Barmajiyat Ltd sells, MTB3A's billing is the suite checkout (overrides ADR-547 d12; confirms ADR-514 d6 and ADR-543 d2), 2026-12-15
 

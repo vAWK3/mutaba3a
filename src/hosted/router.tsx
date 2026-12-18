@@ -20,7 +20,9 @@ import { WelcomePage } from './pages/auth/WelcomePage';
 import { SessionBridge } from './session/SessionBridge';
 import { useLocalStop } from './session/localStop';
 import { ReloadToContinue } from './pages/auth/BootScreens';
-import { CrashCard } from './components/QueryView';
+import { CrashCard, Skeleton } from './components/QueryView';
+import { useIncomeViewFacts } from './pages/views/incomeViews';
+import { useBusinessTerms } from './i18n/BusinessTerms';
 import { reportBoundaryError } from './observability/errorReporting';
 import { type SearchWriteOptions, legacyOwedSearch, omitShellOverlay, type IncomeView, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseReviewPage, parseDeskSearch, parseDocuments, parseExpensesViewPage, parseGroupDetail, parseGroupsPage, parseHome, parseIncomePage, parseInvoicesPage, parseReceiptReview, type ExpenseView, parseReports, pickShellOverlay } from './data/filters';
 import { IncomePage } from './pages/income/IncomePage';
@@ -316,6 +318,13 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       const setSearch = useReplaceSearch();
       const profile = useProfile();
       const reviewOn = useReviewInbox();
+      // MUT-2227 (ADR-603): on a business profile whose Income is Documents, the inbox is its State filter's To review, in place.
+      const facts = useIncomeViewFacts();
+      if (useBusinessTerms(profile) && !facts.ready) return <Skeleton />;
+      if (facts.documents) {
+        const { view: registered, ...inbox } = search;
+        return <Navigate to={`/p/${profile.id}/owed`} search={{ view: 'documents', ...(registered ? {} : { state: 'to-review', ...inbox }) } as never} replace />;
+      }
       // MUT-1630: with To review, the bare Invoices address lands on To review's Income (old links keep working); an open
       // invoice, the registered views and the copies address (its drawer moves with the profile chip, later) keep the page.
       if (reviewOn && !search.invoice && !search.copies && !search.view && !search.filter) return <Navigate to={`/p/${profile.id}/review`} search={{ view: 'income' }} replace />;

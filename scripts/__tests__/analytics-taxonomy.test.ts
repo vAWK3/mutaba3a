@@ -408,8 +408,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.196.0': 'de5585d78b58df131eabdc329f0b2d2fdea2ee3879a0832bcedaac64eeddb8ce',
   // MUT-2073 (epic MUT-1404): money_bucket_opened gains bucket to_review (Income's State filter).
   '2.197.0': 'a70ece2a598f8d20d41ae6db6b54a9d7a8c1b6d212c5354c073125fc220b85d8',
+  // MUT-2227 (epic MUT-1404): money_list_viewed gains state to_review (Income's To review in place).
+  '2.198.0': '0c0bf14f834c8e040aacbecefa8f20b027615bea36523a31153b374a7146ded1',
   // MUT-2150: expense_view_opened gains layout and view documents; review_opened's place is sent by the Expenses and Income lines.
-  '2.199.0': 'e03de5b2049410e82c7f5f3bf190d6002cda9f386cd6bb69b5ad52517e5f2a1f',
+  '2.200.0': '99c5b9688a352d0614f0e21d376385f653a88e19fcba032f4e63e43252852964',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

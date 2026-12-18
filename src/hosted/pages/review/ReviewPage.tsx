@@ -41,7 +41,12 @@ export function ReviewPage({ search = {}, setSearch = () => undefined }: ReviewP
   return <ReviewBody view={view} open={search.item} setView={(v) => keep({ view: v })} setOpen={(item) => keep({ view, ...(item ? { item } : {}) })} />;
 }
 
-function ReviewBody({ view, open, setView, setOpen }: { view: ReviewView; open: string | undefined; setView: (view: ReviewView) => void; setOpen: (id: string | undefined) => void }) {
+/** MUT-2227: Income's State filter shows To review's income view in place: no page header, no view chips, the same rows and drawer. */
+export function ReviewInline({ open, setOpen }: { open: string | undefined; setOpen: (id: string | undefined) => void }) {
+  return <ReviewBody view="income" open={open} setView={() => undefined} setOpen={setOpen} embedded />;
+}
+
+function ReviewBody({ view, open, setView, setOpen, embedded }: { view: ReviewView; open: string | undefined; setView: (view: ReviewView) => void; setOpen: (id: string | undefined) => void; embedded?: boolean }) {
   const profile = useProfile();
   const { t } = useLanguage();
   const tp = useTp();
@@ -165,7 +170,7 @@ function ReviewBody({ view, open, setView, setOpen }: { view: ReviewView; open: 
 
   return (
     <>
-      <PageHeader title={t('hosted.review.title')} />
+      {!embedded && <PageHeader title={t('hosted.review.title')} />}
       {openItem && (
         <ReviewDrawer
           profileId={profile.id}
@@ -188,7 +193,7 @@ function ReviewBody({ view, open, setView, setOpen }: { view: ReviewView; open: 
           onCreditDone={() => setOpen(afterConfirm(items, openItem.id)?.id)}
         />
       )}
-      <SegmentedTabs<ReviewView> label={t('hosted.review.views.label')} options={chips} value={view} onChange={setView} />
+      {!embedded && <SegmentedTabs<ReviewView> label={t('hosted.review.views.label')} options={chips} value={view} onChange={setView} />}
       {chosen.length > 0 && (
         <div className="hp-review-bulk">
           <Button onClick={() => confirmItems(chosen)} disabled={busy}>

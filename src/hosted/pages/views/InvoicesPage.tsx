@@ -31,6 +31,8 @@ import '../../components/invoices/invoices.css';
  */
 export interface InvoicesPageProps {
   search: InvoicesPageSearch;
+  /** MUT-2227: Income's State filter shows To review in place, so the body draws no view tabs of its own (the view is To review). */
+  embedded?: boolean;
   setSearch: (next: InvoicesPageSearch) => void;
   top?: ReactNode;
 }
@@ -54,7 +56,7 @@ export function InvoicesPage(props: InvoicesPageProps) {
 
 const viewOf = (search: InvoicesPageSearch): InvoiceView => search.view ?? 'to-review';
 
-function InvoicesBody({ search, setSearch, top }: InvoicesPageProps) {
+export function InvoicesBody({ search, setSearch, top, embedded }: InvoicesPageProps) {
   const profile = useProfile();
   const { t } = useLanguage();
   const queryClient = useQueryClient();
@@ -102,13 +104,15 @@ function InvoicesBody({ search, setSearch, top }: InvoicesPageProps) {
           <InvoiceUploadList rows={files.rows} items={list.list?.items ?? []} onRetry={(key) => void files.retry(key)} />
         </InvoiceDropStrip>
       )}
-      <SegmentedTabs
-        label={t('hosted.invoices.view.label')}
-        options={views}
-        value={view}
-        onChange={(next) => setSearch({ ...(next === 'to-review' ? {} : { view: next }) })}
-        className="hp-invoice-views"
-      />
+      {!embedded && (
+        <SegmentedTabs
+          label={t('hosted.invoices.view.label')}
+          options={views}
+          value={view}
+          onChange={(next) => setSearch({ ...(next === 'to-review' ? {} : { view: next }) })}
+          className="hp-invoice-views"
+        />
+      )}
       {list.isPending ? (
         <Skeleton rows={SKELETON_ROWS} />
       ) : list.isError ? (

@@ -1,5 +1,5 @@
 {
-  "version": "2.199.0",
+  "version": "2.200.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -664,7 +664,7 @@
       "description": "MUT-2069 (epic MUT-2025, layout C, contract 2.164.0): on a business profile, the person opened the document-first list of Income or Expenses, or changed its segment. Once per page open and once per segment change. Never an amount, a name or a count.",
       "properties": {
         "page": { "type": "enum", "values": ["income", "expenses"], "description": "Which page's list." },
-        "state": { "type": "enum", "values": ["all", "to_collect", "collected", "to_pay", "paid"], "description": "The segment shown: all, or To collect / Collected on Income, To pay / Paid on Expenses." }
+        "state": { "type": "enum", "values": ["all", "to_collect", "collected", "to_pay", "paid", "to_review"], "description": "The segment shown: all, or To collect / Collected / To review (MUT-2227, in place) on Income, To pay / Paid on Expenses." }
       }
     },
     "money_bucket_opened": {

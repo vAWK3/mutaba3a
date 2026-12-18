@@ -6931,3 +6931,8 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `IncomeDocuments.test.tsx`: Receivables link opens To collect; bare Income is All with no tabs; issues-elsewhere profile opens Documents with To attach; To review entry with count and dot, event `to_review`, navigates to the inbox; To issue is a menu entry, no bucket row.
 - `destinations.test.ts`: the pill's Income is `/owed`.
 - QA (not run, sprint): `portal.income-documents.opens-on-documents` and the changed documents-states, -segments, -buckets flows.
+
+## MUT-2227: To review in place
+- `IncomeDocuments.test.tsx`: To review sets `state=to-review` and shows the inbox list with no tabs, `money_list_viewed to_review`; `/owed/invoices?filter=` redirects there with the filter; review inbox on: no `/review` navigation, no tabs.
+- `IncomeInvoices.test.tsx`: the pill opens `/owed`.
+- QA (not run, sprint): `portal.income-documents.to-review-in-place`.
