@@ -15,7 +15,7 @@
 - Changed: optional `customerOrderRef` (1-40 characters, trimmed, null when empty) on issue and preview for a quote, tax invoice, payment request, invoice-receipt and delivery note; a receipt refuses it (422 FIELD_NOT_ALLOWED_FOR_TYPE), a credit note copies its tax invoice's. A conversion starts with the quote's (`convert-start` returns it; the request wins, '' clears). One meta row on the PDF in both looks (he/ar/en, nothing when empty), the document read, `?q=` on the issued list, and an "order no." column in the documents zip's index. Not in the uniform file (spec 1.31 C100 has no field for it) and not in the iQR. Migration `20261218150000_mut2056_customer_order_ref` (additive; CHECK keeps it off receipts). Analytics 2.202.0: `document_issued.has_order_ref` (sent by the portal and phone tickets).
 - Files: `server/prisma/schema.prisma`, `server/prisma/migrations/20261218150000_mut2056_customer_order_ref/`, `server/src/{schemas,serializers}.ts`, `server/src/routes/issuing.ts`, `server/src/issuing/{types,list-filter}.ts`, `server/src/issuing/pdf/{model,labels}.ts`, `server/src/repositories/{ports,prisma,memory}.ts`, `server/src/period-pack/{columns,receipts-zip}.ts`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, `docs/analytics/events.json`.
 - Tests: `routes-issuing-order-ref.test.ts` (types, trim, 40-char limit, receipt and credit note, convert-start and conversion, search), `pdf/__tests__/order-ref.test.ts` (row in he/ar/en, three looks), `routes-period-downloads-documents.test.ts` (index column). Arabic label «رقم طلب الزبون» is the ticket's wording, a draft until Basel or a native reviewer approves.
-=======
+
 ## 2026-12-18 - API (MUT-2178, release fix): papers/from-receipt answers 404 while RECEIPTS_LIBRARY is off
 
 Why: it reads the receipts library like link-targets, which was gated earlier today; Basel: "should be gated". Files: server/src/routes/paper-links.ts, server/src/__tests__/routes-paper-from-receipt.test.ts.
@@ -26,7 +26,6 @@ Why: it reads the receipts library like link-targets, which was gated earlier to
 - Changed (stale tests and generated files): DIR_SITES, ExpenseDocuments (MUT-2150 header), accountant GET allowlist (+4 link reads) and its harness (LINKED_PAPERS on), writability inventory 113 to 115, routes-expenses `otherNames`, `help:sync`, `guides:sync`, `openapi:generate`.
 - Files: `src/hosted/hosted.css`, `src/components/ui/EntityTypeahead.css`, `src/styles/__tests__/direction.test.ts`, `src/hosted/pages/views/__tests__/ExpenseDocuments.test.tsx`, `server/src/routes/{paper-links,issued-papers,portal-routes}.ts`, `server/src/email/templates/copy.ts`, `server/src/__tests__/{accountant-route-matrix,routes-expenses,writability-routes}.test.ts`, `server/src/help/help-pages.generated.ts`, `server/src/support/ai/guides.generated.ts`, `server/openapi/openapi.yaml`.
 - Flakes, no change: routes-issuing-setup, routes-issuing-sms, smoke, route-meter pass alone.
->>>>>>> origin/mac-main
 
 ## 2026-12-18 - Portal (MUT-2138, epic MUT-1402): one grouped category picker with New category, replacing every category select
 - Why: a new category meant leaving the expense form; the pilot business owner asked (2026-12-17). Basel picked area 1 alternative A (picker in place), 2026-12-18.
