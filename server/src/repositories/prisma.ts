@@ -74,6 +74,7 @@ import { CLAIM_CODE_MAX_ATTEMPTS } from '../auth/claim-code.js';
 import { prismaRecordsExport } from './prisma-records-export.js';
 import { prismaScans, RESCAN_AFTER_COPY } from './prisma-scans.js';
 import { prismaBusinessPapers } from './prisma-business-papers.js';
+import { prismaRepeatSchedules, recordRepeatIssueTx } from './prisma-repeat.js';
 import { PURGE_PROFILE_TABLES, PURGE_UNKEYED_USER_COLUMNS, PURGE_USER_COLUMNS, RETAINED_ISSUING_DOCUMENT_TABLES, RETAINED_ISSUING_PROFILE_TABLES, RETAINED_ISSUING_TABLES } from './prisma-purge-tables.js';
 import { handsOverArchive, retentionSweepMetadata } from '../issuing/retention.js';
 import { GRACE_MS, isDueForPurge } from '../accounts/closure.js';
@@ -7378,6 +7379,8 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly payroll = prismaPayroll(() => this.prisma);
   /** MUT-2012: business papers and their links. */
   readonly businessPapers = prismaBusinessPapers(() => this.prisma);
+  /** MUT-2008: repeat schedules. */
+  readonly repeatSchedules = prismaRepeatSchedules(() => this.prisma);
   /** MUT-1882 (ADR-543): the people directory, the same rows payroll's employees are. */
   readonly directory = prismaPeople(() => this.prisma);
   /** MUT-1901 (epic MUT-1884): Form 101 versions, children and attachments. */
@@ -11172,6 +11175,11 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
   }
   // MUT-1975: the conversion record, after its document (a cap refusal above rolls both back).
   if (input.fromQuote && quoteCovers !== null) await writeQuoteConversionTx(tx, input, documentId, quoteCovers, at);
+  // MUT-2008 (ADR-657): the schedule date is this document's; another issue that took it first rolls this one back.
+  if (input.fromRepeat) {
+    const taken = await recordRepeatIssueTx(tx, { organizationId, scheduleId: input.fromRepeat.scheduleId, date: input.fromRepeat.date, documentId, at });
+    if (taken) throw new IssueRefused({ kind: 'repeat_issued', documentId: taken });
+  }
   return { kind: 'issued', document: { ...issuedRecord(row, lines, []), paymentLines: paymentLineRecords }, created: true };
 }
 

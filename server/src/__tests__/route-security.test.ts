@@ -297,6 +297,8 @@ const ISSUING_OPERATIONS = [
   // MUT-660: documents due, Issue all and the not-for-invoice marks.
   'GET /v1/documents-due',
   'GET /v1/documents-due/count',
+  // MUT-2008 (ADR-657): repeat schedules, beside documents due.
+  'POST /v1/repeat-schedules', 'GET /v1/repeat-schedules', 'GET /v1/repeat-schedules/{scheduleId}', 'PATCH /v1/repeat-schedules/{scheduleId}', 'POST /v1/repeat-schedules/{scheduleId}/pause', 'POST /v1/repeat-schedules/{scheduleId}/resume', 'POST /v1/repeat-schedules/{scheduleId}/end', 'POST /v1/repeat-schedules/{scheduleId}/skip', 'GET /v1/repeat-schedules/{scheduleId}/issue-start',
   'POST /v1/documents-due/issue',
   'POST /v1/documents-due/not-for-invoice',
   // MUT-661: a payment and its document in one step.

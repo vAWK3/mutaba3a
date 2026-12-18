@@ -29,6 +29,7 @@ import { MemoryBusinessPapers } from './memory-business-papers.js';
 
 /** MUT-992, MUT-2012: payroll's files and business papers share the files map and are never an attachment's. */
 const notApiFile = (kind: string) => isPayrollKind(kind) || kind === 'BUSINESS_PAPER';
+import { MemoryRepeatSchedules } from './memory-repeat.js';
 import { MemoryPeople } from './memory-people.js';
 import { MemoryForm101 } from './memory-form101.js';
 import { MemoryInboundEmails } from './memory-inbound-emails.js';
@@ -3537,6 +3538,11 @@ export class MemoryLedgerStore implements LedgerStore {
       if ('kind' in share) return share;
       quoteCovers = share.coversMinor;
     }
+    // MUT-2008 (ADR-657): one document per schedule date.
+    if (input.fromRepeat) {
+      const issued = this.repeatSchedules.issuedDocumentOf(input.fromRepeat.scheduleId, input.fromRepeat.date);
+      if (issued) return { kind: 'repeat_issued', documentId: issued };
+    }
     const capped = this.documentCapRefusal(input, at);
     if (capped) return capped;
     // Every check passed: from here on nothing refuses, so the number is never wasted.
@@ -3614,6 +3620,7 @@ export class MemoryLedgerStore implements LedgerStore {
     // MUT-735 (ADR-281): metered after the document, with no await in between (the memory store's transaction).
     this.meterIssued(input, id, document, at);
     if (input.fromQuote && quoteCovers !== null) this.writeQuoteConversion(input, id, quoteCovers, at);
+    if (input.fromRepeat) this.repeatSchedules.markIssued({ organizationId, scheduleId: input.fromRepeat.scheduleId, date: input.fromRepeat.date, documentId: id, at });
     return { kind: 'issued', document, created: true };
   }
 
@@ -8524,6 +8531,8 @@ export class MemoryLedgerStore implements LedgerStore {
   });
   /** MUT-2012: business papers over the same files map. */
   readonly businessPapers: MemoryBusinessPapers = new MemoryBusinessPapers(this.files, this.orgs);
+  /** MUT-2008: repeat schedules and their occurrence facts. */
+  readonly repeatSchedules: MemoryRepeatSchedules = new MemoryRepeatSchedules();
 
   readonly payroll: MemoryPayroll = new MemoryPayroll(
     this.files,
@@ -9654,6 +9663,7 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const [key, link] of this.quoteLinkMap) if (deleted.has(link.organizationId)) this.quoteLinkMap.delete(key);
     for (const [key, acceptance] of this.quoteAcceptanceMap) if (deleted.has(acceptance.organizationId)) this.quoteAcceptanceMap.delete(key);
     this.businessPapers.dropOrganizations(deleted);
+    this.repeatSchedules.dropOrganizations(deleted);
     // SET NULL, as in Postgres: a subscription is the payer's, and the payer's own are deleted with their account.
     for (const sub of this.billingSubs.values()) if (sub.organizationId !== null && deleted.has(sub.organizationId)) sub.organizationId = null;
     for (const key of this.counters.keys()) if (deleted.has(key.slice(0, key.indexOf(':')))) this.counters.delete(key);
@@ -9735,6 +9745,7 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const link of this.quoteLinkMap.values()) if (link.createdByUserId === id) link.createdByUserId = null;
     for (const acceptance of this.quoteAcceptanceMap.values()) if (acceptance.recordedByUserId === id) acceptance.recordedByUserId = null;
     this.businessPapers.forgetUser(id);
+    this.repeatSchedules.forgetUser(id);
     // MUT-763: customers this accountant provisioned stay, with no accountant on record (SET NULL).
     for (const origin of this.provisionOrigins.values()) if (origin.accountantUserId === id) origin.accountantUserId = null;
     this.provisionOrigins.delete(id);

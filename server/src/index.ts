@@ -489,6 +489,8 @@ const app = createApp({
   businessPapers: config.BUSINESS_PAPERS,
   // MUT-2010: dark unless QUOTE_ACCEPT.
   quoteAccept: config.QUOTE_ACCEPT,
+  // MUT-2008: dark unless REPEAT_DOCUMENTS.
+  repeatDocuments: config.REPEAT_DOCUMENTS,
   // MUT-1662 (ADR-537): Won't be paid, on unless WRITE_OFF=false.
   writeOff: config.WRITE_OFF,
   // MUT-1481 (ADR-534): payment lines, dark unless PAYMENT_LINES.

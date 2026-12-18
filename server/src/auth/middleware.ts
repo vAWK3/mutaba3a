@@ -223,6 +223,8 @@ export type AppEnv = {
     businessPapers: boolean;
     /** MUT-2010 (app-shell.ts, from QUOTE_ACCEPT): a customer accepts a quote on its public link (the quote link routes, `acceptance` on quotes); needs QUOTES on. */
     quoteAccept: boolean;
+    /** MUT-2008 (app-shell.ts, from REPEAT_DOCUMENTS): documents repeated on a schedule (the repeat routes, REPEAT items in To issue, fromRepeat on the issue). */
+    repeatDocuments: boolean;
     /** MUT-1662 (app-shell.ts, from WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. */
     writeOff: boolean;
     /** MUT-1662: the sink of the server's own analytics events (`serverEvents` in docs/analytics/events.json): a structured log line until the API has a PostHog client. */

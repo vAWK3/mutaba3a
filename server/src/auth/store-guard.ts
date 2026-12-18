@@ -1391,6 +1391,15 @@ export const STORE_ACCESS: StoreAccess = {
     findByTokenDigest: 'operator',
     recordOpen: 'operator',
   },
+  /** MUT-2008: repeat schedules are issuing data: who may issue writes them (the route checks the role); accountants read. */
+  repeatSchedules: {
+    create: { write: 'issuing' },
+    get: { read: 'issuing' },
+    list: { read: 'issuing' },
+    update: { write: 'issuing' },
+    occurrencesOf: { read: 'issuing' },
+    skip: { write: 'issuing' },
+  },
   /**
    * MUT-2010: who may issue creates and revokes a quote's link and marks it accepted (the route checks the issuing role);
    * a quote's read carries its acceptance (`acceptancesOf`, a read). The public page reads, counts opens and records a

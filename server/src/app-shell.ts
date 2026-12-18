@@ -94,6 +94,8 @@ export interface ApiShellDependencies {
   businessPapers?: boolean;
   /** MUT-2010 (QUOTE_ACCEPT): a customer accepts a quote on its public link (the quote link routes, `acceptance` on quotes); needs QUOTES on. Absent = off. */
   quoteAccept?: boolean;
+  /** MUT-2008 (REPEAT_DOCUMENTS): documents repeated on a schedule (the repeat routes, REPEAT items in To issue, fromRepeat on the issue). Absent = off. */
+  repeatDocuments?: boolean;
   /** MUT-1662 (WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. Absent = ON. */
   writeOff?: boolean;
   /** MUT-1481 (PAYMENT_LINES, ADR-534): several payment lines on one issued document; off, more than one is 422 PAYMENT_LINES_OFF. Absent = off. */
@@ -213,6 +215,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('customerReminders', deps.customerReminders ?? false);
     c.set('businessPapers', deps.businessPapers ?? false);
     c.set('quoteAccept', (deps.quoteAccept ?? false) && (deps.quotes ?? false));
+    c.set('repeatDocuments', deps.repeatDocuments ?? false);
     c.set('writeOff', deps.writeOff ?? true);
     c.set('serverEvents', logger);
     c.set('paymentLines', deps.paymentLines ?? false);

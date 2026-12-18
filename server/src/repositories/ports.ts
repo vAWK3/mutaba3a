@@ -4186,6 +4186,8 @@ export interface LedgerStore {
   quoteLinks: QuoteLinkRepository;
   /** MUT-2012: standard business papers, their versions and share links. Owner routes from a session, accountants read; the public page and the sweep on the base store. */
   businessPapers: BusinessPaperRepository;
+  /** MUT-2008: documents repeated on a schedule (who may issue writes; accountants read). The issue of an occurrence rides `issuing.issue`. */
+  repeatSchedules: RepeatScheduleRepository;
   /** MUT-314 (ADR-248): a period download's size estimate and its batched name lookups. Reads only. */
   periodPack: PeriodPackRepository;
   /** MUT-568 (ADR-260): issued documents, INSERT-only legal records, and the details printed on them. Session only. */
@@ -4530,6 +4532,41 @@ export interface BusinessPaperRecord {
   updatedAt: Date;
 }
 
+// ---- MUT-2008 (epic MUT-2005, ADR-657): documents repeated on a schedule -----------------------------------------
+
+/** A document's lines repeated on a schedule; it only proposes (To issue), a person issues. */
+export interface RepeatScheduleRecord {
+  id: string;
+  organizationId: string;
+  customerId: string;
+  /** TAX_INVOICE | PAYMENT_REQUEST | TAX_INVOICE_RECEIPT */
+  docType: string;
+  currency: string;
+  language: string;
+  /** The issue body's repeated part, as the API takes it (lines, pricesIncludeVat, discount, notes), checked again at issue-start. */
+  body: JsonObject;
+  customerOrderRef: string | null;
+  interval: number;
+  /** 1–28, or 0 = the month's last day. */
+  day: number;
+  firstDate: IsoDate;
+  endKind: 'NONE' | 'DATE' | 'COUNT';
+  endDate: IsoDate | null;
+  endCount: number | null;
+  /** Occurrences before it are not due (set on resume). */
+  dueFrom: IsoDate | null;
+  pausedAt: Date | null;
+  /** PERSON, or CUSTOMER_ARCHIVED / CANNOT_ISSUE when it paused itself. */
+  pausedReason: string | null;
+  endedAt: Date | null;
+  /** The document it was made from, when made from one. */
+  fromDocumentId: string | null;
+  version: number;
+  createdByUserId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 /** A share link to one version of a paper (`/bp#token`): it keeps serving that version after a replacement. */
 export interface BusinessPaperLinkRecord {
   id: string;
@@ -4585,6 +4622,31 @@ export interface BusinessPaperRepository {
   versionOf(organizationId: string, paperId: string): Promise<BusinessPaperRecord | null>;
   /** The file of a version, whatever the paper's state; null when its file was purged. */
   fileOf(organizationId: string, attachmentId: string): Promise<AttachmentRecord | null>;
+}
+
+/** An occurrence's fact: issued (its document) or skipped. Unique per schedule and date. */
+export interface RepeatOccurrenceRecord {
+  scheduleId: string;
+  organizationId: string;
+  date: IsoDate;
+  documentId: string | null;
+  skippedAt: Date | null;
+  createdAt: Date;
+}
+
+export type RepeatSchedulePatch = Partial<Pick<RepeatScheduleRecord, 'body' | 'customerOrderRef' | 'interval' | 'day' | 'endKind' | 'endDate' | 'endCount' | 'dueFrom' | 'pausedAt' | 'pausedReason' | 'endedAt'>>;
+
+export interface RepeatScheduleRepository {
+  create(record: Omit<RepeatScheduleRecord, 'version' | 'updatedAt'>): Promise<RepeatScheduleRecord>;
+  get(organizationId: string, id: string): Promise<RepeatScheduleRecord | null>;
+  /** Newest first; `customerId` narrows; ended ones only with `withEnded`. */
+  list(organizationId: string, filter: { customerId?: string; withEnded?: boolean }): Promise<RepeatScheduleRecord[]>;
+  /** Changes it when `expectedVersion` is still its version (null = any); the version goes up by one. */
+  update(organizationId: string, id: string, patch: RepeatSchedulePatch, at: Date, expectedVersion: number | null): Promise<{ kind: 'updated'; schedule: RepeatScheduleRecord } | { kind: 'version_mismatch'; schedule: RepeatScheduleRecord } | { kind: 'not_found' }>;
+  /** The facts of these schedules, by schedule id. */
+  occurrencesOf(organizationId: string, scheduleIds: readonly string[]): Promise<Map<string, RepeatOccurrenceRecord[]>>;
+  /** Records a skip; `issued` when the date already has its document (nothing changes). */
+  skip(input: { organizationId: string; scheduleId: string; date: IsoDate; at: Date }): Promise<{ kind: 'skipped' } | { kind: 'issued'; documentId: string }>;
 }
 
 // ---- MUT-559 (ADR-245): accountant grants ------------------------------------
@@ -8701,6 +8763,11 @@ export interface IssueDocumentInput {
    * record after the document, in the same transaction. Absent: not a conversion.
    */
   fromQuote?: QuoteConversionInput | null;
+  /**
+   * MUT-2008 (ADR-657): the schedule occurrence this document issues. The store records it in the issue's transaction
+   * (unique per schedule and date) and refuses a second (`repeat_issued`); a skipped date becomes issued.
+   */
+  fromRepeat?: { scheduleId: string; date: IsoDate } | null;
   /** 330: the tax invoice or invoice-receipt it credits. */
   originalId: string | null;
   /**
@@ -8877,6 +8944,8 @@ export type IssueResult =
   | { kind: 'quote_refused'; reason: 'QUOTE_NOT_FOUND' | 'QUOTE_CANCELLED' | 'QUOTE_FULLY_CONVERTED' | 'QUOTE_CHANGED' }
   /** MUT-1975: the share covers more than remains (a conversion that landed first took it). */
   | { kind: 'quote_share_exceeds'; remainingMinor: bigint }
+  /** MUT-2008: this schedule date already has its document. */
+  | { kind: 'repeat_issued'; documentId: string }
   /**
    * MUT-2167 (ADR-642): a tax invoice (305) for a receipt was refused: the receipt pays an invoice or Owed already, its
    * money was reversed, a tax invoice documents it already, or the 305's currency or amount is not the receipt's.

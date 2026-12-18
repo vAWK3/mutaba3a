@@ -12070,3 +12070,16 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 5. **Roles**: owners and co-owners write; an accountant reads; other members are refused (the papers include the owner's ID). Business profiles only; signed in only (local mode has no file scan).
 
 **Consequences.** One enum value, two tables, a sweep job. The UI tickets (portal and phone) and the `/bp` page build on this.
+## ADR-657: Repeating documents are schedules that only propose; issuing stays a person's act (MUT-2008, epic MUT-2005, 2026-12-18)
+
+**Context.** iCount issues recurring documents by itself every day at 15:00 and sends them; QuickBooks' reminder mode is closer to what a person wants but never advances when a date is skipped. MTB3A's retainers (ADR on retainers, MUT-226/1727) post an Owed before any document exists.
+
+**Decisions.**
+1. **A schedule only proposes.** Each date is a To issue item (`origin: REPEAT`); a person issues it through the normal issue (number, allocation, VAT of the issue date) or skips it. A schedule never issues, numbers, asks for an allocation, posts an Owed or sends.
+2. **Occurrences are computed** from the schedule (first date, interval 1/2/12, day 1-28 or last, end by date/count/never) and stored facts (issued or skipped, unique per schedule and date); no job, no rows ahead. Issue and skip both advance. At most 3 missed dates per schedule are listed, the rest counted.
+3. **The issue records the date in its own transaction** (`fromRepeat`), so two racing issues leave one document (409 REPEAT_ALREADY_ISSUED).
+4. **Lines are a snapshot** of the issue body's shape, checked again at issue-start (a change in the rules refuses that schedule, never crashes).
+5. **Retainers stay amount-based Owed charges**; repeats are the line-based sibling for people who bill a document. They do not merge in v1. ADR-457 holds: a profile that issues elsewhere is proposed nothing.
+6. **Signed out**: the routes ride the issuing routes and stay dark there (the flag is never on locally); like issued documents, schedules are not in the local snapshot.
+
+**Consequences.** Two additive tables, the repeat routes, REPEAT items in To issue and Home's count. The portal and phone "repeat" tickets build the UI.

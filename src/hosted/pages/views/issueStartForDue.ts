@@ -8,7 +8,8 @@ export function issueStartForDue(item: DueItem, t: (key: string) => string, from
     ...(from ? { from } : {}),
     ...(item.customerId ? { customerId: item.customerId } : {}),
     docType: item.kind as IssueStart['docType'],
-    fromEntry: { kind: item.entry.kind, id: item.entry.id },
+    // MUT-2008: REPEAT rows (entry kind `repeat`) start from the schedule's issue-start instead (the repeat UI ticket).
+    fromEntry: { kind: item.entry.kind as 'owed' | 'received', id: item.entry.id },
     pricesIncludeVat: true,
     ...(item.currency !== 'ILS' ? { currency: item.currency } : {}),
     lines: [{ description: t('hosted.issue.offer.line'), kind: 'SERVICE', quantity: '1', unitPrice: item.amount, discount: '', pricesIncludeVat: true }],

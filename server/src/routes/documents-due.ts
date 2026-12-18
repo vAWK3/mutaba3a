@@ -39,6 +39,7 @@ import {
   ApplyPaymentResponseSchema,
 } from '../schemas.js';
 import { applyReceived, settleOwed, settleOwedBatch } from './receivables.js';
+import { repeatDueOf, serializeRepeatDue, type RepeatDueItem } from './repeat-schedules.js';
 import { holdIsFor } from '../issuing/allocation-hold.js';
 import type { AllocationHoldRecord } from '../repositories/ports.js';
 import { hasScope } from '../auth/scopes.js';
@@ -151,6 +152,24 @@ function grouped(items: readonly ViewItem[], action: 'ISSUE' | 'ATTACH' = 'ISSUE
   });
 }
 
+/** MUT-2008: each repeat date joins its customer's group (a new group when the customer has none); Issue all never takes it. */
+function withRepeats(groups: ReturnType<typeof grouped>, repeats: readonly RepeatDueItem[]) {
+  if (repeats.length === 0) return groups;
+  const out = groups.map((g) => ({ ...g, items: [...g.items] as Array<ReturnType<typeof serializeItem> | ReturnType<typeof serializeRepeatDue>> }));
+  for (const r of repeats) {
+    const group = out.find((g) => g.customerId === r.schedule.customerId);
+    if (group) group.items.push(serializeRepeatDue(r));
+    else out.push({ customerId: r.schedule.customerId, items: [serializeRepeatDue(r)], issueAll: 0 });
+  }
+  return out;
+}
+
+function withRepeatCounts(counts: ReturnType<typeof countsOf>, repeats: readonly RepeatDueItem[]) {
+  const byKind = { ...counts.byKind };
+  for (const r of repeats) byKind[r.schedule.docType] = (byKind[r.schedule.docType] ?? 0) + 1;
+  return { total: counts.total + repeats.length, byKind };
+}
+
 function countsOf(items: readonly ViewItem[]) {
   const byKind: Record<string, number> = {};
   for (const i of items) if (i.kind) byKind[i.kind] = (byKind[i.kind] ?? 0) + 1;
@@ -216,7 +235,9 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
       const holds = q.view === 'not-for-invoice' || items.length === 0 ? [] : await store.issuing.openHoldsForEntries(organization.id, [...new Set(items.map((i) => i.entry.id))]);
       // MUT-2077: where each item's money stands (a profile with the business words reads it; others ignore it).
       const backings = q.view === 'not-for-invoice' || items.length === 0 ? new Map<string, DueBacking>() : await dueBackingsOf(store, organization.id, items);
-      return c.json({ view: q.view, groups: grouped(items, list.action, holds, backings), counts: countsOf(items) }, 200);
+      // MUT-2008 (ADR-657): the repeat schedules' dates, in their customers' groups (REPEAT_DOCUMENTS; never in the not-for-invoice view).
+      const repeats = q.view !== 'not-for-invoice' && list.action === 'ISSUE' && c.get('repeatDocuments') ? olderThan(await repeatDueOf(store, organization, c.get('now')()), q.olderThanMonths, todayFor(organization, c.get('now')())) : [];
+      return c.json({ view: q.view, groups: withRepeats(grouped(items, list.action, holds, backings), repeats), counts: withRepeatCounts(countsOf(items), repeats) }, 200);
     },
   );
 
@@ -233,7 +254,8 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
     }),
     async (c) => {
       const organization = await issuingProfile(c, 'read');
-      return c.json({ total: (await toIssueListOf(store, organization)).items.length }, 200);
+      const repeats = c.get('repeatDocuments') ? await repeatDueOf(store, organization, c.get('now')()) : [];
+      return c.json({ total: (await toIssueListOf(store, organization)).items.length + repeats.length }, 200);
     },
   );
 

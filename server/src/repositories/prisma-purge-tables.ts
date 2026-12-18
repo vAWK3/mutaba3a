@@ -56,6 +56,9 @@ export const PURGE_PROFILE_TABLES = [
   // MUT-2012: business papers and their links go with the profile (also ON DELETE CASCADE); the files with the bucket prefix.
   'business_paper_links',
   'business_papers',
+  // MUT-2008: repeat schedules and their occurrence facts go with the profile (also ON DELETE CASCADE); issued documents are retained.
+  'repeat_occurrences',
+  'repeat_schedules',
   // MUT-507: the profile's walk-in-customers marker names a customer, so it goes first (also ON DELETE CASCADE).
   'walk_in_customers',
   // MUT-2043: a customer's last payment reminder names the customer, so it goes first (also ON DELETE CASCADE).
@@ -379,6 +382,8 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   // MUT-2012: who saved a business paper or shared it; plain ids.
   'business_papers.createdByUserId',
   'business_paper_links.createdByUserId',
+  // MUT-2008: who made a repeat schedule; a plain id.
+  'repeat_schedules.createdByUserId',
   'receivables.createdByUserId',
   'usage_events.actorUserId',
   // MUT-782 (ADR-343): who chose a profile's VAT period, said Done, and reviewed a period; plain ids, no foreign key.
