@@ -579,6 +579,8 @@ export interface FakeApiSeed {
   handoverOffers?: Array<{ inviteId: string; profileId: string; profileName: string; fromName: string | null; fromEmail: string | null; expiresAt: string }>;
   /** MUT-309: the firm's vendor bills (qa/support/billsApi.ts); none when absent, and every bills route still answers. */
   bills?: StubBill[];
+  /** MUT-2178 (LINKED_PAPERS): a bill's `linked[]` by bill id, answered on its read; the list is the caller's, so its own paper routes can change it. */
+  billLinked?: Record<string, Array<Record<string, unknown>>>;
   /** MUT-1472: the profile's cards and bank accounts (last 4 digits only); none when absent. */
   paymentAccounts?: StubPaymentAccount[];
   /** MUT-1578 (BUSINESS_DETAILS on, ADR-488): `/v1/me` names `business_details`; payment accounts carry the transfer fields and the print mark. */
@@ -856,6 +858,8 @@ export interface DueSeed {
   hasTaxDocument?: boolean;
   /** MUT-1957: the Tax Authority holds its allocation number: Issue all answers held and the item stays in To issue. */
   held?: boolean;
+  /** MUT-2077: where the money behind the entry stands (the server's `backing`); absent for an older server. */
+  backing?: { state: 'PARTLY_COLLECTED' | 'COLLECTED' | 'TO_COLLECT'; remaining?: string; gross?: string };
 }
 
 /** MUT-646: one profile's invoicing setup, as the server keeps it. */
@@ -1427,6 +1431,7 @@ export class FakeApi {
   vatPeriod: StubVatPeriod | null;
   /** MUT-309: bills, bill payments and payables. */
   private readonly billsFake: FakeBills;
+  private readonly billLinked: Record<string, Array<Record<string, unknown>>>;
   /** MUT-1472: the profile's payment accounts. */
   private readonly accounts: Required<StubPaymentAccount>[];
   private readonly businessDetails: boolean;
@@ -1548,6 +1553,7 @@ export class FakeApi {
       if (!this.accounts.some((x) => x.id === a.id)) this.accounts.push({ id: a.id, kind: a.kind, label: a.label, tail: a.tail, bankCode: null, isDefault: false, archived: false, onDocuments: false, bankName: null, branchCode: null, accountNumber: null, holderName: null, iban: null } as never);
     }
     this.schedule = (seed.home?.statements ?? []).map((a) => ({ ...a }));
+    this.billLinked = seed.billLinked ?? {};
     this.billsFake = new FakeBills(seed.bills ?? [], {
       today: this.today,
       chequeIssued: (cheque, paid) => this.chequesFake?.recordIssued(cheque, paid),
@@ -1649,7 +1655,7 @@ export class FakeApi {
     const elsewhere = this.profiles.find((p) => p.stub.id === e.headers['x-mutaba3a-profile'])?.stub.issuesInvoicesElsewhere === true;
     if (elsewhere && e.method === 'GET' && id === 'count') return json({ total: 0 });
     if (elsewhere && e.method === 'GET' && !id && q('view') !== 'not-for-invoice') return json({ view: 'to-issue', groups: [], counts: { total: 0, byKind: {} } });
-    const wire = (d: DueSeed, marked: boolean) => ({ kind: marked ? null : d.kind, entry: d.entry, customerId: d.customerId, amount: d.amount, currency: d.currency ?? 'ILS', date: d.date, issuable: !marked && d.issuable !== false, reason: marked ? null : (d.reason ?? null), appliesToDocumentId: null, hold: !marked && this.heldEntries.has(d.entry.id) ? { heldKey: `hold-${d.entry.id}`, status: 'HELD' } : null });
+    const wire = (d: DueSeed, marked: boolean) => ({ kind: marked ? null : d.kind, entry: d.entry, customerId: d.customerId, amount: d.amount, currency: d.currency ?? 'ILS', date: d.date, issuable: !marked && d.issuable !== false, reason: marked ? null : (d.reason ?? null), appliesToDocumentId: null, ...(d.backing ? { backing: d.backing } : {}), hold: !marked && this.heldEntries.has(d.entry.id) ? { heldKey: `hold-${d.entry.id}`, status: 'HELD' } : null });
     const body = (e.body ?? {}) as { items?: Array<{ kind: string; id: string }>; value?: boolean; customerId?: string | null };
     const same = (d: DueSeed, r: { kind: string; id: string }) => d.entry.id === r.id && d.entry.kind === r.kind;
     if (e.method === 'GET' && id === 'count') return json({ total: this.due.items.length });
@@ -2264,7 +2270,7 @@ export class FakeApi {
     this.malafatMissing?.delete(item);
   }
 
-  async open(page: Page, path: string, language: 'en' | 'ar' | 'he' = 'en', options: { chooseLanguage?: boolean; mode?: 'remote' | 'local' | null } = {}) {
+  async open(page: Page, path: string, language: 'en' | 'ar' | 'he' = 'en', options: { chooseLanguage?: boolean; mode?: 'remote' | 'local' | null; beforeGoto?: () => Promise<void> } = {}) {
     await page.context().route(`${STORAGE}/**`, (route) => this.serveStorage(route));
     return openSignedInPortal(page, {
       profiles: this.profiles.map((p) => p.stub),
@@ -2272,6 +2278,7 @@ export class FakeApi {
       path,
       chooseLanguage: options.chooseLanguage,
       mode: options.mode,
+      beforeGoto: options.beforeGoto,
       handle: (route, request, url) => this.handle(route, request, url, language),
     });
   }
@@ -2553,6 +2560,8 @@ export class FakeApi {
     // MUT-309: bills, bill payments and payables (qa/support/billsApi.ts).
     if (resource === 'bills' || resource === 'bill-payments' || (resource === 'summaries' && id === 'payables')) {
       const answered = this.billsFake.answer(method, path, query, e.body, e.headers['if-match']);
+      const linked = resource === 'bills' && method === 'GET' && id && !sub ? this.billLinked[id] : undefined;
+      if (answered && linked && answered.status === 200) return { ...answered, body: JSON.stringify({ ...(JSON.parse(answered.body) as object), linked }) };
       if (answered) return answered;
     }
     if (resource === 'summaries') {
