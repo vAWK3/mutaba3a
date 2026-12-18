@@ -19,6 +19,6 @@ CREATE TABLE "customer_reminder_log" (
     CONSTRAINT "customer_reminder_log_channel_check" CHECK ("channel" IN ('WHATSAPP', 'EMAIL', 'COPY', 'DOCUMENT_EMAIL'))
 );
 
-CREATE INDEX "customer_reminder_log_organizationId_customerId_currency_remindedAt_idx" ON "customer_reminder_log"("organizationId", "customerId", "currency", "remindedAt" DESC);
+CREATE INDEX "customer_reminder_log_org_customer_currency_at_idx" ON "customer_reminder_log"("organizationId", "customerId", "currency", "remindedAt" DESC);
 
 ALTER TABLE "customer_reminder_log" ADD CONSTRAINT "customer_reminder_log_customerId_fkey" FOREIGN KEY ("customerId") REFERENCES "customers"("id") ON DELETE CASCADE ON UPDATE CASCADE;
