@@ -8134,6 +8134,14 @@ export const DueSuggestionSchema = z
   })
   .openapi('DueSuggestion', { description: 'MUT-1607: the due date a new tax invoice or payment request starts with. Since 1.345.0-mut1607.' });
 
+/** MUT-2217 (epic MUT-2005): the order number the issue drawer prefills for a customer. */
+export const OrderRefSuggestionQuerySchema = z.object({ customerId: uuid.openapi({ description: 'The customer being issued to.' }) });
+export const OrderRefSuggestionSchema = z
+  .object({
+    customerOrderRef: z.string().nullable().openapi({ description: 'The customer order number on this customer\'s newest document that carries one (credit notes excluded); null when none ever did.' }),
+  })
+  .openapi('OrderRefSuggestion', { description: 'MUT-2217: the customer\'s last order number, to prefill a new document.' });
+
 /** MUT-2151 (epic MUT-2132, ADR-637): the document type the issue form opens on. */
 export const TypeSuggestionQuerySchema = z.object({ customerId: uuid.optional().openapi({ description: 'The client being issued to; without one, the business\'s last opening document, then the default.' }) });
 export const TypeSuggestionSchema = z

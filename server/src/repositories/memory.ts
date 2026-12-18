@@ -2763,6 +2763,10 @@ export class MemoryLedgerStore implements LedgerStore {
       const d = this.issuedDocMap.get(id);
       return d && d.organizationId === organizationId ? cloneIssued(d) : null;
     },
+    lastOrderRef: async (organizationId, customerId) =>
+      [...this.issuedDocMap.values()]
+        .filter((d) => d.organizationId === organizationId && d.customerId === customerId && d.docType !== 'CREDIT_NOTE' && Boolean(d.customerOrderRef))
+        .sort((a, b) => b.issuedAt.getTime() - a.issuedAt.getTime() || (a.id < b.id ? 1 : -1))[0]?.customerOrderRef ?? null,
     dueHistory: async (organizationId, customerId, limit) =>
       [...this.issuedDocMap.values()]
         .filter((d) => d.organizationId === organizationId && (d.docType === 'TAX_INVOICE' || d.docType === 'PAYMENT_REQUEST') && (customerId === null || d.customerId === customerId))

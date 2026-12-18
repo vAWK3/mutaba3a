@@ -81,3 +81,28 @@ describe('the customer order number (MUT-2056)', () => {
     expect(await find('PO-0000')).toHaveLength(0);
   });
 });
+
+describe('the order number suggestion (MUT-2217)', () => {
+  it('is the customer’s newest order number, null before any, and another customer’s never leaks', async () => {
+    const h = harness();
+    const w = await world(h);
+    const ask = async (customerId: string) => read(await h.app.request(`/v1/issuing/order-ref-suggestion?customerId=${customerId}`, { headers: w.on }));
+    expect(await ask(w.customerId)).toEqual({ customerOrderRef: null });
+    await read(await w.post('/v1/issued-documents', w.body({ customerOrderRef: 'PO-1' })));
+    h.setNow(new Date(h.now().getTime() + 60_000));
+    await read(await w.post('/v1/issued-documents', w.body()));
+    expect(await ask(w.customerId)).toEqual({ customerOrderRef: 'PO-1' });
+    h.setNow(new Date(h.now().getTime() + 60_000));
+    await read(await w.post('/v1/issued-documents', w.body({ customerOrderRef: 'PO-2' })));
+    expect(await ask(w.customerId)).toEqual({ customerOrderRef: 'PO-2' });
+    const other = await read(await h.app.request('/v1/customers', json({ name: 'Galilee Services' }, { ...w.on, ...idem() })));
+    expect(await ask(other.id)).toEqual({ customerOrderRef: null });
+  });
+
+  it('404 for a customer outside the profile, 422 without one', async () => {
+    const h = harness();
+    const w = await world(h);
+    expect((await h.app.request('/v1/issuing/order-ref-suggestion?customerId=11111111-1111-4111-8111-111111111111', { headers: w.on })).status).toBe(404);
+    expect((await h.app.request('/v1/issuing/order-ref-suggestion', { headers: w.on })).status).toBe(422);
+  });
+});

@@ -27595,6 +27595,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/issuing/order-ref-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The order number a new document to this customer starts with (MUT-2217)
+         * @description The customer order number on the customer's newest document that carries one (credit notes excluded), else null. Read-only; the person may change or clear it. 404 for a customer that is not in the profile.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description The customer being issued to. */
+                    customerId: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The suggestion */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrderRefSuggestion"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/issuing/type-suggestion": {
         parameters: {
             query?: never;
@@ -33027,7 +33114,7 @@ export interface paths {
         };
         /**
          * The issued documents a paper probably belongs to (MUT-2176)
-         * @description The "Matches" group of the Link to… picker: the profile's newest issued documents ranked by the shared matcher against what the paper names (party, number, amount, date within 14 days). It only orders the choices; nothing links without a person's tap. At most 20. 404 while LINKED_PAPERS is off. Since 1.470.0-mut2176.
+         * @description The "Matches" group of the Link to… picker: the profile's newest issued documents ranked by the shared matcher against what the paper names (party, number, amount, date within 14 days). It only orders the choices; nothing links without a person's tap. At most 20. Needs the right to issue (an accountant's read grant is refused). 404 while LINKED_PAPERS is off. Since 1.470.0-mut2176.
          */
         get: {
             parameters: {
@@ -75863,6 +75950,11 @@ export interface components {
              * @enum {string}
              */
             source: "CUSTOMER" | "PROFILE" | "TERMS" | "NONE";
+        };
+        /** @description MUT-2217: the customer's last order number, to prefill a new document. */
+        OrderRefSuggestion: {
+            /** @description The customer order number on this customer's newest document that carries one (credit notes excluded); null when none ever did. */
+            customerOrderRef: string | null;
         };
         /** @description MUT-2151: the type a new document starts on (`docType` is always one the profile's dealer type may issue; a quote only while QUOTES is on). An opening document is not a credit note, not issued against another document, not issued from a quote and not cancelled. Read-only; the route answers whatever the ISSUE_FIRST flag says. */
         TypeSuggestion: {

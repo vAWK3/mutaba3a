@@ -17,13 +17,14 @@ import { IssueRefusalBanner, type BannerAction } from './issuing/IssueRefusalBan
 import { IssueHelpPane } from './issuing/IssueHelpPane';
 import { formatMonth } from '../format/ledger';
 import { canAddClient } from '../data/incomeAffordances';
-import { issuedKey, openPdf, useConvertStart, useDocumentPreview, useDueSuggestion, useIssueDocument } from '../data/issuedQueries';
+import { issuedKey, openPdf, useConvertStart, useDocumentPreview, useDueSuggestion, useIssueDocument, useLastOrderRef } from '../data/issuedQueries';
 import { setupKey, useIssuer, useIssuingCounters, useIssuingSetup, useTypeSuggestion } from '../data/issuingQueries';
 import { splitByOffer } from '../data/documentTypes';
 import { EXIT_TIME, clockIn, linesFromPrefill, notesTotal, positiveNoteQuantity, unitKind, validNotePrice, type NoteLine } from '../data/deliveryNote';
 import { DeliveryNoteFields } from './issuing/DeliveryNoteFields';
 import { LineDescription } from './issuing/LineDescription';
-import { linesFromSavedBucket, ORDER_REF_MAX, priceListOn, takesOrderRef } from '../data/priceList';
+import { SaveForNextSheet } from './issuing/SaveForNextSheet';
+import { linesFromSavedBucket, ORDER_REF_MAX, priceListOn, saveCandidates, takesOrderRef, type SaveCandidate } from '../data/priceList';
 import { formatDecimal } from '../format/DecimalAmount';
 import { todayInZone } from '../format/dates';
 import { profileKey, useMeOrNull, useWritableFor } from '../session/me';
@@ -255,7 +256,14 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   // MUT-2217: the customer's own order number (open when a quote carries one) and how many lines came from the price list.
   const [orderRef, setOrderRef] = useState('');
   const [orderOpen, setOrderOpen] = useState(false);
+  // MUT-2217: until the person types, the order number is this customer's last one (the server's read); a conversion carries the quote's.
+  const [orderEdited, setOrderEdited] = useState(false);
+  const lastOrderRef = useLastOrderRef(profile.id, customerId || null, takesOrderRef(docType) && !quote);
+  const orderSuggested = !orderEdited && !orderRef ? (lastOrderRef.data?.customerOrderRef ?? '') : '';
+  const orderValue = orderRef || orderSuggested;
   const [fromList, setFromList] = useState<ReadonlySet<number>>(new Set());
+  // MUT-2217: after Issue, the typed lines offered for the price list; the document is already issued, so closing finishes it.
+  const [afterIssue, setAfterIssue] = useState<{ doc: IssuedDocument; candidates: SaveCandidate[] } | null>(null);
   const [vatIncluded, setVatIncluded] = useState<boolean | null>(start.pricesIncludeVat ?? null);
   const [documentDate, setDocumentDate] = useState(today);
   // MUT-1580: the due date is suggested (this customer's last, the profile's last, the legacy terms) until the person types one.
@@ -399,7 +407,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           ...(takesPayment && start.fromEntry?.kind !== 'received' && start.fromEntry?.kind !== 'bundle' ? { payment: { method, reference: reference.trim() || null, receivedOn } } : {}),
           ...(start.fromEntry ? { fromEntry: start.fromEntry } : {}),
           ...(isQuote ? { validUntil } : {}),
-          ...(takesOrderRef(docType) && orderRef.trim() ? { customerOrderRef: orderRef.trim() } : {}),
+          ...(takesOrderRef(docType) && orderValue.trim() ? { customerOrderRef: orderValue.trim() } : {}),
           // The outcome and its note join at Issue (submit), so typing the note never asks for a new preview.
           ...(quote && share ? { fromQuote: { id: quote.id, share } } : {}),
           ...(quote && docDiscount ? { discount: docDiscount } : {}),
@@ -712,7 +720,9 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             });
           }
           if (via) void trackPortal('issue_allocation_decision', { choice: via, by: 'owner', result: 'done', where: 'drawer' });
-          onIssued(doc);
+          const offer = priceList && writable && !linked ? saveCandidates(lines, fromList, pricesIncludeVat) : [];
+          if (offer.length > 0) setAfterIssue({ doc, candidates: offer });
+          else onIssued(doc);
         },
         onError: (error) => {
           if (via) void trackPortal('issue_allocation_decision', { choice: via, by: 'owner', result: 'failed', where: 'drawer' });
@@ -864,6 +874,14 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     shown.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
   }, [issue.error, clientView, formId, refusalText]);
 
+  if (afterIssue) {
+    const finish = () => onIssued(afterIssue.doc);
+    return (
+      <Drawer title={t('hosted.issue.title')} onClose={finish} closeLabel={t('common.close')}>
+        <SaveForNextSheet profileId={profile.id} language={(language_ ?? 'he') as 'ar' | 'en' | 'he'} currency={currency} candidates={afterIssue.candidates} onDone={finish} />
+      </Drawer>
+    );
+  }
   return (
     <Drawer
       help="issue-document"
@@ -1328,15 +1346,19 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           )}
           {takesOrderRef(docType) && (
             <div className="hp-issue-order-ref">
-              {orderOpen || orderRef ? (
+              {orderOpen || orderValue ? (
                 <Input
                   label={t('hosted.issue.orderRef')}
                   id={`${formId}-order-ref`}
-                  value={orderRef}
+                  value={orderValue}
+                  hint={orderSuggested ? t('hosted.issue.orderRefFromLast') : undefined}
                   dir="ltr"
                   maxLength={ORDER_REF_MAX}
-                  autoFocus={orderOpen && !orderRef}
-                  onChange={(e) => setOrderRef(e.target.value)}
+                  autoFocus={orderOpen && !orderValue}
+                  onChange={(e) => {
+                    setOrderEdited(true);
+                    setOrderRef(e.target.value);
+                  }}
                   data-testid="issue-order-ref"
                 />
               ) : (

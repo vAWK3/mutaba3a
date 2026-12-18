@@ -19583,6 +19583,16 @@ components:
         - days
         - source
       description: "MUT-1607: the due date a new tax invoice or payment request starts with. Since 1.345.0-mut1607."
+    OrderRefSuggestion:
+      type: object
+      properties:
+        customerOrderRef:
+          type: string
+          nullable: true
+          description: The customer order number on this customer's newest document that carries one (credit notes excluded); null when none ever did.
+      required:
+        - customerOrderRef
+      description: "MUT-2217: the customer's last order number, to prefill a new document."
     TypeSuggestion:
       type: object
       properties:
@@ -62381,6 +62391,62 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issuing/order-ref-suggestion:
+    get:
+      tags:
+        - Issuing
+      summary: The order number a new document to this customer starts with (MUT-2217)
+      description: The customer order number on the customer's newest document that carries one (credit notes excluded), else null. Read-only; the person may change or clear it. 404 for a customer that is not in the profile.
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: The customer being issued to.
+          required: true
+          description: The customer being issued to.
+          name: customerId
+          in: query
+      responses:
+        "200":
+          description: The suggestion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderRefSuggestion"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
           content:
             application/json:
               schema:

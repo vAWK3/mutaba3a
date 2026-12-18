@@ -36,6 +36,8 @@
           "he": "Hebrew"
         },
         "saveLine": "Add to price list",
+        "saveForNext": "Save for next time?",
+        "notNow": "Not now",
         "savedToast": "Added to price list",
         "exists": "Already in the price list",
         "failed": "Not saved. Try again.",
@@ -5219,6 +5221,7 @@
       "description": "Description",
       "orderRef": "Customer’s order no.",
       "orderRefAdd": "+ Customer’s order no.",
+      "orderRefFromLast": "From this customer’s last document",
       "descriptionRequired": "Describe this line.",
       "quantity": "Quantity",
       "price": "Price",

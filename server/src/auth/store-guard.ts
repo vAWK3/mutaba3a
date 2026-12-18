@@ -758,6 +758,8 @@ export const STORE_ACCESS: StoreAccess = {
     documentEvents: { read: 'issuing' },
     // MUT-1607: the due-date suggestion reads the newest invoices' offsets.
     dueHistory: { read: 'issuing' },
+    // MUT-2217: the issue drawer's order-number prefill.
+    lastOrderRef: { read: 'issuing' },
     // MUT-2151: the type suggestion reads the newest opening documents' types.
     openingTypeHistory: { read: 'issuing' },
     // MUT-571: the Tax Authority connection (owner writes; the issue path refreshes under the lock).

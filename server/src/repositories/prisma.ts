@@ -2547,6 +2547,14 @@ export class PrismaLedgerStore implements LedgerStore {
       const row = await this.prisma.issuedDocument.findFirst({ where: { id, organizationId } });
       return row ? withLines(this.prisma, row) : null;
     },
+    lastOrderRef: async (organizationId, customerId) => {
+      const row = await this.prisma.issuedDocument.findFirst({
+        where: { organizationId, customerId, customerOrderRef: { not: null }, docType: { not: 'CREDIT_NOTE' } },
+        orderBy: [{ issuedAt: 'desc' }, { id: 'desc' }],
+        select: { customerOrderRef: true },
+      });
+      return row?.customerOrderRef ?? null;
+    },
     dueHistory: async (organizationId, customerId, limit) => {
       const rows = await this.prisma.issuedDocument.findMany({
         where: { organizationId, docType: { in: ['TAX_INVOICE', 'PAYMENT_REQUEST'] }, ...(customerId ? { customerId } : {}) },
