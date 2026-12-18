@@ -119,3 +119,47 @@ test('Hide removes the card for good, and You › Get started still lists every 
     await attachScreenshot(page, 'en-portal-get-started-hub');
   });
 });
+
+/** MUT-2139 (epic MUT-1402): Review categories from Get started, and Suggested in the Categories drawer. */
+const farm = { key: 'farm_livestock', name: 'Farm & livestock', restore: [], off: [], add: [{ presetKey: 'feed', name: 'Feed', group: { key: 'animals', order: 9, name: 'Animals' }, categoryId: null }] };
+const general = { key: 'general', name: 'General business & retail', restore: [], off: [], add: [] };
+const groups = [
+  { key: 'workplace', kind: 'general', order: 1, name: 'Workplace', icon: 'workplace' },
+  { key: 'animals', kind: 'specific', order: 9, name: 'Animals', icon: 'animals' },
+  { key: 'other', kind: 'general', order: 99, name: 'Other', icon: 'tag' },
+];
+
+test('Review categories opens the review in a drawer from Get started and ticks after Next', { tag: '@portal.get-started.review-categories' }, async ({ page, step }) => {
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    getStarted: { steps: ['categories'], done: [] },
+    extraFeatures: ['category_setup'],
+    categoryOffers: { groups, templates: [general, farm] },
+  });
+  await step('Open Home and press Review categories', async () => {
+    await api.open(page, HOME, 'en');
+    await card(page, 'Get started').getByRole('button', { name: 'Review categories' }).click();
+    await expect(page.getByRole('dialog', { name: 'Your categories' })).toBeVisible();
+  });
+  await step('Start from Farm & livestock and press Next', async () => {
+    await page.getByRole('button', { name: 'Farm & livestock' }).click();
+    await expect(page.getByText('Feed')).toBeVisible();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByRole('dialog', { name: 'Your categories' })).toHaveCount(0);
+  });
+  expect(api.last('POST', /^\/v1\/expense-categories\/review$/)?.body).toMatchObject({ outcome: 'done', add: ['feed'] });
+});
+
+test('The Categories drawer offers what is new under Suggested and one tap adds it', { tag: '@portal.categories.suggested-employee-expenses' }, async ({ page, step }) => {
+  const employees = { presetKey: 'employee_expenses', name: 'Employee expenses', group: { key: 'workers', order: 2, name: 'Workers' }, categoryId: null };
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], extraFeatures: ['category_setup'], categoryOffers: { groups, templates: [{ ...general, add: [employees] }] } });
+  await step('Open Categories: Suggested lists Employee expenses', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses?categories=1`, 'en');
+    const drawer = page.getByRole('dialog', { name: 'Categories' });
+    await expect(drawer.getByRole('region', { name: 'Suggested' }).getByText('Employee expenses')).toBeVisible();
+    await drawer.getByRole('region', { name: 'Suggested' }).getByRole('button', { name: 'Add' }).click();
+    await expect(drawer.getByRole('region', { name: 'Suggested' })).toHaveCount(0);
+    await expect(drawer.getByRole('region', { name: 'Workers' }).getByText('Employee expenses')).toBeVisible();
+  });
+  expect(api.last('POST', /^\/v1\/expense-categories\/offers\/apply$/)?.body).toEqual({ entries: ['employee_expenses'] });
+});

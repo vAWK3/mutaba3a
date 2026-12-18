@@ -9,8 +9,8 @@
 /** "For a business" (`business`) or "For my own expenses" (`private`). Required: there is no default. */
 export type SignupChoice = 'business' | 'private';
 
-/** The screens after sign-in: the business details, or one of the three scan screens, then (MUT-1647) the AI step. */
-export type PathStage = 'business' | 'scan1' | 'scan2' | 'scan3' | 'ai';
+/** The screens after sign-in: the business details (MUT-2139: then Your categories), or one of the three scan screens, then (MUT-1647) the AI step. */
+export type PathStage = 'business' | 'categories' | 'scan1' | 'scan2' | 'scan3' | 'ai';
 
 export const SCAN_STAGES: readonly Extract<PathStage, `scan${number}`>[] = ['scan1', 'scan2', 'scan3'];
 

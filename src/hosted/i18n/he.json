@@ -988,6 +988,9 @@
         "vendorChip": "{name}",
         "vendorChipAmount": "{name}, {amount}",
         "client": "לקוח",
+        "assign": "שיוך ללקוח",
+        "assignRemoved": "יוסר בשמירה",
+        "assignClient": "לקוח",
         "clientPlaceholder": "חיפוש לקוח",
         "matter": "עניין",
         "matterPlaceholder": "חיפוש עניין",
@@ -3148,6 +3151,7 @@
       "progress": "{done} מתוך {total} הושלמו",
       "done": "סיום",
       "steps": {
+        "categories": "בדיקת הקטגוריות",
         "invoicing": "פרטי חשבוניות",
         "tax_authority": "חיבור רשות המסים",
         "scan": "סריקת המסמך הראשונה",
@@ -6864,6 +6868,22 @@
       }
     },
     "categories": {
+      "review": {
+        "title": "הקטגוריות שלך",
+        "startFrom": "להתחיל מ",
+        "suggested": "מוצעות",
+        "remove": "הסרה",
+        "undo": "ביטול",
+        "add": "הוספה",
+        "skip": "דילוג",
+        "next": "הבא"
+      },
+      "picker": {
+        "search": "חיפוש או הוספה",
+        "newNamed": "קטגוריה חדשה „{name}\"",
+        "under": "תחת",
+        "add": "הוספה"
+      },
       "title": "קטגוריות",
       "new": "קטגוריה חדשה",
       "name": "שם",

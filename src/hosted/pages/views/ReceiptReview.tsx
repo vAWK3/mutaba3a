@@ -486,6 +486,7 @@ function ReviewForm({ profile, receipt, pair = null, onUnpaid }: { profile: Host
           {/* MUT-775 (motion-autofill): the peach underline under the category the vendor filled, keyed so a late fill replays it. */}
           <div className="hp-autofill-scope" data-autofill={categoryFilled || categoryFromAi ? 'category' : undefined} key={categoryFilled || categoryFromAi ? `fill-${categoryId}` : 'none'}>
           <HostedExpenseFields
+            categoryPlace="receipt_review"
             expenseForm={expenseForm}
             profileId={profile.id}
             timezone={profile.timezone}

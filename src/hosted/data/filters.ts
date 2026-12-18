@@ -755,7 +755,9 @@ export const parseDeskSearch = (raw: Raw): DeskSearch => {
 /** MUT-964: `?categories=` is `1` (the list), `new`, or a category id; anything else opens nothing. */
 export const CATEGORIES_LIST = '1';
 export const CATEGORIES_NEW = 'new';
-const categoriesPane = (value: unknown): string | undefined => (value === true || value === 'true' || value === 1 || value === CATEGORIES_LIST ? CATEGORIES_LIST : value === CATEGORIES_NEW ? CATEGORIES_NEW : id(value));
+/** MUT-2139: the categories review (Get started › Review categories). */
+export const CATEGORIES_REVIEW = 'review';
+const categoriesPane = (value: unknown): string | undefined => (value === true || value === 'true' || value === 1 || value === CATEGORIES_LIST ? CATEGORIES_LIST : value === CATEGORIES_NEW ? CATEGORIES_NEW : value === CATEGORIES_REVIEW ? CATEGORIES_REVIEW : id(value));
 
 export const parseProfileDrawer = (raw: Raw): ProfileDrawerSearch =>
   compact({

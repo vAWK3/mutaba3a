@@ -58,3 +58,18 @@ features:
     expect:
       - The card is gone at once and stays gone after a reload
       - You › Get started lists all four steps, the finished ones ticked
+  - id: review-categories
+    title: Get started offers Review categories; it opens the same step in a drawer and ticks after Next (MUT-2139)
+    tier: secondary
+    tickets: [MUT-2139]
+    paths:
+      - src/hosted/components/categoryPicker/CategoryReview.tsx
+      - src/hosted/data/getStarted.ts
+    steps:
+      - Open Home on a business with CATEGORY_SETUP on and press Review categories
+      - Start from Farm & livestock and press Next
+    expect:
+      - The drawer Your categories opens over Expenses
+      - POST /v1/expense-categories/review gets outcome done with Feed to add
+      - The drawer closes and the row is ticked
+
