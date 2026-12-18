@@ -576,6 +576,8 @@ export const STORE_ACCESS: StoreAccess = {
     findByTail: { read: 'expenses' },
     update: { write: 'expenses' },
   },
+  // MUT-2007: saved items are the issuer's: who may issue writes them, an accountant reads.
+  savedItems: { create: { write: 'issuing' }, getById: { read: 'issuing' }, list: { read: 'issuing' }, update: { write: 'issuing' }, setArchived: { write: 'issuing' }, countLive: { read: 'issuing' }, touch: { write: 'issuing' } },
   // MUT-1443 (ADR-493): cheques ride on their money: income's are the person's capture writes, a paid-with cheque's
   // return is a bills write; every read is the payments domain (an accountant reads, never writes).
   cheques: {

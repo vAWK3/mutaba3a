@@ -35667,6 +35667,452 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/saved-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The profile’s saved items (MUT-2007)
+         * @description Live items, ranked by last used, then use count; `q` searches every name and the unit (accents, alef forms and taa marbuta folded), `currency` narrows, `includeArchived=true` adds archived ones. Accountants with issuing access read. 404 while SAVED_ITEMS is off.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    currency?: components["schemas"]["Currency"];
+                    includeArchived?: "true" | "false";
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The items */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["SavedItem"][];
+                        };
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Save an item, or save a typed line (MUT-2007)
+         * @description Either the item’s fields or `fromLine`. The same normalised name, currency and price as a live item answers 409 SAVED_ITEM_EXISTS with its id (the client offers to use it). Over the plan’s `savedItemsMax`: 409 PLAN_LIMIT (limit savedItems). Who may issue may save.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateSavedItemRequest"];
+                };
+            };
+            responses: {
+                /** @description Saved */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SavedItem"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/saved-items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a saved item (MUT-2007, If-Match)
+         * @description Changes the item only, never a document already issued. 409 CONFLICT / VERSION_MISMATCH when the version is stale; 409 SAVED_ITEM_EXISTS when the change makes it the same as another live item.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path: {
+                    itemId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateSavedItemRequest"];
+                };
+            };
+            responses: {
+                /** @description Changed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SavedItem"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/saved-items/{itemId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive a saved item (MUT-2007): never deleted
+         * @description Leaves the picker; documents already issued are untouched. A repeat answers the item as it is.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    itemId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The item */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SavedItem"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PLAN_LIMIT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/saved-items/{itemId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring an archived item back (MUT-2007)
+         * @description Back in the picker. Over the plan’s `savedItemsMax`: 409 PLAN_LIMIT.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    itemId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The item */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SavedItem"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PLAN_LIMIT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/customers/{customerId}/reminders/draft": {
         parameters: {
             query?: never;
@@ -75894,6 +76340,11 @@ export interface components {
                 pricesIncludeVat?: boolean;
                 /** @description No VAT on this line */
                 vatExempt?: boolean;
+                /**
+                 * Format: uuid
+                 * @description MUT-2007: the saved item this line was filled from. The line is a copy; the id only counts the item's use when the document is issued (a preview ignores it).
+                 */
+                savedItemId?: string;
                 /** @description MUT-2143 (ADR-639): the unit of measure as typed (e.g. head, kg), on a type whose rules say `hasUnit` (a delivery note) only; else 422 FIELD_NOT_ALLOWED_FOR_TYPE (field unit). Absent: none printed (the uniform file writes יחידה). Since 1.468.0-mut2143. */
                 unit?: string;
             }[];
@@ -76934,7 +77385,7 @@ export interface components {
              * @description MUT-1436: `documentSms` (monthly; documents sent by SMS) additive since 1.357.0-mut1436. MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.266.0-mut981.
              * @enum {string}
              */
-            limit: "documents" | "scans" | "businesses" | "partners" | "taxAuthority" | "members" | "accountantMessages" | "documentSms" | "employees";
+            limit: "documents" | "scans" | "businesses" | "partners" | "taxAuthority" | "members" | "accountantMessages" | "documentSms" | "employees" | "savedItems";
             plan: string;
             /** @enum {string|null} */
             nextPlan: "solo" | "business" | "firm" | null;
@@ -77626,6 +78077,72 @@ export interface components {
         StatementLinkTokenRequest: {
             token: string;
         };
+        SavedItem: {
+            /** Format: uuid */
+            id: string;
+            names: components["schemas"]["SavedItemNames"];
+            /** @enum {string} */
+            kind: "GOODS" | "SERVICE";
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            unitPrice: string;
+            currency: components["schemas"]["Currency"];
+            pricesIncludeVat: boolean;
+            vatExempt: boolean;
+            unit: string | null;
+            /** Format: date-time */
+            archivedAt: string | null;
+            useCount: number;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            version: number;
+        };
+        /** @description The item’s name in each document language it has; at least one, up to 200 characters each. A line shows the document’s language, else any name the item has. */
+        SavedItemNames: {
+            ar?: string;
+            en?: string;
+            he?: string;
+        };
+        CreateSavedItemRequest: {
+            names: components["schemas"]["SavedItemNames"];
+            /** @enum {string} */
+            kind: "GOODS" | "SERVICE";
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            unitPrice: string;
+            currency: components["schemas"]["Currency"];
+            /** @description Whether the price includes VAT. Default false. */
+            pricesIncludeVat?: boolean;
+            /** @description The line is VAT-exempt. Default false; the rate itself is never stored on the item. */
+            vatExempt?: boolean;
+            unit?: string | null;
+        } | {
+            /** @description "Save this line": the typed description becomes the name in the document’s language; price, currency, kind, unit and VAT setting come with it. */
+            fromLine: {
+                description: string;
+                /** @enum {string} */
+                language: "ar" | "en" | "he";
+                /** @enum {string} */
+                kind: "GOODS" | "SERVICE";
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                unitPrice: string;
+                currency: components["schemas"]["Currency"];
+                /** @description Whether the price includes VAT. Default false. */
+                pricesIncludeVat?: boolean;
+                /** @description The line is VAT-exempt. Default false; the rate itself is never stored on the item. */
+                vatExempt?: boolean;
+                unit?: string | null;
+            };
+        };
+        UpdateSavedItemRequest: {
+            names?: components["schemas"]["SavedItemNames"];
+            /** @enum {string} */
+            kind?: "GOODS" | "SERVICE";
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            unitPrice?: string;
+            currency?: components["schemas"]["Currency"];
+            pricesIncludeVat?: boolean;
+            vatExempt?: boolean;
+            unit?: string | null;
+        };
         CustomerReminderDraft: {
             customerName: string;
             contact: {
@@ -77918,7 +78435,7 @@ export interface components {
         };
         PlanNotice: {
             /** @enum {string} */
-            field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "aiReadsPerWeek" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
+            field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "aiReadsPerWeek" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees" | "savedItemsMax";
             from: number;
             to: number;
             /** @enum {string} */
@@ -77973,6 +78490,8 @@ export interface components {
             members?: number;
             /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
             employees?: number;
+            /** @description MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.478.0-mut2007. */
+            savedItemsMax?: number;
         };
         BillingPlanLaunch: {
             id: string;
@@ -78054,6 +78573,8 @@ export interface components {
                     members?: number;
                     /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
                     employees?: number;
+                    /** @description MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.478.0-mut2007. */
+                    savedItemsMax?: number;
                 };
             }[];
         };
@@ -78259,6 +78780,7 @@ export interface components {
                 documentSmsPerMonth?: number;
                 members?: number;
                 employees?: number;
+                savedItemsMax?: number;
             };
             offerEnds?: {
                 id: string;
@@ -78283,6 +78805,7 @@ export interface components {
                 documentSmsPerMonth?: number;
                 members?: number;
                 employees?: number;
+                savedItemsMax?: number;
             };
             cap: number;
             businesses: {
@@ -78366,7 +78889,7 @@ export interface components {
                 /** @description Announced changes, soonest first. A decrease lists here until the first of next month. */
                 scheduled: {
                     /** @enum {string} */
-                    field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "aiReadsPerWeek" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
+                    field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "aiReadsPerWeek" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees" | "savedItemsMax";
                     value: number;
                     /** Format: date-time */
                     effectiveFrom: string;
@@ -81736,7 +82259,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm" | "accountant";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "aiReadsPerWeek" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "aiReadsPerWeek" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees" | "savedItemsMax";
                 value: number;
                 /** Format: date-time */
                 effectiveFrom: string;
@@ -81747,7 +82270,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm" | "accountant";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "aiReadsPerWeek" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "aiReadsPerWeek" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees" | "savedItemsMax";
                 value: number;
                 previousValue: number;
                 /** Format: date-time */
@@ -81769,7 +82292,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm" | "accountant";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "aiReadsPerWeek" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "aiReadsPerWeek" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees" | "savedItemsMax";
                 value: number;
                 previousValue: number;
                 /** Format: date-time */
@@ -81794,7 +82317,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm" | "accountant";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "aiReadsPerWeek" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "aiReadsPerWeek" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees" | "savedItemsMax";
                 value: number;
                 /** Format: date-time */
                 effectiveFrom: string;
@@ -81805,7 +82328,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm" | "accountant";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "aiReadsPerWeek" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "aiReadsPerWeek" | "emailReceiptsPerMonth" | "accountantMessagesPerMonth" | "documentSmsPerMonth" | "members" | "employees" | "savedItemsMax";
                 value: number;
                 previousValue: number;
                 /** Format: date-time */
@@ -81840,6 +82363,8 @@ export interface components {
                     members?: number;
                     /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
                     employees?: number;
+                    /** @description MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.478.0-mut2007. */
+                    savedItemsMax?: number;
                 };
                 solo?: {
                     businesses?: number;
@@ -81860,6 +82385,8 @@ export interface components {
                     members?: number;
                     /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
                     employees?: number;
+                    /** @description MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.478.0-mut2007. */
+                    savedItemsMax?: number;
                 };
                 business?: {
                     businesses?: number;
@@ -81880,6 +82407,8 @@ export interface components {
                     members?: number;
                     /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
                     employees?: number;
+                    /** @description MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.478.0-mut2007. */
+                    savedItemsMax?: number;
                 };
                 firm?: {
                     businesses?: number;
@@ -81900,6 +82429,8 @@ export interface components {
                     members?: number;
                     /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992. */
                     employees?: number;
+                    /** @description MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.478.0-mut2007. */
+                    savedItemsMax?: number;
                 };
             };
         };

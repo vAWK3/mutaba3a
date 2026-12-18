@@ -12,7 +12,7 @@ import { nextPlanAbove, TIER_OF, type PlanName } from './plans.js';
  *   nextPlan   the plan to upgrade to (solo); null above Firm
  *   canUpgrade a paid plan can be bought on this server now (Checkout configured); false = no Upgrade button
  */
-export type PlanLimitKind = 'documents' | 'scans' | 'businesses' | 'partners' | 'taxAuthority' | 'members' | 'accountantMessages' | 'documentSms' | 'employees';
+export type PlanLimitKind = 'documents' | 'scans' | 'businesses' | 'partners' | 'taxAuthority' | 'members' | 'accountantMessages' | 'documentSms' | 'employees' | 'savedItems';
 
 export interface PlanLimitDetails {
   limit: PlanLimitKind;
@@ -47,6 +47,8 @@ const MESSAGES: Readonly<Record<PlanLimitKind, string>> = {
   // MUT-1436: documents sent by SMS a month (monthly, with used, cap, resetsOn; never a gift; cap 0 = not on the plan).
   documentSms: 'Your plan includes no more text messages this month',
   employees: 'Your plan includes no more employees on this business',
+  // MUT-2007: saved items per business profile (stock, with used and cap).
+  savedItems: 'Your plan includes no more saved items',
 };
 
 export function planLimitError(details: PlanLimitDetails): ApiError {

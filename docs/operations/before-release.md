@@ -32,6 +32,7 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 
 ### Before the next release (Stage 1)
 
+- [ ] **2026-12-18, MUT-2007 (epic MUT-2005, analytics 2.204.0): migration `20261218170000_mut2007_saved_items`.** Additive (a new empty table `saved_items`; purge catalog updated), applied by the deploy's migration job. Plan data: `savedItemsMax` 500 on every plan (code fallback; operator-editable). Flag `SAVED_ITEMS` / terraform `saved_items`: off until the portal and phone items tickets ship.
 - [ ] **2026-12-18, MUT-2006 (epic MUT-2005, analytics 2.203.0): migration `20261218160000_mut2006_customer_reminder_log`.** Additive (a new empty table `customer_reminder_log`; purge catalog updated), applied by the deploy's migration job. Flag `CUSTOMER_REMINDERS` / terraform `customer_reminders`: leave off until the portal and phone Remind tickets (MUT-2212, MUT-2213) ship; the server routes 404 while off.
 - [ ] **2026-12-18, MUT-2056 (api 1.477.0-mut2056, analytics 2.202.0, epic MUT-2005): migration `20261218150000_mut2056_customer_order_ref`.** Additive (a nullable `customerOrderRef` on `issued_documents` and a CHECK that keeps it off receipts; no backfill), applied by the deploy's migration job. No flag: clients show the field once the "issue faster" UI tickets ship.
 - [ ] **2026-12-18, MUT-940: Thmanyah written OK for web embedding (ask@thmanyah.com).** Only the mail is missing; the font files are already Thmanyah's official ones (checked byte for byte). Date it here when the reply is in.

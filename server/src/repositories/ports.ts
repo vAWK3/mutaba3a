@@ -4064,6 +4064,8 @@ export interface LedgerStore {
   paymentAccounts: PaymentAccountRepository;
   /** MUT-1443 (ADR-493): cheques received and paid with, on their payments. Domain `payments`. */
   cheques: ChequeRepository;
+  /** MUT-2007 (epic MUT-2005): a profile's saved items for document lines. */
+  savedItems: SavedItemRepository;
   /** MUT-1483: cheques that arrived by email, waiting to be confirmed. Domain `payments`. */
   chequeIntakes: ChequeIntakeRepository;
   expenseReceipts: ExpenseReceiptRepository;
@@ -12344,4 +12346,56 @@ export interface NotificationRepository {
   markRequestRead(input: { userId: string; requestKey: string; at: Date }): Promise<void>;
   /** Which of these request keys the person has read. */
   readRequestKeys(userId: string, requestKeys: readonly string[]): Promise<Set<string>>;
+}
+
+// ---- MUT-2007 (epic MUT-2005): saved items --------------------------------------------------------------------------
+
+export interface SavedItemNames {
+  ar?: string | undefined;
+  en?: string | undefined;
+  he?: string | undefined;
+}
+
+export interface SavedItemRecord {
+  id: string;
+  organizationId: string;
+  names: SavedItemNames;
+  nameKeys: string[];
+  searchText: string;
+  kind: 'GOODS' | 'SERVICE';
+  unitPriceMinor: bigint;
+  currency: string;
+  pricesIncludeVat: boolean;
+  vatExempt: boolean;
+  unit: string | null;
+  archivedAt: Date | null;
+  useCount: number;
+  lastUsedAt: Date | null;
+  version: number;
+  createdByUserId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type NewSavedItem = Pick<SavedItemRecord, 'names' | 'nameKeys' | 'searchText' | 'kind' | 'unitPriceMinor' | 'currency' | 'pricesIncludeVat' | 'vatExempt' | 'unit'>;
+
+export type CreateSavedItemResult = { kind: 'created'; item: SavedItemRecord } | { kind: 'exists'; item: SavedItemRecord } | { kind: 'cap'; used: number };
+export type UpdateSavedItemResult = { kind: 'updated'; item: SavedItemRecord } | { kind: 'not_found' } | { kind: 'conflict'; item: SavedItemRecord } | { kind: 'exists'; item: SavedItemRecord };
+
+export interface SavedItemRepository {
+  /**
+   * Adds the item unless a live one has the same normalised name, currency and price (`exists`, with that item) or the
+   * profile already holds `cap` live items (`cap`). `cap` null = no limit.
+   */
+  create(organizationId: string, item: NewSavedItem, createdByUserId: string | null, cap: number | null, at: Date): Promise<CreateSavedItemResult>;
+  getById(organizationId: string, id: string): Promise<SavedItemRecord | null>;
+  /** Live items (and archived when asked) matching `search` (normalised text), ranked: last used, then use count, then newest. */
+  list(organizationId: string, filter: { search?: string; currency?: string; includeArchived: boolean }, limit: number): Promise<SavedItemRecord[]>;
+  /** A change guarded by the version the person read; the duplicate guard applies to the result. */
+  update(organizationId: string, id: string, expectedVersion: number, patch: Partial<NewSavedItem>, at: Date): Promise<UpdateSavedItemResult>;
+  /** Archives or restores; false when there is no such item. Restoring over the cap is the route's check (`countLive`). */
+  setArchived(organizationId: string, id: string, archived: boolean, at: Date): Promise<SavedItemRecord | null>;
+  countLive(organizationId: string): Promise<number>;
+  /** An issue used these items: use count + 1 and the last used time, for those that are the profile's. */
+  touch(organizationId: string, ids: readonly string[], at: Date): Promise<void>;
 }

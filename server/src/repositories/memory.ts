@@ -33,7 +33,7 @@ import { MemoryBillingInvoices } from './memory-billing-invoices.js';
 import { MemoryBooksCheck } from './memory-books-check.js';
 import { MemoryConsents } from './memory-consents.js';
 import { MemoryStepUp } from './memory-step-up.js';
-import type { BrandPackRecord, BrandPackRepository, BusinessBrandRecord, BusinessBrandRepository, CustomerReminderLogRecord, CustomerReminderRepository, FixLinkTemplates, NotificationEventRecord, NotificationRepository } from './ports.js';
+import type { BrandPackRecord, BrandPackRepository, BusinessBrandRecord, BusinessBrandRepository, CustomerReminderLogRecord, CustomerReminderRepository, FixLinkTemplates, SavedItemRecord, SavedItemRepository, NotificationEventRecord, NotificationRepository } from './ports.js';
 import type { AccountantClientRequestRecord, AccountantRequestRepository } from './ports.js';
 import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditTarget, SupplierCreditView } from './ports.js';
 import { creditLeft, creditStatusFor, leavesReview, sameVendorName, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
@@ -551,6 +551,11 @@ function pilotEndNoticeKey(n: Pick<PilotEndNoticeRecord, 'userId' | 'grantId' | 
 function memorySummary(reading: StatementReading) {
   const s = statementSummaryOf(reading);
   return { periodFrom: s.periodFrom, periodTo: s.periodTo, totalMinor: s.totalMinor, summaryCurrency: s.currency };
+}
+
+/** MUT-2007: whether a live item has the same normalised name (any language), currency and price as another. */
+function sameSavedItem(a: Pick<SavedItemRecord, 'nameKeys' | 'currency' | 'unitPriceMinor'>, b: Pick<SavedItemRecord, 'nameKeys' | 'currency' | 'unitPriceMinor'>): boolean {
+  return a.currency === b.currency && a.unitPriceMinor === b.unitPriceMinor && a.nameKeys.some((k) => b.nameKeys.includes(k));
 }
 
 /** MUT-2006: a history row as the port reads it (without the undo mark). */
@@ -5285,6 +5290,60 @@ export class MemoryLedgerStore implements LedgerStore {
 
   /** MUT-2043: the last reminder per customer (customerId → when, who). */
   private readonly reminded = new Map<string, { organizationId: string; at: Date; userId: string }>();
+  /** MUT-2007: saved items, newest-used first. */
+  private readonly savedItemRows = new Map<string, SavedItemRecord>();
+  readonly savedItems: SavedItemRepository = {
+    create: async (organizationId, item, createdByUserId, cap, at) => {
+      const rows = [...this.savedItemRows.values()].filter((r) => r.organizationId === organizationId && !r.archivedAt);
+      const same = rows.find((r) => sameSavedItem(r, item));
+      if (same) return { kind: 'exists', item: { ...same } };
+      if (cap !== null && rows.length >= cap) return { kind: 'cap', used: rows.length };
+      const row: SavedItemRecord = { id: randomUUID(), organizationId, ...item, archivedAt: null, useCount: 0, lastUsedAt: null, version: 1, createdByUserId, createdAt: at, updatedAt: at };
+      this.savedItemRows.set(row.id, row);
+      return { kind: 'created', item: { ...row } };
+    },
+    getById: async (organizationId, id) => {
+      const row = this.savedItemRows.get(id);
+      return row && row.organizationId === organizationId ? { ...row } : null;
+    },
+    list: async (organizationId, { search, currency, includeArchived }, limit) =>
+      [...this.savedItemRows.values()]
+        .filter((r) => r.organizationId === organizationId && (includeArchived || !r.archivedAt) && (!currency || r.currency === currency) && (!search || r.searchText.includes(search)))
+        .sort((a, b) => (b.lastUsedAt?.getTime() ?? 0) - (a.lastUsedAt?.getTime() ?? 0) || b.useCount - a.useCount || b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id))
+        .slice(0, limit)
+        .map((r) => ({ ...r })),
+    update: async (organizationId, id, expectedVersion, patch, at) => {
+      const row = this.savedItemRows.get(id);
+      if (!row || row.organizationId !== organizationId) return { kind: 'not_found' };
+      if (row.version !== expectedVersion) return { kind: 'conflict', item: { ...row } };
+      const next: SavedItemRecord = { ...row, ...patch, version: row.version + 1, updatedAt: at };
+      const same = [...this.savedItemRows.values()].find((r) => r.id !== id && r.organizationId === organizationId && !r.archivedAt && !row.archivedAt && sameSavedItem(r, next));
+      if (same) return { kind: 'exists', item: { ...same } };
+      this.savedItemRows.set(id, next);
+      return { kind: 'updated', item: { ...next } };
+    },
+    setArchived: async (organizationId, id, archived, at) => {
+      const row = this.savedItemRows.get(id);
+      if (!row || row.organizationId !== organizationId) return null;
+      if (!!row.archivedAt !== archived) {
+        row.archivedAt = archived ? at : null;
+        row.version += 1;
+        row.updatedAt = at;
+      }
+      return { ...row };
+    },
+    countLive: async (organizationId) => [...this.savedItemRows.values()].filter((r) => r.organizationId === organizationId && !r.archivedAt).length,
+    touch: async (organizationId, ids, at) => {
+      for (const id of new Set(ids)) {
+        const row = this.savedItemRows.get(id);
+        if (row && row.organizationId === organizationId) {
+          row.useCount += 1;
+          row.lastUsedAt = at;
+        }
+      }
+    },
+  };
+
   /** MUT-2006: the reminders' history, with the undone ones kept apart. */
   private readonly reminderLog: Array<CustomerReminderLogRecord & { undoneAt: Date | null }> = [];
   readonly customerReminders: CustomerReminderRepository = {

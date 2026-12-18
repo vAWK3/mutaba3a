@@ -86,6 +86,8 @@ export interface ApiShellDependencies {
   linkedPapers?: boolean;
   /** MUT-2136 (CATEGORY_SETUP, ADR-648): `category_setup` in /v1/me and the Get started `categories` step. Absent = off. */
   categorySetup?: boolean;
+  /** MUT-2007 (SAVED_ITEMS): `saved_items` in /v1/me and its routes. Absent = off. */
+  savedItems?: boolean;
   /** MUT-2006 (CUSTOMER_REMINDERS): `customer_reminders` in /v1/me and its routes. Absent = off. */
   customerReminders?: boolean;
   /** MUT-1662 (WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. Absent = ON. */
@@ -203,6 +205,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('deliveryNotes', deps.deliveryNotes ?? false);
     c.set('linkedPapers', deps.linkedPapers ?? false);
     c.set('categorySetup', deps.categorySetup ?? false);
+    c.set('savedItems', deps.savedItems ?? false);
     c.set('customerReminders', deps.customerReminders ?? false);
     c.set('writeOff', deps.writeOff ?? true);
     c.set('serverEvents', logger);

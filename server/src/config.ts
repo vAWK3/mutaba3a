@@ -613,6 +613,8 @@ const envSchema = z.object({
    * are additive and always on.
    */
   CATEGORY_SETUP: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-2007 (epic MUT-2005): saved items for document lines: the per-profile list, its routes and filling a line. Off (the default): `saved_items` is absent from /v1/me and its routes answer 404. */
+  SAVED_ITEMS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-2006 (epic MUT-2005): customer reminders: a draft with the overdue items and the statement link, and a record of the send. Off (the default): `customer_reminders` is absent from /v1/me and its routes answer 404. */
   CUSTOMER_REMINDERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**

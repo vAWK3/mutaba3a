@@ -273,6 +273,7 @@ model Organization {
   chequeIntakes         ChequeIntake[]
   vendors               Vendor[]
   vendorNames           VendorName[]
+  savedItems            SavedItem[]
   expenseReceipts       ExpenseReceipt[]
   conversions           Conversion[]
   /// MUT-267: expense groups (trips) and their keep/leave-out marks.
@@ -6267,4 +6268,37 @@ model SupplierCreditApplication {
   @@index([organizationId, appliedOn])
   @@index([creditId])
   @@map("supplier_credit_applications")
+}
+
+/// MUT-2007 (epic MUT-2005): a profile's saved items: the service or goods it issues again and again, filling a document
+/// line (name in the document's language, price and currency, kind, unit, VAT setting). A copy, never a reference: an issued
+/// line keeps its own text and prices, so editing or archiving an item changes no issued document. Archived, never deleted.
+/// The VAT rate is not stored: it stays dated and is read on the document's date.
+model SavedItem {
+  id               String       @id @default(uuid()) @db.Uuid
+  organizationId   String       @db.Uuid
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// `{ ar?, en?, he? }`, at least one, each up to 200 characters (the route's zod).
+  names            Json
+  /// The names, normalised (vendors/keys.ts), for the duplicate guard.
+  nameKeys         String[]
+  /// The names and the unit, normalised and joined by a newline, for search.
+  searchText       String
+  /// GOODS or SERVICE (the line kinds).
+  kind             String       @db.VarChar(7)
+  unitPriceMinor   BigInt
+  currency         String       @db.VarChar(3)
+  pricesIncludeVat Boolean
+  vatExempt        Boolean
+  unit             String?      @db.VarChar(20)
+  archivedAt       DateTime?
+  useCount         Int          @default(0)
+  lastUsedAt       DateTime?
+  version          Int          @default(1)
+  createdByUserId  String?      @db.Uuid
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@index([organizationId, archivedAt, lastUsedAt(sort: Desc)])
+  @@map("saved_items")
 }

@@ -481,6 +481,8 @@ const app = createApp({
   linkedPapers: config.LINKED_PAPERS,
   // MUT-2136 (ADR-648): the grouped category picker and the categories review in the clients, dark unless CATEGORY_SETUP.
   categorySetup: config.CATEGORY_SETUP,
+  // MUT-2007 (epic MUT-2005): dark unless SAVED_ITEMS.
+  savedItems: config.SAVED_ITEMS,
   // MUT-2006 (epic MUT-2005): dark unless CUSTOMER_REMINDERS.
   customerReminders: config.CUSTOMER_REMINDERS,
   // MUT-1662 (ADR-537): Won't be paid, on unless WRITE_OFF=false.

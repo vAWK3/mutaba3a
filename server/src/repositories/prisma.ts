@@ -408,7 +408,12 @@ import { planBillPayment, splitPlan } from '../bills/allocate.js';
 import { postingFor } from '../bills/posting.js';
 import { billOutstanding, billStatusFor, changesPaidMoney } from '../bills/state.js';
 import { creditLeft, creditStatusFor, leavesReview, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
-import type { CustomerReminderLogRecord, CustomerReminderRepository, NotificationReminderKind, NotificationRepository, ReminderChannel } from './ports.js';
+import type { CustomerReminderLogRecord, CustomerReminderRepository, SavedItemNames, SavedItemRecord, SavedItemRepository, NotificationReminderKind, NotificationRepository, ReminderChannel } from './ports.js';
+
+/** MUT-2007: a stored saved item as the port reads it. */
+function savedItemOf(r: { id: string; organizationId: string; names: unknown; nameKeys: string[]; searchText: string; kind: string; unitPriceMinor: bigint; currency: string; pricesIncludeVat: boolean; vatExempt: boolean; unit: string | null; archivedAt: Date | null; useCount: number; lastUsedAt: Date | null; version: number; createdByUserId: string | null; createdAt: Date; updatedAt: Date }): SavedItemRecord {
+  return { id: r.id, organizationId: r.organizationId, names: r.names as SavedItemNames, nameKeys: r.nameKeys, searchText: r.searchText, kind: r.kind as SavedItemRecord['kind'], unitPriceMinor: r.unitPriceMinor, currency: r.currency, pricesIncludeVat: r.pricesIncludeVat, vatExempt: r.vatExempt, unit: r.unit, archivedAt: r.archivedAt, useCount: r.useCount, lastUsedAt: r.lastUsedAt, version: r.version, createdByUserId: r.createdByUserId, createdAt: r.createdAt, updatedAt: r.updatedAt };
+}
 
 /** MUT-2006: a stored reminder row as the port reads it. */
 function reminderLogOf(r: { id: string; organizationId: string; customerId: string; currency: string; receivableIds: string[]; channel: string; messageLanguage: string; remindedAt: Date; remindedByUserId: string | null }): CustomerReminderLogRecord {
@@ -4443,6 +4448,57 @@ export class PrismaLedgerStore implements LedgerStore {
       this.prisma.externalReference.findMany({ where: { organizationId, provider, entityType, externalId: { in: externalIds } } }),
     findByEntities: (organizationId, entityType, entityIds) =>
       this.prisma.externalReference.findMany({ where: { organizationId, entityType, entityId: { in: entityIds } } }),
+  };
+
+  /** MUT-2007: `saved_items`. */
+  readonly savedItems: SavedItemRepository = {
+    create: async (organizationId, item, createdByUserId, cap, at) =>
+      this.prisma.$transaction(async (tx) => {
+        // One writer per profile at a time, so the cap and the duplicate guard cannot race.
+        await tx.$queryRaw`SELECT 1 FROM "organizations" WHERE "id" = ${organizationId}::uuid FOR UPDATE`;
+        const same = await tx.savedItem.findFirst({ where: { organizationId, archivedAt: null, currency: item.currency, unitPriceMinor: item.unitPriceMinor, nameKeys: { hasSome: item.nameKeys } } });
+        if (same) return { kind: 'exists' as const, item: savedItemOf(same) };
+        const used = await tx.savedItem.count({ where: { organizationId, archivedAt: null } });
+        if (cap !== null && used >= cap) return { kind: 'cap' as const, used };
+        const row = await tx.savedItem.create({ data: { organizationId, names: item.names as Prisma.InputJsonObject, nameKeys: item.nameKeys, searchText: item.searchText, kind: item.kind, unitPriceMinor: item.unitPriceMinor, currency: item.currency, pricesIncludeVat: item.pricesIncludeVat, vatExempt: item.vatExempt, unit: item.unit, createdByUserId, createdAt: at } });
+        return { kind: 'created' as const, item: savedItemOf(row) };
+      }),
+    getById: async (organizationId, id) => {
+      const row = await this.prisma.savedItem.findFirst({ where: { id, organizationId } });
+      return row ? savedItemOf(row) : null;
+    },
+    list: async (organizationId, { search, currency, includeArchived }, limit) => {
+      const rows = await this.prisma.savedItem.findMany({
+        where: { organizationId, ...(includeArchived ? {} : { archivedAt: null }), ...(currency ? { currency } : {}), ...(search ? { searchText: { contains: search } } : {}) },
+        orderBy: [{ lastUsedAt: { sort: 'desc', nulls: 'last' } }, { useCount: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }],
+        take: limit,
+      });
+      return rows.map(savedItemOf);
+    },
+    update: async (organizationId, id, expectedVersion, patch, at) =>
+      this.prisma.$transaction(async (tx) => {
+        const row = await tx.savedItem.findFirst({ where: { id, organizationId } });
+        if (!row) return { kind: 'not_found' as const };
+        if (row.version !== expectedVersion) return { kind: 'conflict' as const, item: savedItemOf(row) };
+        const next = { ...savedItemOf(row), ...patch };
+        if (!row.archivedAt) {
+          const same = await tx.savedItem.findFirst({ where: { organizationId, id: { not: id }, archivedAt: null, currency: next.currency, unitPriceMinor: next.unitPriceMinor, nameKeys: { hasSome: next.nameKeys } } });
+          if (same) return { kind: 'exists' as const, item: savedItemOf(same) };
+        }
+        const saved = await tx.savedItem.update({ where: { id }, data: { names: next.names as Prisma.InputJsonObject, nameKeys: next.nameKeys, searchText: next.searchText, kind: next.kind, unitPriceMinor: next.unitPriceMinor, currency: next.currency, pricesIncludeVat: next.pricesIncludeVat, vatExempt: next.vatExempt, unit: next.unit, version: { increment: 1 }, updatedAt: at } });
+        return { kind: 'updated' as const, item: savedItemOf(saved) };
+      }),
+    setArchived: async (organizationId, id, archived, at) => {
+      const row = await this.prisma.savedItem.findFirst({ where: { id, organizationId } });
+      if (!row) return null;
+      if (!!row.archivedAt === archived) return savedItemOf(row);
+      return savedItemOf(await this.prisma.savedItem.update({ where: { id }, data: { archivedAt: archived ? at : null, version: { increment: 1 }, updatedAt: at } }));
+    },
+    countLive: async (organizationId) => this.prisma.savedItem.count({ where: { organizationId, archivedAt: null } }),
+    touch: async (organizationId, ids, at) => {
+      if (ids.length === 0) return;
+      await this.prisma.savedItem.updateMany({ where: { organizationId, id: { in: [...new Set(ids)] } }, data: { useCount: { increment: 1 }, lastUsedAt: at } });
+    },
   };
 
   /** MUT-2043 (ADR-630): `customer_reminders`, one row per customer, upserted. */

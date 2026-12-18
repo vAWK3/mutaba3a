@@ -20612,6 +20612,10 @@ components:
               vatExempt:
                 type: boolean
                 description: No VAT on this line
+              savedItemId:
+                type: string
+                format: uuid
+                description: "MUT-2007: the saved item this line was filled from. The line is a copy; the id only counts the item's use when the document is issued (a preview ignores it)."
               unit:
                 type: string
                 minLength: 1
@@ -23062,6 +23066,7 @@ components:
             - accountantMessages
             - documentSms
             - employees
+            - savedItems
           description: "MUT-1436: `documentSms` (monthly; documents sent by SMS) additive since 1.357.0-mut1436. MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.266.0-mut981."
         plan:
           type: string
@@ -24777,6 +24782,182 @@ components:
           maxLength: 64
       required:
         - token
+    SavedItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        names:
+          $ref: "#/components/schemas/SavedItemNames"
+        kind:
+          type: string
+          enum:
+            - GOODS
+            - SERVICE
+        unitPrice:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        currency:
+          $ref: "#/components/schemas/Currency"
+        pricesIncludeVat:
+          type: boolean
+        vatExempt:
+          type: boolean
+        unit:
+          type: string
+          nullable: true
+        archivedAt:
+          type: string
+          nullable: true
+          format: date-time
+        useCount:
+          type: integer
+        lastUsedAt:
+          type: string
+          nullable: true
+          format: date-time
+        version:
+          type: integer
+      required:
+        - id
+        - names
+        - kind
+        - unitPrice
+        - currency
+        - pricesIncludeVat
+        - vatExempt
+        - unit
+        - archivedAt
+        - useCount
+        - lastUsedAt
+        - version
+    SavedItemNames:
+      type: object
+      properties:
+        ar:
+          type: string
+          minLength: 1
+          maxLength: 200
+        en:
+          type: string
+          minLength: 1
+          maxLength: 200
+        he:
+          type: string
+          minLength: 1
+          maxLength: 200
+      additionalProperties: false
+      description: The item’s name in each document language it has; at least one, up to 200 characters each. A line shows the document’s language, else any name the item has.
+    CreateSavedItemRequest:
+      anyOf:
+        - type: object
+          properties:
+            names:
+              $ref: "#/components/schemas/SavedItemNames"
+            kind:
+              type: string
+              enum:
+                - GOODS
+                - SERVICE
+            unitPrice:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            currency:
+              $ref: "#/components/schemas/Currency"
+            pricesIncludeVat:
+              type: boolean
+              description: Whether the price includes VAT. Default false.
+            vatExempt:
+              type: boolean
+              description: The line is VAT-exempt. Default false; the rate itself is never stored on the item.
+            unit:
+              type: string
+              nullable: true
+              minLength: 1
+              maxLength: 20
+          required:
+            - names
+            - kind
+            - unitPrice
+            - currency
+          additionalProperties: false
+        - type: object
+          properties:
+            fromLine:
+              type: object
+              properties:
+                description:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                language:
+                  type: string
+                  enum:
+                    - ar
+                    - en
+                    - he
+                kind:
+                  type: string
+                  enum:
+                    - GOODS
+                    - SERVICE
+                unitPrice:
+                  type: string
+                  pattern: ^-?\d+(\.\d+)?$
+                  description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+                currency:
+                  $ref: "#/components/schemas/Currency"
+                pricesIncludeVat:
+                  type: boolean
+                  description: Whether the price includes VAT. Default false.
+                vatExempt:
+                  type: boolean
+                  description: The line is VAT-exempt. Default false; the rate itself is never stored on the item.
+                unit:
+                  type: string
+                  nullable: true
+                  minLength: 1
+                  maxLength: 20
+              required:
+                - description
+                - language
+                - kind
+                - unitPrice
+                - currency
+              additionalProperties: false
+              description: '"Save this line": the typed description becomes the name in the document’s language; price, currency, kind, unit and VAT setting come with it.'
+          required:
+            - fromLine
+          additionalProperties: false
+    UpdateSavedItemRequest:
+      type: object
+      properties:
+        names:
+          $ref: "#/components/schemas/SavedItemNames"
+        kind:
+          type: string
+          enum:
+            - GOODS
+            - SERVICE
+        unitPrice:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        currency:
+          $ref: "#/components/schemas/Currency"
+        pricesIncludeVat:
+          type: boolean
+        vatExempt:
+          type: boolean
+        unit:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 20
+      additionalProperties: false
     CustomerReminderDraft:
       type: object
       properties:
@@ -25626,6 +25807,7 @@ components:
             - documentSmsPerMonth
             - members
             - employees
+            - savedItemsMax
         from:
           type: integer
         to:
@@ -25741,6 +25923,9 @@ components:
         employees:
           type: integer
           description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992."
+        savedItemsMax:
+          type: integer
+          description: "MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.478.0-mut2007."
       required:
         - businesses
         - partners
@@ -25957,6 +26142,9 @@ components:
                   employees:
                     type: integer
                     description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992."
+                  savedItemsMax:
+                    type: integer
+                    description: "MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.478.0-mut2007."
                 required:
                   - businesses
                   - partners
@@ -26550,6 +26738,8 @@ components:
                   type: integer
                 employees:
                   type: integer
+                savedItemsMax:
+                  type: integer
               required:
                 - businesses
                 - partners
@@ -26613,6 +26803,8 @@ components:
                 members:
                   type: integer
                 employees:
+                  type: integer
+                savedItemsMax:
                   type: integer
               required:
                 - businesses
@@ -26859,6 +27051,7 @@ components:
                         - documentSmsPerMonth
                         - members
                         - employees
+                        - savedItemsMax
                     value:
                       type: integer
                     effectiveFrom:
@@ -35351,6 +35544,7 @@ components:
                   - documentSmsPerMonth
                   - members
                   - employees
+                  - savedItemsMax
               value:
                 type: integer
               effectiveFrom:
@@ -35391,6 +35585,7 @@ components:
                   - documentSmsPerMonth
                   - members
                   - employees
+                  - savedItemsMax
               value:
                 type: integer
               previousValue:
@@ -35458,6 +35653,7 @@ components:
                   - documentSmsPerMonth
                   - members
                   - employees
+                  - savedItemsMax
               value:
                 type: integer
               previousValue:
@@ -35535,6 +35731,7 @@ components:
                   - documentSmsPerMonth
                   - members
                   - employees
+                  - savedItemsMax
               value:
                 type: integer
               effectiveFrom:
@@ -35575,6 +35772,7 @@ components:
                   - documentSmsPerMonth
                   - members
                   - employees
+                  - savedItemsMax
               value:
                 type: integer
               previousValue:
@@ -35649,6 +35847,9 @@ components:
                 employees:
                   type: integer
                   description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992."
+                savedItemsMax:
+                  type: integer
+                  description: "MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.478.0-mut2007."
               additionalProperties: false
             solo:
               type: object
@@ -35682,6 +35883,9 @@ components:
                 employees:
                   type: integer
                   description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992."
+                savedItemsMax:
+                  type: integer
+                  description: "MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.478.0-mut2007."
               additionalProperties: false
             business:
               type: object
@@ -35715,6 +35919,9 @@ components:
                 employees:
                   type: integer
                   description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992."
+                savedItemsMax:
+                  type: integer
+                  description: "MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.478.0-mut2007."
               additionalProperties: false
             firm:
               type: object
@@ -35748,6 +35955,9 @@ components:
                 employees:
                   type: integer
                   description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992."
+                savedItemsMax:
+                  type: integer
+                  description: "MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.478.0-mut2007."
               additionalProperties: false
           additionalProperties: false
       required:
@@ -67900,6 +68110,321 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "429":
           description: Too many requests from this address
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/saved-items:
+    get:
+      tags:
+        - Issuing
+      summary: The profile’s saved items (MUT-2007)
+      description: Live items, ranked by last used, then use count; `q` searches every name and the unit (accents, alef forms and taa marbuta folded), `currency` narrows, `includeArchived=true` adds archived ones. Accountants with issuing access read. 404 while SAVED_ITEMS is off.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            maxLength: 100
+          required: false
+          name: q
+          in: query
+        - schema:
+            $ref: "#/components/schemas/Currency"
+          required: false
+          name: currency
+          in: query
+        - schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+          required: false
+          name: includeArchived
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+          required: false
+          name: limit
+          in: query
+      responses:
+        "200":
+          description: The items
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SavedItem"
+                required:
+                  - items
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Issuing
+      summary: Save an item, or save a typed line (MUT-2007)
+      description: "Either the item’s fields or `fromLine`. The same normalised name, currency and price as a live item answers 409 SAVED_ITEM_EXISTS with its id (the client offers to use it). Over the plan’s `savedItemsMax`: 409 PLAN_LIMIT (limit savedItems). Who may issue may save."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSavedItemRequest"
+      responses:
+        "201":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedItem"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/saved-items/{itemId}:
+    patch:
+      tags:
+        - Issuing
+      summary: Change a saved item (MUT-2007, If-Match)
+      description: Changes the item only, never a document already issued. 409 CONFLICT / VERSION_MISMATCH when the version is stale; 409 SAVED_ITEM_EXISTS when the change makes it the same as another live item.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: itemId
+          in: path
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSavedItemRequest"
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedItem"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/saved-items/{itemId}/archive:
+    post:
+      tags:
+        - Issuing
+      summary: "Archive a saved item (MUT-2007): never deleted"
+      description: Leaves the picker; documents already issued are untouched. A repeat answers the item as it is.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: itemId
+          in: path
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedItem"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: PLAN_LIMIT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/saved-items/{itemId}/restore:
+    post:
+      tags:
+        - Issuing
+      summary: Bring an archived item back (MUT-2007)
+      description: "Back in the picker. Over the plan’s `savedItemsMax`: 409 PLAN_LIMIT."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: itemId
+          in: path
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedItem"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: PLAN_LIMIT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
           content:
             application/json:
               schema:
