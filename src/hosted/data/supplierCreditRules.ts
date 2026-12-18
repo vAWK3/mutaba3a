@@ -1,7 +1,7 @@
 import { currencyExponent } from '../../lib/utils';
-import { ApiError, apiErrorReason, type Bill, type CreateSupplierCreditRequest, type Currency, type SupplierCreditSuggestion, type SupplierCreditSuggestions } from '../api/client';
+import { ApiError, apiErrorReason, type Bill, type BillDetail, type ExpenseDetail, type CreateSupplierCreditRequest, type Currency, type SupplierCreditSuggestion, type SupplierCreditSuggestions } from '../api/client';
 import { amountToMinor, minorToDecimal } from '../lib/expenseVat';
-import { canonicalAmount, payAmountError, type PayAmountError } from './billRules';
+import { canonicalAmount, leftAfter, payAmountError, type PayAmountError } from './billRules';
 
 /**
  * MUT-1809 (epic MUT-1402, ADR-529): the portal's rules for applying a supplier credit note, pure. The wireframe pick is
@@ -180,4 +180,28 @@ export function openBillsOf(bills: readonly Bill[], supplier: { vendorId: string
 /** A bill the person picked beside the suggestions, in the suggestions' shape (never matched for them). */
 export function suggestionOfBill(bill: Bill): SupplierCreditSuggestion {
   return { target: { kind: 'bill', id: bill.id }, matchedBy: 'vendor_amount', left: bill.outstanding, vendor: bill.vendor, reference: bill.reference, date: bill.issueDate, amount: bill.amount, title: bill.title };
+}
+
+/** MUT-2200: what a credit is set against, read the same way from a bill or an expense. */
+export interface CreditSubject {
+  kind: 'bill' | 'expense';
+  id: string;
+  vendorId: string | null;
+  vendor: string;
+  currency: Currency;
+  total: string;
+  /** What is still to set a credit against: a bill's outstanding; an expense's amount less the credits already on it. */
+  left: string;
+  /** The number a credit note can name; an expense has none. */
+  reference: string | null;
+}
+
+export function creditSubjectOf(source: { kind: 'bill'; bill: BillDetail } | { kind: 'expense'; expense: ExpenseDetail }): CreditSubject {
+  if (source.kind === 'bill') {
+    const { bill } = source;
+    return { kind: 'bill', id: bill.id, vendorId: bill.vendorId ?? null, vendor: bill.vendor, currency: bill.currency, total: bill.amount, left: bill.outstanding, reference: bill.reference ?? null };
+  }
+  const { expense } = source;
+  const left = (expense.credits ?? []).reduce((rest, line) => leftAfter(rest, line.amount, expense.currency) ?? rest, expense.amount);
+  return { kind: 'expense', id: expense.id, vendorId: expense.vendorId ?? null, vendor: expense.vendor ?? '', currency: expense.currency, total: expense.amount, left, reference: null };
 }

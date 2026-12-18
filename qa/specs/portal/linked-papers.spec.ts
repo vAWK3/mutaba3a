@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, office } from '../../support/portal';
-import { FakeApi, libraryReceipt, todayInJerusalem } from '../../support/portalApi';
+import { FakeApi, libraryReceipt, todayInJerusalem, uid } from '../../support/portalApi';
 import { stubBill } from '../../support/billsApi';
 
 /**
@@ -92,15 +92,24 @@ test('A credit note on an open bill leads to Apply, not a paper link', { tag: '@
 });
 
 test('A delivery note is uploaded onto an issued document and shows after its chain', { tag: '@portal.linked-papers.link-from-issued' }, async ({ page, step }) => {
-  const { api } = world();
+  // MUT-2200: the fake's issued document carries `papers` while `linked_papers` is on; the paper routes change it.
+  const invoice = { docType: 'TAX_INVOICE' as const, number: 1, customerName: 'Northwind Labs', gross: '118.00', documentDate: TODAY, papers: [] };
+  const api = new FakeApi({ profiles: [FIRM], invoicing: 'ready', clients: 1, issuedDocs: { [OFFICE_A]: [invoice] }, extraFeatures: ['linked_papers'] });
+  const documentId = uid(0xd0, 500);
   await step('Open an issued tax invoice', async () => {
-    await api.open(page, `/p/${OFFICE_A}/documents/issued`);
+    await api.open(page, `/p/${OFFICE_A}/documents/issued/${documentId}`);
+    await expect(page.getByRole('button', { name: 'Link a document' })).toBeVisible();
   });
   await step('Press Link a document, choose Upload a file, choose Delivery note', async () => {
-    test.info().annotations.push({ type: 'needs-seed', description: 'an issued document with LINKED_PAPERS on in the issuing fake' });
+    await page.getByRole('button', { name: 'Link a document' }).click();
+    await page.getByTestId('link-file-input').setInputFiles({ name: 'dn-5534.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 qa') });
+    await page.getByRole('radio', { name: 'Delivery note' }).click();
   });
   await step('Press Link', async () => {
-    test.info().annotations.push({ type: 'manual', description: 'confirm the row follows the chain and amounts do not move' });
+    await page.getByRole('button', { name: 'Link', exact: true }).click();
+    const row = page.getByTestId('linked-documents').getByRole('button', { name: /Delivery note/ });
+    await expect(row).toBeVisible();
+    await expect(row).not.toContainText('₪');
   });
 });
 

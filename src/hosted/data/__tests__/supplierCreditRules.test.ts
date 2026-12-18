@@ -155,3 +155,16 @@ describe('the supplier’s other open bills', () => {
     expect(openBillsOf([mine, bill({ id: 'b3', vendorId: 'v2', vendor: 'Partner' })], { vendorId: null, vendor: ' bezeq ' }, 'ILS', []).map((b) => b.id)).toEqual(['b1']);
   });
 });
+
+describe('creditSubjectOf (MUT-2200)', () => {
+  it('reads an expense: what is left is its amount less the credits on it, and it names no number', async () => {
+    const { creditSubjectOf } = await import('../supplierCreditRules');
+    const expense = { id: 'e1', vendorId: 'v1', vendor: 'Acme', currency: 'ILS', amount: '100.00', credits: [{ id: 'l1', creditId: 'c1', reference: null, issueDate: '2026-12-01', amount: '30.00', receiptId: null }] } as never;
+    expect(creditSubjectOf({ kind: 'expense', expense })).toMatchObject({ kind: 'expense', id: 'e1', vendorId: 'v1', total: '100.00', left: '70.00', reference: null });
+  });
+  it('reads a bill by its outstanding and reference', async () => {
+    const { creditSubjectOf } = await import('../supplierCreditRules');
+    const bill = { id: 'b1', vendorId: 'v1', vendor: 'Acme', currency: 'ILS', amount: '100.00', outstanding: '40.00', reference: 'INV-7' } as never;
+    expect(creditSubjectOf({ kind: 'bill', bill })).toMatchObject({ kind: 'bill', left: '40.00', reference: 'INV-7' });
+  });
+});

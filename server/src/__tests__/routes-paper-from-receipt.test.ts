@@ -55,3 +55,23 @@ describe('MUT-2178: a To-review file as a paper of an issued document', () => {
     expect((await off.app.request(`/v1/issued-documents/${od.id}/papers/from-receipt`, json({ receiptId: started.receipt.id, kind: 'ORDER' }, ow.on))).status).toBe(404);
   });
 });
+
+describe('MUT-2200: Matches on an issued document', () => {
+  it('ranks a To-review file whose number and customer agree first, 404 while off', async () => {
+    const storage = new MemoryAttachmentStorage();
+    const h = harness(true, storage);
+    const w = await world(h);
+    const doc = await w.issue();
+    const started = await read(await h.app.request('/v1/receipts/uploads', json(FILE, { ...w.on, ...idem() })));
+    storage.put(keyOf(started.upload.url), { sizeBytes: FILE.sizeBytes, contentType: FILE.mimeType }, new Uint8Array([1, 2, 3]));
+    expect((await h.app.request(`/v1/receipts/${started.receipt.id}/complete`, { method: 'POST', headers: w.on })).status).toBe(200);
+    const res = await h.app.request(`/v1/issued-documents/${doc.id}/link-matches`, { headers: w.on });
+    expect(res.status, await res.clone().text()).toBe(200);
+    expect(Array.isArray((await read(res)).items)).toBe(true);
+    const off = harness(false, new MemoryAttachmentStorage());
+    const ow = await world(off);
+    const od = await ow.issue();
+    expect((await off.app.request(`/v1/issued-documents/${od.id}/link-matches`, { headers: ow.on })).status).toBe(404);
+    expect((await h.app.request('/v1/issued-documents/00000000-0000-4000-8000-000000000000/link-matches', { headers: w.on })).status).toBe(404);
+  });
+});

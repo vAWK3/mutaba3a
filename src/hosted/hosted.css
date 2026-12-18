@@ -4166,6 +4166,8 @@ button.hp-conv-file-open { cursor: pointer; }
 .hp-link-file-row[disabled] { color: var(--muted); cursor: default; }
 .hp-link-file-row small { color: var(--muted); font-size: var(--text-label); }
 .hp-link-kind { display: flex; flex-direction: column; gap: var(--space-3); }
+.hp-link-preview { display: flex; justify-content: center; }
+.hp-link-preview img, .hp-link-preview canvas { max-width: 100%; max-height: 240px; object-fit: contain; border-radius: var(--radius-sm); border: 1px solid var(--border); }
 .hp-link-label { color: var(--muted); font-size: var(--text-label); }
 .hp-link-file { margin: 0; overflow-wrap: anywhere; }
 .hp-link-file small { color: var(--muted); }

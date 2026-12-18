@@ -7,12 +7,13 @@ import { verifyUploadedObject } from '../attachments/verify.js';
 import { ApiError } from '../errors.js';
 import { isBusinessProfile } from '../personal-profile.js';
 import { MAX_ISSUED_PAPERS, serializePaper } from '../linked/issued-papers.js';
-import { MATCH_WINDOW_DAYS } from '../linked/linked-load.js';
+import { MATCH_WINDOW_DAYS, matchesFor } from '../linked/linked-load.js';
 import { rankMatches, type MatchSide } from '../matching/document-match.js';
 import { formatMoney, type Currency } from '../money.js';
 import type { ExpenseReceiptRecord, IssuedDocumentRecord, LedgerStore } from '../repositories/ports.js';
-import { IssuedDocumentIdParamSchema, IssuedPaperSchema, LinkTargetsQuerySchema, LinkTargetsSchema, PaperFromReceiptRequestSchema, ReceiptIdParamSchema } from '../schemas.js';
+import { IssuedDocumentIdParamSchema, IssuedPaperSchema, LinkMatchesSchema, LinkTargetsQuerySchema, LinkTargetsSchema, PaperFromReceiptRequestSchema, ReceiptIdParamSchema } from '../schemas.js';
 import { issuingProfileOf } from './issuing.js';
+import { serializeExpenseReceipt } from '../serializers.js';
 import type { AttachmentOptions } from './attachments.js';
 import { PERSON } from './security.js';
 import { errorResponses, notFoundResponse, validationResponse } from './shared.js';
@@ -20,6 +21,7 @@ import { errorResponses, notFoundResponse, validationResponse } from './shared.j
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
 const json = <T>(description: string, schema: T) => ({ description, content: { 'application/json': { schema } } });
 const SINCE = 'Since 1.471.0-mut2178.';
+const SINCE_MATCHES = 'Since 1.472.0-mut2200.';
 const GROUP_MAX = 20;
 const READ_MAX = 100;
 
@@ -99,6 +101,29 @@ export function paperLinkRoutes(store: LedgerStore, options: AttachmentOptions):
     return { party: sg?.vendorName?.value ?? null, number: sg?.documentNumber?.value ?? null, amountMinor: minorOf(sg?.totalMinor?.value), currency: sg?.currency?.value ?? null, date: sg?.date?.value ?? null };
   };
   const fold = (v: string | null | undefined) => (v ?? '').toLocaleLowerCase();
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/issued-documents/{documentId}/link-matches',
+      tags: ['Issuing'],
+      summary: 'To-review files that probably belong to this issued document (MUT-2200)',
+      description: `The "Matches" group of Link a document on an issued document: READY To-review files of this profile (credit notes left out) whose party is the document's customer and whose number, or amount, or date (within ${MATCH_WINDOW_DAYS} days) agrees, best first, at most 20. It only orders the choices; nothing links without a person's tap. 404 while LINKED_PAPERS is off. ${SINCE_MATCHES}`,
+      security: PERSON,
+      middleware: [requireScope('issuing:read')] as const,
+      request: { params: IssuedDocumentIdParamSchema },
+      responses: { 200: json('Ranked files', LinkMatchesSchema), ...notFoundResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      on(c);
+      const organization = await issuingProfileOf(store, c, 'read');
+      const doc = await store.issuing.getById(organization.id, c.req.valid('param').documentId);
+      if (!doc) throw new ApiError('NOT_FOUND', 'No such document');
+      const name = typeof doc.customer?.name === 'string' ? doc.customer.name : null;
+      const ranked = await matchesFor(store, organization.id, { party: name, number: String(doc.number), amountMinor: doc.grossMinor, currency: doc.currency, date: doc.documentDate });
+      return c.json({ items: ranked.map((r) => ({ receipt: serializeExpenseReceipt(r.item), matchedBy: r.matchedBy })) }, 200);
+    },
+  );
 
   app.openapi(
     createRoute({
