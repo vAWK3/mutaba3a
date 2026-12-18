@@ -87,7 +87,7 @@ const issuedBodies = (api: FakeApi) => api.log.filter((l) => l.method === 'POST'
 
 test('A new document starts with the customer’s last order number; typing replaces it', { tag: '@portal.issue-faster.order-prefill' }, async ({ page, step }) => {
   const api = world();
-  await page.route('**/v1/issuing/order-ref-suggestion**', (route) => route.fulfill({ json: { customerOrderRef: '4500-1182' } }));
+  await api.stub('**/v1/issuing/order-ref-suggestion**', (route) => route.fulfill({ json: { customerOrderRef: '4500-1182' } }));
   const drawer = page.getByRole('dialog', { name: 'Issue a document' });
 
   await step('Open the issue form, choose Quote and the customer', async () => {
@@ -95,7 +95,7 @@ test('A new document starts with the customer’s last order number; typing repl
     await page.getByTestId('issue-open').click();
     await drawer.getByRole('radio', { name: 'Quote' }).click();
     await drawer.getByRole('combobox', { name: 'Client' }).fill('Al-Nour');
-    await drawer.getByRole('option', { name: /Al-Nour/ }).click();
+    await drawer.getByRole('option', { name: /Al-Nour/ }).first().click();
   });
 
   await step('The order number starts with the one from the customer’s last document', async () => {
@@ -108,7 +108,7 @@ test('A new document starts with the customer’s last order number; typing repl
     await expect(drawer.getByTestId('issue-order-ref')).toHaveValue('PO-77');
     await expect(drawer.getByText('From this customer’s last document')).toHaveCount(0);
     await drawer.getByLabel('Description').fill('Brand identity');
-    await drawer.getByLabel('Price').fill('4000');
+    await drawer.getByLabel('Price', { exact: true }).fill('4000');
     await drawer.getByTestId('issue-submit').click();
   });
 
@@ -125,12 +125,8 @@ test('Issuing from a quote keeps the quote’s order number, not the customer’
     documentFeatures: { actions: true },
     issuedDocs: { [OFFICE_A]: [{ docType: 'QUOTE', number: 7, customerId: C1, customerName: 'Al-Nour Development', gross: '0.00', documentDate: daysAgo(4), lines: [{ description: 'Brand identity', unitPrice: '4000.00' }] }] },
   });
-  await page.route('**/v1/issuing/order-ref-suggestion**', (route) => route.fulfill({ json: { customerOrderRef: '4500-1182' } }));
-  await page.route(`**/v1/issued-documents/${QUOTE}/convert-start**`, async (route) => {
-    const response = await route.fetch();
-    const body = (await response.json()) as { start: Record<string, unknown> };
-    return route.fulfill({ response, json: { ...body, start: { ...body.start, customerOrderRef: 'QUOTE-PO-9' } } });
-  });
+  await api.stub('**/v1/issuing/order-ref-suggestion**', (route) => route.fulfill({ json: { customerOrderRef: '4500-1182' } }));
+  api.patchAnswer(`**/v1/issued-documents/${QUOTE}/convert-start**`, (body) => ({ ...body, start: { ...(body.start as Record<string, unknown>), customerOrderRef: 'QUOTE-PO-9' } }));
   const drawer = page.getByRole('dialog', { name: 'Issue a document' });
 
   await step('Open the quote and choose Issue from quote', async () => {
@@ -148,9 +144,9 @@ test('Issuing from a quote keeps the quote’s order number, not the customer’
 });
 
 /** The price-list routes, kept in memory so a saved item shows on the Price list page. */
-async function priceListRoutes(page: import('@playwright/test').Page): Promise<Record<string, unknown>[]> {
+async function priceListRoutes(api: FakeApi): Promise<Record<string, unknown>[]> {
   const items: Record<string, unknown>[] = [];
-  await page.route('**/v1/saved-items**', (route) => {
+  await api.stub('**/v1/saved-items**', (route) => {
     if (route.request().method() === 'POST') {
       const sent = route.request().postDataJSON() as { fromLine?: { description: string; language: string; kind: string; unitPrice: string; currency: string } };
       const line = sent.fromLine!;
@@ -169,16 +165,16 @@ const issueTypedLine = async (page: import('@playwright/test').Page, api: FakeAp
   await page.getByTestId('issue-open').click();
   await drawer.getByRole('radio', { name: 'Quote' }).click();
   await drawer.getByRole('combobox', { name: 'Client' }).fill('Al-Nour');
-  await drawer.getByRole('option', { name: /Al-Nour/ }).click();
+  await drawer.getByRole('option', { name: /Al-Nour/ }).first().click();
   await drawer.getByLabel('Description').fill('Logo refresh');
-  await drawer.getByLabel('Price').fill('1200');
+  await drawer.getByLabel('Price', { exact: true }).fill('1200');
   await drawer.getByTestId('issue-submit').click();
   return drawer;
 };
 
 test('After issuing, Save for next time offers the typed line ticked and Save adds it to the Price list', { tag: '@portal.issue-faster.save-for-next' }, async ({ page, step }) => {
   const api = world();
-  const items = await priceListRoutes(page);
+  const items = await priceListRoutes(api);
 
   await step('Issue a quote with a typed line', async () => {
     await issueTypedLine(page, api);
@@ -205,7 +201,7 @@ test('After issuing, Save for next time offers the typed line ticked and Save ad
 
 test('Not now on the Save for next time sheet saves nothing', { tag: '@portal.issue-faster.save-for-next-skip' }, async ({ page, step }) => {
   const api = world();
-  const items = await priceListRoutes(page);
+  const items = await priceListRoutes(api);
 
   await step('Issue a quote with a typed line', async () => {
     await issueTypedLine(page, api);
@@ -232,7 +228,7 @@ test('A line typed three times in recent documents shows in the picker and fills
     documentFeatures: { actions: true },
     issuedDocs: { [OFFICE_A]: [seed(1), seed(2), seed(3), { ...seed(4), lines: [{ description: 'Once only', unitPrice: '90.00' }] }] },
   });
-  await page.route('**/v1/saved-items**', (route) => route.fulfill({ json: { items: [] } }));
+  await api.stub('**/v1/saved-items**', (route) => route.fulfill({ json: { items: [] } }));
   const drawer = page.getByRole('dialog', { name: 'Issue a document' });
 
   await step('Open the issue form and type the first letters of the line', async () => {
@@ -252,8 +248,9 @@ test('A line typed three times in recent documents shows in the picker and fills
   await step('Pick the suggestion: the description and the price fill', async () => {
     await page.getByTestId('line-picker-option').first().click();
     await expect(drawer.getByLabel('Description')).toHaveValue('Site visit');
-    await expect(drawer.getByLabel('Price')).toHaveValue('350.00');
+    await expect(drawer.getByLabel('Price', { exact: true })).toHaveValue('350.00');
   });
+});
 
 test('The next document starts with the customer’s last order number, and issuing offers Save for next time', { tag: '@portal.issue-faster.save-after-issue' }, async ({ page, step }) => {
   const api = world();

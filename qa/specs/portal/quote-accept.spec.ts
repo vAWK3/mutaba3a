@@ -136,16 +136,12 @@ test('The owner sees the time of a customer acceptance, and only the day of one 
     issuedDocs: { [OFFICE_A]: [{ docType: 'QUOTE', number: 7, customerId: C1, customerName: 'Al-Nour Development', gross: '0.00', documentDate: daysAgo(6), lines: [{ description: 'Brand identity', unitPrice: '4000.00' }] }] },
   });
   let acceptance: Record<string, unknown> | null = null;
-  await page.route('**/acceptance', async (route) => {
+  await api.stub('**/acceptance', async (route) => {
     const sent = route.request().postDataJSON() as { name: string; acceptedOn: string };
     acceptance = { name: sent.name, at: new Date().toISOString(), on: sent.acceptedOn, source: 'OWNER' };
     return route.fulfill({ status: 201, json: acceptance });
   });
-  await page.route(`**/v1/issued-documents/${QUOTE}`, async (route) => {
-    const response = await route.fetch();
-    const body = (await response.json()) as Record<string, unknown>;
-    return route.fulfill({ response, json: { ...body, acceptance } });
-  });
+  api.patchAnswer(`**/v1/issued-documents/${QUOTE}`, (body) => ({ ...body, acceptance }));
   const earlier = daysAgo(3);
 
   await step('Open the quote, press Mark as accepted, pick an earlier day and save', async () => {
