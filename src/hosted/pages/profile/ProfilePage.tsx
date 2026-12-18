@@ -12,6 +12,8 @@ import { trackProfileSettingsOpened, type ProfileSettingsEntry } from '../../ana
 import { CategoriesDrawer } from '../../components/CategoriesDrawer';
 import { BusinessDetailsPane } from '../../components/BusinessDetailsDrawer';
 import { HidePersonalRow } from '../../components/HidePersonalRow';
+import { ContactImportSection } from '../../components/transfer/ContactImportSection';
+import { ListExportSection } from '../../components/transfer/ListExportSection';
 import { MalafatMembersSection } from '../../components/MalafatMembersSection';
 import { ProfileBanner } from '../../components/ProfileBanner';
 import type { ProfileBanner as ProfileBannerValue } from '../../components/profileApiErrors';
@@ -196,6 +198,10 @@ function Pane({ section, work, edited, search }: { section: ProfileSection; work
       return <EmployeesPage profile={edited} search={{ ...(search.employee ? { employee: search.employee } : {}), ...(search.form101 ? { form101: search.form101 } : {}) }} embedded />;
     case 'categories':
       return <CategoriesPane edited={edited} />;
+    case 'import':
+      return <ContactImportSection profile={edited} />;
+    case 'export':
+      return <ListExportSection profile={edited} />;
     case 'members':
       return <MalafatMembersSection profileId={edited.id} />;
   }

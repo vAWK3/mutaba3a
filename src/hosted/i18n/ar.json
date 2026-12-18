@@ -67,6 +67,98 @@
       "hidden": "تم إخفاء المصاريف الشخصية",
       "undo": "تراجع"
     },
+    "transfer": {
+      "errors": {
+        "network": "لا يوجد اتصال. حاول مرة أخرى."
+      },
+      "import": {
+        "title": "استيراد من ملف",
+        "kind": "ماذا تستورد",
+        "customers": "الزبائن",
+        "suppliers": "الموردون",
+        "fileTypes": "CSV أو Excel · حتى 5 ميغابايت · حتى 2000 صف",
+        "choose": "اختيار ملف",
+        "tooLarge": "الملف أكبر من 5 ميغابايت",
+        "failed": "تعذّر استيراد الملف",
+        "rows": "{count} صف",
+        "columns": "الأعمدة",
+        "column": "العمود في الملف",
+        "fills": "يذهب إلى",
+        "skipColumn": "بدون استيراد",
+        "nameNeeded": "اختر عمود الاسم",
+        "check": "تحقق",
+        "back": "رجوع",
+        "cancel": "إلغاء",
+        "field": {
+          "name": "الاسم",
+          "taxId": "الرقم الضريبي",
+          "email": "البريد الإلكتروني",
+          "phone": "الهاتف",
+          "address": "العنوان",
+          "contactName": "جهة الاتصال",
+          "kind": "النوع",
+          "country": "الدولة",
+          "registrationNo": "رقم التسجيل"
+        },
+        "counts": "{create} جديد · {duplicate} موجود · {invalid} غير صالح",
+        "rowN": "الصف {n}",
+        "outcome": {
+          "duplicate": "موجود",
+          "duplicate_in_file": "يكرر الصف {n}",
+          "invalid": "غير صالح"
+        },
+        "decision": {
+          "skip": "تخطّي",
+          "create": "إنشاء رغم ذلك",
+          "merge": "ملء الحقول الفارغة"
+        },
+        "run": {
+          "zero": "استيراد {count}",
+          "one": "استيراد {count}",
+          "two": "استيراد {count}",
+          "few": "استيراد {count}",
+          "many": "استيراد {count}",
+          "other": "استيراد {count}"
+        },
+        "imported": {
+          "zero": "تم استيراد {count}",
+          "one": "تم استيراد {count}",
+          "two": "تم استيراد {count}",
+          "few": "تم استيراد {count}",
+          "many": "تم استيراد {count}",
+          "other": "تم استيراد {count}"
+        },
+        "result": "{created} أُنشئ · {merged} حُدّث · {skipped} تُخطّي · {refused} رُفض",
+        "another": "استيراد ملف آخر"
+      },
+      "export": {
+        "title": "تصدير",
+        "list": "القائمة",
+        "format": "نوع الملف",
+        "run": "تصدير",
+        "done": {
+          "zero": "صُدّر {count} صف",
+          "one": "صُدّر {count} صف",
+          "two": "صُدّر {count} صف",
+          "few": "صُدّر {count} صفوف",
+          "many": "صُدّر {count} صفًا",
+          "other": "صُدّر {count} صف"
+        },
+        "failed": "تعذّر التصدير",
+        "tooLarge": "عدد الصفوف كبير. ضيّق القائمة أولًا.",
+        "lists": {
+          "income": "الدخل",
+          "expenses": "المصاريف",
+          "customers": "الزبائن",
+          "documents": "المستندات",
+          "suppliers": "الموردون"
+        },
+        "formats": {
+          "csv": "CSV",
+          "xlsx": "Excel"
+        }
+      }
+    },
     "profilePage": {
       "sections": {
         "details": "التفاصيل",
@@ -77,6 +169,8 @@
         "invoicing": "الفوترة",
         "employees": "الموظفون",
         "categories": "التصنيفات",
+        "import": "استيراد من ملف",
+        "export": "تصدير",
         "members": "الأعضاء",
         "firm": "الفريق"
       },

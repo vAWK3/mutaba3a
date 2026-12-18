@@ -67,6 +67,89 @@
       "hidden": "הוצאות אישיות הוסתרו",
       "undo": "ביטול פעולה"
     },
+    "transfer": {
+      "errors": {
+        "network": "אין חיבור. נסו שוב."
+      },
+      "import": {
+        "title": "ייבוא מקובץ",
+        "kind": "מה לייבא",
+        "customers": "לקוחות",
+        "suppliers": "ספקים",
+        "fileTypes": "CSV או Excel · עד 5MB · עד 2,000 שורות",
+        "choose": "בחירת קובץ",
+        "tooLarge": "הקובץ גדול מ-5MB",
+        "failed": "לא ניתן לייבא את הקובץ",
+        "rows": "{count} שורות",
+        "columns": "עמודות",
+        "column": "עמודה בקובץ",
+        "fills": "נכנסת ל",
+        "skipColumn": "לא מיובאת",
+        "nameNeeded": "בחרו את עמודת השם",
+        "check": "בדיקה",
+        "back": "חזרה",
+        "cancel": "ביטול",
+        "field": {
+          "name": "שם",
+          "taxId": "מספר עוסק",
+          "email": "אימייל",
+          "phone": "טלפון",
+          "address": "כתובת",
+          "contactName": "איש קשר",
+          "kind": "סוג",
+          "country": "מדינה",
+          "registrationNo": "מספר רישום"
+        },
+        "counts": "{create} חדשים · {duplicate} כבר קיימים · {invalid} לא תקינים",
+        "rowN": "שורה {n}",
+        "outcome": {
+          "duplicate": "כבר קיים",
+          "duplicate_in_file": "חוזר על שורה {n}",
+          "invalid": "לא תקין"
+        },
+        "decision": {
+          "skip": "דילוג",
+          "create": "ליצור בכל זאת",
+          "merge": "מילוי שדות ריקים"
+        },
+        "run": {
+          "one": "ייבוא {count}",
+          "two": "ייבוא {count}",
+          "other": "ייבוא {count}"
+        },
+        "imported": {
+          "one": "{count} יובא",
+          "two": "{count} יובאו",
+          "other": "{count} יובאו"
+        },
+        "result": "{created} נוצרו · {merged} עודכנו · {skipped} דולגו · {refused} נדחו",
+        "another": "ייבוא קובץ נוסף"
+      },
+      "export": {
+        "title": "ייצוא",
+        "list": "רשימה",
+        "format": "סוג קובץ",
+        "run": "ייצוא",
+        "done": {
+          "one": "{count} שורה יוצאה",
+          "two": "{count} שורות יוצאו",
+          "other": "{count} שורות יוצאו"
+        },
+        "failed": "הייצוא נכשל",
+        "tooLarge": "יותר מדי שורות. צמצמו את הרשימה קודם.",
+        "lists": {
+          "income": "הכנסות",
+          "expenses": "הוצאות",
+          "customers": "לקוחות",
+          "documents": "מסמכים",
+          "suppliers": "ספקים"
+        },
+        "formats": {
+          "csv": "CSV",
+          "xlsx": "Excel"
+        }
+      }
+    },
     "profilePage": {
       "sections": {
         "details": "פרטים",
@@ -77,6 +160,8 @@
         "invoicing": "הפקת מסמכים",
         "employees": "עובדים",
         "categories": "קטגוריות",
+        "import": "ייבוא מקובץ",
+        "export": "ייצוא",
         "members": "חברים",
         "firm": "צוות"
       },

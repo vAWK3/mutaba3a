@@ -28,6 +28,8 @@ export interface ProfileSectionGates {
   issuing?: boolean;
 }
 
+const featureOn = (me: Me, feature: string): boolean => me.user.features?.includes(feature) === true;
+
 /** Personal (the built-in one or an owned Personal profile): Details and Categories only (AC 2). */
 const isPersonal = (profile: HostedProfile) => profile.isPersonalDefault || profile.type === 'PERSONAL';
 
@@ -45,6 +47,9 @@ export function profilePageRows(me: Me, profile: HostedProfile, gates: ProfileSe
   section('invoicing', !gates.local && !personal && (owner || mayAskOnMalafatFirm(profile)) && gates.invoicing);
   section('employees', employeesOpen(me, profile, gates.local));
   section('categories', owner && gates.writable && !isSubmitter(profile));
+  // MUT-2222: Import from file and Export, two sections (final-w3 = B), each only where its server flag is on.
+  section('import', !gates.local && !personal && owner && gates.writable && !isSubmitter(profile) && featureOn(me, 'contact_import'));
+  section('export', !gates.local && !personal && !isSubmitter(profile) && featureOn(me, 'list_export'));
   if (maySeeTeamPage(profile)) rows.push({ kind: 'team' });
   section('members', !gates.local && profile.managedInMalafat === true && maySeeMembers(profile));
   return rows;
