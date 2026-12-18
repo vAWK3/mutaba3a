@@ -1,3 +1,9 @@
+## 2026-12-18 - Portal (MUT-2139) + QA specs: Suggested shows on an empty Categories drawer; 7 release-QA spec-drift fixes
+
+- Why: Basel decided the 7 drift cases from the after-web-v0.19.1 QA run. Product: a business with no categories saw only "No categories yet" and never the Suggested offers.
+- Changed: `CategoriesDrawer` Empty state renders `CategorySuggested` above it (category_setup only; same component and copy); its New category action stays. Specs: categories picker-groups, match-other-language and new-inline locators scoped to the category listbox and `exact` Add; delivery-note switch-owner Tax invoice chip no longer matches Tax invoice/receipt; get-started card-appears and dismiss-removes expect "Scan your first document" (MUT-2035).
+- Files: `src/hosted/components/CategoriesDrawer.tsx`, `src/hosted/components/__tests__/CategoriesDrawerSuggested.test.tsx`, `qa/specs/portal/{categories,delivery-note,get-started}.spec.ts`.
+
 ## 2026-12-18 - API (MUT-2178, release fix): papers/from-receipt answers 404 while RECEIPTS_LIBRARY is off
 
 Why: it reads the receipts library like link-targets, which was gated earlier today; Basel: "should be gated". Files: server/src/routes/paper-links.ts, server/src/__tests__/routes-paper-from-receipt.test.ts.
