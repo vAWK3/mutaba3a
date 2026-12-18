@@ -118,6 +118,63 @@
         "markDay": "التاريخ",
         "failed": "لم يُحفظ. حاول مجددًا."
       },
+      "papers": {
+        "whatsapp": "واتساب",
+        "mail": "بريد",
+        "copyLink": "نسخ الرابط",
+        "until": "حتى {date}",
+        "expiresIn": {
+          "one": "ينتهي بعد يوم",
+          "two": "ينتهي بعد يومين",
+          "few": "ينتهي بعد {count} أيام",
+          "many": "ينتهي بعد {count} يومًا",
+          "other": "ينتهي بعد {count} يوم"
+        },
+        "expiresToday": "ينتهي اليوم",
+        "expired": "انتهى في {date}",
+        "add": "أضف",
+        "edit": "تعديل",
+        "share": "مشاركة",
+        "open": "فتح",
+        "remove": "حذف",
+        "removed": "حُذف {paper}",
+        "undo": "تراجع",
+        "checking": "يُفحص الملف",
+        "loadErr": "تعذّر تحميل الأوراق",
+        "retry": "حاول مجددًا",
+        "offline": "لا اتصال",
+        "editTitle": "{paper}",
+        "file": "الملف",
+        "drop": "أفلت ملفًا هنا أو اخترْه",
+        "fileTypes": "PDF أو JPG أو PNG · حتى 15 ميغابايت",
+        "replaceFile": "اختر ملفًا آخر",
+        "issuedOn": "تاريخ الإصدار · اختياري",
+        "expiresOn": "تاريخ الانتهاء · اختياري",
+        "errType": "نوع الملف غير مدعوم",
+        "errSize": "الملف فارغ أو أكبر من 15 ميغابايت",
+        "saveErr": "لم تُحفظ الورقة",
+        "shareTitle": "مشاركة {paper}",
+        "linkFor": "الرابط صالح لـ",
+        "days": {
+          "one": "يوم",
+          "two": "يومين",
+          "few": "{count} أيام",
+          "many": "{count} يومًا",
+          "other": "{count} يوم"
+        },
+        "linkCopied": "نُسخ الرابط",
+        "linkErr": "لم يُنشأ الرابط",
+        "linkCap": "هناك 10 روابط فعّالة. أوقف أحدها أولًا.",
+        "notReady": "الملف ما زال قيد الفحص",
+        "active": "روابط فعّالة",
+        "opened": "فُتح: {count}",
+        "ends": "ينتهي {date}",
+        "stop": "أوقف",
+        "stopped": "أُوقف الرابط",
+        "channelGroup": "مشاركة عبر",
+        "readOnly": "للقراءة فقط",
+        "openErr": "تعذّر فتح الملف"
+      },
     "officeBook": {
       "recordIncome": "تسجيل دخل",
       "band": "دفتر {client}",
@@ -254,6 +311,7 @@
       "sections": {
         "details": "التفاصيل",
         "business": "تفاصيل المصلحة",
+        "papers": "أوراق المصلحة",
         "brand": "الهوية التجارية",
         "owners": "المالكون",
         "accountant": "المحاسب",
@@ -9307,7 +9365,8 @@
         "receipts_asked": "طُلبت إيصالات",
         "period_ready": "{client}: فترة جاهزة للمراجعة",
         "accountant_accepted": "قُبلت الدعوة · {accountant}",
-        "quote_accepted": "قُبل عرض السعر · {quote}"
+        "quote_accepted": "قُبل عرض السعر · {quote}",
+        "business_paper_expiring": "ورقة تنتهي قريبًا"
       }
     },
     "special": {

@@ -107,6 +107,15 @@ export type Payslip = Schemas['Payslip'];
 export type PayslipReading = Schemas['PayslipReading'];
 export type PayrollDownload = Schemas['PayrollDownload'];
 export type PayrollMonthStatus = Schemas['PayrollMonthStatus'];
+export type BusinessPapers = Schemas['BusinessPapers'];
+export type BusinessPaperRow = BusinessPapers['items'][number];
+export type BusinessPaperKind = BusinessPaperRow['kind'];
+export type BusinessPaperVersion = NonNullable<Schemas['BusinessPaperVersion']>;
+export type BusinessPaperLink = Schemas['BusinessPaperLink'];
+export type BusinessPaperUpload = Schemas['BusinessPaperUpload'];
+export type BusinessPaperUploadRequest = Schemas['BusinessPaperUploadRequest'];
+export type BusinessPaperPutRequest = Schemas['BusinessPaperPutRequest'];
+export type BusinessPaperPatchRequest = Schemas['BusinessPaperPatchRequest'];
 export type UploadLinkCreated = Schemas['UploadLinkCreated'];
 export type UploadLinkCheck = Schemas['UploadLinkCheck'];
 /** Which door a payroll call goes through: the owner's profile route, or an accountant's client route (ADR-395). */
@@ -805,7 +814,7 @@ const CHANGE_PASSWORD_PATH = '/v1/me/password';
 // MUT-535: the monthly summary's opt-out page is the server's: it changes an account's mail, signed in here or not.
 // MUT-710: mailing a new second-step code is the server's: the page is signed out while it runs.
 // MUT-1384 (ADR-470 §8): a signed-out question goes to the server, never the in-page backend.
-const ALWAYS_REMOTE = /^\/v1\/(upload-links|sessions|account-setup|self-service|signups|account-recovery|sign-in-codes|passkey-challenges|oauth|accountant-invites|invitations|share-links|form-101|join|auth\/malafat|mail-preferences|two-factor|receipt-email\/verify|support\/public)(\/|\?|$)/;
+const ALWAYS_REMOTE = /^\/v1\/(upload-links|sessions|account-setup|self-service|signups|account-recovery|sign-in-codes|passkey-challenges|oauth|accountant-invites|invitations|share-links|business-paper-links|form-101|join|auth\/malafat|mail-preferences|two-factor|receipt-email\/verify|support\/public)(\/|\?|$)/;
 /**
  * MUT-562: a share link's visitor routes answer 401 SHARE_VIEW_EXPIRED when the visitor's 8 hours end. That is the
  * link page's own PIN-again state, never the end of whoever is signed in on this browser.
@@ -2171,6 +2180,22 @@ export const api = {
   // MUT-665: a live statement link's visitor. The token travels in the body only; no profile, no session needed.
   viewStatementLink: (token: string, signal?: AbortSignal) => request<Schemas['LiveStatement']>('POST', '/v1/statement-links/view', { body: { token }, signal }),
   statementLinkPdf: async (token: string) => (await send('POST', '/v1/statement-links/pdf', { body: { token }, accept: 'application/pdf' })).blob(),
+
+  // MUT-2224 (epic MUT-2005, server MUT-2012): the business papers, one row per kind; the public page's view needs no profile or session.
+  businessPapers: (profileId: string, signal?: AbortSignal) => request<BusinessPapers>('GET', '/v1/business-papers', { profileId, signal }),
+  startBusinessPaperUpload: (profileId: string, kind: BusinessPaperKind, body: BusinessPaperUploadRequest) =>
+    request<BusinessPaperUpload>('POST', `/v1/business-papers/${kind}/upload`, { profileId, body }),
+  completeBusinessPaperUpload: (profileId: string, fileId: string) => request<NonNullable<Schemas['BusinessPaperFile']>>('POST', `/v1/business-papers/files/${encodeURIComponent(fileId)}/complete`, { profileId, body: {} }),
+  saveBusinessPaper: (profileId: string, kind: BusinessPaperKind, body: BusinessPaperPutRequest) => request<BusinessPaperVersion>('PUT', `/v1/business-papers/${kind}`, { profileId, body }),
+  updateBusinessPaperDates: (profileId: string, kind: BusinessPaperKind, body: BusinessPaperPatchRequest) => request<BusinessPaperVersion>('PATCH', `/v1/business-papers/${kind}`, { profileId, body }),
+  removeBusinessPaper: (profileId: string, kind: BusinessPaperKind) => request<BusinessPaperVersion>('DELETE', `/v1/business-papers/${kind}`, { profileId }),
+  restoreBusinessPaper: (profileId: string, kind: BusinessPaperKind) => request<BusinessPaperVersion>('POST', `/v1/business-papers/${kind}/restore`, { profileId, body: {} }),
+  businessPaperFile: (profileId: string, kind: BusinessPaperKind) => request<{ url: string; expiresAt: string }>('GET', `/v1/business-papers/${kind}/file`, { profileId }),
+  businessPaperLinks: (profileId: string, signal?: AbortSignal) => request<{ items: BusinessPaperLink[] }>('GET', '/v1/business-papers/links', { profileId, signal }),
+  createBusinessPaperLink: (profileId: string, kind: BusinessPaperKind, expiresInDays: 1 | 7 | 30) =>
+    request<BusinessPaperLink>('POST', `/v1/business-papers/${kind}/links`, { profileId, body: { expiresInDays } }),
+  revokeBusinessPaperLink: (profileId: string, linkId: string) => request<BusinessPaperLink>('DELETE', `/v1/business-paper-links/${encodeURIComponent(linkId)}`, { profileId }),
+  viewBusinessPaperLink: (token: string, signal?: AbortSignal) => request<Schemas['PublicBusinessPaper']>('POST', '/v1/business-paper-links/view', { body: { token }, signal }),
 
   // MUT-995 (epic MUT-989): payroll, both doors. Nothing here is signed out (the signed-out portal never holds employees).
   payrollEmployees: (door: PayrollDoor, signal?: AbortSignal) => request<Schemas['EmployeeList']>('GET', `${payrollBase(door)}/employees`, { signal }),

@@ -1,7 +1,9 @@
 import type { HostedProfile, Me } from '../../api/client';
 import { ownersSectionVisible } from '../../data/profileRules';
 import { isSubmitter, maySeeTeamPage, maySeeMembers } from '../../data/roleAccess';
+import { papersOn } from '../../data/paperRules';
 import { businessDetailsOpen } from '../../data/taxIdentityRules';
+import { isBusinessProfile } from '../../data/profileKind';
 import { parseSetupStepSearch } from '../../components/setupHint';
 import { parseBrandTabSearch } from '../brand/brandRules';
 import { backOf, type ProfileSection } from '../../shell/youRoutes';
@@ -11,7 +13,7 @@ import { mayAskOnMalafatFirm } from '../../data/malafatFirm';
 
 /**
  * MUT-1657 (You area, ux §1.2 + R1): the rows of one profile's settings page, in order. Who and what it is, who can see
- * it, then what it does: Details · Business details · Owners · Accountant · Invoicing · Employees · Categories · Firm ·
+ * it, then what it does: Details · Business details · Business papers · Owners · Accountant · Invoicing · Employees · Categories · Firm ·
  * Members. Firm is a work page, so its row leaves the settings page (`kind: 'team'`). Pure: every role is a unit test.
  * MUT-1883: Branding follows Business details, on a business profile whose issuing answers, for its owners and a Malafat
  * firm's Partners and Bookkeepers (a Bookkeeper reads it).
@@ -40,6 +42,8 @@ export function profilePageRows(me: Me, profile: HostedProfile, gates: ProfileSe
   const owner = profile.owned === true;
   // Basel 2026-12-10: bookkeepers and accountants keep Business details as they had it (the owner-only rule was only the entry row's)
   section('business', !gates.local && !personal && !isSubmitter(profile) && businessDetailsOpen(me, profile));
+  // MUT-2224: the business papers beside Business details, for any role that reads it, on a server with BUSINESS_PAPERS on
+  section('papers', !gates.local && !personal && !isSubmitter(profile) && isBusinessProfile(profile) && papersOn(me.user.features));
   section('brand', !gates.local && !personal && profile.business === true && (owner || mayAskOnMalafatFirm(profile)) && gates.issuing === true);
   section('owners', !gates.local && !personal && ownersSectionVisible(profile));
   section('accountant', !personal && sharingOpen(me, profile, gates.local));

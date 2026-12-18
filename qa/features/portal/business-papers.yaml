@@ -1,0 +1,41 @@
+app: portal
+area: business-papers
+title: Business papers under the profile's settings, shared by link
+tier: secondary
+# MUT-2224 (epic MUT-2005, server MUT-2012, W3 final). Needs BUSINESS_PAPERS on (the `business_papers` feature).
+paths:
+  - src/hosted/components/papers/PapersSection.tsx
+  - src/hosted/components/papers/PaperEditDrawer.tsx
+  - src/hosted/components/papers/PaperShareDrawer.tsx
+  - src/hosted/components/papers/papers.css
+  - src/hosted/data/paperRules.ts
+  - src/hosted/data/paperQueries.ts
+  - src/hosted/analytics/businessPaperAnalytics.ts
+  - src/hosted/pages/business-paper-link/BusinessPaperLinkPage.tsx
+  - src/hosted/pages/business-paper-link/paperLinkCopy.ts
+  - src/hosted/pages/profile/profileSections.ts
+features:
+  - id: upload-share
+    title: Upload a withholding certificate with an expiry, share it for 7 days, open the link signed out, stop it, and the link shows the calm page
+    tier: secondary
+    tickets: [MUT-2224]
+    steps:
+      - Open Business papers in the profile's settings and press Add on the withholding tax certificate
+      - Choose a PDF, set an expiry date and Save
+      - Press Share, keep 7 days and press Copy link
+      - Open the link signed out
+      - Back in the settings, press Stop on the active link, then open the link again
+    expect:
+      - The row shows the paper with its expiry; only an expiring or expired paper carries a coloured badge
+      - The link is made for 7 days and copied
+      - The signed-out page shows the business name, the paper and Download
+      - After Stop the link page says one calm line and offers no Download
+  - id: expiring-badge
+    title: A paper expiring within 30 days shows the only coloured state, a missing paper stays quiet
+    tier: secondary
+    tickets: [MUT-2224]
+    steps:
+      - Open Business papers with one paper expiring in 10 days and one kind missing
+    expect:
+      - The expiring row reads Expires in 10 days in the warning colour
+      - The missing row shows only Add

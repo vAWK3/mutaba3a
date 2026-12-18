@@ -493,6 +493,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-648 | Category groups and icons are server data; templates are preset-key lists; the categories review is a stored act (MUT-2136, epic MUT-1402, 2026-12-18) |  | 2026-12-18 |
 | ADR-649 | Saved items are per-profile copies, never references; VAT stays dated on the document (MUT-2007, epic MUT-2005, 2026-12-18) |  | 2026-12-18 |
 | ADR-680 | One Remind drawer for every entry point; Home's weekly card keeps its hidden state on the device (MUT-2212, epic MUT-2005, 2026-12-18) |  | 2026-12-18 |
+| ADR-690 | Business papers are their own profile settings section; the public page speaks the visitor's language; a share link is made at the channel tap (MUT-2224, epic MUT-2005, 2026-12-18) |  | 2026-12-18 |
 <!-- index:end -->
 
 ---
@@ -12205,3 +12206,8 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 ## ADR-692 - Portal Import and Export as two settings sections (MUT-2222)
 **Decision.** Import from file and Export are separate profile sections (final-w3 = B), each shown only with its server flag. Import never writes before the last button and creates a duplicate only on the person's Create anyway. Export takes the whole list (no on-screen filters yet) and saves the server's one-time stream as a Blob. No portal analytics events; the servers' own events cover both.
+
+## ADR-690: Business papers are their own profile settings section; the public page speaks the visitor's language; a share link is made at the channel tap (MUT-2224, epic MUT-2005, 2026-12-18)
+
+**Decision.** W3 final (Basel, 2026-12-18) splits import, export and papers into three settings sections, so papers are the `papers` section after Business details, shown on a business profile when `business_papers` is on, to every role that reads the profile; writes are for owners and co-owners (`profile.owned`), the accountant reads and opens. A row is quiet unless the paper is expiring (30 days out) or expired. The share drawer picks 1, 7 (default) or 30 days and then a channel; the link is made at that tap so no unused link takes one of the 10 live slots, and WhatsApp opens its window in the tap. The public `/bp#token` page reuses the statement link's shell and the visitor's browser language (Arabic when unknown), and says one line when the link is gone. Stop has no Undo (the server has no restore for links); removing a paper does (restore, 30 days).
+**Consequences.** `business_paper_shared` gains `channel` (contract 2.209.0, renumber on merge). Number collision: 690 claimed for this stack; renumber on merge.

@@ -106,6 +106,59 @@
         "markDay": "תאריך",
         "failed": "לא נשמר. נסו שוב."
       },
+      "papers": {
+        "whatsapp": "וואטסאפ",
+        "mail": "מייל",
+        "copyLink": "העתקת קישור",
+        "until": "עד {date}",
+        "expiresIn": {
+          "one": "פג תוקף בעוד יום",
+          "two": "פג תוקף בעוד יומיים",
+          "other": "פג תוקף בעוד {count} ימים"
+        },
+        "expiresToday": "פג תוקף היום",
+        "expired": "פג תוקף ב-{date}",
+        "add": "הוספה",
+        "edit": "עריכה",
+        "share": "שיתוף",
+        "open": "פתיחה",
+        "remove": "הסרה",
+        "removed": "{paper} הוסר",
+        "undo": "ביטול",
+        "checking": "הקובץ נבדק",
+        "loadErr": "המסמכים לא נטענו",
+        "retry": "נסו שוב",
+        "offline": "אין חיבור",
+        "editTitle": "{paper}",
+        "file": "קובץ",
+        "drop": "גררו לכאן קובץ או בחרו אחד",
+        "fileTypes": "PDF, JPG או PNG · עד 15MB",
+        "replaceFile": "בחירת קובץ אחר",
+        "issuedOn": "תאריך הנפקה · רשות",
+        "expiresOn": "תאריך תפוגה · רשות",
+        "errType": "סוג הקובץ אינו נתמך",
+        "errSize": "הקובץ ריק או גדול מ-15MB",
+        "saveErr": "המסמך לא נשמר",
+        "shareTitle": "שיתוף {paper}",
+        "linkFor": "הקישור תקף",
+        "days": {
+          "one": "יום",
+          "two": "יומיים",
+          "other": "{count} ימים"
+        },
+        "linkCopied": "הקישור הועתק",
+        "linkErr": "הקישור לא נוצר",
+        "linkCap": "יש 10 קישורים פעילים. הפסיקו אחד קודם.",
+        "notReady": "הקובץ עדיין נבדק",
+        "active": "קישורים פעילים",
+        "opened": "נפתח: {count}",
+        "ends": "מסתיים {date}",
+        "stop": "הפסקה",
+        "stopped": "הקישור הופסק",
+        "channelGroup": "שיתוף ב",
+        "readOnly": "לקריאה בלבד",
+        "openErr": "הקובץ לא נפתח"
+      },
     "officeBook": {
       "recordIncome": "רישום הכנסה",
       "band": "כרטסת {client}",
@@ -233,6 +286,7 @@
       "sections": {
         "details": "פרטים",
         "business": "פרטי העסק",
+        "papers": "מסמכי העסק",
         "brand": "מיתוג",
         "owners": "בעלים",
         "accountant": "רואה החשבון",
@@ -8835,7 +8889,8 @@
         "receipts_asked": "התבקשו קבלות",
         "period_ready": "{client}: תקופה מוכנה לבדיקה",
         "accountant_accepted": "ההזמנה אושרה · {accountant}",
-        "quote_accepted": "הצעת המחיר אושרה · {quote}"
+        "quote_accepted": "הצעת המחיר אושרה · {quote}",
+        "business_paper_expiring": "מסמך עומד לפוג"
       }
     },
     "special": {

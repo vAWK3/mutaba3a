@@ -65,6 +65,7 @@ import { DeviceCheckPage } from './pages/device-check/DeviceCheckPage';
 import { ShareLinkPage } from './pages/share-link/ShareLinkPage';
 import { StatementLinkPage } from './pages/statement-link/StatementLinkPage';
 import { QuoteLinkPage } from './pages/quote-link/QuoteLinkPage';
+import { BusinessPaperLinkPage } from './pages/business-paper-link/BusinessPaperLinkPage';
 import { ClientBooksPage } from './pages/client-books/ClientBooksPage';
 import { ClientBookPage } from './pages/client-books/ClientBookPage';
 import { ClientDetailsPage } from './pages/client-books/ClientDetailsPage';
@@ -229,6 +230,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
   const statementLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/s', component: StatementLinkPage });
   /** MUT-2214 (MUT-2010): a quote's public page; the token in the fragment. */
   const quoteLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/q', component: QuoteLinkPage });
+  // MUT-2224 (server MUT-2012): a business paper's public page, `/bp#<token>`.
+  const businessPaperLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/bp', component: BusinessPaperLinkPage });
   /** MUT-535 (D8): the monthly summary mail's turn-it-off page; its signed token names the person. */
   const mailOffRoute = createRoute({ getParentRoute: () => rootRoute, path: '/mail-off', component: MailOffPage });
   /** MUT-998 (epic MUT-989): an employee's upload link; public, the token in the fragment, opens in Arabic. */
@@ -1027,6 +1030,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     shareLinkRoute,
     statementLinkRoute,
     quoteLinkRoute,
+    businessPaperLinkRoute,
     mailOffRoute,
     uploadLinkRoute,
     form101Route,
