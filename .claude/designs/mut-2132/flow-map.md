@@ -42,9 +42,11 @@ A payment recorded on the document's income without a document (Income, the clie
 All documents reachable through `originalId` (credit note → original; receipt / tax invoice/receipt → the invoice it applies to) and `QuoteConversion` (quote → documents issued from it), from the root, in issue order. Cancelled and credited documents appear with their state; nothing is hidden.
 
 ## Questions for the accountant
-1. Receipt first, tax invoice after, for a registered business: offer it as the main step, or not at all? **Answered by Basel 2026-12-17: yes, main step (MUT-2167).** Still for the accountant: the VAT period (default: the 305's date).
-2. Transaction invoice then Tax invoice (before payment): keep as an "other" step? **Answered by Basel 2026-12-17: yes, and the 300 closes (MUT-2168).**
-3. Goods: Delivery note → Tax invoice → Receipt; one tax invoice from several delivery notes. **Open: Basel asks the accountant.** Meanwhile the delivery note is built (MUT-2143, flag `delivery_notes`); the invoice from notes waits (MUT-2173; rules in `../mut-2133/delivery-note/rules.md`).
+Posted on MUT-2148 on 2026-12-18.
+1. **VAT period (MUT-2167, ADR-642):** a tax invoice issued after its receipt uses the tax invoice's date for now. Is that right? (Basel's Q1 = yes on the step itself, 2026-12-17.)
+2. Transaction invoice then Tax invoice (before payment): kept as an "other" step. **Answered by Basel 2026-12-17: yes, and the 300 closes (MUT-2168).**
+3. **Flow map Q3 (MUT-2173):** is the order delivery note → tax invoice → receipt? Can one tax invoice cover several delivery notes? Meanwhile the delivery note is built (MUT-2143, flag `delivery_notes`, on in the next release, Basel 2026-12-18); the invoice from notes waits (rules in `../mut-2133/delivery-note/rules.md`).
+4. **Software registration (MUT-567):** does adding document code 200 (delivery note) require updating the software registration with the Tax Authority?
 
 ## Outside papers in the chain (planned, epic MUT-2175)
 Basel 2026-12-17: papers from outside MTB3A (an uploaded PDF or photo, a document issued in another app) can be linked into a document's chain, on income and on expenses. They carry no money and never create a next step; they show in Linked documents beside the chain. Plan: `../linked-papers/plan.md`.

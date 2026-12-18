@@ -59,7 +59,7 @@ import { pairForApprove } from '../books-check/approve-pair.js';
 import { firmRoleOf, roleNotPermitted } from '../auth/firm-roles.js';
 import { assertReceiptExpenseWritable, type ReceiptChange } from '../expenses/receipt-lock.js';
 import { receiptChecksOf } from './books-check.js';
-import { loadSubjects } from '../books-check/subjects.js';
+import { liveFindings, loadSubjects } from '../books-check/subjects.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
 import { PERSON, PERSON_OR_MALAFAT } from './security.js';
 
@@ -135,7 +135,9 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
     const findings = await store.booksCheck.openFindingsForReceipts(organization.id, receiptIds);
     // MUT-1219: the other side of every finding on the page, from one read per table.
     const subjects = access === 'full' ? await loadSubjects(store, organization.id, findings, options.scanning !== false) : undefined;
-    return (id) => receiptChecksOf(findings, id, access, subjects);
+    // MUT-2089: a finding whose other record was deleted since the run is no check of this receipt any more.
+    const live = subjects ? liveFindings(findings, subjects) : findings;
+    return (id) => receiptChecksOf(live, id, access, subjects);
   }
 
   /**

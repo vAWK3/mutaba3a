@@ -398,7 +398,7 @@ describe('MUT-1219 the report and receipt checks carry what the views draw', () 
   const read_ = async (h: Harness, p: Awaited<ReturnType<typeof personOn>>, path: string) => read(await h.app.request(path, { headers: p.as() }));
   const approveBody = (extra: Record<string, unknown> = {}) => ({ occurredOn: '2026-11-20', amount: '19.00', currency: 'USD', vendor: 'Netlify', ...extra });
 
-  it('AC1–3: the report names every record once in `subjects`; a deleted expense leaves its finding and drops out', async () => {
+  it('AC1–3: the report names every record once in `subjects`; a deleted expense drops out with its finding (MUT-2089)', async () => {
     const h = harness();
     const p = await personOn(h, 'SOLO');
     expect((await read_(h, p, '/v1/books-check/latest')).subjects).toBeUndefined();
@@ -416,9 +416,9 @@ describe('MUT-1219 the report and receipt checks carry what the views draw', () 
     const expense = (await h.store.expenses.getById(p.profileId, expenseId))!;
     await h.store.expenses.softDelete(p.profileId, expense.id, h.clock.now, 'unlink');
     const after = await read_(h, p, '/v1/books-check/latest');
-    expect(after.findings.map((f: Loose) => f.rule)).toContain('R5');
+    // MUT-2089: a finding whose record went is left out (never a row with no record); the next run resolves it.
+    expect(after.findings.map((f: Loose) => f.rule)).not.toContain('R5');
     expect(after.subjects.expenses).toEqual({});
-    expect(Object.keys(after.subjects.receipts)).toEqual([receiptId]);
   });
 
   it('AC1: counts access never carries subjects, in the report or on a receipt', async () => {

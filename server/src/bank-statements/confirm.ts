@@ -16,7 +16,8 @@ import type { StatementReading } from './types.js';
  * notes which payment it is. Nothing here is logged.
  */
 
-export type ConfirmRefusalReason = 'SIGN_REQUIRED' | 'CHOICE_NOT_ALLOWED' | 'INCOME_NOT_ALLOWED' | 'LINK_REQUIRED';
+/** MUT-2089: AMOUNT_INVALID, a row of zero written as an expense (never an empty expense). */
+export type ConfirmRefusalReason = 'SIGN_REQUIRED' | 'CHOICE_NOT_ALLOWED' | 'INCOME_NOT_ALLOWED' | 'LINK_REQUIRED' | 'AMOUNT_INVALID';
 
 export interface ConfirmRefusal {
   rowKey: string;
@@ -162,6 +163,8 @@ export function planConfirm(
       continue;
     }
     if (direction === null) return refuse('SIGN_REQUIRED');
+    // MUT-2089: a row of zero is never written as an expense or income; skip it instead.
+    if (row.amountMinor === 0n) return refuse('AMOUNT_INVALID');
     const occurredOn = (choice?.occurredOn ?? row.date) as IsoDate;
     if (decided === 'LINK') {
       if (direction !== -1) return refuse('CHOICE_NOT_ALLOWED');

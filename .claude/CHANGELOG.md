@@ -12,7 +12,7 @@
 - Files: `src/hosted/i18n/{he,ar}.json`, `docs/i18n/glossary.{md,json}`, `scripts/__tests__/phone-guides.test.ts`.
 
 ## 2026-12-18 - Portal copy (Basel): Hide Personal names what it hides
-- Why: "Hide Personal" did not say Personal what. Basel approved Hide / Show / hidden personal expenses (ar, he drafts) and the contextual (i) line (approved 2026-12-18; contract 2.193.0: `setting_info_opened.setting` gains `hide_personal`).
+- Why: "Hide Personal" did not say Personal what. Basel approved Hide / Show / hidden personal expenses (ar, he drafts) and the contextual (i) line (approved 2026-12-18; contract 2.194.0: `setting_info_opened.setting` gains `hide_personal`).
 - Changed: `hosted.personalVisibility.{hide,show,hidden}` in en, ar, he; glossary rows; the HidePersonal test and the hide-personal QA feature and spec. `HidePersonalRow` wraps the switch in `InfoToggleHint`; line `hosted.settings.info.hidePersonal`, label the shared "What does this mean?". Phone follows in the Flutter repo.
 - Tests: HidePersonal.test.tsx green. QA: names only, not re-recorded (flow unchanged).
 
@@ -21,6 +21,16 @@
 - Changed: settled/paid is مسدّد (shadda only); received is مستلَم (fatha), keeping it apart from مستلِم (the receiver). 23 strings in `ar.json`, two guides, landing; glossary TODO resolved.
 - Files: `src/hosted/i18n/ar.json`, `src/content/guides/{owed-and-payments,record-income-and-expenses}.json`, `src/lib/i18n/translations/ar/landing.json`, `docs/i18n/glossary.md`, `statementCsv.test.ts`, `PersonalUnchanged.test.tsx`.
 - Tests: no logic change; the two tests carrying the strings updated. QA: none (copy only).
+## 2026-12-18 - API + portal (MUT-2089, epic MUT-2086, ADR-645): no empty Books check rows, no empty expenses
+- Why: Basel saw "— — —" rows on Books check: R4 findings whose expense was deleted after the run. Every expense write path parsed its own amount with no backstop.
+- Changed: the report and a receipt's checks leave out a finding whose receipt or expense is gone (or outside the caller's view) and count again; a gone candidate leaves the list (`liveFindings`). The portal marks a row whose record is missing as Changed since the check (`Row.gone`). One store guard (`expenses/row-guard.ts`) on every expense insert and update in both stores: no missing or zero amount, no negative one except a statement row's money back, a currency code, a valid date (422 AMOUNT_INVALID / CURRENCY_INVALID / DATE_INVALID). A statement row of zero is refused at Confirm (`AMOUNT_INVALID`).
+- Files: `server/src/books-check/subjects.ts`, `server/src/routes/{books-check,receipts}.ts`, `server/src/expenses/row-guard.ts`, `server/src/repositories/{prisma,memory}.ts`, `server/src/bank-statements/confirm.ts`, `src/hosted/data/booksCheckRules.ts`, `src/hosted/pages/check/BooksCheck.tsx`, `.claude/designs/mut-2086-books-check-actionable.md`, `qa/features/portal/books-check.yaml`.
+- Tests: `server/src/__tests__/books-check-gone-records.test.ts` (new), `routes-books-check.test.ts` and `routes-books-check-r8.test.ts` (a deleted record's finding now leaves the report), `booksCheckRules.test.ts`. QA: `portal.books-check.gone-record` in the catalog, no spec run (sprint 2026-12-18).
+- Not done: the empty row on profile 91a696b0… was not checked against production rows; the code allows no other cause than a deleted (or hidden) record.
+## 2026-12-18 - Contract 2.193.0 (MUT-2164, epic MUT-2085): the phone's Statements section events
+- Changed: `home_statement_tapped {state}` (ios, android); `statement_day_set` and `home_add_action` also emitted by ios and android; `home_viewed` gains optional `late_statements`.
+- Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts` (pin and emitters).
+- Tests: the taxonomy test.
 ## 2026-12-18 - Docs + tests (MUT-2031, epic MUT-2025, ADR-644): personal profiles keep their own words, written down and pinned
 - Why: MUT-2025 changes what a business profile reads; a personal profile must not drift. The boundary was in four tickets' heads, not on paper.
 - Changed: ADR-644 (the kind decides words and rules; surfaces that branch and surfaces that never do); the portal's one `isBusinessProfile(profile)` in `data/profileKind.ts` (moved out of `taxIdentityRules.ts`; `ProfileEditForm` and `ProfilePage` import it from there); the server's second definition in `tax-identity/service.ts` now re-exports `personal-profile.ts`; glossary "Personal profiles" section (words already shipped, no new wording; one Arabic spelling TODO for Basel); CLAUDE.md's Owed line points to ADR-644.

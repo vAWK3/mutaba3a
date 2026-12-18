@@ -399,8 +399,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.191.0': '4a6c2e667ea2035e25070f40c8cb7a2e7a5adcae5af2399f9f787d21f66a2c06',
   // MUT-2090 (epic MUT-2085): home_add_action (action, due) and statement_day_set (source_before, to), portal.
   '2.192.0': '8ddbca10e2dd11905c92a810fa04b4bdb7d34420df06024e42cf576d42a156fd',
+  // MUT-2164 (epic MUT-2085): home_statement_tapped {state}; statement_day_set and home_add_action also ios and android; home_viewed gains late_statements.
+  '2.193.0': '9e59bbfd67e870b2561db6c566df463a0f6d00e15159ce6d2c1861785235d56d',
   // Basel 2026-12-18 (Hide Personal): setting_info_opened gains hide_personal; portal, ios, android.
-  '2.193.0': 'dd53aac11526f5b529f2e667e2382c27ba5efe43d45c064633c67c9c0f451d9a',
+  '2.194.0': '23d443b6297950585d47ac3aa11fa660315c9b98162fb2af52087113597a044b',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -983,8 +985,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       home_figures_revealed: ['portal', 'ios', 'android'],
       home_figures_hidden: ['portal', 'ios', 'android'],
       // MUT-2090 (contract 2.192.0): the Add lane's two events, the portal's alone.
-      home_add_action: ['portal'],
-      statement_day_set: ['portal'],
+      home_add_action: ['portal', 'ios', 'android'],
+      statement_day_set: ['portal', 'ios', 'android'],
+      // MUT-2164 (contract 2.193.0): the phone's Statements section.
+      home_statement_tapped: ['ios', 'android'],
       bell_opened: ['portal', 'ios', 'android'],
       bell_item_opened: ['portal', 'ios', 'android'],
     });
