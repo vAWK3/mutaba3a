@@ -501,3 +501,29 @@ A personal profile keeps the words below, with the `business_terms` flag on or o
 Rules for a personal profile: no document requirement, no document state, no VAT mode, no Bills, so no To pay / Paid / Partly paid and no "Without document". Money is totalled per currency (ADR-004), as everywhere.
 
 **Resolved (Basel, 2026-12-18):** one Arabic spelling per word: مسدّد (shadda only) for settled/paid and مستلَم (fatha) for received, so the received amount stays distinct from the person receiving it (مستلِم). Every shipped string uses these.
+
+## Expense categories: groups, templates and new entries (MUT-2136, ADR-647)
+
+Server data (`server/src/expenses/presets.ts`, `category-groups.ts`, `templates.ts`): names the API sends in the viewer's language, not dictionary strings. Approved by Basel on the Review Desk (`text-MUT-2136`, 2026-12-18). Not counted in the term count; `glossary.json` carries no rows for them. The category word itself stays **تصنيف** (row `category`); the word Group/مجموعة belongs to expense groups (MUT-266), so group headers carry no noun.
+
+| id | en | ar | he | note |
+|---|---|---|---|---|
+| employee-expenses | Employee Expenses | مصاريف الموظفين | הוצאות עובדים | Next to Salaries; work clothes and workers' meals go here. Never matched as Salaries. |
+| salaries | Salaries | رواتب وأجور | שכר | Arabic was معاشات; the old wording still resolves (retired list). |
+| group-workplace | Workplace | مكان العمل | מקום העבודה | |
+| group-workers | Workers | الموظفون | עובדים | Plural of row `employee`. |
+| group-vehicles | Vehicles & transport | المركبات والنقل | רכב והובלה | |
+| group-tech | Tech | أجهزة وبرامج | טכנולוגיה | |
+| group-fees | Fees & insurance | رسوم وتأمين | עמלות וביטוח | Was "Services & fees" before Services became a template. |
+| group-marketing | Marketing | التسويق | שיווק | |
+| group-wholesale | Wholesale | تجارة الجملة | סיטונאות | The Wholesale template's group. |
+| group-services | Services | خدمات | שירותים | The Services template's group; Malafat firms' legal entries show here. |
+| group-animals | Animals | المواشي | בעלי חיים | Farm template. |
+| group-upkeep | Farm upkeep | صيانة المزرعة | אחזקת המשק | Farm template. |
+| group-other | Other | أخرى | אחר | Always last. |
+| template-general | General business & retail | تجارة عامة ومفرّق | עסק כללי וקמעונאות | "Start from" choice. |
+| template-wholesale | Wholesale | تجارة الجملة | סיטונאות | |
+| template-services | Services | خدمات | שירותים | Architects, lawyers, accountants, engineers. |
+| template-farm | Farm & livestock | مزرعة ومواشي | חקלאות ובעלי חיים | Sheep (Basel, 2026-12-18). |
+
+Template entries (wholesale, services, farm) are listed with their three names in `presets.ts` (`WHOLESALE_ENTRIES`, `SERVICES_ENTRIES`, `FARM_ENTRIES`), copied from the Review Desk file `state/review/mut-2136-categories-expense-form-copy.md`.

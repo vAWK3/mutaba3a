@@ -12001,3 +12001,18 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 **Consequences.** Four events (contract 2.195.0) shared with the phone (MUT-2094). The phone follows the same rules with its sheets.
 
+
+## ADR-647: Category groups and icons are server data; templates are preset-key lists; the categories review is a stored act (MUT-2136, epic MUT-1402, 2026-12-18)
+
+**Context.** A business profile started with one office-shaped list, no Employee expenses, no groups and no icons (pilot sheep farm, 2026-12-17). The portal, the phone and local mode must show the same groups, and nothing may be added to a person's list without their tap. Plan: `.claude/designs/mut-1402/backlog-2026-12-18/plan.md` (D1–D16, Revisions 1–2) and Basel's answers on MUT-2136 (comments 19155, 19163, 19167).
+
+**Decisions.**
+1. **Groups are a closed server list** (`category-groups.ts`): workplace, workers, vehicles, tech, fees, marketing, then the template groups (wholesale, services, animals, upkeep), Other last; each with ar/en/he names, `kind: general|specific` and its header icon key. Every category response carries its resolved `group` and `icon`: stored `groupKey`/`iconKey` (nullable columns, no backfill), else its preset entry's group, else Other. Icons are on group headers only (Basel); the clients ship no icon until the Claude Design set (brief MUT-1402-category-groups) is picked.
+2. **No stored preset key** (keeps MUT-464's name-derived model): a category is a preset entry by its name in any language or retired wording. Salaries' Arabic changed to رواتب وأجور; معاشات moved to `RETIRED_TEMPLATES` so stored rows, payslip matching (MUT-1575) and VAT at risk keep finding it. `employee_expenses` has its own name keys and is never matched as Salaries.
+3. **Templates are lists of preset keys** (`templates.ts`): the general list without the template's `off` entries, then its own entries (new preset entries with approved names; Services reuses the law-firm entries). Four for now: general, wholesale, services, farm_livestock. Chosen by the person, never from the line of business (MUT-1416/MUT-2148).
+4. **Offers are one read and one write.** `GET /v1/expense-categories/offers` (pure `offersFor`) answers add / restore / off per template; `POST …/offers/apply` adds or restores in one transaction under the organization lock and skips what now exists. An archived match is restored, never twinned.
+5. **The review is a stored act**: `POST /v1/expense-categories/review { outcome, add, archive, restore }` is one transaction; archive never deletes; `done` stamps `Organization.categoriesReviewedAt`, which the Get started `categories` step reads (shown only with CATEGORY_SETUP). A profile type change clears it.
+6. **A 409 CATEGORY_NAME_TAKEN names `existingId`**, so an inline New category selects the category that already holds the name.
+7. **Server unflagged and additive; clients behind `CATEGORY_SETUP`** (`category_setup` in /v1/me), so portal and phone turn on together. Local mode runs the same routes (format 43 adds the two category columns).
+
+**Consequences.** Two small columns on `expense_categories`, one on `organizations`, three routes, analytics contract 2.196.0. More templates add entries and a specific group without moving the general order.

@@ -41,6 +41,8 @@ import { PRICING_BASES, VAT_TREATMENTS } from './vat.js';
 import { CREDIT_REASON_CODES } from './payments/credit.js';
 import { VERDICT_PROFILE_KINDS, VERDICT_TOTAL_LABELS } from './summaries/verdict.js';
 import { OPERATOR_LIST_DEFAULT_LIMIT, OPERATOR_LIST_MAX_LIMIT } from './operator/account-list.js';
+import { CATEGORY_GROUP_KEYS } from './expenses/category-groups.js';
+import { TEMPLATE_KEYS } from './expenses/templates.js';
 
 /**
  * Wire schemas. These are the OpenAPI components; every route references
@@ -6779,6 +6781,15 @@ export const ReceiptEditRatesSchema = z
   })
   .openapi('ReceiptEditRates', { description: 'MUT-255: how often people change what the receipt reader suggested. Counts only, across every profile.' });
 
+const CATEGORY_SETUP_SINCE = 'Since 1.475.0-mut2136.';
+const categoryGroupKey = z.enum(CATEGORY_GROUP_KEYS);
+const CategoryGroupRefSchema = z
+  .object({
+    key: categoryGroupKey,
+    order: z.number().int().openapi({ description: 'Display order of the group headers, 1 first; Other is always last.' }),
+    name: z.string().openapi({ description: 'The group header in the request language.' }),
+  })
+  .openapi('CategoryGroupRef', { description: `MUT-2136 (ADR-647): the group a category shows under: the one a person chose, else its preset entry's, else Other. ${CATEGORY_SETUP_SINCE}` });
 export const ExpenseCategorySchema = z
   .object({
     id: uuid,
@@ -6786,6 +6797,8 @@ export const ExpenseCategorySchema = z
     presetKey: z.string().nullable().openapi({ description: 'MUT-464: the preset entry this category is (`other` for the automatic Other), or null for one a person named. Worked out from the name, never stored.' }),
     color: z.string().nullable(),
     archived: z.boolean(),
+    group: CategoryGroupRefSchema,
+    icon: z.string().openapi({ description: `MUT-2136: an icon key from the custom icon set: the category's own, else its group's. Clients show icons on group headers only. ${CATEGORY_SETUP_SINCE}` }),
     expenseCount: z.number().int().optional().openapi({ description: 'MUT-964: live expenses with this category (a submitter counts their own). Only on GET /v1/expense-categories. Since 1.230.0-mut964.' }),
     version: z.number().int(),
     createdAt: z.string().datetime(),
@@ -6795,7 +6808,52 @@ export const ExpenseCategorySchema = z
 export const ExpenseCategoryListSchema = z.object({ items: z.array(ExpenseCategorySchema) }).openapi('ExpenseCategoryList');
 export const ListExpenseCategoriesQuerySchema = z.object({ includeArchived: z.enum(['true', 'false']).optional() });
 export const ExpenseCategoryIdParamSchema = z.object({ categoryId: uuid });
-export const CreateExpenseCategoryRequestSchema = z.object({ name: categoryName, color: hexColor.optional() }).strict().openapi('CreateExpenseCategoryRequest');
+export const CreateExpenseCategoryRequestSchema = z
+  .object({ name: categoryName, color: hexColor.optional(), groupKey: categoryGroupKey.optional().openapi({ description: `MUT-2136: the group the person put it under (New category's Under). Absent = the preset entry's, else Other. ${CATEGORY_SETUP_SINCE}` }) })
+  .strict()
+  .openapi('CreateExpenseCategoryRequest');
+
+const presetKeyList = z.array(z.string().min(1).max(60)).max(60);
+const categoryIdList = z.array(uuid).max(100);
+const OfferEntrySchema = z
+  .object({ presetKey: z.string(), name: z.string().openapi({ description: 'In the request language.' }), group: CategoryGroupRefSchema, categoryId: uuid.nullable().openapi({ description: 'The archived (restore) or live (off) row; null for an entry to add.' }) })
+  .openapi('CategoryOfferEntry');
+export const CategoryOffersSchema = z
+  .object({
+    groups: z.array(z.object({ key: categoryGroupKey, kind: z.enum(['general', 'specific']), order: z.number().int(), name: z.string(), icon: z.string() })).openapi({ description: 'Every group in display order, with its header icon.' }),
+    templates: z.array(
+      z.object({
+        key: z.enum(TEMPLATE_KEYS),
+        name: z.string().openapi({ description: 'In the request language.' }),
+        add: z.array(OfferEntrySchema).openapi({ description: 'Entries the profile has in no language, live or archived.' }),
+        restore: z.array(OfferEntrySchema).openapi({ description: 'Entries the profile has only archived.' }),
+        off: z.array(OfferEntrySchema).openapi({ description: 'Live entries that don\'t fit this template and no expense uses: offered for archiving.' }),
+      }),
+    ),
+    reviewedAt: z.string().datetime().nullable().openapi({ description: 'When the person finished the categories review on this profile; null = not yet.' }),
+  })
+  .openapi('CategoryOffers', { description: `MUT-2136 (ADR-647): what each template would change on this profile. Nothing changes until a write. ${CATEGORY_SETUP_SINCE}` });
+export const ApplyCategoryOffersRequestSchema = z
+  .object({ entries: presetKeyList.min(1).openapi({ description: 'Preset keys from an offer: each is added in the request language, restored when archived, skipped when it now exists.' }) })
+  .strict()
+  .openapi('ApplyCategoryOffersRequest');
+export const ReviewCategoriesRequestSchema = z
+  .object({
+    outcome: z.enum(['done', 'skipped']),
+    add: presetKeyList.default([]),
+    archive: categoryIdList.default([]).openapi({ description: 'Archived, never deleted: expenses keep the category.' }),
+    restore: categoryIdList.default([]),
+  })
+  .strict()
+  .openapi('ReviewCategoriesRequest');
+export const CategoryChangesSchema = z
+  .object({
+    added: z.array(ExpenseCategorySchema),
+    restored: z.array(ExpenseCategorySchema),
+    archived: z.array(ExpenseCategorySchema),
+    reviewedAt: z.string().datetime().nullable(),
+  })
+  .openapi('CategoryChanges', { description: `MUT-2136: the rows one offers/apply or review write changed, and the profile's review stamp. ${CATEGORY_SETUP_SINCE}` });
 export const UpdateExpenseCategoryRequestSchema = z
   .object({ name: categoryName.optional(), color: hexColor.nullable().optional(), archived: z.boolean().optional() })
   .strict()

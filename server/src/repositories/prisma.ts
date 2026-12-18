@@ -325,6 +325,7 @@ import type {
   ConversionFilter,
   ConversionRecord,
   ConversionRepository,
+  ExpenseCategoryChangesResult,
   ExpenseCategoryRecord,
   ExpenseCategoryRepository,
   PaymentAccountKind,
@@ -601,6 +602,8 @@ export class PrismaLedgerStore implements LedgerStore {
           if (patch.name !== undefined) data.name = patch.name;
           if (patch.defaultCurrency !== undefined) data.defaultCurrency = patch.defaultCurrency;
           if (patch.profileType !== undefined) data.profileType = patch.profileType;
+          // MUT-2136 (D8): the new type's list is a new list; Get started offers the review again.
+          if (retype) data.categoriesReviewedAt = null;
           if (elsewhere.value !== undefined) data.issuesInvoicesElsewhere = elsewhere.value;
           if (patch.billTermDays !== undefined) data.billTermDays = patch.billTermDays;
           if (patch.owedPricesIncludeVat !== undefined) data.owedPricesIncludeVat = patch.owedPricesIncludeVat;
@@ -6199,7 +6202,7 @@ export class PrismaLedgerStore implements LedgerStore {
             // qa-reconcile D5: waits out a type change, so a new category can't land between its delete and its reseed.
             await lockOrganization(tx, organizationId);
             await refusePresetTwin(tx, organizationId, input.name, null);
-            return tx.expenseCategory.create({ data: { organizationId, name: input.name, nameKey: categoryNameKey(input.name), color: input.color, createdAt: at, updatedAt: at } });
+            return tx.expenseCategory.create({ data: { organizationId, name: input.name, nameKey: categoryNameKey(input.name), color: input.color, groupKey: input.groupKey ?? null, createdAt: at, updatedAt: at } });
           }),
         ),
       ),
@@ -6242,6 +6245,33 @@ export class PrismaLedgerStore implements LedgerStore {
           return count === 1 ? { kind: 'updated', record: toExpenseCategory(record) } : { kind: 'stale', record: toExpenseCategory(record) };
         }),
       ),
+    applyChanges: (organizationId, changes, at) =>
+      this.prisma.$transaction(async (tx) => {
+        // Under the same lock as create and a type change, so a racing apply finds the rows this one wrote and skips them.
+        await lockOrganization(tx, organizationId);
+        const result: ExpenseCategoryChangesResult = { added: [], restored: [], archived: [] };
+        const restoreIds = new Set(changes.restore);
+        for (const input of changes.add) {
+          const key = presetKeyForName(input.name);
+          const twin = await tx.expenseCategory.findFirst({ where: { organizationId, nameKey: { in: key === null ? [categoryNameKey(input.name)] : presetNameKeys(key) } }, orderBy: [{ archivedAt: { sort: 'asc', nulls: 'first' } }, { createdAt: 'asc' }] });
+          if (twin) {
+            if (twin.archivedAt !== null) restoreIds.add(twin.id);
+            continue;
+          }
+          result.added.push(toExpenseCategory(await tx.expenseCategory.create({ data: { organizationId, name: input.name, nameKey: categoryNameKey(input.name), color: input.color, groupKey: input.groupKey ?? null, createdAt: at, updatedAt: at } })));
+        }
+        const flip = async (ids: Iterable<string>, archive: boolean) => {
+          const where = { organizationId, id: { in: [...ids] }, archivedAt: archive ? null : { not: null } };
+          const rows = await tx.expenseCategory.findMany({ where, select: { id: true } });
+          if (rows.length === 0) return [];
+          await tx.expenseCategory.updateMany({ where: { id: { in: rows.map((r) => r.id) } }, data: { archivedAt: archive ? at : null, version: { increment: 1 }, updatedAt: at } });
+          return (await tx.expenseCategory.findMany({ where: { id: { in: rows.map((r) => r.id) } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toExpenseCategory);
+        };
+        result.restored = await flip(restoreIds, false);
+        result.archived = await flip(changes.archive.filter((id) => !restoreIds.has(id)), true);
+        if (changes.reviewedAt) await tx.organization.update({ where: { id: organizationId }, data: { categoriesReviewedAt: changes.reviewedAt } });
+        return result;
+      }),
   };
 
   /**
@@ -9279,7 +9309,7 @@ function toPaymentAccount(row: Prisma.PaymentAccountGetPayload<object>): Payment
 }
 
 function toExpenseCategory(row: Prisma.ExpenseCategoryGetPayload<object>): ExpenseCategoryRecord {
-  return { id: row.id, organizationId: row.organizationId, name: row.name, color: row.color, archivedAt: row.archivedAt, version: row.version, createdAt: row.createdAt, updatedAt: row.updatedAt };
+  return { id: row.id, organizationId: row.organizationId, name: row.name, color: row.color, archivedAt: row.archivedAt, groupKey: row.groupKey, iconKey: row.iconKey, version: row.version, createdAt: row.createdAt, updatedAt: row.updatedAt };
 }
 
 /** `action` equals the filter's and is none of the excluded ones (MUT-223); the same shape as entityTypeWhere. */

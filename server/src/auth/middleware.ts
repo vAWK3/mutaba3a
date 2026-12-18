@@ -213,6 +213,8 @@ export type AppEnv = {
     deliveryNotes: boolean;
     /** MUT-2175 (app-shell.ts, from LINKED_PAPERS, ADR-643): bills and expenses carry `linked[]`, issued documents `papers[]`; off, they are absent. */
     linkedPapers: boolean;
+    /** MUT-2136 (app-shell.ts, from CATEGORY_SETUP, ADR-647): /v1/me names `category_setup`; Get started has a `categories` step. */
+    categorySetup: boolean;
     /** MUT-1662 (app-shell.ts, from WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. */
     writeOff: boolean;
     /** MUT-1662: the sink of the server's own analytics events (`serverEvents` in docs/analytics/events.json): a structured log line until the API has a PostHog client. */

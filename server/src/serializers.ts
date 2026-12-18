@@ -15,6 +15,7 @@ import type { IsoDate } from './dates.js';
 import { changeMinorOf } from './issuing/payment-lines.js';
 import { formatMoney, SUPPORTED_CURRENCIES, type Currency } from './money.js';
 import { windowEnd } from './expenses/groups.js';
+import { resolveGroupAndIcon } from './expenses/category-groups.js';
 import { itemStatus, type ItemStatus } from './agreements/status.js';
 import type { RetainerTerms } from './retainers/terms.js';
 import type { MadeIn, StoredCaptureSource } from './schemas.js';
@@ -54,6 +55,7 @@ import type {
   ExpenseGroupRecord,
   EntryRow,
   ExpenseCategoryRecord,
+  UserLocale,
   ExpenseReceiptRecord,
   ExpenseRecord,
   InboxEntryRecord,
@@ -842,8 +844,10 @@ function readingOf(status: ReceiptReadStatus | undefined, aiStatus: ReceiptReadS
 }
 
 /** MUT-464: `c` as `displayCategoryNames` gives it — the name in the viewer's language, and the preset entry it is. */
-export function serializeExpenseCategory(c: ExpenseCategoryRecord & { presetKey: string | null }, expenseCount?: number) {
-  return { ...(expenseCount === undefined ? {} : { expenseCount }), id: c.id, name: c.name, presetKey: c.presetKey, color: c.color, archived: c.archivedAt !== null, version: c.version, createdAt: c.createdAt.toISOString(), updatedAt: c.updatedAt.toISOString() };
+/** MUT-2136: `lang` names the category's group (`resolveGroupAndIcon`). */
+export function serializeExpenseCategory(c: ExpenseCategoryRecord & { presetKey: string | null }, lang: UserLocale, expenseCount?: number) {
+  const { group, icon } = resolveGroupAndIcon(c, lang);
+  return { ...(expenseCount === undefined ? {} : { expenseCount }), id: c.id, name: c.name, presetKey: c.presetKey, color: c.color, archived: c.archivedAt !== null, group, icon, version: c.version, createdAt: c.createdAt.toISOString(), updatedAt: c.updatedAt.toISOString() };
 }
 
 // ---- MUT-1472 (ADR-482): payment accounts ----------------------------------------

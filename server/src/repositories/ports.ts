@@ -115,6 +115,11 @@ export interface Organization {
   /** MUT-2028: the VAT choice an Owed opens on (true VAT included, false Before VAT). Optional: absent reads false. */
   owedPricesIncludeVat?: boolean;
   /**
+   * MUT-2136 (ADR-647): when the person last finished the categories review (setup or Get started); a type change clears
+   * it. Optional: absent reads null (the memory store writes it only once set).
+   */
+  categoriesReviewedAt?: Date | null;
+  /**
    * MUT-959 (ADR-512): the profile owner holds the `team_access` feature. Not a column: read where the team gate is asked
    * (`withOwnerTeamAccess`) and carried on the record for the request. Absent reads false (firm.ts `teamFeaturesOn`).
    */
@@ -6669,6 +6674,10 @@ export interface ExpenseCategoryRecord {
   /** `#rrggbb`, as offline. */
   color: string | null;
   archivedAt: Date | null;
+  /** MUT-2136: the group a person chose (`CATEGORY_GROUP_KEYS`); null = the preset entry's, else Other. */
+  groupKey: string | null;
+  /** MUT-2136: an icon key from the custom set; null = the group's. */
+  iconKey: string | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -6677,6 +6686,26 @@ export interface ExpenseCategoryRecord {
 export interface ExpenseCategoryInput {
   name: string;
   color: string | null;
+  /** MUT-2136: absent or null = resolved from the preset entry, else Other. */
+  groupKey?: string | null;
+}
+
+/**
+ * MUT-2136: one write of a template offer or the setup review. `add` that is a preset entry the profile has archived
+ * restores that row; one it has live (any language) is skipped. `archive` never deletes. `reviewedAt` stamps the
+ * profile's `categoriesReviewedAt`.
+ */
+export interface ExpenseCategoryChanges {
+  add: readonly ExpenseCategoryInput[];
+  archive: readonly string[];
+  restore: readonly string[];
+  reviewedAt?: Date;
+}
+
+export interface ExpenseCategoryChangesResult {
+  added: ExpenseCategoryRecord[];
+  restored: ExpenseCategoryRecord[];
+  archived: ExpenseCategoryRecord[];
 }
 
 export interface UpdateExpenseCategoryPatch {
@@ -6698,6 +6727,8 @@ export interface ExpenseCategoryRepository {
   seed(organizationId: string, preset: readonly ExpenseCategoryInput[], at: Date): Promise<boolean>;
   /** UniqueViolation on a rename onto a taken name. */
   update(organizationId: string, id: string, expectedVersion: number, patch: UpdateExpenseCategoryPatch, at: Date): Promise<UpdateResult<ExpenseCategoryRecord>>;
+  /** MUT-2136: in one transaction under the organization lock; ids of another organization are ignored. */
+  applyChanges(organizationId: string, changes: ExpenseCategoryChanges, at: Date): Promise<ExpenseCategoryChangesResult>;
 }
 
 // ---- MUT-1443 (epic MUT-1401, ADR-493): cheques ----------------------------------------------------------

@@ -608,6 +608,12 @@ const envSchema = z.object({
    */
   LINKED_PAPERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-2136 (epic MUT-1402, ADR-647): `category_setup` in /v1/me features and the Get started `categories` step, so the
+   * portal and the phone turn on the grouped picker and the categories review together. The category routes and fields
+   * are additive and always on.
+   */
+  CATEGORY_SETUP: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1662 (epic MUT-1401, ADR-537): Won't be paid (`/v1/receivables/{id}/write-off`, `undo-write-off`, `written-off`, the
    * Books check's R14, `write_off` in /v1/me features). On (the default); `false` makes the routes answer 404 before
    * authentication and removes the feature from /v1/me, so the portal and the phone hide every write-off surface.

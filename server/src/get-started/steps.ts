@@ -5,7 +5,7 @@
  * Authority's 90 days end, the last accountant invite is stopped, Claude is disconnected).
  */
 
-export const GET_STARTED_STEP_IDS = ['client', 'expense', 'invoicing', 'tax_authority', 'scan', 'accountant', 'claude'] as const;
+export const GET_STARTED_STEP_IDS = ['client', 'expense', 'categories', 'invoicing', 'tax_authority', 'scan', 'accountant', 'claude'] as const;
 export type GetStartedStepId = (typeof GET_STARTED_STEP_IDS)[number];
 
 export interface GetStartedStep {
@@ -47,6 +47,11 @@ export interface GetStartedFacts {
   hasClient: boolean;
   /** MUT-788: one of the person's own business profiles has an expense. */
   hasExpense: boolean;
+  /**
+   * MUT-2136 (ADR-647): every business profile the person owns has finished the categories review; null when the step
+   * doesn't apply (CATEGORY_SETUP off, or no business profile of their own).
+   */
+  categoriesReviewed: boolean | null;
 }
 
 export function getStartedSteps(facts: GetStartedFacts): GetStartedStep[] {
@@ -54,6 +59,8 @@ export function getStartedSteps(facts: GetStartedFacts): GetStartedStep[] {
   const steps: GetStartedStep[] = [];
   // MUT-788: a business starts with its first client and its first expense, ahead of everything else.
   if (facts.business) steps.push({ id: 'client', done: facts.hasClient }, { id: 'expense', done: facts.hasExpense });
+  // MUT-2136: a stored act (the review's Done), not a derived fact; a type change clears it, so the step comes back.
+  if (facts.categoriesReviewed !== null) steps.push({ id: 'categories', done: facts.categoriesReviewed });
   const issuing = facts.issuingProfiles;
   if (issuing.length > 0) {
     steps.push({ id: 'invoicing', done: issuing.some((p) => p.canIssue) });

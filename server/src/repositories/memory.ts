@@ -282,6 +282,7 @@ import type {
   CreateConversionInput,
   CreateExpenseInput,
   CreateExpenseReceiptInput,
+  ExpenseCategoryChangesResult,
   ExpenseCategoryInput,
   ExpenseCategoryRecord,
   ExpenseCategoryRepository,
@@ -479,8 +480,10 @@ import { pickOffice } from '../accountants/office.js';
  * 39 (MUT-1825): `cheques` gained `bankName` (null on every cheque a device holds).
  * 41 (MUT-1866): `custs` gained `country` (null on every customer a device holds: the issuer's country).
  * 42 (MUT-2088, ADR-640): `paymentAccounts` gained `statementDay` (null on every account a device holds: learning).
+ * 43 (MUT-2136, ADR-647): `expCats` gained `groupKey` and `iconKey` (null on every category a device holds: resolved
+ *    from the preset entry). (`orgs` gained an optional `categoriesReviewedAt`, written only once set.)
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 42;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 43;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
@@ -841,6 +844,8 @@ export class MemoryLedgerStore implements LedgerStore {
       if (patch.name !== undefined) org.name = patch.name;
       if (patch.defaultCurrency !== undefined) org.defaultCurrency = patch.defaultCurrency;
       if (patch.profileType !== undefined) org.profileType = patch.profileType;
+      // MUT-2136 (D8): the new type's list is a new list; Get started offers the review again.
+      if (retype) delete org.categoriesReviewedAt;
       if (elsewhere.value !== undefined) org.issuesInvoicesElsewhere = elsewhere.value;
       if (patch.billTermDays !== undefined) org.billTermDays = patch.billTermDays;
       if (patch.owedPricesIncludeVat !== undefined) org.owedPricesIncludeVat = patch.owedPricesIncludeVat;
@@ -947,7 +952,7 @@ export class MemoryLedgerStore implements LedgerStore {
   private insertPreset(organizationId: string, preset: readonly ExpenseCategoryInput[], at: Date): void {
     // Same instant for the whole preset; the 1 ms steps keep creation order equal to preset order.
     preset.forEach((p, i) => {
-      const record: ExpenseCategoryRecord = { id: randomUUID(), organizationId, name: p.name, color: p.color, archivedAt: null, version: 1, createdAt: new Date(at.getTime() + i), updatedAt: at };
+      const record: ExpenseCategoryRecord = { id: randomUUID(), organizationId, name: p.name, color: p.color, archivedAt: null, groupKey: null, iconKey: null, version: 1, createdAt: new Date(at.getTime() + i), updatedAt: at };
       this.expCats.set(record.id, record);
     });
   }
@@ -7306,9 +7311,7 @@ export class MemoryLedgerStore implements LedgerStore {
     create: async (organizationId, input: ExpenseCategoryInput, at) => {
       if (!this.orgs.has(organizationId)) throw new ForeignKeyViolation('expense_categories.organizationId');
       if (this.categoryNamed(organizationId, input.name) || this.presetTwin(organizationId, input.name, null)) throw new UniqueViolation('expense_categories.name');
-      const record: ExpenseCategoryRecord = { id: randomUUID(), organizationId, name: input.name, color: input.color, archivedAt: null, version: 1, createdAt: at, updatedAt: at };
-      this.expCats.set(record.id, record);
-      return { ...record };
+      return this.newCategory(organizationId, input, at);
     },
     getById: async (organizationId, id) => {
       const c = this.expCats.get(id);
@@ -7339,7 +7342,40 @@ export class MemoryLedgerStore implements LedgerStore {
       c.updatedAt = at;
       return { kind: 'updated', record: { ...c } };
     },
+    applyChanges: async (organizationId, changes, at) => {
+      const result: ExpenseCategoryChangesResult = { added: [], restored: [], archived: [] };
+      const restoreIds = new Set(changes.restore);
+      for (const input of changes.add) {
+        const key = presetKeyForName(input.name);
+        const twins = [...this.expCats.values()].filter((c) => c.organizationId === organizationId && (key === null ? categoryNameKey(c.name) === categoryNameKey(input.name) : presetKeyForName(c.name) === key));
+        if (twins.length > 0) {
+          if (twins.every((c) => c.archivedAt !== null)) restoreIds.add(twins.sort(compareByCreatedAtThenId)[0]!.id);
+          continue;
+        }
+        result.added.push(this.newCategory(organizationId, input, at));
+      }
+      const flip = (ids: Iterable<string>, archive: boolean) =>
+        [...new Set(ids)]
+          .map((id) => this.expCats.get(id))
+          .filter((c): c is ExpenseCategoryRecord => !!c && c.organizationId === organizationId && (c.archivedAt === null) === archive)
+          .sort(compareByCreatedAtThenId)
+          .map((c) => {
+            Object.assign(c, { archivedAt: archive ? at : null, version: c.version + 1, updatedAt: at });
+            return { ...c };
+          });
+      result.restored = flip(restoreIds, false);
+      result.archived = flip(changes.archive.filter((id) => !restoreIds.has(id)), true);
+      const org = this.orgs.get(organizationId);
+      if (changes.reviewedAt && org) org.categoriesReviewedAt = changes.reviewedAt;
+      return result;
+    },
   };
+
+  private newCategory(organizationId: string, input: ExpenseCategoryInput, at: Date): ExpenseCategoryRecord {
+    const record: ExpenseCategoryRecord = { id: randomUUID(), organizationId, name: input.name, color: input.color, archivedAt: null, groupKey: input.groupKey ?? null, iconKey: null, version: 1, createdAt: at, updatedAt: at };
+    this.expCats.set(record.id, record);
+    return { ...record };
+  }
 
   /**
    * MUT-1472 (ADR-482): payment accounts. Mirrors the Postgres indexes: one live (kind, bankCode, tail) per profile

@@ -856,6 +856,12 @@ variable "linked_papers" {
   default     = false
 }
 
+variable "category_setup" {
+  description = "MUT-2136 (epic MUT-1402, ADR-647): sets CATEGORY_SETUP=true: /v1/me names `category_setup` (the portal and phone show grouped categories, New category and the categories review) and Get started gains the `categories` step on business profiles. Needs the mut2136 migration. The category groups, offers and review routes are additive and on either way. false (default) = the clients keep today's category picker."
+  type        = bool
+  default     = false
+}
+
 variable "write_off" {
   description = "MUT-1662 (epic MUT-1401, ADR-537): sets WRITE_OFF: Won't be paid (/v1/receivables/{id}/write-off, undo-write-off, /v1/receivables/written-off, the Books check's R14, `write_off` in /v1/me features). Needs the mut1662 migration. true (default) = on; false = the routes answer 404 and the portal and phone hide every write-off surface."
   type        = bool

@@ -99,6 +99,16 @@ describe('the map', () => {
     expect(customer.id).toBeTruthy();
   });
 
+  it('a category a template offer added shows as unmapped (MUT-2136, MUT-1164 AC6)', async () => {
+    const { h, owner, profileId } = await business();
+    await read(await get(h, owner, profileId));
+    const applied = await read(await h.app.request('/v1/expense-categories/offers/apply', json({ entries: ['employee_expenses', 'feed'] }, { ...owner.on(profileId), ...idem() })));
+    const after = await read(await get(h, owner, profileId));
+    const names = applied.added.map((c: Loose) => c.name);
+    expect(names.length).toBeGreaterThan(0);
+    for (const name of names) expect((after.accounts as Loose[]).find((a) => a.group === 'expenses' && a.names.en === name)).toMatchObject({ cardCode: null });
+  });
+
   it('the template follows the business type unless overridden', async () => {
     const { h, owner, profileId } = await business();
     expect((await h.app.request(`/v1/profiles/${profileId}/tax-identity`, json({ businessType: 'COMPANY' }, owner.auth, 'PUT'))).status).toBe(200);

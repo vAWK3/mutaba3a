@@ -564,6 +564,7 @@ export const STORE_ACCESS: StoreAccess = {
     list: { read: 'expenses' },
     seed: { write: 'expenses' },
     update: { write: 'expenses' },
+    applyChanges: { write: 'expenses' },
   },
   // MUT-1472 (ADR-482): a profile's cards and bank accounts are expense data. Owners and bookkeepers add and change them;
   // accountants and firm submitters read (a submitter picks one, firm-roles.ts SUBMITTER_REFUSED_WRITES).
