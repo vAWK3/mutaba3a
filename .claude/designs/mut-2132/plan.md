@@ -128,3 +128,15 @@ ADR-637 (next free number at merge; renumber if taken): "A document's next step 
 **AC** as P2 on `issued_document_screen.dart` layout B; replaces the local `_paymentStart`/`_creditStart` decisions with the server's Step; same steps as the portal for the same document (parity fixture); `IssuedDocument` model gains `nextSteps`, `chain` (additive; old server → old behaviour).
 **QA** `qa/features/ios/document-flow.yaml` mirroring P2's four features.
 **Plan** model + parser in `issued_document.dart`; `issued_status.dart` `mainActionOf` reads the Step; new `linked_documents_group.dart` (generalises `quote_conversions.dart`); Step → `IssueStart` mapper with unit tests.
+
+---
+
+## After the pick (2026-12-17, epic-ops planner)
+
+Basel picked **A** (inbox mut-2140-1217181854, 19:30). The pick also approved Next step / الخطوة التالية / השלב הבא, Linked documents / مستندات مرتبطة / מסמכים קשורים, and four defaults: a tapped type stays when the customer changes; "why suggested" is an icon only; phone customer page = Issue document, Record payment, New Owed in the menu; personal profiles keep money first.
+
+- Refinement: `ux-refined.md` (wins over `ux.md`; §6 holds each UI ticket's acceptance deltas, §5 the MUT-2085 contract). Changes vs the pick (C1-C8 in §4) only remove steps held for the accountant or follow earlier picks; none goes back to Basel.
+- Moments: brief folder `~/Work/tools/epic-ops/state/claude-design/MUT-2132-issue-first/` (icons quote, transaction-invoice, issue-document, suggested; no motion). A ticket builds everything else and leaves a missing icon's slot out ("needs <name> icon").
+- Since the first plan: MUT-2151 suggestion order has five sources (… → the profile's default documents preference `PROFILE_PREFERENCE` → pack default); the why-icon shows for the first three only. Analytics: `buyer_step` (never `customer_step`), `issue_type_changed`, `record_without_document_tapped`, no `surface` property (the emitter is the surface). MUT-2152 leaves out two flow-map rows (tax invoice after a 300; tax invoice after a registered business's receipt) until the accountant answers Q1/Q2; the clients hold no step logic and render what the server sends.
+- **Contract clash (technical):** MUT-2151 and MUT-2152 both bump `docs/analytics/events.json` to 2.181.0. The one merged second moves to 2.182.0 and the phone's sha fixture is re-synced in F1/F2.
+- **MUT-2085 (Home Add lane) relies on** `useIssueStart()` from `src/hosted/data/issuingQueries.ts` → `{canIssue, loading, start({from, customerId?, docType?}), recordWithoutDocument({from, customerId?})}`, `from: 'home'`, the keys `hosted.issueFirst.issueDocument` / `recordWithoutDocument`, and the shared `issue-document` icon. MUT-2141 keeps it stable; any change is told to the MUT-2085 planner first.
