@@ -71,9 +71,11 @@ locals {
   business_papers_sweep_job = "mutaba3a-business-papers-sweep${local.suffix}"
   # MUT-2012 (ADR-656): business papers, daily at 07:00 UTC (outside quiet hours in Israel): the expiry reminders (30 and
 # 7 days before, and on lapse; each once per paper and expiry) and the removal of versions older than 30 days. Only with
-# business_papers; a retry or a second run sends nothing twice.
+# business_papers; a retry or a second run sends nothing twice. Epic MUT-2005: always scheduled, since the operator's
+# `business_papers` grant opens papers to one owner while the flag is off; the job reminds only where the flag or the
+# owner's grant says so.
 resource "google_cloud_scheduler_job" "business_papers_sweep" {
-  count = var.business_papers ? 1 : 0
+  count = 1
 
   project          = var.project_id
   name             = local.business_papers_sweep_job

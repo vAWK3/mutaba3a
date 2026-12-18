@@ -76,10 +76,10 @@ resource "google_cloud_scheduler_job" "payroll_retention_sweep" {
 }
 
 # MUT-2009 (epic MUT-2005, ADR-671): the daily sweep of contact imports: deletes the file and row of an import 24 hours
-# after its commit, or 7 days after its upload. Idempotent. Only while contact_import is on; the API answers 404 after the
-# job token while CONTACT_IMPORT is off.
+# after its commit, or 7 days after its upload. Idempotent. Epic MUT-2005: always scheduled, since the operator's
+# `contact_import` grant opens imports to one person while CONTACT_IMPORT is off; with no imports it deletes nothing.
 resource "google_cloud_scheduler_job" "contact_import_sweep" {
-  count = var.contact_import ? 1 : 0
+  count = 1
 
   project          = var.project_id
   name             = "mutaba3a-contact-import-sweep${local.suffix}"
