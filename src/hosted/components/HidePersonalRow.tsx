@@ -1,5 +1,7 @@
 import { useT } from '../../lib/i18n/core';
 import { usePersonalVisibility } from '../session/personalVisibility';
+import { trackSettingInfoOpened } from '../analytics/settingsAnalytics';
+import { InfoToggleHint } from './InfoToggleHint';
 import { RowGroup, RowSwitch } from './YouRows';
 
 /**
@@ -15,7 +17,9 @@ export function HidePersonalRow() {
   return (
     <>
       <RowGroup>
-        <RowSwitch label={t('hosted.personalVisibility.hide')} on={hidden || hide.isPending} busy={busy} onToggle={() => (hidden ? show.mutate() : hide.mutate())} />
+        <InfoToggleHint line={t('hosted.settings.info.hidePersonal')} label={t('hosted.settings.info.a11y')} onOpen={() => trackSettingInfoOpened('hide_personal')}>
+          <RowSwitch label={t('hosted.personalVisibility.hide')} on={hidden || hide.isPending} busy={busy} onToggle={() => (hidden ? show.mutate() : hide.mutate())} />
+        </InfoToggleHint>
       </RowGroup>
       {(hide.isError || show.isError) && (
         <p role="status" className="hp-you-row-note">

@@ -62,9 +62,9 @@
       "dismiss": "إغلاق"
     },
     "personalVisibility": {
-      "hide": "إخفاء شخصي",
-      "show": "إظهار شخصي",
-      "hidden": "تم إخفاء شخصي",
+      "hide": "إخفاء المصاريف الشخصية",
+      "show": "إظهار المصاريف الشخصية",
+      "hidden": "تم إخفاء المصاريف الشخصية",
       "undo": "تراجع"
     },
     "profilePage": {
@@ -238,6 +238,7 @@
       "getStarted": "ابدأ",
       "info": {
         "a11y": "ما معنى هذا؟",
+        "hidePersonal": "فعّله لإخراج المصاريف الشخصية من القوائم والمجاميع والأعداد. إيقافه يعيدها.",
         "usage": "أعداد مجهولة عمّا تستخدمه، بلا أسماء ولا مبالغ.",
         "receiptAi": "حين تفوت القراءةَ العادية خانةٌ، يكملها الذكاء الاصطناعي.",
         "tips": "عدد النصائح التي تظهر لك.",
@@ -567,7 +568,7 @@
         "WRITTEN_OFF": "مشطوب"
       },
       "customer": {
-        "SETTLED": "مسدَّد",
+        "SETTLED": "مسدّد",
         "OVERDUE": "متأخر",
         "OUTSTANDING": "عليه مستحقات",
         "UP_TO_DATE": "منتظم"
@@ -581,7 +582,7 @@
         "PAID_IN_FULL": "مسدّد",
         "UP_TO_DATE": "منتظم",
         "CANCELLED": "ملغى",
-        "SETTLED": "مسدَّد"
+        "SETTLED": "مسدّد"
       },
       "payment": {
         "POSTED": "مسجّلة",
@@ -589,7 +590,7 @@
       },
       "open": {
         "OPEN": "مفتوح",
-        "SETTLED": "مسدَّد"
+        "SETTLED": "مسدّد"
       }
     },
     "overview": {
@@ -1201,7 +1202,7 @@
       "drawerTitle": "دخل جديد",
       "save": "حفظ الدخل",
       "kind": "النوع",
-      "kindReceived": "مستلم",
+      "kindReceived": "مستلَم",
       "kindOwed": "مستحق",
       "vatIncluded": "شامل الضريبة",
       "vatPreview": "{net} + {vat} ضريبة = {total}",
@@ -1229,8 +1230,8 @@
       "notes": "ملاحظات (اختياري)",
       "notesPlaceholder": "أي شيء يستحق التذكّر",
       "saved": {
-        "received": "تم الحفظ · {amount} مستلمة من {client}",
-        "receivedNoClient": "تم الحفظ · {amount} مستلمة",
+        "received": "تم الحفظ · {amount} مستلَمة من {client}",
+        "receivedNoClient": "تم الحفظ · {amount} مستلَمة",
         "owed": "تم الحفظ · {amount} مستحقة على {client}"
       },
       "errors": {
@@ -1301,7 +1302,7 @@
       "button": "تسجيل دفعة",
       "buttonLabel": "تسجيل دفعة بعملة {currency}",
       "currency": "العملة",
-      "amount": "المبلغ المستلم ({currency})",
+      "amount": "المبلغ المستلَم ({currency})",
       "legend": "القيود التي تغطيها الدفعة",
       "futureHeading": "غير مستحق بعد",
       "countsFrom": "يُحتسب من {date}",
@@ -1325,7 +1326,7 @@
         },
         "over": "يزيد {excess} على القيود المحددة",
         "selectMore": "حدّد قيوداً أخرى",
-        "recordExtra": "سجّل الزيادة {excess} مبلغاً مستلماً",
+        "recordExtra": "سجّل الزيادة {excess} مبلغاً مستلَماً",
         "selectOne": "حدّد قيداً واحداً على الأقل",
         "leftLoose": "يبقى {x} غير مخصّص"
       },
@@ -1356,14 +1357,14 @@
       "failed": "تعذّر الحفظ. حاول مجدداً.",
       "nothingOwed": "لا شيء مستحق على هذا الزبون",
       "newTag": "جديد",
-      "applyTitle": "تخصيص مبلغ مستلم",
+      "applyTitle": "تخصيص مبلغ مستلَم",
       "applyButton": "تخصيص",
       "apply": "تخصيص {amount}",
       "legendApply": "القيود التي يسدّدها المبلغ",
       "source": {
         "label": "المصدر",
         "new": "تحويل جديد",
-        "received": "مستلم {date}"
+        "received": "مستلَم {date}"
       },
       "applied": {
         "zero": "تم التخصيص · {amount}",
@@ -4350,7 +4351,7 @@
       "totals": {
         "label": "المجاميع لـ{period}",
         "spent": "المصروف",
-        "received": "المستلم",
+        "received": "المستلَم",
         "none": "لا شيء في هذه الفترة.",
         "receivables": "ذمم مدينة",
         "payables": "ذمم دائنة",
@@ -4377,7 +4378,7 @@
         },
         "view": "عرض",
         "untitled": "مصروف",
-        "receivedFrom": "مستلم",
+        "receivedFrom": "مستلَم",
         "loadMore": "عرض المزيد",
         "loading": "جارٍ التحميل…",
         "empty": "لا توجد قيود في هذه الفترة.",
@@ -4544,7 +4545,7 @@
       "band": {
         "label": "الملخص",
         "spent": "المصروف",
-        "received": "المستلم",
+        "received": "المستلَم",
         "none": "لا شيء في هذه الفترة."
       },
       "filter": {

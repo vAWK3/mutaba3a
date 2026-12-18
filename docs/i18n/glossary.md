@@ -180,10 +180,12 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | profile (P) | Profile | ملف | פרופיל | common | - | none: product word | ar: الملف الشخصي, حساب (as a profile) · en: Books (as a profile) | he: תיק, חשבון משתמש | Never call a profile an account (Model 2). |
 | business-profile (P) | Business | أعمال | עסקי | common | - | none: product word | - | - | The profile kind. The plan named Business is plan-business. |
 | opens-on | Opens on | يفتح على | נפתח במסך | common | - | none: product word | - | - | Settings › Ways to log: Home or Keypad. Not "Home page": two Home words in one row (MUT-2047, draft). |
+| ways-to-log | Ways to log | طرق التسجيل | דרכי רישום | common | - | none: product word | he: דרכים לרישום · en: Ways to record | - | The Settings group (portal and phone). The same verb as the heading under it (MUT-2124, Basel 2026-12-18). |
+| logging-starts-in | Logging starts in | التسجيل يبدأ في | הרישום מתחיל ב | common | - | none: product word | - | - | The heading of the default-profile list under Ways to log (MUT-2124). Hebrew ב attaches to the profile name that follows. |
 | personal-profile (P) | Personal | شخصي | אישי | common | - | none: product word | - | - |  |
-| hide-personal (P) | Hide Personal | إخفاء شخصي | הסתר אישי | common | - | none: product word | - | - | The switch on Personal's settings page (MUT-2121, copy approved by Basel 2026-12-17). Hidden Personal is omitted from every list, pick, total and count. |
-| show-personal (P) | Show Personal | إظهار شخصي | הצג אישי | common | - | none: product word | - | - | Last row of the profile sheet while Personal is hidden (MUT-2121). |
-| personal-hidden (P) | Personal hidden | تم إخفاء شخصي | אישי הוסתר | common | - | none: product word | - | - | The toast after hiding, with Undo (MUT-2121). |
+| hide-personal (P) | Hide personal expenses | إخفاء المصاريف الشخصية | הסתר הוצאות אישיות | common | - | none: product word | - | - | The switch on Personal's settings page (MUT-2121, copy approved by Basel 2026-12-17). Hidden Personal is omitted from every list, pick, total and count. |
+| show-personal (P) | Show personal expenses | إظهار المصاريف الشخصية | הצג הוצאות אישיות | common | - | none: product word | - | - | Last row of the profile sheet while Personal is hidden (MUT-2121). |
+| personal-hidden (P) | Personal expenses hidden | تم إخفاء المصاريف الشخصية | הוצאות אישיות הוסתרו | common | - | none: product word | - | - | The toast after hiding, with Undo (MUT-2121). |
 | account (P) | Account | الحساب | חשבון | common | - | none: product word | - | - | The person's sign-in only. A bank account is bank-account. |
 | business | Business | مصلحة | עסק | common | - | none: gov.il ar uses صاحب مصلحة | ar: العمل, منشأة, نشاط تجاري, مكتب (as any business) · en: Company (as any business) | he: משרד, חברה, פירמה | Any business. Firm stays a plan name. Company is a legal form (company). |
 | matter | Matter | الملف | עניין | common | - | none: MUT-1051 | he: תיק | ar: القضية, ملف قضائي | Until projects_v2 ships. Then project replaces it. |
@@ -444,7 +446,7 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | download (P) | Download | تنزيل | הורדה | common | - | none: product word | ar: تحميل (download), نزّل | he: דאונלוד | تحميل meant upload, download and loading. |
 | export (P) | Export | تصدير | ייצוא | common | - | none: product word | he: יצוא | - |  |
 | scan (P) | Scan | مسح | סריקה | common | - | none: product word | ar: امسح, صوّر, تصوير · he: צילום, צלמו · en: Photograph, Snap | - | Most-used and the market keyword (مسح الفواتير). Store copy may say photograph. |
-| undo (P) | Undo | تراجع | ביטול פעולה | common | - | none: product word | he: ביטול (snackbar) | - |  |
+| undo (P) | Undo | تراجع | ביטול פעולה | common | - | none: product word | he: ביטול (snackbar) | - | An Undo button reads ביטול פעולה; plain ביטול is Cancel (Basel 2026-12-18). Older plain-ביטול undo strings are MUT-2202. |
 | done (P) | Done | تم | סיום | common | - | none: product word | ar: تمّ, مكتمل · he: בוצע, הושלם | he: גמרתי, הושלם בהצלחה |  |
 | next (P) | Next | التالي | הבא | common | - | none: product word | ar: متابعة · en: Continue | ar: متابعة (button: it is the brand) · he: המשך | «متابعة» is the Arabic brand name. |
 | back (P) | Back | رجوع | חזרה | common | - | none: product word | - | he: חזור |  |
@@ -489,13 +491,13 @@ A personal profile keeps the words below, with the `business_terms` flag on or o
 |---|---|---|---|---|---|
 | owed | Owed | المستحق (kind chip: مستحق) | חוב פתוח | `hosted.invoices.tabs.owed`, `hosted.income.kindOwed` | To collect (to-collect) |
 | owed-list | Owed | المستحق | חובות פתוחים | `hosted.deeper.receivables.label` | To collect |
-| received | Received | المستلَم (kind chip: مستلم) | התקבל | `hosted.invoices.tabs.received`, `hosted.income.kindReceived` | Collected |
+| received | Received | المستلَم (kind chip: مستلَم) | התקבל | `hosted.invoices.tabs.received`, `hosted.income.kindReceived` | Collected |
 | partly-received | Partly received | مستلَم جزئيًا | התקבל חלקית | `hosted.status.item.PARTIALLY_PAID` | Partly collected |
-| settled | Settled | مسدّد (a customer: مسدَّد) | מסולק | `hosted.status.item.PAID`, `hosted.status.customer.SETTLED` | Collected |
+| settled | Settled | مسدّد | מסולק | `hosted.status.item.PAID`, `hosted.status.customer.SETTLED` | Collected |
 | outstanding | Outstanding (a customer who owes) | عليه مستحقات | חוב פתוח | `hosted.status.customer.OUTSTANDING` | To collect |
 | spent | Spent | المصروف | הוצאות (in a sentence: הוצא) | `hosted.reports.hero.spent` (Reports) | no change |
 | add-income | + Add income | + إضافة دخل | + הוספת הכנסה | `hosted.income.add` | no change |
 
 Rules for a personal profile: no document requirement, no document state, no VAT mode, no Bills, so no To pay / Paid / Partly paid and no "Without document". Money is totalled per currency (ADR-004), as everywhere.
 
-**TODO for Basel (not changed here, only noticed):** the Arabic spells the same state with and without a shadda across rows: مسدّد (item) against مسدَّد (customer, open), and المستلَم (tab) against مستلم (kind chip). Pick one spelling per word; the glossary does not rewrite a shipped string on its own.
+**Resolved (Basel, 2026-12-18):** one Arabic spelling per word: مسدّد (shadda only) for settled/paid and مستلَم (fatha) for received, so the received amount stays distinct from the person receiving it (مستلِم). Every shipped string uses these.

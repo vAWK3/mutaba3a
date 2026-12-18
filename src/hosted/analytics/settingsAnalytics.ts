@@ -7,7 +7,7 @@ import { trackPortal } from './portalAnalytics';
 const contractId = (id: string) => id.replaceAll('-', '_');
 
 export type SettingsScreen = 'list' | 'security' | 'plan' | 'notifications' | 'privacy' | 'ways' | 'about' | 'help' | 'get-started' | 'end';
-export type SettingInfo = 'usage' | 'receipt_ai' | 'tips' | 'quiet_days' | 'unclaimed_alerts';
+export type SettingInfo = 'usage' | 'receipt_ai' | 'tips' | 'quiet_days' | 'unclaimed_alerts' | 'hide_personal';
 
 export const trackSettingsOpened = (group: SettingsScreen) => void trackPortal('settings_opened', { group: contractId(group) });
 export const trackSettingInfoOpened = (setting: SettingInfo) => void trackPortal('setting_info_opened', { setting });

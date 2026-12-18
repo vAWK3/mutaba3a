@@ -401,6 +401,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.192.0': '8ddbca10e2dd11905c92a810fa04b4bdb7d34420df06024e42cf576d42a156fd',
   // MUT-2164 (epic MUT-2085): home_statement_tapped {state}; statement_day_set and home_add_action also ios and android; home_viewed gains late_statements.
   '2.193.0': '9e59bbfd67e870b2561db6c566df463a0f6d00e15159ce6d2c1861785235d56d',
+  // Basel 2026-12-18 (Hide Personal): setting_info_opened gains hide_personal; portal, ios, android.
+  '2.194.0': '23d443b6297950585d47ac3aa11fa660315c9b98162fb2af52087113597a044b',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

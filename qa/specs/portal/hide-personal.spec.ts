@@ -4,7 +4,7 @@ import { OFFICE_A, OFFICE_B, office, type StubProfile } from '../../support/port
 import { FakeApi } from '../../support/portalApi';
 
 /**
- * MUT-2125 (ADR-638, wireframe A): Hide Personal on Personal's settings page, Show Personal in the chip sheet. Written for
+ * MUT-2125 (ADR-638, wireframe A): Hide personal expenses on Personal's settings page, Show personal expenses in the chip sheet. Written for
  * QA to record; it has never been run (sprint 2026-12-18, no QA). The fake API keeps `personalHidden` as PATCH /v1/me does.
  */
 const PERSONAL = OFFICE_B;
@@ -20,33 +20,33 @@ const openSheet = async (page: import('@playwright/test').Page) => {
 };
 const startsIn = (page: import('@playwright/test').Page) => page.getByRole('radiogroup', { name: 'Logging starts in' });
 
-test('Hiding Personal takes it out of the sheet and pickers; Show Personal brings it back', { tag: '@portal.hide-personal.hide-and-show-personal' }, async ({ page, step }) => {
+test('Hiding Personal takes it out of the sheet and pickers; Show personal expenses brings it back', { tag: '@portal.hide-personal.hide-and-show-personal' }, async ({ page, step }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await world().open(page, settingsOfPersonal);
   await step("Open Personal's settings page on an account with Personal and one business", async () => {
-    await expect(page.getByRole('switch', { name: 'Hide Personal' })).toBeVisible();
+    await expect(page.getByRole('switch', { name: 'Hide personal expenses' })).toBeVisible();
   });
-  await step('Turn on Hide Personal', async () => {
-    await page.getByRole('switch', { name: 'Hide Personal' }).click();
-    await expect(page.getByText('Personal hidden')).toBeVisible();
+  await step('Turn on Hide personal expenses', async () => {
+    await page.getByRole('switch', { name: 'Hide personal expenses' }).click();
+    await expect(page.getByText('Personal expenses hidden')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}$`));
   });
   await step('Open the profile sheet, then Settings, Ways to log', async () => {
     const sheet = await openSheet(page);
     await expect(sheet.locator('[data-profile-row]')).toHaveCount(1);
-    await expect(sheet.getByRole('button', { name: 'Show Personal' })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Show personal expenses' })).toBeVisible();
     await page.keyboard.press('Escape');
     await page.goto(`/p/${OFFICE_A}/settings/ways`);
     // One shown profile leaves nothing to choose, so the list is absent
     await expect(startsIn(page)).toHaveCount(0);
   });
-  await step('Press Show Personal in the sheet', async () => {
+  await step('Press Show personal expenses in the sheet', async () => {
     await page.goto(`/p/${OFFICE_A}`);
     const sheet = await openSheet(page);
-    await sheet.getByRole('button', { name: 'Show Personal' }).click();
+    await sheet.getByRole('button', { name: 'Show personal expenses' }).click();
     await expect(sheet.locator('[data-profile-row]')).toHaveCount(2);
-    await expect(sheet.getByRole('button', { name: 'Show Personal' })).toHaveCount(0);
+    await expect(sheet.getByRole('button', { name: 'Show personal expenses' })).toHaveCount(0);
   });
 });
 
@@ -54,9 +54,9 @@ test('A hidden Personal is not a row in the Reports Glance', { tag: '@portal.hid
   await page.setViewportSize({ width: 1280, height: 900 });
   const server = world();
   await server.open(page, settingsOfPersonal);
-  await step('Hide Personal', async () => {
-    await page.getByRole('switch', { name: 'Hide Personal' }).click();
-    await expect(page.getByText('Personal hidden')).toBeVisible();
+  await step('Hide personal expenses', async () => {
+    await page.getByRole('switch', { name: 'Hide personal expenses' }).click();
+    await expect(page.getByText('Personal expenses hidden')).toBeVisible();
   });
   await step('Open Reports from the More menu', async () => {
     await (await openReportsRow(page)).click();
@@ -72,7 +72,7 @@ test('With only Personal there is no Hide control', { tag: '@portal.hide-persona
   await world([personal]).open(page, `/p/${PERSONAL}/profiles/${PERSONAL}`);
   await step("Open Personal's settings page on an account whose only profile is Personal", async () => {
     await expect(page.getByRole('heading', { name: 'Personal' }).first()).toBeVisible();
-    await expect(page.getByRole('switch', { name: 'Hide Personal' })).toHaveCount(0);
+    await expect(page.getByRole('switch', { name: 'Hide personal expenses' })).toHaveCount(0);
   });
 });
 
@@ -83,10 +83,10 @@ test('Hiding Personal clears a default that points at it', { tag: '@portal.hide-
     await startsIn(page).getByRole('radio', { name: 'Personal' }).click();
     await expect(startsIn(page).getByRole('radio', { name: 'Personal' })).toBeChecked();
   });
-  await step('Hide Personal, then show it again', async () => {
+  await step('Hide personal expenses, then show it again', async () => {
     await page.goto(settingsOfPersonal);
-    await page.getByRole('switch', { name: 'Hide Personal' }).click();
-    await expect(page.getByText('Personal hidden')).toBeVisible();
+    await page.getByRole('switch', { name: 'Hide personal expenses' }).click();
+    await expect(page.getByText('Personal expenses hidden')).toBeVisible();
     await page.getByRole('button', { name: 'Undo' }).click();
   });
   await step('Open Logging starts in', async () => {

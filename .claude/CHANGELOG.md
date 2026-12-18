@@ -3,6 +3,29 @@
 - Changed: R2's number path links two receipts only when both carry the same total in one currency (a receipt with no amount never links by number), and ignores a number the vendor prints on receipts of different totals. The portal offers no Record as one expense on an R2 row whose amounts differ or are missing. Open groups of this kind go at the next run.
 - Files: `server/src/books-check/rules/r2-same-payment.ts`, `src/hosted/data/booksCheckRules.ts`, `.claude/designs/mut-2086-books-check-actionable.md`, `qa/features/portal/books-check.yaml`.
 - Tests: `engine.test.ts` (the Namecheap case; same number needs the same total; the filed-pair case now carries totals), `booksCheckRules.test.ts`. QA: `portal.books-check.same-number-amounts` in the catalog, no spec run (sprint 2026-12-18).
+## 2026-12-18 - Decisions (Basel): MUT-2120 open items closed
+- Why: Basel walked the open items one by one. All recorded as an ADR-638 addendum; no code change beyond the copy entries above.
+- Files: `.claude/DECISIONS.md`.
+
+## 2026-12-18 - Copy (Basel): Hebrew Undo is ביטול פעולה
+- Why: plain ביטול is also Cancel; on an Undo button it can read as dismiss.
+- Changed: Hide Personal's Hebrew undo (portal and phone); glossary `undo` note. The other undo strings: MUT-2202 (tech-debt, epic MUT-804).
+
+## 2026-12-18 - Copy (MUT-2124, Basel): Ways to log, one group name; phone guide bundle re-copied
+- Why: the epic table said Ways to record; the portal said Ways to log (en) and דרכים לרישום (he), the phone Ways to record and דרכי רישום.
+- Changed: en Ways to log and he דרכי רישום everywhere; glossary rows ways-to-log and logging-starts-in (md and json); ar help line says «إيقافه يعيدها» (glossary: إيقاف). The spelling change touched two phone guides: bundle re-copied, both sha256 pins moved.
+- Files: `src/hosted/i18n/{he,ar}.json`, `docs/i18n/glossary.{md,json}`, `scripts/__tests__/phone-guides.test.ts`.
+
+## 2026-12-18 - Portal copy (Basel): Hide Personal names what it hides
+- Why: "Hide Personal" did not say Personal what. Basel approved Hide / Show / hidden personal expenses (ar, he drafts) and the contextual (i) line (approved 2026-12-18; contract 2.194.0: `setting_info_opened.setting` gains `hide_personal`).
+- Changed: `hosted.personalVisibility.{hide,show,hidden}` in en, ar, he; glossary rows; the HidePersonal test and the hide-personal QA feature and spec. `HidePersonalRow` wraps the switch in `InfoToggleHint`; line `hosted.settings.info.hidePersonal`, label the shared "What does this mean?". Phone follows in the Flutter repo.
+- Tests: HidePersonal.test.tsx green. QA: names only, not re-recorded (flow unchanged).
+
+## 2026-12-18 - Arabic spelling (Basel): one form per word
+- Why: the glossary TODO found مسدّد/مسدَّد and المستلَم/مستلم both shipped.
+- Changed: settled/paid is مسدّد (shadda only); received is مستلَم (fatha), keeping it apart from مستلِم (the receiver). 23 strings in `ar.json`, two guides, landing; glossary TODO resolved.
+- Files: `src/hosted/i18n/ar.json`, `src/content/guides/{owed-and-payments,record-income-and-expenses}.json`, `src/lib/i18n/translations/ar/landing.json`, `docs/i18n/glossary.md`, `statementCsv.test.ts`, `PersonalUnchanged.test.tsx`.
+- Tests: no logic change; the two tests carrying the strings updated. QA: none (copy only).
 ## 2026-12-18 - API + portal (MUT-2089, epic MUT-2086, ADR-645): no empty Books check rows, no empty expenses
 - Why: Basel saw "— — —" rows on Books check: R4 findings whose expense was deleted after the run. Every expense write path parsed its own amount with no backstop.
 - Changed: the report and a receipt's checks leave out a finding whose receipt or expense is gone (or outside the caller's view) and count again; a gone candidate leaves the list (`liveFindings`). The portal marks a row whose record is missing as Changed since the check (`Row.gone`). One store guard (`expenses/row-guard.ts`) on every expense insert and update in both stores: no missing or zero amount, no negative one except a statement row's money back, a currency code, a valid date (422 AMOUNT_INVALID / CURRENCY_INVALID / DATE_INVALID). A statement row of zero is refused at Confirm (`AMOUNT_INVALID`).

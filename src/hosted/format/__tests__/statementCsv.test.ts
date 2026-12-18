@@ -25,7 +25,7 @@ const AR: StatementCsvLabels = {
   periodAll: 'كل الحركات',
   generated: 'تاريخ الإصدار',
   currency: 'العملة',
-  cols: { date: 'التاريخ', type: 'النوع', number: 'الرقم', matter: 'الملف', details: 'التفاصيل', billed: 'المطلوب', received: 'المستلم', balance: 'الرصيد' },
+  cols: { date: 'التاريخ', type: 'النوع', number: 'الرقم', matter: 'الملف', details: 'التفاصيل', billed: 'المطلوب', received: 'المستلَم', balance: 'الرصيد' },
   opening: 'الرصيد الافتتاحي',
   total: 'المجموع',
   inCredit: 'الزبون دائن',
@@ -198,7 +198,7 @@ describe('buildStatementCsv escaping and Arabic (MUT-9)', () => {
     expect(new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes)).toBe(csv);
     const rows = parse(csv);
     expect(rows[0]).toEqual(['كشف حساب', 'نور']);
-    expect(rows[5]).toEqual(['التاريخ', 'النوع', 'الرقم', 'الملف', 'التفاصيل', 'المطلوب', 'المستلم', 'الرصيد']);
+    expect(rows[5]).toEqual(['التاريخ', 'النوع', 'الرقم', 'الملف', 'التفاصيل', 'المطلوب', 'المستلَم', 'الرصيد']);
     // data stays machine-readable: ASCII digits, the same column order as English
     expect(rows[7]![0]).toBe('2026-10-03');
     expect(rows.flat().join('')).not.toMatch(/[٠-٩]/);
