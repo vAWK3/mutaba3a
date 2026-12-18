@@ -127,7 +127,7 @@ export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => Ope
   // MUT-2176 (epic MUT-2175, ADR-643): outside papers on issued documents, behind LINKED_PAPERS.
   (deps) => issuedPaperRoutes(deps.store, deps.attachments),
   // MUT-2178: a To-review file onto an issued document, and the Link to… picker's read.
-  (deps) => paperLinkRoutes(deps.store, deps.attachments),
+  (deps) => paperLinkRoutes(deps.store, deps.attachments, deps.receiptsLibrary),
   (deps) => fxRateRoutes(deps.fxRates),
   (deps) => profileRoutes(deps.store),
   // MUT-596: who is on the profile, read-only (a Malafat firm's seats).

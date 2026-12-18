@@ -2584,11 +2584,11 @@ const STEP_ALT = {
 } as const;
 
 export const EARLIER_WALKTHROUGH = {
-  title: { en: 'Record income and expenses', ar: 'تسجيل الدخل والمصروفات', he: 'רישום הכנסות והוצאות' },
+  title: { en: 'Record income and expenses', ar: 'تسجيل الدخل والمصاريف', he: 'רישום הכנסות והוצאות' },
   steps: [
     { en: 'Open Capture and choose Expense or Income.', ar: 'افتح شاشة التسجيل واختر «مصروف» أو «دخل».', he: 'פתחו את מסך הרישום ובחרו «הוצאה» או «הכנסה».' },
     { en: 'Type the amount on the keypad. Swipe to change the currency.', ar: 'اكتب المبلغ على لوحة الأرقام. اسحب لتغيير العملة.', he: 'הקלידו את הסכום על לוח המספרים. החליקו כדי לשנות את המטבע.' },
-    { en: 'Pick a category for an expense, or Received or Owed for income. Owed needs a client.', ar: 'اختر فئة للمصروف، أو «مستلم» أو «مستحق» للدخل. المستحق يحتاج إلى زبون.', he: 'בחרו קטגוריה להוצאה, או «התקבל» או «חובות פתוחים» להכנסה. חוב פתוח דורש לקוח.' },
+    { en: 'Pick a category for an expense, or Received or Owed for income. Owed needs a client.', ar: 'اختر فئة للمصروف، أو «مستلَم» أو «مستحق» للدخل. المستحق يحتاج إلى زبون.', he: 'בחרו קטגוריה להוצאה, או «התקבל» או «חובות פתוחים» להכנסה. חוב פתוח דורש לקוח.' },
     { en: 'Press Save.', ar: 'اضغط «حفظ».', he: 'לחצו «שמירה».' },
   ],
   note: { en: 'To add a date, note or receipt, use Anything to add? after saving.', ar: 'لإضافة تاريخ أو ملاحظة أو إيصال استخدم «تودّ إضافة شيء؟» بعد الحفظ.', he: 'כדי להוסיף תאריך, הערה או קבלה, השתמשו ב«להוסיף משהו?» אחרי השמירה.' },

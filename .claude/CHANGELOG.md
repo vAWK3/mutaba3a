@@ -3,6 +3,24 @@
 - Changed: `QuoteLink` (one live per quote, recoverable token of the link's id, `/q#token`) and `QuoteAcceptance` (CUSTOMER or OWNER; name, server time, day, SHA-256 of the issued content, browser family; never an IP). Owner routes `POST|DELETE /v1/issued-documents/{id}/accept-link`, `POST|DELETE …/acceptance`; public `POST /v1/quote-links/view|accept|pdf` (same origin, noindex/no-store, uniform 404, 30 views/min per link, 5 accepts/hour per link and per keyed address). Quote reads carry `acceptance`, the list takes `accepted=true`, the log an `ACCEPTED` entry. Owners are told by push `quote_accepted` (number only, ADR-352), the bell (`notification_events`, target `document`) and a `quote-accepted` mail under the new `documentNotices` mail category. Token helpers moved to `server/src/links/token.ts` (statement links keep their tokens). Flag `QUOTE_ACCEPT` (needs `QUOTES`), feature `quote_accept`. API 1.477.0-mut2010, analytics 2.203.0. Portal: only what the contract needs to compile (bell `document` target, log `accepted` line); the UI tickets build the rest.
 - Files: `server/src/routes/quote-links.ts`, `server/src/issuing/quote-accept.ts`, `server/src/links/token.ts`, `server/src/repositories/{ports,memory,prisma,prisma-purge-tables}.ts`, `server/src/auth/store-guard.ts`, `server/src/routes/issuing.ts`, `server/src/push/*`, `server/src/notifications/*`, `server/src/email/*`, migration `20261218150000_mut2010_quote_links`, `docs/analytics/events.json`.
 - Tests: `routes-quote-links.test.ts`, `issuing/__tests__/quote-accept.test.ts`; route-security, catalog, mail-prefs and template lists updated. No test:db run (sprint).
+=======
+## 2026-12-18 - Portal (MUT-2139) + QA specs: Suggested shows on an empty Categories drawer; 7 release-QA spec-drift fixes
+
+- Why: Basel decided the 7 drift cases from the after-web-v0.19.1 QA run. Product: a business with no categories saw only "No categories yet" and never the Suggested offers.
+- Changed: `CategoriesDrawer` Empty state renders `CategorySuggested` above it (category_setup only; same component and copy); its New category action stays. Specs: categories picker-groups, match-other-language and new-inline locators scoped to the category listbox and `exact` Add; delivery-note switch-owner Tax invoice chip no longer matches Tax invoice/receipt; get-started card-appears and dismiss-removes expect "Scan your first document" (MUT-2035).
+- Files: `src/hosted/components/CategoriesDrawer.tsx`, `src/hosted/components/__tests__/CategoriesDrawerSuggested.test.tsx`, `qa/specs/portal/{categories,delivery-note,get-started}.spec.ts`.
+
+## 2026-12-18 - API (MUT-2178, release fix): papers/from-receipt answers 404 while RECEIPTS_LIBRARY is off
+
+Why: it reads the receipts library like link-targets, which was gated earlier today; Basel: "should be gated". Files: server/src/routes/paper-links.ts, server/src/__tests__/routes-paper-from-receipt.test.ts.
+
+## 2026-12-18 - Release-blocking test failures (web and API, no ticket)
+- Why: the release run on main 8f744f9f9 failed 19 tests across web and API; each was sorted into a real bug, a stale test or a stale generated file.
+- Changed (real bugs): `.hp-menu-item-current` text uses `--accent-text` (DESIGN.md: `--accent` as text is 4.78:1); `.hp-section-tab-count` asks for tabular figures only on Plex Mono; `EntityTypeahead.css` drops a literal 32px fallback; `GET /v1/receipts/{id}/link-targets` is mounted only where RECEIPTS_LIBRARY is on; `GET /v1/issuing/paper-matches` is scoped `issuing:write` like its handler's issue right (an accountant's read grant was let in by the tag, then refused by the handler); the earlier-welcome mail's Arabic walkthrough mirrors the guide's glossary words (المصاريف, مستلَم, زبون).
+- Changed (stale tests and generated files): DIR_SITES, ExpenseDocuments (MUT-2150 header), accountant GET allowlist (+4 link reads) and its harness (LINKED_PAPERS on), writability inventory 113 to 115, routes-expenses `otherNames`, `help:sync`, `guides:sync`, `openapi:generate`.
+- Files: `src/hosted/hosted.css`, `src/components/ui/EntityTypeahead.css`, `src/styles/__tests__/direction.test.ts`, `src/hosted/pages/views/__tests__/ExpenseDocuments.test.tsx`, `server/src/routes/{paper-links,issued-papers,portal-routes}.ts`, `server/src/email/templates/copy.ts`, `server/src/__tests__/{accountant-route-matrix,routes-expenses,writability-routes}.test.ts`, `server/src/help/help-pages.generated.ts`, `server/src/support/ai/guides.generated.ts`, `server/openapi/openapi.yaml`.
+- Flakes, no change: routes-issuing-setup, routes-issuing-sms, smoke, route-meter pass alone.
+>>>>>>> origin/mac-main
 
 ## 2026-12-18 - Portal (MUT-2138, epic MUT-1402): one grouped category picker with New category, replacing every category select
 - Why: a new category meant leaving the expense form; the pilot business owner asked (2026-12-17). Basel picked area 1 alternative A (picker in place), 2026-12-18.
