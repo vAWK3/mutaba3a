@@ -339,7 +339,7 @@ test('Record payment on an open Owed entry: the drawer says what the amount leav
 
   await step('Type 200 by bank transfer; the server says less is left now', async () => {
     await amount.fill('200');
-    await expect(drawer.getByRole('status')).toHaveText(/300\.00.* still owed/);
+    await expect(drawer.getByRole('status')).toHaveText(/300\.00.* left/);
     await drawer.getByRole('radio', { name: 'Bank transfer' }).click();
     api.once('POST', /\/settle$/, apiError(422, 'VALIDATION_FAILED', { reason: 'ALLOCATION_EXCEEDS_OUTSTANDING', outstanding: '150.00' }));
     await record.click();
@@ -986,7 +986,7 @@ test('Cancel amount owed credits everything left; the entry reads Cancelled', { 
     await page.getByRole('table', { name: 'Owed' }).getByRole('row', { name: /Client 1/ }).locator('button.row-link').click();
     await page.getByRole('dialog', { name: 'Change the date' }).getByRole('button', { name: 'Cancel amount owed' }).click();
     await expect(cancel).toBeVisible();
-    await expect(cancel.getByText(/Everything still owed \(.*500\.00.*\) is cancelled/)).toBeVisible();
+    await expect(cancel.getByText(/Everything left \(.*500\.00.*\) is cancelled/)).toBeVisible();
   });
 
   await step('Give the reason "Client dropped the job" and confirm', async () => {
@@ -1067,7 +1067,7 @@ test('Record payment on a client’s page pays three open entries oldest first; 
 
   await step('Type 7,400', async () => {
     await amount.fill('7,400');
-    await expect(outcomes).toHaveText(['Received in full', 'Received in full', /2,400\.00.* now · .*600\.00.* still owed/]);
+    await expect(outcomes).toHaveText(['Received in full', 'Received in full', /2,400\.00.* now · .*600\.00.* left/]);
     await expect(drawer.getByRole('status')).toHaveText('Covers 3 entries');
   });
 
@@ -1265,7 +1265,7 @@ test('Income is one page: Owed, Received, To issue and Documents are its views, 
     await api.open(page, `/p/${OFFICE_A}/payments?status=POSTED`);
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed\\?(?=.*view=received)(?=.*status=POSTED)`));
     await api.open(page, `/p/${OFFICE_A}/receivables?status=SETTLED`);
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed\\?status=SETTLED$`));
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed\\?view=owed&status=SETTLED$`));
     await api.open(page, `/p/${OFFICE_A}/documents/to-issue`);
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed\\?view=to-issue$`));
   });

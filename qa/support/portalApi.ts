@@ -571,6 +571,11 @@ export interface StubVatPeriod {
 export interface FakeApiSeed {
   profiles: StubProfile[];
   /**
+   * MUT-2124/2134: the person's default profile. Left out, an account with two or more profiles answers with its first one, so the
+   * first-entry question (WhereLoggingStartsDialog) stays out of every other flow; pass `null` to see that question.
+   */
+  defaultProfileId?: string | null;
+  /**
    * MUT-1099: the `/owner-invite` page. `check` answers POST /v1/owner-invites/check (absent: 404 INVITE_NOT_FOUND);
    * `joins` is the shared profile an accept or a signup adds to /v1/me; `refuse` makes the accept answer that error.
    */
@@ -1521,6 +1526,7 @@ export class FakeApi {
     this.starter = seed.starter && !seed.paid ? { ...seed.starter, documents: seed.starter.documents ?? 0, scans: seed.starter.scans ?? 0 } : null;
     this.paid = seed.paid ? { ...seed.paid, documents: seed.paid.documents ?? 0, scans: seed.paid.scans ?? 0, periodEnd: PAID_PERIOD_END() } : null;
     this.profiles = seed.profiles.map((stub) => ({ stub, defaultCurrency: 'ILS', version: 1 }));
+    this.defaultProfileId = seed.defaultProfileId !== undefined ? seed.defaultProfileId : seed.profiles.length >= 2 ? (seed.profiles.find((p) => !p.personalDefault) ?? seed.profiles[0]).id : null;
     this.ownerInviteSeed = seed.ownerInvite ?? null;
     this.handoverOffers = seed.handoverOffers ? [...seed.handoverOffers] : null;
     this.customers = Array.from({ length: seed.clients ?? 0 }, (_, i) => ({ ...customer(i), ...(seed.clientNames?.[i] ? { name: seed.clientNames[i] } : {}), ...(seed.clientPreference ? { documentsPreference: seed.clientPreference } : {}), country: seed.clientCountries?.[i] ?? null, ...(seed.clientKinds?.[i] ? { kind: seed.clientKinds[i] } : {}) }));

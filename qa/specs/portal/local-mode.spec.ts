@@ -168,6 +168,7 @@ test('Signed out, add a client from the picker, record money owed and part of it
     const client = drawer.getByLabel('Client');
     await client.fill('Ramallah Bakery');
     await drawer.getByRole('option', { name: /Add client.*Ramallah Bakery/ }).click();
+    await page.getByRole('dialog', { name: 'Add a client' }).getByRole('button', { name: 'Add', exact: true }).click();
     await expect(client).toHaveValue('Ramallah Bakery');
     await drawer.getByLabel('What was it for?').fill('Menu design');
     await drawer.getByRole('button', { name: 'Save income' }).click();
@@ -217,6 +218,7 @@ test('Signed out, add a client and a matter from the pickers, record money owed 
     const client = drawer.getByLabel('Client');
     await client.fill('Ramallah Bakery');
     await drawer.getByRole('option', { name: /Add client.*Ramallah Bakery/ }).click();
+    await page.getByRole('dialog', { name: 'Add a client' }).getByRole('button', { name: 'Add', exact: true }).click();
     await expect(client).toHaveValue('Ramallah Bakery');
   });
 
