@@ -1,3 +1,7 @@
+## 2026-12-18 - Phone (MUT-2094, epic MUT-2086, pick B): Books check records open from the finding sheet
+- Why: phone parity with MUT-2091. Built in mutaba3a-flutter (6aa38148): records open their sheets (expense Edit/Delete, the receipt viewer), the row re-checks, R2 Remove sends `excludeReceiptIds`, Ignore on every rule, the four 2.195.0 events.
+- Files here: `.claude/designs/mut-2086-books-check-actionable.md` (MUT-2094 decisions, phone QA scenario). No QA (sprint).
+
 ## 2026-12-18 - API + portal (MUT-2091, epic MUT-2086, pick B): Books check records open over the page
 - Why: the pane named records it could not open; a wrong amount, currency or expense could not be fixed or deleted from Books check (Basel, 2026-12-16). Basel picked wireframe B on 2026-12-18.
 - Changed: each record in the pane (and each R5 candidate, R8's This profile panel) opens its drawer over the page: an expense in `ExpenseDrawer` (edit, Delete with its confirm), a receipt in the new `ReceiptReviewDrawer` (the review's body in a wide drawer; Delete with a confirm). R3/R2/R7/R10 next steps open the same drawers instead of leaving. A save, delete or approve re-checks the row (a new run; Checking… meanwhile; Changed since the check when offline or failed). R2 receipt lines have Remove (`excludeReceiptIds` on apply, API 1.474.0-mut2091). Group headers say what they ask. Ignore on every rule. Four events (contract 2.195.0).

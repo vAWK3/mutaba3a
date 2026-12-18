@@ -44,6 +44,11 @@ What was built:
 - **Events** (contract 2.195.0, portal and phone): `books_check_record_opened` (rule, record_kind, read_only), `books_check_record_edited` (rule, record_kind, changed), `books_check_record_deleted` (rule, record_kind), `books_check_record_removed` (rule, left). Never an amount, a supplier or an id.
 - **Not built:** a per-finding re-check endpoint; Undo for an edit; `?expense=` / `?receipt=` URL keys (the drawers are page state; Back does not close them).
 
+## MUT-2094 decisions (phone, pick B)
+- **The finding sheet stays;** each record in it is one button. An expense opens a sheet with Edit (the saved-expense form) and Delete (after the confirm), the "Edit / Delete first, as Recent does" option of ux B8, so the shared expense form is unchanged. A receipt opens its viewer.
+- **A receipt's Delete keeps its Undo** (MUT-257 discards: the receipt is hidden at once and deleted when the Undo closes), so its row reads Changed since the check instead of running a check that would still see it.
+- Remove, Ignore, read-only and the four events match the portal; `changed` comes from reading the expense again after Save.
+
 ## QA scenarios
 - **portal.books-check.gone-record** (MUT-2089): open Books check with an Expense-without-a-receipt row; delete that expense elsewhere; come back. The row is gone and the count is one lower; no row shows "— — —"; a row still open on the page reads Changed since the check with Check again.
 - **portal.books-check.same-number-amounts** (MUT-2093): a same-number group whose amounts differ shows no Record as one expense; the Namecheap receipts make no group.
@@ -51,7 +56,7 @@ What was built:
 - **portal.books-check.delete-record** (MUT-2091): open the same expense, press Delete, then Delete in the confirm. The toast says Expense deleted and the row leaves after the re-check. A receipt in a same-number group: open it, Delete, confirm: Receipt deleted.
 - **portal.books-check.remove-from-group** (MUT-2091): a same-number group of three receipts with an expense: press Remove on one; it leaves the pane with «Removed from the group · Undo»; File onto expense files the other two; the removed receipt stays in Receipts To review.
 - **portal.books-check.read-only-records** (MUT-2091): on a lapsed profile, a record opens to be read with no Save, Delete, Remove, next step or Ignore.
-- MUT-2094 (phone) scenarios are added with that ticket.
+- **ios.receipts.books-check-records** (MUT-2094, phone repo): two equal expenses in Personal, run the check, open the duplicate row, tap the first expense, Delete and confirm. The expense opens in its own sheet with Edit and Delete; the toast says Expense deleted and a check runs. Remove on a same-number group of three with an expense files the other two only. Flow written, not run.
 
 ## Not done here
 - Recorded QA (sprint): owed in the pre-release pass.
