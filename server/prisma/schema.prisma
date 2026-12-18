@@ -305,6 +305,8 @@ model Organization {
   shareLinks                 ShareLink[]
   /// MUT-665: live statement links to this profile's clients.
   statementLinks             StatementLink[]
+  quoteLinks                 QuoteLink[]
+  quoteAcceptances           QuoteAcceptance[]
   /// MUT-782 (ADR-343): the accountant's chosen VAT period kind, and each announced period's reminder state.
   vatPeriodSetting           VatPeriodSetting?
   vatPeriodRecords           VatPeriodRecord[]
@@ -3282,6 +3284,51 @@ model StatementLink {
 
   @@index([organizationId, customerId])
   @@map("statement_links")
+}
+
+/// MUT-2010 (epic MUT-2005): a quote's public link (`/q#token`). At most one live link per quote (partial unique index
+/// in the migration); a revoked link stays dead and a new one has a new id, so a new token. The quote is a retained
+/// legal record with no foreign keys (MUT-644), so `quoteId` is a plain id; the link goes with the profile.
+model QuoteLink {
+  id              String       @id @default(uuid()) @db.Uuid
+  organizationId  String       @db.Uuid
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  quoteId         String       @db.Uuid
+  /// HMAC of the link token with the session pepper (auth/sessions.ts sessionDigest).
+  tokenDigest     String       @unique @db.VarChar(64)
+  /// Who made it; a plain id (PURGE_UNKEYED_USER_COLUMNS).
+  createdByUserId String?      @db.Uuid
+  createdAt       DateTime
+  revokedAt       DateTime?
+  openCount       Int          @default(0)
+  lastOpenedAt    DateTime?
+
+  @@index([organizationId, quoteId])
+  @@map("quote_links")
+}
+
+/// MUT-2010 (ADR-649): a quote's acceptance, a recorded fact and never a signature. One per quote. CUSTOMER: a typed
+/// name on the link; OWNER: Mark as accepted. No IP is stored.
+model QuoteAcceptance {
+  quoteId          String       @id @db.Uuid
+  organizationId   String       @db.Uuid
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// CUSTOMER | OWNER
+  source           String       @db.VarChar(8)
+  name             String       @db.VarChar(80)
+  acceptedAt       DateTime
+  /// YYYY-MM-DD: the day the customer said yes (OWNER), or the profile's day of acceptedAt (CUSTOMER).
+  acceptedOn       String       @db.VarChar(10)
+  /// SHA-256 (hex) of the quote's issued content at acceptance.
+  contentHash      String       @db.Char(64)
+  /// The browser family ("safari-ios"); CUSTOMER only.
+  uaFamily         String?      @db.VarChar(32)
+  linkId           String?      @db.Uuid
+  /// Who marked it (OWNER); a plain id (PURGE_UNKEYED_USER_COLUMNS).
+  recordedByUserId String?      @db.Uuid
+
+  @@index([organizationId])
+  @@map("quote_acceptances")
 }
 
 /// MUT-560 (ADR-247): one browser that unlocked a share link (at most 3 per link, counted from these rows under the

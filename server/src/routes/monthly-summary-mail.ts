@@ -272,6 +272,7 @@ export function monthlySummaryMailRoutes(options: MonthlySummaryMailRouteOptions
     pilotEnd: { on: mailWanted(user.mailPrefs, 'pilotEnd') },
     // MUT-1233: the monthly product-news email's own switch (default on).
     productNews: { on: mailWanted(user.mailPrefs, 'productNews') },
+    documentNotices: { on: mailWanted(user.mailPrefs, 'documentNotices') },
   });
 
   app.openapi(

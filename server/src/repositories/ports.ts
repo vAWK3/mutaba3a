@@ -2375,9 +2375,9 @@ export interface UserRecord {
 /** ADR-279: the one stored choice for promotional mail; turning it back on stores null. */
 export type OfferMailChoice = 'OFF';
 /** MUT-615: the categories a person can switch (their mail's List-Unsubscribe turns the matching one off). */
-export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd' | 'productNews';
+export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd' | 'productNews' | 'documentNotices';
 export type MailPrefs = Partial<Record<MailCategory, 'OFF'>>;
-export const MAIL_CATEGORIES: readonly MailCategory[] = ['accountantNotices', 'periodNotices', 'dailyCheckin', 'pilotEnd', 'productNews'];
+export const MAIL_CATEGORIES: readonly MailCategory[] = ['accountantNotices', 'periodNotices', 'dailyCheckin', 'pilotEnd', 'productNews', 'documentNotices'];
 /** The stored JSON as MailPrefs: only known categories set to 'OFF' survive. */
 export function mailPrefsOf(raw: unknown): MailPrefs {
   const out: MailPrefs = {};
@@ -4182,6 +4182,8 @@ export interface LedgerStore {
   shareLinks: ShareLinkRepository;
   /** MUT-665: live statement links. Owner routes from a session; the public page reads on the base store. */
   statementLinks: StatementLinkRepository;
+  /** MUT-2010: a quote's public link and its acceptance. Owner routes from a session; the public page on the base store. */
+  quoteLinks: QuoteLinkRepository;
   /** MUT-314 (ADR-248): a period download's size estimate and its batched name lookups. Reads only. */
   periodPack: PeriodPackRepository;
   /** MUT-568 (ADR-260): issued documents, INSERT-only legal records, and the details printed on them. Session only. */
@@ -4441,6 +4443,68 @@ export interface StatementLinkRepository {
   restore(input: { organizationId: string; id: string }): Promise<{ kind: 'restored'; link: StatementLinkRecord } | { kind: 'conflict' } | { kind: 'gone' }>;
   /** One more open by a visitor (the JSON page, not its PDF). */
   recordOpen(input: { id: string; at: Date }): Promise<void>;
+}
+
+// ---- MUT-2010 (epic MUT-2005): a quote's public link and its acceptance ----------------------------------------
+
+/**
+ * A quote's public link (`/q#token`): at most one live link per quote (a partial unique index), revocable; a new link
+ * gets a new id and so a new token. The token is derived from the id (links/token.ts) and only its digest is stored.
+ */
+export interface QuoteLinkRecord {
+  id: string;
+  organizationId: string;
+  quoteId: string;
+  tokenDigest: string;
+  createdByUserId: string | null;
+  createdAt: Date;
+  revokedAt: Date | null;
+  openCount: number;
+  lastOpenedAt: Date | null;
+}
+
+export const QUOTE_ACCEPTANCE_SOURCES = ['CUSTOMER', 'OWNER'] as const;
+export type QuoteAcceptanceSource = (typeof QUOTE_ACCEPTANCE_SOURCES)[number];
+
+/**
+ * The recorded fact that a quote was accepted (never a signature, ADR-655). CUSTOMER: typed on the link; OWNER: "Mark
+ * as accepted" for a yes given another way. One per quote. No IP is ever stored.
+ */
+export interface QuoteAcceptanceRecord {
+  quoteId: string;
+  organizationId: string;
+  source: QuoteAcceptanceSource;
+  /** The typed name (2-80 characters). */
+  name: string;
+  /** Server time it was recorded. */
+  acceptedAt: Date;
+  /** OWNER: the day the customer said yes, as the owner gave it; CUSTOMER: the profile's day of `acceptedAt`. */
+  acceptedOn: string;
+  /** SHA-256 (hex) of the quote's issued content at acceptance (quote-accept.ts `quoteContentHash`). */
+  contentHash: string;
+  /** CUSTOMER: the browser family from the user agent ("safari-ios"); null for OWNER. */
+  uaFamily: string | null;
+  /** CUSTOMER: the link it was accepted on; null for OWNER. */
+  linkId: string | null;
+  /** OWNER: who marked it; null for CUSTOMER. */
+  recordedByUserId: string | null;
+}
+
+export interface QuoteLinkRepository {
+  /** One live link per quote: answers the live one when it exists (`existing`), else creates. Race-safe as statement links. */
+  create(input: { id: string; organizationId: string; quoteId: string; tokenDigest: string; createdByUserId: string; at: Date }): Promise<{ kind: 'created' | 'existing'; link: QuoteLinkRecord }>;
+  findLive(organizationId: string, quoteId: string): Promise<QuoteLinkRecord | null>;
+  findByTokenDigest(tokenDigest: string): Promise<QuoteLinkRecord | null>;
+  /** Turns the quote's live link off; null when there is none. */
+  revokeLive(input: { organizationId: string; quoteId: string; at: Date }): Promise<QuoteLinkRecord | null>;
+  /** One more open by a visitor. */
+  recordOpen(input: { id: string; at: Date }): Promise<void>;
+  /** The acceptances of these quotes, by quote id. */
+  acceptancesOf(organizationId: string, quoteIds: readonly string[]): Promise<Map<string, QuoteAcceptanceRecord>>;
+  /** Records the acceptance once: a second call answers the first (`existing`), whatever it carries. */
+  accept(input: QuoteAcceptanceRecord): Promise<{ kind: 'created' | 'existing'; acceptance: QuoteAcceptanceRecord }>;
+  /** Removes an OWNER acceptance (the owner's undo); a CUSTOMER acceptance is never removed. False when there is none to remove. */
+  removeOwnerAcceptance(organizationId: string, quoteId: string): Promise<boolean>;
 }
 
 // ---- MUT-559 (ADR-245): accountant grants ------------------------------------
@@ -12312,7 +12376,7 @@ export interface CustomerReminderLogRecord {
 // ---- MUT-2083 (epic MUT-2041, ADR-631): the bell's own rows --------------------------------------------------------
 
 /** The server pushes the bell lists as reminders (ADR-531); an accountant's request is its own source. */
-export const NOTIFICATION_REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted'] as const;
+export const NOTIFICATION_REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted'] as const;
 export type NotificationReminderKind = (typeof NOTIFICATION_REMINDER_KINDS)[number];
 
 export interface NotificationEventRecord {

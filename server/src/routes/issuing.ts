@@ -122,6 +122,7 @@ import {
   StartingNumberRequestSchema,
 } from '../schemas.js';
 import { actorNamesOf } from '../issuing/actor-names.js';
+import { serializeAcceptance, withAcceptedEvent } from '../issuing/quote-accept.js';
 import { percentOfBasisPoints, serializeComposedTotals, serializeDocumentEvent, serializeDocumentFlow, serializeFx, serializeIssuedDocumentWithState, serializeIssuer } from '../serializers.js';
 import { z } from '@hono/zod-openapi';
 import { amountRangeOf, cappedCount } from '../search/list-search.js';
@@ -1993,7 +1994,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const organization = await issuingProfile(c, 'read');
       const q = await withResolvedExternals(organization.id, c.req.valid('query'));
       const notSent = q.notSent === 'true' && c.get('documentSend');
-      const status = q.state || notSent || q.quoteState ? { today: todayFor(organization, c.get('now')()), ...(q.state ? { state: q.state } : {}), ...(notSent ? { notSent } : {}), ...(q.quoteState ? { quoteState: q.quoteState } : {}) } : null;
+      const accepted = q.accepted === 'true' && c.get('quoteAccept');
+      const status = q.state || notSent || q.quoteState || accepted ? { today: todayFor(organization, c.get('now')()), ...(q.state ? { state: q.state } : {}), ...(notSent ? { notSent } : {}), ...(q.quoteState ? { quoteState: q.quoteState } : {}), ...(accepted ? { accepted } : {}) } : null;
       const filter = { ...listFilterOf(q), ...(status ? { status } : {}) };
       // MUT-1988: `count=only`: the chip counts' own definition of each state (the list's filters, the state chip and Not sent), capped.
       if (q.count === 'only') {
@@ -2117,9 +2119,12 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     async (c) => {
       const organization = await issuingProfile(c, 'read');
       const { documentId } = c.req.valid('param');
-      const events = await store.issuing.documentEvents(organization.id, documentId);
-      if (!events) throw new ApiError('NOT_FOUND', 'No such document');
+      const logged = await store.issuing.documentEvents(organization.id, documentId);
+      if (!logged) throw new ApiError('NOT_FOUND', 'No such document');
       const document = (await store.issuing.getById(organization.id, documentId))!;
+      // MUT-2010 (ADR-655): a quote's acceptance is one entry of its log (its own row), while QUOTE_ACCEPT is on.
+      const acceptance = document.docType === 'QUOTE' && c.get('quoteAccept') ? ((await store.quoteLinks.acceptancesOf(organization.id, [documentId])).get(documentId) ?? null) : null;
+      const events = acceptance ? withAcceptedEvent(logged, acceptance) : logged;
       const hideRecipients = sessionAuth(c).access === 'accountant';
       const viewer = { userId: sessionAuth(c).user.id, names: await actorNamesOf(store, events.map((e) => e.actorUserId)) };
       return c.json({ items: events.map((e) => serializeDocumentEvent(e, document.currency, hideRecipients, viewer)) }, 200);
@@ -2204,8 +2209,13 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     const derived = await deriveStates(store, organization.id, docs, today, customerId);
     // MUT-2152 (ADR-637): next steps and chains, for the whole page at once, only while DOCUMENT_FLOW is on.
     const flows = flow && c.get('documentFlow') ? await documentFlowsOf(store, organization, derived, { today, quotesOn: c.get('quotes') }) : null;
+    // MUT-2010 (ADR-655): each quote's acceptance, for the whole page at once, only while QUOTE_ACCEPT is on.
+    const quoteIds = c.get('quoteAccept') ? docs.filter((d) => d.docType === 'QUOTE').map((d) => d.id) : [];
+    const acceptances = quoteIds.length > 0 ? await store.quoteLinks.acceptancesOf(organization.id, quoteIds) : null;
     return derived.map(({ document, request, quote, fromQuote, cancellation, state, delivery, sendCount }) => {
-      const read = serializeIssuedDocumentWithState(document, request, state, hideRecipients ? { ...delivery, to: null } : delivery, sendCount, quote, fromQuote, cancellation);
+      const base = serializeIssuedDocumentWithState(document, request, state, hideRecipients ? { ...delivery, to: null } : delivery, sendCount, quote, fromQuote, cancellation);
+      const accepted = acceptances?.get(document.id);
+      const read = acceptances && document.docType === 'QUOTE' ? { ...base, acceptance: accepted ? serializeAcceptance(accepted) : null } : base;
       const own = flows?.get(document.id);
       return own ? { ...read, ...serializeDocumentFlow(own) } : read;
     });

@@ -214,6 +214,9 @@ import type {
   ShareLinkRepository,
   StatementLinkRecord,
   StatementLinkRepository,
+  QuoteAcceptanceRecord,
+  QuoteLinkRecord,
+  QuoteLinkRepository,
   ShareLinkViewerRecord,
   AgreementRecord,
   AgreementRepository,
@@ -3018,6 +3021,7 @@ export class PrismaLedgerStore implements LedgerStore {
         ${state ? Prisma.sql`AND ${state}` : Prisma.empty}
         ${status?.notSent ? Prisma.sql`AND s."deliveryState" = 'NOT_SENT'` : Prisma.empty}
         ${status?.quoteState ? Prisma.sql`AND ${quoteStatusSql(status.today)} = ${QUOTE_STATUS_OF_FILTER[status.quoteState]}` : Prisma.empty}
+        ${status?.accepted ? Prisma.sql`AND EXISTS (SELECT 1 FROM "quote_acceptances" qa WHERE qa."quoteId" = s."documentId")` : Prisma.empty}
         ${keyset}
       ORDER BY ${orderBy}
       LIMIT ${page.limit + 1}`;
@@ -3086,6 +3090,71 @@ export class PrismaLedgerStore implements LedgerStore {
         vendors: byId(vendors as Array<{ id: string; canonicalName: string }>, (v) => v.canonicalName),
         users: byId(users as Array<{ id: string; displayName: string }>, (u) => u.displayName),
       };
+    },
+  };
+
+  /** MUT-2010: a quote's public link (one live per quote, the partial unique index) and its acceptance (one per quote). */
+  readonly quoteLinks: QuoteLinkRepository = {
+    create: async (input) => {
+      const live = () => this.prisma.quoteLink.findFirst({ where: { organizationId: input.organizationId, quoteId: input.quoteId, revokedAt: null } });
+      const existing = await live();
+      if (existing) return { kind: 'existing', link: toQuoteLink(existing) };
+      try {
+        const row = await translate(() => this.prisma.quoteLink.create({ data: { id: input.id, organizationId: input.organizationId, quoteId: input.quoteId, tokenDigest: input.tokenDigest, createdByUserId: input.createdByUserId, createdAt: input.at } }));
+        return { kind: 'created', link: toQuoteLink(row) };
+      } catch (err) {
+        if (err instanceof UniqueViolation) {
+          const winner = await live();
+          if (winner) return { kind: 'existing', link: toQuoteLink(winner) };
+        }
+        throw err;
+      }
+    },
+    findLive: async (organizationId, quoteId) => {
+      const row = await this.prisma.quoteLink.findFirst({ where: { organizationId, quoteId, revokedAt: null } });
+      return row ? toQuoteLink(row) : null;
+    },
+    findByTokenDigest: async (tokenDigest) => {
+      const row = await this.prisma.quoteLink.findUnique({ where: { tokenDigest } });
+      return row ? toQuoteLink(row) : null;
+    },
+    revokeLive: async ({ organizationId, quoteId, at }) => {
+      const row = await this.prisma.quoteLink.findFirst({ where: { organizationId, quoteId, revokedAt: null } });
+      if (!row) return null;
+      const { count } = await this.prisma.quoteLink.updateMany({ where: { id: row.id, revokedAt: null }, data: { revokedAt: at } });
+      return count === 0 ? null : toQuoteLink({ ...row, revokedAt: at });
+    },
+    recordOpen: async ({ id, at }) => {
+      await this.prisma.quoteLink.updateMany({ where: { id }, data: { openCount: { increment: 1 }, lastOpenedAt: at } });
+    },
+    acceptancesOf: async (organizationId, quoteIds) => {
+      if (quoteIds.length === 0) return new Map();
+      const rows = await this.prisma.quoteAcceptance.findMany({ where: { organizationId, quoteId: { in: [...quoteIds] } } });
+      return new Map(rows.map((r) => [r.quoteId, toQuoteAcceptance(r)]));
+    },
+    accept: async (input) => {
+      const read = () => this.prisma.quoteAcceptance.findUnique({ where: { quoteId: input.quoteId } });
+      const existing = await read();
+      if (existing) return { kind: 'existing', acceptance: toQuoteAcceptance(existing) };
+      try {
+        const row = await translate(() =>
+          this.prisma.quoteAcceptance.create({
+            data: { quoteId: input.quoteId, organizationId: input.organizationId, source: input.source, name: input.name, acceptedAt: input.acceptedAt, acceptedOn: input.acceptedOn, contentHash: input.contentHash, uaFamily: input.uaFamily, linkId: input.linkId, recordedByUserId: input.recordedByUserId },
+          }),
+        );
+        return { kind: 'created', acceptance: toQuoteAcceptance(row) };
+      } catch (err) {
+        // A racing accept won (the primary key): answer the first acceptance.
+        if (err instanceof UniqueViolation) {
+          const winner = await read();
+          if (winner) return { kind: 'existing', acceptance: toQuoteAcceptance(winner) };
+        }
+        throw err;
+      }
+    },
+    removeOwnerAcceptance: async (organizationId, quoteId) => {
+      const { count } = await this.prisma.quoteAcceptance.deleteMany({ where: { organizationId, quoteId, source: 'OWNER' } });
+      return count > 0;
     },
   };
 
@@ -8651,6 +8720,25 @@ async function claimAccountantGrant(tx: Tx, tokenDigest: string, accountantUserI
 export async function accountantOfficeIdOf(tx: Pick<Tx, 'organization'>, accountantUserId: string): Promise<string | null> {
   const row = await tx.organization.findFirst({ where: { ownerUserId: accountantUserId, accountantOfficeAt: { not: null } }, orderBy: [{ accountantOfficeAt: 'asc' }, { id: 'asc' }], select: { id: true } });
   return row?.id ?? null;
+}
+
+function toQuoteLink(row: Prisma.QuoteLinkGetPayload<object>): QuoteLinkRecord {
+  return { id: row.id, organizationId: row.organizationId, quoteId: row.quoteId, tokenDigest: row.tokenDigest, createdByUserId: row.createdByUserId, createdAt: row.createdAt, revokedAt: row.revokedAt, openCount: row.openCount, lastOpenedAt: row.lastOpenedAt };
+}
+
+function toQuoteAcceptance(row: Prisma.QuoteAcceptanceGetPayload<object>): QuoteAcceptanceRecord {
+  return {
+    quoteId: row.quoteId,
+    organizationId: row.organizationId,
+    source: row.source === 'OWNER' ? 'OWNER' : 'CUSTOMER',
+    name: row.name,
+    acceptedAt: row.acceptedAt,
+    acceptedOn: row.acceptedOn,
+    contentHash: row.contentHash,
+    uaFamily: row.uaFamily,
+    linkId: row.linkId,
+    recordedByUserId: row.recordedByUserId,
+  };
 }
 
 function toStatementLink(row: Prisma.StatementLinkGetPayload<object>): StatementLinkRecord {

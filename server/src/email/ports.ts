@@ -69,6 +69,8 @@ export const TEMPLATE_IDS = [
   'period-ready',
   'receipts-requested',
   'accountant-accepted',
+  // MUT-2010: to an owner when a customer accepts a quote on its link.
+  'quote-accepted',
   'daily-checkin',
   'receipt-email-cap-reached',
   'receipt-email-no-plan',
@@ -515,6 +517,12 @@ export interface TemplateVars {
    * the accountant's name is in the mail only (never on a lock screen).
    */
   'accountant-accepted': { accountantName: string; profileName: string; link: string; offLink: string };
+  /**
+   * MUT-2010: to each owner when a customer accepts a quote on its link. `quoteNumber` as printed (QT-0012), the name the
+   * customer typed (in the mail only, never on a lock screen), `link` the quote in the portal, `offLink` the mail-off page
+   * of the document-notices category. No amount.
+   */
+  'quote-accepted': { quoteNumber: string; acceptedName: string; profileName: string; link: string; offLink: string };
   'vat-period-client': { businessName: string; period: { kind: 'MONTHLY' | 'BIMONTHLY' | 'YEARLY'; year: number; firstMonth: number; lastMonth: number }; dueOn: CalendarDay | null; link: string; reminder: boolean };
   /** MUT-782: one mail a day at most to an accountant whose clients' VAT periods ended: how many. Counts only, never a client's name. */
   'vat-period-accountant-digest': { ended: number; deskLink: string };

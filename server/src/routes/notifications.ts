@@ -21,11 +21,12 @@ const errorResponse = (description: string) => ({ description, content: { 'appli
 
 const TargetSchema = z
   .object({
-    type: z.enum(['thread', 'request', 'receipts', 'period', 'accountant']),
+    type: z.enum(['thread', 'request', 'receipts', 'period', 'accountant', 'document']).openapi({ description: 'MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2010.' }),
     threadId: z.string().uuid().optional(),
     requestId: z.string().uuid().optional(),
     profileId: z.string().uuid().optional(),
     periodKey: z.string().optional(),
+    documentId: z.string().uuid().optional(),
   })
   .openapi('NotificationTarget');
 
@@ -33,7 +34,7 @@ const ItemSchema = z
   .object({
     id: z.string().openapi({ description: '`<kind>:<sourceId>`; the id the read route takes.' }),
     kind: z.enum(['message', 'inquiry', 'request', 'reminder']),
-    reminderKind: z.enum(['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted']).nullable().openapi({ description: 'For `reminder`: the push it came from, so the client words it.' }),
+    reminderKind: z.enum(['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted']).nullable().openapi({ description: 'For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote\'s number, QT-0012) since 1.477.0-mut2010; clients skip a kind they don\'t know.' }),
     profileId: z.string().uuid().nullable(),
     profileName: z.string().nullable(),
     subject: z.string().nullable().openapi({ description: 'An accountant’s name (message, inquiry, request, and since MUT-2084 the `accountant_accepted` reminder) or a period key (`period_ready`, `receipts_asked`). Never an amount or a document’s text.' }),
