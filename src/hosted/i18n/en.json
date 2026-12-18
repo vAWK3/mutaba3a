@@ -27,6 +27,66 @@
     "loadingSlow": "Still loading…"
   },
   "hosted": {
+      "remind": {
+        "action": "Remind",
+        "title": "Remind {name}",
+        "message": "Message",
+        "statementLink": "Statement link",
+        "whatsapp": "WhatsApp",
+        "mail": "Mail",
+        "copy": "Copy",
+        "mobile": "Mobile number",
+        "email": "Email",
+        "addMobile": "Add mobile number",
+        "addEmail": "Add email",
+        "remindedToday": "Reminded today",
+        "remindedAgo": {
+          "one": "Reminded {count} day ago",
+          "other": "Reminded {count} days ago"
+        },
+        "askAgain": {
+          "one": "You reminded them {count} day ago on {channel}. Remind again?",
+          "other": "You reminded them {count} days ago on {channel}. Remind again?"
+        },
+        "askAgainToday": "You reminded them today on {channel}. Remind again?",
+        "remindAgain": "Remind again",
+        "toastReminded": "{name} reminded",
+        "toastCopied": "Message copied",
+        "undo": "Undo",
+        "noLate": "Nothing overdue",
+        "linkErr": "Couldn't get the statement link.",
+        "retry": "Try again",
+        "offline": "You're offline",
+        "history": "Reminders",
+        "noHistory": "No reminders yet",
+        "channel": {
+          "whatsapp": "WhatsApp",
+          "email": "Mail",
+          "copy": "Copy",
+          "document_email": "Mail"
+        },
+        "byCustomer": "By customer",
+        "documentsView": "Documents",
+        "viewSwitch": "View",
+        "lateDocs": {
+          "one": "{count} late",
+          "other": "{count} late"
+        },
+        "lateBy": {
+          "one": "{count} day late",
+          "other": "{count} days late"
+        },
+        "lateGroup": "Late to pay",
+        "oneByOne": "Remind them one by one",
+        "hideWeek": "Hide until next week",
+        "hiddenToast": "Hidden until next week",
+        "skip": "Skip",
+        "queueDone": "All caught up",
+        "ofN": "{i} of {n}",
+        "messageLanguage": "Message language",
+        "currencyChoice": "Currency",
+        "documentsTicked": "Documents"
+      },
     "officeBook": {
       "recordIncome": "Record income",
       "band": "{client} · client book",

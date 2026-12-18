@@ -27,6 +27,82 @@
     "loadingSlow": "ما زلنا نحمّل…"
   },
   "hosted": {
+      "remind": {
+        "action": "تذكير",
+        "title": "تذكير {name}",
+        "message": "الرسالة",
+        "statementLink": "رابط كشف الحساب",
+        "whatsapp": "واتساب",
+        "mail": "بريد",
+        "copy": "نسخ",
+        "mobile": "رقم الهاتف",
+        "email": "البريد",
+        "addMobile": "إضافة رقم الهاتف",
+        "addEmail": "إضافة بريد",
+        "remindedToday": "ذُكّر اليوم",
+        "remindedAgo": {
+          "zero": "ذُكّر قبل {count} يوم",
+          "one": "ذُكّر قبل يوم",
+          "two": "ذُكّر قبل يومين",
+          "few": "ذُكّر قبل {count} أيام",
+          "many": "ذُكّر قبل {count} يومًا",
+          "other": "ذُكّر قبل {count} يوم"
+        },
+        "askAgain": {
+          "zero": "ذكّرته قبل {count} يوم عبر {channel}. تذكير مرة أخرى؟",
+          "one": "ذكّرته قبل يوم عبر {channel}. تذكير مرة أخرى؟",
+          "two": "ذكّرته قبل يومين عبر {channel}. تذكير مرة أخرى؟",
+          "few": "ذكّرته قبل {count} أيام عبر {channel}. تذكير مرة أخرى؟",
+          "many": "ذكّرته قبل {count} يومًا عبر {channel}. تذكير مرة أخرى؟",
+          "other": "ذكّرته قبل {count} يوم عبر {channel}. تذكير مرة أخرى؟"
+        },
+        "askAgainToday": "ذكّرته اليوم عبر {channel}. تذكير مرة أخرى؟",
+        "remindAgain": "تذكير مرة أخرى",
+        "toastReminded": "ذُكّر {name}",
+        "toastCopied": "نُسخت الرسالة",
+        "undo": "تراجع",
+        "noLate": "لا متأخرات",
+        "linkErr": "تعذّر تجهيز رابط كشف الحساب.",
+        "retry": "إعادة المحاولة",
+        "offline": "لا يوجد اتصال",
+        "history": "التذكيرات",
+        "noHistory": "لا تذكيرات بعد",
+        "channel": {
+          "whatsapp": "واتساب",
+          "email": "بريد",
+          "copy": "نسخ",
+          "document_email": "بريد"
+        },
+        "byCustomer": "حسب الزبون",
+        "documentsView": "المستندات",
+        "viewSwitch": "العرض",
+        "lateDocs": {
+          "zero": "{count} مستند متأخر",
+          "one": "مستند واحد متأخر",
+          "two": "مستندان متأخران",
+          "few": "{count} مستندات متأخرة",
+          "many": "{count} مستندًا متأخرًا",
+          "other": "{count} مستند متأخر"
+        },
+        "lateBy": {
+          "zero": "متأخر {count} يوم",
+          "one": "متأخر يومًا واحدًا",
+          "two": "متأخر يومين",
+          "few": "متأخر {count} أيام",
+          "many": "متأخر {count} يومًا",
+          "other": "متأخر {count} يوم"
+        },
+        "lateGroup": "متأخرون في الدفع",
+        "oneByOne": "تذكيرهم واحدًا واحدًا",
+        "hideWeek": "إخفاء حتى الأسبوع القادم",
+        "hiddenToast": "أُخفيت حتى الأسبوع القادم",
+        "skip": "تخطي",
+        "queueDone": "انتهيت من القائمة",
+        "ofN": "{i} من {n}",
+        "messageLanguage": "لغة الرسالة",
+        "currencyChoice": "العملة",
+        "documentsTicked": "المستندات"
+      },
     "officeBook": {
       "recordIncome": "تسجيل دخل",
       "band": "دفتر {client}",

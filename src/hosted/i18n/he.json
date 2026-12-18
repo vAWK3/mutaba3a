@@ -27,6 +27,70 @@
     "loadingSlow": "עדיין נטען…"
   },
   "hosted": {
+      "remind": {
+        "action": "תזכורת",
+        "title": "תזכורת ל{name}",
+        "message": "הודעה",
+        "statementLink": "קישור לדף החשבון",
+        "whatsapp": "וואטסאפ",
+        "mail": "מייל",
+        "copy": "העתקה",
+        "mobile": "מספר נייד",
+        "email": "מייל",
+        "addMobile": "הוספת מספר נייד",
+        "addEmail": "הוספת מייל",
+        "remindedToday": "נשלחה תזכורת היום",
+        "remindedAgo": {
+          "one": "נשלחה תזכורת לפני יום",
+          "two": "נשלחה תזכורת לפני יומיים",
+          "other": "נשלחה תזכורת לפני {count} ימים"
+        },
+        "askAgain": {
+          "one": "שלחת תזכורת לפני יום ב{channel}. לשלוח שוב?",
+          "two": "שלחת תזכורת לפני יומיים ב{channel}. לשלוח שוב?",
+          "other": "שלחת תזכורת לפני {count} ימים ב{channel}. לשלוח שוב?"
+        },
+        "askAgainToday": "שלחת תזכורת היום ב{channel}. לשלוח שוב?",
+        "remindAgain": "לשלוח שוב",
+        "toastReminded": "נשלחה תזכורת ל{name}",
+        "toastCopied": "ההודעה הועתקה",
+        "undo": "ביטול",
+        "noLate": "אין איחורים",
+        "linkErr": "לא הצלחנו להכין את הקישור לדף החשבון.",
+        "retry": "לנסות שוב",
+        "offline": "אין חיבור",
+        "history": "תזכורות",
+        "noHistory": "עדיין אין תזכורות",
+        "channel": {
+          "whatsapp": "וואטסאפ",
+          "email": "מייל",
+          "copy": "העתקה",
+          "document_email": "מייל"
+        },
+        "byCustomer": "לפי לקוח",
+        "documentsView": "מסמכים",
+        "viewSwitch": "תצוגה",
+        "lateDocs": {
+          "one": "{count} באיחור",
+          "two": "{count} באיחור",
+          "other": "{count} באיחור"
+        },
+        "lateBy": {
+          "one": "באיחור של יום",
+          "two": "באיחור של יומיים",
+          "other": "באיחור של {count} ימים"
+        },
+        "lateGroup": "באיחור בתשלום",
+        "oneByOne": "תזכורת אחד אחרי השני",
+        "hideWeek": "הסתרה עד השבוע הבא",
+        "hiddenToast": "הוסתר עד השבוע הבא",
+        "skip": "דילוג",
+        "queueDone": "סיימת את הרשימה",
+        "ofN": "{i} מתוך {n}",
+        "messageLanguage": "שפת ההודעה",
+        "currencyChoice": "מטבע",
+        "documentsTicked": "מסמכים"
+      },
     "officeBook": {
       "recordIncome": "רישום הכנסה",
       "band": "כרטסת {client}",

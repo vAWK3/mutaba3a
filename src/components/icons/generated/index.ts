@@ -126,4 +126,6 @@ export { UploadIcon } from './UploadIcon';
 export { VatPeriodIcon } from './VatPeriodIcon';
 export { VisibilityIcon } from './VisibilityIcon';
 export { VisibilityOffIcon } from './VisibilityOffIcon';
+export { WhatsappIcon } from './WhatsappIcon';
+export { WhatsappRtlIcon } from './WhatsappRtlIcon';
 export { WorkplaceIcon } from './WorkplaceIcon';

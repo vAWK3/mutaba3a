@@ -37,6 +37,12 @@ export type ChequeIntake = Schemas['ChequeIntake'];
 export type ConfirmChequeIntakeRequest = Schemas['ConfirmChequeIntakeRequest'];
 export type ChequeIntakeOutcome = Schemas['ChequeIntakeOutcome'];
 export type ChequeAction = 'deposit' | 'undo-deposit' | 'clear' | 'undo-clear' | 'bounce' | 'undo-bounce' | 'return' | 'undo-return';
+/** MUT-2006/2212 (epic MUT-2005): payment reminders to a customer. */
+export type ReminderDraft = Schemas['CustomerReminderDraft'];
+export type ReminderDraftRequest = Schemas['CustomerReminderDraftRequest'];
+export type ReminderRecordRequest = Schemas['CustomerReminderRecordRequest'];
+export type ReminderRecorded = Schemas['CustomerReminderRecorded'];
+export type ReminderHistory = Schemas['CustomerReminderHistory'];
 /** MUT-980/981 (epic MUT-977): accountant messages. */
 export type MessageTemplate = Schemas['MessageTemplate'];
 export type MessageStarter = Schemas['MessageStarter'];
@@ -1511,6 +1517,15 @@ export const api = {
   /** MUT-1443: deposit, clear, bounce, return or their undo; If-Match is the cheque's version. */
   changeCheque: (profileId: string, chequeId: string, action: ChequeAction, version: number, dueDate?: string) =>
     request<ChequeChange>('POST', `/v1/cheques/${encodeURIComponent(chequeId)}/${action}`, { profileId, ifMatchVersion: String(version), ...(dueDate ? { query: { dueDate } } : {}) }),
+  /** MUT-2006: the facts of a reminder (overdue items in one currency, contact, statement link); nothing is recorded. */
+  reminderDraft: (profileId: string, customerId: string, body: ReminderDraftRequest) =>
+    request<ReminderDraft>('POST', `/v1/customers/${encodeURIComponent(customerId)}/reminders/draft`, { profileId, body }),
+  /** MUT-2006: record that the person sent it; the id undoes it for ten seconds. */
+  recordReminder: (profileId: string, customerId: string, body: ReminderRecordRequest) =>
+    request<ReminderRecorded>('POST', `/v1/customers/${encodeURIComponent(customerId)}/reminders`, { profileId, body }),
+  undoReminder: (profileId: string, reminderId: string) => request<void>('POST', `/v1/customer-reminders/${encodeURIComponent(reminderId)}/undo`, { profileId }),
+  customerReminders: (profileId: string, customerId: string, signal?: AbortSignal) =>
+    request<ReminderHistory>('GET', `/v1/customers/${encodeURIComponent(customerId)}/reminders`, { profileId, signal }),
   /** MUT-1443: several cheques from one client, one payment each, one write, under one Idempotency-Key. */
   createChequeBundle: (profileId: string, body: ChequeBundleRequest, idempotencyKey: string, keepalive = false) =>
     request<ChequeBundleResponse>('POST', '/v1/cheque-bundles', { profileId, body, idempotencyKey, keepalive }),

@@ -1,3 +1,6 @@
+## MUT-2212 (Remind, portal)
+- Unit: `src/hosted/data/__tests__/reminderRules.test.ts` (message deck, ticked ids, wa.me/mailto, marks, Sunday-week card state). Page: `src/hosted/pages/__tests__/OwedRemind.test.tsx` (drawer, record body, ask-first, flag off). QA: `qa/features/portal/owed.yaml`, `qa/specs/portal/owed.spec.ts` (written, not run).
+
 # TEST_PLAN.md — Testing Strategy & Coverage
 
 > **Purpose**: Document testing approach, coverage targets, and test organization.
