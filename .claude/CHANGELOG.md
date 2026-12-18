@@ -122,6 +122,10 @@
 - Tests: new file 4 tests (address saved; no creator-owner stamp; name and type refused; associate NOT_OWNER); the 7 profile, member-sync, one-identity and managed-setup files pass (122). Server build-config typecheck and eslint clean. Postgres path (`malafatFirmOwnedBy`) not run under `test:db` (no test database up). QA not run.
 - Deploy: API only, no migration.
 
+## 2026-12-18 - Server (MUT-2240, epic MUT-2232): receipt AI treats document text as data
+- Why: pen-test hardening (LLM01); the receipt prompts had no data-not-instructions rule and a literal closing tag in OCR text could end the `<receipt>` block.
+- Changed: both system prompts carry the rule; `escapeReceiptText` turns any `</receipt` (any case or spacing) into a lookalike before the text is placed in the block; a suggested vendor name loses control and bidi characters and collapses whitespace. AI_PROMPT_GENERATION not bumped (no re-read of stored reads). Invisible hardening, no flag.
+- Files: `server/src/receipts/ai/{prompt,schema}.ts`, test `receipts/ai/__tests__/injection.test.ts` (instruction, fake closing tag, fake tool call, bidi vendor).
 ## 2026-12-18 - Website QA (MUT-2020, 2021, 2022, epic MUT-2005): release-QA specs for the tools, feature pages, blog and app call to action; copy approval recorded
 
 - Why: the website tools had no QA feature or spec (sprint, no QA); Basel approved the ar/en/he copy on 2026-12-18.
