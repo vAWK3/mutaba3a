@@ -16,6 +16,17 @@ export function useRepeatSchedules(profileId: string, customerId: string | null 
   });
 }
 
+/** The schedule of THIS document (set from it), not every schedule of its customer and type. */
+export function useDocumentRepeat(profileId: string, documentId: string, enabled = true) {
+  return useQuery({
+    queryKey: repeatKey(profileId, 'document', documentId),
+    queryFn: ({ signal }) => api.documentRepeat(profileId, documentId, signal),
+    enabled,
+    retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 2,
+    staleTime: 30_000,
+  });
+}
+
 export function useRepeatMutations(profileId: string) {
   const queryClient = useQueryClient();
   const done = () => {

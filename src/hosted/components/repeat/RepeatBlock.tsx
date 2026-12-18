@@ -5,8 +5,8 @@ import type { HostedProfile, IssuedDocument } from '../../api/client';
 import { InPlaceConfirm } from '../InPlaceConfirm';
 import { RepeatGlyph } from '../DirectionalIcons';
 import { useToast } from '../Toast';
-import { useRepeatMutations, useRepeatSchedules } from '../../data/repeatQueries';
-import { liveFor, repeatable, type RepeatSchedule } from '../../data/repeatRules';
+import { useDocumentRepeat, useRepeatMutations } from '../../data/repeatQueries';
+import { repeatable, type RepeatSchedule } from '../../data/repeatRules';
 import { formatDay, todayInZone } from '../../format/dates';
 import { RepeatDrawer } from './RepeatDrawer';
 import { RepeatSummary } from './RepeatSummary';
@@ -22,13 +22,13 @@ export function RepeatBlock({ profile, doc, canIssue }: { profile: HostedProfile
   const { t, language } = useLanguage();
   const toast = useToast();
   const today = todayInZone(profile.timezone);
-  const schedules = useRepeatSchedules(profile.id, doc.customerId, canIssue && repeatable(doc));
+  const schedules = useDocumentRepeat(profile.id, doc.id, canIssue && repeatable(doc));
   const mutations = useRepeatMutations(profile.id);
   const [setting, setSetting] = useState(false);
   const [editing, setEditing] = useState<RepeatSchedule | null>(null);
   const [ending, setEnding] = useState<string | null>(null);
   if (!canIssue || !repeatable(doc) || schedules.isError) return null;
-  const live = liveFor(schedules.data?.items ?? [], doc);
+  const live = schedules.data?.schedule ? [schedules.data.schedule] : [];
   const failed = () => toast(t('hosted.repeat.notSaved'));
   return (
     <section className="hp-repeat" aria-label={t('hosted.repeat.title')} data-testid="repeat-block">

@@ -100,7 +100,7 @@ describe('repeat rows in To issue (MUT-2219)', () => {
 });
 
 describe('Repeat on an issued document (MUT-2219)', () => {
-  const docRoutes = (schedules: unknown[], extra: Record<string, Handler> = {}) => ({ [`GET /v1/issued-documents/${DOC}`]: () => ok(issued()), 'GET /v1/repeat-schedules': () => ok({ items: schedules }), ...extra });
+  const docRoutes = (schedules: unknown[], extra: Record<string, Handler> = {}) => ({ [`GET /v1/issued-documents/${DOC}`]: () => ok(issued()), [`GET /v1/issued-documents/${DOC}/repeat`]: () => ok({ schedule: schedules[0] ?? null, issuedFrom: null }), ...extra });
 
   it('sets a schedule from the document: one summary line, then the create request and the toast', async () => {
     const posts: Record<string, unknown>[] = [];
@@ -145,7 +145,7 @@ describe('Repeat on an issued document (MUT-2219)', () => {
   });
 
   it('offers nothing for a quote, while the flag is off, or when the server says no', async () => {
-    portal(`/p/${ORG_A}/documents/issued/${DOC}`, { [`GET /v1/issued-documents/${DOC}`]: () => ok(issued({ docType: 'QUOTE' })), 'GET /v1/repeat-schedules': () => ok({ items: [] }) });
+    portal(`/p/${ORG_A}/documents/issued/${DOC}`, { [`GET /v1/issued-documents/${DOC}`]: () => ok(issued({ docType: 'QUOTE' })), [`GET /v1/issued-documents/${DOC}/repeat`]: () => ok({ schedule: null, issuedFrom: null }) });
     await screen.findByTestId('issued-status-line');
     expect(screen.queryByTestId('repeat-block')).toBeNull();
   });
