@@ -4159,7 +4159,7 @@ export class FakeApi {
       const id = this.nextId(0x5b);
       const link: StubShareLink = { id, period, from, to, createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + (body.expiresInDays ?? 7) * 86_400_000).toISOString(), lastOpenedAt: null, status: 'active', endedAt: null, viewers: 0, maxViewers: 3, createdByName: 'Nour Haddad' };
       list.push(link);
-      const url = `http://127.0.0.1:5175/share#qaShareToken${id.slice(0, 8)}abcdefghijklmnopqrstuvwxyz`;
+      const url = `http://127.0.0.1:${process.env.QA_PORTAL_PORT ?? 5175}/share#qaShareToken${id.slice(0, 8)}abcdefghijklmnopqrstuvwxyz`;
       return json({ id, url, period, from, to, expiresAt: link.expiresAt, createdAt: link.createdAt }, 201);
     }
     return notFound();
