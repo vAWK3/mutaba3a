@@ -33,7 +33,7 @@ export interface BusinessPaperLinkRouteOptions {
   enabled: boolean;
 }
 
-const SINCE = 'Since 1.480.0-mut2012.';
+const SINCE = 'Since 1.477.0-mut2005.';
 const DAY_MS = 86_400_000;
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 

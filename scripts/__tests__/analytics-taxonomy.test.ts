@@ -416,8 +416,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.201.0': '012b69539863cddbf75cd96a273c52f6132b4677d4cbde69dbe2c2bf178aed4a',
   // MUT-2138: category_created place gains bill.
   '2.202.0': 'f179c76bd4d2e1fe56620adea0b05316dae5566fad22858b1df82fa530342aa0',
-  // Integration of epic MUT-2005 (one bump): MUT-2056 has_order_ref; MUT-2006 customer_reminder_sent (place) and server customer_reminded; MUT-2007 saved items; MUT-2010 quote_link_created, quote_marked_accepted; MUT-2012 business_paper_*; MUT-2008 document_repeat_*, from_repeat; phone MUT-2215/2218/2221 saved_item_picked, cheque_bounce_sheet_opened. MUT-2020, 2021, 2022 (epic MUT-2248): landing_page_viewed, landing_tool_* and landing_app_cta_seen / landing_store_tapped; landing_cta_clicked gains from tool|feature|blog and placement.
-  '2.203.0': 'd2a931199b10a182ead958942c150b2bc079a429b100ed9a6633d0804bf964a4',
+  // MUT-2020, 2021, 2022 (epic MUT-2248): landing_page_viewed, landing_tool_* and landing_app_cta_seen / landing_store_tapped; landing_cta_clicked gains from tool|feature|blog and placement.
+  '2.203.0': 'f93edf9324b138008416fc1fc9fe0f18bbcd67f7d3873495e1b7f2beb2ac284f',
+  // Integration of epic MUT-2005 (one bump over the site tools' 2.203.0): MUT-2056 has_order_ref; MUT-2006/2212 customer_reminder_sent (place) and server customer_reminded; MUT-2007/2217 saved_item_created|archived|picked (from, source suggestion); MUT-2010/2214 quote_link_created, quote_marked_accepted, quote_page_viewed, quote_accept_clicked, server quote_accepted|quote_link_viewed; MUT-2012/2224 business_paper_* (shared gains channel); MUT-2008/2219 document_repeat_*, from_repeat, interval an integer, refusal code repeat_already_issued; MUT-2057 server cheque_bounced, phone cheque_bounce_sheet_opened; MUT-2009 server contacts_import_started|finished; MUT-2211 server list_exported; MUT-2017 document_history_opened.has_iqr; bucket values snake_case.
+  '2.204.0': '19873d89fcdd928773bb2c25d8245a53006399d253b4e0fa4be16e88a07165df',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -1199,7 +1201,7 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
       // MUT-2056 (2.202.0): an order number was on the document. MUT-2007 (2.204.0): how many lines came from the price list.
       has_order_ref: 'boolean',
       lines_from_saved: ['none', 'one', 'two_to_three', 'four_plus'],
-      // MUT-2008 (2.203.0): the document answers a repeat schedule's date.
+      // MUT-2008 (2.204.0): the document answers a repeat schedule's date.
       from_repeat: 'boolean',
       prices_shown: 'boolean',
       lines_prefilled: 'boolean',
@@ -1207,7 +1209,7 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
       lines_edited: 'boolean',
       lines_count: 'integer',
       type_offer: ['chip', 'more_types'],
-      // MUT-2056 / MUT-2007 / MUT-2008 (2.203.0, epic MUT-2005): the customer's order number was given, lines filled from saved items (a bucket), issued for a repeat date.
+      // MUT-2056 / MUT-2007 / MUT-2008 (2.204.0, epic MUT-2005): the customer's order number was given, lines filled from saved items (a bucket), issued for a repeat date.
       has_order_ref: 'boolean',
       lines_from_saved: ['none', 'one', 'two_to_three', 'four_plus'],
       from_repeat: 'boolean',

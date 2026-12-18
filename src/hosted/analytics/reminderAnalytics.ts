@@ -2,7 +2,7 @@ import { trackPortal } from './portalAnalytics';
 import type { ReminderChannel, ReminderPlace } from '../data/reminderRules';
 
 /**
- * MUT-2212 (contract 2.205.0, epic MUT-2005): `customer_reminder_sent` once per recorded reminder: where Remind was pressed,
+ * MUT-2212 (contract 2.204.0, epic MUT-2005): `customer_reminder_sent` once per recorded reminder: where Remind was pressed,
  * the channel, and whether the customer had been reminded in this currency before. Never the customer, the number, the
  * text or an amount. `place`, not `surface`: `surface` is the shared portal/ios/android property.
  */

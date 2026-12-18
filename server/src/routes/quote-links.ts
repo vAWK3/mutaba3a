@@ -60,7 +60,7 @@ export const QUOTE_LINK_PUBLIC_ROUTES: ReadonlySet<string> = new Set(['POST /v1/
 const PURPOSE = 'quote-link';
 const PAGE_PATH = '/q';
 const SESSION_OR_DEVICE = [{ session: [] }, { deviceSession: [] }];
-const SINCE = 'Since 1.479.0-mut2010.';
+const SINCE = 'Since 1.477.0-mut2005.';
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 const json = <T>(description: string, schema: T) => ({ description, content: { 'application/json': { schema } } });

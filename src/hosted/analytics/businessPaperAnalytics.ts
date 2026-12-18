@@ -3,7 +3,7 @@ import type { LinkDays, ShareChannel } from '../data/paperRules';
 import { trackPortal } from './portalAnalytics';
 
 /**
- * MUT-2224 (contract 2.209.0, epic MUT-2005, server MUT-2012): the two portal events of the business papers. The kind is
+ * MUT-2224 (contract 2.204.0, epic MUT-2005, server MUT-2012): the two portal events of the business papers. The kind is
  * the pack's own closed list; never the file name, a date, a number or the link.
  */
 export const trackPaperSaved = (properties: { kind: BusinessPaperKind; hasExpiry: boolean; replaced: boolean }) =>

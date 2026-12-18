@@ -1,5 +1,5 @@
 {
-  "version": "2.206.0",
+  "version": "2.204.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -29,8 +29,11 @@
   },
   "events": {
     "saved_item_picked": {
-      "emitters": ["ios", "android"],
-      "description": "MUT-2218 (epic MUT-2005): a person filled a document line from the price list on the phone. Never the item, its name or price."
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2217, MUT-2218 (epic MUT-2005): a line was filled from the price list in the issue form (portal) or the issue screen (phone; it does not send `from` yet). Never the item, its name or price.",
+      "properties": {
+        "from": { "type": "enum", "values": ["suggest", "list", "recent"], "description": "suggest = picked from what the typed text matched; list = from the list shown before typing; recent = from \"From your documents\" (a line typed three times or more)." }
+      }
     },
     "cheque_bounce_sheet_opened": {
       "emitters": ["ios", "android"],
@@ -654,7 +657,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1952 (contract 2.155.0, epic MUT-566): the person tapped an action on a refused issue's banner. Once per tap. Never the message, the number or the client.",
       "properties": {
-        "code": { "type": "enum", "values": ["allocation_number_required", "allocation_number_moved", "allocation_refused", "allocation_held", "tax_authority_not_connected", "issuer_details_required", "issuing_setup_incomplete", "certificate_not_valid", "date_before_last_document", "credit_exceeds_original", "exceeds_outstanding", "mixed_allocation", "plan_limit", "customer_tax_id_required", "profile_tax_details_required", "currency_not_supported", "fx_rate_unavailable", "fx_rate_invalid", "fx_rate_not_applicable", "fx_rate_fixed_by_original", "zero_rated_needs_foreign_customer", "vat_treatment_not_applicable", "accountant_approval_required", "tax_authority_unavailable", "allocation_grant_number_moved", "allocation_number_invalid", "allocation_not_needed", "date_before_original", "date_before_credit_note", "original_paid", "total_not_positive", "quantity_invalid", "discount_invalid", "original_changed", "matter_required", "project_customer_mismatch", "entry_mismatch", "external_invoice_attached", "exempt_dealer_tax_invoice", "lines_required", "too_many_lines", "description_required", "description_too_long", "amount_invalid", "currency_mismatch", "amount_mismatch", "receipt_pays_invoice", "receipt_reversed", "receipt_already_documented", "request_settled", "cheque_details_required", "reference_required", "vat_id_invalid", "feature_off", "field_not_allowed_for_type", "valid_until_invalid", "document_type_off", "not_a_quote", "quote_fully_converted", "quote_cancelled", "quote_target_not_allowed", "quote_mismatch", "quote_changed", "share_invalid", "share_exceeds_remaining", "convert_outcome_required", "paid_part_not_allowed", "payment_or_payments", "vat_treatment_fixed_by_original", "country_locked", "jurisdiction_not_live", "validation_failed", "conflict", "not_found", "idempotency_key_required", "idempotency_key_reused", "insufficient_scope", "unauthenticated", "session_expired", "read_only_profile", "role", "period_closed", "rate_limited", "operation_in_progress", "internal", "unknown", "network", "other"], "description": "The refusal's code, lower case, as document_issue_refused." },
+        "code": { "type": "enum", "values": ["allocation_number_required", "allocation_number_moved", "allocation_refused", "allocation_held", "tax_authority_not_connected", "issuer_details_required", "issuing_setup_incomplete", "certificate_not_valid", "date_before_last_document", "credit_exceeds_original", "exceeds_outstanding", "mixed_allocation", "plan_limit", "customer_tax_id_required", "profile_tax_details_required", "currency_not_supported", "fx_rate_unavailable", "fx_rate_invalid", "fx_rate_not_applicable", "fx_rate_fixed_by_original", "zero_rated_needs_foreign_customer", "vat_treatment_not_applicable", "accountant_approval_required", "tax_authority_unavailable", "allocation_grant_number_moved", "allocation_number_invalid", "allocation_not_needed", "date_before_original", "date_before_credit_note", "original_paid", "total_not_positive", "quantity_invalid", "discount_invalid", "original_changed", "matter_required", "project_customer_mismatch", "entry_mismatch", "external_invoice_attached", "exempt_dealer_tax_invoice", "lines_required", "too_many_lines", "description_required", "description_too_long", "amount_invalid", "currency_mismatch", "amount_mismatch", "receipt_pays_invoice", "receipt_reversed", "receipt_already_documented", "request_settled", "cheque_details_required", "reference_required", "vat_id_invalid", "feature_off", "field_not_allowed_for_type", "valid_until_invalid", "document_type_off", "not_a_quote", "quote_fully_converted", "quote_cancelled", "repeat_already_issued", "quote_target_not_allowed", "quote_mismatch", "quote_changed", "share_invalid", "share_exceeds_remaining", "convert_outcome_required", "paid_part_not_allowed", "payment_or_payments", "vat_treatment_fixed_by_original", "country_locked", "jurisdiction_not_live", "validation_failed", "conflict", "not_found", "idempotency_key_required", "idempotency_key_reused", "insufficient_scope", "unauthenticated", "session_expired", "read_only_profile", "role", "period_closed", "rate_limited", "operation_in_progress", "internal", "unknown", "network", "other"], "description": "The refusal's code, lower case, as document_issue_refused." },
         "group": { "type": "enum", "values": ["allocation_refused", "allocation_held", "tax_authority_unavailable", "allocation_grant_number_moved", "tax_authority_not_connected", "issuing_setup_incomplete", "lines_count", "description", "price_negative", "currency", "fx_rate_format", "cheque_details", "paid_by", "vat_id", "not_issued", "session", "role", "period_closed", "rate_limited", "in_progress", "server", "offline", "fx_rate_unavailable", "prompt", "other"], "description": "The copy deck's group of the code." },
         "action": { "type": "enum", "values": ["check_client", "manual_number", "retry", "connect", "open_setup", "sign_in", "cancel_invoice", "show_original", "issue_without", "ask_accountant"], "description": "check_client = open the client's number; manual_number = Enter a number by hand; retry = Try again; connect = Connect to the Tax Authority; open_setup = the invoicing setup; sign_in = Sign in; cancel_invoice = Cancel the invoice (a held one); show_original = Show original error; issue_without = Issue without a number once the accountant approved; ask_accountant = Ask the accountant." }
       }
@@ -663,7 +666,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1952 (contract 2.155.0): Ask for help opened on a refused issue. Once per opening. Never the text.",
       "properties": {
-        "code": { "type": "enum", "values": ["allocation_number_required", "allocation_number_moved", "allocation_refused", "allocation_held", "tax_authority_not_connected", "issuer_details_required", "issuing_setup_incomplete", "certificate_not_valid", "date_before_last_document", "credit_exceeds_original", "exceeds_outstanding", "mixed_allocation", "plan_limit", "customer_tax_id_required", "profile_tax_details_required", "currency_not_supported", "fx_rate_unavailable", "fx_rate_invalid", "fx_rate_not_applicable", "fx_rate_fixed_by_original", "zero_rated_needs_foreign_customer", "vat_treatment_not_applicable", "accountant_approval_required", "tax_authority_unavailable", "allocation_grant_number_moved", "allocation_number_invalid", "allocation_not_needed", "date_before_original", "date_before_credit_note", "original_paid", "total_not_positive", "quantity_invalid", "discount_invalid", "original_changed", "matter_required", "project_customer_mismatch", "entry_mismatch", "external_invoice_attached", "exempt_dealer_tax_invoice", "lines_required", "too_many_lines", "description_required", "description_too_long", "amount_invalid", "currency_mismatch", "amount_mismatch", "receipt_pays_invoice", "receipt_reversed", "receipt_already_documented", "request_settled", "cheque_details_required", "reference_required", "vat_id_invalid", "feature_off", "field_not_allowed_for_type", "valid_until_invalid", "document_type_off", "not_a_quote", "quote_fully_converted", "quote_cancelled", "quote_target_not_allowed", "quote_mismatch", "quote_changed", "share_invalid", "share_exceeds_remaining", "convert_outcome_required", "paid_part_not_allowed", "payment_or_payments", "vat_treatment_fixed_by_original", "country_locked", "jurisdiction_not_live", "validation_failed", "conflict", "not_found", "idempotency_key_required", "idempotency_key_reused", "insufficient_scope", "unauthenticated", "session_expired", "read_only_profile", "role", "period_closed", "rate_limited", "operation_in_progress", "internal", "unknown", "network", "other"], "description": "The refusal's code, lower case." },
+        "code": { "type": "enum", "values": ["allocation_number_required", "allocation_number_moved", "allocation_refused", "allocation_held", "tax_authority_not_connected", "issuer_details_required", "issuing_setup_incomplete", "certificate_not_valid", "date_before_last_document", "credit_exceeds_original", "exceeds_outstanding", "mixed_allocation", "plan_limit", "customer_tax_id_required", "profile_tax_details_required", "currency_not_supported", "fx_rate_unavailable", "fx_rate_invalid", "fx_rate_not_applicable", "fx_rate_fixed_by_original", "zero_rated_needs_foreign_customer", "vat_treatment_not_applicable", "accountant_approval_required", "tax_authority_unavailable", "allocation_grant_number_moved", "allocation_number_invalid", "allocation_not_needed", "date_before_original", "date_before_credit_note", "original_paid", "total_not_positive", "quantity_invalid", "discount_invalid", "original_changed", "matter_required", "project_customer_mismatch", "entry_mismatch", "external_invoice_attached", "exempt_dealer_tax_invoice", "lines_required", "too_many_lines", "description_required", "description_too_long", "amount_invalid", "currency_mismatch", "amount_mismatch", "receipt_pays_invoice", "receipt_reversed", "receipt_already_documented", "request_settled", "cheque_details_required", "reference_required", "vat_id_invalid", "feature_off", "field_not_allowed_for_type", "valid_until_invalid", "document_type_off", "not_a_quote", "quote_fully_converted", "quote_cancelled", "repeat_already_issued", "quote_target_not_allowed", "quote_mismatch", "quote_changed", "share_invalid", "share_exceeds_remaining", "convert_outcome_required", "paid_part_not_allowed", "payment_or_payments", "vat_treatment_fixed_by_original", "country_locked", "jurisdiction_not_live", "validation_failed", "conflict", "not_found", "idempotency_key_required", "idempotency_key_reused", "insufficient_scope", "unauthenticated", "session_expired", "read_only_profile", "role", "period_closed", "rate_limited", "operation_in_progress", "internal", "unknown", "network", "other"], "description": "The refusal's code, lower case." },
         "to": { "type": "enum", "values": ["accountant", "support", "both"], "description": "Where the message would go: the accountant, MTB3A support, or both (a system fault)." }
       }
     },
@@ -671,7 +674,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1952 (contract 2.155.0): the person sent Ask for help on a refused issue and the server accepted it. Once per send. Never the text.",
       "properties": {
-        "code": { "type": "enum", "values": ["allocation_number_required", "allocation_number_moved", "allocation_refused", "allocation_held", "tax_authority_not_connected", "issuer_details_required", "issuing_setup_incomplete", "certificate_not_valid", "date_before_last_document", "credit_exceeds_original", "exceeds_outstanding", "mixed_allocation", "plan_limit", "customer_tax_id_required", "profile_tax_details_required", "currency_not_supported", "fx_rate_unavailable", "fx_rate_invalid", "fx_rate_not_applicable", "fx_rate_fixed_by_original", "zero_rated_needs_foreign_customer", "vat_treatment_not_applicable", "accountant_approval_required", "tax_authority_unavailable", "allocation_grant_number_moved", "allocation_number_invalid", "allocation_not_needed", "date_before_original", "date_before_credit_note", "original_paid", "total_not_positive", "quantity_invalid", "discount_invalid", "original_changed", "matter_required", "project_customer_mismatch", "entry_mismatch", "external_invoice_attached", "exempt_dealer_tax_invoice", "lines_required", "too_many_lines", "description_required", "description_too_long", "amount_invalid", "currency_mismatch", "amount_mismatch", "receipt_pays_invoice", "receipt_reversed", "receipt_already_documented", "request_settled", "cheque_details_required", "reference_required", "vat_id_invalid", "feature_off", "field_not_allowed_for_type", "valid_until_invalid", "document_type_off", "not_a_quote", "quote_fully_converted", "quote_cancelled", "quote_target_not_allowed", "quote_mismatch", "quote_changed", "share_invalid", "share_exceeds_remaining", "convert_outcome_required", "paid_part_not_allowed", "payment_or_payments", "vat_treatment_fixed_by_original", "country_locked", "jurisdiction_not_live", "validation_failed", "conflict", "not_found", "idempotency_key_required", "idempotency_key_reused", "insufficient_scope", "unauthenticated", "session_expired", "read_only_profile", "role", "period_closed", "rate_limited", "operation_in_progress", "internal", "unknown", "network", "other"], "description": "The refusal's code, lower case." },
+        "code": { "type": "enum", "values": ["allocation_number_required", "allocation_number_moved", "allocation_refused", "allocation_held", "tax_authority_not_connected", "issuer_details_required", "issuing_setup_incomplete", "certificate_not_valid", "date_before_last_document", "credit_exceeds_original", "exceeds_outstanding", "mixed_allocation", "plan_limit", "customer_tax_id_required", "profile_tax_details_required", "currency_not_supported", "fx_rate_unavailable", "fx_rate_invalid", "fx_rate_not_applicable", "fx_rate_fixed_by_original", "zero_rated_needs_foreign_customer", "vat_treatment_not_applicable", "accountant_approval_required", "tax_authority_unavailable", "allocation_grant_number_moved", "allocation_number_invalid", "allocation_not_needed", "date_before_original", "date_before_credit_note", "original_paid", "total_not_positive", "quantity_invalid", "discount_invalid", "original_changed", "matter_required", "project_customer_mismatch", "entry_mismatch", "external_invoice_attached", "exempt_dealer_tax_invoice", "lines_required", "too_many_lines", "description_required", "description_too_long", "amount_invalid", "currency_mismatch", "amount_mismatch", "receipt_pays_invoice", "receipt_reversed", "receipt_already_documented", "request_settled", "cheque_details_required", "reference_required", "vat_id_invalid", "feature_off", "field_not_allowed_for_type", "valid_until_invalid", "document_type_off", "not_a_quote", "quote_fully_converted", "quote_cancelled", "repeat_already_issued", "quote_target_not_allowed", "quote_mismatch", "quote_changed", "share_invalid", "share_exceeds_remaining", "convert_outcome_required", "paid_part_not_allowed", "payment_or_payments", "vat_treatment_fixed_by_original", "country_locked", "jurisdiction_not_live", "validation_failed", "conflict", "not_found", "idempotency_key_required", "idempotency_key_reused", "insufficient_scope", "unauthenticated", "session_expired", "read_only_profile", "role", "period_closed", "rate_limited", "operation_in_progress", "internal", "unknown", "network", "other"], "description": "The refusal's code, lower case." },
         "to": { "type": "enum", "values": ["accountant", "support", "both"], "description": "Where it went." },
         "with_draft": { "type": "boolean", "description": "The draft summary was attached." },
         "edited": { "type": "boolean", "description": "The person changed the text before sending." }
@@ -681,7 +684,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1952 (contract 2.155.0): an Ask for help on a refused issue was not sent. Once per failure. Not an error report: Sentry owns those.",
       "properties": {
-        "code": { "type": "enum", "values": ["allocation_number_required", "allocation_number_moved", "allocation_refused", "allocation_held", "tax_authority_not_connected", "issuer_details_required", "issuing_setup_incomplete", "certificate_not_valid", "date_before_last_document", "credit_exceeds_original", "exceeds_outstanding", "mixed_allocation", "plan_limit", "customer_tax_id_required", "profile_tax_details_required", "currency_not_supported", "fx_rate_unavailable", "fx_rate_invalid", "fx_rate_not_applicable", "fx_rate_fixed_by_original", "zero_rated_needs_foreign_customer", "vat_treatment_not_applicable", "accountant_approval_required", "tax_authority_unavailable", "allocation_grant_number_moved", "allocation_number_invalid", "allocation_not_needed", "date_before_original", "date_before_credit_note", "original_paid", "total_not_positive", "quantity_invalid", "discount_invalid", "original_changed", "matter_required", "project_customer_mismatch", "entry_mismatch", "external_invoice_attached", "exempt_dealer_tax_invoice", "lines_required", "too_many_lines", "description_required", "description_too_long", "amount_invalid", "currency_mismatch", "amount_mismatch", "receipt_pays_invoice", "receipt_reversed", "receipt_already_documented", "request_settled", "cheque_details_required", "reference_required", "vat_id_invalid", "feature_off", "field_not_allowed_for_type", "valid_until_invalid", "document_type_off", "not_a_quote", "quote_fully_converted", "quote_cancelled", "quote_target_not_allowed", "quote_mismatch", "quote_changed", "share_invalid", "share_exceeds_remaining", "convert_outcome_required", "paid_part_not_allowed", "payment_or_payments", "vat_treatment_fixed_by_original", "country_locked", "jurisdiction_not_live", "validation_failed", "conflict", "not_found", "idempotency_key_required", "idempotency_key_reused", "insufficient_scope", "unauthenticated", "session_expired", "read_only_profile", "role", "period_closed", "rate_limited", "operation_in_progress", "internal", "unknown", "network", "other"], "description": "The refusal's code, lower case." },
+        "code": { "type": "enum", "values": ["allocation_number_required", "allocation_number_moved", "allocation_refused", "allocation_held", "tax_authority_not_connected", "issuer_details_required", "issuing_setup_incomplete", "certificate_not_valid", "date_before_last_document", "credit_exceeds_original", "exceeds_outstanding", "mixed_allocation", "plan_limit", "customer_tax_id_required", "profile_tax_details_required", "currency_not_supported", "fx_rate_unavailable", "fx_rate_invalid", "fx_rate_not_applicable", "fx_rate_fixed_by_original", "zero_rated_needs_foreign_customer", "vat_treatment_not_applicable", "accountant_approval_required", "tax_authority_unavailable", "allocation_grant_number_moved", "allocation_number_invalid", "allocation_not_needed", "date_before_original", "date_before_credit_note", "original_paid", "total_not_positive", "quantity_invalid", "discount_invalid", "original_changed", "matter_required", "project_customer_mismatch", "entry_mismatch", "external_invoice_attached", "exempt_dealer_tax_invoice", "lines_required", "too_many_lines", "description_required", "description_too_long", "amount_invalid", "currency_mismatch", "amount_mismatch", "receipt_pays_invoice", "receipt_reversed", "receipt_already_documented", "request_settled", "cheque_details_required", "reference_required", "vat_id_invalid", "feature_off", "field_not_allowed_for_type", "valid_until_invalid", "document_type_off", "not_a_quote", "quote_fully_converted", "quote_cancelled", "repeat_already_issued", "quote_target_not_allowed", "quote_mismatch", "quote_changed", "share_invalid", "share_exceeds_remaining", "convert_outcome_required", "paid_part_not_allowed", "payment_or_payments", "vat_treatment_fixed_by_original", "country_locked", "jurisdiction_not_live", "validation_failed", "conflict", "not_found", "idempotency_key_required", "idempotency_key_reused", "insufficient_scope", "unauthenticated", "session_expired", "read_only_profile", "role", "period_closed", "rate_limited", "operation_in_progress", "internal", "unknown", "network", "other"], "description": "The refusal's code, lower case." },
         "to": { "type": "enum", "values": ["accountant", "support"], "description": "The side that did not accept it." },
         "reason": { "type": "enum", "values": ["ended", "limited", "offline", "other"], "description": "ended = the accountant's access ended (the message falls to support); limited = too many messages; offline = no connection; other = anything else." }
       }
@@ -1042,7 +1045,8 @@
       "properties": {
         "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request", "quote", "delivery_note"], "description": "The document's type. MUT-1975 (contract 2.167.0): quote." },
         "from": { "type": "enum", "values": ["page", "panel"], "description": "Opened on the document page, or in the panel over the list." },
-        "via": { "type": "enum", "values": ["delivery", "row"], "description": "MUT-1909 (contract 2.147.0): by the Delivery fact's link or by the History row." }
+        "via": { "type": "enum", "values": ["delivery", "row"], "description": "MUT-1909 (contract 2.147.0): by the Delivery fact's link or by the History row." },
+        "has_iqr": { "type": "boolean", "description": "MUT-2017 (contract 2.204.0): the issued document's PDF carries an iQR (the server's `hasIqr` on the issued document). Absent from older senders." }
       }
     },
     "document_note_added": {
@@ -1075,23 +1079,23 @@
     },
     "customer_reminder_sent": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2006 (contract 2.203.0, epic MUT-2005): the person sent or copied a payment reminder to a customer and the server recorded it. Never the customer, the phone, the text or an amount.",
+      "description": "MUT-2006 (contract 2.204.0, property renamed `place` in 2.204.0, epic MUT-2005): the person sent or copied a payment reminder to a customer and the server recorded it. Never the customer, the phone, the text or an amount.",
       "properties": {
-        "place": { "type": "enum", "values": ["owed_row", "customer_page", "home_card"], "description": "Where Remind was pressed." },
+        "place": { "type": "enum", "values": ["owed_row", "customer_page", "home_card"], "description": "Where Remind was pressed (not `surface`: the shared ios/android/portal property)." },
         "channel": { "type": "enum", "values": ["whatsapp", "email", "copy", "document_email"], "description": "How it went out." },
         "is_repeat": { "type": "boolean", "description": "The customer had been reminded in this currency before." }
       }
     },
     "saved_item_created": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2007 (contract 2.203.0, epic MUT-2005): a person saved an item for document lines. Never its name or price.",
+      "description": "MUT-2007 (contract 2.204.0, epic MUT-2005): a person saved an item for document lines. Never its name or price.",
       "properties": {
-        "source": { "type": "enum", "values": ["settings", "save_line"], "description": "From the items list in settings, or \"Save this line\" on a document." }
+        "source": { "type": "enum", "values": ["settings", "save_line", "suggestion"], "description": "From the Price list page (settings), \"Add to price list\" on a document line (save_line), or a suggestion on the Price list page (suggestion, MUT-2217; contract 2.204.0)." }
       }
     },
     "saved_item_archived": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2007 (contract 2.203.0, epic MUT-2005): a person archived a saved item. Never its name or price.",
+      "description": "MUT-2007 (contract 2.204.0, epic MUT-2005): a person archived a saved item. Never its name or price.",
       "properties": {}
     },
     "document_issued": {
@@ -1134,8 +1138,8 @@
         "buyer_step": { "type": "enum", "values": ["chosen", "added", "skipped", "preset"], "description": "MUT-2151 (contract 2.181.0, with MUT-1956): how the document's customer was set on the customer step: chosen from the list, added on the spot, skipped (a private sale), or preset by the place that started it. Never the customer. Absent from older senders." },
         "applies_to_type": { "type": "enum", "values": ["receipt", "transaction_invoice"], "description": "MUT-2167/MUT-2168 (contract 2.185.0, epic MUT-2132, ADR-642): a tax invoice issued for an earlier document: a receipt's amount (receipt) or a transaction invoice's open amount (transaction_invoice). Absent on every other document and from older senders." },
         "has_order_ref": { "type": "boolean", "description": "MUT-2056 (contract 2.202.0, epic MUT-2005): the document carries the customer's own order number (the value is never sent). Absent on a receipt and from older senders." },
-        "lines_from_saved": { "type": "enum", "values": ["none", "one", "two_to_three", "four_plus"], "description": "MUT-2007 (contract 2.203.0, epic MUT-2005): how many of the document's lines were filled from a saved item (a bucket, never which). Absent from older senders." },
-        "from_repeat": { "type": "boolean", "description": "MUT-2008 (contract 2.203.0, ADR-657): the document was issued for a repeat schedule's date (from To issue or the schedule). Absent or false otherwise." }
+        "lines_from_saved": { "type": "enum", "values": ["none", "one", "two_to_three", "four_plus"], "description": "MUT-2007 (contract 2.204.0, epic MUT-2005): how many of the document's lines were filled from a saved item (a bucket, never which). Absent from older senders." },
+        "from_repeat": { "type": "boolean", "description": "MUT-2008 (contract 2.204.0, ADR-657): the document was issued for a repeat schedule's date (from To issue or the schedule). Absent or false otherwise." }
       }
     },
     "record_without_document_tapped": {
@@ -1166,7 +1170,7 @@
       "description": "MUT-1695 (contract 2.99.0): issuing a document was refused by the server. Once per refusal. Never the message, the number or the client.",
       "properties": {
         "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request", "quote", "delivery_note"], "description": "The document's type. MUT-1975 (contract 2.167.0): quote." },
-        "code": { "type": "enum", "values": ["allocation_number_required", "allocation_number_moved", "allocation_refused", "allocation_held", "tax_authority_not_connected", "issuer_details_required", "issuing_setup_incomplete", "certificate_not_valid", "date_before_last_document", "credit_exceeds_original", "exceeds_outstanding", "mixed_allocation", "plan_limit", "customer_tax_id_required", "profile_tax_details_required", "currency_not_supported", "fx_rate_unavailable", "fx_rate_invalid", "fx_rate_not_applicable", "fx_rate_fixed_by_original", "zero_rated_needs_foreign_customer", "vat_treatment_not_applicable", "accountant_approval_required", "tax_authority_unavailable", "allocation_grant_number_moved", "allocation_number_invalid", "allocation_not_needed", "date_before_original", "date_before_credit_note", "original_paid", "total_not_positive", "quantity_invalid", "discount_invalid", "original_changed", "matter_required", "project_customer_mismatch", "entry_mismatch", "external_invoice_attached", "exempt_dealer_tax_invoice", "lines_required", "too_many_lines", "description_required", "description_too_long", "amount_invalid", "currency_mismatch", "amount_mismatch", "receipt_pays_invoice", "receipt_reversed", "receipt_already_documented", "request_settled", "cheque_details_required", "reference_required", "vat_id_invalid", "feature_off", "field_not_allowed_for_type", "valid_until_invalid", "document_type_off", "not_a_quote", "quote_fully_converted", "quote_cancelled", "quote_target_not_allowed", "quote_mismatch", "quote_changed", "share_invalid", "share_exceeds_remaining", "convert_outcome_required", "paid_part_not_allowed", "payment_or_payments", "vat_treatment_fixed_by_original", "country_locked", "jurisdiction_not_live", "validation_failed", "conflict", "not_found", "idempotency_key_required", "idempotency_key_reused", "insufficient_scope", "unauthenticated", "session_expired", "read_only_profile", "role", "period_closed", "rate_limited", "operation_in_progress", "internal", "unknown", "network", "other"], "description": "The server's reason code, lower case; any reason not listed here is `other`. A new reason adds its value in a new minor. MUT-2167/MUT-2168 (contract 2.185.0, ADR-642): amount_mismatch, receipt_pays_invoice, receipt_reversed, receipt_already_documented (a tax invoice for a receipt) and request_settled (a document against a transaction invoice a tax invoice closed). MUT-1952 (contract 2.155.0): every other code the issue path can answer. MUT-1853 (contract 2.140.0): customer_tax_id_required = CUSTOMER_TAX_ID_REQUIRED; profile_tax_details_required = ISSUING_SETUP_INCOMPLETE whose `missing` holds TAX_IDENTITY (sent instead of issuing_setup_incomplete). MUT-667 (contract 2.138.0): currency_not_supported and the four fx_rate_* reasons. MUT-1866 (contract 2.139.0): zero_rated_needs_foreign_customer, vat_treatment_not_applicable. MUT-1975 (contract 2.167.0): valid_until_invalid, not_a_quote and the quote convert codes." },
+        "code": { "type": "enum", "values": ["allocation_number_required", "allocation_number_moved", "allocation_refused", "allocation_held", "tax_authority_not_connected", "issuer_details_required", "issuing_setup_incomplete", "certificate_not_valid", "date_before_last_document", "credit_exceeds_original", "exceeds_outstanding", "mixed_allocation", "plan_limit", "customer_tax_id_required", "profile_tax_details_required", "currency_not_supported", "fx_rate_unavailable", "fx_rate_invalid", "fx_rate_not_applicable", "fx_rate_fixed_by_original", "zero_rated_needs_foreign_customer", "vat_treatment_not_applicable", "accountant_approval_required", "tax_authority_unavailable", "allocation_grant_number_moved", "allocation_number_invalid", "allocation_not_needed", "date_before_original", "date_before_credit_note", "original_paid", "total_not_positive", "quantity_invalid", "discount_invalid", "original_changed", "matter_required", "project_customer_mismatch", "entry_mismatch", "external_invoice_attached", "exempt_dealer_tax_invoice", "lines_required", "too_many_lines", "description_required", "description_too_long", "amount_invalid", "currency_mismatch", "amount_mismatch", "receipt_pays_invoice", "receipt_reversed", "receipt_already_documented", "request_settled", "cheque_details_required", "reference_required", "vat_id_invalid", "feature_off", "field_not_allowed_for_type", "valid_until_invalid", "document_type_off", "not_a_quote", "quote_fully_converted", "quote_cancelled", "repeat_already_issued", "quote_target_not_allowed", "quote_mismatch", "quote_changed", "share_invalid", "share_exceeds_remaining", "convert_outcome_required", "paid_part_not_allowed", "payment_or_payments", "vat_treatment_fixed_by_original", "country_locked", "jurisdiction_not_live", "validation_failed", "conflict", "not_found", "idempotency_key_required", "idempotency_key_reused", "insufficient_scope", "unauthenticated", "session_expired", "read_only_profile", "role", "period_closed", "rate_limited", "operation_in_progress", "internal", "unknown", "network", "other"], "description": "The server's reason code, lower case; any reason not listed here is `other`. A new reason adds its value in a new minor. MUT-2167/MUT-2168 (contract 2.185.0, ADR-642): amount_mismatch, receipt_pays_invoice, receipt_reversed, receipt_already_documented (a tax invoice for a receipt) and request_settled (a document against a transaction invoice a tax invoice closed). MUT-1952 (contract 2.155.0): every other code the issue path can answer. MUT-1853 (contract 2.140.0): customer_tax_id_required = CUSTOMER_TAX_ID_REQUIRED; profile_tax_details_required = ISSUING_SETUP_INCOMPLETE whose `missing` holds TAX_IDENTITY (sent instead of issuing_setup_incomplete). MUT-667 (contract 2.138.0): currency_not_supported and the four fx_rate_* reasons. MUT-1866 (contract 2.139.0): zero_rated_needs_foreign_customer, vat_treatment_not_applicable. MUT-1975 (contract 2.167.0): valid_until_invalid, not_a_quote and the quote convert codes. MUT-2219 (contract 2.204.0): repeat_already_issued (a second issue of one repeat date)." },
         "currency_kind": { "type": "enum", "values": ["base", "foreign"], "description": "MUT-667 (contract 2.138.0): the refused document was in the base currency or a foreign one." },
         "vat_treatment": { "type": "enum", "values": ["standard", "zero_rated_export"], "description": "MUT-1866 (contract 2.139.0): the VAT treatment the refused document asked for (standard when it asked for none)." }
       }
@@ -2126,13 +2130,13 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1657 (epic MUT-1404, contract 2.90.0; used by MUT-1660/MUT-1661): a row of the ✦ More menu or sheet was opened. Once per tap. Never a name or an id.",
       "properties": {
-        "item": { "type": "enum", "values": ["client_books", "reports", "exchange", "groups", "customers", "income", "issue_document", "invoice", "cheque_in", "cheque_out", "expense", "statement", "shortcuts", "choose_photo", "allocation_check", "messages"], "description": "`messages` (MUT-2043, contract 2.172.0) is the Messages row a business or firm More gains when Home takes the bar slot. Which row. `customers` and `income` (MUT-1819, contract 2.128.0) are the rows the bar gave up: Customers on a business or firm bar, Income on an accountant's. `issue_document`, `invoice`, `cheque_in`, `cheque_out`, `expense`, `statement` and `shortcuts` (MUT-1929, contract 2.149.0) are the quick-entry tiles of the Add block (the phone's \u2726 More sheet; the portal's \u2726 corner too since MUT-1944, contract 2.168.0). `choose_photo` (MUT-1988, contract 2.156.0) is the Expenses section's Choose photo tile. `allocation_check` (MUT-1939, contract 2.161.0) is the allocation number tile (phone; the portal's \u2726 corner since MUT-1935, contract 2.171.0)." },
+        "item": { "type": "enum", "values": ["client_books", "reports", "exchange", "groups", "customers", "income", "issue_document", "invoice", "cheque_in", "cheque_out", "expense", "statement", "shortcuts", "choose_photo", "allocation_check", "messages"], "description": "`messages` (MUT-2043, contract 2.172.0) is the Messages row a business or firm More gains when Home takes the bar slot. Which row. `customers` and `income` (MUT-1819, contract 2.128.0) are the rows the bar gave up: Customers on a business or firm bar, Income on an accountant's. `issue_document`, `invoice`, `cheque_in`, `cheque_out`, `expense`, `statement` and `shortcuts` (MUT-1929, contract 2.149.0) are the quick-entry tiles of the Add block (the phone's ✦ More sheet; the portal's ✦ corner too since MUT-1944, contract 2.168.0). `choose_photo` (MUT-1988, contract 2.156.0) is the Expenses section's Choose photo tile. `allocation_check` (MUT-1939, contract 2.161.0) is the allocation number tile (phone; the portal's ✦ corner since MUT-1935, contract 2.171.0)." },
         "entry_point": { "type": "enum", "values": ["more", "section_sheet", "section_row"], "description": "MUT-1988 (epic MUT-1986, contract 2.156.0), phone only: where the tile was tapped: the ✦ More sheet, an Expenses or Income page's + sheet, or that page's own row of tiles. Absent on the portal and on older apps (read as `more`). Not `surface`, which is the shared platform property." }
       }
     },
     "quick_entry_completed": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-1929 (epic MUT-1928, contract 2.149.0): a quick entry started from the ✦ More sheet's Add block ended: the flow it launched finished with something saved, or the person left it (including leaving the profile picker an Unsorted target opens first). Once per tap on a tile. The portal's \u2726 corner tiles send it too since MUT-1944 (contract 2.168.0), when the drawer a tile opened closes. Never a name, an amount or an id.",
+      "description": "MUT-1929 (epic MUT-1928, contract 2.149.0): a quick entry started from the ✦ More sheet's Add block ended: the flow it launched finished with something saved, or the person left it (including leaving the profile picker an Unsorted target opens first). Once per tap on a tile. The portal's ✦ corner tiles send it too since MUT-1944 (contract 2.168.0), when the drawer a tile opened closes. Never a name, an amount or an id.",
       "properties": {
         "item": { "type": "enum", "values": ["issue_document", "invoice", "cheque_in", "cheque_out", "expense", "statement", "shortcuts", "choose_photo", "allocation_check"], "description": "Which tile, the same values as `more_item_opened.item` for the Add block (`choose_photo` since MUT-1988, contract 2.156.0; `allocation_check` since MUT-1939, contract 2.161.0, the allocation number tile)." },
         "outcome": { "type": "enum", "values": ["saved", "cancelled"], "description": "`saved` when the flow made something (an entry, a document, a cheque, a statement upload); `cancelled` when the person left without." },
@@ -2675,22 +2679,12 @@
       }
     },
     "documents_list_filtered": {
-      "emitters": [
-        "portal",
-        "ios",
-        "android"
-      ],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-1635 (epic MUT-1585, contract 2.89.0): the documents list's chips, search, sort or month changed, sent once the person stops changing them. Which controls are on, never a term, a month or a count.",
       "properties": {
         "state": {
           "type": "enum",
-          "values": [
-            "all",
-            "unpaid",
-            "overdue",
-            "paid",
-            "cancelled"
-          ],
+          "values": ["all", "unpaid", "overdue", "paid", "cancelled"],
           "description": "The state chip."
         },
         "not_sent": {
@@ -2703,12 +2697,7 @@
         },
         "sort": {
           "type": "enum",
-          "values": [
-            "date_desc",
-            "date_asc",
-            "amount_desc",
-            "amount_asc"
-          ],
+          "values": ["date_desc", "date_asc", "amount_desc", "amount_asc"],
           "description": "The sort."
         },
         "month": {
@@ -2717,10 +2706,7 @@
         },
         "from": {
           "type": "enum",
-          "values": [
-            "income",
-            "client"
-          ],
+          "values": ["income", "client"],
           "description": "The list: Income > Documents or a client's Documents tab."
         },
         "has_period": {
@@ -2743,50 +2729,28 @@
       }
     },
     "document_preview_opened": {
-      "emitters": [
-        "portal",
-        "ios",
-        "android"
-      ],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-1635 (epic MUT-1585, contract 2.89.0): a document was opened from the list (the panel on the portal, the sheet on the phone). Never a number, a client or an amount.",
       "properties": {
         "doc_type": {
           "type": "enum",
-          "values": [
-            "tax_invoice",
-            "tax_invoice_receipt",
-            "receipt",
-            "credit_note",
-            "payment_request"
-          ],
+          "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request"],
           "description": "The document type."
         },
         "from": {
           "type": "enum",
-          "values": [
-            "income",
-            "client"
-          ],
+          "values": ["income", "client"],
           "description": "The list it was opened from."
         }
       }
     },
     "documents_bulk_sent": {
-      "emitters": [
-        "portal",
-        "ios",
-        "android"
-      ],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-1635 (epic MUT-1585, contract 2.89.0): a bulk send finished. How many went out, bucketed, and what was left out; never a name, an address, a number or an amount.",
       "properties": {
         "sent_bucket": {
           "type": "enum",
-          "values": [
-            "one",
-            "two_to_five",
-            "six_to_twenty",
-            "over_twenty"
-          ],
+          "values": ["one", "two_to_five", "six_to_twenty", "over_twenty"],
           "description": "How many documents were sent, bucketed."
         },
         "skipped_no_contact": {
@@ -2816,21 +2780,12 @@
       }
     },
     "documents_zip_downloaded": {
-      "emitters": [
-        "portal",
-        "ios",
-        "android"
-      ],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-1635 (epic MUT-1585, contract 2.89.0): a zip of documents was requested and the server minted it (downloaded on the portal, shared on the phone). Never the documents, their names or the file.",
       "properties": {
         "count_bucket": {
           "type": "enum",
-          "values": [
-            "one",
-            "two_to_five",
-            "six_to_twenty",
-            "over_twenty"
-          ],
+          "values": ["one", "two_to_five", "six_to_twenty", "over_twenty"],
           "description": "How many documents the zip holds, bucketed."
         },
         "all_matching": {
@@ -2840,20 +2795,12 @@
       }
     },
     "documents_zip_refused": {
-      "emitters": [
-        "portal",
-        "ios",
-        "android"
-      ],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-1635 (epic MUT-1585, contract 2.89.0): the documents zip was refused. Never the selection or the server's counts.",
       "properties": {
         "reason": {
           "type": "enum",
-          "values": [
-            "too_many",
-            "too_large",
-            "other"
-          ],
+          "values": ["too_many", "too_large", "other"],
           "description": "too_many: past the file cap; too_large: past the size cap; other: any other failure."
         }
       }
@@ -3082,70 +3029,71 @@
     },
     "quote_link_created": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2010 (epic MUT-2005, ADR-655; contract 2.203.0): the owner made or copied a quote's accept link (POST …/accept-link answered). Never the quote's number, the customer or an amount.",
+      "description": "MUT-2010 (epic MUT-2005, ADR-655; contract 2.204.0): the owner made or copied a quote's accept link (POST …/accept-link answered). Never the quote's number, the customer or an amount.",
       "properties": {
-        "first": {"type": "boolean", "description": "The link was made now (201), not copied again (200)."}
+        "first": { "type": "boolean", "description": "The link was made now (201), not copied again (200)." }
       }
     },
     "quote_page_viewed": {
       "emitters": ["portal"],
-      "description": "MUT-2214 (epic MUT-2005; contract 2.206.0): a quote's public page opened, once per page view, sent the public pages' cookieless way (no person id, nothing stored). The state it showed; never the token, the quote, the customer or an amount.",
+      "description": "MUT-2214 (epic MUT-2005; contract 2.204.0): a quote's public page opened, once per page view, sent the public pages' cookieless way (no person id, nothing stored). The state it showed; never the token, the quote, the customer or an amount.",
       "properties": {
-        "state": {"type": "enum", "values": ["open", "accepted", "expired", "closed"], "description": "What the page showed."}
+        "state": { "type": "enum", "values": ["open", "accepted", "expired", "closed"], "description": "What the page showed." }
       }
     },
     "quote_accept_clicked": {
       "emitters": ["portal"],
-      "description": "MUT-2214 (contract 2.206.0): Accept pressed on a quote's public page with a name of two characters or more, once per press (the cookieless public-page way). Never the name.",
+      "description": "MUT-2214 (contract 2.204.0): Accept pressed on a quote's public page with a name of two characters or more, once per press (the cookieless public-page way). Never the name.",
       "properties": {}
     },
     "quote_marked_accepted": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2010 (contract 2.203.0): the owner used Mark as accepted for a yes given another way. Never the name, the quote's number or an amount.",
+      "description": "MUT-2010 (contract 2.204.0): the owner used Mark as accepted for a yes given another way. Never the name, the quote's number or an amount.",
       "properties": {}
     },
     "business_paper_saved": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2012 (epic MUT-2005, ADR-656; contract 2.203.0): a business paper was saved (PUT /v1/business-papers/{kind} answered). Never the file name, a number or the paper's contents.",
+      "description": "MUT-2012 (epic MUT-2005, ADR-656; contract 2.204.0): a business paper was saved (PUT /v1/business-papers/{kind} answered). Never the file name, a number or the paper's contents.",
       "properties": {
-        "kind": {"type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence"], "description": "The paper's kind."},
-        "has_expiry": {"type": "boolean", "description": "An expiry date was given."},
-        "replaced": {"type": "boolean", "description": "It replaced the kind's earlier paper (200), not a first one (201)."}
+        "kind": { "type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence"], "description": "The paper's kind." },
+        "has_expiry": { "type": "boolean", "description": "An expiry date was given." },
+        "replaced": { "type": "boolean", "description": "It replaced the kind's earlier paper (200), not a first one (201)." }
       }
     },
     "business_paper_shared": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2012 (contract 2.203.0): a share link to a business paper was made. Never the link, the file name or a number.",
+      "description": "MUT-2012 (contract 2.204.0): a share link to a business paper was made. Never the link, the file name or a number.",
       "properties": {
-        "kind": {"type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence"], "description": "The paper's kind."},
-        "expires_days": {"type": "integer", "description": "How long the link works, in days: 1, 7 or 30."}
+        "kind": { "type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence"], "description": "The paper's kind." },
+        "expires_days": { "type": "integer", "description": "How long the link works, in days: 1, 7 or 30." },
+        "channel": { "type": "enum", "values": ["whatsapp", "email", "copy"], "description": "Where the link was handed (2.204.0, MUT-2224): the person's own WhatsApp, mail app or the clipboard." }
       }
     },
     "document_repeat_set": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2008 (epic MUT-2005, ADR-657; contract 2.203.0): a repeat schedule was made (POST /v1/repeat-schedules answered). Never the customer, an amount or a date.",
+      "description": "MUT-2008 (epic MUT-2005, ADR-657; contract 2.204.0): a repeat schedule was made (POST /v1/repeat-schedules answered). Never the customer, an amount or a date.",
       "properties": {
-        "interval": {"type": "integer", "description": "Months between dates: 1, 2 or 12."},
-        "from": {"type": "enum", "values": ["document", "draft"], "description": "Made from an issued document or from the drawer's draft."},
-        "end": {"type": "enum", "values": ["none", "date", "count"], "description": "How it ends."}
+        "interval": { "type": "integer", "description": "Months between dates: 1, 2 or 12. (2.204.0: an integer, as the phone sends it; the enum of 2.204.0 broke the snake_case rule.)" },
+        "from": { "type": "enum", "values": ["document", "draft"], "description": "Made from an issued document or from the drawer's draft." },
+        "end": { "type": "enum", "values": ["none", "date", "count"], "description": "How it ends." }
       }
     },
     "document_repeat_changed": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2008 (contract 2.203.0): a repeat schedule was changed, paused, resumed or ended.",
+      "description": "MUT-2008 (contract 2.204.0): a repeat schedule was changed, paused, resumed or ended.",
       "properties": {
-        "change": {"type": "enum", "values": ["lines", "interval", "day", "end", "paused", "resumed", "ended"], "description": "What changed."}
+        "change": { "type": "enum", "values": ["lines", "interval", "day", "end", "paused", "resumed", "ended"], "description": "What changed." }
       }
     },
     "document_repeat_skipped": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2008 (contract 2.203.0): one date of a repeat schedule was skipped. Never the date.",
+      "description": "MUT-2008 (contract 2.204.0): one date of a repeat schedule was skipped. Never the date.",
       "properties": {}
     }
   },
   "serverEvents": {
     "customer_reminded": {
-      "description": "MUT-2006 (contract 2.203.0, epic MUT-2005): sent by the API when a customer reminder is recorded, only from a production API (ADR-236), elsewhere a log line. No person profile; never the customer, the phone, the text, an amount or a date.",
+      "description": "MUT-2006 (contract 2.204.0, epic MUT-2005): sent by the API when a customer reminder is recorded, only from a production API (ADR-236), elsewhere a log line. No person profile; never the customer, the phone, the text, an amount or a date.",
       "properties": {
         "channel": { "type": "enum", "values": ["whatsapp", "email", "copy", "document_email"], "description": "How it went out." },
         "items_bucket": { "type": "enum", "values": ["one", "two_to_three", "four_plus"], "description": "How many overdue documents the reminder listed." },
@@ -3376,32 +3324,67 @@
       }
     },
     "quote_accepted": {
-      "description": "MUT-2010 (ADR-655; contract 2.203.0): sent by the API when a customer accepts a quote on its link (expired_attempt false), or tries to after its valid-until date (expired_attempt true, refused). A log line until the API has a PostHog client (as issuing's events). No person profile; never a name, a number, a profile or an amount.",
+      "description": "MUT-2010 (ADR-655; contract 2.204.0): sent by the API when a customer accepts a quote on its link (expired_attempt false), or tries to after its valid-until date (expired_attempt true, refused). A log line until the API has a PostHog client (as issuing's events). No person profile; never a name, a number, a profile or an amount.",
       "properties": {
-        "days_to_accept_bucket": {"type": "enum", "values": ["same_day", "one_day", "two_to_three", "four_to_seven", "eight_to_fourteen", "fifteen_to_thirty", "over_thirty"], "description": "Days from the quote's date to the acceptance (or the attempt), bucketed."},
-        "expired_attempt": {"type": "boolean", "description": "The attempt came after the valid-until date and was refused."},
-        "environment": {"type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)."}
+        "days_to_accept_bucket": { "type": "enum", "values": ["same_day", "one_day", "two_to_three", "four_to_seven", "eight_to_fourteen", "fifteen_to_thirty", "over_thirty"], "description": "Days from the quote's date to the acceptance (or the attempt), bucketed." },
+        "expired_attempt": { "type": "boolean", "description": "The attempt came after the valid-until date and was refused." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },
     "quote_link_viewed": {
-      "description": "MUT-2010 (contract 2.203.0): sent by the API when a quote link's page opens. No identifiers: the page's state only.",
+      "description": "MUT-2010 (contract 2.204.0): sent by the API when a quote link's page opens. No identifiers: the page's state only.",
       "properties": {
-        "state": {"type": "enum", "values": ["open", "accepted", "expired", "closed"], "description": "What the page showed."},
-        "environment": {"type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)."}
+        "state": { "type": "enum", "values": ["open", "accepted", "expired", "closed"], "description": "What the page showed." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },
     "business_paper_reminder_sent": {
-      "description": "MUT-2012 (ADR-656; contract 2.203.0): sent by the API's daily sweep when a paper's expiry reminder went to its owners. A log line until the API has a PostHog client. Never the kind's holder, a file name or a date.",
+      "description": "MUT-2012 (ADR-656; contract 2.204.0): sent by the API's daily sweep when a paper's expiry reminder went to its owners. A log line until the API has a PostHog client. Never the kind's holder, a file name or a date.",
       "properties": {
-        "threshold": {"type": "enum", "values": ["days_30", "days_7", "lapsed"], "description": "Days before the expiry the reminder went (30 or 7), or lapsed (the day after it)."},
-        "environment": {"type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)."}
+        "threshold": { "type": "enum", "values": ["days_30", "days_7", "lapsed"], "description": "Days before the expiry the reminder went (30 or 7), or lapsed (the day after it)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },
     "business_paper_link_viewed": {
-      "description": "MUT-2012 (contract 2.203.0): sent by the API when a business paper's share link opens. No identifiers.",
+      "description": "MUT-2012 (contract 2.204.0): sent by the API when a business paper's share link opens. No identifiers.",
       "properties": {
-        "kind": {"type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence"], "description": "The paper's kind."},
-        "environment": {"type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)."}
+        "kind": { "type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence"], "description": "The paper's kind." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "cheque_bounced": {
+      "description": "MUT-2057 (epic MUT-2005, contract 2.204.0): a received cheque was marked bounced, once per bounce, from the portal or the phone. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never a number, an account, a note, a client or an id.",
+      "properties": {
+        "reason_code": { "type": "string", "description": "The bank's reason code from the profile country's list, or OTHER; absent when the bounce carried no return details." },
+        "has_fee": { "type": "boolean", "description": "The return carried a bank fee." },
+        "fee_saved": { "type": "boolean", "description": "The fee was saved as an expense." }
+      }
+    },
+    "contacts_import_started": {
+      "description": "MUT-2009 (epic MUT-2005, contract 2.204.0): a person uploaded a file of customers or suppliers (POST /v1/contact-imports), once per upload, from the portal or the phone. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never a name, a number, a file name or an id.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["customers", "suppliers"], "description": "What the file holds." },
+        "format": { "type": "enum", "values": ["csv", "xlsx"], "description": "Read from the bytes." },
+        "rows_bucket": { "type": "enum", "values": ["none", "up_to_10", "up_to_50", "up_to_200", "up_to_1000", "up_to_2000"], "description": "Data rows in the file." }
+      }
+    },
+    "contacts_import_finished": {
+      "description": "MUT-2009 (contract 2.204.0): an import was committed (POST /v1/contact-imports/{id}/commit), once per import. Sent only from a production API. Counts in buckets, never a row.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["customers", "suppliers"], "description": "What the file held." },
+        "created_bucket": { "type": "enum", "values": ["none", "up_to_10", "up_to_50", "up_to_200", "up_to_1000", "up_to_2000"], "description": "Rows created." },
+        "skipped_bucket": { "type": "enum", "values": ["none", "up_to_10", "up_to_50", "up_to_200", "up_to_1000", "up_to_2000"], "description": "Rows left out (by decision or as duplicates)." },
+        "refused_bucket": { "type": "enum", "values": ["none", "up_to_10", "up_to_50", "up_to_200", "up_to_1000", "up_to_2000"], "description": "Rows that could not be written (invalid or failed)." },
+        "duplicates_bucket": { "type": "enum", "values": ["none", "up_to_10", "up_to_50", "up_to_200", "up_to_1000", "up_to_2000"], "description": "Rows that were duplicates of a record or of an earlier row." }
+      }
+    },
+    "list_exported": {
+      "description": "MUT-2211 (epic MUT-2005, contract 2.204.0): a person exported a list as CSV or Excel (POST /v1/list-exports), once per export, from the portal or the phone. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never a row, a filter value or an id.",
+      "properties": {
+        "list": { "type": "enum", "values": ["income", "expenses", "customers", "documents", "suppliers"], "description": "Which list." },
+        "format": { "type": "enum", "values": ["csv", "xlsx"], "description": "The file's format." },
+        "rows_bucket": { "type": "enum", "values": ["none", "up_to_10", "up_to_50", "up_to_200", "up_to_1000", "up_to_20000"], "description": "Data rows in the file." },
+        "filtered": { "type": "boolean", "description": "The list was narrowed by at least one filter." }
       }
     }
   }

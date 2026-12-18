@@ -26,7 +26,7 @@ export interface RepeatRouteDeps {
   audit: (c: Context<AppEnv>, action: string, entityType: string, entityId: string, metadata?: JsonObject) => Promise<unknown>;
 }
 
-const SINCE = 'Since 1.481.0-mut2008.';
+const SINCE = 'Since 1.477.0-mut2005.';
 const SESSION = [{ session: [] }, { deviceSession: [] }];
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
 const json = <T>(description: string, schema: T) => ({ description, content: { 'application/json': { schema } } });

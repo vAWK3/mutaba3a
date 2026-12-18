@@ -33,7 +33,7 @@ export interface BusinessPaperRouteOptions {
 
 export const BUSINESS_PAPER_LINK_PURPOSE = 'business-paper-link';
 export const BUSINESS_PAPER_PAGE = '/bp';
-const SINCE = 'Since 1.480.0-mut2012.';
+const SINCE = 'Since 1.477.0-mut2005.';
 const DAY_MS = 86_400_000;
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
 const json = <T>(description: string, schema: T) => ({ description, content: { 'application/json': { schema } } });

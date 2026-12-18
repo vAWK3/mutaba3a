@@ -143,7 +143,7 @@ export function chequeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/cheques/return-reasons',
       tags: ['Cheques'],
       summary: 'The bank’s reasons for returning a cheque, as data',
-      description: `MUT-2057: the list of the profile’s country (Israel: Bank of Israel appendix 305 section A) with its source and version date; empty \`items\` where a country has none (a reason is then \`OTHER\` with a note). Since 1.490.0-mut2057, contract 2.210.0; 404 while CHEQUES is off.`,
+      description: `MUT-2057: the list of the profile’s country (Israel: Bank of Israel appendix 305 section A) with its source and version date; empty \`items\` where a country has none (a reason is then \`OTHER\` with a note). Since 1.477.0-mut2005, contract 2.204.0; 404 while CHEQUES is off.`,
       security: PERSON,
       middleware: [requireScope('payments:read')] as const,
       responses: { 200: json('The list', ChequeReturnReasonsSchema), ...errorResponses },
@@ -291,7 +291,7 @@ export function chequeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       try {
         const change = await transition(c, existing, action, expected, c.req.valid('query').dueDate, returnBody);
         await auditCheque(store, c, organization.id, user.id, 'cheque.state_changed', change.cheque, { from: existing.state, owedId: change.owedId });
-        // docs/analytics/events.json `serverEvents.cheque_bounced` (contract 2.210.0): the code and whether a fee came, nothing else.
+        // docs/analytics/events.json `serverEvents.cheque_bounced` (contract 2.204.0): the code and whether a fee came, nothing else.
         if (action === 'bounce') c.get('serverEvents').info({ event: 'cheque_bounced', ...(change.cheque.returnReasonCode ? { reason_code: change.cheque.returnReasonCode } : {}), has_fee: change.cheque.bankFeeMinor !== null, fee_saved: change.cheque.feeExpenseId !== null }, 'cheque_bounced');
         return c.json({ ...change, cheque: serializeCheque(change.cheque) }, 200);
       } catch (err) {

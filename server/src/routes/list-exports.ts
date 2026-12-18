@@ -27,13 +27,13 @@ const FORWARD = ['cookie', 'authorization', 'x-mutaba3a-profile', 'origin', 'use
 const EXPORT_KEY_PREFIX = 'list-exports';
 const DROPPED_FILTERS = new Set(['limit', 'cursor', 'count']);
 
-export function bucketOf(n: number): '0' | '1-10' | '11-50' | '51-200' | '201-1000' | '1001-20000' {
-  if (n <= 0) return '0';
-  if (n <= 10) return '1-10';
-  if (n <= 50) return '11-50';
-  if (n <= 200) return '51-200';
-  if (n <= 1000) return '201-1000';
-  return '1001-20000';
+export function bucketOf(n: number): 'none' | 'up_to_10' | 'up_to_50' | 'up_to_200' | 'up_to_1000' | 'up_to_20000' {
+  if (n <= 0) return 'none';
+  if (n <= 10) return 'up_to_10';
+  if (n <= 50) return 'up_to_50';
+  if (n <= 200) return 'up_to_200';
+  if (n <= 1000) return 'up_to_1000';
+  return 'up_to_20000';
 }
 
 export interface ListExportOptions {
@@ -107,7 +107,7 @@ export function listExportRoutes(store: LedgerStore, options: ListExportOptions)
       path: '/v1/list-exports',
       tags: ['Your data'],
       summary: 'Export a list as CSV or Excel, as filtered on screen',
-      description: `The list's own route is read with \`filters\` (the same query it takes, so 422 and 403 are its own), page by page, so the rows are the list's rows. Up to ${EXPORT_MAX_ROWS} rows (422 EXPORT_TOO_LARGE with \`count\`, at least that many: narrow the filter). CSV: UTF-8 with a BOM and the formula guard; XLSX: right to left for ar and he. Each amount in its own currency with a currency column. Answers a 120-second ticket for the stream. income = the Income list (\`/v1/receivables\`). Since 1.492.0-mut2211, contract 2.212.0; 404 while LIST_EXPORT is off.`,
+      description: `The list's own route is read with \`filters\` (the same query it takes, so 422 and 403 are its own), page by page, so the rows are the list's rows. Up to ${EXPORT_MAX_ROWS} rows (422 EXPORT_TOO_LARGE with \`count\`, at least that many: narrow the filter). CSV: UTF-8 with a BOM and the formula guard; XLSX: right to left for ar and he. Each amount in its own currency with a currency column. Answers a 120-second ticket for the stream. income = the Income list (\`/v1/receivables\`). Since 1.477.0-mut2005, contract 2.204.0; 404 while LIST_EXPORT is off.`,
       security: PERSON,
       request: { body: { required: true, content: { 'application/json': { schema: ListExportRequestSchema } } } },
       responses: { 200: { description: 'The file is ready', content: { 'application/json': { schema: ListExportStartedSchema } } }, ...validationResponse, ...errorResponses },
@@ -136,7 +136,7 @@ export function listExportRoutes(store: LedgerStore, options: ListExportOptions)
       const bytes = body.format === 'csv' ? new TextEncoder().encode(buildCsv(source, rows, lang)) : buildXlsx(list, source, rows, lang);
       await storage().write(`${EXPORT_KEY_PREFIX}/${organization.id}/${id}`, bytes, body.format === 'csv' ? CSV_MIME : XLSX_MIME);
       const { ticket, expiresAt } = mintListExportTicket(options.settings.pepper, { org: organization.id, id, format: body.format, name }, now);
-      // docs/analytics/events.json `serverEvents.list_exported` (contract 2.212.0): the list, the format and counts, never a row.
+      // docs/analytics/events.json `serverEvents.list_exported` (contract 2.204.0): the list, the format and counts, never a row.
       c.get('serverEvents').info({ event: 'list_exported', list, format: body.format, rows_bucket: bucketOf(rows.length), filtered: filters.size > 0 }, 'list_exported');
       return c.json({ ticket, expiresAt: expiresAt.toISOString(), rows: rows.length, filename: name }, 200);
     },
@@ -167,7 +167,7 @@ export function listExportRoutes(store: LedgerStore, options: ListExportOptions)
       path: '/v1/list-exports/stream',
       tags: ['Your data'],
       summary: 'The file a list export ticket names, once',
-      description: 'The ticket in the body, within 120 seconds. The file is removed as it is served: a second call, an expired or a forged ticket is one answer, 404 DOWNLOAD_UNAVAILABLE. Since 1.492.0-mut2211.',
+      description: 'The ticket in the body, within 120 seconds. The file is removed as it is served: a second call, an expired or a forged ticket is one answer, 404 DOWNLOAD_UNAVAILABLE. Since 1.477.0-mut2005.',
       security: [],
       request: { body: { required: true, content: { 'application/json': { schema: ListExportStreamRequestSchema } } } },
       responses: { 200: { description: 'The file, as an attachment', content: { [XLSX_MIME]: { schema: { type: 'string', format: 'binary' } }, 'text/csv': { schema: { type: 'string', format: 'binary' } } } }, ...errorResponses },

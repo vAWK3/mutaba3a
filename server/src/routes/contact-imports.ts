@@ -40,13 +40,13 @@ const MULTIPART_SLACK = 64 * 1024;
 const storageKeyOf = (organizationId: string, id: string): string => `org/${organizationId}/contact-imports/${id}`;
 
 /** A count as the analytics contract's bucket. */
-export function bucketOf(n: number): '0' | '1-10' | '11-50' | '51-200' | '201-1000' | '1001-2000' {
-  if (n <= 0) return '0';
-  if (n <= 10) return '1-10';
-  if (n <= 50) return '11-50';
-  if (n <= 200) return '51-200';
-  if (n <= 1000) return '201-1000';
-  return '1001-2000';
+export function bucketOf(n: number): 'none' | 'up_to_10' | 'up_to_50' | 'up_to_200' | 'up_to_1000' | 'up_to_2000' {
+  if (n <= 0) return 'none';
+  if (n <= 10) return 'up_to_10';
+  if (n <= 50) return 'up_to_50';
+  if (n <= 200) return 'up_to_200';
+  if (n <= 1000) return 'up_to_1000';
+  return 'up_to_2000';
 }
 
 export function contactImportRoutes(store: LedgerStore, options: { storage: AttachmentStorage | null; scanner: MalwareScanner | null; logger: Logger }): OpenAPIHono<AppEnv> {
@@ -117,7 +117,7 @@ export function contactImportRoutes(store: LedgerStore, options: { storage: Atta
       path: '/v1/contact-imports',
       tags: ['Contact imports'],
       summary: 'Upload a CSV or Excel file of customers or suppliers',
-      description: `The file is scanned (INFECTED or a scanner outage: 422 FILE_REJECTED, 503 SCAN_UNAVAILABLE) and stored; only a clean one is read. CSV: UTF-8 with or without a BOM, UTF-16, Windows-1255 or 1256; comma, semicolon or tab. XLSX: the first sheet, or \`sheet\`. Up to 5 MB (413) and 2,000 rows (422 TOO_MANY_ROWS). Answers the columns with the suggested matching. The file is deleted 7 days after the upload. ${'Since 1.491.0-mut2009, contract 2.211.0; 404 while CONTACT_IMPORT is off.'}`,
+      description: `The file is scanned (INFECTED or a scanner outage: 422 FILE_REJECTED, 503 SCAN_UNAVAILABLE) and stored; only a clean one is read. CSV: UTF-8 with or without a BOM, UTF-16, Windows-1255 or 1256; comma, semicolon or tab. XLSX: the first sheet, or \`sheet\`. Up to 5 MB (413) and 2,000 rows (422 TOO_MANY_ROWS). Answers the columns with the suggested matching. The file is deleted 7 days after the upload. ${'Since 1.477.0-mut2005, contract 2.204.0; 404 while CONTACT_IMPORT is off.'}`,
       security: PERSON,
       middleware: [requireScope('customers:write'), requireFirmRecordsWriter('customers')] as const,
       request: { body: { required: true, content: { 'multipart/form-data': { schema: ContactImportUploadSchema } } } },
@@ -169,7 +169,7 @@ export function contactImportRoutes(store: LedgerStore, options: { storage: Atta
         throw err;
       }
       await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'contact_import.uploaded', entityType: 'contact_import', entityId: id, metadata: { kind, format: table.format, rows: table.rows.length }, requestId: c.get('requestId') });
-      // docs/analytics/events.json `serverEvents.contacts_import_started` (contract 2.211.0): counts and kinds only.
+      // docs/analytics/events.json `serverEvents.contacts_import_started` (contract 2.204.0): counts and kinds only.
       c.get('serverEvents').info({ event: 'contacts_import_started', kind, format: table.format.toLowerCase(), rows_bucket: bucketOf(table.rows.length) }, 'contacts_import_started');
       return c.json({ importId: id, rowCount: table.rows.length, columns: suggestColumns(table.header, table.rows, kind) }, 201);
     },
@@ -181,7 +181,7 @@ export function contactImportRoutes(store: LedgerStore, options: { storage: Atta
       path: '/v1/contact-imports/{importId}/preview',
       tags: ['Contact imports'],
       summary: 'What each row would do, with the column matching chosen; nothing is written',
-      description: 'Per row: `create`, `duplicate` (the record and why: the same tax or registration number, or the same normalised name), `duplicate_in_file` or `invalid` (the field and a fixed reason). 422 MAPPING_NAME_REQUIRED, MAPPING_FIELD_INVALID, MAPPING_COLUMN_INVALID. Since 1.491.0-mut2009, contract 2.211.0; 404 while CONTACT_IMPORT is off.',
+      description: 'Per row: `create`, `duplicate` (the record and why: the same tax or registration number, or the same normalised name), `duplicate_in_file` or `invalid` (the field and a fixed reason). 422 MAPPING_NAME_REQUIRED, MAPPING_FIELD_INVALID, MAPPING_COLUMN_INVALID. Since 1.477.0-mut2005, contract 2.204.0; 404 while CONTACT_IMPORT is off.',
       security: PERSON,
       middleware: [requireScope('customers:write'), requireFirmRecordsWriter('customers')] as const,
       request: { params: ImportIdParamSchema, body: { required: true, content: { 'application/json': { schema: ContactImportPreviewRequestSchema } } } },
@@ -208,7 +208,7 @@ export function contactImportRoutes(store: LedgerStore, options: { storage: Atta
       path: '/v1/contact-imports/{importId}/commit',
       tags: ['Contact imports'],
       summary: 'Write what the person confirmed',
-      description: 'Rows are written 200 at a time. A duplicate is never created without `create` in `decisions` (by rowIndex); `skip` leaves a row out; `merge_empty_fields` fills a customer\'s empty fields from the file. Once per import: a second commit answers the first result. 409 IMPORT_IN_PROGRESS while another commit of it runs. Since 1.491.0-mut2009, contract 2.211.0; 404 while CONTACT_IMPORT is off.',
+      description: 'Rows are written 200 at a time. A duplicate is never created without `create` in `decisions` (by rowIndex); `skip` leaves a row out; `merge_empty_fields` fills a customer\'s empty fields from the file. Once per import: a second commit answers the first result. 409 IMPORT_IN_PROGRESS while another commit of it runs. Since 1.477.0-mut2005, contract 2.204.0; 404 while CONTACT_IMPORT is off.',
       security: PERSON,
       middleware: [requireScope('customers:write'), requireFirmRecordsWriter('customers')] as const,
       request: { params: ImportIdParamSchema, body: { required: true, content: { 'application/json': { schema: ContactImportCommitRequestSchema } } } },
@@ -234,7 +234,7 @@ export function contactImportRoutes(store: LedgerStore, options: { storage: Atta
       await store.contactImports.finishCommit(organization.id, record.id, result, c.get('now')(), COMMITTED_TTL_MS);
       const duplicates = result.rows.filter((r) => r.reason === 'DUPLICATE' || r.reason === 'DUPLICATE_IN_FILE').length;
       await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'contact_import.committed', entityType: 'contact_import', entityId: record.id, metadata: { kind: record.kind, ...result.counts }, requestId: c.get('requestId') });
-      // docs/analytics/events.json `serverEvents.contacts_import_finished` (contract 2.211.0): counts in buckets only.
+      // docs/analytics/events.json `serverEvents.contacts_import_finished` (contract 2.204.0): counts in buckets only.
       c.get('serverEvents').info({ event: 'contacts_import_finished', kind: record.kind, created_bucket: bucketOf(result.counts.created), skipped_bucket: bucketOf(result.counts.skipped), refused_bucket: bucketOf(result.counts.refused), duplicates_bucket: bucketOf(duplicates) }, 'contacts_import_finished');
       return c.json({ importId: record.id, ...result }, 200);
     },
@@ -256,7 +256,7 @@ export function contactImportSweepRoutes(options: { store: LedgerStore; storage:
       path: CONTACT_IMPORT_SWEEP_JOB_PATH,
       tags: ['Contact imports'],
       summary: 'Delete the files and rows of expired imports (Cloud Scheduler, daily)',
-      description: 'MUT-2009. An import is kept 24 hours after its commit, or 7 days after its upload. Safe to repeat. Counts only. Since 1.491.0-mut2009.',
+      description: 'MUT-2009. An import is kept 24 hours after its commit, or 7 days after its upload. Safe to repeat. Counts only. Since 1.477.0-mut2005.',
       security: [{ jobToken: [] }],
       responses: { 200: json('The run’s counts', SweepSummarySchema), 404: json('CONTACT_IMPORT is off', z.object({}).passthrough()) },
     }),
