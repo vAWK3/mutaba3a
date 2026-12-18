@@ -11,7 +11,6 @@ import { ReceiptAiAskMoment } from '../moments/ReceiptAiAskMoment';
 import { setReporterUser } from '../observability/errorReporting';
 import type { HostedProfile } from '../api/client';
 import { ClientBooksIcon, HomeIcon } from '../../components/icons/generated';
-import { useInboxWhileElsewhere } from '../data/incomeInvoiceQueries';
 import { billingGateOf } from '../data/trialPrompt';
 import { isAccountantRole } from '../pages/client-books/clientBooksRules';
 import { officeOf } from '../pages/client-books/managerRules';
@@ -33,7 +32,7 @@ import { ProfileChip } from './ProfileChip';
 import { SpecialCorner } from './SpecialCorner';
 import { specialItems } from './specialItems';
 import { ProfileSheet } from './ProfileSheet';
-import { useReviewInbox, useReviewWaiting } from '../data/reviewQueries';
+import { useReviewWaiting } from '../data/reviewQueries';
 import { useTp } from '../../lib/i18n/plural';
 import { YouIsland } from './YouIsland';
 import { NotificationBell } from './NotificationBell';
@@ -91,10 +90,6 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
   const onDesk = pathname === CLIENT_BOOKS_PATH || pathname.startsWith(`${CLIENT_BOOKS_PATH}/`);
   // The corner is the accountant role's, with or without a client yet (the phone's tab does the same); a grant alone does not open the desk.
   const clientBooks = !local && (isAccountantRole(me) || officeOf(me) !== null);
-  // MUT-1296: Income opens on Invoices while the profile issues its invoices elsewhere and the inbox serves it.
-  // MUT-1630: with To review the Invoices tab is gone (its copies wait in To review), so Income opens on Owed
-  const reviewOn = useReviewInbox();
-  const incomeFirst = useInboxWhileElsewhere(profile).availability === 'on' && !reviewOn;
   // MUT-155: another account's choice is reset; a stored "on" starts counting this visit. Never signed out (brief §10).
   // MUT-1115: the server's copy of the person's answer decides, and whether to ask; one read of `/v1/me`, nothing extra.
   const usageConsent = me.consents?.find((consent) => consent.id === USAGE_CONSENT_ID) ?? null;
@@ -141,7 +136,7 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
                   {destinationsFor(profile).map((destination) => (
                     <Link
                       key={destination.key}
-                      to={destinationPath(profile.id, destination.key, { incomeFirst })}
+                      to={destinationPath(profile.id, destination.key)}
                       // TanStack adds aria-current to any active link; exact keeps that to the destination's own page,
                       // where `lit` agrees, so home's bare /p/:id isn't lit on every page under it.
                       activeOptions={{ exact: true, includeSearch: false }}

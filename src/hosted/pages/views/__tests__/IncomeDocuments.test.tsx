@@ -42,17 +42,50 @@ afterEach(() => {
 });
 
 describe('Income on layout C (MUT-2030)', () => {
-  it('opens on To collect from the old Owed address, asking the server for billing documents that are not paid', async () => {
-    const { stub } = setup(['business_terms'], () => ok({ items: [doc(1)], nextCursor: null }));
+  it('opens on To collect from the old Receivables address, asking the server for billing documents that are not paid', async () => {
+    const { stub } = setup(['business_terms'], () => ok({ items: [doc(1)], nextCursor: null }), `/p/${ORG_A}/receivables`);
     const rows = await screen.findAllByTestId('income-document-row');
     expect(rows).toHaveLength(1);
-    expect(screen.getByRole('tab', { name: 'To collect' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('income-state-button')).toHaveTextContent('To collect');
     const call = stub.calls.filter((c) => c.url.pathname === '/v1/issued-documents').at(-1)!;
     expect(call.url.searchParams.get('billing')).toBe('true');
     expect(call.url.searchParams.get('state')).toBe('unpaid');
     expect(within(rows[0]!).getByTestId('income-document-state')).toHaveTextContent('To collect');
     expect(rows[0]).toHaveTextContent('Tax invoice 0141');
-    expect(screen.queryByRole('tab', { name: 'Received' })).toBeNull();
+    expect(screen.queryByRole('tab')).toBeNull();
+  });
+
+  it('opens a bare Income address on Documents, All, with no state asked and the State filter instead of a row of tabs (MUT-2073)', async () => {
+    const { stub } = setup(['business_terms'], () => ok({ items: [doc(1)], nextCursor: null }));
+    await screen.findAllByTestId('income-document-row');
+    expect(screen.getByTestId('income-state-button')).toHaveTextContent('State');
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(stub.calls.filter((c) => c.url.pathname === '/v1/issued-documents').at(-1)!.url.searchParams.get('state')).toBeNull();
+  });
+
+  it('opens Documents too on a profile that issues in another system, where To issue reads To attach (MUT-2073)', async () => {
+    const elsewhere = { ...BUSINESS, issuesInvoicesElsewhere: true } as typeof BUSINESS;
+    const { user } = setup(['business_terms'], () => ok({ items: [doc(1)], nextCursor: null }), `/p/${ORG_A}/owed`, elsewhere);
+    await screen.findAllByTestId('income-document-row');
+    await user.click(screen.getByTestId('income-state-button'));
+    const items = screen.getAllByRole('menuitem').map((el) => el.textContent);
+    expect(items).toEqual(['All', 'To collect', 'Collected', 'To attach']);
+  });
+
+  it('lists To review last, with its count and a dot on the button, where the invoice inbox has invoices waiting (MUT-2073)', async () => {
+    const elsewhere = { ...BUSINESS, issuesInvoicesElsewhere: true } as typeof BUSINESS;
+    const { user, router } = setup(['business_terms', 'invoice_inbox'], () => ok({ items: [doc(1)], nextCursor: null }), `/p/${ORG_A}/owed`, elsewhere, {
+      'GET /v1/income-invoices/counts': () => ok({ toReview: 3, reading: 0 }),
+      'GET /v1/income-invoices': () => ok({ items: [], nextCursor: null }),
+    });
+    await screen.findAllByTestId('income-document-row');
+    await waitFor(() => expect(screen.getByTestId('income-state-dot')).toBeInTheDocument());
+    await user.click(screen.getByTestId('income-state-button'));
+    const last = screen.getAllByRole('menuitem').at(-1)!;
+    expect(last).toHaveTextContent('To review · 3');
+    await user.click(last);
+    expect(trackPortal).toHaveBeenCalledWith('money_bucket_opened', { page: 'income', bucket: 'to_review' });
+    await waitFor(() => expect(locationOf(router)).toContain('/owed/invoices'));
   });
 
   it('opens the old Received address on Collected, and a bare Documents on All with no state asked', async () => {
@@ -66,7 +99,7 @@ describe('Income on layout C (MUT-2030)', () => {
   it('shows All without a state filter', async () => {
     const { stub } = setup(['business_terms'], () => ok({ items: [doc(1)], nextCursor: null }), `/p/${ORG_A}/owed?view=documents`);
     await screen.findAllByTestId('income-document-row');
-    expect(screen.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('income-state-button')).toHaveTextContent('State');
     expect(stub.calls.filter((c) => c.url.pathname === '/v1/issued-documents').at(-1)!.url.searchParams.get('state')).toBeNull();
   });
 
@@ -89,22 +122,24 @@ describe('Income on layout C (MUT-2030)', () => {
   });
 
   it('changes the segment in the URL and sends money_list_viewed with the closed state', async () => {
-    const { router, user } = setup(['business_terms'], () => ok({ items: [doc(1)], nextCursor: null }));
+    const { router, user } = setup(['business_terms'], () => ok({ items: [doc(1)], nextCursor: null }), `/p/${ORG_A}/receivables`);
     await screen.findAllByTestId('income-document-row');
     expect(trackPortal).toHaveBeenCalledWith('money_list_viewed', { page: 'income', state: 'to_collect' });
-    await user.click(screen.getByRole('tab', { name: 'Collected' }));
+    await user.click(screen.getByTestId('income-state-button'));
+    await user.click(screen.getByRole('menuitem', { name: 'Collected' }));
     await waitFor(() => expect(locationOf(router)).toContain('state=collected'));
     expect(trackPortal).toHaveBeenCalledWith('money_list_viewed', { page: 'income', state: 'collected' });
   });
 
-  it('shows the To issue and Without document bucket rows on All only, and sends money_bucket_opened', async () => {
+  it('opens To issue from the State filter, sends money_bucket_opened and shows no To issue bucket row', async () => {
     const dueItem = { kind: 'owed', entry: { kind: 'owed', id: 'o1', number: 'CHG-1' }, customerId: null, amount: '300.00', currency: 'ILS', date: '2026-11-01', issuable: true, action: 'ISSUE', reason: 'NONE', appliesToDocumentId: null, shareOf: null };
     const { user, router } = setup(['business_terms'], () => ok({ items: [doc(1)], nextCursor: null }), `/p/${ORG_A}/owed?view=documents`, BUSINESS, {
       'GET /v1/documents-due': () => ok({ view: 'to-issue', groups: [{ customerId: null, items: [dueItem] }], counts: { total: 1, byKind: {} } }),
     });
-    const bucket = await screen.findByTestId('bucket-row-income');
-    expect(bucket).toHaveTextContent('To issue');
-    await user.click(bucket);
+    await screen.findAllByTestId('income-document-row');
+    expect(screen.queryByTestId('bucket-row-income')).toBeNull();
+    await user.click(screen.getByTestId('income-state-button'));
+    await user.click(screen.getByRole('menuitem', { name: 'To issue' }));
     expect(trackPortal).toHaveBeenCalledWith('money_bucket_opened', { page: 'income', bucket: 'to_issue' });
     await waitFor(() => expect(locationOf(router)).toContain('view=to-issue'));
   });
@@ -119,7 +154,7 @@ describe('Income on layout C (MUT-2030)', () => {
   });
 
   it('shows the empty words', async () => {
-    setup(['business_terms'], () => ok({ items: [], nextCursor: null }));
+    setup(['business_terms'], () => ok({ items: [], nextCursor: null }), `/p/${ORG_A}/receivables`);
     expect(await screen.findByText('Nothing to collect')).toBeInTheDocument();
   });
 

@@ -124,6 +124,11 @@
         "label": "Documents shown",
         "all": "All"
       },
+      "state": {
+        "label": "State",
+        "toReview": "To review",
+        "toReviewCount": "To review · {count}"
+      },
       "columns": {
         "state": "State"
       },

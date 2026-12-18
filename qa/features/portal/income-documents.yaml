@@ -9,6 +9,8 @@ tier: secondary
 paths:
   - src/hosted/pages/income/IncomePage.tsx
   - src/hosted/pages/income/IncomeViewSwitch.tsx
+  - src/hosted/pages/income/IncomeStateFilter.tsx
+  - src/hosted/shell/destinations.ts
   - src/hosted/pages/views/incomeViews.ts
   - src/hosted/pages/views/incomeDocumentRows.ts
   - src/hosted/pages/views/IncomeDocumentsList.tsx
@@ -22,37 +24,47 @@ paths:
   - src/hosted/pages/views/DocumentsDuePage.tsx
 features:
   - id: documents-states
-    title: Income opens on To collect from the old Owed address, each document with its state word, Overdue as a chip instead of the word
+    title: The old Receivables address opens To collect, each document with its state word, Overdue as a chip instead of the word
     tier: secondary
     tickets: [MUT-2030]
     steps:
-      - Open Income on a business profile with an unpaid tax invoice, an overdue one and a partly collected one
+      - Open the old Receivables address on a business profile with an unpaid tax invoice, an overdue one and a partly collected one
       - Read the rows in Arabic, then in English
     expect:
-      - The To collect segment is chosen and the server is asked for billing documents that are not paid
+      - The State filter reads To collect and the server is asked for billing documents that are not paid
       - The unpaid row shows the state word To collect, the overdue row shows the Overdue chip and no state word
       - The partly collected row shows Partly collected with what is left and the gross
   - id: documents-segments
-    title: All, To collect and Collected switch the list, a receipt sits inside the tax invoice it paid, and old Received links open Collected
+    title: The State filter switches the list between All, To collect and Collected, a receipt sits inside the tax invoice it paid, and old Received links open Collected
     tier: secondary
     tickets: [MUT-2030]
     steps:
       - Open the old Received address on a business profile with a collected tax invoice paid by a receipt
-      - Open All, then To collect
+      - Choose All, then To collect, in the State filter
     expect:
       - Collected lists the tax invoice with the state word Collected and the receipt number in its row, no row of its own for the receipt
       - All lists every document; To collect only the unpaid ones
-      - The chips are Documents only, with no Owed or Received chip
+      - There is no row of tabs, no Owed or Received chip
   - id: documents-buckets
-    title: To issue and Without document are bucket rows after the list on All only
+    title: To issue is an entry of the State filter, and only Without document stays a row after the list
     tier: secondary
-    tickets: [MUT-2030]
+    tickets: [MUT-2030, MUT-2073]
     steps:
       - Open Documents on All with money waiting for a tax invoice
-      - Open To collect
+      - Choose To issue in the State filter
     expect:
-      - The To issue bucket row follows the list, and opens the To issue view
-      - To collect has no bucket row
+      - No To issue row follows the list
+      - To issue opens the To issue view
+  - id: opens-on-documents
+    title: Income opens on Documents, All, on every business profile, with one State filter in place of tabs
+    tier: secondary
+    tickets: [MUT-2073]
+    steps:
+      - Open Income from the pill on a business profile that issues its invoices in another system
+      - Open the State filter
+    expect:
+      - The list is Documents on All, with no row of tabs
+      - The filter offers All, To collect, Collected and To attach; To review follows where the invoice inbox is on
   - id: documents-client-page
     title: A client's page lists the client's income documents with their state word
     tier: secondary

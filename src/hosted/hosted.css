@@ -3782,6 +3782,9 @@ div.hp-msg-row-main { cursor: default; }
 @media (prefers-reduced-motion: reduce) { .hp-issued-bar-chip { animation: none; } }
 .hp-menu-up { bottom: calc(100% + var(--space-2)); inset-inline-end: 0; min-width: 200px; transform-origin: bottom; }
 .hp-menu-item-danger { color: var(--error); }
+.hp-menu-item-current { color: var(--accent); font-weight: 600; }
+.hp-income-state { display: flex; align-items: center; gap: var(--space-2); margin-block: var(--space-2); }
+.hp-income-state-dot { inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--accent); }
 .hp-menu-item:disabled { opacity: 0.5; cursor: default; }
 
 /* MUT-1578: the (i) beside a switch, the one line it opens, and the in-place unfold (ux.md §13/§14). */

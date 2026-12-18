@@ -670,7 +670,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-2069 (epic MUT-2025, layout C, contract 2.164.0): the person opened one of the bucket rows under a business profile's document-first list. Never an amount, a name or a count.",
       "properties": {
-        "bucket": { "type": "enum", "values": ["to_issue", "without_document", "needs_receipt", "without_receipt"], "description": "The bucket: To issue and Without document on Income, Needs receipt and Without receipt on Expenses." },
+        "bucket": { "type": "enum", "values": ["to_issue", "without_document", "needs_receipt", "without_receipt", "to_review"], "description": "The bucket: To issue, To review (MUT-2073: the State filter's entries) and Without document on Income, Needs receipt and Without receipt on Expenses." },
         "page": { "type": "enum", "values": ["income", "expenses"], "description": "The page the bucket row is on." }
       }
     },
