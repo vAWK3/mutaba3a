@@ -6912,3 +6912,10 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `server/src/books-check/__tests__/engine.test.ts`: Namecheap receipts sharing "4600" with different amounts and dates make no R2; an equal number links only with the same total; a receipt with no amount never joins.
 - `src/hosted/data/__tests__/booksCheckRules.test.ts`: an R2 row with differing amounts has no action.
 - QA owed: `portal.books-check.same-number-amounts`.
+
+## MUT-2091: Books check records open over the page (pick B)
+- Server `routes-books-check.test.ts`: `excludeReceiptIds` files the rest and leaves the removed receipt To review; NOTHING_LEFT, NOT_IN_GROUP, NOT_A_GROUP refusals.
+- Portal `BooksCheckRecords.test.tsx`: the expense opens in its drawer (event), Save re-checks with Saved (event `changed`), Delete keeps its confirm then re-checks, read-only opens with no Save/Delete/Ignore, a deleted record reads Deleted, R2 Remove (excluded on apply, Undo, two-with-no-expense ignores the row), the receipt drawer's Delete.
+- `recordChanges.test.ts`: changed-field values, left buckets, an R2 row without removed receipts.
+- QA (not recorded, sprint): `portal.books-check.open-record`, `delete-record`, `remove-from-group`, `read-only-records`.
+

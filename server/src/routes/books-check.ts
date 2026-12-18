@@ -176,6 +176,7 @@ const ApplyBodySchema = z
   .object({
     expenseId: z.string().uuid().optional().openapi({ description: 'MUT-1219: one of the finding’s candidates (SUGGESTED R5).' }),
     keepIn: z.enum(['here', 'other']).optional().openapi({ description: 'MUT-1364: R8’s side to keep (required on KEEP_ONE_OF_PAIR, refused on any other action). Since 1.375.0-mut1364.' }),
+    excludeReceiptIds: z.array(z.string().uuid()).min(1).max(50).optional().openapi({ description: 'MUT-2091: receipts taken out of a same-number group (R2, FILE_TOGETHER) before it is filed; they stay as they are. 422 VALIDATION_FAILED reason NOT_A_GROUP on another action, NOT_IN_GROUP for an id the group doesn’t name, NOTHING_LEFT when no receipt would be left. Since 1.474.0-mut2091.' }),
   })
   .strict()
   .openapi('BooksCheckApplyRequest');
@@ -428,7 +429,10 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
     { ...applyRoute, request: { ...applyRoute.request, body: { required: false, content: { 'application/json': { schema: ApplyBodySchema } } } } },
     async (c) => {
       const body = (c.req.header('content-type')?.includes('application/json') ? c.req.valid('json') : undefined) as z.infer<typeof ApplyBodySchema> | undefined;
-      const choice = body?.expenseId || body?.keepIn ? { ...(body.expenseId ? { expenseId: body.expenseId } : {}), ...(body.keepIn ? { keepIn: body.keepIn } : {}) } : undefined;
+      const choice =
+        body?.expenseId || body?.keepIn || body?.excludeReceiptIds
+          ? { ...(body.expenseId ? { expenseId: body.expenseId } : {}), ...(body.keepIn ? { keepIn: body.keepIn } : {}), ...(body.excludeReceiptIds ? { excludeReceiptIds: body.excludeReceiptIds } : {}) }
+          : undefined;
       const applied = await applyFinding(await writerOf(c), c.req.valid('param').findingId, choice);
       return c.json({ finding: serializeFinding(applied.finding), affected: applied.affected }, 200);
     },

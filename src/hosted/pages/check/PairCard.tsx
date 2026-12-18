@@ -1,7 +1,8 @@
 import { useId } from 'react';
 import { useLanguage } from '../../../lib/i18n/core';
 import { Button } from '../../../components/ui/Button';
-import { ExpenseIcon, ReceiptIcon } from '../../../components/icons/generated';
+import { ChevronIcon, ExpenseIcon, ReceiptIcon } from '../../../components/icons/generated';
+import { sideAmountText } from './booksCheckFormat';
 import { formatDay } from '../../format/dates';
 import type { Row } from '../../data/booksCheckRules';
 import { Amount, Chip } from './BooksCheckParts';
@@ -29,6 +30,8 @@ interface PairCardProps {
   onKeep: (side: 'here' | 'other') => void;
   onBoth: () => void;
   onRefresh: () => void;
+  /** MUT-2091: this profile's record opens in its drawer (the other profile's never opens, ADR-502). */
+  onOpenHere?: () => void;
 }
 
 function KindMark({ of }: { of: 'receipt' | 'expense' }) {
@@ -42,7 +45,7 @@ function KindMark({ of }: { of: 'receipt' | 'expense' }) {
   );
 }
 
-export function PairCard({ row, thisName, state, canAct, leaving, readOnly, onKeep, onBoth, onRefresh }: PairCardProps) {
+export function PairCard({ row, thisName, state, canAct, leaving, readOnly, onKeep, onBoth, onRefresh, onOpenHere }: PairCardProps) {
   const { t, language } = useLanguage();
   const cause = useCauseText();
   const headId = useId();
@@ -51,6 +54,16 @@ export function PairCard({ row, thisName, state, canAct, leaving, readOnly, onKe
   if (!pair || !here) return null;
   const otherName = pair.other?.name ?? null;
   const live = state === 'open' && !readOnly;
+  const hereRecord = (
+    <>
+      <KindMark of={pair.of} />
+      <bdi className="hp-bc-side-vendor" dir="auto">
+        {here.vendor ?? t('hosted.booksCheck.noVendor')}
+      </bdi>
+      <Amount side={here} />
+      <span className="hp-bc-side-day">{formatDay(here.date, language)}</span>
+    </>
+  );
   const keepLabel = (name: string | null, fallbackKey: 'another' | 'keepHere') => (name ? t('hosted.booksCheck.r8.keepIn', { p: name }) : fallbackKey === 'another' ? t('hosted.booksCheck.r8.keepIn', { p: t('hosted.booksCheck.r8.another') }) : t('hosted.booksCheck.r8.keepHere'));
   return (
     <li className="hp-bc-pair" data-leaving={leaving ? 'true' : undefined} data-state={state} data-finding-id={row.id} data-confidence={row.finding.confidence} data-rule="R8">
@@ -63,12 +76,19 @@ export function PairCard({ row, thisName, state, canAct, leaving, readOnly, onKe
           <section className="hp-bc-pair-panel" data-side="here">
             <span className="hp-bc-side-role">{t('hosted.booksCheck.r8.here')}</span>
             {thisName && <bdi className="hp-bc-pair-profile" dir="auto">{thisName}</bdi>}
-            <KindMark of={pair.of} />
-            <bdi className="hp-bc-side-vendor" dir="auto">
-              {here.vendor ?? t('hosted.booksCheck.noVendor')}
-            </bdi>
-            <Amount side={here} />
-            <span className="hp-bc-side-day">{formatDay(here.date, language)}</span>
+            {onOpenHere ? (
+              <button
+                type="button"
+                className="hp-bc-pair-open"
+                aria-label={t('hosted.booksCheck.openRecord', { kind: t(`hosted.booksCheck.sides.${pair.of}`), vendor: here.vendor ?? t('hosted.booksCheck.noVendor'), amount: sideAmountText(here, language), date: formatDay(here.date, language) })}
+                onClick={onOpenHere}
+              >
+                {hereRecord}
+                <ChevronIcon size={16} className="hp-bc-record-chevron" />
+              </button>
+            ) : (
+              hereRecord
+            )}
             {live && pair.keepIn.includes('here') && (
               <Button variant="primary" className="hp-bc-pair-keep" onClick={() => onKeep('here')} disabled={!canAct || leaving}>
                 {keepLabel(thisName, 'keepHere')}

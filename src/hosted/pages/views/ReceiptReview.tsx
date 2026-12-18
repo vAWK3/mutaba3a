@@ -10,7 +10,8 @@ import { trackBooksCheck, trackPortal } from '../../analytics/portalAnalytics';
 import { EmailSourceMark } from '../../components/EmailSourceMark';
 import { approvalFacts } from '../../lib/approvalFacts';
 import { ApiError, apiErrorReason, type ChequeInput, type ExpenseReceipt, type HostedProfile, type ReceiptDetail } from '../../api/client';
-import { ReadOnlyFields } from '../../components/Drawer';
+import { Drawer, ReadOnlyFields } from '../../components/Drawer';
+import { InPlaceConfirm, useConfirmStep } from '../../components/InPlaceConfirm';
 import { Empty } from '../../components/QueryView';
 import { ReceiptAiOffer } from '../../components/ReceiptAiOffer';
 import { ReceiptAiLimitLine } from '../../components/ReceiptAiLimitLine';
@@ -25,7 +26,7 @@ import { useCheckAfterApprove } from '../../data/allocationCheckQueries';
 import { useAttemptKey } from '../../data/attemptKey';
 import { useExpense } from '../../data/expenseQueries';
 import { canAddClient } from '../../data/incomeAffordances';
-import { cachedListItem, invalidateReceipts, nextReceiptId, useApproveReceipt, useReceipt, useReceipts, useReceiptsAvailability } from '../../data/receiptQueries';
+import { cachedListItem, invalidateReceipts, nextReceiptId, useApproveReceipt, useDeleteLibraryReceipt, useReceipt, useReceipts, useReceiptsAvailability } from '../../data/receiptQueries';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { HOSTED_CURRENCIES } from '../../format/currencies';
 import { formatDay } from '../../format/dates';
@@ -42,6 +43,7 @@ import { ReceiptsUnavailable } from './ReceiptsGallery';
 import { ReviewMatchGate, type ReviewPair } from '../check/ReviewMatch';
 import { booksCheckKey, useUndoFinding } from '../../data/booksCheckQueries';
 import { PageHeader } from './shared';
+import { ReceiptReviewHost, useReviewEmbedded, useReviewOnward } from './receiptReviewHost';
 import { ReceiptBillForm } from '../../components/bills/ReceiptBillForm';
 import { billsVisible, billsWritable } from '../../data/billRules';
 import { trackBillSuggestionActed } from '../../analytics/moneyLists';
@@ -95,13 +97,68 @@ export function ReceiptReviewPage({ receiptId, search = {}, setSearch = () => {}
   return <ReceiptReviewBody receiptId={receiptId} profile={profile} back={back} search={search} setSearch={setSearch} />;
 }
 
+export interface ReceiptReviewDrawerProps {
+  receiptId: string;
+  onClose: () => void;
+  /** Approved, moved, linked or billed. */
+  onDone: () => void;
+  onDeleted: () => void;
+  /** A lapsed profile or an accountant: the receipt is shown, with nothing to approve or delete. */
+  readOnly?: boolean;
+}
+
+/**
+ * MUT-2091 (ux §2, pick B): the receipt review as a wide drawer over the Books check. Delete keeps its in-place confirm
+ * (the server holds the receipt 30 days, with no Undo here). Read-only shows the original only.
+ */
+export function ReceiptReviewDrawer({ receiptId, onClose, onDone, onDeleted, readOnly = false }: ReceiptReviewDrawerProps) {
+  const profile = useProfile();
+  const { t } = useLanguage();
+  const showToast = useToast();
+  const [search, setSearch] = useState<ReceiptReviewSearch>({});
+  const remove = useDeleteLibraryReceipt(profile.id);
+  const { open: confirming, ask: askDelete, cancel: cancelDelete, close: closeDelete, triggerRef: deleteTriggerRef } = useConfirmStep();
+  const host = useMemo(() => ({ onDone }), [onDone]);
+  const onDelete = () =>
+    remove.mutate(receiptId, {
+      onSuccess: onDeleted,
+      onError: () => {
+        closeDelete();
+        showToast(t('hosted.booksCheck.failed'));
+      },
+    });
+  const footer = readOnly ? undefined : confirming ? (
+    <InPlaceConfirm message={t('hosted.booksCheck.deleteReceipt')} cancelLabel={t('common.cancel')} confirmLabel={t('common.delete')} busy={remove.isPending} onCancel={cancelDelete} onConfirm={onDelete} />
+  ) : (
+    <div className="drawer-footer-left">
+      <Button ref={deleteTriggerRef} type="button" variant="danger" onClick={askDelete}>
+        {t('common.delete')}
+      </Button>
+    </div>
+  );
+  return (
+    <Drawer size="wide" title={t('hosted.receipts.review.title')} onClose={onClose} closeLabel={t('common.close')} readOnly={readOnly} footer={footer}>
+      <ReceiptReviewHost.Provider value={host}>
+        {readOnly ? <ReadOnlyReceipt receiptId={receiptId} profile={profile} /> : <ReceiptReviewBody receiptId={receiptId} profile={profile} back={null} search={search} setSearch={setSearch} />}
+      </ReceiptReviewHost.Provider>
+    </Drawer>
+  );
+}
+
+function ReadOnlyReceipt({ receiptId, profile }: { receiptId: string; profile: HostedProfile }) {
+  const receipt = useReceipt(profile.id, receiptId);
+  if (!receipt.data) return <BrandLoader size={40} />;
+  return <ReceiptPreview profileId={profile.id} receipt={receipt.data} />;
+}
+
 function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { receiptId: string; profile: HostedProfile; back: ReactNode; search: ReceiptReviewSearch; setSearch: (next: ReceiptReviewSearch) => void }) {
   const { t } = useLanguage();
   const receipt = useReceipt(profile.id, receiptId);
   // MUT-1143: the original email replaces the preview until Back.
   const [showEmail, setShowEmail] = useState(false);
   const me = useMe();
-  const navigate = useNavigate();
+  const onward = useReviewOnward();
+  const embedded = useReviewEmbedded();
   const { writable } = useWriteGate();
   const local = useIsLocalMode();
   const queue = useReceipts(profile.id, 'to_review');
@@ -115,12 +172,12 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
   const onMoved = (target: HostedProfile) => {
     const next = nextReceiptId(queue.data, receiptId);
     movedToast(target, receiptId);
-    void navigate({ to: next ? `/p/${profile.id}/expenses/receipts/${next}` : `/p/${profile.id}/expenses/receipts` });
+    onward(next ? `/p/${profile.id}/expenses/receipts/${next}` : `/p/${profile.id}/expenses/receipts`);
   };
 
   const onLinkedTo = () => {
     const next = nextReceiptId(queue.data, receiptId);
-    void navigate({ to: next ? `/p/${profile.id}/expenses/receipts/${next}` : `/p/${profile.id}/expenses/receipts` });
+    onward(next ? `/p/${profile.id}/expenses/receipts/${next}` : `/p/${profile.id}/expenses/receipts`);
   };
 
   if (receipt.isError) {
@@ -158,22 +215,29 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
     if (suggestsBill) trackBillSuggestionActed('keep_expense', 'review');
     setSearch({ ...search, as: suggestsBill ? 'expense' : undefined });
   };
+  // DR1: beside the title, away from Approve: where the receipt belongs is decided before its fields.
+  const tools = (
+    <>
+      {!filed && canMove && (
+        <Button variant="secondary" size="sm" onClick={() => setSearch({ ...search, move: true })}>
+          {t('hosted.receipts.move.action')}
+        </Button>
+      )}
+      {!filed && papersOn && writable && (
+        <Button variant="secondary" size="sm" onClick={() => setLinkTo(true)}>
+          {t('hosted.linkedDocs.linkTo')}
+        </Button>
+      )}
+    </>
+  );
   return (
     <>
       {back}
-      <PageHeader title={t(filed ? 'hosted.receipts.review.filedTitle' : 'hosted.receipts.review.title')}>
-        {/* DR1: beside the title, away from Approve: where the receipt belongs is decided before its fields. */}
-        {!filed && canMove && (
-          <Button variant="secondary" size="sm" onClick={() => setSearch({ ...search, move: true })}>
-            {t('hosted.receipts.move.action')}
-          </Button>
-        )}
-        {!filed && papersOn && writable && (
-          <Button variant="secondary" size="sm" onClick={() => setLinkTo(true)}>
-            {t('hosted.linkedDocs.linkTo')}
-          </Button>
-        )}
-      </PageHeader>
+      {embedded ? (
+        <div className="hp-receipt-review-tools">{tools}</div>
+      ) : (
+        <PageHeader title={t(filed ? 'hosted.receipts.review.filedTitle' : 'hosted.receipts.review.title')}>{tools}</PageHeader>
+      )}
       {/* MUT-1075: it came in by email; the day it arrived (the sender's address is not kept) */}
       {/* MUT-1080: only the email icon; its words show on hover, focus or tap. MUT-1143: a press opens the original email. */}
       {receipt.data.source === 'email' && (
@@ -311,7 +375,8 @@ function ReviewForm({ profile, receipt, pair = null, onUnpaid }: { profile: Host
 
   const reviewPath = (id: string) => `/p/${profile.id}/expenses/receipts/${id}`;
 
-  const goNext = (next: string | null) => void navigate({ to: next ? reviewPath(next) : `/p/${profile.id}/expenses/receipts` });
+  const onward = useReviewOnward();
+  const goNext = (next: string | null) => onward(next ? reviewPath(next) : `/p/${profile.id}/expenses/receipts`);
 
   const saveFailure = useSaveFailure();
   const onSubmit = async (values: HostedExpenseFormValues) => {
