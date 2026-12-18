@@ -154,6 +154,8 @@ export const IntegrationStatusResponseSchema = z
     optionalScopes: z.array(ScopeSchema),
     missingOptionalScopes: z.array(ScopeSchema),
     integration: IntegrationSchema.nullable(),
+    /** MUT-1899 (ADR-662 d7): MTB3A owns this firm's money (the operator's switch): read and write the client's financial fields here, follow `customer.changed` / `matter.created`. Since 1.480.0-mut1899. */
+    moneyInMtb3a: z.boolean(),
     server: z.object({ version: z.string(), apiVersion: z.literal('v1'), time: z.string().datetime() }),
   })
   .openapi('IntegrationStatusResponse');
@@ -1651,6 +1653,8 @@ export const HostedProfileSchema = z
     business: z.boolean(),
     /** MUT-596: true for a firm whose members Malafat syncs (MUT-594): its name, members, clients and income are Malafat's, even for a partner who owns it. Additive since 1.113.0-mut596. */
     managedInMalafat: z.boolean(),
+    /** MUT-1899 (ADR-662): a Malafat-synced profile whose money MTB3A owns (the operator's per-profile switch): the portal offers income, clients and matters reads there. Additive since 1.479.0-mut1899. */
+    moneyInMtb3a: z.boolean(),
     /** MUT-300: the caller's role while `firm` is true; null otherwise. Additive since 1.41.0-mut300. MUT-305 (R1): also on a firm whose members Malafat syncs, since roles apply there. */
     role: MembershipRoleSchema.nullable(),
     /** MUT-307: a submitter's expense waits for approval here (the owner's switch; MUT-960: a per-profile setting). Additive since 1.290.0-mut307. */
@@ -3731,6 +3735,8 @@ export const CustomerSchema = z
     vatTreatment: VatTreatmentSchema.nullable(),
     /** MUT-642: VAT, company or ID number, 9 digits; printed on issued documents. MUT-1866: free text (≤ 32) for a client abroad. */
     taxId: z.string().nullable(),
+    /** MUT-1899 (ADR-662 d6): true while the client has no tax ID; derived, never blocks. Since 1.477.0-mut1899. */
+    noTaxId: z.boolean(),
     address: z.string().nullable(),
     /** MUT-1866: ISO 3166-1 alpha-2; null = the issuer's country (every client before). Since 1.418.0-mut1866. */
     country: z.string().length(2).nullable(),
@@ -3774,6 +3780,8 @@ export const CreateCustomerRequestSchema = z
     contactName: z.string().trim().min(1).max(120).optional(),
     /** When present and already known, the existing customer is returned (200) instead of a duplicate. */
     externalReference: ExternalReferenceSchema.optional(),
+    /** MUT-1899 (ADR-662 d3): with `externalReference`, on a profile whose money MTB3A owns: adopt this existing entity instead of creating one (409 ALREADY_LINKED when it has a Malafat reference; 422 LINK_NOT_ALLOWED elsewhere). An API key only. Since 1.480.0-mut1899. */
+    linkTo: z.string().uuid().optional(),
   })
   .openapi('CreateCustomerRequest');
 
@@ -3833,6 +3841,8 @@ export const CreateProjectRequestSchema = z
     endOn: IsoDateSchema.optional(),
     notes: projectNotes.optional(),
     externalReference: ExternalReferenceSchema.optional(),
+    /** MUT-1899 (ADR-662 d3): with `externalReference`, on a profile whose money MTB3A owns: adopt this existing entity instead of creating one (409 ALREADY_LINKED when it has a Malafat reference; 422 LINK_NOT_ALLOWED elsewhere). An API key only. Since 1.480.0-mut1899. */
+    linkTo: z.string().uuid().optional(),
   })
   .openapi('CreateProjectRequest');
 
@@ -3899,6 +3909,7 @@ export const ListCustomersQuerySchema = z.object({
   status: EntityStatusSchema.optional(),
   provider: ProviderSchema.default('MALAFAT'),
   externalId: z.string().min(1).max(128).optional(),
+  q: z.string().trim().min(1).max(100).optional().openapi({ description: 'MUT-2222: the name contains this text, case-insensitive (the Customers page\'s search; a list export passes it).' }),
 });
 
 export const ListProjectsQuerySchema = z.object({
@@ -4967,7 +4978,17 @@ export const StatementLineSchema = z
       /** MUT-443: set when the reversal was a correction (POST /v1/payments/{id}/correct); null for a plain reverse. MUT-1825: CHEQUE_BOUNCED when a cheque bounced (the statement’s “Cheque bounced” line). */
       reasonCode: z.union([CreditReasonCodeSchema, z.literal('CHEQUE_BOUNCED')]).nullable(),
       /** MUT-1830 (since 1.411.0-mut1830): the bounced cheque (CHEQUE_BOUNCED only): its number and bank, never the account; null otherwise. `bankName` is the bank as typed, for one outside the Israeli list. */
-      cheque: z.object({ number: z.string(), bankCode: z.string(), bankName: z.string().nullable() }).nullable(),
+      cheque: z
+        .object({
+          number: z.string(),
+          bankCode: z.string(),
+          bankName: z.string().nullable(),
+          returnedOn: IsoDateSchema.nullable().openapi({ description: 'MUT-2216: the day the bank returned it, as recorded; null when none was.' }),
+          returnReason: z.object({ ar: z.string(), en: z.string(), he: z.string() }).nullable().openapi({ description: 'MUT-2216: the bank\'s reason in each language; null for OTHER or none.' }),
+          returnReasonNote: z.string().nullable().openapi({ description: 'MUT-2216: the person\'s words for OTHER.' }),
+          bankFee: z.object({ amount: AmountSchema, currency: CurrencySchema }).nullable().openapi({ description: 'MUT-2216: what the bank charged for the return.' }),
+        })
+        .nullable(),
     }),
     z.object({
       ...StatementLineBase,
@@ -7658,6 +7679,16 @@ export const ProvisionPartnerProfileBaseSchema = z.object({
   timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }).default('Asia/Jerusalem'),
 });
 
+/** MUT-1899 (ADR-662 d7, since 1.477.0-mut1899): the operator's per-profile switch "MTB3A owns the money". */
+export const OperatorMoneyOwnerRequestSchema = z.object({ enabled: z.boolean() }).openapi('OperatorMoneyOwnerRequest');
+export const OperatorMoneyOwnerSchema = z
+  .object({
+    organizationId: z.string().uuid(),
+    tenantId: z.string(),
+    moneyOwnerMtb3aAt: z.string().datetime().nullable().openapi({ description: 'Null = off: Malafat’s ledger rules apply; set = MTB3A owns this profile’s money since then' }),
+  })
+  .openapi('OperatorMoneyOwner');
+
 export const OperatorMalafatDelegationSchema = z
   .object({
     organizationId: z.string().uuid(),
@@ -8138,6 +8169,14 @@ export const DueSuggestionSchema = z
     source: z.enum(['CUSTOMER', 'PROFILE', 'TERMS', 'NONE']).openapi({ description: 'CUSTOMER: this customer\'s last invoice or payment request. PROFILE: the profile\'s last. TERMS: the legacy payment-terms default. NONE.' }),
   })
   .openapi('DueSuggestion', { description: 'MUT-1607: the due date a new tax invoice or payment request starts with. Since 1.345.0-mut1607.' });
+
+/** MUT-2217 (epic MUT-2005): the order number the issue drawer prefills for a customer. */
+export const OrderRefSuggestionQuerySchema = z.object({ customerId: uuid.openapi({ description: 'The customer being issued to.' }) });
+export const OrderRefSuggestionSchema = z
+  .object({
+    customerOrderRef: z.string().nullable().openapi({ description: 'The customer order number on this customer\'s newest document that carries one (credit notes excluded); null when none ever did.' }),
+  })
+  .openapi('OrderRefSuggestion', { description: 'MUT-2217: the customer\'s last order number, to prefill a new document.' });
 
 /** MUT-2151 (epic MUT-2132, ADR-637): the document type the issue form opens on. */
 export const TypeSuggestionQuerySchema = z.object({ customerId: uuid.optional().openapi({ description: 'The client being issued to; without one, the business\'s last opening document, then the default.' }) });
@@ -10874,7 +10913,7 @@ export const UpdateIncomeInvoiceRequestSchema = IncomeInvoiceFieldsSchema.partia
 
 export const IncomeInvoiceSuggestionSchema = z
   .object({
-    action: z.enum(['attach', 'settle', 'add', 'daily', 'credit', 'duplicate', 'move_to_receipts']),
+    action: z.enum(['attach', 'settle', 'add', 'daily', 'credit', 'duplicate', 'move_to_receipts', 'draft']),
     candidates: z.array(z.object({ entryKind: z.enum(['OWED', 'RECEIVED']), entryId: uuid })).max(5),
   })
   .openapi('IncomeInvoiceSuggestion');
@@ -10909,6 +10948,8 @@ export const IncomeInvoiceSchema = z
     issuer: z.object({ name: z.string().nullable(), registrationNo: z.string().nullable() }).openapi({ description: 'Who issued it, as read.' }),
     billToYou: z.boolean().openapi({ description: 'Issued to this business by someone else: a supplier’s bill, never income.' }),
     rateUnusual: z.boolean().openapi({ description: 'The VAT rate read is neither 0 nor the standard rate: confirm it.' }),
+    draft: z.boolean().openapi({ description: 'MUT-2210: the document is marked as a draft: suggestion `draft`, skipped by default. Since 1.478.0-mut2210.' }),
+    copy: z.boolean().openapi({ description: 'MUT-2210: the document is marked «copy true to original»; of an entry that already holds an invoice it is suggested `duplicate`. Since 1.478.0-mut2210.' }),
     suggestion: IncomeInvoiceSuggestionSchema.nullable(),
     matchedCustomer: z
       .object({ id: uuid, name: z.string() })
@@ -11373,6 +11414,13 @@ export const ContactImportResultSchema = z
     importId: uuid,
     counts: z.object({ created: z.number().int(), skipped: z.number().int(), merged: z.number().int(), refused: z.number().int() }),
     rows: z.array(z.object({ rowIndex: z.number().int(), result: z.enum(['created', 'skipped', 'merged', 'refused']), reason: z.string().optional(), recordId: uuid.optional() })),
+    notAdded: z
+      .object({
+        header: z.array(z.string()).openapi({ description: 'The file\'s header row.' }),
+        rows: z.array(z.object({ rowIndex: z.number().int(), result: z.enum(['skipped', 'refused']), reason: z.string().optional(), cells: z.array(z.string()).openapi({ description: 'The row\'s own cells, as in the file.' }) })),
+      })
+      .optional()
+      .openapi({ description: 'MUT-2222: each row not added (skipped or refused) with the cells it had in the file, for "Download the rows not added". Read from the file while it is kept (24 hours after the commit), never stored: absent when every row was added or the file is gone. Never logged.' }),
   })
   .openapi('ContactImportResult', { description: `MUT-2009: the answer per row. A second commit of the same import answers this one again. ${CONTACT_IMPORT_SINCE}` });
 // ---- MUT-2211 (epic MUT-2005, ADR-672): export a list as CSV or Excel ----

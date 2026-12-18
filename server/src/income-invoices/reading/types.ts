@@ -40,6 +40,10 @@ export interface IssuedInvoiceReading {
   billToYou: boolean;
   /** The VAT rate is neither 0 nor the jurisdiction's standard rate (on the document date): the person confirms it. */
   rateUnusual: boolean;
+  /** MUT-2210: the document is marked as a draft: not income yet, skipped by default. */
+  draft: boolean;
+  /** MUT-2210: the document is marked «copy true to original»: a repeat of one already issued. */
+  copy: boolean;
 }
 
 /** What the reader knows of the profile it reads for: its registration numbers (tax id, issuer details) and names. */

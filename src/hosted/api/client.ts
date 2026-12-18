@@ -1468,6 +1468,8 @@ export const api = {
     request<IssuedDocumentPreview>('POST', '/v1/issued-documents/preview', { profileId, body, signal }),
   dueSuggestion: (profileId: string, customerId: string | null, signal?: AbortSignal) =>
     request<DueSuggestion>('GET', `/v1/issuing/due-suggestion${customerId ? `?customerId=${encodeURIComponent(customerId)}` : ''}`, { profileId, signal }),
+  lastOrderRef: (profileId: string, customerId: string, signal?: AbortSignal) =>
+    request<Schemas['OrderRefSuggestion']>('GET', `/v1/issuing/order-ref-suggestion?customerId=${encodeURIComponent(customerId)}`, { profileId, signal }),
   /** Irreversible: the document takes the next number. A retry with the same key returns the same document. */
   issueDocument: (profileId: string, body: IssueDocumentRequest, idempotencyKey: string) =>
     request<IssuedDocument>('POST', '/v1/issued-documents', { profileId, body, idempotencyKey }),
@@ -1504,6 +1506,9 @@ export const api = {
   /** MUT-2219 (MUT-2008): repeat schedules. A schedule only proposes; each date shows in To issue. */
   repeatSchedules: (profileId: string, query: { customerId?: string; withEnded?: 'true' } = {}, signal?: AbortSignal) =>
     request<{ items: Schemas['RepeatSchedule'][] }>('GET', '/v1/repeat-schedules', { profileId, query, signal }),
+  /** MUT-2219 (gaps): the schedule set from this document, and the schedule and date it was issued for. */
+  documentRepeat: (profileId: string, documentId: string, signal?: AbortSignal) =>
+    request<Schemas['DocumentRepeat']>('GET', `/v1/issued-documents/${encodeURIComponent(documentId)}/repeat`, { profileId, signal }),
   createRepeatSchedule: (profileId: string, body: Schemas['CreateRepeatScheduleRequest']) => request<Schemas['RepeatSchedule']>('POST', '/v1/repeat-schedules', { profileId, body }),
   changeRepeatSchedule: (profileId: string, schedule: Schemas['RepeatSchedule'], body: Schemas['PatchRepeatScheduleRequest']) =>
     request<Schemas['RepeatSchedule']>('PATCH', `/v1/repeat-schedules/${encodeURIComponent(schedule.id)}`, { profileId, body, ifMatchVersion: String(schedule.version) }),
@@ -1594,6 +1599,7 @@ export const api = {
   /** MUT-1443: deposit, clear, bounce, return or their undo; If-Match is the cheque's version. */
   changeCheque: (profileId: string, chequeId: string, action: ChequeAction, version: number, dueDate?: string, body?: BounceChequeRequest) =>
     request<ChequeChange>('POST', `/v1/cheques/${encodeURIComponent(chequeId)}/${action}`, { profileId, ifMatchVersion: String(version), ...(dueDate ? { query: { dueDate } } : {}), ...(body ? { body } : {}) }),
+  cheque: (profileId: string, chequeId: string, signal?: AbortSignal) => request<Get<'/v1/cheques/{chequeId}'>>('GET', `/v1/cheques/${encodeURIComponent(chequeId)}`, { profileId, signal }),
   /** MUT-2057: the bank's reasons for returning a cheque in the profile's country, as data (404 while CHEQUES is off). */
   chequeReturnReasons: (profileId: string, signal?: AbortSignal) => request<ChequeReturnReasons>('GET', '/v1/cheques/return-reasons', { profileId, signal }),
   /** MUT-2006: the facts of a reminder (overdue items in one currency, contact, statement link); nothing is recorded. */

@@ -1,0 +1,38 @@
+<!doctype html><meta charset="utf-8"><title>MUT-1899 matter on an Owed: 3 alternatives</title>
+<style>
+body{font:14px system-ui;background:#f4f4f1;margin:0;padding:24px;color:#222}
+h1{font-size:20px}h2{font-size:16px;margin:32px 0 4px}p.n{color:#666;margin:0 0 12px;max-width:780px}
+.row{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+.desk{width:440px;background:#fff;border:1px solid #ccc;border-radius:8px;padding:14px}
+.ph{width:300px;background:#fff;border:1px solid #ccc;border-radius:26px;padding:16px}
+.f{margin:10px 0}.f label{display:block;font-size:12px;color:#666;margin-bottom:2px}.f .v{border:1px solid #bbb;border-radius:6px;padding:6px 8px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chips span{border:1px solid #bbb;border-radius:14px;padding:3px 10px;font-size:12px}.chips .on{background:#222;color:#fff}.chips .new{border-style:dashed}
+.menu{border:1px solid #bbb;border-radius:6px;margin-top:2px}.menu div{padding:6px 8px;border-bottom:1px solid #eee}.menu .on{background:#eee}.menu .new{color:#06c}
+.link{color:#06c;font-size:12px}.cap{font-size:11px;color:#999;margin-bottom:4px}.btn{border:1px solid #222;border-radius:6px;padding:3px 10px;font-size:12px}
+</style>
+<h1>MUT-1899: the matter on an Owed (Malafat-synced profile). Pick A, B or C.</h1>
+<p class="n">Matters are Malafat's. Every client created in Malafat has a General matter. Owed picks one: preselected when the client has only one, a choice when several, "New matter" for something like Retainer 2027 (created in Malafat, then selected). What the invoice says is the line description, separate from the matter.</p>
+
+<h2>A. A Matter field under Client</h2><p class="n">Always a field. Preselected General; the list shows the client's matters and a New matter row.</p>
+<div class="row">
+<div class="desk"><div class="cap">Portal, Add Owed drawer</div>
+<div class="f"><label>Client</label><div class="v">Haddad</div></div>
+<div class="f"><label>Matter</label><div class="v">General ▾</div><div class="menu"><div class="on">General</div><div>Retainer 2026</div><div class="new">+ New matter</div></div></div>
+<div class="f"><label>Description</label><div class="v">General legal consultation</div></div></div>
+<div class="ph"><div class="cap">Phone</div><div class="f"><label>Client</label><div class="v">Haddad</div></div><div class="f"><label>Matter</label><div class="v">General ▾</div></div><div class="f"><label>Description</label><div class="v">General legal consultation</div></div></div></div>
+
+<h2>B. Matter chips</h2><p class="n">Chips right under the client: tap one, or New. Nothing to open; best when a client has two or three matters.</p>
+<div class="row">
+<div class="desk"><div class="cap">Portal</div>
+<div class="f"><label>Client</label><div class="v">Haddad</div></div>
+<div class="f"><label>Matter</label><div class="chips"><span class="on">General</span><span>Retainer 2026</span><span class="new">+ New</span></div></div>
+<div class="f"><label>Description</label><div class="v">Retainer, January 2027</div></div></div>
+<div class="ph"><div class="cap">Phone</div><div class="f"><label>Client</label><div class="v">Haddad</div></div><div class="f"><label>Matter</label><div class="chips"><span class="on">General</span><span>Retainer 2026</span><span class="new">+ New</span></div></div></div></div>
+
+<h2>C. Quiet when there is one</h2><p class="n">With only General, the field is a small line "Matter: General · Change". It opens into the field only when the client has more, or you press Change. Least clutter for the common case.</p>
+<div class="row">
+<div class="desk"><div class="cap">Portal, client has only General</div>
+<div class="f"><label>Client</label><div class="v">Haddad</div></div>
+<div class="f">Matter: General · <span class="link">Change</span></div>
+<div class="f"><label>Description</label><div class="v">General legal consultation</div></div></div>
+<div class="ph"><div class="cap">Phone, client has two matters</div><div class="f"><label>Client</label><div class="v">Haddad</div></div><div class="f"><label>Matter</label><div class="v">Choose ▾</div></div></div></div>

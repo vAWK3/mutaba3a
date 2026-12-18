@@ -107,6 +107,18 @@ describe('MUT-2211: customers, expenses, income, documents and suppliers', () =>
     expect(amount).toContain(1200);
   });
 
+  it('the Customers search (q) narrows the export as it narrows the screen, in any case (MUT-2222)', async () => {
+    const w = await setup();
+    await w.post('/v1/customers', { name: 'Haddad Trading' });
+    await w.post('/v1/customers', { name: 'Nablus Soap' });
+    expect((await w.get('/v1/customers?q=HADDAD')).items).toHaveLength(1);
+    const started = await read(await w.exportList({ list: 'customers', format: 'csv', filters: { q: 'haddad' } }));
+    expect(started.rows).toBe(1);
+    const body = await text(await w.stream(started.ticket));
+    expect(body).toContain('Haddad Trading');
+    expect(body).not.toContain('Nablus Soap');
+  });
+
   it('documents and suppliers read their own routes', async () => {
     const w = await setup();
     await w.post('/v1/expenses', { occurredOn: '2026-12-01', amount: '10.00', currency: 'ILS', vendor: 'Nablus Paper' });

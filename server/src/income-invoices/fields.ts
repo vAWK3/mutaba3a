@@ -86,6 +86,14 @@ export function rateUnusualOf(record: Pick<IncomeInvoiceRecord, 'read'>): boolea
   return Boolean((record.read as ReadFields | null)?.rateUnusual);
 }
 
+/** MUT-2210: the reader found a draft mark / a «copy true to original» mark (older reads carry neither). */
+export function draftOf(record: Pick<IncomeInvoiceRecord, 'read'>): boolean {
+  return Boolean((record.read as ReadFields | null)?.draft);
+}
+export function copyOf(record: Pick<IncomeInvoiceRecord, 'read'>): boolean {
+  return Boolean((record.read as ReadFields | null)?.copy);
+}
+
 /** The document types a walk-in sale arrives as: a receipt, an invoice-receipt, or the day's Z report. */
 export const WALK_IN_TYPES: ReadonlySet<KnownDocType> = new Set(['RECEIPT', 'INVOICE_RECEIPT', 'DAILY_SUMMARY']);
 

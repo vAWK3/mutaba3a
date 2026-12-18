@@ -448,6 +448,19 @@ export function addCategoryGroupFields(snapshot: StoredSnapshot): StoredSnapshot
   return { ...snapshot, maps: { ...snapshot.maps, expCats: new Map([...expCats].map(([id, c]) => [id, { ...c, groupKey: null }])) } };
 }
 
+/** MUT-1899 (ADR-662 d7), 43 → 44: a profile gains the operator's "MTB3A owns the money" stamp; never set on a device: null. */
+export function addMoneyOwner(snapshot: StoredSnapshot): StoredSnapshot {
+  const orgs = snapshot.maps.orgs as Map<string, Omit<Organization, 'moneyOwnerMtb3aAt'>>;
+  return { ...snapshot, maps: { ...snapshot.maps, orgs: new Map([...orgs].map(([id, o]) => [id, { ...o, moneyOwnerMtb3aAt: null }])) } };
+}
+
+/** MUT-2057 (ADR-670), 44 → 45: a cheque gains its return (day, reason code and note, bank fee and the expense it was saved as); null on every cheque a device holds. */
+export function addChequeReturn(snapshot: StoredSnapshot): StoredSnapshot {
+  const cheques = (snapshot.maps.cheques ?? new Map()) as Map<string, Omit<ChequeRecord, 'returnedOn' | 'returnReasonCode' | 'returnReasonNote' | 'bankFeeMinor' | 'bankFeeCurrency' | 'feeExpenseId'>>;
+  const none = { returnedOn: null, returnReasonCode: null, returnReasonNote: null, bankFeeMinor: null, bankFeeCurrency: null, feeExpenseId: null };
+  return { ...snapshot, maps: { ...snapshot.maps, cheques: new Map([...cheques].map(([id, c]) => [id, { ...c, ...none }])) } };
+}
+
 /** MUT-642, 20 → 21: a customer gains a VAT/company number and an address, both unknown on a device: null. */
 function addCustomerTaxId(snapshot: StoredSnapshot): StoredSnapshot {
   const custs = snapshot.maps.custs as Map<string, Omit<CustomerRecord, 'taxId' | 'address'>>;
@@ -525,6 +538,8 @@ export const MIGRATIONS: readonly Migration[] = [
   { from: 40, to: 41, migrate: addCustomerCountry },
   { from: 41, to: 42, migrate: addStatementDay },
   { from: 42, to: 43, migrate: addCategoryGroupFields },
+  { from: 43, to: 44, migrate: addMoneyOwner },
+  { from: 44, to: 45, migrate: addChequeReturn },
 ];
 
 /**

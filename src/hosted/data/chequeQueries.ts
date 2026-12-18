@@ -35,6 +35,11 @@ export function useSameCheques(profileId: string, same: { bankCode: string; bran
   });
 }
 
+/** MUT-2216: one cheque, for the Owed it bounced into (its recorded reason, day and fee). */
+export function useCheque(profileId: string, chequeId: string | null) {
+  return useQuery({ queryKey: profileKey(profileId, 'cheque', chequeId ?? ''), queryFn: ({ signal }) => api.cheque(profileId, chequeId as string, signal), enabled: chequeId !== null, staleTime: 60_000, retry: false });
+}
+
 export function useReadCheque(profileId: string) {
   return useMutation({ mutationFn: (file: Blob) => api.readCheque(profileId, file) });
 }

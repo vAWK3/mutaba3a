@@ -420,6 +420,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.203.0': 'f93edf9324b138008416fc1fc9fe0f18bbcd67f7d3873495e1b7f2beb2ac284f',
   // Integration of epic MUT-2005 (one bump over the site tools' 2.203.0): MUT-2056 has_order_ref; MUT-2006/2212 customer_reminder_sent (place) and server customer_reminded; MUT-2007/2217 saved_item_created|archived|picked (from, source suggestion); MUT-2010/2214 quote_link_created, quote_marked_accepted, quote_page_viewed, quote_accept_clicked, server quote_accepted|quote_link_viewed; MUT-2012/2224 business_paper_* (shared gains channel); MUT-2008/2219 document_repeat_*, from_repeat, interval an integer, refusal code repeat_already_issued; MUT-2057 server cheque_bounced, phone cheque_bounce_sheet_opened; MUT-2009 server contacts_import_started|finished; MUT-2211 server list_exported; MUT-2017 document_history_opened.has_iqr; bucket values snake_case.
   '2.204.0': '95f8aadc121da72c1b66e9021d33bcbb9eef0052064715fa28174525ceb6174b',
+  // Integration of epic MUT-2005, pass three (one bump): MUT-2274 pay_methods_changed {scope, count, has_bank}, has_pay_methods on customer_reminder_sent and serverEvents.customer_reminded, serverEvents pay_page_opened and pay_method_used; the gaps: saved_item_created.source after_issue, document_repeat_set.interval 3 and from issue|offer, document_repeat_offer_declined.
+  '2.205.0': 'ea63cfdea6094cb87ff61724a44b2aa8d98f4c9f803b8d77ecee0e4129bdc462',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -989,6 +991,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-582: the partner funnel (the link page is the portal's; the rest follow on the phone with MUT-584).
       partner_link_opened: ['portal'],
       partner_signup_attributed: ['portal', 'ios', 'android'],
+      // MUT-2006, MUT-2274 (epic MUT-2005): reminders and the ways to pay they carry.
+      customer_reminder_sent: ['portal', 'ios', 'android'],
+      pay_methods_changed: ['portal', 'ios', 'android'],
       partner_page_viewed: ['portal', 'ios', 'android'],
       partner_link_copied: ['portal', 'ios', 'android'],
       // MUT-982/983/984/985 (epic MUT-977): accountant messages; the client's two also come from the phone.
@@ -1036,6 +1041,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       document_repeat_set: ['portal', 'ios', 'android'],
       document_repeat_changed: ['portal', 'ios', 'android'],
       document_repeat_skipped: ['portal', 'ios', 'android'],
+      // MUT-2219 gaps: Not now on the offer after issuing.
+      document_repeat_offer_declined: ['portal', 'ios', 'android'],
       // MUT-2214: the quote page's two cookieless counts.
       quote_page_viewed: ['portal'],
       quote_accept_clicked: ['portal'],

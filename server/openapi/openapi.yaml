@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.477.0-mut2005
+  version: 1.494.0-mut1899
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -699,6 +699,8 @@ components:
           type: boolean
         managedInMalafat:
           type: boolean
+        moneyInMtb3a:
+          type: boolean
         role:
           $ref: "#/components/schemas/MembershipRole"
         requireApproval:
@@ -839,6 +841,7 @@ components:
         - team
         - business
         - managedInMalafat
+        - moneyInMtb3a
         - role
         - requireApproval
         - closedThroughMonth
@@ -6694,6 +6697,8 @@ components:
             $ref: "#/components/schemas/Scope"
         integration:
           $ref: "#/components/schemas/Integration"
+        moneyInMtb3a:
+          type: boolean
         server:
           type: object
           properties:
@@ -6718,6 +6723,7 @@ components:
         - optionalScopes
         - missingOptionalScopes
         - integration
+        - moneyInMtb3a
         - server
     Organization:
       type: object
@@ -12478,6 +12484,8 @@ components:
         taxId:
           type: string
           nullable: true
+        noTaxId:
+          type: boolean
         address:
           type: string
           nullable: true
@@ -12533,6 +12541,7 @@ components:
         - notes
         - vatTreatment
         - taxId
+        - noTaxId
         - address
         - country
         - taxIdScheme
@@ -12615,6 +12624,9 @@ components:
           maxLength: 120
         externalReference:
           $ref: "#/components/schemas/ExternalReference"
+        linkTo:
+          type: string
+          format: uuid
       required:
         - name
     CustomerPage:
@@ -13089,10 +13101,52 @@ components:
                 bankName:
                   type: string
                   nullable: true
+                returnedOn:
+                  type: string
+                  nullable: true
+                  pattern: ^\d{4}-\d{2}-\d{2}$
+                  description: "MUT-2216: the day the bank returned it, as recorded; null when none was."
+                returnReason:
+                  type: object
+                  nullable: true
+                  properties:
+                    ar:
+                      type: string
+                    en:
+                      type: string
+                    he:
+                      type: string
+                  required:
+                    - ar
+                    - en
+                    - he
+                  description: "MUT-2216: the bank's reason in each language; null for OTHER or none."
+                returnReasonNote:
+                  type: string
+                  nullable: true
+                  description: "MUT-2216: the person's words for OTHER."
+                bankFee:
+                  type: object
+                  nullable: true
+                  properties:
+                    amount:
+                      type: string
+                      pattern: ^-?\d+(\.\d+)?$
+                      description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+                    currency:
+                      $ref: "#/components/schemas/Currency"
+                  required:
+                    - amount
+                    - currency
+                  description: "MUT-2216: what the bank charged for the return."
               required:
                 - number
                 - bankCode
                 - bankName
+                - returnedOn
+                - returnReason
+                - returnReasonNote
+                - bankFee
           required:
             - id
             - date
@@ -13382,6 +13436,9 @@ components:
           maxLength: 2000
         externalReference:
           $ref: "#/components/schemas/ExternalReference"
+        linkTo:
+          type: string
+          format: uuid
       required:
         - name
     ProjectPage:
@@ -19935,6 +19992,16 @@ components:
         - days
         - source
       description: "MUT-1607: the due date a new tax invoice or payment request starts with. Since 1.345.0-mut1607."
+    OrderRefSuggestion:
+      type: object
+      properties:
+        customerOrderRef:
+          type: string
+          nullable: true
+          description: The customer order number on this customer's newest document that carries one (credit notes excluded); null when none ever did.
+      required:
+        - customerOrderRef
+      description: "MUT-2217: the customer's last order number, to prefill a new document."
     TypeSuggestion:
       type: object
       properties:
@@ -24030,8 +24097,11 @@ components:
                 - 2
             - type: number
               enum:
+                - 3
+            - type: number
+              enum:
                 - 12
-          description: "Months between dates: 1, 2 or 12."
+          description: "Months between dates: 1, 2, 3 or 12 (3 since MUT-2219)."
         day:
           type: integer
           minimum: 0
@@ -24049,6 +24119,32 @@ components:
         - firstDate
         - end
       additionalProperties: false
+    DocumentRepeat:
+      type: object
+      properties:
+        schedule:
+          allOf:
+            - $ref: "#/components/schemas/RepeatSchedule"
+            - nullable: true
+              description: "The schedule set from this document (newest first: a live one, else with `withEnded=true` an ended one); null when none."
+        issuedFrom:
+          type: object
+          nullable: true
+          properties:
+            schedule:
+              $ref: "#/components/schemas/RepeatSchedule"
+            date:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+          required:
+            - schedule
+            - date
+          description: The schedule and date this document was issued for, when it came from a repeat; null otherwise.
+      required:
+        - schedule
+        - issuedFrom
+      description: "MUT-2219 (gaps): a document's repeat, both ways. Since 1.477.0-mut2005."
     PatchRepeatScheduleRequest:
       type: object
       properties:
@@ -24064,8 +24160,11 @@ components:
                 - 2
             - type: number
               enum:
+                - 3
+            - type: number
+              enum:
                 - 12
-          description: "Months between dates: 1, 2 or 12."
+          description: "Months between dates: 1, 2, 3 or 12 (3 since MUT-2219)."
         day:
           type: integer
           minimum: 0
@@ -25483,6 +25582,18 @@ components:
               - debit
               - credit
               - balance
+        pay:
+          type: object
+          nullable: true
+          properties:
+            methods:
+              type: array
+              items:
+                $ref: "#/components/schemas/PayMethodPublic"
+              description: In the business’s order; empty when none resolve.
+          required:
+            - methods
+          description: "MUT-2274: the ways to pay the last send of this link chose, live and complete now. Absent while HOW_TO_PAY is off (and the owner holds no `how_to_pay` grant); null when none resolve. Bank details and the payment link only within 60 days of the last send."
       required:
         - language
         - business
@@ -25494,6 +25605,105 @@ components:
         - inCredit
         - truncatedBefore
         - lines
+    PayMethodPublic:
+      oneOf:
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - BANK_TRANSFER
+            bankCode:
+              type: string
+              nullable: true
+              description: The Israeli bank code; the clients name the bank from it.
+            bankName:
+              type: string
+              nullable: true
+              description: A bank outside the Israeli list, by name.
+            branchCode:
+              type: string
+              nullable: true
+            accountNumber:
+              type: string
+              nullable: true
+              description: In full on the public page and for owners, co-owners and bookkeepers; "••" and the last 4 for others.
+            holderName:
+              type: string
+              nullable: true
+            iban:
+              type: string
+              nullable: true
+          required:
+            - kind
+            - bankCode
+            - bankName
+            - branchCode
+            - accountNumber
+            - holderName
+            - iban
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - PAY_LINK
+            url:
+              type: string
+              description: https only; opened with rel="noopener noreferrer".
+          required:
+            - kind
+            - url
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - PHONE
+            phone:
+              type: string
+              description: Business details’ phone, read live.
+          required:
+            - kind
+            - phone
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - OFFICE
+            address:
+              type: string
+            city:
+              type: string
+              nullable: true
+            hours:
+              type: string
+              nullable: true
+          required:
+            - kind
+            - address
+            - city
+            - hours
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - CHEQUE
+            payee:
+              type: string
+          required:
+            - kind
+            - payee
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - CASH
+          required:
+            - kind
     StatementLinkTokenRequest:
       type: object
       properties:
@@ -25503,6 +25713,40 @@ components:
           maxLength: 64
       required:
         - token
+    StatementPayEventRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 64
+        event:
+          type: string
+          enum:
+            - opened
+            - used
+        method:
+          type: string
+          enum:
+            - bank
+            - pay_link
+            - phone
+            - office
+            - cheque
+            - cash
+          description: "`used` only, required there."
+        action:
+          type: string
+          enum:
+            - copy
+            - copy_all
+            - call
+            - maps
+            - open
+          description: "`used` only, required there."
+      required:
+        - token
+        - event
     SavedItem:
       type: object
       properties:
@@ -25679,6 +25923,170 @@ components:
           minLength: 1
           maxLength: 20
       additionalProperties: false
+    PayMethodList:
+      type: object
+      properties:
+        version:
+          type: integer
+          description: Send it back as If-Match with the next PUT.
+        printedAccount:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            tail:
+              type: string
+            bankCode:
+              type: string
+              nullable: true
+            bankName:
+              type: string
+              nullable: true
+          required:
+            - id
+            - tail
+            - bankCode
+            - bankName
+          description: The bank account printed on invoices, the one BANK_TRANSFER shows; null when there is none.
+        methods:
+          type: array
+          items:
+            $ref: "#/components/schemas/PayMethod"
+      required:
+        - version
+        - printedAccount
+        - methods
+    PayMethod:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/PayMethodKind"
+        onByDefault:
+          type: boolean
+          description: Offered to every customer unless their own choice or the send says otherwise.
+        paymentAccountId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "BANK_TRANSFER: the printed account the owner turned on."
+        url:
+          type: string
+          nullable: true
+          description: "PAY_LINK: the business’s own https payment page."
+        chequePayee:
+          type: string
+          nullable: true
+          description: "CHEQUE: null prints the legal name."
+        officeHours:
+          type: string
+          nullable: true
+        bankSharedAt:
+          type: string
+          nullable: true
+          format: date-time
+          description: "BANK_TRANSFER: when the owner turned this account on for customers."
+        complete:
+          type: boolean
+          description: "False when something it shows is missing now (no phone or address in Business details, or the account printed on invoices changed): customers don’t see it until it is."
+        shows:
+          allOf:
+            - $ref: "#/components/schemas/PayMethodPublic"
+            - description: What a customer sees (masked for readers without the full bank details); null while incomplete.
+      required:
+        - id
+        - kind
+        - onByDefault
+        - paymentAccountId
+        - url
+        - chequePayee
+        - officeHours
+        - bankSharedAt
+        - complete
+        - shows
+    PayMethodKind:
+      type: string
+      enum:
+        - BANK_TRANSFER
+        - PAY_LINK
+        - PHONE
+        - OFFICE
+        - CHEQUE
+        - CASH
+    PutPayMethodsRequest:
+      type: object
+      properties:
+        methods:
+          type: array
+          items:
+            $ref: "#/components/schemas/PayMethodInput"
+          maxItems: 6
+      required:
+        - methods
+    PayMethodInput:
+      type: object
+      properties:
+        kind:
+          $ref: "#/components/schemas/PayMethodKind"
+        onByDefault:
+          type: boolean
+        paymentAccountId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "BANK_TRANSFER only, required: the printed account shown to the owner (`printedAccount.id`). Sending it turns that account on for customers."
+        url:
+          type: string
+          nullable: true
+          maxLength: 600
+          description: "PAY_LINK only, required: https, at most 300 characters."
+        chequePayee:
+          type: string
+          nullable: true
+          maxLength: 160
+        officeHours:
+          type: string
+          nullable: true
+          maxLength: 160
+      required:
+        - kind
+        - onByDefault
+    CustomerPayMethods:
+      type: object
+      properties:
+        custom:
+          type: boolean
+          description: True when the customer has their own choice; false = they follow the business.
+        payMethodIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: The ways chosen for this customer (their own, else the business’s on-by-default ones), live ones only.
+        shows:
+          type: array
+          items:
+            $ref: "#/components/schemas/PayMethodPublic"
+          description: What a send to this customer shows now, in order (bank details and the payment link for 60 days after the send).
+      required:
+        - custom
+        - payMethodIds
+        - shows
+    PutCustomerPayMethodsRequest:
+      type: object
+      properties:
+        payMethodIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 6
+      required:
+        - payMethodIds
     CustomerReminderDraft:
       type: object
       properties:
@@ -26020,9 +26428,21 @@ components:
               type: string
               pattern: ^\d{4}-\d{2}-\d{2}$
               description: Calendar date in the organization timezone, YYYY-MM-DD
+            source:
+              type: string
+              enum:
+                - CUSTOMER
+                - OWNER
+              description: "OWNER: the business marked it (`on` is the day it gave, `at` when it recorded it)."
+            at:
+              type: string
+              format: date-time
+              description: When it was recorded (server time, UTC), so the page shows the time as well as the day.
           required:
             - name
             - on
+            - source
+            - at
         pdf:
           type: boolean
           description: POST /v1/quote-links/pdf with the same token gives the PDF (false on a server that renders none).
@@ -28738,6 +29158,41 @@ components:
             required:
               - rowIndex
               - result
+        notAdded:
+          type: object
+          properties:
+            header:
+              type: array
+              items:
+                type: string
+              description: The file's header row.
+            rows:
+              type: array
+              items:
+                type: object
+                properties:
+                  rowIndex:
+                    type: integer
+                  result:
+                    type: string
+                    enum:
+                      - skipped
+                      - refused
+                  reason:
+                    type: string
+                  cells:
+                    type: array
+                    items:
+                      type: string
+                    description: The row's own cells, as in the file.
+                required:
+                  - rowIndex
+                  - result
+                  - cells
+          required:
+            - header
+            - rows
+          description: 'MUT-2222: each row not added (skipped or refused) with the cells it had in the file, for "Download the rows not added". Read from the file while it is kept (24 hours after the commit), never stored: absent when every row was added or the file is gone. Never logged.'
       required:
         - importId
         - counts
@@ -29778,6 +30233,12 @@ components:
         rateUnusual:
           type: boolean
           description: "The VAT rate read is neither 0 nor the standard rate: confirm it."
+        draft:
+          type: boolean
+          description: "MUT-2210: the document is marked as a draft: suggestion `draft`, skipped by default. Since 1.478.0-mut2210."
+        copy:
+          type: boolean
+          description: "MUT-2210: the document is marked «copy true to original»; of an entry that already holds an invoice it is suggested `duplicate`. Since 1.478.0-mut2210."
         suggestion:
           $ref: "#/components/schemas/IncomeInvoiceSuggestion"
         matchedCustomer:
@@ -29830,6 +30291,8 @@ components:
         - issuer
         - billToYou
         - rateUnusual
+        - draft
+        - copy
         - suggestion
         - matchedCustomer
         - duplicateOf
@@ -29932,6 +30395,7 @@ components:
             - credit
             - duplicate
             - move_to_receipts
+            - draft
         candidates:
           type: array
           items:
@@ -34627,9 +35091,17 @@ components:
           type: string
           enum:
             - business_identity.changed
+            - customer.changed
+            - matter.created
+          description: "MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. Ignore a type you do not know."
         profileId:
           type: string
           format: uuid
+        entityId:
+          type: string
+          nullable: true
+          format: uuid
+          description: The customer or project of an entity event; null for business_identity.changed. Since 1.480.0-mut1899.
         version:
           type: integer
           description: The version the change produced; re-read when yours is older.
@@ -34640,6 +35112,7 @@ components:
         - seq
         - type
         - profileId
+        - entityId
         - version
         - occurredAt
       description: "Ids and a version, never a value: re-read the business identity. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970."
@@ -35110,6 +35583,30 @@ components:
       required:
         - grant
         - revoked
+    OperatorMoneyOwner:
+      type: object
+      properties:
+        organizationId:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+        moneyOwnerMtb3aAt:
+          type: string
+          nullable: true
+          format: date-time
+          description: "Null = off: Malafat’s ledger rules apply; set = MTB3A owns this profile’s money since then"
+      required:
+        - organizationId
+        - tenantId
+        - moneyOwnerMtb3aAt
+    OperatorMoneyOwnerRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+        - enabled
     OperatorConnectPartnerResponse:
       type: object
       properties:
@@ -56629,6 +57126,15 @@ paths:
           required: false
           name: externalId
           in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+            description: "MUT-2222: the name contains this text, case-insensitive (the Customers page's search; a list export passes it)."
+          required: false
+          description: "MUT-2222: the name contains this text, case-insensitive (the Customers page's search; a list export passes it)."
+          name: q
+          in: query
       responses:
         "200":
           description: A page
@@ -64109,6 +64615,62 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issuing/order-ref-suggestion:
+    get:
+      tags:
+        - Issuing
+      summary: The order number a new document to this customer starts with (MUT-2217)
+      description: The customer order number on the customer's newest document that carries one (credit notes excluded), else null. Read-only; the person may change or clear it. 404 for a customer that is not in the profile.
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: The customer being issued to.
+          required: true
+          description: The customer being issued to.
+          name: customerId
+          in: query
+      responses:
+        "200":
+          description: The suggestion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderRefSuggestion"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/issuing/type-suggestion:
     get:
       tags:
@@ -67446,7 +68008,7 @@ paths:
       tags:
         - Issuing
       summary: Repeat a document on a schedule
-      description: "MUT-2008 (flag REPEAT_DOCUMENTS). From an issued document (`fromDocumentId`: a tax invoice, payment request or invoice-receipt with a customer) or a draft. Every 1, 2, 12 months on day 1-28 or the last (0), from `firstDate`, until a date, a count or never. It only proposes: each date shows in To issue; nothing is issued, numbered or sent by it. 422 NOT_REPEATABLE (a quote, receipt, credit note or a document without a customer), INTERVAL_INVALID, DAY_INVALID, FIRST_DATE_INVALID, END_INVALID. Who may issue. Audited as repeat_schedule.created. Since 1.477.0-mut2005."
+      description: "MUT-2008 (flag REPEAT_DOCUMENTS). From an issued document (`fromDocumentId`: a tax invoice, payment request or invoice-receipt with a customer) or a draft. Every 1, 2, 3, 12 months on day 1-28 or the last (0), from `firstDate`, until a date, a count or never. It only proposes: each date shows in To issue; nothing is issued, numbered or sent by it. 422 NOT_REPEATABLE (a quote, receipt, credit note or a document without a customer), INTERVAL_INVALID, DAY_INVALID, FIRST_DATE_INVALID, END_INVALID. Who may issue. Audited as repeat_schedule.created. Since 1.477.0-mut2005."
       security:
         - session: []
         - deviceSession: []
@@ -67529,6 +68091,60 @@ paths:
                       $ref: "#/components/schemas/RepeatSchedule"
                 required:
                   - items
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/{documentId}/repeat:
+    get:
+      tags:
+        - Issuing
+      summary: A document's repeat schedule
+      description: "MUT-2219 (gaps, flag REPEAT_DOCUMENTS). The schedule of THIS document: `schedule` is the one set from it (null when none; ended ones only with `withEnded=true`), `issuedFrom` the schedule and date it was issued for when it came from a repeat. 404 for an unknown document. Accountants read. Since 1.477.0-mut2005."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+        - schema:
+            type: string
+            enum:
+              - "true"
+          required: false
+          name: withEnded
+          in: query
+      responses:
+        "200":
+          description: The document's repeat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentRepeat"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:
@@ -70308,6 +70924,52 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/statement-links/pay-event:
+    post:
+      tags:
+        - Statement links
+      summary: "The statement page’s beacon: opened, or a way to pay used (MUT-2274)"
+      description: "Public, no sign-in, through the page’s own guards (same origin, the address’s budget, the token). The page loads no analytics of its own: this records `pay_page_opened` (at most once per link per 30 minutes) or `pay_method_used` as server events, with no person, customer, name or amount. Never counts an open. `used` needs `method` and `action` (422). 404 where the page shows no ways to pay (HOW_TO_PAY off for the profile)."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatementPayEventRequest"
+      responses:
+        "204":
+          description: Recorded
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND, details.reason STATEMENT_LINK_UNAVAILABLE: unknown token, archived client, or a closed or closing account"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "410":
+          description: "STATEMENT_LINK_OFF: the owner turned this link off (the visitor sees the same page as for 404)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Too many requests from this address
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/statement-links/pdf:
     post:
       tags:
@@ -70664,6 +71326,270 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: PLAN_LIMIT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/pay-methods:
+    get:
+      tags:
+        - Ways to pay
+      summary: The business’s ways to pay, in order (MUT-2274)
+      description: Live ways only, each with what a customer sees. Owners and co-owners write; bookkeepers, accountants and staff read (403 ROLE_NOT_PERMITTED on a write). Owners, co-owners and bookkeepers read the full bank details; others read the account number and IBAN as their last 4. 404 while HOW_TO_PAY is off and the owner holds no `how_to_pay` grant; 404 NOT_A_BUSINESS_PROFILE on a personal profile.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The ways to pay
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayMethodList"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    put:
+      tags:
+        - Ways to pay
+      summary: Replace the business’s ways to pay (MUT-2274, If-Match)
+      description: "The whole ordered set (Undo = PUT of the previous one). A way left out is turned off on every link at once; one added reaches a customer with the next send. BANK_TRANSFER shows the account printed on invoices: naming it (`paymentAccountId` = `printedAccount.id`) turns it on for customers; 409 NO_PRINTED_ACCOUNT without one, 409 BANK_SHARE_NOT_CONFIRMED when the printed account changed since it was read. PAY_LINK: 422 PAY_LINK_INVALID unless https, no user name or password, at most 300 characters. 422 DUPLICATE_KIND, FIELD_NOT_ALLOWED. 409 VERSION_MISMATCH when the set moved. Owners and co-owners write; bookkeepers, accountants and staff read (403 ROLE_NOT_PERMITTED on a write). Owners, co-owners and bookkeepers read the full bank details; others read the account number and IBAN as their last 4. 404 while HOW_TO_PAY is off and the owner holds no `how_to_pay` grant; 404 NOT_A_BUSINESS_PROFILE on a personal profile."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutPayMethodsRequest"
+      responses:
+        "200":
+          description: The ways to pay now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayMethodList"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/customers/{customerId}/pay-methods:
+    get:
+      tags:
+        - Ways to pay
+      summary: The ways to pay chosen for one customer (MUT-2274)
+      description: Their own choice, or the business’s on-by-default ways, and what a send shows them now. Owners and co-owners write; bookkeepers, accountants and staff read (403 ROLE_NOT_PERMITTED on a write). Owners, co-owners and bookkeepers read the full bank details; others read the account number and IBAN as their last 4. 404 while HOW_TO_PAY is off and the owner holds no `how_to_pay` grant; 404 NOT_A_BUSINESS_PROFILE on a personal profile.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+      responses:
+        "200":
+          description: The customer’s ways to pay
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPayMethods"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    put:
+      tags:
+        - Ways to pay
+      summary: Choose the ways to pay for one customer (MUT-2274)
+      description: Ids of the business’s live ways (422 UNKNOWN_PAY_METHOD otherwise); an empty list shows this customer none. 409 BANK_SHARE_NOT_CONFIRMED when the bank transfer’s account is no longer the one printed on invoices. Owners and co-owners write; bookkeepers, accountants and staff read (403 ROLE_NOT_PERMITTED on a write). Owners, co-owners and bookkeepers read the full bank details; others read the account number and IBAN as their last 4. 404 while HOW_TO_PAY is off and the owner holds no `how_to_pay` grant; 404 NOT_A_BUSINESS_PROFILE on a personal profile.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutCustomerPayMethodsRequest"
+      responses:
+        "200":
+          description: The customer’s ways to pay
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPayMethods"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Ways to pay
+      summary: The customer follows the business’s ways to pay again (MUT-2274)
+      description: Clears the customer’s own choice; 204 either way. Owners and co-owners write; bookkeepers, accountants and staff read (403 ROLE_NOT_PERMITTED on a write). Owners, co-owners and bookkeepers read the full bank details; others read the account number and IBAN as their last 4. 404 while HOW_TO_PAY is off and the owner holds no `how_to_pay` grant; 404 NOT_A_BUSINESS_PROFILE on a personal profile.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+      responses:
+        "204":
+          description: Cleared
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
           content:
             application/json:
               schema:
@@ -81185,6 +82111,58 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/OperatorMalafatDelegation"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: 'CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator (or, on a decision, no review for this user)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT with details.reason NOT_MALAFAT_FED: no CONNECTED Malafat integration on this profile"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/organizations/{organizationId}/money-owner:
+    post:
+      tags:
+        - Operator
+      summary: Let MTB3A own the money of a Malafat-synced profile, or give it back (MUT-1899, ADR-662)
+      description: On, the profile’s money (income, expenses, statements, the invoice inbox) is written here as on any Business; its members stay Malafat’s. Off returns it to Malafat’s ledger rules. Audited.
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: organizationId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorMoneyOwnerRequest"
+      responses:
+        "200":
+          description: The switch as it now stands
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorMoneyOwner"
         "401":
           description: Not signed in
           content:

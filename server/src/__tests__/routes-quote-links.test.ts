@@ -33,6 +33,8 @@ const view = (h: AccountantHarness, token: string, headers: Record<string, strin
 const accept = (h: AccountantHarness, token: string, name = 'Rana Khoury', headers: Record<string, string> = { ...SAME_ORIGIN, 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' }) =>
   h.app.request('/v1/quote-links/accept', json({ token, name }, headers));
 
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+
 describe('a quote link (MUT-2010 AC1)', () => {
   it('is made once and the same URL comes back; revoked, it stops opening and a new link has a new token', async () => {
     const h = harness();
@@ -101,11 +103,12 @@ describe('the customer page (AC2, AC3)', () => {
     const token = w.tokenOf(url);
     expect((await read(await accept(h, token, ' R '))).error.details.reason).toBe('NAME_INVALID');
     const done = await read(await accept(h, token, '  Rana   Khoury '));
-    expect(done).toMatchObject({ state: 'accepted', acceptance: { name: 'Rana Khoury', on: '2026-11-06' } });
+    expect(done).toMatchObject({ state: 'accepted', acceptance: { name: 'Rana Khoury', on: '2026-11-06', source: 'CUSTOMER', at: expect.stringMatching(ISO_INSTANT) } });
     const twice = await read(await accept(h, token, 'Someone Else'));
     expect(twice.acceptance.name).toBe('Rana Khoury');
     const read1 = await read(await h.app.request(`/v1/issued-documents/${quote.id}`, { headers: w.on }));
-    expect(read1.acceptance).toMatchObject({ name: 'Rana Khoury', source: 'CUSTOMER', on: '2026-11-06' });
+    expect(read1.acceptance).toMatchObject({ name: 'Rana Khoury', source: 'CUSTOMER', on: '2026-11-06', at: expect.stringMatching(ISO_INSTANT) });
+    expect(read1.acceptance.at).toBe(done.acceptance.at);
     expect(read1.quote.status).toBe('OPEN');
     const otherRead = await read(await h.app.request(`/v1/issued-documents/${other.id}`, { headers: w.on }));
     expect(otherRead.acceptance).toBeNull();

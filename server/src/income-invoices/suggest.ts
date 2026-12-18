@@ -1,6 +1,6 @@
 import { addDays, type IsoDate } from '../dates.js';
 import type { IncomeInvoiceRecord, IncomeInvoiceSuggestion, LedgerStore, PaymentRecord, ReceivableRecord } from '../repositories/ports.js';
-import { anchorOf, invoiceFactsOf, matchInvoice, matchKindOf, namesClient, PAYMENT_WINDOW_DAYS, type InvoiceFacts, type MatchKind } from './match.js';
+import { AMOUNT_TOLERANCE_MINOR, anchorOf, invoiceFactsOf, matchInvoice, matchKindOf, namesClient, PAYMENT_WINDOW_DAYS, type InvoiceFacts, type MatchKind } from './match.js';
 
 /**
  * MUT-507: what to do with an inbox item, and up to 5 entries it could be attached to or settle (plan: Matching).
@@ -73,7 +73,7 @@ function wantsOf(kind: MatchKind, facts: InvoiceFacts): { client: boolean; owed:
 async function owedCandidates(store: LedgerStore, organizationId: string, kind: MatchKind, facts: InvoiceFacts, clientByTaxId: string | null): Promise<ReceivableRecord[]> {
   const currency = facts.currency as string;
   const page = { limit: CANDIDATE_QUERY_LIMIT, cursor: null };
-  if (kind === 'tax_invoice') return (await store.receivables.list(organizationId, { status: 'OPEN', origin: 'ADJUSTMENT', currency, amountMinor: facts.grossMinor as bigint }, page)).items;
+  if (kind === 'tax_invoice') return (await store.receivables.list(organizationId, { status: 'OPEN', origin: 'ADJUSTMENT', currency, amountRange: toleranceOf(facts.grossMinor as bigint) }, page)).items;
   return (await store.receivables.list(organizationId, { status: 'OPEN', currency, ...(kind === 'receipt' ? { origin: 'ADJUSTMENT' as const } : {}), ...(clientByTaxId ? { customerId: clientByTaxId } : {}) }, page)).items;
 }
 
@@ -83,9 +83,12 @@ async function receivedCandidates(store: LedgerStore, organizationId: string, fa
   const filter = {
     status: 'POSTED' as const,
     currency: facts.currency as string,
-    amountMinor: facts.grossMinor as bigint,
+    amountRange: toleranceOf(facts.grossMinor as bigint),
     receivedAfter: addDays(anchor, -PAYMENT_WINDOW_DAYS),
     receivedBefore: addDays(anchor, PAYMENT_WINDOW_DAYS),
   };
   return (await store.payments.list(organizationId, filter, { limit: CANDIDATE_QUERY_LIMIT, cursor: null })).items;
 }
+
+/** MUT-2210: the amounts a near match may have: the document's gross, give or take the tolerance. */
+const toleranceOf = (gross: bigint) => ({ minMinor: gross - AMOUNT_TOLERANCE_MINOR, maxMinor: gross + AMOUNT_TOLERANCE_MINOR });

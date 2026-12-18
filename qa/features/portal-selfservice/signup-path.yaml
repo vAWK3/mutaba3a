@@ -156,7 +156,7 @@ features:
       - src/components/illustrations/generated/**
       - src/hosted/hosted.css
     steps:
-      - In Arabic, open the signup mail's link, press "لمصروفاتي الشخصية" and set the password
+      - In Arabic, open the signup mail's link, press "لمصاريفي الشخصية" and set the password
       - Read scan 1, press Next, read scan 2, press Next, read scan 3
     expect:
       - The page is right to left

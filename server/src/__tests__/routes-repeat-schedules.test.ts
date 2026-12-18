@@ -43,6 +43,15 @@ describe('repeat schedules (MUT-2008)', () => {
     expect(await w.due()).toEqual([]);
   });
 
+  it('every 3 months (MUT-2219): accepted, its dates every third month; 4 is refused', async () => {
+    const h = harness();
+    const w = await world(h);
+    const s = await w.schedule({ interval: 3, day: 10, firstDate: '2026-12-10' });
+    expect(s).toMatchObject({ interval: 3, next: '2026-12-10' });
+    const bad = await w.post('/v1/repeat-schedules', { fromDocumentId: w.invoice.id, interval: 4, day: 6, firstDate: '2026-12-06', end: { kind: 'none' } });
+    expect(bad.status).toBe(422);
+  });
+
   it('a date due shows in To issue and the count; issued once from issue-start, a second is 409; the next date follows', async () => {
     const h = harness();
     const w = await world(h);
@@ -60,6 +69,32 @@ describe('repeat schedules (MUT-2008)', () => {
     expect(again.error).toMatchObject({ code: 'CONFLICT', details: { reason: 'REPEAT_ALREADY_ISSUED' } });
     expect(await w.due()).toEqual([]);
     expect((await read(await h.app.request(`/v1/repeat-schedules/${s.id}`, { headers: w.on }))).next).toBe('2027-01-06');
+  });
+
+  it("a document's repeat (MUT-2219): the schedule set from it, and the schedule an occurrence was issued by", async () => {
+    const h = harness();
+    const w = await world(h);
+    const readOf = async (id: string, query = '') => read(await h.app.request(`/v1/issued-documents/${id}/repeat${query}`, { headers: w.on }));
+    expect(await readOf(w.invoice.id)).toEqual({ schedule: null, issuedFrom: null });
+    const s = await w.schedule();
+    const own = await readOf(w.invoice.id);
+    expect(own.schedule).toMatchObject({ id: s.id, interval: 1, state: 'ACTIVE', next: '2026-12-06' });
+    expect(own.issuedFrom).toBeNull();
+    h.setNow(new Date('2026-12-07T09:00:00Z'));
+    const issued = await read(await w.issueDate(s.id, '2026-12-06'));
+    const child = await readOf(issued.id);
+    expect(child.schedule).toBeNull();
+    expect(child.issuedFrom).toMatchObject({ date: '2026-12-06', schedule: { id: s.id } });
+    expect((await w.post(`/v1/repeat-schedules/${s.id}/end`, {})).status).toBe(200);
+    expect((await readOf(w.invoice.id)).schedule).toBeNull();
+    expect((await readOf(w.invoice.id, '?withEnded=true')).schedule).toMatchObject({ id: s.id, state: 'ENDED' });
+    expect((await h.app.request('/v1/issued-documents/00000000-0000-4000-8000-000000000000/repeat', { headers: w.on })).status).toBe(404);
+  });
+
+  it('a document\'s repeat is 404 while the flag is off', async () => {
+    const h = harness(false);
+    const w = await world(h);
+    expect((await h.app.request(`/v1/issued-documents/${w.invoice.id}/repeat`, { headers: w.on })).status).toBe(404);
   });
 
   it('skip advances like an issue; at most three missed dates are listed, the rest counted', async () => {
@@ -145,6 +180,7 @@ describe('the schedule rules (pure)', () => {
     expect(occurrences({ ...t, day: 0 }, '2026-04-30')).toEqual(['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30']);
     expect(occurrences({ ...t, day: 28, firstDate: '2028-02-01' }, '2028-03-31')).toEqual(['2028-02-28', '2028-03-28']);
     expect(occurrences({ ...t, interval: 2, day: 15, firstDate: '2026-01-15' }, '2026-06-30')).toEqual(['2026-01-15', '2026-03-15', '2026-05-15']);
+    expect(occurrences({ ...t, interval: 3, day: 10, firstDate: '2026-01-10' }, '2026-12-31')).toEqual(['2026-01-10', '2026-04-10', '2026-07-10', '2026-10-10']);
     expect(occurrences({ ...t, interval: 12, day: 1, firstDate: '2026-03-01' }, '2028-12-31')).toEqual(['2026-03-01', '2027-03-01', '2028-03-01']);
     expect(occurrences({ ...t, day: 10, firstDate: '2026-01-20' }, '2026-03-31')).toEqual(['2026-02-10', '2026-03-10']);
   });
@@ -154,7 +190,8 @@ describe('the schedule rules (pure)', () => {
     expect(isOccurrence({ ...t, day: 5, firstDate: '2026-01-05' }, '2026-02-05')).toBe(true);
     expect(isOccurrence({ ...t, day: 5, firstDate: '2026-01-05' }, '2026-02-06')).toBe(false);
     expect(finished({ ...t, day: 5, firstDate: '2026-01-05', end: { kind: 'count', count: 2 } }, new Set(['2026-01-05', '2026-02-05']))).toBe(true);
-    expect(timingError({ interval: 3, day: 1, firstDate: '2026-01-01', end: { kind: 'none' } })).toBe('INTERVAL_INVALID');
+    expect(timingError({ interval: 3, day: 1, firstDate: '2026-01-01', end: { kind: 'none' } })).toBeNull();
+    expect(timingError({ interval: 4, day: 1, firstDate: '2026-01-01', end: { kind: 'none' } })).toBe('INTERVAL_INVALID');
   });
   it('a pause and dueFrom hold back the dates', () => {
     const base = { ...t, day: 5, firstDate: '2026-01-05' };

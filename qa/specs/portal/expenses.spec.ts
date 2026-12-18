@@ -1476,6 +1476,14 @@ test('A new expense is saved without a customer field in sight', { tag: '@portal
     await drawer.getByRole('option', { name: 'Travel' }).click();
     await drawer.getByRole('button', { name: 'Save' }).click();
   });
+  await step('Confirm the save: the expense is sent', async () => {
+    // The save asks to be confirmed (Undo or Confirm, a 6 s countdown). qa.ts's own handler presses Confirm the moment the
+    // spec waits on the drawer, as most people do; the expense is sent at that press and the drawer closes.
+    await expect(drawer).toHaveCount(0);
+  });
+  await step('The expense is sent', async () => {
+    await expect.poll(() => api.last('POST', /^\/v1\/expenses$/)?.body).toBeTruthy();
+  });
   expect(api.last('POST', /^\/v1\/expenses$/)?.body).not.toHaveProperty('customerId');
 });
 

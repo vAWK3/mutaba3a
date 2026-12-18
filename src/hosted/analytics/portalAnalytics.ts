@@ -38,7 +38,7 @@ export type BusinessPaperEvent = 'business_paper_saved' | 'business_paper_shared
 /** MUT-2217 (contract 2.204.0, epic MUT-2005): the price list. Closed lists only; never a name or a price. */
 export type PriceListEvent = 'saved_item_picked' | 'saved_item_created' | 'saved_item_archived';
 /** MUT-2219 (contract 2.204.0, epic MUT-2005): repeat schedules. Never the customer, an amount or a date. */
-export type RepeatEvent = 'document_repeat_set' | 'document_repeat_changed' | 'document_repeat_skipped';
+export type RepeatEvent = 'document_repeat_set' | 'document_repeat_changed' | 'document_repeat_skipped' | 'document_repeat_offer_declined';
 /** MUT-2178 (contract 2.187.0, epic MUT-2175): papers from outside MTB3A beside a document, bill or expense. Closed lists and booleans only; never a number, an amount or a file name. */
 export type LinkedPapersEvent = 'paper_linked' | 'paper_unlinked' | 'linked_documents_opened';
 /** MUT-2070 (epic MUT-2025, contract from MUT-2069): layout C's lists, their bucket rows and the To pay offer. Closed lists only. */

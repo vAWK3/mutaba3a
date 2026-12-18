@@ -162,6 +162,8 @@
           "he": "Hebrew"
         },
         "saveLine": "Add to price list",
+        "saveForNext": "Save for next time?",
+        "notNow": "Not now",
         "savedToast": "Added to price list",
         "exists": "Already in the price list",
         "failed": "Not saved. Try again.",
@@ -211,11 +213,13 @@
         "every": {
           "1": "month",
           "2": "2 months",
+          "3": "3 months",
           "12": "year"
         },
         "everyLine": {
           "1": "Every month",
           "2": "Every 2 months",
+          "3": "Every 3 months",
           "12": "Every year"
         },
         "onDay": "On day",
@@ -249,7 +253,12 @@
         "endAskNone": "End this repeat?",
         "repeating": "Repeating",
         "late": "Overdue",
-        "skip": "Skip"
+        "skip": "Skip",
+        "noRepeat": "Doesn’t repeat",
+        "offer": "Issue this to {customer} every month?",
+        "offerYes": "Every month on the 1st",
+        "notNow": "Not now",
+        "cancel": "Cancel"
       },
     "officeBook": {
       "recordIncome": "Record income",
@@ -345,7 +354,9 @@
           "other": "{count} imported"
         },
         "result": "{created} created · {merged} updated · {skipped} skipped · {refused} refused",
-        "another": "Import another file"
+        "another": "Import another file",
+        "downloadNotAdded": "Download the rows not added",
+        "reason": "Reason"
       },
       "export": {
         "title": "Export",
@@ -972,6 +983,8 @@
         "email": "Email",
         "phone": "Phone",
         "noEmail": "No email yet",
+        "noTaxId": "No tax ID",
+        "addTaxId": "Add",
         "kind": "Type",
         "person": "Person",
         "business": "Business",
@@ -1168,6 +1181,9 @@
         "mark": "Mark as bounced",
         "reason": "Bank’s return reason",
         "more": "More reasons",
+        "searchReasons": "Search reasons",
+        "noReason": "No reason found",
+        "feeShown": "Fee {amount}",
         "other": "Other reason",
         "otherPlaceholder": "As the bank wrote it",
         "date": "Returned on",
@@ -1525,6 +1541,8 @@
       "method": "Method",
       "matter": "Matter (optional)",
       "matterPlaceholder": "Choose a matter",
+      "matterQuiet": "Matter: {name}",
+      "matterChange": "Change",
       "notes": "Notes (optional)",
       "notesPlaceholder": "Anything worth remembering",
       "saved": {
@@ -5501,6 +5519,7 @@
       "description": "Description",
       "orderRef": "Customer’s order no.",
       "orderRefAdd": "+ Customer’s order no.",
+      "orderRefFromLast": "From this customer’s last document",
       "descriptionRequired": "Describe this line.",
       "quantity": "Quantity",
       "price": "Price",
@@ -5905,6 +5924,14 @@
         "count": {
           "one": "{count} document to review",
           "other": "{count} documents to review"
+        }
+      },
+      "noTaxId": {
+        "title": "Clients without a tax ID",
+        "seeAll": "Show clients without a tax ID",
+        "count": {
+          "one": "{count} client without a tax ID",
+          "other": "{count} clients without a tax ID"
         }
       },
       "overdue": {
@@ -8679,7 +8706,8 @@
       "banner": {
         "duplicate": "Invoice {number} is already here",
         "bill": "A bill to you from {issuer}",
-        "billNoIssuer": "A bill to you"
+        "billNoIssuer": "A bill to you",
+        "draft": "Marked as a draft"
       },
       "refusal": {
         "FIELD_MISSING": "Fill this in.",
