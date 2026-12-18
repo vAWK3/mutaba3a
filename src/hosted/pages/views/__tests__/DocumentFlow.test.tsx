@@ -118,12 +118,12 @@ describe('a tax invoice for an earlier document (MUT-2169, ADR-642)', () => {
   const t = (key: string) => key;
   const none = { t, from: 'next_step' as const, quoteStart: () => null, creditStart: () => ({}) };
   it('maps the receipt step: the receipt is the original, the client and the receipt\'s amount come with it', () => {
-    const open = stepStart({ id: RID, customerId: CLIENT, currency: 'ILS', receivableId: null }, step({ action: 'ISSUE', docType: 'TAX_INVOICE', appliesToDocumentId: RID, amount: '590.00' }), none);
-    expect(open).toMatchObject({ docType: 'TAX_INVOICE', appliesToDocumentId: RID, customerId: CLIENT, pricesIncludeVat: true, lines: [expect.objectContaining({ unitPrice: '590.00', pricesIncludeVat: true })] });
+    const open = stepStart({ id: RID, customerId: CLIENT, currency: 'ILS', receivableId: null, docType: 'RECEIPT' }, step({ action: 'ISSUE', docType: 'TAX_INVOICE', appliesToDocumentId: RID, amount: '590.00' }), none);
+    expect(open).toMatchObject({ docType: 'TAX_INVOICE', appliesToDocumentId: RID, customerId: CLIENT, pricesIncludeVat: true, appliesToType: 'receipt', lines: [expect.objectContaining({ unitPrice: '590.00', pricesIncludeVat: true })] });
   });
   it('maps the transaction invoice step with its open amount and a foreign currency', () => {
-    const open = stepStart({ id: PR, customerId: CLIENT, currency: 'USD', receivableId: RID }, step({ action: 'ISSUE', docType: 'TAX_INVOICE', appliesToDocumentId: PR, amount: '120.00', currency: 'USD' }), none);
-    expect(open).toMatchObject({ docType: 'TAX_INVOICE', appliesToDocumentId: PR, currency: 'USD', lines: [expect.objectContaining({ unitPrice: '120.00' })] });
+    const open = stepStart({ id: PR, customerId: CLIENT, currency: 'USD', receivableId: RID, docType: 'PAYMENT_REQUEST' }, step({ action: 'ISSUE', docType: 'TAX_INVOICE', appliesToDocumentId: PR, amount: '120.00', currency: 'USD' }), none);
+    expect(open).toMatchObject({ docType: 'TAX_INVOICE', appliesToDocumentId: PR, currency: 'USD', appliesToType: 'transaction_invoice', lines: [expect.objectContaining({ unitPrice: '120.00' })] });
   });
   it('the drawer sends appliesToDocumentId with the tax invoice', async () => {
     let sent: Record<string, unknown> | null = null;
@@ -187,7 +187,7 @@ describe('step names and mapping (pure)', () => {
     expect(stepText(step({ action: 'ISSUE', docType: 'TAX_INVOICE' }), t, '₪1').meta).toBe('₪1');
   });
   it('maps a payment recorded elsewhere to the issue start with its entry and share', () => {
-    const open = stepStart({ id: PR, customerId: CLIENT, currency: 'ILS', receivableId: RID }, step({ action: 'ISSUE', docType: 'RECEIPT', fromEntry: { received: 'e1', shareOf: 'e0' } }), { t, from: 'next_step', quoteStart: () => null, creditStart: () => ({}) });
+    const open = stepStart({ id: PR, customerId: CLIENT, currency: 'ILS', receivableId: RID, docType: 'PAYMENT_REQUEST' }, step({ action: 'ISSUE', docType: 'RECEIPT', fromEntry: { received: 'e1', shareOf: 'e0' } }), { t, from: 'next_step', quoteStart: () => null, creditStart: () => ({}) });
     expect(open).toMatchObject({ docType: 'RECEIPT', typeSource: 'next_step', from: 'next_step', appliesToDocumentId: PR, fromEntry: { kind: 'received', id: 'e1', shareOf: 'e0' } });
   });
 });
