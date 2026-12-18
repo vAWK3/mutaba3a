@@ -3067,6 +3067,7 @@
       "progress": "{done} of {total} done",
       "done": "Done",
       "steps": {
+        "categories": "Review categories",
         "invoicing": "Invoicing details",
         "tax_authority": "Connect the Tax Authority",
         "scan": "Scan your first document",
@@ -6615,6 +6616,16 @@
       }
     },
     "categories": {
+      "review": {
+        "title": "Your categories",
+        "startFrom": "Start from",
+        "suggested": "Suggested",
+        "remove": "Remove",
+        "undo": "Undo",
+        "add": "Add",
+        "skip": "Skip",
+        "next": "Next"
+      },
       "picker": {
         "search": "Search or add",
         "newNamed": "New category «{name}»",

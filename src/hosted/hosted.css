@@ -4217,3 +4217,12 @@ button.hp-conv-file-open { cursor: pointer; }
 .hp-link-payments label { display: flex; align-items: center; gap: var(--space-2); min-block-size: 44px; }
 .hp-link-error { color: var(--error); font-size: var(--text-label); margin: 0; }
 .hp-link-empty { color: var(--muted); margin: 0; }
+
+/* MUT-2139: the categories review and the Suggested block. */
+.hp-category-review { display: flex; flex-direction: column; gap: var(--space-3); }
+.hp-category-review-start { display: flex; flex-direction: column; gap: var(--space-2); }
+.hp-category-review-label { font-size: var(--text-label); color: var(--text-secondary); }
+.hp-category-review-templates { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.hp-category-review-row[data-struck] .hp-passkey-name { text-decoration: line-through; color: var(--muted); }
+.hp-category-review-actions { display: flex; justify-content: flex-end; gap: var(--space-2); position: sticky; inset-block-end: 0; padding-block: var(--space-3); background: var(--surface); }
+.hp-category-suggested { margin-block: var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); align-items: flex-start; }

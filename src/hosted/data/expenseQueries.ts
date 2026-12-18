@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type CreateExpenseCategoryRequest, type CreateExpenseRequest, type Currency, type UpdateExpenseCategoryRequest, type VendorSuggestion, type Expense, type ExpenseListItem, type UpdateExpenseRequest } from '../api/client';
+import { api, type Schemas, type CreateExpenseCategoryRequest, type CreateExpenseRequest, type Currency, type UpdateExpenseCategoryRequest, type VendorSuggestion, type Expense, type ExpenseListItem, type UpdateExpenseRequest } from '../api/client';
 import { SCAN_POLL_MS, useCursorList } from './queries';
+import { GET_STARTED_KEY } from './getStartedQueries';
 import { profileKey } from '../session/me';
 import type { ExpenseFilters } from './filters';
 import { invalidateGroups } from './expenseGroupQueries';
@@ -100,6 +101,37 @@ export function useCreateExpenseCategory(profileId: string) {
   return useMutation({
     mutationFn: ({ body, idempotencyKey }: { body: CreateExpenseCategoryRequest; idempotencyKey: string }) => api.createExpenseCategory(profileId, body, idempotencyKey),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'expense-categories') }),
+  });
+}
+
+/** MUT-2139: what each template would change on this profile (nothing changes until a write). */
+export function useCategoryOffers(profileId: string, enabled = true) {
+  const { language } = useLanguage();
+  return useQuery({ queryKey: profileKey(profileId, 'expense-categories', 'offers', language), queryFn: () => api.categoryOffers(profileId), enabled, staleTime: 0 });
+}
+
+const refreshCategories = (queryClient: ReturnType<typeof useQueryClient>, profileId: string) => {
+  void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'expense-categories') });
+  // A restored or archived category shows on the expense rows, and the review ticks Get started.
+  void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'expenses') });
+  return queryClient.invalidateQueries({ queryKey: GET_STARTED_KEY });
+};
+
+/** MUT-2139: the Suggested block's one tap: add or restore these preset keys. */
+export function useApplyCategoryOffers(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, idempotencyKey }: { body: Schemas['ApplyCategoryOffersRequest']; idempotencyKey: string }) => api.applyCategoryOffers(profileId, body, idempotencyKey),
+    onSuccess: () => refreshCategories(queryClient, profileId),
+  });
+}
+
+/** MUT-2139: the categories review, one write (`done` with the changes, or `skipped`). */
+export function useReviewCategories(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, idempotencyKey }: { body: Schemas['ReviewCategoriesRequest']; idempotencyKey: string }) => api.reviewCategories(profileId, body, idempotencyKey),
+    onSuccess: () => refreshCategories(queryClient, profileId),
   });
 }
 

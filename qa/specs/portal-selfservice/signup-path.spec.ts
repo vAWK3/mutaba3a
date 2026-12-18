@@ -422,3 +422,55 @@ test('A person on the business path presses Not now on the AI reading agreement:
     expect(await aiOf(page)).toMatchObject({ on: false, ask: null });
   });
 });
+
+/** MUT-2139 (epic MUT-1402): Your categories after Your business. Needs the live API started with QA_CATEGORY_SETUP=true. */
+const categoriesOn = process.env.QA_CATEGORY_SETUP === 'true';
+
+test('Your categories: Farm & livestock, remove one, add one, Next, and the expense picker shows them', { tag: '@portal-selfservice.signup-path.categories-review' }, async ({ page, step }) => {
+  test.skip(!categoriesOn, 'needs QA_CATEGORY_SETUP=true');
+  const email = address('mut2139-review');
+  await step('Sign up as a business and fill Your business', async () => {
+    await page.goto('/setup');
+    await signUp(page, email, 'en', 'business');
+    await fillBusiness(page, 'en');
+  });
+  await step('Your categories opens; start from Farm & livestock', async () => {
+    await expect(page.getByRole('heading', { level: 1, name: 'Your categories' })).toBeVisible();
+    await page.getByRole('button', { name: 'Farm & livestock' }).click();
+    await expect(page.getByRole('region', { name: 'Animals' })).toBeVisible();
+  });
+  await step('Remove Office Rent (struck, Undo shows) and add Stationery under Workplace', async () => {
+    await page.getByRole('button', { name: 'Remove: Office Rent' }).click();
+    await expect(page.getByRole('button', { name: 'Undo: Office Rent' })).toBeVisible();
+    await page.getByRole('region', { name: 'Workplace' }).getByRole('button', { name: '+ Add' }).click();
+    await page.getByRole('textbox', { name: 'Name' }).fill('Stationery');
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Stationery')).toBeVisible();
+  });
+  await step('Next writes the review; Get started shows the row ticked', async () => {
+    await page.getByRole('button', { name: 'Next' }).click();
+    await reachHome(page);
+    const steps = await stepsOf(page);
+    expect(steps.steps.find((s) => s.id === 'categories')?.done).toBe(true);
+  });
+});
+
+test('Your categories can be skipped in one tap and leaves the standard list', { tag: '@portal-selfservice.signup-path.categories-skip' }, async ({ page, step }) => {
+  test.skip(!categoriesOn, 'needs QA_CATEGORY_SETUP=true');
+  const email = address('mut2139-skip');
+  await step('Sign up as a business and fill Your business', async () => {
+    await page.goto('/setup');
+    await signUp(page, email, 'en', 'business');
+    await fillBusiness(page, 'en');
+  });
+  await step('Skip', async () => {
+    await expect(page.getByRole('heading', { level: 1, name: 'Your categories' })).toBeVisible();
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await reachHome(page);
+  });
+  await step('The standard list is untouched and the Get started row stays', async () => {
+    const list = (await (await page.request.get('/v1/expense-categories')).json()) as { items: Array<{ name: string }> };
+    expect(list.items.some((c) => c.name === 'Office Rent')).toBe(true);
+    expect((await stepsOf(page)).steps.find((s) => s.id === 'categories')?.done).toBe(false);
+  });
+});

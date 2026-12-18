@@ -628,6 +628,8 @@ export interface FakeApiSeed {
   payments?: StubPayment[];
   attachments?: ReturnType<typeof attachment>[];
   categories?: ReturnType<typeof category>[];
+  /** MUT-2139: GET /v1/expense-categories/offers answers this (the templates' add / restore / off); review and apply act on it. 404 without a seed. */
+  categoryOffers?: { groups: unknown[]; templates: Array<{ key: string; name: string; add: Array<{ presetKey: string; name: string; group: { key: string; order: number; name: string }; categoryId: string | null }>; restore: unknown[]; off: unknown[] }>; reviewedAt?: string | null };
   expenses?: StubExpense[];
   /** MUT-589: what GET /v1/expenses/{id}/move-preview lists (and the move answers); [] when absent. */
   expenseMoveChanges?: Array<{ field: string; from: string | null; to: string | null }>;
@@ -802,7 +804,7 @@ export interface FakeApiSeed {
    * ignored hide it, stop and accept end it; period-status reports the last answer (needs `reminders` for the route).
    */
   inviteOffer?: { slot?: 'after_save' | 'idle' | 'both' };
-  getStarted?: { steps: Array<'invoicing' | 'tax_authority' | 'scan' | 'accountant' | 'claude'>; done?: string[]; dismissed?: boolean };
+  getStarted?: { steps: Array<'invoicing' | 'tax_authority' | 'scan' | 'accountant' | 'claude' | 'categories'>; done?: string[]; dismissed?: boolean };
   /** MUT-740: a document has been issued, so the issuer's country is locked (the setup status says `countryLocked`). */
   countryLocked?: boolean;
   /** MUT-647: what reading an invoice issued elsewhere answers (default: a read invoice 3381 of 1,500.00). */
@@ -1301,6 +1303,7 @@ export class FakeApi {
   private readonly payments;
   private readonly attachments;
   private readonly categories;
+  private readonly categoryOffers;
   private readonly expenses;
   private readonly expenseMoveChanges;
   /** MUT-254 (A18): vendors as the server saves them, matched on a minimal exact key (case and spacing only). */
@@ -1522,6 +1525,7 @@ export class FakeApi {
     this.payments = [...(seed.payments ?? [])];
     this.attachments = [...(seed.attachments ?? [])];
     this.categories = [...(seed.categories ?? [])];
+    this.categoryOffers = seed.categoryOffers ? structuredClone(seed.categoryOffers) : null;
     this.expenses = [...(seed.expenses ?? [])];
     this.expenseMoveChanges = seed.expenseMoveChanges ?? [];
     this.conversions = [...(seed.conversions ?? [])];
@@ -2632,6 +2636,24 @@ export class FakeApi {
       if (!found && id && sub === 'download' && this.chequesFake?.hasImage(id)) return json({ url: `${STORAGE}/cheque.jpg`, expiresAt: '2026-10-15T12:15:00Z', filename: 'cheque.jpg', mimeType: 'image/jpeg' });
       if (found && sub === 'download') return json({ url: `${STORAGE}/${encodeURIComponent(found.filename)}`, expiresAt: '2026-10-15T12:15:00Z', filename: found.filename, mimeType: found.mimeType });
       return notFound();
+    }
+    // MUT-2139: the offers, the Suggested block's apply and the review (one write); the review ticks Get started.
+    if (resource === 'expense-categories' && id === 'offers' && this.categoryOffers) {
+      if (method === 'GET') return json({ reviewedAt: null, ...this.categoryOffers });
+      const asked = ((e.body ?? {}) as { entries?: string[] }).entries ?? [];
+      const entries = this.categoryOffers.templates.flatMap((t) => t.add).filter((a) => asked.includes(a.presetKey));
+      const added = entries.map((a) => Object.assign(category(this.serial++, a.name), { group: a.group }));
+      this.categories.push(...added);
+      this.categoryOffers.templates.forEach((t) => (t.add = t.add.filter((a) => !asked.includes(a.presetKey))));
+      return json({ added, restored: [], archived: [], reviewedAt: null });
+    }
+    if (resource === 'expense-categories' && id === 'review' && method === 'POST' && this.categoryOffers) {
+      const b = (e.body ?? {}) as { outcome: 'done' | 'skipped'; add?: string[]; archive?: string[] };
+      const entries = this.categoryOffers.templates.flatMap((t) => t.add).filter((a) => (b.add ?? []).includes(a.presetKey));
+      this.categories.push(...entries.map((a) => Object.assign(category(this.serial++, a.name), { group: a.group })));
+      for (const c of this.categories) if ((b.archive ?? []).includes(c.id)) c.archived = true;
+      if (b.outcome === 'done') this.getStarted?.done.add('categories');
+      return json({ added: [], restored: [], archived: [], reviewedAt: b.outcome === 'done' ? new Date().toISOString() : null });
     }
     if (resource === 'expense-categories' && method === 'GET') {
       const asked = e.headers['accept-language'];

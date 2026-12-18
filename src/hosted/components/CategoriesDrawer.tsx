@@ -4,7 +4,7 @@ import { useLanguage } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
 import { ApiError, apiErrorReason, type ExpenseCategory } from '../api/client';
 import { useAttemptKey } from '../data/attemptKey';
-import { CATEGORIES_LIST, CATEGORIES_NEW } from '../data/filters';
+import { CATEGORIES_LIST, CATEGORIES_NEW, CATEGORIES_REVIEW } from '../data/filters';
 import { useAllExpenseCategories, useCreateExpenseCategory, useUpdateExpenseCategory } from '../data/expenseQueries';
 import { Drawer } from './Drawer';
 import { ErrorIcon } from '../../components/icons/generated';
@@ -13,6 +13,8 @@ import { QueryView } from './QueryView';
 import { useCategorySetup } from './categoryPicker/useCategorySetup';
 import { groupCategories } from './categoryPicker/categoryMatch';
 import { GroupIcon } from './categoryPicker/GroupIcon';
+import { CategoryReview } from './categoryPicker/CategoryReview';
+import { CategorySuggested } from './categoryPicker/CategorySuggested';
 import { trackCategoryCreated } from '../analytics/portalAnalytics';
 
 /**
@@ -42,6 +44,13 @@ export function CategoriesDrawer({ profileId, pane, onPane, onList, onNew, onClo
   const categories = query.data;
   const editing = pane !== CATEGORIES_LIST && pane !== CATEGORIES_NEW ? categories?.find((c) => c.id === pane) : undefined;
 
+  if (pane === CATEGORIES_REVIEW) {
+    return (
+      <Drawer title={t('hosted.categories.review.title')} onClose={onClose} closeLabel={t('common.close')}>
+        <CategoryReview profileId={profileId} entry="get_started" onFinished={onClose} />
+      </Drawer>
+    );
+  }
   if (pane === CATEGORIES_NEW || editing) {
     return <CategoryPane key={editing?.id ?? CATEGORIES_NEW} profileId={profileId} category={editing} onDone={onList} onClose={onClose} />;
   }
@@ -110,6 +119,7 @@ function CategoryList({ profileId, items, onEdit, onNew }: { profileId: string; 
       <Button type="button" variant="secondary" onClick={onNew}>
         + {t('hosted.categories.new')}
       </Button>
+      {grouped && <CategorySuggested profileId={profileId} />}
       {grouped ? (
         groupCategories(live).map((section) => (
           <section key={section.key} className="hp-category-group" aria-label={section.name}>

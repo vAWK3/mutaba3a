@@ -88,3 +88,16 @@ features:
     expect:
       - Only Feed is listed, with its Arabic name beside it, and there is no New category row
       - Category shows Feed and nothing is posted
+  - id: suggested-employee-expenses
+    title: The Categories drawer offers what is new under Suggested and one tap adds it (MUT-2139)
+    tier: secondary
+    tickets: [MUT-2139]
+    paths:
+      - src/hosted/components/categoryPicker/CategorySuggested.tsx
+    steps:
+      - Open Categories on a profile that lacks Employee expenses
+      - Press Add under Suggested
+    expect:
+      - Suggested lists Employee expenses and POST /v1/expense-categories/offers/apply gets its key
+      - The block goes and Employee expenses is in the list under Workers
+

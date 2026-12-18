@@ -231,6 +231,8 @@ async function main() {
       // only when asked: QA_MALAFAT_FIRM_ISSUING=true. INVOICING_FOR_ALL goes with it so the firm's Partner needs no grant.
       // The portal's QA runs against this API and the phone's QA reuses it; every other flow keeps both off.
       ...(process.env.QA_MALAFAT_FIRM_ISSUING === 'true' ? { MALAFAT_FIRM_ISSUING: 'true', INVOICING_FOR_ALL: 'true' } : {}),
+      // MUT-2139: Your categories after Your business, and the Get started row, only when asked: QA_CATEGORY_SETUP=true (CATEGORY_SETUP is on in the release; the other flows keep the old path).
+      ...(process.env.QA_CATEGORY_SETUP === 'true' ? { CATEGORY_SETUP: 'true' } : {}),
       // Switch rollout (Basel 2026-11-27, docs/operations/before-release.md): the production target, on here too.
       // INVOICING_FOR_ALL and ACCOUNTANT_PLAN stay off. TD-371: STARTER_PLAN and OPEN_SIGNUP are on, the flows that
       // expected the trial or a waiting sign-up re-specced for Starter (signup.create, signup.webmail-starter,
