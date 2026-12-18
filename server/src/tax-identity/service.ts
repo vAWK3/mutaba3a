@@ -1,6 +1,6 @@
 import { copyChanges, issuerCopyOf, type IssuerIdentityCopy } from '../business-identity/compose.js';
 import { ApiError } from '../errors.js';
-import { ownedProfileOf } from '../personal-profile.js';
+import { isBusinessProfile, ownedProfileOf } from '../personal-profile.js';
 import { parseIdNumber, type SealedIdVault } from '../pii/sealed-id.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
 import { REGISTRATION_FIELDS, type BusinessType, type IncomeTaxTrack, type FieldChange, type FieldChangeBy, type FieldChanges, type RegistrationField } from './business-type.js';
@@ -14,10 +14,8 @@ import type { TaxIdentityRecord, TaxIdentityState } from './records.js';
  */
 const notFound = () => new ApiError('NOT_FOUND', 'Not found');
 
-/** A business profile: not a person's built-in personal profile, nor one they made PERSONAL. */
-export function isBusinessProfile(organization: Organization): boolean {
-  return organization.personalOwnerUserId === null && organization.profileType !== 'PERSONAL';
-}
+/** A business profile: the one definition is `personal-profile.ts` (MUT-2031, ADR-644). */
+export { isBusinessProfile };
 
 /** Owners and co-owners of a business profile (else 404; a firm's bookkeeper or submitter 403 NOT_OWNER). */
 export async function ownerTaxIdentityDoor(store: LedgerStore, userId: string, profileId: string): Promise<Organization> {

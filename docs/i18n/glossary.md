@@ -13,7 +13,7 @@ Sources: planner settlements (`.claude/designs/mut-2025/settlements.md`), offici
 5. **Arabic first, common words** (MSA, never a rare "more correct" word). زبون is a business's customer, عميل an accountant's client. «برنامج الاشتراك», never «باقة» or «خطة». «الملف» is a matter until projects ship; never «القضية». Levantine month names, Western digits, 24-hour times on every surface.
 6. **Buttons:** Arabic uses the verbal noun (حفظ، إضافة، إرسال), the form most shipped strings already use and the Hebrew action-noun rule's twin; Hebrew keeps D15 (action nouns, plural imperative, never אתה/את); English uses the bare verb.
 7. **Chips** use the masculine singular (محصَّل، مدفوع، ملغى / שולם, בוטל); a sentence agrees with its noun (فاتورة محصَّلة).
-8. **Personal profiles are out of scope (MUT-2031)** and keep today's words. Rows marked **(P)** are shared with personal profiles and apply there too.
+8. **Personal profiles keep today's words (MUT-2031, ADR-644)**, listed in "Personal profiles" at the end of this file. Rows marked **(P)** are shared with personal profiles and apply there too.
 9. **Slash only in an official document name (Basel, 2026-12-14: "for slash, approve it only for official document names").** A `/` between words is allowed only inside a term marked `officialDocumentName` in `glossary.json`, written as the Tax Authority writes it (today one term: חשבונית מס/קבלה, فاتورة ضريبية/إيصال, Tax invoice/receipt). Nowhere else in ar/he/en: no «مدين/دائن», no "Paid/Collected", no list written with slashes. The generator asserts it; the lint enforces it (MUT-2026).
 10. **Arabic source tier** (column "ar source"; second research pass 2026-12-14): **T1** Tax Authority / gov.il, **T2** Kol Zchut, **T3** Jordan official (ISTD, JoFotara, Jordanian law), **T4** common usage. The Arabic was picked in that order. ⚠ marks gov.il wording seen only in a title or search extract: it needs a gov.il browser check before the glossary is final.
 11. **Drift guard.** A new string uses a row's word or adds a row here first, in the same change. `npm run i18n:glossary` reads `glossary.json`: every `replaces` and `avoid` word per language (ar, en, he) is a hit; a word marked with a context note in parentheses is not linted; a replaced word that is an `accountant` row's own wording is allowed on accountant surfaces (`clientBooks`, `client_books`, `desk`, accountant files). It reports and exits 0 until a sweep ticket (MUT-2035..2038) lists its surface in `FAIL_SURFACES`; `--fail` fails everywhere, `--json` prints the hits. `he-glossary.md/.json` are retired (the old rules live on as `scripts/i18n/fixtures/he-glossary-legacy.json`, the superset test).
@@ -480,3 +480,22 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | attach-as-receipt (P) | Attach as receipt | إرفاق كإيصال | צירוף כקבלה | common | - | none: product word |  | - | Filing; clears Needs receipt. Uses attach (إرفاق). |
 | matches (P) | Matches | يطابق | תואם | common | - | none: product word |  | - | Picker group heading. |
 | order (P) | Order | طلبية | הזמנה | common | - | none: product word |  | ar: أمر شراء | A buyer's order (purchase order). Avoid «أمر شراء» (formal, rare) and «طلب» (also request). |
+
+## Personal profiles (MUT-2031, ADR-644)
+
+A personal profile keeps the words below, with the `business_terms` flag on or off. Every wording is one the portal's `en`/`ar`/`he` dictionaries (`src/hosted/i18n/{en,ar,he}.json`) ship today; nothing here is new. Not counted in the term count. `glossary.json` carries no rows for it, so the lint never reads these words as variants. Pinned by `src/hosted/pages/__tests__/PersonalUnchanged.test.tsx`. The business word for each row is the one named in its row above (S6b, S8).
+
+| id | en | ar | he | dictionary key | business profile reads |
+|---|---|---|---|---|---|
+| owed | Owed | المستحق (kind chip: مستحق) | חוב פתוח | `hosted.invoices.tabs.owed`, `hosted.income.kindOwed` | To collect (to-collect) |
+| owed-list | Owed | المستحق | חובות פתוחים | `hosted.deeper.receivables.label` | To collect |
+| received | Received | المستلَم (kind chip: مستلم) | התקבל | `hosted.invoices.tabs.received`, `hosted.income.kindReceived` | Collected |
+| partly-received | Partly received | مستلَم جزئيًا | התקבל חלקית | `hosted.status.item.PARTIALLY_PAID` | Partly collected |
+| settled | Settled | مسدّد (a customer: مسدَّد) | מסולק | `hosted.status.item.PAID`, `hosted.status.customer.SETTLED` | Collected |
+| outstanding | Outstanding (a customer who owes) | عليه مستحقات | חוב פתוח | `hosted.status.customer.OUTSTANDING` | To collect |
+| spent | Spent | المصروف | הוצאות (in a sentence: הוצא) | `hosted.reports.hero.spent` (Reports) | no change |
+| add-income | + Add income | + إضافة دخل | + הוספת הכנסה | `hosted.income.add` | no change |
+
+Rules for a personal profile: no document requirement, no document state, no VAT mode, no Bills, so no To pay / Paid / Partly paid and no "Without document". Money is totalled per currency (ADR-004), as everywhere.
+
+**TODO for Basel (not changed here, only noticed):** the Arabic spells the same state with and without a shadda across rows: مسدّد (item) against مسدَّد (customer, open), and المستلَم (tab) against مستلم (kind chip). Pick one spelling per word; the glossary does not rewrite a shipped string on its own.

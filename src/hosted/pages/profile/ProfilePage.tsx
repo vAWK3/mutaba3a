@@ -25,7 +25,7 @@ import { CATEGORIES_LIST, CATEGORIES_NEW } from '../../data/filters';
 import { useInvoiceInboxAvailability } from '../../data/incomeInvoiceQueries';
 import { issuesElsewhere, useIssuingSetup } from '../../data/issuingQueries';
 import { taxIdentityMissing } from '../../data/taxDetailsGap';
-import { isBusinessProfile } from '../../data/taxIdentityRules';
+import { isBusinessProfile } from '../../data/profileKind';
 import { MissingMark } from '../../components/MissingMark';
 import { mayAskOnMalafatFirm, onMalafatFirm } from '../../data/malafatFirm';
 import { opensInManage, profileMarkOf } from '../../data/profileRules';
