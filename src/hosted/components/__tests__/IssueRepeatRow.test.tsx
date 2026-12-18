@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
-import { ORG_A, emptyProfileRoutes, fail, me, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
+import { ORG_A, emptyProfileRoutes, me, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import type { HostedProfile, IssuingSetup } from '../../api/client';
 
@@ -50,8 +50,6 @@ function portal(options: { features?: string[]; dealer?: string; routes?: Record
   });
   return { ...renderPortal(options.path ?? `/p/${ORG_A}/owed`), api, asked };
 }
-const typeChips = (drawer: ReturnType<typeof within>) => drawer.getAllByRole('radio').map((r) => r.textContent);
-const selected = (drawer: ReturnType<typeof within>) => drawer.getAllByRole('radio').find((r) => r.getAttribute('aria-checked') === 'true')?.textContent;
 const pickClient = async (user: ReturnType<typeof renderPortal>['user'], drawer: ReturnType<typeof within>, name: string) => {
   const field = drawer.getByLabelText('Client');
   await user.clear(field);
