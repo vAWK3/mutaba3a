@@ -332,6 +332,7 @@ model Organization {
   form101Invitations         Form101Invitation[]
   /// MUT-791: statements uploaded to be read into transactions; kept 7 days, then swept with their files.
   bankStatementReads         BankStatementRead[]
+  contactImports             ContactImport[]
   /// MUT-507 (epic MUT-1294): copies of invoices the business issued elsewhere, waiting to become income.
   incomeInvoices             IncomeInvoice[]
   /// MUT-1297: the profile's copies addresses and their emails.
@@ -621,6 +622,7 @@ model User {
   /// MUT-433 (ADR-196): operator-granted feature flags (server/src/features.ts).
   featureGrants          UserFeatureGrant[]
   bankStatementReads     BankStatementRead[]
+  contactImports         ContactImport[]
   /// MUT-507: invoice-inbox items this person uploaded, and those they approved.
   incomeInvoices         IncomeInvoice[]         @relation("IncomeInvoiceUploadedBy")
   approvedIncomeInvoices IncomeInvoice[]         @relation("IncomeInvoiceApprovedBy")
@@ -6466,4 +6468,39 @@ model SavedItem {
 
   @@index([organizationId, archivedAt, lastUsedAt(sort: Desc)])
   @@map("saved_items")
+}
+
+/// MUT-2009 (epic MUT-2005, ADR-671): one upload of customers or suppliers from a CSV or Excel file. The file sits in the attachments
+/// bucket (`storageKey`); rows are parsed from it again at preview and commit, never copied into another table. `result` holds only
+/// per-row outcomes (index, outcome, reason code, the record id): no name, number or address. The file and the row go at `expiresAt`
+/// (24 hours after the commit, else 7 days after the upload). Never logged, never sent to Sentry or PostHog.
+model ContactImport {
+  id               String       @id @db.Uuid
+  organizationId   String       @db.Uuid
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// SET NULL when the account is deleted.
+  createdByUserId  String?      @db.Uuid
+  createdBy        User?        @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  /// 'CUSTOMERS' | 'SUPPLIERS'
+  kind             String       @db.VarChar(10)
+  /// 'CSV' | 'XLSX'
+  format           String       @db.VarChar(4)
+  storageKey       String?
+  sizeBytes        Int
+  rowCount         Int
+  /// 'UPLOADED' | 'PREVIEWED' | 'COMMITTING' | 'COMMITTED'
+  status           String       @default("UPLOADED") @db.VarChar(10)
+  /// `{ field: columnIndex }` of the commit.
+  mapping          Json?
+  /// The per-row answers of the commit (contact-import/types.ts `ImportResult`).
+  result           Json?
+  committedAt      DateTime?
+  expiresAt        DateTime
+  createdAt        DateTime
+  updatedAt        DateTime
+
+  /// The sweep's read.
+  @@index([expiresAt])
+  @@index([organizationId, createdAt])
+  @@map("contact_imports")
 }

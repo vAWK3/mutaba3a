@@ -623,6 +623,8 @@ const envSchema = z.object({
   QUOTE_ACCEPT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-2008: documents repeated on a schedule (the repeat routes, REPEAT items in To issue, fromRepeat on the issue). Off (the default): its routes answer 404 and /v1/me never names `repeat_documents`. */
   REPEAT_DOCUMENTS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-2009 (epic MUT-2005) (CONTACT_IMPORT): importing customers and suppliers from a CSV or Excel file: the /v1/contact-imports routes and `contact_import` in /v1/me features. */
+  CONTACT_IMPORT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-1662 (epic MUT-1401, ADR-537): Won't be paid (`/v1/receivables/{id}/write-off`, `undo-write-off`, `written-off`, the
    * Books check's R14, `write_off` in /v1/me features). On (the default); `false` makes the routes answer 404 before

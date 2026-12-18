@@ -6,7 +6,8 @@ import { allocationCheckColumns, clearsAllocationCheck } from './allocation-chec
 import { clearanceOf } from '../issuing/clearance.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
 import { assertOpenPeriod, CLOSE_PENDING_IDS, closeAuditRow, periodLockApplies, watermarkAfterReopen } from '../close/period.js';
-import type { StatementScheduleReadRecord } from './ports.js';
+import type { StatementScheduleReadRecord, ContactImportRepository } from './ports.js';
+import type { ContactImportRecord, ImportMapping, ImportResult } from '../contact-import/types.js';
 import type { ReceiptAiState } from '../receipts/ai/consent.js';
 import { STATEMENT_RETENTION_MS } from '../bank-statements/retention.js';
 import { statementSummaryOf } from '../bank-statements/summary.js';
@@ -7470,6 +7471,38 @@ export class PrismaLedgerStore implements LedgerStore {
     removeByIds: async (ids) => (ids.length === 0 ? 0 : (await this.prisma.pushDevice.deleteMany({ where: { id: { in: [...ids] } } })).count),
   };
 
+  // ---- MUT-2009: contact imports ----
+  readonly contactImports: ContactImportRepository = {
+    create: async (record, at) => toContactImport(await this.prisma.contactImport.create({ data: { ...record, kind: record.kind === 'suppliers' ? 'SUPPLIERS' : 'CUSTOMERS', status: 'UPLOADED', updatedAt: at } })),
+    get: async (organizationId, id) => {
+      const row = await this.prisma.contactImport.findFirst({ where: { id, organizationId } });
+      return row ? toContactImport(row) : null;
+    },
+    markPreviewed: async (organizationId, id, at) => {
+      await this.prisma.contactImport.updateMany({ where: { id, organizationId, status: 'UPLOADED' }, data: { status: 'PREVIEWED', updatedAt: at } });
+    },
+    claimCommit: async (organizationId, id, mapping, at, staleAfterMs) => {
+      const staleBefore = new Date(at.getTime() - staleAfterMs);
+      const { count } = await this.prisma.contactImport.updateMany({
+        where: { id, organizationId, OR: [{ status: { in: ['UPLOADED', 'PREVIEWED'] } }, { status: 'COMMITTING', updatedAt: { lt: staleBefore } }] },
+        data: { status: 'COMMITTING', mapping: mapping as Prisma.InputJsonValue, updatedAt: at },
+      });
+      if (count !== 1) return null;
+      const row = await this.prisma.contactImport.findFirst({ where: { id, organizationId } });
+      return row ? toContactImport(row) : null;
+    },
+    finishCommit: async (organizationId, id, result, at, ttlMs) => {
+      const { count } = await this.prisma.contactImport.updateMany({ where: { id, organizationId }, data: { status: 'COMMITTED', result: result as unknown as Prisma.InputJsonValue, committedAt: at, expiresAt: new Date(at.getTime() + ttlMs), updatedAt: at } });
+      if (count !== 1) return null;
+      const row = await this.prisma.contactImport.findFirst({ where: { id, organizationId } });
+      return row ? toContactImport(row) : null;
+    },
+    expired: async (at, limit) => (await this.prisma.contactImport.findMany({ where: { expiresAt: { lte: at } }, orderBy: { expiresAt: 'asc' }, take: limit })).map(toContactImport),
+    remove: async (organizationId, id) => {
+      await this.prisma.contactImport.deleteMany({ where: { id, organizationId } });
+    },
+  };
+
   // ---- MUT-791: bank statement reads ----
   readonly bankStatementReads: BankStatementReadRepository = {
     // MUT-1135: Confirm and Undo, each one transaction under the read's row lock. A payment number taken by a
@@ -11947,4 +11980,9 @@ function chequesByOwner(rows: readonly ChequeRecord[], key: 'paymentId' | 'billP
 async function dropOfficeMember(tx: Prisma.TransactionClient, officeId: string, userId: string): Promise<void> {
   await tx.accountantClientRecord.updateMany({ where: { officeOrganizationId: officeId, managerUserId: userId }, data: { managerUserId: null } });
   await tx.officeMemberScope.deleteMany({ where: { officeOrganizationId: officeId, userId } });
+}
+
+/** MUT-2009: a `contact_imports` row as the port's record (the Json columns typed). */
+function toContactImport(row: { id: string; organizationId: string; createdByUserId: string | null; kind: string; format: string; storageKey: string | null; sizeBytes: number; rowCount: number; status: string; mapping: unknown; result: unknown; committedAt: Date | null; expiresAt: Date; createdAt: Date; updatedAt: Date }): ContactImportRecord {
+  return { ...row, kind: row.kind === 'SUPPLIERS' ? 'suppliers' : 'customers', format: row.format === 'XLSX' ? 'XLSX' : 'CSV', status: row.status as ContactImportRecord['status'], mapping: (row.mapping as ImportMapping | null) ?? null, result: (row.result as ImportResult | null) ?? null };
 }

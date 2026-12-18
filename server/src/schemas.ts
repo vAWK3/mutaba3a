@@ -11316,3 +11316,61 @@ export const LinkTargetsSchema = z
   .openapi('LinkTargets', {
     description: 'MUT-2178: where a To-review file could be linked, for the Link to… picker. `matches` is the shared matcher\'s ranking over the other three (a copy of those rows, best first); nothing links without a person\'s tap. Bills and issued documents are empty on a profile that has none. Since 1.471.0-mut2178.',
   });
+
+// ---- MUT-2009 (epic MUT-2005, ADR-671): import customers and suppliers from a CSV or Excel file ----
+
+const CONTACT_IMPORT_SINCE = 'Since 1.491.0-mut2009, contract 2.211.0; 404 while CONTACT_IMPORT is off.';
+export const ContactImportKindSchema = z.enum(['customers', 'suppliers']).openapi('ContactImportKind');
+const ContactImportFieldSchema = z.enum(['name', 'taxId', 'email', 'phone', 'address', 'contactName', 'kind', 'country', 'registrationNo']).openapi('ContactImportField');
+const ContactImportMappingSchema = z.partialRecord(ContactImportFieldSchema, z.number().int().min(0).max(200)).openapi('ContactImportMapping', { description: '`{ field: columnIndex }`. customers: name (required), taxId, email, phone, address, contactName, kind, country. suppliers: name (required), registrationNo, email, phone.' });
+
+export const ContactImportUploadSchema = z
+  .object({
+    file: z.any().openapi({ type: 'string', format: 'binary', description: 'A .csv or .xlsx, at most 5 MB and 2,000 rows.' }),
+    kind: ContactImportKindSchema,
+    sheet: z.string().max(100).optional().openapi({ description: 'An .xlsx only: the sheet\'s name or its 1-based number. Default the first.' }),
+  })
+  .openapi('ContactImportUpload');
+
+export const ContactImportCreatedSchema = z
+  .object({
+    importId: uuid,
+    rowCount: z.number().int().openapi({ description: 'Data rows (the header is not one).' }),
+    columns: z.array(z.object({ index: z.number().int(), header: z.string(), sample: z.array(z.string()).max(3), suggested: ContactImportFieldSchema.nullable() })),
+  })
+  .openapi('ContactImportCreated', { description: `MUT-2009: the file was scanned, stored and read; the columns come with the server's suggested matching (ar, he and en header synonyms). ${CONTACT_IMPORT_SINCE}` });
+
+export const ContactImportPreviewRequestSchema = z.object({ mapping: ContactImportMappingSchema }).openapi('ContactImportPreviewRequest');
+
+export const ContactImportPreviewSchema = z
+  .object({
+    rows: z.array(
+      z.object({
+        rowIndex: z.number().int(),
+        outcome: z.enum(['create', 'duplicate', 'duplicate_in_file', 'invalid']),
+        name: z.string().optional(),
+        existingId: uuid.optional().openapi({ description: 'duplicate: the record it matched.' }),
+        why: z.enum(['tax_id', 'name']).optional().openapi({ description: 'duplicate: the same tax or registration number, or the same normalised name (Arabic-aware).' }),
+        ofRow: z.number().int().optional().openapi({ description: 'duplicate_in_file: the earlier row it repeats.' }),
+        field: ContactImportFieldSchema.optional().openapi({ description: 'invalid: the field.' }),
+        reason: z.string().optional().openapi({ description: 'invalid: NAME_EMPTY, NAME_TOO_LONG, TAX_ID_INVALID, EMAIL_INVALID, COUNTRY_INVALID, KIND_INVALID, FIELD_NOT_FOR_KIND or REGISTRATION_INVALID.' }),
+      }),
+    ),
+    counts: z.object({ create: z.number().int(), duplicate: z.number().int(), duplicate_in_file: z.number().int(), invalid: z.number().int() }),
+  })
+  .openapi('ContactImportPreview', { description: `MUT-2009: what each row would do. Nothing is written. ${CONTACT_IMPORT_SINCE}` });
+
+export const ContactImportCommitRequestSchema = z
+  .object({
+    mapping: ContactImportMappingSchema,
+    decisions: z.record(z.string().regex(/^\d+$/), z.enum(['create', 'skip', 'merge_empty_fields'])).optional().openapi({ description: 'By rowIndex. A duplicate is created only with an explicit `create` (a supplier\'s `create` on a duplicate merges: one supplier per name).' }),
+  })
+  .openapi('ContactImportCommitRequest');
+
+export const ContactImportResultSchema = z
+  .object({
+    importId: uuid,
+    counts: z.object({ created: z.number().int(), skipped: z.number().int(), merged: z.number().int(), refused: z.number().int() }),
+    rows: z.array(z.object({ rowIndex: z.number().int(), result: z.enum(['created', 'skipped', 'merged', 'refused']), reason: z.string().optional(), recordId: uuid.optional() })),
+  })
+  .openapi('ContactImportResult', { description: `MUT-2009: the answer per row. A second commit of the same import answers this one again. ${CONTACT_IMPORT_SINCE}` });

@@ -5,7 +5,8 @@ import { isProofKind } from '../expenses/backing.js';
 import { MemoryOfficeEntries } from './memory-office-entries.js';
 import { MemoryDocumentNotes } from './memory-document-notes.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
-import type { StatementScheduleReadRecord } from './ports.js';
+import type { StatementScheduleReadRecord, ContactImportRepository } from './ports.js';
+import type { ContactImportRecord } from '../contact-import/types.js';
 import type { OfficeEntryRepository } from '../office-writes/entries.js';
 import { MOMENT_EVENT_KINDS } from '../moments/budget.js';
 import { assertOpenPeriod, CLOSE_PENDING_IDS, closeAuditRow, watermarkAfterReopen } from '../close/period.js';
@@ -9043,6 +9044,48 @@ export class MemoryLedgerStore implements LedgerStore {
   private statementReadCopy(r: BankStatementReadRecord): BankStatementReadRecord {
     return { ...r, windows: structuredClone(r.windows), result: r.result ? structuredClone(r.result) : null, aiSuggestions: r.aiSuggestions ? structuredClone(r.aiSuggestions) : null };
   }
+
+  private readonly contactImportMap = new Map<string, ContactImportRecord>();
+  readonly contactImports: ContactImportRepository = {
+    create: async (record, at) => {
+      if (!this.orgs.has(record.organizationId)) throw new ForeignKeyViolation('contact_imports.organizationId');
+      const row: ContactImportRecord = { ...record, status: 'UPLOADED', mapping: null, result: null, committedAt: null, updatedAt: at };
+      this.contactImportMap.set(row.id, row);
+      return structuredClone(row);
+    },
+    get: async (organizationId, id) => {
+      const r = this.contactImportMap.get(id);
+      return r && r.organizationId === organizationId ? structuredClone(r) : null;
+    },
+    markPreviewed: async (organizationId, id, at) => {
+      const r = this.contactImportMap.get(id);
+      if (r && r.organizationId === organizationId && r.status === 'UPLOADED') Object.assign(r, { status: 'PREVIEWED', updatedAt: at });
+    },
+    claimCommit: async (organizationId, id, mapping, at, staleAfterMs) => {
+      const r = this.contactImportMap.get(id);
+      if (!r || r.organizationId !== organizationId) return null;
+      const stale = r.status === 'COMMITTING' && at.getTime() - r.updatedAt.getTime() > staleAfterMs;
+      if (r.status !== 'UPLOADED' && r.status !== 'PREVIEWED' && !stale) return null;
+      Object.assign(r, { status: 'COMMITTING', mapping: structuredClone(mapping), updatedAt: at });
+      return structuredClone(r);
+    },
+    finishCommit: async (organizationId, id, result, at, ttlMs) => {
+      const r = this.contactImportMap.get(id);
+      if (!r || r.organizationId !== organizationId) return null;
+      Object.assign(r, { status: 'COMMITTED', result: structuredClone(result), committedAt: at, expiresAt: new Date(at.getTime() + ttlMs), updatedAt: at });
+      return structuredClone(r);
+    },
+    expired: async (at, limit) =>
+      [...this.contactImportMap.values()]
+        .filter((r) => r.expiresAt <= at)
+        .sort((a, b) => a.expiresAt.getTime() - b.expiresAt.getTime())
+        .slice(0, limit)
+        .map((r) => structuredClone(r)),
+    remove: async (organizationId, id) => {
+      const r = this.contactImportMap.get(id);
+      if (r && r.organizationId === organizationId) this.contactImportMap.delete(id);
+    },
+  };
 
   readonly bankStatementReads: BankStatementReadRepository = {
     // MUT-1135: no await between the checks and the writes (the memory store's stand-in for the read's row lock), and

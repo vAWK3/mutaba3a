@@ -886,6 +886,12 @@ variable "repeat_documents" {
   default     = false
 }
 
+variable "contact_import" {
+  description = "MUT-2009 (epic MUT-2005): sets CONTACT_IMPORT=true: importing customers and suppliers from a CSV or Excel file: the /v1/contact-imports routes and `contact_import` in /v1/me features. false (default) = off."
+  type        = bool
+  default     = false
+}
+
 variable "category_setup" {
   description = "MUT-2136 (epic MUT-1402, ADR-648): sets CATEGORY_SETUP=true: /v1/me names `category_setup` (the portal and phone show grouped categories, New category and the categories review) and Get started gains the `categories` step on business profiles. Needs the mut2136 migration. The category groups, offers and review routes are additive and on either way. false (default) = the clients keep today's category picker."
   type        = bool

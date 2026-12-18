@@ -491,6 +491,8 @@ const app = createApp({
   quoteAccept: config.QUOTE_ACCEPT,
   // MUT-2008: dark unless REPEAT_DOCUMENTS.
   repeatDocuments: config.REPEAT_DOCUMENTS,
+  // MUT-2009 (epic MUT-2005): importing customers and suppliers from a CSV or Excel file: the /v1/contact-imports routes and `contact_import` in /v1/me features.
+  contactImport: config.CONTACT_IMPORT,
   // MUT-1662 (ADR-537): Won't be paid, on unless WRITE_OFF=false.
   writeOff: config.WRITE_OFF,
   // MUT-1481 (ADR-534): payment lines, dark unless PAYMENT_LINES.

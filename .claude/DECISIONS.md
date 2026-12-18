@@ -12135,3 +12135,18 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 6. **Analytics**: server event `cheque_bounced { reason_code, has_fee, fee_saved }` (2.210.0), never the note, number or account.
 
 **Consequences.** One additive migration, one route, one pack field. Not done here: the document log's PAYMENT_REVERSED line carrying the reason (its facts do not read cheques yet).
+## ADR-671: Contact import is upload, preview, commit on the server; one parser for portal and phone (MUT-2009, epic MUT-2005, 2026-12-18)
+
+**Context.** Switching from another tool means retyping customers and suppliers. The API-key `/v1/import` is JSON rows for integrations. (Contract 2.211.0, API 1.491.0 and ADR-671 are the next free numbers at build time; the first MUT-2005 branches collide on 2.203.0 and ADR-649.)
+
+**Decisions.**
+1. **Three calls, signed in only** (flag `CONTACT_IMPORT`, outside `PORTAL_ROUTES`): `POST /v1/contact-imports` (multipart `file`, `kind`, optional `sheet`) answers the columns with suggested matching; `.../{id}/preview {mapping}` answers each row's outcome and writes nothing; `.../{id}/commit {mapping, decisions}` writes once and answers per row. Signed-out people keep Download and Restore.
+2. **The server parses**, so the phone stays thin: one CSV reader (`contact-import/csv.ts`: BOM, UTF-16, Windows-1255 or 1256 chosen by letter count, comma/semicolon/tab, RFC 4180) and `exceljs` (moved from devDependencies) for XLSX. A formula cell is read as its stored result, never evaluated. The format comes from the bytes.
+3. **Scanned before stored**: the upload is scanned in the request (INFECTED 422 FILE_REJECTED, outage 503 SCAN_UNAVAILABLE); no scanner configured (dev) = no scan, as elsewhere. The file sits in the attachments bucket under `org/<id>/contact-imports/<importId>` (an account deletion removes it with the profile prefix). Deviation from the plan: not the attachments table or sweep.
+4. **No second copy of the rows**: preview and commit parse the file again; `contact_imports.result` keeps per-row outcome, reason code and record id only. Rows go 24 hours after a commit or 7 days after the upload (daily job `/jobs/v1/contact-imports/sweep`, Cloud Scheduler `contact_import_sweep`).
+5. **Duplicates**: same tax or registration number, or the same normalised name (`vendorNameKey`: Arabic-aware, equality, not fuzzy), or an earlier row of the same file. Never created without an explicit `create`; the portal offers Skip or Add as new only (the server also takes `merge_empty_fields`). A supplier is unique by name, so a duplicate supplier's `create` merges (`vendors.resolve`).
+6. **Idempotent commit**: `claimCommit` moves UPLOADED/PREVIEWED to COMMITTING (a stale COMMITTING after 10 minutes can be retaken; the rows already written then read as duplicates); a COMMITTED import answers its stored result. Rows are written 200 at a time, one at a time inside (the store has no multi-row transaction); a row's failure is its `refused WRITE_FAILED`.
+7. **No plan cap on customers exists today**, so none is enforced (AC 7 is conditional); the hook is the commit's per-row create.
+8. **Analytics**: server events `contacts_import_started {kind, format, rows_bucket}` and `contacts_import_finished {kind, created/skipped/refused/duplicates buckets}`.
+
+**Consequences.** One additive migration (`contact_imports`), one dependency in production, three routes and a job. Not done here: the portal and phone screens (MUT-2214, MUT-2223).

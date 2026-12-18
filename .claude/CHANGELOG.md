@@ -1,3 +1,8 @@
+## 2026-12-18 - API (MUT-2009, epic MUT-2005): import customers and suppliers from a CSV or Excel file
+- Why: switching from another tool meant retyping; the API-key import is JSON-only (ADR-671).
+- Changed: `POST /v1/contact-imports` (scan, store, read, suggested matching ar/he/en), `.../preview`, `.../commit` (per-row answers, once, duplicates only by decision); `contact_imports` table (migration `20261218210000_mut2009_contact_imports`); daily sweep job and scheduler; flag `CONTACT_IMPORT` (`contact_import` in /v1/me); `exceljs` now a dependency; error code `SCAN_UNAVAILABLE`; analytics `contacts_import_started` and `contacts_import_finished` (2.211.0, API 1.491.0-mut2009).
+- Files: `server/src/contact-import/**`, `server/src/routes/contact-imports.ts`, `server/src/repositories/{ports,memory,prisma}.ts`, `server/src/auth/store-guard.ts`, `server/prisma/`, `server/infrastructure/terraform/{main,variables,payroll}.tf`, `docs/analytics/events.json`, tests `server/src/contact-import/__tests__/parse.test.ts` and `server/src/__tests__/routes-contact-imports.test.ts`.
+
 ## 2026-12-18 - Portal (MUT-2139) + QA specs: Suggested shows on an empty Categories drawer; 7 release-QA spec-drift fixes
 
 - Why: Basel decided the 7 drift cases from the after-web-v0.19.1 QA run. Product: a business with no categories saw only "No categories yet" and never the Suggested offers.

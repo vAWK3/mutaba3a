@@ -1493,6 +1493,16 @@ export const STORE_ACCESS: StoreAccess = {
   pushDevices: { register: 'sessionOnly', removeForSession: 'sessionOnly', listLive: 'operator', countLive: 'sessionOnly', removeByIds: 'operator' },
   // MUT-791: a statement is the profile's expense data (an API key never reaches it); the read job, its sweep and the
   // expiry run on the store beneath the guard.
+  // MUT-2009 (ADR-671): imports of customers or suppliers are the profile's own records; the sweep reads and removes as a system job.
+  contactImports: {
+    create: { write: 'customers' },
+    get: { read: 'customers' },
+    markPreviewed: { write: 'customers' },
+    claimCommit: { write: 'customers' },
+    finishCommit: { write: 'customers' },
+    expired: 'control',
+    remove: { write: 'customers' },
+  },
   bankStatementReads: {
     create: { write: 'expenses' },
     get: { read: 'expenses' },
