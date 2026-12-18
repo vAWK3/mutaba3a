@@ -9,7 +9,8 @@ import { HOSTED_CURRENCIES } from '../../format/currencies';
 import { ExpenseVatRow } from '../expenseForm/ExpenseVatRow';
 import type { HostedExpenseForm } from '../expenseForm/useHostedExpenseForm';
 import { VendorPicker } from '../VendorPicker';
-import { CategoryPicker, useCategorySetup } from '../categoryPicker/CategoryPicker';
+import { CategoryPicker } from '../categoryPicker/CategoryPicker';
+import { useCategorySetup } from '../categoryPicker/useCategorySetup';
 import type { BillForm, BillFormValues } from './billForm';
 import { DateInput } from '../../../components/ui/DateInput';
 

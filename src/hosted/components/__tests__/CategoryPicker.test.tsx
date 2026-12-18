@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -66,7 +66,7 @@ describe('CategoryPicker', () => {
     renderPicker();
     await user.click(await screen.findByRole('combobox', { name: 'Category' }));
     const groups = await screen.findAllByRole('group');
-    expect(groups.map((g) => g.getAttribute('aria-labelledby') && within(g).getByText(/Workplace|Animals|Other/, { selector: 'span' }).textContent)).toEqual(['Workplace', 'Animals', 'Other']);
+    expect(groups.map((g) => g.querySelector('.entity-typeahead-group > span:last-child')?.textContent)).toEqual(['Workplace', 'Animals', 'Other']);
     const options = screen.getAllByRole('option');
     expect(options.map((o) => o.textContent)).toEqual(['Office Rent', 'Feed', 'Other', 'New category']);
     expect(options[1].getAttribute('aria-posinset')).toBe('2');
@@ -93,7 +93,7 @@ describe('CategoryPicker', () => {
     await user.click(await screen.findByRole('option', { name: 'New category «Courier»' }));
     const name = await screen.findByRole('textbox', { name: 'Name' });
     expect((name as HTMLInputElement).value).toBe('Courier');
-    await user.click(screen.getByRole('button', { name: 'Feed' }).closest('[role=group]')!.querySelector('button')!);
+    await user.click(screen.getByRole('button', { name: 'Animals' }));
     await user.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('new-1'));
     expect(posted).toMatchObject({ name: 'Courier', groupKey: 'animals' });

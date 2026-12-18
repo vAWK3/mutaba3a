@@ -25,7 +25,8 @@ import {
 import { useNeedsCountLabels } from '../../data/needsReceiptCounts';
 import { useCustomerDirectory } from '../../data/queries';
 import { useExpenseCategories } from '../../data/expenseQueries';
-import { CategoryPicker, useCategorySetup } from '../../components/categoryPicker/CategoryPicker';
+import { CategoryPicker } from '../../components/categoryPicker/CategoryPicker';
+import { useCategorySetup } from '../../components/categoryPicker/useCategorySetup';
 import { isMalafatMoney } from '../../data/profileRules';
 import {
   SECTION_ORDER,

@@ -6,7 +6,6 @@ import { trackCategoryCreated, type CategoryCreatedPlace } from '../../analytics
 import { ApiError, apiErrorReason, type CreateExpenseCategoryRequest, type ExpenseCategory } from '../../api/client';
 import { useAttemptKey } from '../../data/attemptKey';
 import { useCreateExpenseCategory, useExpenseCategories } from '../../data/expenseQueries';
-import { useMeOrNull } from '../../session/me';
 import { exactCategory, filterCategories, groupCategories, normalizeName } from './categoryMatch';
 import { GroupIcon } from './GroupIcon';
 
@@ -42,11 +41,6 @@ const NAME_MAX = 60;
 const OTHER = 'other';
 
 type Failure = 'empty' | 'taken' | 'failed';
-
-/** Whether this session's CATEGORY_SETUP is on (`category_setup` in /v1/me features); off in the signed-out local portal. */
-export function useCategorySetup(): boolean {
-  return useMeOrNull()?.user.features.includes('category_setup') === true;
-}
 
 export function CategoryPicker({ profileId, value, onChange, place, canCreate = true, disabled, id, ariaLabel, placeholder, invalid, clearable, onBlur }: CategoryPickerProps) {
   const { t } = useLanguage();
@@ -125,7 +119,7 @@ export function CategoryPicker({ profileId, value, onChange, place, canCreate = 
       const created = await create.mutateAsync({ body, idempotencyKey: attempt.keyFor(body) });
       attempt.succeeded();
       setMade({ id: created.id, name: created.name });
-      trackCategoryCreated(place, created.group.key);
+      trackCategoryCreated(place, (created.group?.key ?? 'other'));
       choose(created.id);
       setDraft(null);
       close();

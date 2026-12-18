@@ -59,6 +59,10 @@ export interface EntityTypeaheadProps<T = unknown> {
   invalid?: boolean;
 }
 
+function PanelSlot({ render, close }: { render: (api: { close: () => void }) => ReactNode; close: () => void }) {
+  return <>{render({ close })}</>;
+}
+
 /** Consecutive options sharing a group, each with its index in the flat list (the keyboard walks the flat list). */
 function groupRuns<T>(options: TypeaheadOption<T>[]) {
   const runs: { group: TypeaheadOption<T>['group']; items: { option: TypeaheadOption<T>; index: number }[] }[] = [];
@@ -341,7 +345,7 @@ export function EntityTypeahead<T = unknown>({
           role={panel ? undefined : 'listbox'}
         >
           {panel
-            ? panel({ close: closeAndFocus })
+            ? <PanelSlot render={panel} close={closeAndFocus} />
             : groupRuns(options).map((run) => {
                 const rows = run.items.map(({ option, index }) => (
                   <button

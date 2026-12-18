@@ -26,7 +26,8 @@ import { PaymentAccountLine } from '../paymentAccounts/PaymentAccountLine';
 import { accountKindOf, mayManageAccounts } from '../../data/paymentAccountRules';
 import { useVendorLastPayment } from '../../data/paymentAccountQueries';
 import { ExpenseVatRow } from './ExpenseVatRow';
-import { CategoryPicker, useCategorySetup } from '../categoryPicker/CategoryPicker';
+import { CategoryPicker } from '../categoryPicker/CategoryPicker';
+import { useCategorySetup } from '../categoryPicker/useCategorySetup';
 import type { HostedExpenseForm } from './useHostedExpenseForm';
 
 /**

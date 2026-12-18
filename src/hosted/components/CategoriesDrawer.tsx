@@ -10,7 +10,7 @@ import { Drawer } from './Drawer';
 import { ErrorIcon } from '../../components/icons/generated';
 import { InPlaceConfirm, useConfirmStep } from './InPlaceConfirm';
 import { QueryView } from './QueryView';
-import { useCategorySetup } from './categoryPicker/CategoryPicker';
+import { useCategorySetup } from './categoryPicker/useCategorySetup';
 import { groupCategories } from './categoryPicker/categoryMatch';
 import { GroupIcon } from './categoryPicker/GroupIcon';
 import { trackCategoryCreated } from '../analytics/portalAnalytics';
@@ -204,7 +204,7 @@ function CategoryPane({ profileId, category, onDone, onClose }: { profileId: str
         const body = { name: trimmed };
         const created = await create.mutateAsync({ body, idempotencyKey: attempt.keyFor(body) });
         attempt.succeeded();
-        trackCategoryCreated('settings', created.group.key);
+        trackCategoryCreated('settings', (created.group?.key ?? 'other'));
       }
       onDone();
     } catch (error) {
