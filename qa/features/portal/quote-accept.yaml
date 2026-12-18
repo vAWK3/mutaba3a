@@ -1,0 +1,44 @@
+app: portal
+area: quote-accept
+title: A customer accepts a quote from its link; the owner shares the link and sees Accepted
+tier: secondary
+# MUT-2214 (epic MUT-2005, server MUT-2010, W1 final). Needs QUOTE_ACCEPT on (the `quote_accept` feature).
+paths:
+  - src/hosted/pages/quote-link/QuoteLinkPage.tsx
+  - src/hosted/pages/quote-link/quoteLinkCopy.ts
+  - src/hosted/pages/views/issued/QuoteAcceptBlock.tsx
+  - src/hosted/data/quoteAccept.ts
+  - src/hosted/analytics/quoteAcceptAnalytics.ts
+features:
+  - id: accept-from-link
+    title: The customer opens /q, types a name, presses Accept and the page locks on the accepted line
+    tier: secondary
+    tickets: [MUT-2214]
+    steps:
+      - Open the quote link on a phone-width page
+      - Type a full name and press Accept quote
+    expect:
+      - The page shows the business, the lines, the total and Not a tax document
+      - Under two characters the field asks for the full name and nothing is sent
+      - After Accept the button is gone and the page reads Accepted with the name and the date
+  - id: expired
+    title: A quote past its valid-until date says so and offers no button
+    tier: secondary
+    tickets: [MUT-2214]
+    steps:
+      - Open the link of an expired quote
+    expect:
+      - The page says the quote expired and shows no Accept button
+  - id: owner-sees-accepted
+    title: The owner shares a quote's link, marks it accepted, and the quote shows Accepted with Undo
+    tier: secondary
+    tickets: [MUT-2214]
+    paths:
+      - src/hosted/pages/views/IssuedDocuments.tsx
+      - src/hosted/components/IssuedDocumentChips.tsx
+    steps:
+      - Open a quote and press Share link
+      - Press Mark as accepted, type a name and save
+    expect:
+      - The link shows with Copy, WhatsApp and Mail
+      - The quote shows one Accepted chip with the name and the day, and Undo

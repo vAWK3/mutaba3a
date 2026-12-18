@@ -50,10 +50,21 @@ export const PURGE_PROFILE_TABLES = [
   'external_references',
   // MUT-665: a client's statement links go with the profile (before the customers they name; also ON DELETE CASCADE).
   'statement_links',
+  // MUT-2010: a quote's public links and its acceptance go with the profile (also ON DELETE CASCADE); the quote itself is retained.
+  'quote_links',
+  'quote_acceptances',
+  // MUT-2012: business papers and their links go with the profile (also ON DELETE CASCADE); the files with the bucket prefix.
+  'business_paper_links',
+  'business_papers',
+  // MUT-2008: repeat schedules and their occurrence facts go with the profile (also ON DELETE CASCADE); issued documents are retained.
+  'repeat_occurrences',
+  'repeat_schedules',
   // MUT-507: the profile's walk-in-customers marker names a customer, so it goes first (also ON DELETE CASCADE).
   'walk_in_customers',
   // MUT-2043: a customer's last payment reminder names the customer, so it goes first (also ON DELETE CASCADE).
   'customer_reminders',
+  // MUT-2006: the history of those reminders, the same way.
+  'customer_reminder_log',
   'customers',
   'vat_rates',
   'receivables',
@@ -132,6 +143,8 @@ export const PURGE_PROFILE_TABLES = [
   // MUT-1472: the profile's cards and bank accounts, after everything that names one (expenses, payments, bill payments,
   // statement reads and Confirms; the foreign keys are RESTRICT).
   'payment_accounts',
+  // MUT-2007: a profile's saved items go with it (also ON DELETE CASCADE).
+  'saved_items',
   // MUT-1072: receipts-by-email senders pointing to the deleted profile, whoever's (also ON DELETE CASCADE).
   'receipt_email_senders',
   // MUT-1073: forwarded emails (after expense_receipts, which point at them; also ON DELETE CASCADE; their .eml files
@@ -363,6 +376,14 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
 
 /** Columns that name a person with no foreign key (R14): anonymized the same way. */
 export const PURGE_UNKEYED_USER_COLUMNS = [
+  // MUT-2010: who made a quote link, and who marked a quote accepted; plain ids, no foreign key.
+  'quote_links.createdByUserId',
+  'quote_acceptances.recordedByUserId',
+  // MUT-2012: who saved a business paper or shared it; plain ids.
+  'business_papers.createdByUserId',
+  'business_paper_links.createdByUserId',
+  // MUT-2008: who made a repeat schedule; a plain id.
+  'repeat_schedules.createdByUserId',
   'receivables.createdByUserId',
   'usage_events.actorUserId',
   // MUT-782 (ADR-343): who chose a profile's VAT period, said Done, and reviewed a period; plain ids, no foreign key.
@@ -393,8 +414,12 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'issued_document_notes.createdByUserId',
   // MUT-2043: who last reminded a customer to pay; a plain id (the date stays, without who).
   'customer_reminders.remindedByUserId',
+  // MUT-2006: who sent a reminder; a plain id.
+  'customer_reminder_log.remindedByUserId',
   // MUT-1472: who added a card or bank account; a plain id.
   'payment_accounts.createdByUserId',
+  // MUT-2007: who saved an item; a plain id.
+  'saved_items.createdByUserId',
   // MUT-1443: who recorded a cheque; a plain id.
   'cheques.createdByUserId',
   // MUT-1800: who made a supplier credit, applied it and undid it; plain ids.

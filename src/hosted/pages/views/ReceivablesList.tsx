@@ -22,6 +22,10 @@ import { useSetupHint } from '../../components/setupHint';
 import { issueFirstOn } from '../../data/issueFirst';
 import { issuesElsewhere, issuingEligible, useIssuer, useIssuingSetup } from '../../data/issuingQueries';
 import { useCustomerDirectory, useProjectDirectory, useReceivables } from '../../data/queries';
+import { RemindButton } from '../../components/reminders/RemindButton';
+import { RemindedMark } from '../../components/reminders/RemindedMark';
+import { canRemind, remindersOn } from '../../data/reminderRules';
+import { ReceivablesByCustomer } from './ReceivablesByCustomer';
 import { DecimalAmount, formatDecimal } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
 import { OfficeWroteMark } from '../../components/OfficeWroteMark';
@@ -67,6 +71,9 @@ interface ReceivableRow {
   notForInvoice: boolean;
   version: number;
   madeIn: Receivable['madeIn'];
+  /** MUT-2212: past its due date (the server's OVERDUE), and when the customer was last reminded. */
+  late: boolean;
+  lastRemindedAt: string | null;
 }
 
 const takesExternal = (r: ReceivableRow) => !r.issuedHere;
@@ -98,7 +105,27 @@ function shape(items: Receivable[], customers: Map<string, Customer>, projects: 
     notForInvoice: r.notForInvoice,
     version: r.version,
     madeIn: r.madeIn,
+    late: r.status === 'OVERDUE',
+    lastRemindedAt: r.lastRemindedAt ?? null,
   }));
+}
+
+/** MUT-2212: the Owed list as documents (default) or grouped by customer; remembered per person on this device. */
+type OwedView = 'documents' | 'customer';
+const owedViewKey = (userId: string) => `mutaba3a-owed-view:${userId}`;
+function readOwedView(userId: string): OwedView {
+  try {
+    return window.localStorage.getItem(owedViewKey(userId)) === 'customer' ? 'customer' : 'documents';
+  } catch {
+    return 'documents';
+  }
+}
+function writeOwedView(userId: string, view: OwedView): void {
+  try {
+    window.localStorage.setItem(owedViewKey(userId), view);
+  } catch {
+    /* private mode: the view is simply not remembered */
+  }
 }
 
 interface ReceivablesListProps {
@@ -118,6 +145,14 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
   const userId = useMe().user.id;
   const { writable } = useWriteGate();
   const { t, language } = useLanguage();
+  const features = useMe().user.features;
+  // MUT-2212: Remind on a late row (owner, flag on); the Documents · By customer switch is remembered per person.
+  const remindable = canRemind(profile, writable, features);
+  const [view, setViewState] = useState<OwedView>(() => readOwedView(userId));
+  const setView = (next: OwedView) => {
+    setViewState(next);
+    writeOwedView(userId, next);
+  };
   const effective = fixedCustomerId ? { ...filters, customerId: fixedCustomerId } : filters;
   const list = useReceivables(profile.id, effective);
   const customers = useCustomerDirectory(profile.id);
@@ -248,14 +283,17 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
       { key: 'outstanding', header: t('hosted.receivables.columns.outstanding'), numeric: true, cell: (r) => <DecimalAmount value={r.outstanding} currency={r.currency} /> },
       { key: 'status', header: t('hosted.receivables.columns.status'), cell: (r) => <StatusBadge family="item" status={r.status} /> },
       ...(external.column ? [external.column] : []),
-      ...(onRecordPayment
+      ...(onRecordPayment || remindable
         ? [
             {
               key: 'actions',
               header: t('hosted.settle.actions'),
               stickyEnd: true,
-              cell: (r: ReceivableRow) =>
-                r.settleable ? (
+              cell: (r: ReceivableRow) => (
+                <>
+                  {r.late && remindable && <RemindedMark at={r.lastRemindedAt} />}
+                  {r.late && remindable && <RemindButton profile={profile} customerId={r.customerId} customerName={r.client} currency={r.currency} place="owed_row" />}
+                  {onRecordPayment && r.settleable ? (
                   <Button
                     variant={nextOf(r) === 'record-payment' ? 'primary' : 'secondary'}
                     size="sm"
@@ -271,12 +309,14 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
                   >
                     {t('hosted.settle.record')}
                   </Button>
-                ) : null,
+                ) : null}
+                </>
+              ),
             },
           ]
         : []),
     ],
-    [t, fixedCustomerId, onRecordPayment, language, external.column, nextOf],
+    [t, fixedCustomerId, onRecordPayment, language, external.column, nextOf, remindable, profile],
   );
 
   const status = filters.status ?? DEFAULT_RECEIVABLE_STATUS;
@@ -300,6 +340,19 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
             void navigate({ to: `/p/${profile.id}/documents/issued/${doc.id}`, search: { issued: true } } as never);
           }}
         />
+      )}
+      {remindersOn(features) && !fixedCustomerId && (
+        <div className="hp-remind-view">
+          <SegmentedTabs<OwedView>
+            label={t('hosted.remind.viewSwitch')}
+            options={[
+              { value: 'documents', label: t('hosted.remind.documentsView') },
+              { value: 'customer', label: t('hosted.remind.byCustomer') },
+            ]}
+            value={view}
+            onChange={setView}
+          />
+        </div>
       )}
       <FilterBar>
         <SegmentedTabs<ReceivableStatusFilter>
@@ -331,6 +384,9 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
       >
         {(r) => (
           <>
+            {remindersOn(features) && !fixedCustomerId && view === 'customer' && list.data ? (
+              <ReceivablesByCustomer profile={profile} items={list.data} names={new Map([...(customers.data ?? new Map())].map(([id, c]) => [id, c.name]))} canRemind={remindable} />
+            ) : (
             <HostedTable
               label={t('hosted.receivables.title')}
               columns={columns}
@@ -341,6 +397,7 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
               onRowFileDrop={external.onRowFileDrop}
               canDropFile={external.canDropFile}
             />
+            )}
             <ShowMore hasMore={list.hasNextPage} loading={list.isFetchingNextPage} onMore={() => void list.fetchNextPage()} />
           </>
         )}

@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-2248 Website Wireframes</title>
+<style>
+/* Brand v2 primitives, copied from src/styles/brand/mutaba3a.tokens.json (hex values). Thmanyah is not loaded: its licence forbids redistribution, so the system face stands in. */
+:root{
+  --canvas:#FCF6ED;--surface:#FFFCF7;--line:#E6E2ED;--field:#F4F2FB;--ink:#392F4B;--ink2:#564E68;
+  --primary:#795DBA;--primary-h:#5E439E;--on-primary:#FDF8F0;--focus:#866EC5;
+  --lav:#E0D7FF;--lav-ink:#4D387E;--mint:#BAEBD4;--mint-ink:#00513E;--rose:#FFCED5;--rose-ink:#742B35;
+  --peach:#FED4B9;--peach-ink:#723300;--butter:#F6E8B3;--butter-ink:#67450A;
+  --note:#3E6FC4;--note-bg:#E8EFFB;
+  --r-sm:12px;--r-md:14px;--r-lg:18px;--r-card:24px;--r-pill:999px;
+  --f-body:system-ui,-apple-system,"Segoe UI","Noto Sans Arabic","Noto Sans Hebrew",sans-serif;
+  --f-num:ui-monospace,"SF Mono",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;
+  --primary:#BCA9F7;--primary-h:#C8B7FF;--on-primary:#2B1F3F;--focus:#B39EF2;
+  --lav:#453A64;--lav-ink:#DBCEFF;--mint:#134E39;--mint-ink:#A5E9CA;--rose:#62313A;--rose-ink:#FFC2CB;
+  --peach:#5F371B;--peach-ink:#FFCAA5;--butter:#57451E;--butter-ink:#F0DE99;--note:#8FB2F0;--note-bg:#25304A;}}
+:root[data-theme="dark"]{
+  --canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;
+  --primary:#BCA9F7;--primary-h:#C8B7FF;--on-primary:#2B1F3F;--focus:#B39EF2;
+  --lav:#453A64;--lav-ink:#DBCEFF;--mint:#134E39;--mint-ink:#A5E9CA;--rose:#62313A;--rose-ink:#FFC2CB;
+  --peach:#5F371B;--peach-ink:#FFCAA5;--butter:#57451E;--butter-ink:#F0DE99;--note:#8FB2F0;--note-bg:#25304A;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font:16px/1.5 var(--f-body)}
+button,input,select{font:inherit;color:inherit}
+.chrome{direction:ltr;text-align:left;padding:16px;max-width:1440px;margin:0 auto}
+.chrome h1{font-size:20px;margin:0 0 4px}
+.chrome .sub{color:var(--ink2);font-size:13px;margin:0 0 12px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:8px 0}
+.grp{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.grp b{font-size:12px;color:var(--ink2);font-weight:500;margin-inline-end:4px}
+.seg{border:1px solid var(--line);background:var(--surface);border-radius:var(--r-pill);padding:4px 12px;font-size:13px;cursor:pointer;min-height:32px}
+.seg.on{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.seg:active{transform:scale(.96)}
+.alt{border:1px solid var(--line);background:var(--surface);border-radius:var(--r-lg);padding:12px 16px;margin:8px 0 16px;font-size:14px}
+.alt h2{margin:0 0 6px;font-size:16px}
+.alt dl{display:grid;grid-template-columns:110px 1fr;gap:4px 12px;margin:0}
+.alt dt{color:var(--ink2)} .alt dd{margin:0}
+.rec{display:inline-block;background:var(--mint);color:var(--mint-ink);border-radius:var(--r-pill);padding:0 10px;font-size:12px;margin-inline-start:8px}
+.stage{display:flex;gap:24px;align-items:flex-start;overflow-x:auto;padding-bottom:12px}
+.fwrap{flex:none}
+.flabel{font-size:12px;color:var(--ink2);margin:0 0 6px;direction:ltr}
+.frame{background:var(--canvas);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.08)}
+.frame.dk{width:1000px}
+.frame.ph{width:375px}
+.urlbar{direction:ltr;font:12px var(--f-num);color:var(--ink2);background:var(--field);padding:6px 12px;border-bottom:1px solid var(--line)}
+.scroll{max-height:1600px;overflow-y:auto}
+.ph .scroll{max-height:760px}
+/* page */
+.pg{padding:0}
+.hdr{display:flex;align-items:center;gap:16px;padding:12px 24px;border-bottom:1px solid var(--line);background:var(--surface);position:sticky;top:0;z-index:2}
+.ph .hdr{padding:10px 16px}
+.logo{font-weight:700;letter-spacing:-.01em}
+.nav{display:flex;gap:16px;font-size:14px;color:var(--ink2)} .nav a{color:inherit;text-decoration:none}
+.nav a.cur{color:var(--primary);font-weight:600}
+.hsp{flex:1}
+.ph .nav{display:none}
+.sec{padding:32px 24px;border-bottom:1px solid var(--line)}
+.ph .sec{padding:24px 16px}
+.h1{font-size:44px;line-height:1.1;font-weight:700;letter-spacing:-.02em;margin:0}
+.ph .h1{font-size:32px}
+.h2{font-size:28px;line-height:1.2;font-weight:700;margin:0 0 16px}
+.ph .h2{font-size:24px}
+.h3{font-size:18px;line-height:1.35;font-weight:600;margin:0 0 6px}
+.muted{color:var(--ink2)}
+.small{font-size:13px}
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:32px;align-items:center}
+.ph .hero{grid-template-columns:1fr}
+.slot{border:1.5px dashed var(--line);border-radius:var(--r-md);color:var(--ink2);font-size:12px;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;background:repeating-linear-gradient(45deg,transparent 0 10px,rgba(121,93,186,.04) 10px 20px)}
+.ico{display:inline-flex;width:28px;height:28px;border:1.5px dashed var(--line);border-radius:8px;font-size:8px;line-height:1;align-items:center;justify-content:center;text-align:center;color:var(--ink2);flex:none;overflow:hidden;direction:ltr}
+.ico.miss{border-color:var(--rose-ink);color:var(--rose-ink)}
+.cta{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:20px}
+.badge{width:150px;height:46px;border-radius:10px;border:1.5px dashed var(--ink2);font-size:11px;display:flex;align-items:center;justify-content:center;text-align:center;direction:ltr}
+.qr{width:96px;height:96px;border:1.5px dashed var(--ink2);border-radius:8px;font-size:11px;display:flex;align-items:center;justify-content:center;text-align:center;direction:ltr}
+.link{color:var(--primary);text-decoration:underline;text-underline-offset:3px;cursor:pointer;background:none;border:0;padding:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.ph .grid2{grid-template-columns:1fr}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:20px}
+.ph .card{padding:16px}
+.tool .head{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+.field{display:flex;flex-direction:column;gap:4px;margin:0 0 10px;font-size:13px;color:var(--ink2)}
+.field input,.field select{background:var(--field);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px;min-height:44px;font-size:16px}
+.num{font-family:var(--f-num);direction:ltr;unicode-bidi:isolate}
+.pills{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.pill{border:1px solid var(--line);background:var(--surface);border-radius:var(--r-pill);padding:6px 12px;font-size:14px;cursor:pointer;min-height:36px}
+.pill.on{background:var(--lav);color:var(--lav-ink);border-color:var(--lav)}
+.result{background:var(--field);border-radius:var(--r-md);padding:12px 14px;margin-top:6px}
+.result .big{font-family:var(--f-num);font-size:28px;font-weight:500;direction:ltr;unicode-bidi:isolate}
+.rows{display:grid;grid-template-columns:auto 1fr;gap:2px 16px;font-size:14px}
+.rows span:nth-child(even){text-align:end;font-family:var(--f-num)}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl td,.tbl th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:start}
+.ans{padding:16px 0;border-top:1px solid var(--line)}
+.ans:first-of-type{border-top:0}
+.ans p{margin:0 0 8px}
+.meta{font-size:12px;color:var(--ink2)}
+.held{opacity:.45}
+.chip{display:inline-block;border-radius:var(--r-pill);padding:1px 10px;font-size:12px;white-space:nowrap}
+.c-pend{background:var(--butter);color:var(--butter-ink)}
+.c-none{background:var(--field);color:var(--ink2)}
+.c-ok{background:var(--mint);color:var(--mint-ink)}
+.c-held{background:var(--rose);color:var(--rose-ink)}
+.note{direction:ltr;text-align:left;font-size:11.5px;line-height:1.4;color:var(--note);background:var(--note-bg);border:1px dashed var(--note);border-radius:8px;padding:6px 8px;margin:8px 0}
+.nonotes .note{display:none}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:10px 16px;font-size:15px;margin-top:8px}
+.facts .k{color:var(--ink2);font-size:13px;padding-top:2px}
+.facts .src{font-size:12px;color:var(--ink2)}
+.towns{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.towns a{font-size:13px;color:var(--primary);background:var(--field);border-radius:var(--r-pill);padding:4px 10px;text-decoration:none;cursor:pointer}
+.towns a.on{background:var(--lav);color:var(--lav-ink)}
+.story{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.ph .story{grid-template-columns:1fr 1fr}
+.story .slot{height:110px;margin-bottom:8px}
+.storyrow{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.strip{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ph .strip{grid-template-columns:1fr}
+.strip a{display:flex;gap:12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:14px 16px;color:inherit;text-decoration:none}
+.tabs{display:inline-flex;background:var(--field);border-radius:var(--r-pill);padding:4px;gap:4px;margin:16px 0}
+.tabs button{border:0;background:none;border-radius:var(--r-pill);padding:8px 16px;cursor:pointer;min-height:40px}
+.tabs button.on{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600}
+.bhero{max-width:640px}
+.qtown summary{cursor:pointer;font-weight:600;font-size:17px;padding:12px 0;list-style-position:inside}
+.qtown{border-top:1px solid var(--line)}
+.topics{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}
+.search{width:100%;background:var(--field);border:1px solid var(--line);border-radius:var(--r-pill);padding:10px 16px;min-height:44px;margin:0 0 12px}
+.foot{padding:24px;font-size:13px;color:var(--ink2)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 32px}
+.ph .two{grid-template-columns:1fr}
+pre.ld{direction:ltr;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;font:12px/1.45 var(--f-num);overflow:auto;max-height:360px;white-space:pre-wrap}
+.legend{font-size:12px;color:var(--ink2)}
+@media (max-width:700px){.stage{flex-direction:column}.frame.dk{width:100%;min-width:0}.alt dl{grid-template-columns:1fr}}
+@media (prefers-reduced-motion: reduce){.seg:active{transform:none}}
+</style>
+</head>
+<body>
+<div class="chrome">
+  <h1>MUT-2248 · The website as the answer · wireframes</h1>
+  <p class="sub">Three whole alternatives. Each frame is the same page at desktop and phone width. Content is ar / en / he drafts (arabic-copy-pass, Hebrew native, slopmonster pending). Town facts come only from places-facts-pass1.md; none is verified yet. Blue dashed boxes are wireframe notes, not page content.</p>
+  <div class="bar">
+    <div class="grp"><b>Alternative</b><button class="seg" data-set="alt:A">A · Story + answers</button><button class="seg" data-set="alt:B">B · Tool first</button><button class="seg" data-set="alt:C">C · Answer hub</button></div>
+    <div class="grp"><b>Page</b><button class="seg" data-set="page:home">Home</button><button class="seg" data-set="page:places">Places</button></div>
+  </div>
+  <div class="bar">
+    <div class="grp"><b>Language</b><button class="seg" data-set="lang:ar">العربية</button><button class="seg" data-set="lang:en">English</button><button class="seg" data-set="lang:he">עברית</button></div>
+    <div class="grp"><b>Theme</b><button class="seg" data-set="theme:light">Light</button><button class="seg" data-set="theme:dark">Dark</button></div>
+    <div class="grp"><b>Phone OS</b><button class="seg" data-set="os:ios">iPhone</button><button class="seg" data-set="os:android">Android</button></div>
+  </div>
+  <div class="bar">
+    <div class="grp"><b>Town facts</b><button class="seg" data-set="view:draft">Draft (source pending shown)</button><button class="seg" data-set="view:sample">Verified look (illustration)</button><button class="seg" data-set="view:pub">Published today</button></div>
+    <div class="grp"><b>Tax answers</b><button class="seg" data-set="tax:held">Awaiting review</button><button class="seg" data-set="tax:rev">Reviewed (sample)</button></div>
+    <div class="grp"><b>JavaScript</b><button class="seg" data-set="js:on">On</button><button class="seg" data-set="js:off">Off (prerendered)</button></div>
+    <div class="grp"><b>Notes</b><button class="seg" data-set="notes:on">Show</button><button class="seg" data-set="notes:off">Hide</button></div>
+  </div>
+  <div id="altinfo" class="alt"></div>
+  <div id="app" class="stage"></div>
+  <h2 style="font-size:16px;margin:16px 0 6px">FAQPage JSON-LD built from the visible answers above (same source file, same text)</h2>
+  <p class="legend">Only answers that render on the page are in it. A held tax answer is in neither. The question is the h3 text; the answer is the first paragraph, word for word. The meta line (source, reviewer, date) is not part of the answer text.</p>
+  <pre class="ld" id="ld"></pre>
+</div>
+<script>
+(function(){
+'use strict';
+var S={alt:'A',page:'home',lang:'ar',theme:'light',os:'ios',view:'draft',tax:'held',js:'on',notes:'on',
+  town:{dk:'sakhnin',ph:'sakhnin'},bTab:'vat',vatAmt:'1000',vatMode:'ex',dueDate:'2027-03-10',dueDays:60,dueFrom:'eom',q:''};
+try{var saved=JSON.parse(localStorage.getItem('mut2248wf')||'null');if(saved&&saved.alt)Object.assign(S,saved);}catch(e){}
+
+var MONTHS={ar:['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'],
+ en:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+ he:['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר']};
+var WD={ar:['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'],en:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],he:['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת']};
+
+var L={
+ar:{help:'المساعدة',tools:'أدوات',features:'الميزات',blog:'المدونة',answers:'أجوبة',signIn:'سجّل الدخول',
+ heroL1:'شارك الإيصال.',heroL2:'يُحفظ في دفاترك.',heroSub:'من الصور أو الملفات أو أي تطبيق.',useWeb:'أو استخدمها على الويب',
+ vatTitle:'حاسبة ضريبة القيمة المضافة',vatLine:'بنسبة 18% منذ 1 كانون الثاني 2025',dueTitle:'حاسبة موعد الدفع',dueLine:'من آخر الشهر (جاري+) أو من تاريخ الفاتورة',
+ amount:'المبلغ',exVat:'قبل الضريبة',incVat:'شامل الضريبة',vat:'الضريبة',total:'المجموع',invDate:'تاريخ الفاتورة',days:'المدة بالأيام',countFrom:'العدّ من',eom:'آخر الشهر (جاري)',fromInv:'تاريخ الفاتورة',dueOn:'موعد الدفع',copy:'نسخ النتيجة',openTool:'افتح الحاسبة',examples:'أمثلة',enterAmount:'أدخل مبلغًا',
+ bH1:'احسب الضريبة وموعد الدفع',bSub:'شارك الإيصال. يُحفظ في دفاترك.',
+ answersT:'أجوبة',updated:'حُدّث في',reviewedBy:'راجعه',lastRev:'آخر مراجعة',source:'المصدر',full:'الجواب كاملًا',allAnswers:'كل الأجوبة',search:'ابحث في الأجوبة',noMatch:'لا جواب يطابق بحثك.',
+ topics:{product:'متابعة',terms:'شروط الدفع',tax:'الضريبة',towns:'مكاتب بلدك'},
+ storyT:'ما تفعله متابعة',allFeatures:'كل الميزات',
+ placesT:'مكاتب بلدك',town:'البلد',choose:'اختر بلدًا',allTowns:'كل البلدات',byTown:'أسئلة حسب البلد',townQ:'ما المكاتب التي تخدم {t}؟',alias:'{a} ضمن {p}.',
+ f_auth:'السلطة المحلية',f_lic:'ترخيص المصالح',f_tax:'مكتب ضريبة الدخل',f_vat:'مكتب ضريبة القيمة المضافة',f_ni:'فرع التأمين الوطني',
+ pending:'المصدر قيد التحقق',notChecked:'لم يُتحقَّق بعد',checked:'تحقّقنا في',found:'المصدر موجود · يُعاد التحقق',
+ pricing:'الأسعار',privacy:'الخصوصية',accountant:'<اسم المحاسب>',
+ ch:['10 إيصالات في مشاركة واحدة.','فاتورة ضريبية تُرسل من هاتفك.','محاسبك يراه فورًا.','كل زبون في صفحة واحدة.']},
+en:{help:'Help',tools:'Tools',features:'Features',blog:'Blog',answers:'Answers',signIn:'Sign in',
+ heroL1:'Share a receipt.',heroL2:"It's filed.",heroSub:'From Photos, Files or any app, straight into your books.',useWeb:'Or use it on the web',
+ vatTitle:'VAT calculator',vatLine:'At 18% since 1 Jan 2025',dueTitle:'Payment due-date calculator',dueLine:'End of month + days, or from the invoice date',
+ amount:'Amount',exVat:'Before VAT',incVat:'Including VAT',vat:'VAT',total:'Total',invDate:'Invoice date',days:'Days',countFrom:'Count from',eom:'End of month',fromInv:'Invoice date',dueOn:'Due date',copy:'Copy result',openTool:'Open the calculator',examples:'Examples',enterAmount:'Enter an amount',
+ bH1:'Work out VAT and due dates',bSub:"Share a receipt. It's filed.",
+ answersT:'Answers',updated:'Updated',reviewedBy:'Reviewed by',lastRev:'last reviewed',source:'Source',full:'Full answer',allAnswers:'All answers',search:'Search answers',noMatch:'No answer matches.',
+ topics:{product:'MTB3A',terms:'Payment terms',tax:'Tax',towns:"Your town's offices"},
+ storyT:'What MTB3A does',allFeatures:'All features',
+ placesT:"Your town's offices",town:'Town',choose:'Choose a town',allTowns:'All towns',byTown:'Questions by town',townQ:'Which offices serve {t}?',alias:'{a} is in {p}.',
+ f_auth:'Local authority',f_lic:'Business licensing',f_tax:'Income tax office',f_vat:'VAT office',f_ni:'National Insurance branch',
+ pending:'source pending',notChecked:'not checked yet',checked:'Checked',found:'source found · re-check pending',
+ pricing:'Pricing',privacy:'Privacy',accountant:'<accountant>',
+ ch:['Ten receipts, one share.','Tax invoice, sent from your phone.','Your accountant sees it too.','Every client on one page.']},
+he:{help:'עזרה',tools:'כלים',features:'תכונות',blog:'בלוג',answers:'תשובות',signIn:'כניסה',
+ heroL1:'משתפים קבלה.',heroL2:'היא נשמרת.',heroSub:'מהתמונות, מהקבצים או מכל אפליקציה, ישר לספרים.',useWeb:'או בדפדפן',
+ vatTitle:'מחשבון מע״מ',vatLine:'בשיעור 18% מ-1 בינואר 2025',dueTitle:'מחשבון מועד תשלום',dueLine:'שוטף+ או מתאריך החשבונית',
+ amount:'סכום',exVat:'לפני מע״מ',incVat:'כולל מע״מ',vat:'מע״מ',total:'סה״כ',invDate:'תאריך החשבונית',days:'ימים',countFrom:'סופרים מ',eom:'סוף החודש (שוטף)',fromInv:'תאריך החשבונית',dueOn:'לתשלום עד',copy:'העתקת התוצאה',openTool:'לפתיחת המחשבון',examples:'דוגמאות',enterAmount:'נא להזין סכום',
+ bH1:'חישוב מע״מ ומועד תשלום',bSub:'משתפים קבלה. היא נשמרת.',
+ answersT:'תשובות',updated:'עודכן',reviewedBy:'נבדק על ידי',lastRev:'נבדק לאחרונה',source:'מקור',full:'התשובה המלאה',allAnswers:'כל התשובות',search:'חיפוש בתשובות',noMatch:'אין תשובה מתאימה.',
+ topics:{product:'MTB3A',terms:'תנאי תשלום',tax:'מס',towns:'המשרדים ביישוב שלך'},
+ storyT:'מה MTB3A עושה',allFeatures:'כל התכונות',
+ placesT:'המשרדים ביישוב שלך',town:'יישוב',choose:'בחירת יישוב',allTowns:'כל היישובים',byTown:'שאלות לפי יישוב',townQ:'אילו משרדים משרתים את {t}?',alias:'{a} בתחום {p}.',
+ f_auth:'הרשות המקומית',f_lic:'רישוי עסקים',f_tax:'פקיד שומה',f_vat:'משרד מע״מ',f_ni:'סניף ביטוח לאומי',
+ pending:'מקור בבדיקה',notChecked:'טרם נבדק',checked:'נבדק',found:'נמצא מקור · בבדיקה חוזרת',
+ pricing:'מחירים',privacy:'פרטיות',accountant:'<רו״ח>',
+ ch:['10 קבלות בשיתוף אחד.','חשבונית מס נשלחת מהטלפון.','רואה החשבון רואה מיד.','כל לקוח בעמוד אחד.']}
+};
+
+/* Answers bank sample: kind product | tool | tax. Tax answers publish only once the named reviewer signs (MUT-2247). */
+var ANSWERS=[
+{id:'tax-invoice-arabic',kind:'product',topic:'product',src:'mtb3a.com/help',date:'2026-12-18',link:'/help/issue-tax-invoice',
+ q:{ar:'هل يمكنني إصدار فواتير ضريبية بالعربية؟',en:'Can I issue tax invoices in Arabic?',he:'אפשר להפיק חשבוניות מס בערבית?'},
+ a:{ar:'نعم. تُصدر متابعة الفواتير الضريبية والإيصالات والفواتير الضريبية/الإيصالات والإشعارات الدائنة وطلبات الدفع بصيغة PDF بالعربية أو العبرية أو الإنجليزية، وعليها شعار عملك. كل برامج الاشتراك تشملها، ومنها برنامج البداية المجاني بثلاثة مستندات في الشهر. تُصدرها من تطبيق الهاتف أو من الويب.',
+    en:"Yes. MTB3A issues tax invoices, receipts, tax invoice/receipts, credit notes and transaction invoices as PDF files in Arabic, Hebrew or English, carrying your business's logo. Every plan includes them, the free Starter plan too, with 3 documents a month. You issue them from the phone app or from the web.",
+    he:'כן. MTB3A מפיקה חשבוניות מס, קבלות, חשבוניות מס/קבלה, חשבוניות זיכוי וחשבוניות עסקה כקובצי PDF בערבית, בעברית או באנגלית, עם הלוגו של העסק. כל התוכניות כוללות אותן, גם תוכנית Starter החינמית עם 3 מסמכים בחודש. מפיקים מאפליקציית הטלפון או מהאתר.'}},
+{id:'accountant-access',kind:'product',topic:'product',src:'mtb3a.com/help',date:'2026-12-18',link:'/help/invite-accountant',
+ q:{ar:'هل يستطيع محاسبي الاطّلاع على حساباتي؟',en:'Can my accountant see my records?',he:'רואה החשבון שלי יכול לראות את הרשומות?'},
+ a:{ar:'نعم. ادعُ محاسبك بالبريد الإلكتروني ليطّلع على عمل معيّن، أو أنشئ رابطًا برمز PIN للأشهر التي تختارها. يرى محاسبك الإيصالات والفواتير والدفعات كما تضيفها، ويمكنك إنهاء الوصول متى شئت من الشاشة نفسها التي دعوته منها.',
+    en:'Yes. Invite your accountant by email to see one business, or create a link with a PIN for the months you choose. Your accountant sees receipts, invoices and payments as you add them, and you can end the access at any time from the same screen you invited them from.',
+    he:'כן. מזמינים את רואה החשבון במייל לצפות בעסק מסוים, או יוצרים קישור עם קוד PIN לחודשים שבוחרים. רואה החשבון רואה קבלות, חשבוניות ותשלומים כשהם נוספים, ואפשר לסיים את הגישה בכל רגע מאותו מסך שממנו הזמנתם.'}},
+{id:'free-plan',kind:'product',topic:'product',src:'mtb3a.com/#pricing',date:'2026-12-18',link:'/#pricing',
+ q:{ar:'هل يوجد برنامج اشتراك مجاني؟',en:'Is there a free plan?',he:'יש תוכנית חינמית?'},
+ a:{ar:'نعم، برنامج البداية مجاني: عمل واحد إلى جانب ملفك الشخصي، و3 مستندات و12 مسحًا للإيصالات كل شهر، على تطبيق الهاتف وعلى الويب. «مستقل» و«تجاري» و«مؤسسة» تتّسع لأكثر، باشتراك شهري أو سنوي، وأسعارها في هذه الصفحة لا تشمل الضريبة.',
+    en:'Yes. The Starter plan is free: one business beside your personal profile, 3 documents and 12 receipt scans a month, on the phone app and on the web. Solo, Business and Firm hold more and are paid monthly or yearly; the prices on this page are before VAT.',
+    he:'כן. תוכנית Starter חינמית: עסק אחד לצד הפרופיל האישי, 3 מסמכים ו-12 סריקות קבלות בחודש, באפליקציה ובאתר. Solo, Business ו-Firm מכילות יותר, במנוי חודשי או שנתי, והמחירים בעמוד הזה לפני מע״מ.'}},
+{id:'eom-60',kind:'tool',topic:'terms',src:'mtb3a.com/tools/payment-due-date',date:'2026-12-18',link:'/tools/payment-due-date',
+ q:{ar:'متى تُدفع فاتورة جاري+60؟',en:'When is an invoice on end of month +60 paid?',he:'מתי משולמת חשבונית בשוטף+60?'},
+ a:{ar:'يبدأ العدّ من آخر يوم في شهر الفاتورة، ثم تُضاف 60 يومًا. فاتورة بتاريخ 10 آذار 2027 تُدفع في 30 أيار 2027، أي 31 آذار و60 يومًا. أما «60 يومًا من تاريخ الفاتورة» فيبدأ العدّ فيه من تاريخ الفاتورة نفسه، فتُدفع الفاتورة ذاتها في 9 أيار 2027.',
+    en:"Count from the last day of the invoice's month, then add 60 days. An invoice dated 10 March 2027 is due on 30 May 2027: 31 March plus 60 days. Invoice date +60 counts from the invoice's own date instead, so the same invoice would be due on 9 May 2027.",
+    he:'סופרים מהיום האחרון בחודש של החשבונית ומוסיפים 60 ימים. חשבונית מ-10 במרץ 2027 משולמת ב-30 במאי 2027: 31 במרץ ועוד 60 ימים. ב-60 ימים מתאריך החשבונית סופרים מתאריך החשבונית עצמו, כך שאותה חשבונית משולמת ב-9 במאי 2027.'}},
+{id:'vat-rate',kind:'tax',topic:'tax',src:'gov.il (Tax Authority page: link pending)',date:'2026-12-18',link:'/blog/vat-rate',
+ q:{ar:'ما نسبة ضريبة القيمة المضافة؟',en:'What is the VAT rate in Israel?',he:'מה שיעור המע״מ?'},
+ a:{ar:'18% منذ 1 كانون الثاني 2025، وكانت 17% قبل ذلك. لإضافة الضريبة إلى سعر، اضربه في 1.18. ولمعرفة الضريبة داخل سعر يشملها، اقسم السعر على 1.18 واطرح الناتج من السعر. تظهر الضريبة في الفاتورة الضريبية في سطر خاص بها، منفصلة عن المبلغ قبل الضريبة.',
+    en:'18%, since 1 January 2025; it was 17% before that. To add VAT to a price, multiply it by 1.18. To find the VAT inside a price that includes it, divide the price by 1.18 and subtract the result from the price. A tax invoice shows the VAT on its own line.',
+    he:'18%, מ-1 בינואר 2025; לפני כן 17%. כדי להוסיף מע״מ למחיר, מכפילים ב-1.18. כדי למצוא את המע״מ בתוך מחיר שכולל אותו, מחלקים את המחיר ב-1.18 ומחסירים את התוצאה מהמחיר. בחשבונית מס המע״מ מופיע בשורה נפרדת.'}},
+{id:'osek-patur-2026',kind:'tax',topic:'tax',src:'gov.il (link pending; pass-1 figure is secondary)',date:'2026-12-18',link:'/blog/osek-patur-ceiling',
+ q:{ar:'ما سقف «عوسيك بتور» (مشتغل معفى) لسنة 2026؟',en:'What is the exempt dealer (osek patur) ceiling for 2026?',he:'מה תקרת עוסק פטור ל-2026?'},
+ a:{ar:'122,833 ₪ من المبيعات لسنة 2026، بعد أن كان 120,000 ₪ في 2025. إذا تجاوزته تُسجَّل «عوسيك مورشيه» (مشتغل مرخّص) وتضيف الضريبة إلى فواتيرك. وبعض المهن، مثل المحاسبين والأطباء والمحامين، لا تُسجَّل مشتغلًا معفى مهما كانت مبيعاتها.',
+    en:'NIS 122,833 of turnover for 2026, up from NIS 120,000 in 2025. Above it, you register as a licensed dealer (osek murshe) and add VAT to your invoices. Some professions, such as accountants, doctors and lawyers, cannot be exempt dealers whatever their turnover.',
+    he:'122,833 ₪ מחזור ל-2026, לעומת 120,000 ₪ ב-2025. מעל התקרה נרשמים כעוסק מורשה ומוסיפים מע״מ לחשבוניות. בעלי מקצועות מסוימים, כמו רואי חשבון, רופאים ועורכי דין, לא יכולים להיות עוסק פטור בלי קשר למחזור.'}}
+];
+
+/* Places: every value below is from places-facts-pass1.md. st: pend = value from pass 1, source pending; none = not checked, no value; found = official source seen in pass 1, browser re-check pending. Nothing is verified. */
+function F(k,st,v,src){return {k:k,st:st,v:v||null,src:src||''};}
+var TOWNS=[
+{id:'jerusalem',n:{ar:'القدس',en:'Jerusalem',he:'ירושלים'},facts:[
+ F('auth','pend',{ar:'بلدية القدس',en:'Jerusalem Municipality',he:'עיריית ירושלים'}),F('lic','none'),
+ F('tax','pend',{ar:'أحد مكاتب القدس 1 أو 2 أو 3',en:'One of Jerusalem 1, 2 or 3',he:'אחד מפקידי השומה ירושלים 1, 2 או 3'}),F('vat','none'),
+ F('ni','found',{ar:'القدس (بن شيطح 4) · القدس الشمالية (بار ليف 16)',en:'Jerusalem (Ben Shetah 4) · Jerusalem North (Bar Lev 16)',he:'ירושלים (בן שטח 4) · ירושלים צפון (בר לב 16)'},'btl.gov.il')]},
+{id:'beit-hanina',alias:'jerusalem',n:{ar:'بيت حنينا',en:'Beit Hanina',he:'בית חנינא'},pn:{ar:'بلدية القدس',en:'the Jerusalem Municipality',he:'עיריית ירושלים'}},
+{id:'shuafat',alias:'jerusalem',n:{ar:'شعفاط',en:'Shuafat',he:'שועפאט'},pn:{ar:'بلدية القدس',en:'the Jerusalem Municipality',he:'עיריית ירושלים'}},
+{id:'haifa',n:{ar:'حيفا',en:'Haifa',he:'חיפה'},facts:[
+ F('auth','pend',{ar:'بلدية حيفا',en:'Haifa Municipality',he:'עיריית חיפה'}),F('lic','none'),
+ F('tax','pend',{ar:'مكتب حيفا (10)، شارع بال-يام 15',en:'Haifa (10), Sderot Pal-Yam 15',he:'פקיד שומה חיפה (10), שדרות פל-ים 15'}),F('vat','none'),
+ F('ni','found',{ar:'حيفا (جادة بلوميم 8)',en:'Haifa (Plumim Blvd 8)',he:'חיפה (שד׳ פלומין 8)'},'btl.gov.il')]},
+{id:'nazareth',n:{ar:'الناصرة',en:'Nazareth',he:'נצרת'},facts:[
+ F('auth','pend',{ar:'بلدية الناصرة',en:'Nazareth City Council',he:'עיריית נצרת'}),F('lic','none'),
+ F('tax','pend',{ar:'مكتب الناصرة (5)، مرج ابن عامر 3001',en:'Nazareth (5), Marj Ibn Amer 3001',he:'פקיד שומה נצרת (5), מרג׳ אבן עאמר 3001'}),F('vat','none'),
+ F('ni','pend',{ar:'الناصرة (انتقل في حزيران 2026 بحسب خبر صحفي)',en:'Nazareth (moved in June 2026, per a news report)',he:'נצרת (עבר ביוני 2026 לפי ידיעה)'})]},
+{id:'akko',n:{ar:'عكا',en:'Akko',he:'עכו'},facts:[
+ F('auth','pend',{ar:'بلدية عكا',en:'Akko City Council',he:'עיריית עכו'}),F('lic','none'),
+ F('tax','pend',{ar:'مكتب عكا (7)، شارع شالوم هجليل 1',en:'Akko (7), Shalom HaGalil 1',he:'פקיד שומה עכו (7), שלום הגליל 1'}),F('vat','none'),F('ni','none')]},
+{id:'jish',n:{ar:'الجش',en:'Jish',he:'ג׳ש (גוש חלב)'},facts:[
+ F('auth','pend',{ar:'مجلس الجش المحلي',en:'Jish Local Council',he:'המועצה המקומית ג׳ש (גוש חלב)'}),F('lic','none'),F('tax','none'),F('vat','none'),F('ni','none')]},
+{id:'tel-aviv-yafo',n:{ar:'تل أبيب-يافا',en:'Tel Aviv-Yafo',he:'תל אביב-יפו'},hidden:true,facts:[
+ F('auth','pend',{ar:'بلدية تل أبيب-يافا',en:'Tel Aviv-Yafo Municipality',he:'עיריית תל אביב-יפו'}),
+ F('lic','found',{ar:'طلب رخصة مصلحة عبر الإنترنت',en:'Business licence online',he:'רישיון עסק מקוון'},'tel-aviv.gov.il'),
+ F('tax','pend',{ar:'أحد مكاتب تل أبيب 1 أو 3 أو 4 أو 5',en:'One of Tel Aviv 1, 3, 4 or 5',he:'אחד מפקידי השומה תל אביב 1, 3, 4 או 5'}),F('vat','none'),
+ F('ni','found',{ar:'تل أبيب-يافا (يتسحاق ساديه 17)',en:'Tel Aviv-Yafo (Yitzhak Sadeh 17)',he:'תל אביב-יפו (יצחק שדה 17)'},'btl.gov.il')]},
+{id:'jaffa',alias:'tel-aviv-yafo',n:{ar:'يافا',en:'Jaffa',he:'יפו'},pn:{ar:'بلدية تل أبيب-يافا',en:'the Tel Aviv-Yafo Municipality',he:'עיריית תל אביב-יפו'}},
+{id:'sakhnin',n:{ar:'سخنين',en:'Sakhnin',he:'סח׳נין'},facts:[
+ F('auth','pend',{ar:'بلدية سخنين',en:'Sakhnin City Council',he:'עיריית סח׳נין'}),F('lic','none'),F('tax','none'),F('vat','none'),F('ni','none')]},
+{id:'umm-al-fahm',n:{ar:'أم الفحم',en:'Umm al-Fahm',he:'אום אל-פחם'},facts:[
+ F('auth','pend',{ar:'بلدية أم الفحم',en:'Umm al-Fahm City Council',he:'עיריית אום אל-פחם'}),F('lic','none'),F('tax','none'),F('vat','none'),F('ni','none')]},
+{id:'maale-iron',n:{ar:'معاليه عيرون',en:"Ma'ale Iron",he:'מעלה עירון'},hidden:true,facts:[
+ F('auth','pend',{ar:'مجلس معاليه عيرون المحلي',en:"Ma'ale Iron Local Council",he:'המועצה המקומית מעלה עירון'}),F('lic','none'),F('tax','none'),F('vat','none'),F('ni','none')]},
+{id:'musmus',alias:'maale-iron',n:{ar:'مصمص',en:'Musmus',he:'מוסמוס'},pn:{ar:'مجلس معاليه عيرون المحلي',en:"the Ma'ale Iron Local Council",he:'המועצה המקומית מעלה עירון'}},
+{id:'arraba',n:{ar:'عرابة',en:'Arraba',he:'עראבה'},facts:[
+ F('auth','pend',{ar:'بلدية عرابة',en:'Arraba City Council',he:'עיריית עראבה'}),F('lic','none'),F('tax','none'),F('vat','none'),F('ni','none')]},
+{id:'deir-al-asad',n:{ar:'دير الأسد',en:'Deir al-Asad',he:'דיר אל-אסד'},facts:[
+ F('auth','pend',{ar:'مجلس دير الأسد المحلي',en:'Deir al-Asad Local Council',he:'המועצה המקומית דיר אל-אסד'}),F('lic','none'),F('tax','none'),F('vat','none'),F('ni','none')]},
+{id:'maalot-tarshiha',n:{ar:'معلوت-ترشيحا',en:"Ma'alot-Tarshiha",he:'מעלות-תרשיחא'},hidden:true,facts:[
+ F('auth','pend',{ar:'بلدية معلوت-ترشيحا',en:"Ma'alot-Tarshiha City Council",he:'עיריית מעלות-תרשיחא'}),F('lic','none'),F('tax','none'),F('vat','none'),F('ni','none')]},
+{id:'tarshiha',alias:'maalot-tarshiha',n:{ar:'ترشيحا',en:'Tarshiha',he:'תרשיחא'},pn:{ar:'بلدية معلوت-ترشيحا',en:"the Ma'alot-Tarshiha City Council",he:'עיריית מעלות-תרשיחא'}}
+];
+var MIN_VERIFIED=3;
+function townById(id){for(var i=0;i<TOWNS.length;i++)if(TOWNS[i].id===id)return TOWNS[i];return null;}
+function entryOf(t){return t.alias?townById(t.alias):t;}
+function verifiedCount(e){if(S.view!=='sample')return 0;var n=0;e.facts.forEach(function(f){if(f.st==='found'||(f.st==='pend'&&f.k==='auth'))n++;});return n;}
+function isVerified(f){return S.view==='sample'&&(f.st==='found'||(f.st==='pend'&&f.k==='auth'));}
+function listed(t){if(S.view==='draft')return true;return verifiedCount(entryOf(t))>=MIN_VERIFIED;}
+/* The towns Basel named, in his order; entries that exist only as the parent of an alias are not offered by name. */
+function pickable(){return TOWNS.filter(function(t){return !t.hidden&&listed(t);});}
+
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function t(k){return L[S.lang][k];}
+function fd(y,m,d){var L2=S.lang;if(L2==='he')return d+' ב'+MONTHS.he[m]+' '+y;return d+' '+MONTHS[L2][m]+' '+y;}
+function fdIso(iso){var p=iso.split('-');return fd(+p[0],+p[1]-1,+p[2]);}
+function money(n){return n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₪';}
+function note(s){return '<div class="note">'+s+'</div>';}
+function ico(name,miss){return '<span class="ico'+(miss?' miss':'')+'" title="icon: '+name+'">'+(miss?'needs ':'')+name+'</span>';}
+
+/* ---------- calculators ---------- */
+function vatCalc(){var a=parseFloat(String(S.vatAmt).replace(/,/g,''));if(!(a>0))return null;
+ if(S.vatMode==='ex')return {ex:a,vat:a*0.18,tot:a*1.18};var ex=a/1.18;return {ex:ex,vat:a-ex,tot:a};}
+function dueCalc(){var p=String(S.dueDate).split('-');if(p.length!==3)return null;var y=+p[0],m=+p[1]-1,d=+p[2];if(!y||isNaN(m)||!d)return null;
+ var base=S.dueFrom==='eom'?Date.UTC(y,m+1,0):Date.UTC(y,m,d);var r=new Date(base+S.dueDays*864e5);
+ return {y:r.getUTCFullYear(),m:r.getUTCMonth(),d:r.getUTCDate(),wd:r.getUTCDay()};}
+function vatOut(){var r=vatCalc();if(!r)return '<span class="muted">'+t('enterAmount')+'</span>';
+ return '<div class="rows"><span>'+t('exVat')+'</span><span>'+money(r.ex)+'</span><span>'+t('vat')+' 18%</span><span>'+money(r.vat)+'</span></div><div class="big">'+money(r.tot)+'</div><div class="small muted">'+t('total')+'</div>';}
+function dueOut(){var r=dueCalc();if(!r)return '';return '<div class="small muted">'+t('dueOn')+'</div><div class="big" style="font-family:var(--f-body)">'+fd(r.y,r.m,r.d)+'</div><div class="small muted">'+WD[S.lang][r.wd]+'</div>';}
+function vatTool(big){
+ if(S.js==='off')return toolStatic('vat');
+ return '<div class="card tool"><div class="head">'+ico('vat-period')+'<div><div class="h3" style="margin:0">'+t('vatTitle')+'</div><div class="small muted">'+t('vatLine')+'</div></div></div>'+
+ '<label class="field">'+t('amount')+'<input class="num" inputmode="decimal" data-k="vatAmt" value="'+esc(S.vatAmt)+'"></label>'+
+ '<div class="pills"><button class="pill'+(S.vatMode==='ex'?' on':'')+'" data-set="vatMode:ex">'+t('exVat')+'</button><button class="pill'+(S.vatMode==='inc'?' on':'')+'" data-set="vatMode:inc">'+t('incVat')+'</button></div>'+
+ '<div class="result" data-out="vat"'+(big?' style="padding:18px"':'')+'>'+vatOut()+'</div>'+
+ '<div class="cta" style="margin-top:10px"><button class="link" data-act="copy">'+t('copy')+'</button>'+(big?'':'<a class="link">'+t('openTool')+'</a>')+'</div></div>';}
+function dueTool(big){
+ if(S.js==='off')return toolStatic('due');
+ var days=[30,45,60,90,120].map(function(n){return '<button class="pill'+(S.dueDays===n?' on':'')+'" data-set="dueDays:'+n+'"><span class="num">'+n+'</span></button>';}).join('');
+ return '<div class="card tool"><div class="head">'+ico('calendar')+'<div><div class="h3" style="margin:0">'+t('dueTitle')+'</div><div class="small muted">'+t('dueLine')+'</div></div></div>'+
+ '<label class="field">'+t('invDate')+'<input type="date" data-k="dueDate" value="'+esc(S.dueDate)+'"></label>'+
+ '<div class="small muted">'+t('days')+'</div><div class="pills">'+days+'</div>'+
+ '<div class="small muted">'+t('countFrom')+'</div><div class="pills"><button class="pill'+(S.dueFrom==='eom'?' on':'')+'" data-set="dueFrom:eom">'+t('eom')+'</button><button class="pill'+(S.dueFrom==='inv'?' on':'')+'" data-set="dueFrom:inv">'+t('fromInv')+'</button></div>'+
+ '<div class="result" data-out="due">'+dueOut()+'</div>'+
+ '<div class="cta" style="margin-top:10px"><button class="link" data-act="copy">'+t('copy')+'</button>'+(big?'':'<a class="link">'+t('openTool')+'</a>')+'</div></div>';}
+function toolStatic(which){
+ if(which==='vat')return '<div class="card tool"><div class="head">'+ico('vat-period')+'<div class="h3" style="margin:0">'+t('vatTitle')+'</div></div><div class="small muted">'+t('vatLine')+'</div>'+
+  '<table class="tbl"><tr><th>'+t('exVat')+'</th><th>'+t('vat')+'</th><th>'+t('total')+'</th></tr><tr><td class="num">100.00 ₪</td><td class="num">18.00 ₪</td><td class="num">118.00 ₪</td></tr><tr><td class="num">1,000.00 ₪</td><td class="num">180.00 ₪</td><td class="num">1,180.00 ₪</td></tr></table>'+
+  note('JS off: the prerendered example table. The live field appears once the script hydrates after first paint.')+'<a class="link">'+t('openTool')+'</a></div>';
+ return '<div class="card tool"><div class="head">'+ico('calendar')+'<div class="h3" style="margin:0">'+t('dueTitle')+'</div></div>'+
+  '<table class="tbl"><tr><th>'+t('invDate')+'</th><th>'+t('countFrom')+'</th><th>'+t('dueOn')+'</th></tr><tr><td>'+fd(2027,2,10)+'</td><td>'+t('eom')+' +30</td><td>'+fd(2027,3,30)+'</td></tr><tr><td>'+fd(2027,2,10)+'</td><td>'+t('eom')+' +60</td><td>'+fd(2027,4,30)+'</td></tr><tr><td>'+fd(2027,2,10)+'</td><td>'+t('fromInv')+' +60</td><td>'+fd(2027,4,9)+'</td></tr></table>'+
+  note('JS off: three fixed examples, the same ones the answer quotes.')+'<a class="link">'+t('openTool')+'</a></div>';}
+
+/* ---------- app action: one per page ---------- */
+function appAction(mode){
+ if(mode==='ph'){var b=S.os==='ios'?'App Store badge (official file, ar/en/he)':'Google Play badge (official file, ar/en/he)';
+  return '<div class="cta"><span class="badge">'+b+'</span></div>'+note('Phone: one official badge for this phone\'s store (user agent). Store link carries utm_source=site&utm_content=home. Unknown OS: both badges.');}
+ return '<div class="cta"><span class="qr">QR to store link (UTM)</span><div><div class="small muted">'+ico('devices')+'</div><a class="link">'+t('useWeb')+'</a></div></div>'+note('Desktop: QR to the store link + "Or use it on the web". This is the page\'s one app action; the sticky header repeats it after the hero scrolls away (today\'s behaviour).');}
+
+/* ---------- answers ---------- */
+function ansVisible(a){if(a.kind!=='tax')return true;return S.tax==='rev';}
+function ansBlock(a,opts){opts=opts||{};var held=!ansVisible(a);
+ if(held&&S.view!=='draft')return '';
+ var meta=a.kind==='tax'
+  ?(S.tax==='rev'?t('reviewedBy')+' '+esc(t('accountant'))+' · '+t('lastRev')+' '+fdIso(a.date):'')
+  :t('updated')+' '+fdIso(a.date);
+ return '<article class="ans'+(held?' held':'')+'" id="a-'+a.id+'" data-ans="'+esc((a.q[S.lang]+' '+a.a[S.lang]).toLowerCase())+'">'+
+  (held?'<span class="chip c-held">Not published · awaiting named reviewer (MUT-2247)</span>':'')+
+  '<h3 class="h3">'+esc(a.q[S.lang])+'</h3><p>'+esc(a.a[S.lang])+'</p>'+
+  '<div class="meta">'+t('source')+': <span dir="ltr">'+esc(a.src)+'</span>'+(meta?' · '+meta:'')+' · <a class="link">'+t('full')+'</a></div>'+
+  (opts.first?note('Answer block: h3 = the question as people ask it. First paragraph = 40–60 word direct answer, first sentence answers on its own. Then source, date, and the full page (blog C post / tool / help). FAQPage JSON-LD is generated from this same JSON: Question.name = h3, acceptedAnswer.text = paragraph.'):'')+
+  (held?note('Held: the build skips tax answers without reviewer + lastReviewed. Public page and llms.txt never show this block; shown here only in Draft view.'):'')+
+  '</article>';}
+function answersList(filter){var out='',first=true;ANSWERS.forEach(function(a){if(filter&&!filter(a))return;var h=ansBlock(a,{first:first});if(h){out+=h;first=false;}});return out;}
+
+/* ---------- places ---------- */
+function factRow(f){
+ var v=f.v?esc(f.v[S.lang]):'';
+ if(S.view==='draft'){
+  if(f.st==='none')return '<div class="k">'+t('f_'+f.k)+'</div><div><span class="chip c-none">'+t('notChecked')+'</span></div>';
+  if(f.st==='found')return '<div class="k">'+t('f_'+f.k)+'</div><div>'+v+'<div class="src">'+t('source')+': <span dir="ltr">'+esc(f.src)+'</span> · <span class="chip c-pend">'+t('found')+'</span></div></div>';
+  return '<div class="k">'+t('f_'+f.k)+'</div><div>'+v+' <span class="chip c-pend">'+t('pending')+'</span></div>';}
+ if(!isVerified(f))return '';
+ return '<div class="k">'+t('f_'+f.k)+'</div><div>'+v+'<div class="src">'+t('source')+': <span dir="ltr">'+esc(f.src||'(authority site)')+'</span> · '+t('checked')+' '+fd(2026,11,18)+'</div></div>';}
+function townCard(t0){var e=entryOf(t0);
+ var al=t0.alias?'<p class="small muted" style="margin:0 0 6px">'+esc(t('alias').replace('{a}',t0.n[S.lang]).replace('{p}',t0.pn[S.lang]))+'</p>':'';
+ return '<div class="card" id="town-'+t0.id+'"><div class="head" style="display:flex;gap:10px;align-items:center">'+ico('workplace')+'<h3 class="h3" style="margin:0">'+esc(t0.n[S.lang])+(t0.alias?' · '+esc(e.n[S.lang]):'')+'</h3></div>'+al+
+ '<div class="facts">'+e.facts.map(factRow).join('')+'</div></div>';}
+function placesSection(mode,opts){opts=opts||{};
+ var towns=pickable();
+ if(!towns.length)return note('Town offices: NOT RENDERED. No town has '+MIN_VERIFIED+' verified facts yet (pass 1 verified none). The section, its nav anchor and its areaServed entries all wait for the "Places: verified local facts" ticket.');
+ var cur=townById(S.town[mode]);if(!cur||towns.indexOf(cur)<0)cur=towns[0];
+ var chips='<nav class="towns" aria-label="'+t('allTowns')+'">'+towns.map(function(x){return '<a href="#town-'+x.id+'" class="'+(x===cur&&S.js==='on'?'on':'')+'" data-town="'+mode+':'+x.id+'">'+esc(x.n[S.lang])+'</a>';}).join('')+'</nav>';
+ var body;
+ if(S.js==='off'){body=chips+'<div style="display:grid;gap:12px">'+towns.map(townCard).join('')+'</div>'+note('JS off: every listed town is prerendered in order, the chips are plain #town-… anchors. No select.');}
+ else{body='<label class="field" style="max-width:320px">'+t('town')+'<select data-k="town" data-frame="'+mode+'">'+towns.map(function(x){return '<option value="'+x.id+'"'+(x===cur?' selected':'')+'>'+esc(x.n[S.lang])+'</option>';}).join('')+'</select></label>'+chips+townCard(cur);}
+ return '<section class="sec" id="offices"><h2 class="h2">'+(opts.title||t('placesT'))+'</h2>'+
+  note('Town picker = a lookup over public facts, not a question about the person: nothing is stored, nothing changes elsewhere on the page, no profile. One page; every town prerendered as an #anchor; no per-town URL (no doorway pages). Missing icon for "place": '+'<b>needs place icon</b> (custom set has workplace, pin = pushpin only).')+body+'</section>';}
+
+/* B: towns as questions inside Answers */
+function townQuestions(mode){var towns=pickable();
+ if(!towns.length)return note('Questions by town: NOT RENDERED (no town has '+MIN_VERIFIED+' verified facts).');
+ var openId=S.town[mode];
+ return '<div id="by-town"><h3 class="h3" style="margin-top:16px">'+t('byTown')+'</h3>'+note('Each town is a question: "Which offices serve Sakhnin?" Its answer is only the verified facts. Aliases (Beit Hanina, Shuafat, Jaffa, Musmus, Tarshiha) open the parent authority. These are NOT in FAQPage (a fact table is not a 40–60 word answer).')+
+ towns.map(function(x){return '<details class="qtown"'+(x.id===openId?' open':'')+'><summary data-town="'+mode+':'+x.id+'">'+esc(t('townQ').replace('{t}',x.n[S.lang]))+'</summary>'+townCard(x)+'</details>';}).join('')+'</div>';}
+
+/* ---------- page parts ---------- */
+function header(mode,cur){
+ var items=S.alt==='C'?[['help'],['tools'],['answers'],['features'],['blog']]:[['help'],['tools'],['features'],['blog']];
+ return '<header class="hdr"><span class="logo">'+(S.lang==='ar'?'متابعة':'MTB3A')+'</span><nav class="nav">'+items.map(function(i){return '<a class="'+(cur===i[0]?'cur':'')+'">'+t(i[0])+'</a>';}).join('')+'</nav><span class="hsp"></span>'+
+ (mode==='ph'?'<span class="slot" style="width:40px;height:32px;padding:0;font-size:9px">menu</span>':'<span class="small muted">'+ico('language')+'</span><a class="link small">'+t('signIn')+'</a>')+'</header>';}
+function hero(mode){
+ return '<section class="sec"><div class="hero"><div><h1 class="h1">'+t('heroL1')+'<br>'+t('heroL2')+'</h1><p class="muted" style="font-size:18px;margin:12px 0 0">'+t('heroSub')+'</p>'+appAction(mode)+'</div>'+
+ '<div class="slot" style="height:'+(mode==='ph'?180:300)+'px">Existing hero visual (PhoneCapture, unchanged)</div></div></section>';}
+function storyGrid(mode){
+ return '<section class="sec"><h2 class="h2">'+t('storyT')+'</h2><div class="story">'+L[S.lang].ch.map(function(c,i){return '<div><div class="slot">existing chapter mock '+(i+1)+'</div><div class="h3" style="font-size:16px">'+c+'</div></div>';}).join('')+'</div><p><a class="link">'+t('allFeatures')+'</a></p>'+note('Condensed: the nine chapters become four cards (receipts, invoices, accountant, clients); the rest move to /features (W4 A). No sums in any mock.')+'</section>';}
+function storyRows(){
+ return '<section class="sec"><h2 class="h2">'+t('storyT')+'</h2>'+L[S.lang].ch.map(function(c,i){return '<div class="storyrow"><span class="slot" style="width:64px;height:64px;flex:none">mock '+(i+1)+'</span><span class="h3" style="margin:0;font-size:16px">'+c+'</span></div>';}).join('')+'<p><a class="link">'+t('allFeatures')+'</a></p></section>';}
+function storyFull(mode){
+ return '<section class="sec">'+L[S.lang].ch.map(function(c,i){return '<div class="grid2" style="align-items:center;margin:'+(i?'24px':'0')+' 0 0"><div><h2 class="h2" style="margin:0">'+c+'</h2></div><div class="slot" style="height:'+(mode==='ph'?120:180)+'px">existing chapter '+(i+1)+'</div></div>';}).join('')+note('C keeps today\'s chapter story as it is (only four of nine shown here).')+'</section>';}
+function tail(){
+ return '<section class="sec"><div class="slot" style="height:90px">'+t('pricing')+' · existing PricingSection, unchanged (prices before VAT)</div></section>'+
+ '<section class="sec"><div class="slot" style="height:60px">'+t('privacy')+' · existing PrivacyBand</div></section>'+
+ '<footer class="foot">© MTB3A · Barmajiyat · '+t('help')+' · '+t('tools')+' · '+t('features')+' · '+t('blog')+'</footer>';}
+function answersSection(mode,opts){opts=opts||{};
+ var list=answersList(opts.filter);
+ return '<section class="sec" id="answers"><h2 class="h2">'+t('answersT')+'</h2>'+
+ (mode==='dk'&&!opts.one?'<div class="two"><div>'+answersList(function(a){return a.kind!=='tax'&&a.topic==='product';})+'</div><div>'+answersList(function(a){return !(a.kind!=='tax'&&a.topic==='product');})+'</div></div>':list)+
+ (opts.extra||'')+(opts.more?'<p><a class="link">'+t('allAnswers')+'</a></p>':'')+
+ note('Today\'s FAQ section becomes this section: one list, no duplicate FAQ further down. A language with no answer for a question simply has no block (no fallback text in another language).')+'</section>';}
+
+/* ---------- alternatives ---------- */
+function pageA(mode){
+ var tools='<section class="sec" id="tools"><h2 class="h2">'+t('tools')+'</h2><div class="grid2">'+vatTool()+dueTool()+'</div>'+note('Tools band: the two live W4 calculators, compact. Results only; the app action stays the hero\'s (one per page). "Open the calculator" goes to the full B+C tool page, which has its own CTA under the result.')+'</section>';
+ if(S.page==='places')return header(mode,'')+'<div class="urlbar">mtb3a.com/'+(S.lang==='ar'?'':S.lang+'/')+'#town-'+S.town[mode]+'</div>'+note('A · Places = the same home page, scrolled to #offices (anchor from Google, an assistant or the nav).')+placesSection(mode)+tail();
+ return header(mode,'')+hero(mode)+tools+answersSection(mode)+storyGrid(mode)+placesSection(mode)+tail();}
+function pageB(mode){
+ var tabs='<div class="tabs" role="tablist"><button class="'+(S.bTab!=='due'?'on':'')+'" data-set="bTab:vat">'+t('vat')+'</button><button class="'+(S.bTab==='due'?'on':'')+'" data-set="bTab:due">'+t('dueOn')+'</button></div>';
+ var heroB='<section class="sec"><div class="bhero" style="max-width:'+(mode==='ph'?'none':'640px')+';margin:0 auto"><h1 class="h1" style="font-size:'+(mode==='ph'?28:40)+'px">'+t('bH1')+'</h1><p class="muted">'+t('bSub')+'</p>'+tabs+(S.bTab==='due'?dueTool(true):vatTool(true))+appAction(mode)+'</div>'+note('B: the calculator IS the hero (H1 names the job). The app action sits right under the result (W4 rule). The product story drops below the answers.')+'</section>';
+ if(S.page==='places')return header(mode,'tools')+'<div class="urlbar">mtb3a.com/'+(S.lang==='ar'?'':S.lang+'/')+'#by-town</div>'+note('B · Places = "Questions by town" inside Answers, one expanded.')+'<section class="sec">'+townQuestions(mode)+'</section>'+tail();
+ return header(mode,'tools')+heroB+answersSection(mode,{one:true,extra:townQuestions(mode)})+storyRows()+tail();}
+function pageC(mode){
+ if(S.page==='places'){
+  var topics=['product','terms','tax','towns'].map(function(k){return '<a class="pill" href="#t-'+k+'">'+t('topics')[k]+'</a>';}).join('');
+  var groups=['product','terms','tax'].map(function(k){var l=answersList(function(a){return a.topic===k;});return l?'<h2 class="h2" id="t-'+k+'" style="font-size:20px;margin-top:20px">'+t('topics')[k]+'</h2>'+l:'';}).join('');
+  return header(mode,'answers')+'<div class="urlbar">mtb3a.com/'+(S.lang==='ar'?'':S.lang+'/')+'answers</div><section class="sec"><h1 class="h1" style="font-size:'+(mode==='ph'?28:40)+'px">'+t('answersT')+'</h1>'+
+   (S.js==='on'?'<input class="search" data-k="q" placeholder="'+t('search')+'" value="'+esc(S.q)+'"><p class="small muted" data-nomatch hidden>'+t('noMatch')+'</p>':'')+
+   '<div class="topics">'+topics+'</div><div data-list>'+groups+'</div>'+note('C: one hub page per language (/answers, /en/answers, /he/answers). Search filters the prerendered list in place; JS off shows everything. Each answer still has its own full page (blog C post).')+'</section>'+placesSection(mode)+tail();}
+ var strip='<section class="sec" id="tools"><div class="strip"><a>'+ico('vat-period')+'<span><b>'+t('vatTitle')+'</b><br><span class="small muted num">1,000.00 ₪ + 18% = 1,180.00 ₪</span></span></a><a>'+ico('calendar')+'<span><b>'+t('dueTitle')+'</b><br><span class="small muted">'+fd(2027,2,10)+' · '+(S.lang==='he'?'שוטף+60':S.lang==='ar'?'جاري+60':'end of month +60')+' → '+fd(2027,4,30)+'</span></span></a></div>'+note('C: a strip of two links with a worked example each, no live calculator on home.')+'</section>';
+ var top='<section class="sec"><h2 class="h2">'+t('answersT')+'</h2>'+answersList(function(a){return a.kind!=='tax'&&(a.id==='tax-invoice-arabic'||a.id==='eom-60'||a.id==='accountant-access');})+'<p><a class="link">'+t('allAnswers')+'</a></p>'+note('Home shows three answers (with FAQPage for those three only); the rest live on /answers.')+'</section>';
+ return header(mode,'')+hero(mode)+strip+storyFull(mode)+top+tail();}
+
+var INFO={
+A:{name:'A · Story home, answers added',rec:true,thesis:'The home keeps its share-not-log story and gains a tools band, an Answers section (today\'s FAQ, rewritten as quotable answers) and one "Your town\'s offices" lookup, all on one URL per language.',
+ best:'Exactly what Basel asked: tools + answers + places on the landing page. One URL earns every link and citation. Smallest change to the approved story and the W4 nav.',
+ costs:'A longer home (text only, so cheap on 3G). Places live on the home, so the home\'s quality depends on the facts pass. Story condensed from nine chapters to four cards.',
+ learns:'Bing Webmaster AI guidance (headings, FAQ sections, sources, freshness on the page); Green Invoice and iCount calculators (tools as link earners); a GOV.UK-style "find your local council" lookup (one page, many places).'},
+B:{name:'B · The tool is the front door',thesis:'The home opens on the calculator (VAT / due date); answers follow; each town becomes a question inside Answers ("Which offices serve Sakhnin?").',
+ best:'The visitor from Google or an assistant gets a working number in the first screen; the highest tool use; the app action sits right under a result, where intent peaks.',
+ costs:'Drops the share-not-log story (GTM 2026-12-11) below the fold; one tool wins the hero; "a question per town" drifts toward the per-city pattern Google calls doorway; duplicates the tool pages\' own job.',
+ learns:'iCount /vat-calculator and Green Invoice calculators (tool-first pages); answer engines\' answer-first layout.'},
+C:{name:'C · An answer hub beside the story',thesis:'Home stays the product story with a slim tools strip and three top answers; a separate /answers hub holds every answer by topic, with search, and the town offices lookup.',
+ best:'Room to grow (dozens of answers, topics, search) without lengthening the home; reference content kept apart from the sales story; one hub page per language.',
+ costs:'Answers are mostly one click from the landing page, against the brief; a new URL must earn authority; adds "Answers" to the approved W4 nav (Help · Tools · Features · Blog).',
+ learns:'Rivhit\'s knowledge base and Morning\'s guide library (aeo.md §5: 408 and 244 pages); the W4 blog C list (one searchable list).'}};
+
+function renderInfo(){var i=INFO[S.alt];
+ document.getElementById('altinfo').innerHTML='<h2>'+i.name+(i.rec?'<span class="rec">Recommended</span>':'')+'</h2><dl><dt>Thesis</dt><dd>'+i.thesis+'</dd><dt>Best at</dt><dd>'+i.best+'</dd><dt>Costs</dt><dd>'+i.costs+'</dd><dt>Learns from</dt><dd>'+i.learns+'</dd></dl>';}
+function renderLd(){
+ var shown=ANSWERS.filter(function(a){if(!ansVisible(a))return false;if(S.alt==='C'&&S.page==='home')return a.kind!=='tax'&&(a.id==='tax-invoice-arabic'||a.id==='eom-60'||a.id==='accountant-access');return true;});
+ var ld={'@context':'https://schema.org','@type':'FAQPage',inLanguage:S.lang,mainEntity:shown.map(function(a){return {'@type':'Question',name:a.q[S.lang],acceptedAnswer:{'@type':'Answer',text:a.a[S.lang],url:'https://mtb3a.com'+(S.lang==='ar'?'':'/'+S.lang)+a.link}};})};
+ document.getElementById('ld').textContent=JSON.stringify(ld,null,2);}
+function frame(mode){
+ var body=S.alt==='A'?pageA(mode):S.alt==='B'?pageB(mode):pageC(mode);
+ return '<div class="fwrap"><p class="flabel">'+(mode==='dk'?'Desktop · 1000 px':'Phone · 375 px')+'</p><div class="frame '+mode+(S.notes==='off'?' nonotes':'')+'" dir="'+(S.lang==='en'?'ltr':'rtl')+'" lang="'+S.lang+'"><div class="scroll"><div class="pg">'+body+'</div></div></div></div>';}
+function render(){
+ var root=document.documentElement;root.setAttribute('data-theme',S.theme);root.lang=S.lang;root.dir=S.lang==='en'?'ltr':'rtl';
+ document.querySelectorAll('.chrome [data-set]').forEach(function(b){var p=b.getAttribute('data-set').split(':');b.classList.toggle('on',String(S[p[0]])===p[1]);});
+ renderInfo();
+ document.getElementById('app').innerHTML=frame('dk')+frame('ph');
+ renderLd();applySearch();
+ try{localStorage.setItem('mut2248wf',JSON.stringify(S));}catch(e){}}
+function refreshCalcs(){document.querySelectorAll('[data-out="vat"]').forEach(function(n){n.innerHTML=vatOut();});document.querySelectorAll('[data-out="due"]').forEach(function(n){n.innerHTML=dueOut();});}
+function applySearch(){var q=(S.q||'').trim().toLowerCase();
+ document.querySelectorAll('[data-list]').forEach(function(list){var any=false;list.querySelectorAll('[data-ans]').forEach(function(a){var hit=!q||a.getAttribute('data-ans').indexOf(q)>=0;a.style.display=hit?'':'none';if(hit)any=true;});
+  var nm=list.parentNode.querySelector('[data-nomatch]');if(nm)nm.hidden=any;});}
+
+document.addEventListener('click',function(e){
+ var el=e.target.closest('[data-set],[data-town],[data-act]');if(!el)return;
+ if(el.hasAttribute('data-set')){var p=el.getAttribute('data-set').split(':');var v=p[1];if(p[0]==='dueDays')v=+v;S[p[0]]=v;render();return;}
+ if(el.hasAttribute('data-town')){e.preventDefault();var q=el.getAttribute('data-town').split(':');if(S.js==='off'){return;}S.town[q[0]]=q[1];render();return;}
+ if(el.getAttribute('data-act')==='copy'){var old=el.textContent;el.textContent='✓';setTimeout(function(){el.textContent=old;},1200);}
+});
+document.addEventListener('input',function(e){var k=e.target.getAttribute&&e.target.getAttribute('data-k');if(!k)return;
+ if(k==='vatAmt'||k==='dueDate'){S[k]=e.target.value;document.querySelectorAll('[data-k="'+k+'"]').forEach(function(n){if(n!==e.target)n.value=e.target.value;});refreshCalcs();}
+ else if(k==='q'){S.q=e.target.value;document.querySelectorAll('[data-k="q"]').forEach(function(n){if(n!==e.target)n.value=e.target.value;});applySearch();}
+ try{localStorage.setItem('mut2248wf',JSON.stringify(S));}catch(err){}});
+document.addEventListener('change',function(e){if(e.target.getAttribute&&e.target.getAttribute('data-k')==='town'){S.town[e.target.getAttribute('data-frame')]=e.target.value;render();}});
+render();
+})();
+</script>
+</body>
+</html>

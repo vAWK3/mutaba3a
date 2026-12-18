@@ -2,6 +2,8 @@ import type { UserLocale } from '../repositories/ports.js';
 import { SUPPORT_CATEGORIES } from '../support/priority.js';
 import { SUPPORT_CATEGORY_LABEL } from '../email/templates/support-copy.js';
 import type { PushKind } from './ports.js';
+import { documentNumberLabel } from '../issuing/labels.js';
+import { PAPER_KINDS } from '../business-papers/papers.js';
 
 /**
  * MUT-780 (ADR-352): the words of each push, Arabic, English and Hebrew, minimal. Never an address or an amount. Names only
@@ -13,6 +15,18 @@ export interface PushCopy {
 }
 
 type Vars = Readonly<Record<string, number>>;
+
+/** MUT-2010: the quote's printed number (QT-0012), left to right inside any text. */
+const quoteLabel = (v: Vars) => `\u2066${documentNumberLabel('QUOTE', v.number ?? 0)}\u2069`;
+
+/** MUT-2012: «<kind label>» expires in n days, or expired (n = 0). */
+function paperLine(locale: 'ar' | 'en' | 'he', v: Vars): string {
+  const label = PAPER_KINDS[v.kind ?? -1]?.labels[locale] ?? { ar: 'مستند المصلحة', en: 'A business paper', he: 'מסמך עסקי' }[locale];
+  const days = v.days ?? 0;
+  if (locale === 'ar') return days <= 0 ? `انتهت صلاحية ${label}` : `تنتهي صلاحية ${label} خلال ${days} ${days >= 3 && days <= 10 ? 'أيام' : 'يومًا'}`;
+  if (locale === 'he') return days <= 0 ? `התוקף של ${label} פג` : `התוקף של ${label} יפוג בעוד ${days} ימים`;
+  return days <= 0 ? `${label} has expired` : `${label} expires in ${days} days`;
+}
 
 const EN_TITLE = 'MTB3A';
 const AR_TITLE = 'متابعة';
@@ -138,6 +152,18 @@ const COPY: Record<PushKind, Record<UserLocale, (v: Vars, n: Names) => PushCopy>
     ar: (_v, n) => ({ title: AR_TITLE, body: n.employee?.trim() ? `${rtlName(n.employee)} أرسل/ت نموذج 101` : 'وصل نموذج 101 جديد' }),
     en: (_v, n) => ({ title: EN_TITLE, body: n.employee?.trim() ? `${n.employee.trim()} sent Form 101` : 'A new Form 101 arrived' }),
     he: (_v, n) => ({ title: HE_TITLE, body: n.employee?.trim() ? `${rtlName(n.employee)} שלח/ה טופס 101` : 'התקבל טופס 101 חדש' }),
+  },
+  // MUT-2010: the quote's number only (ADR-352): no customer name, no amount on the lock screen.
+  quote_accepted: {
+    ar: (v) => ({ title: AR_TITLE, body: `قُبِل عرض السعر ${quoteLabel(v)}` }),
+    en: (v) => ({ title: EN_TITLE, body: `Quote ${quoteLabel(v)} was accepted` }),
+    he: (v) => ({ title: HE_TITLE, body: `הצעת המחיר ${quoteLabel(v)} התקבלה` }),
+  },
+  // MUT-2012: the paper's kind and the days left; never its number or file name.
+  business_paper_expiring: {
+    ar: (v) => ({ title: AR_TITLE, body: paperLine('ar', v) }),
+    en: (v) => ({ title: EN_TITLE, body: paperLine('en', v) }),
+    he: (v) => ({ title: HE_TITLE, body: paperLine('he', v) }),
   },
   // MUT-1251: the operator's test push (`push:test`), the same line on every phone.
   test: {

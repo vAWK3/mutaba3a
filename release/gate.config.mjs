@@ -50,6 +50,8 @@ export default {
           { path: '/en/privacy', status: 200, text: 'hreflang="x-default"' },
           { path: '/robots.txt', status: 200, text: 'Sitemap:' },
           { path: '/sitemap.xml', status: 200, text: '<urlset' },
+          // MUT-2019: llms.txt for AI assistants.
+          { path: '/llms.txt', status: 200, text: '# MTB3A', header: { 'content-type': 'text/plain; charset=utf-8' } },
           { path: '/mut-691-no-such-page', status: 404, text: 'href="/"' },
           // The Malafat OAuth client identity document (MUT-387): Malafat reads it from here.
           { path: '/.well-known/oauth-client.json', status: 200, text: '"client_name": "MTB3A"' },

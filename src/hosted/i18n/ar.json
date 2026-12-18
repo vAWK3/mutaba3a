@@ -27,6 +27,264 @@
     "loadingSlow": "ما زلنا نحمّل…"
   },
   "hosted": {
+      "remind": {
+        "action": "تذكير",
+        "title": "تذكير {name}",
+        "message": "الرسالة",
+        "statementLink": "رابط كشف الحساب",
+        "whatsapp": "واتساب",
+        "mail": "بريد",
+        "copy": "نسخ",
+        "mobile": "رقم الهاتف",
+        "email": "البريد",
+        "addMobile": "إضافة رقم الهاتف",
+        "addEmail": "إضافة بريد",
+        "remindedToday": "ذُكّر اليوم",
+        "remindedAgo": {
+          "zero": "ذُكّر قبل {count} يوم",
+          "one": "ذُكّر قبل يوم",
+          "two": "ذُكّر قبل يومين",
+          "few": "ذُكّر قبل {count} أيام",
+          "many": "ذُكّر قبل {count} يومًا",
+          "other": "ذُكّر قبل {count} يوم"
+        },
+        "askAgain": {
+          "zero": "ذكّرته قبل {count} يوم عبر {channel}. تذكير مرة أخرى؟",
+          "one": "ذكّرته قبل يوم عبر {channel}. تذكير مرة أخرى؟",
+          "two": "ذكّرته قبل يومين عبر {channel}. تذكير مرة أخرى؟",
+          "few": "ذكّرته قبل {count} أيام عبر {channel}. تذكير مرة أخرى؟",
+          "many": "ذكّرته قبل {count} يومًا عبر {channel}. تذكير مرة أخرى؟",
+          "other": "ذكّرته قبل {count} يوم عبر {channel}. تذكير مرة أخرى؟"
+        },
+        "askAgainToday": "ذكّرته اليوم عبر {channel}. تذكير مرة أخرى؟",
+        "remindAgain": "تذكير مرة أخرى",
+        "toastReminded": "ذُكّر {name}",
+        "toastCopied": "نُسخت الرسالة",
+        "undo": "تراجع",
+        "noLate": "لا متأخرات",
+        "linkErr": "تعذّر تجهيز رابط كشف الحساب.",
+        "retry": "إعادة المحاولة",
+        "offline": "لا يوجد اتصال",
+        "history": "التذكيرات",
+        "noHistory": "لا تذكيرات بعد",
+        "channel": {
+          "whatsapp": "واتساب",
+          "email": "بريد",
+          "copy": "نسخ",
+          "document_email": "بريد"
+        },
+        "byCustomer": "حسب الزبون",
+        "documentsView": "المستندات",
+        "viewSwitch": "العرض",
+        "lateDocs": {
+          "zero": "{count} مستند متأخر",
+          "one": "مستند واحد متأخر",
+          "two": "مستندان متأخران",
+          "few": "{count} مستندات متأخرة",
+          "many": "{count} مستندًا متأخرًا",
+          "other": "{count} مستند متأخر"
+        },
+        "lateBy": {
+          "zero": "متأخر {count} يوم",
+          "one": "متأخر يومًا واحدًا",
+          "two": "متأخر يومين",
+          "few": "متأخر {count} أيام",
+          "many": "متأخر {count} يومًا",
+          "other": "متأخر {count} يوم"
+        },
+        "lateGroup": "متأخرون في الدفع",
+        "oneByOne": "تذكيرهم واحدًا واحدًا",
+        "hideWeek": "إخفاء حتى الأسبوع القادم",
+        "hiddenToast": "أُخفيت حتى الأسبوع القادم",
+        "skip": "تخطي",
+        "queueDone": "انتهيت من القائمة",
+        "ofN": "{i} من {n}",
+        "messageLanguage": "لغة الرسالة",
+        "currencyChoice": "العملة",
+        "documentsTicked": "المستندات"
+      },
+      "quote": {
+        "accepted": "مقبول",
+        "shareLink": "مشاركة الرابط",
+        "markAccepted": "تسجيل القبول",
+        "undoMark": "تراجع",
+        "copy": "نسخ",
+        "copied": "نُسخ الرابط",
+        "whatsapp": "واتساب",
+        "mail": "بريد",
+        "mailSubject": "{number}",
+        "shareMessage": "{number}: {url}",
+        "markName": "الاسم",
+        "markDay": "التاريخ",
+        "failed": "لم يُحفظ. حاول مجددًا."
+      },
+      "papers": {
+        "whatsapp": "واتساب",
+        "mail": "بريد",
+        "copyLink": "نسخ الرابط",
+        "until": "حتى {date}",
+        "expiresIn": {
+          "one": "ينتهي بعد يوم",
+          "two": "ينتهي بعد يومين",
+          "few": "ينتهي بعد {count} أيام",
+          "many": "ينتهي بعد {count} يومًا",
+          "other": "ينتهي بعد {count} يوم"
+        },
+        "expiresToday": "ينتهي اليوم",
+        "expired": "انتهى في {date}",
+        "add": "أضف",
+        "edit": "تعديل",
+        "share": "مشاركة",
+        "open": "فتح",
+        "remove": "حذف",
+        "removed": "حُذف {paper}",
+        "undo": "تراجع",
+        "checking": "يُفحص الملف",
+        "loadErr": "تعذّر تحميل الأوراق",
+        "retry": "حاول مجددًا",
+        "offline": "لا اتصال",
+        "editTitle": "{paper}",
+        "file": "الملف",
+        "drop": "أفلت ملفًا هنا أو اخترْه",
+        "fileTypes": "PDF أو JPG أو PNG · حتى 15 ميغابايت",
+        "replaceFile": "اختر ملفًا آخر",
+        "issuedOn": "تاريخ الإصدار · اختياري",
+        "expiresOn": "تاريخ الانتهاء · اختياري",
+        "errType": "نوع الملف غير مدعوم",
+        "errSize": "الملف فارغ أو أكبر من 15 ميغابايت",
+        "saveErr": "لم تُحفظ الورقة",
+        "shareTitle": "مشاركة {paper}",
+        "linkFor": "الرابط صالح لـ",
+        "days": {
+          "one": "يوم",
+          "two": "يومين",
+          "few": "{count} أيام",
+          "many": "{count} يومًا",
+          "other": "{count} يوم"
+        },
+        "linkCopied": "نُسخ الرابط",
+        "linkErr": "لم يُنشأ الرابط",
+        "linkCap": "هناك 10 روابط فعّالة. أوقف أحدها أولًا.",
+        "notReady": "الملف ما زال قيد الفحص",
+        "active": "روابط فعّالة",
+        "opened": "فُتح: {count}",
+        "ends": "ينتهي {date}",
+        "stop": "أوقف",
+        "stopped": "أُوقف الرابط",
+        "channelGroup": "مشاركة عبر",
+        "readOnly": "للقراءة فقط",
+        "openErr": "تعذّر فتح الملف"
+      },
+      "priceList": {
+        "title": "قائمة الأسعار",
+        "noName": "بلا اسم {language}",
+        "lang": {
+          "ar": "العربية",
+          "en": "الإنجليزية",
+          "he": "العبرية"
+        },
+        "saveLine": "إضافة إلى قائمة الأسعار",
+        "savedToast": "أُضيف إلى قائمة الأسعار",
+        "exists": "موجود في قائمة الأسعار",
+        "failed": "لم يُحفظ. حاول مجددًا.",
+        "changedMeanwhile": "تغيّر في الأثناء. افتحه من جديد.",
+        "newItem": "بند جديد",
+        "editItem": "تعديل البند",
+        "save": "حفظ",
+        "suggestedTitle": "مقترح",
+        "suggested": {
+          "zero": "كتبته {count} مرة",
+          "one": "كتبته مرة واحدة",
+          "two": "كتبته مرتين",
+          "few": "كتبته {count} مرات",
+          "many": "كتبته {count} مرة",
+          "other": "كتبته {count} مرة"
+        },
+        "active": "فعّالة",
+        "archived": "مؤرشفة",
+        "search": "بحث",
+        "unreachable": "تعذّر تحميل قائمة الأسعار.",
+        "retry": "حاول مجددًا",
+        "noMatch": "لا نتائج",
+        "empty": "لا بنود بعد",
+        "kind": {
+          "SERVICE": "خدمة",
+          "GOODS": "بضاعة"
+        },
+        "vat": "ضريبة القيمة المضافة",
+        "vatStandard": "ضريبة 18%",
+        "vatExempt": "معفى",
+        "used": {
+          "zero": "استُعمل {count} مرة",
+          "one": "استُعمل مرة واحدة",
+          "two": "استُعمل مرتين",
+          "few": "استُعمل {count} مرات",
+          "many": "استُعمل {count} مرة",
+          "other": "استُعمل {count} مرة"
+        },
+        "archivedToast": "أُرشف {name}",
+        "undo": "تراجع",
+        "archive": "أرشفة",
+        "restore": "استعادة",
+        "nameIn": "الاسم ({language})",
+        "nameRequired": "اكتب اسمًا",
+        "currency": "العملة",
+        "unit": "الوحدة"
+      },
+      "repeat": {
+        "title": "تكرار",
+        "action": "تكرار…",
+        "newRepeat": "تكرار جديد",
+        "edit": "تعديل",
+        "save": "حفظ التكرار",
+        "everyLabel": "كل",
+        "every": {
+          "1": "شهر",
+          "2": "شهرين",
+          "12": "سنة"
+        },
+        "everyLine": {
+          "1": "كل شهر",
+          "2": "كل شهرين",
+          "12": "كل سنة"
+        },
+        "onDay": "في يوم",
+        "lastDay": "آخر يوم",
+        "dayN": "يوم {day}",
+        "first": "أول مرة",
+        "firstInvalid": "اختر تاريخًا بعد اليوم",
+        "ends": "ينتهي",
+        "never": "أبدًا",
+        "afterN": "بعد عدد من المرات",
+        "onDate": "في تاريخ",
+        "times": "المرات",
+        "endInvalid": "تحقق من النهاية",
+        "afterCount": {
+          "zero": "بعد {count} مرة",
+          "one": "بعد مرة واحدة",
+          "two": "بعد مرتين",
+          "few": "بعد {count} مرات",
+          "many": "بعد {count} مرة",
+          "other": "بعد {count} مرة"
+        },
+        "until": "حتى {date}",
+        "toastSet": "يتكرر كل {every} · التالي {next}",
+        "notSaved": "لم يُحفظ. حاول مجددًا.",
+        "changedMeanwhile": "تغيّر في الأثناء. افتحه من جديد.",
+        "paused": "متوقّف مؤقتًا",
+        "repeatsEvery": "يتكرر كل {every} · التالي {next}",
+        "resume": "استئناف",
+        "pause": "إيقاف مؤقت",
+        "skipNext": "تخطي القادم",
+        "skippedToast": "تُخطّي {date}",
+        "undo": "تراجع",
+        "endRepeat": "إنهاء التكرار",
+        "endAsk": "إنهاء التكرار؟ {count} في «للإصدار» تبقى.",
+        "endAskNone": "إنهاء التكرار؟",
+        "repeating": "متكررة",
+        "late": "متأخر",
+        "skip": "تخطي"
+      },
     "officeBook": {
       "recordIncome": "تسجيل دخل",
       "band": "دفتر {client}",
@@ -67,16 +325,111 @@
       "hidden": "تم إخفاء المصاريف الشخصية",
       "undo": "تراجع"
     },
+    "transfer": {
+      "errors": {
+        "network": "لا يوجد اتصال. حاول مرة أخرى."
+      },
+      "import": {
+        "title": "استيراد من ملف",
+        "kind": "ماذا تستورد",
+        "customers": "الزبائن",
+        "suppliers": "الموردون",
+        "fileTypes": "CSV أو Excel · حتى 5 ميغابايت · حتى 2000 صف",
+        "choose": "اختيار ملف",
+        "tooLarge": "الملف أكبر من 5 ميغابايت",
+        "failed": "تعذّر استيراد الملف",
+        "rows": "{count} صف",
+        "columns": "الأعمدة",
+        "column": "العمود في الملف",
+        "fills": "يذهب إلى",
+        "skipColumn": "بدون استيراد",
+        "nameNeeded": "اختر عمود الاسم",
+        "check": "تحقق",
+        "back": "رجوع",
+        "cancel": "إلغاء",
+        "field": {
+          "name": "الاسم",
+          "taxId": "الرقم الضريبي",
+          "email": "البريد الإلكتروني",
+          "phone": "الهاتف",
+          "address": "العنوان",
+          "contactName": "جهة الاتصال",
+          "kind": "النوع",
+          "country": "الدولة",
+          "registrationNo": "رقم التسجيل"
+        },
+        "counts": "{create} جديد · {duplicate} موجود · {invalid} غير صالح",
+        "rowN": "الصف {n}",
+        "outcome": {
+          "duplicate": "موجود",
+          "duplicate_in_file": "يكرر الصف {n}",
+          "invalid": "غير صالح"
+        },
+        "decision": {
+          "skip": "تخطّي",
+          "create": "إنشاء رغم ذلك",
+          "merge": "ملء الحقول الفارغة"
+        },
+        "run": {
+          "zero": "استيراد {count}",
+          "one": "استيراد {count}",
+          "two": "استيراد {count}",
+          "few": "استيراد {count}",
+          "many": "استيراد {count}",
+          "other": "استيراد {count}"
+        },
+        "imported": {
+          "zero": "تم استيراد {count}",
+          "one": "تم استيراد {count}",
+          "two": "تم استيراد {count}",
+          "few": "تم استيراد {count}",
+          "many": "تم استيراد {count}",
+          "other": "تم استيراد {count}"
+        },
+        "result": "{created} أُنشئ · {merged} حُدّث · {skipped} تُخطّي · {refused} رُفض",
+        "another": "استيراد ملف آخر"
+      },
+      "export": {
+        "title": "تصدير",
+        "list": "القائمة",
+        "format": "نوع الملف",
+        "run": "تصدير",
+        "done": {
+          "zero": "صُدّر {count} صف",
+          "one": "صُدّر {count} صف",
+          "two": "صُدّر {count} صف",
+          "few": "صُدّر {count} صفوف",
+          "many": "صُدّر {count} صفًا",
+          "other": "صُدّر {count} صف"
+        },
+        "failed": "تعذّر التصدير",
+        "tooLarge": "عدد الصفوف كبير. ضيّق القائمة أولًا.",
+        "lists": {
+          "income": "الدخل",
+          "expenses": "المصاريف",
+          "customers": "الزبائن",
+          "documents": "المستندات",
+          "suppliers": "الموردون"
+        },
+        "formats": {
+          "csv": "CSV",
+          "xlsx": "Excel"
+        }
+      }
+    },
     "profilePage": {
       "sections": {
         "details": "التفاصيل",
         "business": "تفاصيل المصلحة",
+        "papers": "أوراق المصلحة",
         "brand": "الهوية التجارية",
         "owners": "المالكون",
         "accountant": "المحاسب",
         "invoicing": "الفوترة",
         "employees": "الموظفون",
         "categories": "التصنيفات",
+        "import": "استيراد من ملف",
+        "export": "تصدير",
         "members": "الأعضاء",
         "firm": "الفريق"
       },
@@ -888,6 +1241,28 @@
       },
       "dueToday": "يُستحق اليوم",
       "pastDue": "متأخر",
+      "bounce": {
+        "title": "شيك مرتجع",
+        "mark": "تسجيله مرتجعًا",
+        "reason": "سبب الإرجاع من البنك",
+        "more": "أسباب أخرى",
+        "other": "سبب آخر",
+        "otherPlaceholder": "كما كتبه البنك",
+        "date": "تاريخ الإرجاع",
+        "fee": "رسوم البنك",
+        "optional": "اختياري",
+        "saveFee": "حفظ الرسوم كمصروف",
+        "saveFeeSub": "رسوم بنكية · {bank}",
+        "errors": {
+          "reason": "اختر سبب البنك",
+          "note": "اكتب السبب كما كتبه البنك",
+          "fee": "أدخل الرسوم كمبلغ"
+        },
+        "toast": {
+          "bounced": "سُجّل مرتجعًا",
+          "bouncedFee": "سُجّل مرتجعًا · الرسوم في المصاريف"
+        }
+      },
       "action": {
         "deposit": "أُودع",
         "clear": "صُرف",
@@ -5338,7 +5713,8 @@
           "partly": "صدر جزئيًا",
           "converted": "صدر",
           "expired": "منتهي",
-          "cancelled": "ملغى"
+          "cancelled": "ملغى",
+          "accepted": "مقبول"
         },
         "chip": {
           "quotes": "عروض الأسعار",
@@ -5472,6 +5848,8 @@
       "lines": "البنود",
       "pricesIncludeVat": "الأسعار تشمل ضريبة القيمة المضافة",
       "description": "الوصف",
+      "orderRef": "رقم طلبية الزبون",
+      "orderRefAdd": "+ رقم طلبية الزبون",
       "descriptionRequired": "أدخِل وصف هذا البند.",
       "quantity": "الكمية",
       "price": "السعر",
@@ -5536,6 +5914,7 @@
         "VALID_UNTIL_INVALID": "اختر تاريخًا خلال سنة من تاريخ العرض.",
         "NOT_A_QUOTE": "هذا ليس عرض سعر.",
         "QUOTE_FULLY_CONVERTED": "صدر بالكامل.",
+        "REPEAT_ALREADY_ISSUED": "صدر مستند لهذا التاريخ.",
         "QUOTE_CANCELLED": "عرض السعر ملغى.",
         "QUOTE_TARGET_NOT_ALLOWED": "لا يُصدَر هذا النوع من عرض سعر.",
         "QUOTE_MISMATCH": "تغيّر عرض السعر. أعد فتحه.",
@@ -5768,7 +6147,8 @@
           "credited": "إشعار دائن {number} · {amount}",
           "cancelled": "أُلغي",
           "converted": "صدر {document} بمبلغ {amount}",
-          "fromQuote": "صدر حسب {document}"
+          "fromQuote": "صدر حسب {document}",
+          "accepted": "قبله {name}"
         },
         "mark": {
           "original": "الأصل",
@@ -9097,7 +9477,9 @@
         "receipts_ready": "قُرئت الإيصالات",
         "receipts_asked": "طُلبت إيصالات",
         "period_ready": "{client}: فترة جاهزة للمراجعة",
-        "accountant_accepted": "قُبلت الدعوة · {accountant}"
+        "accountant_accepted": "قُبلت الدعوة · {accountant}",
+        "quote_accepted": "قُبل عرض السعر · {quote}",
+        "business_paper_expiring": "ورقة تنتهي قريبًا"
       }
     },
     "special": {

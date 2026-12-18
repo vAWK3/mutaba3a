@@ -1,6 +1,6 @@
 import { localizedPath, type SiteLanguage } from './languages.ts';
 import { alternatesOf, escapeHtml, httpsOrigin } from './head.ts';
-import type { SeoPage } from './pages.ts';
+import { LLMS_SECTIONS, type LlmsSection, type SeoPage } from './pages.ts';
 
 /**
  * MUT-691 (step 3): the files search engines read: robots.txt, sitemap.xml with each page's language
@@ -12,6 +12,7 @@ import type { SeoPage } from './pages.ts';
 
 export const SITEMAP_FILE = 'sitemap.xml';
 export const ROBOTS_FILE = 'robots.txt';
+export const LLMS_FILE = 'llms.txt';
 export const NOT_FOUND_FILE = '404.html';
 
 /**
@@ -49,6 +50,45 @@ export function sitemapXml(pages: readonly SeoPage[], origin: string): string {
 /** Allow every crawler everywhere and name the sitemap (WO-1). */
 export function robotsTxt(origin: string): string {
   return `User-agent: *\nAllow: /\n\nSitemap: ${httpsOrigin(origin)}/${SITEMAP_FILE}\n`;
+}
+
+/** What llms.txt says about the site, one line per language (Arabic first). Draft wording until Basel or a native reviewer approves it. */
+export const LLMS_SUMMARY: Readonly<Record<SiteLanguage, string>> = {
+  ar: 'متابعة (MTB3A): تتبّع من عليه لك مال، وما دخل وما خرج، لكل عملة، للمستقلين والمكاتب الصغيرة.',
+  he: 'MTB3A: מעקב אחרי מי חייב לך כסף, מה נכנס ומה יצא, לפי מטבע, לעצמאים ולעסקים קטנים.',
+  en: 'MTB3A tracks who owes a freelancer or a small firm money, what came in and what went out, per currency.',
+};
+
+const LLMS_HEADINGS: Readonly<Record<LlmsSection, string>> = { product: 'Product', help: 'Help', features: 'Features', tools: 'Tools', blog: 'Blog' };
+
+/** The pages llms.txt lists: those that opted in, once per language they have. */
+export function llmsEntries(pages: readonly SeoPage[], origin: string): Array<{ section: LlmsSection; language: SiteLanguage; title: string; url: string; note: string }> {
+  const base = httpsOrigin(origin);
+  return pages.flatMap((page) => {
+    const llms = page.llms;
+    if (!llms) return [];
+    return page.languages.flatMap((language) => {
+      const own = llms.text?.[language];
+      const fallback = page.text?.[language];
+      const title = own?.title ?? fallback?.title;
+      const note = own?.note ?? fallback?.description;
+      if (!title || !note) throw new Error(`llms.txt: ${page.path} has no ${language} title and note`);
+      return [{ section: llms.section, language, title, url: `${base}${localizedPath(page.path, language)}`, note }];
+    });
+  });
+}
+
+/**
+ * MUT-2019: llms.txt for AI assistants, from the same registry as the sitemap: a title, one summary line per language
+ * (Arabic, Hebrew, English), then a section per kind of page with `- [title](url): note`. Canonical URLs only.
+ */
+export function llmsTxt(pages: readonly SeoPage[], origin: string): string {
+  const entries = llmsEntries(pages, origin);
+  const sections = LLMS_SECTIONS.flatMap((section) => {
+    const lines = entries.filter((e) => e.section === section).map((e) => `- [${e.title}](${e.url}): ${e.note}`);
+    return lines.length === 0 ? [] : [`## ${LLMS_HEADINGS[section]}\n\n${lines.join('\n')}`];
+  });
+  return `# MTB3A\n\n${(['ar', 'he', 'en'] as const).map((l) => `> ${LLMS_SUMMARY[l]}`).join('\n')}\n\n${sections.join('\n\n')}\n`;
 }
 
 export interface NotFoundText {

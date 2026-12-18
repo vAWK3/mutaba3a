@@ -4,6 +4,8 @@ import type { Logger } from '../../logger.js';
 import type { ExpenseReceiptRecord, FinishReadOutcome, LedgerStore, ReadIdentifiers, ReadSkipReason, ReceiptReadRequest, ReceiptSuggestion } from '../../repositories/ports.js';
 import { learnedBuyerIds } from '../extract/buyer.js';
 import { readReceipt } from '../extract/extract.js';
+import { QR_PARSERS_WITH_IQR } from '../extract/qr.js';
+import { grantedOnProfile } from '../../feature-grants.js';
 import { fillAbsent, isCompleteSuggestion } from '../extract/merge.js';
 import { applyFingerprint, layoutHashOfPdfText, UPLOAD_DOMAIN } from '../fingerprint.js';
 import { OcrReadError, scrubbed, type OcrClient, type OcrReadErrorCode } from '../ocr-client.js';
@@ -73,6 +75,8 @@ export interface ReceiptReaderOptions {
   dispatcher: ReadDispatcher;
   logger: Logger;
   now: () => Date;
+  /** MUT-2018 (IQR_READER): read an iQR on a receipt for everyone. Absent or false: only on profiles whose owner holds `iqr_reader`. */
+  iqrReader?: boolean;
   /** MUT-1009: the AI fallback's phase (RECEIPT_AI). Absent or null: no AI read. */
   ai?: ReceiptAiReader | null;
   /**
@@ -270,6 +274,12 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
     chars?: number;
   }
 
+  async function iqrReadingOn(organizationId: string): Promise<boolean> {
+    if (options.iqrReader === true) return true;
+    const organization = await store.organizations.getById(organizationId);
+    return organization !== null && grantedOnProfile(store, organization, false, 'iqr_reader');
+  }
+
   async function readFile(receipt: ExpenseReceiptRecord): Promise<{ cheque: true; stats: FileStats } | { cheque?: false; read: ReceiptSuggestion; identifiers: ReadIdentifiers; stats: FileStats; text: string; layoutHash: string | null }> {
     const body = await scrubbed('unavailable', () => storage.read(receipt.storageKey));
     if (!body) throw new OcrReadError('missing');
@@ -281,7 +291,9 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
     // MUT-1483: an emailed cheque is filed by its direction, not read as a receipt.
     if (chequeIntake && receipt.source === 'EMAIL' && (await scrubbed('store_failed', () => chequeIntake(receipt, result.lines, bytes)))) return { cheque: true, stats: { engine: result.engine, lines: result.lines.length } };
     const learned = await buyerIds(receipt);
-    const options = { readerVersion: serverReaderVersion(result.engine), receivedOn: receipt.receivedOn, buyerIds: learned };
+    // MUT-2018 (dark for the MUT-2005 ship): the iQR parser only while IQR_READER is on or the profile's owner holds `iqr_reader`.
+    const iqr = await scrubbed('store_failed', () => iqrReadingOn(receipt.organizationId));
+    const options = { readerVersion: serverReaderVersion(result.engine), receivedOn: receipt.receivedOn, buyerIds: learned, ...(iqr ? { qrParsers: QR_PARSERS_WITH_IQR } : {}) };
     const reading = await scrubbed('extract_failed', () => readReceipt({ lines: result.lines, pdfText: result.pdfText, qr: result.qr }, options));
     const stats: FileStats = { engine: result.engine, lines: result.lines.length, ...(result.pdfText !== undefined ? { chars: result.pdfText.length } : {}) };
     // The receipt's text stays in memory for the category pick (MUT-1010); it is never logged or stored.

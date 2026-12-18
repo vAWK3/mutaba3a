@@ -1,0 +1,31 @@
+app: portal
+area: repeat
+title: Repeat a document, see each date in To issue, issue it or skip it
+tier: secondary
+# MUT-2219 (epic MUT-2005, server MUT-2008, W2 final). Needs REPEAT_DOCUMENTS on (the `repeat_documents` feature).
+paths:
+  - src/hosted/components/repeat/RepeatBlock.tsx
+  - src/hosted/components/repeat/RepeatDrawer.tsx
+  - src/hosted/components/repeat/RepeatSummary.tsx
+  - src/hosted/components/repeat/RepeatDueRow.tsx
+  - src/hosted/data/repeatRules.ts
+  - src/hosted/data/repeatQueries.ts
+  - src/hosted/analytics/repeatAnalytics.ts
+  - src/hosted/pages/views/issueStartForDue.ts
+features:
+  - id: set-issue-skip
+    title: Set a monthly repeat from an issued invoice, issue a due date from To issue, skip another
+    tier: secondary
+    tickets: [MUT-2219]
+    paths:
+      - src/hosted/pages/views/DocumentsDuePage.tsx
+    steps:
+      - Open an issued tax invoice and press Repeat…
+      - Keep every month on day 1 and press Save repeat
+      - Open To issue and press Issue on the repeat row, then issue it
+      - Press Skip on the next repeat row
+    expect:
+      - The toast reads Repeats every month with the next date, and one summary line shows before saving
+      - The issue drawer opens filled with the schedule's lines and the issue request carries fromRepeat
+      - Skip removes the row with an Undo toast
+      - Nothing is issued by the schedule on its own

@@ -1168,6 +1168,7 @@ export function serializeDocumentEvent(e: DocumentEvent, currency: string, hideR
     amount: e.amountMinor === undefined ? null : formatMoney({ minor: e.amountMinor, currency: (e.currency ?? currency) as Currency }),
     number: e.number ?? null,
     docType: e.docType ?? null,
+    ...(e.kind === 'ACCEPTED' ? { acceptedName: e.acceptedName ?? null } : {}),
   };
 }
 
@@ -1287,7 +1288,9 @@ export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentR
           }
         : null,
     quote: d.docType === 'QUOTE' && quote ? serializeQuoteFacts(quote, d.currency) : null,
+    customerOrderRef: d.customerOrderRef ?? null,
     exitTime: d.exitTime ?? null,
+    hasIqr: d.hasIqr === true,
     deliveryNote: d.docType === 'DELIVERY_NOTE' ? serializeDeliveryNote(d, cancellation) : null,
     fromQuote: fromQuote ? serializeFromQuote(fromQuote) : null,
   };

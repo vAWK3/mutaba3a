@@ -297,6 +297,12 @@ const ISSUING_OPERATIONS = [
   // MUT-660: documents due, Issue all and the not-for-invoice marks.
   'GET /v1/documents-due',
   'GET /v1/documents-due/count',
+  // MUT-2008 (ADR-657): repeat schedules, beside documents due.
+  'POST /v1/repeat-schedules', 'GET /v1/repeat-schedules', 'GET /v1/repeat-schedules/{scheduleId}', 'PATCH /v1/repeat-schedules/{scheduleId}', 'POST /v1/repeat-schedules/{scheduleId}/pause', 'POST /v1/repeat-schedules/{scheduleId}/resume', 'POST /v1/repeat-schedules/{scheduleId}/end', 'POST /v1/repeat-schedules/{scheduleId}/skip', 'GET /v1/repeat-schedules/{scheduleId}/issue-start',
+  // MUT-2007 (ADR-649): saved items, per profile (SAVED_ITEMS).
+  'GET /v1/saved-items', 'POST /v1/saved-items', 'PATCH /v1/saved-items/{itemId}', 'POST /v1/saved-items/{itemId}/archive', 'POST /v1/saved-items/{itemId}/restore',
+  // MUT-2006 (ADR-630 d7): customer reminders (CUSTOMER_REMINDERS).
+  'POST /v1/customers/{customerId}/reminders/draft', 'POST /v1/customers/{customerId}/reminders', 'GET /v1/customers/{customerId}/reminders', 'POST /v1/customer-reminders/{reminderId}/undo',
   'POST /v1/documents-due/issue',
   'POST /v1/documents-due/not-for-invoice',
   // MUT-661: a payment and its document in one step.
@@ -562,7 +568,15 @@ const SHARE_LINK_OPERATIONS = ['POST /v1/profiles/{profileId}/share-links', 'GET
 
 /** MUT-228: reference exchange rates — session-only, naming no X-Mutaba3a-Profile (like /v1/me). */
 /** MUT-665: an owner's live statement links (session-only, on the profile named by X-Mutaba3a-Profile). */
-const STATEMENT_LINK_OPERATIONS = ['GET /v1/customers/{customerId}/statement-links', 'POST /v1/customers/{customerId}/statement-links', 'DELETE /v1/statement-links/{linkId}', 'POST /v1/statement-links/{linkId}/restore'];
+const STATEMENT_LINK_OPERATIONS = [
+  'GET /v1/customers/{customerId}/statement-links', 'POST /v1/customers/{customerId}/statement-links', 'DELETE /v1/statement-links/{linkId}', 'POST /v1/statement-links/{linkId}/restore',
+  // MUT-2010: a quote's link and Mark as accepted, the same way (session or device, on X-Mutaba3a-Profile).
+  'POST /v1/issued-documents/{documentId}/accept-link', 'DELETE /v1/issued-documents/{documentId}/accept-link', 'POST /v1/issued-documents/{documentId}/acceptance', 'DELETE /v1/issued-documents/{documentId}/acceptance',
+  // MUT-2012: business papers and their links, the same way.
+  'GET /v1/business-papers', 'POST /v1/business-papers/{kind}/upload', 'POST /v1/business-papers/files/{fileId}/complete', 'PUT /v1/business-papers/{kind}', 'PATCH /v1/business-papers/{kind}', 'DELETE /v1/business-papers/{kind}', 'POST /v1/business-papers/{kind}/restore', 'GET /v1/business-papers/{kind}/history', 'GET /v1/business-papers/{kind}/file', 'POST /v1/business-papers/{kind}/links', 'GET /v1/business-papers/links', 'DELETE /v1/business-paper-links/{linkId}',
+  // MUT-2057: the bank's cheque return reasons; MUT-2009: contact imports; MUT-2211: a list export (the same way).
+  'GET /v1/cheques/return-reasons', 'POST /v1/contact-imports', 'POST /v1/contact-imports/{importId}/preview', 'POST /v1/contact-imports/{importId}/commit', 'POST /v1/list-exports',
+];
 const FX_OPERATIONS = ['GET /v1/fx-rates'];
 
 /** MUT-270: the entries feed — session-only, naming no X-Mutaba3a-Profile (it reads across the person's memberships). */
@@ -948,6 +962,12 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
   'POST /v1/period-downloads/stream', 'POST /v1/share-links/download-ticket',
   // MUT-665: a live statement link's visitor has no account; the token travels in the body.
   'POST /v1/statement-links/view', 'POST /v1/statement-links/pdf',
+  // MUT-2010: a quote link's visitor has no account; the token travels in the body.
+  'POST /v1/quote-links/view', 'POST /v1/quote-links/accept', 'POST /v1/quote-links/pdf',
+  // MUT-2012: a business paper link's visitor has no account; the token travels in the body.
+  'POST /v1/business-paper-links/view',
+  // MUT-2211: a list export's file, by its one-time ticket (public: the browser downloads it).
+  'GET /v1/list-exports/stream', 'POST /v1/list-exports/stream',
   // MUT-595: Sign in with Malafat; the person is not signed in yet.
   'GET /v1/auth/malafat/office', 'GET /v1/auth/malafat/start', 'GET /v1/auth/malafat/callback', 'POST /v1/auth/malafat/exchange', 'POST /v1/auth/malafat/link', 'POST /v1/auth/malafat/link/two-factor', 'POST /v1/auth/malafat/consent',
   // MUT-535 (D8): the monthly summary's opt-out page; the signed token in the body is its credential and it changes one switch.

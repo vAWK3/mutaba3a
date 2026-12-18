@@ -131,7 +131,7 @@ Leave every other row empty. MTB3A doesn't issue orders, delivery or return note
 invoices, donation receipts, cash-out, bank deposit, purchase, opening-balance or inventory documents. Expenses are
 recorded from suppliers' documents. Quotes (MUT-1975) have no row here: the uniform file has no quote type, so they
 change nothing. When an order (100) or MUT-670 (delivery, return) ships, update the registration. Which types to add
-next: MUT-1325.
+next: `.claude/designs/mut-1325-document-types.md` (MUT-1325): it says which types ever need a registration update; **200 תעודת משלוח must be ticked when `DELIVERY_NOTES` goes on in production** (MUT-2143), and this list of five then becomes six.
 
 ## Attachments (from Form 511 section ד, see `form-511-draft.md`)
 

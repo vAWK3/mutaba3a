@@ -138,7 +138,7 @@ table.ex th{color:var(--muted);font-weight:600}
 'use strict';
 var root=document.getElementById('app');
 function store(k,v){try{if(v===undefined)return window.localStorage.getItem(k);window.localStorage.setItem(k,v);}catch(e){return null;}}
-var st={alt:'A',lang:'ar',theme:store('w4theme')||'light',page:'vat',cond:'normal',amount:'1000',mode:'ex',date:'2027-03-10',term:60,base:'eom',feature:'statement',post:'shotef'};
+var st={alt:'A',lang:'ar',theme:store('w4theme')||'light',page:'vat',cond:'normal',amount:'1000',mode:'ex',date:'2027-03-10',term:60,base:'eom',feature:'statement',post:'end-of-month-60'};
 var LI={ar:0,en:1,he:2};
 var S={
 brand:['متابعة','MTB3A','MTB3A'],help:['المساعدة','Help','עזרה'],tools:['أدوات','Tools','כלים'],features:['الميزات','Features','תכונות'],blog:['المدونة','Blog','בלוג'],
@@ -146,10 +146,10 @@ signin:['الدخول','Sign in','כניסה'],signup:['أنشئ حسابًا','
 vatT:['حاسبة ضريبة القيمة المضافة','VAT calculator','מחשבון מע״מ'],vatL:['المبلغ قبل الضريبة أو شاملها، بنسبة 18%.','Before or including VAT, at 18%.','לפני מע״מ או כולל, בשיעור 18%.'],
 amount:['المبلغ','Amount','סכום'],exVat:['قبل الضريبة','Before VAT','לפני מע״מ'],incVat:['شامل الضريبة','Including VAT','כולל מע״מ'],vat:['الضريبة','VAT','מע״מ'],total:['المجموع','Total','סה״כ'],
 rateFrom:['النسبة 18% منذ 1 كانون الثاني 2025','Rate 18% since 1 Jan 2025','שיעור 18% מ-1 בינואר 2025'],enterAmount:['أدخل مبلغًا','Enter an amount','הזינו סכום'],
-dueT:['حاسبة موعد الدفع','Payment due-date calculator','מחשבון מועד תשלום'],dueL:['شوطف+ أو من تاريخ الفاتورة.','Shotef+ or from the invoice date.','שוטף+ או מתאריך החשבונית.'],
-invDate:['تاريخ الفاتورة','Invoice date','תאריך החשבונית'],term:['المدة بالأيام','Days','ימים'],countFrom:['العدّ من','Count from','סופרים מ'],eom:['آخر الشهر (شوطف)','End of month (shotef)','סוף החודש (שוטף)'],fromInv:['تاريخ الفاتورة','Invoice date','תאריך החשבונית'],
+dueT:['حاسبة موعد الدفع','Payment due-date calculator','מחשבון מועד תשלום'],dueL:['من آخر الشهر (جاري+) أو من تاريخ الفاتورة.','End of month + days, or from the invoice date.','שוטף+ או מתאריך החשבונית.'],
+invDate:['تاريخ الفاتورة','Invoice date','תאריך החשבונית'],term:['المدة بالأيام','Days','ימים'],countFrom:['العدّ من','Count from','סופרים מ'],eom:['آخر الشهر (جاري)','End of month','סוף החודש (שוטף)'],fromInv:['تاريخ الفاتورة','Invoice date','תאריך החשבונית'],
 dueOn:['موعد الدفع','Due date','לתשלום עד'],example:['مثال','Example','דוגמה'],how:['كيف يُحسب','How it counts','איך זה מחושב'],
-eomHow:['شوطف+30 يبدأ العدّ من آخر يوم في شهر الفاتورة: فاتورة في 10 آذار ← 31 آذار + 30 يومًا = 30 نيسان.','Shotef+30 starts counting on the last day of the invoice month: invoice on 10 Mar → 31 Mar + 30 days = 30 Apr.','שוטף+30 מתחיל לספור מהיום האחרון בחודש החשבונית: חשבונית ב-10 במרץ ← 31 במרץ + 30 ימים = 30 באפריל.'],
+eomHow:['جاري+30 يبدأ العدّ من آخر يوم في شهر الفاتورة: فاتورة في 10 آذار ← 31 آذار + 30 يومًا = 30 نيسان.','End of month + 30 starts counting on the last day of the invoice month: invoice on 10 Mar → 31 Mar + 30 days = 30 Apr.','שוטף+30 מתחיל לספור מהיום האחרון בחודש החשבונית: חשבונית ב-10 במרץ ← 31 במרץ + 30 ימים = 30 באפריל.'],
 vatHow:['من المبلغ قبل الضريبة: الضريبة = المبلغ × 18%. من المبلغ الشامل: قبل الضريبة = المبلغ ÷ 1.18.','From a pre-VAT amount: VAT = amount × 18%. From a VAT-inclusive amount: before VAT = amount ÷ 1.18.','מסכום לפני מע״מ: מע״מ = סכום × 18%. מסכום כולל: לפני מע״מ = סכום ÷ 1.18.'],
 related:['ذات صلة','Related','קשור'],issueTool:['أصدر فواتيرك بموعد دفع محسوب','Issue invoices with the due date set','להפיק חשבוניות עם מועד תשלום מחושב'],
 quiet:['تصدر فواتيرك وتتابع من دفع؟','Issue invoices and track who paid?','מפיקים חשבוניות ועוקבים מי שילם?'],
@@ -182,7 +182,7 @@ var FEAT=[['issue',['إصدار المستندات من الهاتف','Issue doc
 ['cheques',['الشيكات','Cheques','שיקים'],['من الاستلام إلى الإيداع والصرف.','From received to deposited and cleared.','מקבלה דרך הפקדה ועד פירעון.']],
 ['bank',['مصروف من رسالة البنك','Expenses from bank texts','הוצאה מהודעת הבנק'],['الصق رسالة البطاقة، يُملأ المصروف.','Paste the card text, the expense fills in.','מדביקים את הודעת הכרטיס, וההוצאה מתמלאת.']]];
 var FSTEPS={statement:[['افتح صفحة الزبون.','Open the customer.','פותחים את הלקוח.'],['شارك رابط كشف الحساب.','Share the statement link.','משתפים את הקישור לדף החשבון.'],['يرى ما عليه ويدفع.','They see what is open and pay.','הלקוח רואה מה פתוח ומשלם.']]};
-var POSTS=[['shotef',['شوطف+60: متى يُدفع المبلغ؟','Shotef+60: when is it paid?','שוטף+60: מתי משלמים?'],[2026,12,14],'due'],
+var POSTS=[['end-of-month-60',['جاري+60: متى يُدفع المبلغ؟','End of month + 60: when is it paid?','שוטף+60: מתי משלמים?'],[2026,12,14],'due'],
 ['invoice-or-receipt',['فاتورة أم إيصال: ما الفرق؟','Invoice or receipt: what is the difference?','חשבונית או קבלה: מה ההבדל?'],[2026,12,9],'docs'],
 ['vat-18',['ضريبة القيمة المضافة 18%: كيف تحسبها','VAT at 18%: how to work it out','מע״מ 18%: איך מחשבים'],[2026,12,3],'vat'],
 ['allocation',['متى تحتاج رقم تخصيص؟','When do you need an allocation number?','מתי צריך מספר הקצאה?'],[2026,11,27],'docs']];
@@ -192,7 +192,7 @@ function pfx(){return st.lang==='ar'?'':'/'+st.lang;}
 var ALT={
 A:{name:'A · Siblings of the help centre',thesis:'Tools, Features and Blog are three more sections of the help centre: the same header, language switch, reading column and footer. A calculator page puts the working tool first, then one worked example, then two lines on how it counts. A feature page is a short explainer with one still and three steps. A post is the help explainer with a date, a named reviewer and a last-reviewed date.',best:'One template family the prerender already handles (real HTML, works with JavaScript off), so seven feature pages and the blog are content, not new pages. Calm and consistent with the help people already land on; the answer is above the fold on a phone.',cost:'Quietest of the three: no hero, no big figures, so it sells less on its own. Feature pages look like help articles, so the difference between "how to" and "what it is" lives in the title only.',learns:'Morning\'s magazine (answer first, then the example); Stripe docs (one reading column, tools inline).'},
 B:{name:'B · Tools as a product',thesis:'The calculators get their own wide pages with large inputs and a large result, a copy and a link-to-this-result; feature pages are small landing pages (hero, phone still, three benefit rows); the blog is a magazine grid with topic chips.',best:'Most shareable (a result link a person can send in WhatsApp), most visual, strongest pull towards the product on a feature page.',cost:'Three new templates and their copy to keep true in ar/en/he; more marketing voice than Basel\'s minimal rule likes; heavier pages on a phone; a hero image per feature for Claude Design.',learns:'Calculator.net and Omni (tool-first pages with shareable results); Morning feature pages (hero + benefits).'},
-C:{name:'C · Answers woven together',thesis:'Every page is titled as the question people search ("When is shotef+60 paid?"). The calculators also live inside the posts that need them, and one Answers index with a search lists tools, features and posts together, each marked with its kind.',best:'Matches how people search and how AI assistants quote pages; a post never sends the reader away to compute; one index to keep instead of three.',cost:'Blurs help, blog and features: harder to read the from=tool|feature|blog counter and harder to keep "only live features" visible; a calculator embedded in many posts multiplies what needs re-checking when the VAT rate changes.',learns:'Kol Zchut (question titles); Google\'s "People also ask" pattern; Wise\'s guides with inline calculators.'}
+C:{name:'C · Answers woven together',thesis:'Every page is titled as the question people search ("When is end of month + 60 paid?"). The calculators also live inside the posts that need them, and one Answers index with a search lists tools, features and posts together, each marked with its kind.',best:'Matches how people search and how AI assistants quote pages; a post never sends the reader away to compute; one index to keep instead of three.',cost:'Blurs help, blog and features: harder to read the from=tool|feature|blog counter and harder to keep "only live features" visible; a calculator embedded in many posts multiplies what needs re-checking when the VAT rate changes.',learns:'Kol Zchut (question titles); Google\'s "People also ask" pattern; Wise\'s guides with inline calculators.'}
 };
 var PAGES=['vat','due','features','feature','blog','post'];
 var PNAMES={vat:'VAT calculator',due:'Due-date calculator',features:'Features index',feature:'Feature page',blog:'Blog index',post:'Blog post'};
@@ -241,7 +241,7 @@ function pageDue(phone){
   var a=st.alt;
   if(a==='B')return '<div class="hero" style="grid-template-columns:1fr"><div>'+crumb('tools','vat')+'<h1 class="t">'+t('dueT')+'</h1><p class="ld">'+t('dueL')+'</p></div><div class="tool">'+dueTool(true)+'</div></div><div class="ct"><h2 class="h">'+t('how')+'</h2><p>'+t('eomHow')+'</p>'+quiet()+'</div>';
   var title=a==='C'?L3(POSTS[0][1]):t('dueT');
-  return '<div class="ct">'+crumb(a==='C'?'answers':'tools',a==='C'?'features':'vat')+'<h1 class="t">'+title+'</h1><p class="ld">'+t('dueL')+'</p><div class="tool">'+dueTool(false)+'</div><h2 class="h">'+t('how')+'</h2><p>'+t('eomHow')+'</p><h2 class="h">'+t('related')+'</h2><a class="fi" data-page="post" data-post="shotef"><span class="n">'+L3(POSTS[0][1])+'</span><span class="chev">›</span></a>'+quiet()+'</div>';
+  return '<div class="ct">'+crumb(a==='C'?'answers':'tools',a==='C'?'features':'vat')+'<h1 class="t">'+title+'</h1><p class="ld">'+t('dueL')+'</p><div class="tool">'+dueTool(false)+'</div><h2 class="h">'+t('how')+'</h2><p>'+t('eomHow')+'</p><h2 class="h">'+t('related')+'</h2><a class="fi" data-page="post" data-post="end-of-month-60"><span class="n">'+L3(POSTS[0][1])+'</span><span class="chev">›</span></a>'+quiet()+'</div>';
 }
 function featItem(f,kind){return '<a class="fi" data-page="feature" data-feature="'+f[0]+'"><span class="ph">[D? icon: '+f[0]+']</span><span><span class="n">'+L3(f[1])+'</span><br><span class="s">'+L3(f[2])+'</span></span>'+(kind?'<span class="tag" style="margin-inline-start:auto">'+t('kFeat')+'</span>':'<span class="chev">›</span>')+'</a>';}
 function answersIndex(filter){
@@ -278,7 +278,7 @@ function pageBlog(){
 function pagePost(phone){
   var p=POSTS.filter(function(x){return x[0]===st.post;})[0]||POSTS[0];
   var by='<div class="by"><span>'+t('published')+' <b>'+pDate(p)+'</b></span><span>'+t('reviewedBy')+' <b>'+t('reviewer')+'</b></span><span>'+t('lastRev')+' <b>'+pDate(POSTS[0])+'</b></span></div>';
-  var lead=['شوطف+60 يعني: آخر يوم في شهر الفاتورة، ثم 60 يومًا.','Shotef+60 means: the last day of the invoice month, then 60 days.','שוטף+60 פירושו: היום האחרון בחודש החשבונית, ועוד 60 ימים.'][LI[st.lang]];
+  var lead=['جاري+60 يعني: آخر يوم في شهر الفاتورة، ثم 60 يومًا.','End of month + 60 means: the last day of the invoice month, then 60 days.','שוטף+60 פירושו: היום האחרון בחודש החשבונית, ועוד 60 ימים.'][LI[st.lang]];
   var ex='<table class="ex"><tr><th>'+t('invDate')+'</th><th>'+t('dueOn')+'</th></tr><tr><td>10 '+MON[st.lang][2]+' 2027</td><td>30 '+MON[st.lang][4]+' 2027</td></tr><tr><td>28 '+MON[st.lang][1]+' 2027</td><td>29 '+MON[st.lang][3]+' 2027</td></tr></table>';
   var calc=st.alt==='C'?'<div class="embed"><b>'+t('calcHere')+'</b>'+dueTool(false)+'</div>':'<a class="fi" data-page="due"><span class="n">'+t('dueT')+'</span><span class="chev">›</span></a>';
   var title=L3(p[1]);

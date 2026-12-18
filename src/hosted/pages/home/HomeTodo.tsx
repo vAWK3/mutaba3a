@@ -8,6 +8,9 @@ import { AccountantRequestCards } from './AccountantRequestCards';
 import { CheckinOfferCard } from './CheckinOfferCard';
 import { GetStartedCard } from './GetStartedCard';
 import { OverdueGroup } from './OverdueGroup';
+import { LateToPayCard } from './LateToPayCard';
+import { canRemind } from '../../data/reminderRules';
+import { useMe, useWriteGate } from '../../session/me';
 import { ToReviewGroup } from './ToReviewGroup';
 import { ToIssueGroup } from './ToIssueGroup';
 import { InvoicesToReviewGroup } from './InvoicesToReviewGroup';
@@ -59,6 +62,8 @@ function WaitingLane({ profile, availability, toReview }: { profile: HostedProfi
   const { t } = useLanguage();
   const id = useId();
   const w = useWaiting(profile, availability, toReview);
+  const features = useMe().user.features;
+  const { writable } = useWriteGate();
 
   let body;
   if (w.state === 'error') body = <Unreachable onRetry={() => void w.summary.refetch()} />;
@@ -74,6 +79,7 @@ function WaitingLane({ profile, availability, toReview }: { profile: HostedProfi
         {!w.reviewOn && w.statements.toReview.length > 0 && <StatementToReviewGroup profileId={profile.id} reads={w.statements.toReview} />}
         {w.booksCheckCount > 0 && <BooksCheckGroup profileId={profile.id} count={w.booksCheckCount} />}
         {w.needsCount > 0 && <NeedsReceiptGroup profileId={profile.id} page={w.needs.data} items={w.needsItems} />}
+        {w.overdue > 0 && w.summary.data && canRemind(profile, writable, features) && <LateToPayCard profile={profile} summary={w.summary.data} customers={w.names.data} />}
         {w.overdue > 0 && w.summary.data && <OverdueGroup profileId={profile.id} count={w.overdue} clients={w.overdueList} names={w.names.data} />}
         {w.billsShown && <BillsDueGroup profileId={profile.id} bills={w.billsDue} today={w.today} />}
         {w.toIssue > 0 && <ToIssueGroup profileId={profile.id} count={w.toIssue} names={w.names.data} />}

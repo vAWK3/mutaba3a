@@ -8,6 +8,7 @@ import type { defaultVatPeriodKind, latestEndedVatPeriod, vatFilingDueDate, vatP
 import type { UniformFileHouse } from './il/uniform-file/export.js';
 import type { UniformFileSource, UniformFileStreamBooks } from './il/uniform-file/stream.js';
 import type { buildPcn874, vatDetailedAvailability } from './il/pcn874/index.js';
+import type { ChequeReturnReasonList } from './il/cheque-return-reasons.js';
 import type { RepresentativeRateDeps } from './il/representative-rate.js';
 
 
@@ -128,6 +129,8 @@ export interface JurisdictionPack {
    * refusal. Absent where the country has no such law (no warning).
    */
   readonly cashLimits?: CashLimits;
+  /** MUT-2057: why a bank returns a cheque in this country (Israel: Bank of Israel appendix 305 section A). Absent where there is no list: a reason is then free text only. */
+  readonly chequeReturnReasons?: ChequeReturnReasonList;
   /** The file the authority takes on request (Israel: the uniform file, מבנה אחיד 1.31). Absent where there is none. */
   readonly statutoryFile?: {
     readonly mime: string;

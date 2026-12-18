@@ -21,7 +21,10 @@ export async function setupMissingOf(ctx: HomeContext): Promise<SetupMissing[]> 
 
 /** One card per customer with something To issue (or To attach); the oldest item's number names a single one. */
 export async function toIssueCards(ctx: HomeContext): Promise<HomeCandidate[]> {
-  const { items, action } = await ctx.shared.toIssue();
+  const { items: due, action } = await ctx.shared.toIssue();
+  // MUT-2008 (ADR-657): a repeat schedule's dates count like the other origins (no card of their own).
+  const repeats = action === 'ISSUE' ? await ctx.shared.repeatDue() : [];
+  const items: Array<{ customerId: string | null; date: string; entry: { id: string; number: string; kind: string } }> = [...due, ...repeats.map((r) => ({ customerId: r.customerId, date: r.date, entry: { id: r.scheduleId, number: '', kind: 'repeat' } }))];
   if (items.length === 0) return [];
   const byCustomer = new Map<string | null, typeof items>();
   for (const item of items) byCustomer.set(item.customerId, [...(byCustomer.get(item.customerId) ?? []), item]);
@@ -33,7 +36,7 @@ export async function toIssueCards(ctx: HomeContext): Promise<HomeCandidate[]> {
       id: `to_issue:${customerId ?? 'none'}`,
       type: 'to_issue' as const,
       urgency: 'open' as const,
-      subject: customerId ? { kind: 'customer' as const, id: customerId, ...(name ? { name } : {}), ...(list.length === 1 ? { number: oldest.entry.number } : {}) } : { kind: 'entry' as const, id: oldest.entry.id, number: oldest.entry.number },
+      subject: customerId ? { kind: 'customer' as const, id: customerId, ...(name ? { name } : {}), ...(list.length === 1 && oldest.entry.number ? { number: oldest.entry.number } : {}) } : { kind: 'entry' as const, id: oldest.entry.id, number: oldest.entry.number },
       count: list.length,
       target: { route: 'issue' as const, params: { action: action === 'ATTACH' ? 'attach' : 'issue', ...(customerId ? { customerId } : { entryId: oldest.entry.id, entryKind: oldest.entry.kind }) } },
     };

@@ -6,6 +6,7 @@ import { CANCELLED_MARK, DELIVERY_NOTE_NOTICE, DOCUMENT_LANGUAGES, docTypeTitle,
 import { PDF_LABELS, type PdfLabels } from './labels.js';
 import { accentOf, type AccentKey } from '../types.js';
 import { changeMinorOf, linesOfDocument } from '../payment-lines.js';
+import { iqrTextOf, type IqrFacts } from '../iqr.js';
 
 /**
  * MUT-640: what a document prints, as plain view data, the same for every style. A style decides where things go and
@@ -29,6 +30,8 @@ export interface PdfRenderOptions {
   expired?: boolean;
   /** MUT-1975: a document issued from a quote prints which (QT-0007) and, for a percent share, the percent. */
   fromQuote?: { number: string; percent: string | null } | null;
+  /** MUT-2017 (ADR-673): what the iQR carries beyond the document (the software registration number); the QR prints only when the document was issued with one. */
+  iqr?: IqrFacts;
 }
 
 export interface LabelValue {
@@ -99,6 +102,8 @@ export interface PdfViewModel {
   transfer: { heading: string; rows: Array<LabelValue & { words: boolean }> } | null;
   notes: string | null;
   footer: string;
+  /** MUT-2017 (ADR-673): the iQR JSON this document prints as a QR on page 1; null on a document issued without one. */
+  iqr: string | null;
 }
 
 /** D-PDF4 + MUT-640 brief: the ink colours; nothing else is printed in colour. */
@@ -242,6 +247,8 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
   if (doc.docType === 'QUOTE' && doc.validUntil) meta.push({ label: l.validUntil, value: formatDate(doc.validUntil) });
   // MUT-2143 (ADR-639, Addendum 12): when the goods left, for the carrier's copy.
   if (doc.docType === 'DELIVERY_NOTE' && doc.exitTime) meta.push({ label: l.exitTime, value: doc.exitTime });
+  // MUT-2056: the customer's own order number, when there is one.
+  if (doc.customerOrderRef) meta.push({ label: l.customerOrderRef, value: doc.customerOrderRef });
   if (doc.allocationNumber) meta.push({ label: l.allocation, value: doc.allocationNumber });
   // MUT-725 (ADR-513 d4): the matter, as frozen in the customer snapshot at issue.
   const matter = str(customer['matter']);
@@ -323,6 +330,7 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
     transfer: transferBlock(doc, language, l),
     notes: doc.notes,
     footer: l.footer,
+    iqr: iqrTextOf(doc, options.iqr),
   };
 }
 

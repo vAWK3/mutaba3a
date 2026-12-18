@@ -22,6 +22,8 @@ import { setupKey, useIssuer, useIssuingCounters, useIssuingSetup, useTypeSugges
 import { splitByOffer } from '../data/documentTypes';
 import { EXIT_TIME, clockIn, linesFromPrefill, notesTotal, positiveNoteQuantity, unitKind, validNotePrice, type NoteLine } from '../data/deliveryNote';
 import { DeliveryNoteFields } from './issuing/DeliveryNoteFields';
+import { LineDescription } from './issuing/LineDescription';
+import { linesFromSavedBucket, ORDER_REF_MAX, priceListOn, takesOrderRef } from '../data/priceList';
 import { formatDecimal } from '../format/DecimalAmount';
 import { todayInZone } from '../format/dates';
 import { profileKey, useMeOrNull, useWritableFor } from '../session/me';
@@ -84,6 +86,9 @@ export interface IssueStart {
   appliesToDocumentId?: string;
   /** MUT-2167/2168 (contract 2.185.0): what a tax invoice's `appliesToDocumentId` is, for `document_issued.applies_to_type`; counted only, never sent to the API. */
   appliesToType?: 'receipt' | 'transaction_invoice';
+  /** MUT-2219 (MUT-2008): the date of a repeat schedule this issue answers (sent as `fromRepeat`), and the schedule's order number. */
+  fromRepeat?: { scheduleId: string; date: string };
+  customerOrderRef?: string;
   lines?: Line[];
   /** A receipt paying an invoice: the remaining amount. */
   amount?: string;
@@ -178,6 +183,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const today = todayInZone(profile.timezone);
   const exempt = issuer.data?.dealerType === 'EXEMPT';
   const me = useMeOrNull();
+  const priceList = priceListOn(me?.user.features);
   // MUT-1868 (ADR-544): the document's currency is the entry's (or the original's); the pack's rules say whether foreign ones are on.
   const rules = useIssuingRules(profile.id);
   const foreignOn = foreignCurrenciesOf(rules.data).length > 0;
@@ -249,6 +255,11 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   };
   const [lines, setLines] = useState<Line[]>(start.lines ?? [{ ...EMPTY_LINE, unitPrice: start.amount ?? '' }]);
   const [openLine, setOpenLine] = useState<number | null>(null);
+  // MUT-2217: the customer's own order number (open when a quote carries one) and how many lines came from the price list.
+  // Integration (MUT-2217 + MUT-2219): a repeat date's start carries its schedule's order number into the same field.
+  const [orderRef, setOrderRef] = useState(start.customerOrderRef ?? '');
+  const [orderOpen, setOrderOpen] = useState(Boolean(start.customerOrderRef));
+  const [fromList, setFromList] = useState<ReadonlySet<number>>(new Set());
   const [vatIncluded, setVatIncluded] = useState<boolean | null>(start.pricesIncludeVat ?? null);
   const [documentDate, setDocumentDate] = useState(today);
   // MUT-1580: the due date is suggested (this customer's last, the profile's last, the legacy terms) until the person types one.
@@ -324,6 +335,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     setLines(next);
     setOpenLine(null);
     setVatIncluded(convertStart.data.start.pricesIncludeVat);
+    setOrderRef(convertStart.data.start.customerOrderRef ?? '');
+    setOrderOpen(Boolean(convertStart.data.start.customerOrderRef));
     setDocDiscount(/[1-9]/.test(convertStart.data.start.discount) ? convertStart.data.start.discount : null);
   }
   const startReady = !quote || (share !== null && startKey !== null && startKey === appliedStart && !convertStart.isFetching);
@@ -390,6 +403,9 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           ...(takesPayment && start.fromEntry?.kind !== 'received' && start.fromEntry?.kind !== 'bundle' ? { payment: { method, reference: reference.trim() || null, receivedOn } } : {}),
           ...(start.fromEntry ? { fromEntry: start.fromEntry } : {}),
           ...(isQuote ? { validUntil } : {}),
+          ...(start.fromRepeat ? { fromRepeat: start.fromRepeat } : {}),
+          // The field shows with the price list (saved_items); without it, a start's own order number (a repeat, a quote) still goes through.
+          ...(takesOrderRef(docType) && (priceList ? orderRef.trim() : start.customerOrderRef) ? { customerOrderRef: priceList ? orderRef.trim() : start.customerOrderRef } : {}),
           // The outcome and its note join at Issue (submit), so typing the note never asks for a new preview.
           ...(quote && share ? { fromQuote: { id: quote.id, share } } : {}),
           ...(quote && docDiscount ? { discount: docDiscount } : {}),
@@ -663,6 +679,10 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             // MUT-2141 (contract 2.181.0): how the type and the customer were set; never the customer.
             ...(issueFirst ? { type_source: chosenType && chosenType !== openedType ? 'chosen' : openedSource, type_kept: !chosenType || chosenType === openedType, suggested_type: suggestedTypeProp, buyer_step: start.customerId ? 'preset' : !customerId ? 'skipped' : buyerHow.current } : {}),
             ...(doc.docType === 'TAX_INVOICE' && start.appliesToDocumentId && start.appliesToType ? { applies_to_type: start.appliesToType } : {}),
+            // MUT-2056, MUT-2007 (contract 2.202.0, 2.204.0): whether an order number was on it, and how many lines came from the price list; never a value.
+            ...(takesOrderRef(doc.docType) ? { has_order_ref: sent.customerOrderRef !== undefined } : {}),
+            ...(priceList ? { lines_from_saved: linesFromSavedBucket([...fromList].filter((i) => i < lines.length).length) } : {}),
+            ...(start.fromRepeat ? { from_repeat: true } : {}),
             allocation: doc.allocationSource === 'API' ? 'api' : doc.allocationSource === 'MANUAL' ? 'manual' : 'none',
             // MUT-1966 (contract 2.152.0): why no allocation number was requested, from the preview the person saw.
             allocation_skipped: allocationSkipped === null || doc.allocationSource ? 'none' : allocationSkipped.reason === 'NO_CUSTOMER' ? 'no_customer' : 'customer_no_number',
@@ -1185,13 +1205,29 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             </div>
             {lines.map((line, i) => (
               <div key={i} className="hp-issue-line" data-testid={`issue-line-${i}`}>
-                <Input
-                  label={t('hosted.issue.description')}
+                <LineDescription
+                  profileId={profile.id}
+                  on={priceList && !linked}
                   id={`${formId}-desc-${i}`}
+                  label={t('hosted.issue.description')}
                   value={line.description}
-                  dir="auto"
                   maxLength={DESCRIPTION_MAX}
-                  onChange={(e) => setLine(i, { description: e.target.value })}
+                  currency={currency}
+                  language={(language_ ?? 'he') as 'ar' | 'en' | 'he'}
+                  pricesIncludeVat={pricesIncludeVat}
+                  linePrice={line.unitPrice}
+                  lineKind={line.kind}
+                  lineIncludesVat={line.pricesIncludeVat ?? pricesIncludeVat}
+                  lineExempt={line.vatExempt ?? false}
+                  canSave={writable}
+                  onChange={(description) => {
+                    setLine(i, { description });
+                    if (fromList.has(i)) setFromList(new Set([...fromList].filter((j) => j !== i)));
+                  }}
+                  onPick={(picked) => {
+                    setLine(i, picked);
+                    setFromList(new Set([...fromList, i]));
+                  }}
                   error={tried && !line.description.trim() ? t('hosted.issue.descriptionRequired') : undefined}
                 />
                 <div className="hp-issue-line-numbers">
@@ -1296,6 +1332,27 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               />
             )}
           </div>
+          )}
+          {/* Epic MUT-2005 (dark): the order number ships with the price list (MUT-2217), behind saved_items. */}
+          {priceList && takesOrderRef(docType) && (
+            <div className="hp-issue-order-ref">
+              {orderOpen || orderRef ? (
+                <Input
+                  label={t('hosted.issue.orderRef')}
+                  id={`${formId}-order-ref`}
+                  value={orderRef}
+                  dir="ltr"
+                  maxLength={ORDER_REF_MAX}
+                  autoFocus={orderOpen && !orderRef}
+                  onChange={(e) => setOrderRef(e.target.value)}
+                  data-testid="issue-order-ref"
+                />
+              ) : (
+                <Button type="button" variant="ghost" size="sm" onClick={() => setOrderOpen(true)} data-testid="issue-order-ref-add">
+                  {t('hosted.issue.orderRefAdd')}
+                </Button>
+              )}
+            </div>
           )}
 
           {lineShown && <TransferLine profile={profile} docType={docType} choice={transferChoice} onChoice={(next) => { setChoice(next); setTransferWriteFailed(false); }} showErrors={tried} disabled={issue.isPending} writeFailed={transferWriteFailed} />}

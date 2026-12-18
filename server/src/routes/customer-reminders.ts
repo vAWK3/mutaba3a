@@ -1,0 +1,241 @@
+import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import { featureOn } from '../feature-grants.js';
+import type { Context } from 'hono';
+import { setupLinkOrigin } from '../auth/account-setup.js';
+import { sessionAuth, type AppEnv, type SessionSettings } from '../auth/middleware.js';
+import { ApiError } from '../errors.js';
+import { DOCUMENT_LANGUAGES, type DocumentLanguage } from '../issuing/labels.js';
+import type { Currency } from '../money.js';
+import { canIssueOn, notOwner } from '../personal-profile.js';
+import type { RateLimiter } from '../rate-limit.js';
+import {
+  askFirst,
+  CHANNEL_OF_WIRE,
+  contactOf,
+  daysLateBucket,
+  itemsBucket,
+  overdueItemsOf,
+  REMINDER_UNDO_WINDOW_MS,
+  serializeDraftItem,
+  WIRE_OF_CHANNEL,
+} from '../reminders/customer-reminder.js';
+import type { ServerEvents } from '../analytics/server-events.js';
+import type { CustomerRecord, LedgerStore } from '../repositories/ports.js';
+import { CurrencySchema, CustomerIdParamSchema, ErrorEnvelopeSchema, IsoDateSchema } from '../schemas.js';
+import { ensureLiveLink, statementLinkToken, statementLinkUrl } from '../statements/links.js';
+import { errorResponses, notFoundResponse, validationResponse } from './shared.js';
+
+/**
+ * MUT-2006 (epic MUT-2005, amends ADR-630 d7): remind a customer about overdue amounts. A draft (the overdue items in one
+ * currency, the contact, the live statement link), a record of the send, an Undo for ten seconds, and the dated history.
+ * The text of the message is the client's: it never reaches the server. Dark behind CUSTOMER_REMINDERS (404 off).
+ */
+export interface CustomerReminderRouteOptions {
+  store: LedgerStore;
+  settings: SessionSettings;
+  /** Drafts per person per hour (REMINDER_DRAFT_POLICY). */
+  draftLimiter: RateLimiter;
+  events: ServerEvents;
+}
+
+const SESSION_ONLY = [{ session: [] }, { deviceSession: [] }];
+const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
+const LanguageSchema = z.enum(DOCUMENT_LANGUAGES);
+
+const DraftRequestSchema = z
+  .object({
+    currency: CurrencySchema,
+    language: LanguageSchema.optional().openapi({ description: 'The language of the message and of the statement link the draft makes. Default: ar.' }),
+  })
+  .openapi('CustomerReminderDraftRequest');
+
+const DraftItemSchema = z.object({
+  receivableId: z.string().uuid(),
+  documentType: z.string().nullable().openapi({ description: 'The issued document of this Owed, when it has one.' }),
+  documentNumber: z.string().nullable(),
+  dueDate: IsoDateSchema,
+  daysLate: z.number().int(),
+  outstanding: z.string().openapi({ description: 'A decimal string in the draft’s currency.' }),
+});
+
+const DraftSchema = z
+  .object({
+    customerName: z.string(),
+    contact: z.object({ email: z.string().nullable(), whatsapp: z.string().nullable().openapi({ description: 'International digits for wa.me, or null for a local number.' }) }),
+    language: LanguageSchema,
+    currency: CurrencySchema,
+    items: z.array(DraftItemSchema),
+    statementUrl: z.string(),
+    lastRemindedAt: z.string().datetime().nullable(),
+    lastChannel: z.enum(['whatsapp', 'email', 'copy', 'document_email']).nullable(),
+    askFirst: z.boolean().openapi({ description: 'True when this customer was reminded in this currency in the last 7 days: the client asks before sending another.' }),
+  })
+  .openapi('CustomerReminderDraft');
+
+const RecordRequestSchema = z
+  .object({
+    currency: CurrencySchema,
+    channel: z.enum(['whatsapp', 'email', 'copy', 'document_email']),
+    language: LanguageSchema.optional(),
+    receivableIds: z.array(z.string().uuid()).max(50).optional().openapi({ description: 'The Owed the message listed. Default: everything overdue now in the currency.' }),
+    surface: z.enum(['portal', 'ios', 'android']).optional(),
+  })
+  .openapi('CustomerReminderRecordRequest');
+
+const RecordedSchema = z.object({ id: z.string().uuid(), remindedAt: z.string().datetime() }).openapi('CustomerReminderRecorded');
+
+const HistorySchema = z
+  .object({
+    items: z.array(z.object({ id: z.string().uuid(), currency: CurrencySchema, channel: z.enum(['whatsapp', 'email', 'copy', 'document_email']), remindedAt: z.string().datetime(), count: z.number().int() })),
+  })
+  .openapi('CustomerReminderHistory');
+
+const ReminderIdParamSchema = z.object({ reminderId: z.string().uuid() });
+
+export function customerReminderRoutes(options: CustomerReminderRouteOptions): OpenAPIHono<AppEnv> {
+  const { store, settings, draftLimiter, events } = options;
+  const app = new OpenAPIHono<AppEnv>();
+
+  /** The flag, then the role: owners, co-owners and bookkeepers; an accountant or a submitter reads nothing here. */
+  async function gate(c: Context<AppEnv>) {
+    if (!(await featureOn(c, store, 'customer_reminders'))) throw new ApiError('NOT_FOUND', 'Not found');
+    const auth = sessionAuth(c);
+    if (!canIssueOn(auth.organization, auth.user.id, auth.membershipRole)) throw notOwner();
+    return auth;
+  }
+
+  async function customerOf(organizationId: string, customerId: string): Promise<CustomerRecord> {
+    const customer = await store.customers.getById(organizationId, customerId);
+    if (!customer || customer.status !== 'ACTIVE') throw new ApiError('NOT_FOUND', 'No such customer');
+    return customer;
+  }
+
+  const nothingOverdue = () => new ApiError('CONFLICT', 'Nothing is overdue in this currency', { reason: 'NOTHING_OVERDUE' });
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/customers/{customerId}/reminders/draft',
+      tags: ['Customers'],
+      summary: 'The facts of a payment reminder: overdue items in one currency, the contact and the statement link (MUT-2006)',
+      description:
+        'Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off. Reuses the customer’s live statement link in the currency, or makes one in `language`. 409 NOTHING_OVERDUE when nothing is overdue in that currency. 429 after 30 drafts per person per hour. Writes nothing else; the message is the client’s.',
+      security: SESSION_ONLY,
+      request: { params: CustomerIdParamSchema, body: jsonBody(DraftRequestSchema) },
+      responses: { 200: { description: 'The draft', content: { 'application/json': { schema: DraftSchema } } }, 409: { description: 'NOTHING_OVERDUE', content: { 'application/json': { schema: ErrorEnvelopeSchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization, user } = await gate(c);
+      const body = c.req.valid('json');
+      const customer = await customerOf(organization.id, c.req.valid('param').customerId);
+      const now = c.get('now')();
+      const budget = await draftLimiter.check(`customer-reminder-draft:${user.id}`, now);
+      if (!budget.allowed) {
+        c.header('Retry-After', String(budget.retryAfterSeconds));
+        throw new ApiError('RATE_LIMITED', 'Too many reminders; try again later', { retryAfterSeconds: budget.retryAfterSeconds });
+      }
+      const items = await overdueItemsOf(store, organization, customer.id, body.currency, now);
+      if (items.length === 0) throw nothingOverdue();
+      const language: DocumentLanguage = body.language ?? 'ar';
+      const { link } = await ensureLiveLink(store, settings.pepper, { organizationId: organization.id, customerId: customer.id, currency: body.currency, language, userId: user.id, at: now });
+      const last = (await store.customerReminders.lastByCurrency(organization.id, customer.id)).get(body.currency) ?? null;
+      return c.json(
+        {
+          customerName: customer.name,
+          contact: contactOf(customer),
+          language,
+          currency: body.currency,
+          items: items.map((i) => serializeDraftItem(i, body.currency as Currency)),
+          statementUrl: statementLinkUrl(setupLinkOrigin(settings.portalOrigin, c.req.url), statementLinkToken(settings.pepper, link.id)),
+          lastRemindedAt: last?.remindedAt.toISOString() ?? null,
+          lastChannel: last ? (WIRE_OF_CHANNEL[last.channel] as 'whatsapp' | 'email' | 'copy' | 'document_email') : null,
+          askFirst: askFirst(last?.remindedAt ?? null, now),
+        },
+        200,
+      );
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/customers/{customerId}/reminders',
+      tags: ['Customers'],
+      summary: 'Record that the person reminded a customer (MUT-2006)',
+      description:
+        'Writes one dated history row (who, when, channel, currency, the Owed listed, the message language) and moves the customer’s latest reminder, which Home’s 3-day hide reads. Never the message. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off.',
+      security: SESSION_ONLY,
+      request: { params: CustomerIdParamSchema, body: jsonBody(RecordRequestSchema) },
+      responses: { 201: { description: 'Recorded', content: { 'application/json': { schema: RecordedSchema } } }, 409: { description: 'NOTHING_OVERDUE', content: { 'application/json': { schema: ErrorEnvelopeSchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization, user } = await gate(c);
+      const body = c.req.valid('json');
+      const customer = await customerOf(organization.id, c.req.valid('param').customerId);
+      const now = c.get('now')();
+      const items = await overdueItemsOf(store, organization, customer.id, body.currency, now);
+      if (items.length === 0) throw nothingOverdue();
+      const listed = body.receivableIds ? items.filter((i) => body.receivableIds!.includes(i.receivable.id)) : items;
+      const last = (await store.customerReminders.lastByCurrency(organization.id, customer.id)).get(body.currency) ?? null;
+      const row = await store.customerReminders.record({
+        organizationId: organization.id,
+        customerId: customer.id,
+        userId: user.id,
+        at: now,
+        currency: body.currency,
+        channel: CHANNEL_OF_WIRE[body.channel]!,
+        messageLanguage: body.language ?? 'ar',
+        receivableIds: listed.map((i) => i.receivable.id),
+      });
+      if (!row) throw new ApiError('NOT_FOUND', 'No such customer');
+      await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'customer.reminded', entityType: 'customer', entityId: customer.id, metadata: { currency: body.currency, channel: body.channel }, requestId: c.get('requestId') });
+      events.emit('customer_reminded', {
+        channel: body.channel,
+        items_bucket: itemsBucket(listed.length),
+        days_late_bucket: daysLateBucket(Math.max(0, ...listed.map((i) => i.daysLate))),
+        is_repeat: last !== null,
+      });
+      return c.json({ id: row.id, remindedAt: row.remindedAt.toISOString() }, 201);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/customer-reminders/{reminderId}/undo',
+      tags: ['Customers'],
+      summary: 'Undo a recorded reminder within ten seconds (MUT-2006)',
+      description: 'The sheet’s Undo after Copy. The person’s own reminder only; 409 REMINDER_UNDO_EXPIRED after the window. The customer’s latest falls back to the previous one.',
+      security: SESSION_ONLY,
+      request: { params: ReminderIdParamSchema },
+      responses: { 204: { description: 'Undone' }, 409: { description: 'REMINDER_UNDO_EXPIRED', content: { 'application/json': { schema: ErrorEnvelopeSchema } } }, ...notFoundResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization, user } = await gate(c);
+      const done = await store.customerReminders.undo({ organizationId: organization.id, id: c.req.valid('param').reminderId, userId: user.id, at: c.get('now')(), windowMs: REMINDER_UNDO_WINDOW_MS });
+      if (!done) throw new ApiError('CONFLICT', 'This reminder can no longer be undone', { reason: 'REMINDER_UNDO_EXPIRED' });
+      return c.body(null, 204);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/customers/{customerId}/reminders',
+      tags: ['Customers'],
+      summary: 'The reminders sent to a customer, newest first (MUT-2006)',
+      description: 'Up to 20, undone ones left out; `currency` narrows. For the customer page’s collapsed list.',
+      security: SESSION_ONLY,
+      request: { params: CustomerIdParamSchema, query: z.object({ currency: CurrencySchema.optional() }) },
+      responses: { 200: { description: 'The history', content: { 'application/json': { schema: HistorySchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization } = await gate(c);
+      const customer = await customerOf(organization.id, c.req.valid('param').customerId);
+      const rows = await store.customerReminders.history(organization.id, customer.id, { ...(c.req.valid('query').currency ? { currency: c.req.valid('query').currency as string } : {}), limit: 20 });
+      return c.json({ items: rows.map((r) => ({ id: r.id, currency: r.currency as Currency, channel: WIRE_OF_CHANNEL[r.channel] as 'whatsapp' | 'email' | 'copy' | 'document_email', remindedAt: r.remindedAt.toISOString(), count: r.receivableIds.length })) }, 200);
+    },
+  );
+
+  return app;
+}

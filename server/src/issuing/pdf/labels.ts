@@ -22,6 +22,7 @@ export interface PdfLabels {
   validUntil: string;
   /** MUT-2143 (ADR-639): a delivery note's exit time, its unit column, its two signature lines. */
   exitTime: string;
+  customerOrderRef: string;
   colUnit: string;
   issuerSignature: string;
   receivedBy: string;
@@ -105,6 +106,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     due: 'לתשלום עד',
     validUntil: 'בתוקף עד',
     exitTime: 'שעת יציאה',
+    customerOrderRef: 'מס׳ הזמנת לקוח',
     colUnit: 'יחידה',
     issuerSignature: 'חתימת המנפיק',
     receivedBy: 'חתימת המקבל',
@@ -172,6 +174,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     due: 'تاريخ الاستحقاق',
     validUntil: 'ساري حتى',
     exitTime: 'ساعة الخروج',
+    customerOrderRef: 'رقم طلب الزبون',
     colUnit: 'الوحدة',
     issuerSignature: 'توقيع المُصدِر',
     receivedBy: 'توقيع المستلم',
@@ -239,6 +242,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     due: 'Due date',
     validUntil: 'Valid until',
     exitTime: 'Exit time',
+    customerOrderRef: 'Customer order no.',
     colUnit: 'Unit',
     issuerSignature: "Issuer's signature",
     receivedBy: 'Received by',

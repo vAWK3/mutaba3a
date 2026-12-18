@@ -43,6 +43,7 @@ beforeEach(() => {
   fetchMock.mockReset();
   fetchMock.mockImplementation((input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = String(input);
+    if (url.includes('/return-reasons')) return Promise.resolve(json({ source: 'BoI', versionDate: '2024-01-01', items: [{ code: '2', labels: { ar: 'رصيد غير كاف', en: 'Insufficient funds', he: 'אין כיסוי' }, common: true, hidden: false }] }));
     if ((init.method ?? 'GET') === 'GET') return Promise.resolve(json({ items: ROWS, nextCursor: null }));
     if (url.endsWith('/bounce')) return Promise.resolve(json({ cheque: cheque({ id: 'c1', state: 'BOUNCED', version: 3, toClear: false }), paymentStatus: 'REVERSED', reopenedReceivableIds: ['r1'], owedId: null, billId: null }));
     if (url.endsWith('/undo-deposit')) return Promise.resolve(json({ cheque: cheque({ id: 'c2', state: 'IN_HAND', version: 3 }), paymentStatus: 'POSTED', reopenedReceivableIds: [], owedId: null, billId: null }));
@@ -74,13 +75,19 @@ describe('ToClearList', () => {
     expect(screen.queryByTestId('cheque-clearAsk-c2')).toBeNull();
   });
 
-  it('Bounced acts at once with the cheque’s version in If-Match, says what is owed again, and Undo sends undo-bounce', async () => {
+  it('Bounced opens the return drawer, waits for a reason, then posts it with the cheque’s version in If-Match, and Undo sends undo-bounce', async () => {
     const user = userEvent.setup();
     mount();
     await user.click(await screen.findByTestId('cheque-bounce-c1'));
-    await waitFor(() => expect(screen.getByText(/Cheque bounced · .*4,500.* owed again/)).toBeInTheDocument());
+    await user.click(await screen.findByTestId('bounce-save'));
+    expect(posts()).toHaveLength(0);
+    await user.click(await screen.findByTestId('bounce-reason-2'));
+    await user.type(screen.getByTestId('bounce-fee'), '25');
+    await user.click(screen.getByTestId('bounce-save'));
+    await waitFor(() => expect(screen.getByText('Marked as bounced')).toBeInTheDocument());
     expect(posts()[0]!.url).toContain('/v1/cheques/c1/bounce');
     expect(posts()[0]!.headers['If-Match']).toBe('2');
+    expect(JSON.parse(String(fetchMock.mock.calls.find(([u, i]) => String(u).endsWith('/bounce') && (i as RequestInit).method === 'POST')![1].body))).toMatchObject({ returnReasonCode: '2', bankFee: { amount: '25', currency: 'ILS', saveAsExpense: true } });
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(posts().length).toBe(2));
     expect(posts()[1]!.url).toContain('/v1/cheques/c1/undo-bounce');

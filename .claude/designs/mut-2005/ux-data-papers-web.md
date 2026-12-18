@@ -29,7 +29,7 @@ Recommendation: **W3 = A** ("At the list"), plus C's phone entry where a file sh
 | Business licence | رخصة المصلحة | Business licence | רישיון עסק | |
 | Paper link | رابط لهذه الورقة | Link to this paper | קישור למסמך | Expires and can be stopped |
 | Tools / Features / Blog (website) | أدوات / الميزات / المدونة | Tools / Features / Blog | כלים / תכונות / בלוג | Header sections beside Help |
-| Shotef (payment term) | شوطف | Shotef | שוטף | Market word. The Arabic needs a native check, because people write it «شوطف» or «شوتف» |
+| End-of-month payment term | جاري (جاري+60) | End of month (+60) | שוטף (שוטף+60) | Basel 2026-12-18: never the Hebrew loanword in Arabic or English; the Arabic word is جاري (arabic-copy-pass, native review); English says “end of month”; only the Hebrew page writes שוטף+. New glossary row needed (MUT-2226). |
 
 ### Where things live (recommended A)
 
@@ -55,7 +55,7 @@ Recommendation: **W3 = A** ("At the list"), plus C's phone entry where a file sh
 
 **Accountant.** Client books › Rana › Papers lets the accountant download the books-management approval when a bank asks for it.
 
-**Website.** Someone searches «شوطف+60 متى يدفع» on a phone. They land on the due-date calculator with the answer box above the fold, change the date, send the result link in WhatsApp, and later follow the quiet link to sign up.
+**Website.** Someone searches «جاري+60 متى يُدفع» on a phone. They land on the due-date calculator with the answer box above the fold, change the date, send the result link in WhatsApp, and later follow the quiet link to sign up.
 
 ---
 
@@ -117,7 +117,7 @@ Edges:
   - empty or invalid input → the field error "Enter an amount".
   - JavaScript off → the prerendered fixed example table.
   - the rate changes → the page shows the rate for today, from the build's rate table.
-- **Due-date calculator.** Invoice date (our date input; the chosen date is shown below it with Levantine months), Days 30 / 45 / 60 / 90 / 120, Count from End of month (shotef) / Invoice date. The answer box shows the date and its weekday. With JavaScript off, a fixed table shows the three examples.
+- **Due-date calculator.** Invoice date (our date input; the chosen date is shown below it with Levantine months), Days 30 / 45 / 60 / 90 / 120, Count from End of month (ar «آخر الشهر (جاري)») / Invoice date. The answer box shows the date and its weekday. With JavaScript off, a fixed table shows the three examples.
 - **Features index:** seven rows (icon placeholder, name, one line). **Feature page:** title, one line, one still, three numbered steps, "On phone and web", related help, the quiet link.
 - **Blog index:** a list of titles with dates. A language with no posts shows "No posts in this language yet." and links to the other languages. **Post:** title, then Published · Reviewed by (a named accountant) · Last reviewed, the lead, an example, how it counts, a link to the calculator, a related post, and the quiet link.
 
@@ -205,8 +205,8 @@ Edges:
 | vat.title / lead | حاسبة ضريبة القيمة المضافة / المبلغ قبل الضريبة أو شاملها، بنسبة 18%. | VAT calculator / Before or including VAT, at 18%. | מחשבון מע״מ / לפני מע״מ או כולל, בשיעור 18%. |
 | vat.fields | المبلغ · قبل الضريبة · شامل الضريبة · الضريبة · المجموع | Amount · Before VAT · Including VAT · VAT · Total | סכום · לפני מע״מ · כולל מע״מ · מע״מ · סה״כ |
 | vat.rate | النسبة 18% منذ 1 كانون الثاني 2025 | Rate 18% since 1 Jan 2025 | שיעור 18% מ-1 בינואר 2025 |
-| due.title / lead | حاسبة موعد الدفع / شوطف+ أو من تاريخ الفاتورة. | Payment due-date calculator / Shotef+ or from the invoice date. | מחשבון מועד תשלום / שוטף+ או מתאריך החשבונית. |
-| due.fields | تاريخ الفاتورة · المدة بالأيام · العدّ من: آخر الشهر (شوطف) · تاريخ الفاتورة · موعد الدفع | Invoice date · Days · Count from: End of month (shotef) · Invoice date · Due date | תאריך החשבונית · ימים · סופרים מ: סוף החודש (שוטף) · תאריך החשבונית · לתשלום עד |
+| due.title / lead | حاسبة موعد الدفع / من آخر الشهر (جاري+) أو من تاريخ الفاتورة. | Payment due-date calculator / End of month + days, or from the invoice date. | מחשבון מועד תשלום / שוטף+ או מתאריך החשבונית. |
+| due.fields | تاريخ الفاتورة · المدة بالأيام · العدّ من: آخر الشهر (جاري) · تاريخ الفاتورة · موعد الدفع | Invoice date · Days · Count from: End of month · Invoice date · Due date | תאריך החשבונית · ימים · סופרים מ: סוף החודש (שוטף) · תאריך החשבונית · לתשלום עד |
 | common | مثال · كيف يُحسب · ذات صلة · نسخ النتيجة · رابط لهذه النتيجة | Example · How it counts · Related · Copy result · Link to this result | דוגמה · איך זה מחושב · קשור · העתקת התוצאה · קישור לתוצאה |
 | blog.byline | نُشر · راجعه · آخر مراجعة | Published · Reviewed by · Last reviewed | פורסם · נבדק על ידי · נבדק לאחרונה |
 | blog.none | لا مقالات بهذه اللغة بعد. | No posts in this language yet. | אין עדיין מאמרים בשפה הזו. |
@@ -294,3 +294,32 @@ The due-date page carries no legal sentence. If the Prompt Payment law is linked
 - `[D? still: import done]` (optional; quiet success may need none)
 - `[D? icon: file]`, `[D? icon: export]` and `[D? icon: paper <kind>]`: check the custom set first. If an icon is missing, it is ordered from Claude Design and the slot is left out until then.
 - W4: `[D? icon: <feature>]` × 7, `[D? still: <feature> on phone and web]` × 7 and the search icon (C only). B would also need post header stills.
+
+---
+
+## Final design after Basel's pick (2026-12-18)
+
+Pages: `final-w3-data-papers.html` (https://claude.ai/artifact/GG5PnSyi1EGU3XPbLka12S) and `final-w4-website.html` (https://claude.ai/artifact/ScohwTaKrXGc8VGVeaQzr7), both clicked through in jsdom in ar/en/he and light/dark with no errors.
+
+### W3 = B, import and export split
+- Profile settings gain three sections: **Import from file**, **Export**, **Business papers** (no combined "Import and export"). The phone lists the same three under More; the phone imports (Files, or a file shared from WhatsApp) and exports (share sheet) (MUT-2223 answer). Each list's toolbar keeps one quiet link into Import or Export (same section, not a second flow).
+- Paper links: 7 days by default, 1 and 30 offered (MUT-2012 answer). Expiry warn badge only from 30 days out.
+
+### W4 per page
+- Calculators **B + C**: own wide page, big result, Copy result and Link to this result; the posts that need a calculator embed it.
+- Features index **A**, feature page **A**.
+- Blog index **C**: one searchable list (All · Tools · Features · Articles), kind tag per row, question titles; navigation stays A's (Help, Tools, Features, Blog). Blog post **C**: question title, date, named reviewer (the pilot accountant on tax posts, MUT-2022 answer), embedded calculator. 12 topics that match a live feature or guide (MUT-2023 answer).
+- **App CTA (lead funnel, MUT-2248):** one quiet action per page. Phone: the official store badge for that phone (App Store on iPhone, Google Play on Android, by user agent). Desktop: a QR code to the store link with UTM (`utm_source=site&utm_content=<tool|feature|blog>`) and "Or use it on the web". On calculators the CTA sits right under the result; elsewhere at the end. No pop-up, no sticky bar.
+- **Events** (marked in place on the page, toggle "Events"): `landing_tool_viewed`, `landing_tool_input_changed` (debounced), `landing_tool_result_shown`, `landing_tool_result_copied`, `landing_tool_result_shared`, `landing_page_viewed` (page_kind), `landing_app_cta_seen`, `landing_cta_clicked` (existing event, placement + target), `landing_store_tapped`; properties tool or page_kind, language, referrer, UTM; cookieless counter plus PostHog per ADR-236; one PostHog funnel per tool before In Review (MUT-2020 comment).
+- **Words:** Arabic «جاري» (جاري+60), English "end of month (+60)", Hebrew keeps שוטף+. The Hebrew loanword never appears in Arabic or English.
+
+| key | ar | en | he |
+|---|---|---|---|
+| dueL | من آخر الشهر (جاري+) أو من تاريخ الفاتورة. | End of month + days, or from the invoice date. | שוטף+ או מתאריך החשבונית. |
+| eom | آخر الشهر (جاري) | End of month | סוף החודש (שוטף) |
+| post title | جاري+60: متى يُدفع المبلغ؟ | End of month + 60: when is it paid? | שוטף+60: מתי משלמים? |
+| ctaLine | تصدر فواتيرك وتتابع من دفع؟ | Issue invoices and track who paid? | מפיקים חשבוניות ועוקבים מי שילם? |
+| getApp | حمّل التطبيق | Get the app | להורדת האפליקציה |
+| scanQr | امسح الرمز بهاتفك لتحميل التطبيق | Scan with your phone to get the app | סרקו בטלפון כדי להוריד את האפליקציה |
+| useWeb | أو استعمله على الويب | Or use it on the web | או השתמשו בו בדפדפן |
+Arabic draft (arabic-copy-pass checker clean; native review and MUT-2226 copy deck pending).

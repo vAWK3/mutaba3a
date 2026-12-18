@@ -4,11 +4,15 @@ import { Button } from '../../../components/ui/Button';
 import { Input, Select } from '../../../components/ui/Input';
 import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
-import { ApiError, apiErrorReason, type Currency, type Customer, type DueEntryRef, type DueItem, type HostedProfile, type IssueDueResult } from '../../api/client';
+import { api, ApiError, apiErrorReason, type Currency, type Customer, type DueEntryRef, type DueItem, type HostedProfile, type IssueDueResult } from '../../api/client';
 import { AttachExternalInvoiceDrawer, type ExternalEntry } from '../../components/AttachExternalInvoiceDrawer';
 import { WaysToAttach } from '../../components/documentFirst/WaysToAttach';
 import { InPlaceConfirm } from '../../components/InPlaceConfirm';
-import { issueStartForDue } from './issueStartForDue';
+import { issueStartForDue, issueStartForRepeat } from './issueStartForDue';
+import { RepeatDueRow } from '../../components/repeat/RepeatDueRow';
+import { useRepeatMutations } from '../../data/repeatQueries';
+import { trackRepeat } from '../../analytics/repeatAnalytics';
+
 import { IssueDocumentDrawer, type IssueStart } from '../../components/IssueDocumentDrawer';
 import { HeldItemsPanel } from '../../components/HeldItemsPanel';
 import { PendingIcon } from '../../../components/icons/generated';
@@ -24,7 +28,7 @@ import { trackCustomerSaved } from '../../analytics/customerSaved';
 import { dueStateLine } from '../../data/incomeBacking';
 import { useBusinessTerms } from '../../i18n/BusinessTerms';
 import { useMeOrNull } from '../../session/me';
-import { formatDay } from '../../format/dates';
+import { formatDay, todayInZone } from '../../format/dates';
 import { formatDecimal } from '../../format/DecimalAmount';
 import { useCanIssue } from '../../data/issuingAccess';
 import { shownProps } from '../../data/nextStep';
@@ -44,7 +48,8 @@ export const OLDER_THAN_MONTHS = [0, 1, 3, 6, 12] as const;
 
 type Group = { customerId: string | null; items: DueItem[] };
 const keyOf = (e: { kind: string; id: string }) => `${e.kind}:${e.id}`;
-const refOf = (item: DueItem): DueEntryRef => ({ kind: item.entry.kind, id: item.entry.id });
+// MUT-2008: a REPEAT row (entry kind `repeat`, only with REPEAT_DOCUMENTS) is issued from its schedule, never by Issue all; the repeat UI ticket draws it.
+const refOf = (item: DueItem): DueEntryRef => ({ kind: item.entry.kind as DueEntryRef['kind'], id: item.entry.id });
 /** MUT-2004: an item the Tax Authority holds waits for the accountant; Issue all skips it (MUT-864: the held panel walks it). */
 const isHeld = (item: DueItem) => !!item.hold;
 
@@ -59,6 +64,9 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
   const [bulkConfirm, setBulkConfirm] = useState(false);
   const [groupConfirm, setGroupConfirm] = useState<string | null>(null);
   const [drawer, setDrawer] = useState<IssueStart | null>(null);
+  const repeats = useRepeatMutations(profile.id);
+  const [repeatBusy, setRepeatBusy] = useState<string | null>(null);
+  const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
   const [attach, setAttach] = useState<ExternalEntry | null>(null);
   // MUT-864 (Basel's pick C): the held panel, open on one client's held items at `at`.
   const [heldPanel, setHeldPanel] = useState<{ gid: string; at: number } | null>(null);
@@ -81,7 +89,7 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
   const missingNumber = (g: Group): Customer | null => {
     const c = taxDetailsRequired && g.customerId ? names.data?.get(g.customerId) : undefined;
     if (!c || c.kind !== 'BUSINESS' || c.taxId || (c.country && c.country !== home)) return null;
-    return g.items.some((i) => i.issuable && (i.kind === 'TAX_INVOICE' || i.kind === 'TAX_INVOICE_RECEIPT')) ? c : null;
+    return g.items.some((i) => i.issuable && i.origin !== 'REPEAT' && (i.kind === 'TAX_INVOICE' || i.kind === 'TAX_INVOICE_RECEIPT')) ? c : null;
   };
 
   const nameOf = (customerId: string | null) => (customerId ? (names.data?.get(customerId)?.name ?? '—') : t('hosted.documentsDue.noClient'));
@@ -144,7 +152,7 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
   };
 
   const runIssueAll = (g: Group) => {
-    const items = g.items.filter((i) => i.issuable && !isHeld(i)).map(refOf);
+    const items = g.items.filter((i) => i.issuable && i.origin !== 'REPEAT' && !isHeld(i)).map(refOf);
     issueAll.mutate(
       { customerId: g.customerId, items },
       {
@@ -174,6 +182,51 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
   };
 
   const openIssue = (item: DueItem) => setDrawer(issueStartForDue(item, t, 'to_issue'));
+  // MUT-2219: a repeat schedule's date. Issue reads the schedule's start; Skip waits out its Undo before it is sent.
+  const today = todayInZone(profile.timezone);
+  const repeatKey = (item: DueItem) => `${item.repeat?.scheduleId}|${item.date}`;
+  const openRepeatIssue = async (item: DueItem) => {
+    if (!item.repeat) return;
+    setRepeatBusy(repeatKey(item));
+    try {
+      setDrawer(issueStartForRepeat(await api.repeatIssueStart(profile.id, item.repeat.scheduleId, item.date), item.repeat, t));
+    } catch {
+      toast(t('hosted.repeat.notSaved'));
+    } finally {
+      setRepeatBusy(null);
+    }
+  };
+  const skipRepeat = (item: DueItem) => {
+    if (!item.repeat) return;
+    const key = repeatKey(item);
+    const { scheduleId } = item.repeat;
+    let undone = false;
+    setSkipped((prev) => new Set(prev).add(key));
+    toast(t('hosted.repeat.skippedToast', { date: formatDay(item.date, language) }), {
+      tone: 'info',
+      motion: 'undo',
+      action: {
+        label: t('hosted.repeat.undo'),
+        onAction: () => {
+          undone = true;
+          setSkipped((prev) => new Set([...prev].filter((k) => k !== key)));
+        },
+      },
+      onClose: () => {
+        if (undone) return;
+        repeats.skip.mutate(
+          { id: scheduleId, date: item.date },
+          {
+            onSuccess: () => trackRepeat('document_repeat_skipped'),
+            onError: () => {
+              setSkipped((prev) => new Set([...prev].filter((k) => k !== key)));
+              toast(t('hosted.repeat.notSaved'));
+            },
+          },
+        );
+      },
+    });
+  };
 
   const heldOf = (g: Group) => g.items.filter(isHeld);
   const openHeld = (g: Group, at: number, via: 'chip' | 'row') => {
@@ -264,7 +317,7 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
       ) : (
         groups.map((g) => {
           const gKey = g.customerId ?? 'none';
-          const issuable = g.items.filter((i) => i.issuable && !isHeld(i)).length;
+          const issuable = g.items.filter((i) => i.issuable && i.origin !== 'REPEAT' && !isHeld(i)).length;
           const held = heldOf(g);
           const allOn = g.items.every((i) => selected.has(keyOf(i.entry)));
           return (
@@ -297,7 +350,9 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
                 />
               )}
               <ul className="hp-due-rows">
-                {g.items.map((item) => (
+                {g.items.filter((item) => !skipped.has(repeatKey(item))).map((item) => item.origin === 'REPEAT' ? (
+                  <RepeatDueRow key={keyOf(item.entry) + repeatKey(item)} item={item} today={today} writable={writable} busy={repeatBusy === repeatKey(item)} onIssue={() => void openRepeatIssue(item)} onSkip={() => skipRepeat(item)} />
+                ) : (
                   <li key={keyOf(item.entry)} className="hp-due-row" data-testid={`due-row-${item.entry.id}`}>
                     {writable && <input type="checkbox" className="hp-due-check" checked={selected.has(keyOf(item.entry))} onChange={() => toggle(item)} aria-label={`${item.entry.number}`} />}
                     <div className="hp-due-what">

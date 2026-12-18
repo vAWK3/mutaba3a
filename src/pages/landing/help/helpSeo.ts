@@ -34,6 +34,7 @@ export function helpSeoPages(catalog: Pick<HelpCatalog, 'pages' | 'languages' | 
     ),
     structured: Object.fromEntries(catalog.languages.map((language) => [language, { kind: 'index' as const, ...trailOf(language, '/help') }])),
     inSitemap: true,
+    llms: { section: 'help' },
   };
   const pages = catalog.pages.map((page): SeoPage => {
     const missing = HELP_LANGUAGES.filter((language) => !page.languages.includes(language));
@@ -59,7 +60,7 @@ export function helpSeoPages(catalog: Pick<HelpCatalog, 'pages' | 'languages' | 
         ...trailOf(language, path, headline),
       };
     }
-    return { path, languages: [...page.languages], text, structured, noindexLanguages: missing, inSitemap: true };
+    return { path, languages: [...page.languages], text, structured, noindexLanguages: missing, inSitemap: true, llms: { section: 'help' } };
   });
   return [index, ...pages];
 }

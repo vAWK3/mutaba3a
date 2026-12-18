@@ -1,4 +1,5 @@
 import { grantedAllocator } from '../issuing/allocation-grant.js';
+import { featureOn } from '../feature-grants.js';
 import { requestUsage } from '../usage/request.js';
 import { readShortLinkToken } from '../issuing/sms-text.js';
 import type { SmsTransport } from '../sms/ports.js';
@@ -36,7 +37,7 @@ import { DOC_TYPE_TITLES, documentNumberLabel } from '../issuing/labels.js';
 import { amendmentOf, convertRefusal, convertStartOf, defaultValidUntil, isExpired, QUOTE_VALIDITY_MAX_DAYS, quoteFacts, shareOf, validUntilRefusal, type ConvertStart, type QuoteFacts, type ShareChoice } from '../issuing/quote.js';
 import { todayIn } from '../dates.js';
 import { sampleDocument } from '../issuing/sample.js';
-import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, issueAccent, SIGN_IMAGE_SLOT, type DealerType, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
+import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, ORDER_REF_TYPES, issueAccent, SIGN_IMAGE_SLOT, type DealerType, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
 import { documentTypeSettings, isTypeOn, type DocumentTypeSetting } from '../issuing/document-switches.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE } from '../issuing/documents-due.js';
 import { customerSkipAllowed } from '../issuing/next-step.js';
@@ -122,6 +123,8 @@ import {
   StartingNumberRequestSchema,
 } from '../schemas.js';
 import { actorNamesOf } from '../issuing/actor-names.js';
+import { serializeAcceptance, withAcceptedEvent } from '../issuing/quote-accept.js';
+import { afterRepeatIssue, assertRepeatIssue, registerRepeatRoutes } from './repeat-schedules.js';
 import { percentOfBasisPoints, serializeComposedTotals, serializeDocumentEvent, serializeDocumentFlow, serializeFx, serializeIssuedDocumentWithState, serializeIssuer } from '../serializers.js';
 import { z } from '@hono/zod-openapi';
 import { amountRangeOf, cappedCount } from '../search/list-search.js';
@@ -723,11 +726,15 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const issuer = current!;
       const transfer = await resolveTransfer(store, { organization, docType: body.docType, language: body.language, transfer: body.transfer, businessDetails: c.get('businessDetails') });
       assertConvertTarget(c, body, issuer);
-      const { documentDate, composed, vatTreatment, validUntil, exitTime } = await composeIssue(organization, body, issuer, todayFor(organization, now), await creditedInvoice(organization.id, body));
+      // MUT-2008 (ADR-657): a repeat date is the schedule's own, checked before anything is numbered.
+      await assertRepeatIssue(c, store, organization, body);
+      const { documentDate, composed, vatTreatment, validUntil, exitTime, customerOrderRef: askedOrderRef } = await composeIssue(organization, body, issuer, todayFor(organization, now), await creditedInvoice(organization.id, body));
       const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
       if (body.customerId && !customer) throw new ApiError('NOT_FOUND', 'No such customer', { field: 'customerId' });
       // MUT-1975 (ADR-627): a conversion's share and outcome, checked before anything is numbered.
       const conversion = await conversionOf(c, organization, body, issuer, composed.grossMinor, false);
+      // MUT-2056: a conversion that sends no order number starts with the quote's (the drawer sends what it shows, '' clears).
+      const customerOrderRef = body.customerOrderRef === undefined && conversion && ORDER_REF_TYPES.has(body.docType) ? (conversion.quote.customerOrderRef ?? null) : askedOrderRef;
       // MUT-1853 (ADR-541): a tax document to a business at home needs its number; refused before numbering, so no number is used.
       if (c.get('taxDetailsRequired') && customerTaxIdRequiredToIssue(customer, body.docType, packFor(issuer.country))) {
         throw new ApiError('CONFLICT', 'Add the customer’s VAT file or company number before issuing this document', { reason: 'CUSTOMER_TAX_ID_REQUIRED', customerId: customer!.id });
@@ -756,7 +763,11 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         dueDate: body.docType === 'TAX_INVOICE' || body.docType === 'PAYMENT_REQUEST' ? (body.dueDate ?? null) : null,
         validUntil,
         ...(exitTime ? { exitTime } : {}),
+        ...(customerOrderRef ? { customerOrderRef } : {}),
+        // MUT-2017 (ADR-673): the iQR on the PDF, decided now (ISSUED_IQR, or the person's `issued_iqr` grant; dark for this ship, epic MUT-2005).
+        ...((await featureOn(c, store, 'issued_iqr')) ? { hasIqr: true } : {}),
         ...(conversion ? { fromQuote: conversion.input } : {}),
+        ...(body.fromRepeat ? { fromRepeat: { scheduleId: body.fromRepeat.scheduleId, date: body.fromRepeat.date } } : {}),
         originalId: body.originalId ?? null,
         paidPart: paidPartOf(body, documentDate, todayFor(organization, now)),
         payment,
@@ -861,6 +872,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           throw validationError('SHARE_EXCEEDS_REMAINING', 'This covers more than remains of the quote', { field: 'fromQuote.share', remaining: formatMoney({ minor: result.remainingMinor, currency: body.currency as Currency }) });
         case 'original_refused':
           throw originalRefusedError(result.reason);
+        case 'repeat_issued':
+          throw new ApiError('CONFLICT', 'This date was already issued', { reason: 'REPEAT_ALREADY_ISSUED', documentId: result.documentId });
         case 'plan_limit': {
           // MUT-731 (ADR-284): Starter's 3 documents a month are used up; nothing was issued and the key is released.
           const plan = input.usage!.plan;
@@ -869,7 +882,10 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         case 'issued':
           // MUT-1952: the owner's issue after the accountant's approval closes the hold (the decider stays as recorded).
           if (result.created && body.withoutAllocation) await store.issuing.decideAllocationHold({ organizationId: organization.id, requestKey: body.withoutAllocation.heldKey, from: ['CONTINUE_APPROVED'], to: 'ISSUED', at: now }).catch(() => null);
+          // MUT-2007: the saved items the lines were filled from count their use (the lines are copies; best effort, never refuses an issue).
+          if (result.created && (await featureOn(c, store, 'saved_items'))) await store.savedItems.touch(organization.id, body.lines.flatMap((l) => (l.savedItemId ? [l.savedItemId] : [])), now).catch(() => undefined);
           if (result.created) await audit(c, 'issued_document.issued', 'issued_document', result.document.id, { docType: result.document.docType, number: result.document.number, ...versionStamp(pack) });
+          if (result.created && body.fromRepeat) await afterRepeatIssue(store, organization, body.fromRepeat.scheduleId, now);
           // MUT-725: the server's own record of an issue on a Malafat firm (Malafat sends no app events).
           if (result.created && isMalafatFirm(organization)) events.issued({ doc_type: result.document.docType.toLowerCase() as Lowercase<IssuedDocType>, surface: surfaceOf(sessionAuth(c)), managed_by: 'malafat' });
           return { ...result, warnings: cashWarning ? [cashWarning] : [] };
@@ -1245,6 +1261,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     needs(facts.hasUnit || body.lines.every((l) => l.unit === undefined), 'unit', 'only a delivery note\'s lines carry a unit');
     needs(facts.pricesOptional || body.lines.every((l) => l.unitPrice !== undefined), 'unitPrice', 'every line of this document needs a price');
     const exitTime = facts.hasExitTime ? (body.exitTime ?? null) : null;
+    // MUT-2056: the customer's order number goes on the types that take it; a credit note carries its tax invoice's.
+    needs(ORDER_REF_TYPES.has(body.docType) || !body.customerOrderRef, 'customerOrderRef', 'this document has no customer order number');
+    const customerOrderRef = ORDER_REF_TYPES.has(body.docType) ? (body.customerOrderRef || null) : body.docType === 'CREDIT_NOTE' ? (original?.customerOrderRef ?? null) : null;
     if (validUntil !== null && validUntilRefusal(documentDate, validUntil)) {
       throw validationError('VALID_UNTIL_INVALID', `A quote stands from its date (${documentDate}) for at most ${QUOTE_VALIDITY_MAX_DAYS} days`, { field: 'validUntil' });
     }
@@ -1273,7 +1292,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         ...(l.unit?.trim() ? { unit: l.unit.trim() } : {}),
       })),
     };
-    return { documentDate, composed: composeDocument(input), validUntil, exitTime };
+    return { documentDate, composed: composeDocument(input), validUntil, exitTime, customerOrderRef };
   }
 
   /**
@@ -1985,7 +2004,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const organization = await issuingProfile(c, 'read');
       const q = await withResolvedExternals(organization.id, c.req.valid('query'));
       const notSent = q.notSent === 'true' && c.get('documentSend');
-      const status = q.state || notSent || q.quoteState ? { today: todayFor(organization, c.get('now')()), ...(q.state ? { state: q.state } : {}), ...(notSent ? { notSent } : {}), ...(q.quoteState ? { quoteState: q.quoteState } : {}) } : null;
+      const accepted = q.accepted === 'true' && (await featureOn(c, store, 'quote_accept'));
+      const status = q.state || notSent || q.quoteState || accepted ? { today: todayFor(organization, c.get('now')()), ...(q.state ? { state: q.state } : {}), ...(notSent ? { notSent } : {}), ...(q.quoteState ? { quoteState: q.quoteState } : {}), ...(accepted ? { accepted } : {}) } : null;
       const filter = { ...listFilterOf(q), ...(status ? { status } : {}) };
       // MUT-1988: `count=only`: the chip counts' own definition of each state (the list's filters, the state chip and Not sent), capped.
       if (q.count === 'only') {
@@ -2062,6 +2082,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
             lines: start.lines.map((l) => ({ description: l.description, kind: l.kind, quantity: quantityText(l.quantityMilli), unitPrice: money(l.unitPriceMinor), discount: money(l.discountMinor), pricesIncludeVat: l.pricesIncludeVat, vatExempt: l.vatExempt })),
             discount: money(start.discountMinor),
             pricesIncludeVat: start.pricesIncludeVat,
+            customerOrderRef: ORDER_REF_TYPES.has(q.docType) ? (quote.customerOrderRef ?? null) : null,
           },
         },
         200,
@@ -2108,9 +2129,12 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     async (c) => {
       const organization = await issuingProfile(c, 'read');
       const { documentId } = c.req.valid('param');
-      const events = await store.issuing.documentEvents(organization.id, documentId);
-      if (!events) throw new ApiError('NOT_FOUND', 'No such document');
+      const logged = await store.issuing.documentEvents(organization.id, documentId);
+      if (!logged) throw new ApiError('NOT_FOUND', 'No such document');
       const document = (await store.issuing.getById(organization.id, documentId))!;
+      // MUT-2010 (ADR-655): a quote's acceptance is one entry of its log (its own row), while QUOTE_ACCEPT is on.
+      const acceptance = document.docType === 'QUOTE' && (await featureOn(c, store, 'quote_accept')) ? ((await store.quoteLinks.acceptancesOf(organization.id, [documentId])).get(documentId) ?? null) : null;
+      const events = acceptance ? withAcceptedEvent(logged, acceptance) : logged;
       const hideRecipients = sessionAuth(c).access === 'accountant';
       const viewer = { userId: sessionAuth(c).user.id, names: await actorNamesOf(store, events.map((e) => e.actorUserId)) };
       return c.json({ items: events.map((e) => serializeDocumentEvent(e, document.currency, hideRecipients, viewer)) }, 200);
@@ -2195,8 +2219,13 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     const derived = await deriveStates(store, organization.id, docs, today, customerId);
     // MUT-2152 (ADR-637): next steps and chains, for the whole page at once, only while DOCUMENT_FLOW is on.
     const flows = flow && c.get('documentFlow') ? await documentFlowsOf(store, organization, derived, { today, quotesOn: c.get('quotes') }) : null;
+    // MUT-2010 (ADR-655): each quote's acceptance, for the whole page at once, only while QUOTE_ACCEPT is on.
+    const quoteIds = (await featureOn(c, store, 'quote_accept')) ? docs.filter((d) => d.docType === 'QUOTE').map((d) => d.id) : [];
+    const acceptances = quoteIds.length > 0 ? await store.quoteLinks.acceptancesOf(organization.id, quoteIds) : null;
     return derived.map(({ document, request, quote, fromQuote, cancellation, state, delivery, sendCount }) => {
-      const read = serializeIssuedDocumentWithState(document, request, state, hideRecipients ? { ...delivery, to: null } : delivery, sendCount, quote, fromQuote, cancellation);
+      const base = serializeIssuedDocumentWithState(document, request, state, hideRecipients ? { ...delivery, to: null } : delivery, sendCount, quote, fromQuote, cancellation);
+      const accepted = acceptances?.get(document.id);
+      const read = acceptances && document.docType === 'QUOTE' ? { ...base, acceptance: accepted ? serializeAcceptance(accepted) : null } : base;
       const own = flows?.get(document.id);
       return own ? { ...read, ...serializeDocumentFlow(own) } : read;
     });
@@ -2775,6 +2804,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
 
   // MUT-660: documents due, Issue all and not for invoice, behind the same gate and through the same single issue.
   registerDocumentsDueRoutes(app, { store, issuingProfile, issueOne, audit });
+  // MUT-2008 (ADR-657): repeat schedules, under the same gate.
+  registerRepeatRoutes(app, { store, issuingProfile, audit });
   registerDocumentConsentRoutes(app, { store, issuingProfile: (c, access) => issuingProfile(c, access) });
 
   return app;

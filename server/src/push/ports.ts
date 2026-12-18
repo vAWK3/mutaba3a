@@ -25,8 +25,13 @@ import type { PushPlatform } from '../repositories/ports.js';
  * `accountant_request_accepted` = the person shared profiles, to the accountant (`names.client`, `data.profileId`). Never the request's note.
  * MUT-1995 (ADR-563): `form101_sent` = an employee sent Form 101, to each owner of the profile (the employee's first name in the line, `names.employee`;
  * `data` = ids only: `profileId`, `employeeId`, `versionId`).
+ * MUT-2010: `quote_accepted` = a customer accepted a quote on its link, to each owner of the profile: the quote's number only
+ * (`vars.number`), never the customer's name or an amount (ADR-352; ADR-548's names cover accountant pushes only). `data`:
+ * `profileId`, `documentId`.
+ * MUT-2012: `business_paper_expiring` = a business paper expires in 30 or 7 days or lapsed today, to each owner: the paper's kind
+ * only (`vars.kind` = its index in the pack, `vars.days`), never a number or a file name. `data`: `profileId`, `kind`.
  */
-export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'accountant_thread_reply' | 'pilot_end' | 'accountant_trial' | 'support_alert' | 'support_reply' | 'receipts_ready' | 'accountant_accepted' | 'accountant_request' | 'accountant_request_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent' | 'tax_details_reminder' | 'test';
+export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'accountant_thread_reply' | 'pilot_end' | 'accountant_trial' | 'support_alert' | 'support_reply' | 'receipts_ready' | 'accountant_accepted' | 'accountant_request' | 'accountant_request_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent' | 'tax_details_reminder' | 'quote_accepted' | 'business_paper_expiring' | 'test';
 
 /** What a feature asks for; the words are chosen per person's locale by push/messages.ts. */
 export interface PushRequest {

@@ -10,7 +10,12 @@ import { PartnerTermsPage } from "./pages/landing/PartnerTermsPage";
 import { HelpIndexPage } from "./pages/landing/help/HelpIndexPage";
 import { HelpArticlePage } from "./pages/landing/help/HelpArticlePage";
 
-const PAGES: WebsitePages = { LandingPage, PrivacyPolicyPage, TermsPage, PartnerTermsPage, HelpIndexPage, HelpArticlePage };
+import { BlogIndexPage, BlogPostPage, FeaturePage, FeaturesIndexPage, ToolPage, ToolsIndexPage } from "./pages/landing/site/SitePages";
+
+const PAGES: WebsitePages = {
+  LandingPage, PrivacyPolicyPage, TermsPage, PartnerTermsPage, HelpIndexPage, HelpArticlePage,
+  ToolsIndexPage, ToolPage, FeaturesIndexPage, FeaturePage, BlogIndexPage, BlogPostPage,
+};
 
 /**
  * A website page's #root as React renders it on the server (MUT-1043), for scripts/prerender-web.mjs. The

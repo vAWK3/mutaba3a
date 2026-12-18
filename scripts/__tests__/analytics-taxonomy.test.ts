@@ -416,6 +416,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.201.0': '012b69539863cddbf75cd96a273c52f6132b4677d4cbde69dbe2c2bf178aed4a',
   // MUT-2138: category_created place gains bill.
   '2.202.0': 'f179c76bd4d2e1fe56620adea0b05316dae5566fad22858b1df82fa530342aa0',
+  // MUT-2020, 2021, 2022 (epic MUT-2248): landing_page_viewed, landing_tool_* and landing_app_cta_seen / landing_store_tapped; landing_cta_clicked gains from tool|feature|blog and placement.
+  '2.203.0': 'f93edf9324b138008416fc1fc9fe0f18bbcd67f7d3873495e1b7f2beb2ac284f',
+  // Integration of epic MUT-2005 (one bump over the site tools' 2.203.0): MUT-2056 has_order_ref; MUT-2006/2212 customer_reminder_sent (place) and server customer_reminded; MUT-2007/2217 saved_item_created|archived|picked (from, source suggestion); MUT-2010/2214 quote_link_created, quote_marked_accepted, quote_page_viewed, quote_accept_clicked, server quote_accepted|quote_link_viewed; MUT-2012/2224 business_paper_* (shared gains channel); MUT-2008/2219 document_repeat_*, from_repeat, interval an integer, refusal code repeat_already_issued; MUT-2057 server cheque_bounced, phone cheque_bounce_sheet_opened; MUT-2009 server contacts_import_started|finished; MUT-2211 server list_exported; MUT-2017 document_history_opened.has_iqr; bucket values snake_case.
+  '2.204.0': '95f8aadc121da72c1b66e9021d33bcbb9eef0052064715fa28174525ceb6174b',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -603,6 +607,14 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(emitters).toEqual({
       $pageview: ['landing'],
       landing_cta_clicked: ['landing'],
+      landing_page_viewed: ['landing'],
+      landing_tool_viewed: ['landing'],
+      landing_tool_input_changed: ['landing'],
+      landing_tool_result_shown: ['landing'],
+      landing_tool_result_copied: ['landing'],
+      landing_tool_result_shared: ['landing'],
+      landing_app_cta_seen: ['landing'],
+      landing_store_tapped: ['landing'],
       app_first_opened: ['ios', 'android'],
       quick_surface_opened: ['ios', 'android'],
       portal_opened: ['portal'],
@@ -1011,6 +1023,22 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       home_statement_tapped: ['ios', 'android'],
       bell_opened: ['portal', 'ios', 'android'],
       bell_item_opened: ['portal', 'ios', 'android'],
+      // MUT-2005 integration: the epic's events (customer reminders, saved items, quote links, business papers, repeat schedules, phone picks).
+      saved_item_picked: ['portal', 'ios', 'android'],
+      cheque_bounce_sheet_opened: ['ios', 'android'],
+      customer_reminder_sent: ['portal', 'ios', 'android'],
+      saved_item_created: ['portal', 'ios', 'android'],
+      saved_item_archived: ['portal', 'ios', 'android'],
+      quote_link_created: ['portal', 'ios', 'android'],
+      quote_marked_accepted: ['portal', 'ios', 'android'],
+      business_paper_saved: ['portal', 'ios', 'android'],
+      business_paper_shared: ['portal', 'ios', 'android'],
+      document_repeat_set: ['portal', 'ios', 'android'],
+      document_repeat_changed: ['portal', 'ios', 'android'],
+      document_repeat_skipped: ['portal', 'ios', 'android'],
+      // MUT-2214: the quote page's two cookieless counts.
+      quote_page_viewed: ['portal'],
+      quote_accept_clicked: ['portal'],
     });
   });
 
@@ -1090,7 +1118,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
   it('2.145.0: the document history and notes events carry buckets and kinds, never text, names or amounts (MUT-1598)', () => {
     const shape = (event: string) => Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, (p as { values?: string[] }).values ?? null]));
     const types = ['tax_invoice', 'tax_invoice_receipt', 'receipt', 'credit_note', 'payment_request', 'quote', 'delivery_note'];
-    expect(shape('document_history_opened')).toEqual({ doc_type: types, from: ['page', 'panel'], via: ['delivery', 'row'] });
+    expect(shape('document_history_opened')).toEqual({ doc_type: types, from: ['page', 'panel'], via: ['delivery', 'row'], has_iqr: null });
     expect(shape('document_note_added')).toEqual({ doc_type: types, length_bucket: ['up_to_50', 'from_51_to_200', 'over_200'], by: ['owner', 'member', 'accountant'] });
     expect(shape('document_note_edited')).toEqual({});
     expect(shape('document_note_deleted')).toEqual({});
@@ -1170,12 +1198,21 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
       // MUT-2167/MUT-2168 (2.185.0, ADR-642): a tax invoice for a receipt or for a transaction invoice's open amount.
       applies_to_type: ['receipt', 'transaction_invoice'],
       // MUT-2143 / MUT-2171 (2.188.0, 2.189.0): a delivery note's facts, as booleans, buckets and a count only.
+      // MUT-2056 (2.202.0): an order number was on the document. MUT-2007 (2.204.0): how many lines came from the price list.
+      has_order_ref: 'boolean',
+      lines_from_saved: ['none', 'one', 'two_to_three', 'four_plus'],
+      // MUT-2008 (2.204.0): the document answers a repeat schedule's date.
+      from_repeat: 'boolean',
       prices_shown: 'boolean',
       lines_prefilled: 'boolean',
       unit_kind: ['head', 'weight', 'other', 'mixed', 'none'],
       lines_edited: 'boolean',
       lines_count: 'integer',
       type_offer: ['chip', 'more_types'],
+      // MUT-2056 / MUT-2007 / MUT-2008 (2.204.0, epic MUT-2005): the customer's order number was given, lines filled from saved items (a bucket), issued for a repeat date.
+      has_order_ref: 'boolean',
+      lines_from_saved: ['none', 'one', 'two_to_three', 'four_plus'],
+      from_repeat: 'boolean',
     });
     expect(shape('document_types_setting_changed')).toEqual({ doc_type: ['delivery_note'], on: 'boolean', was_source: ['inferred', 'person'] });
     expect(shape('document_issue_refused').code).toContain('document_type_off');

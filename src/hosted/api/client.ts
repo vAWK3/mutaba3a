@@ -36,7 +36,28 @@ export type ChequeDirection = Schemas['ChequeDirection'];
 export type ChequeIntake = Schemas['ChequeIntake'];
 export type ConfirmChequeIntakeRequest = Schemas['ConfirmChequeIntakeRequest'];
 export type ChequeIntakeOutcome = Schemas['ChequeIntakeOutcome'];
+export type ChequeReturnReasons = Schemas['ChequeReturnReasons'];
+/** MUT-2057 (MUT-2216): what a bounce records of the return; the whole body is optional. */
+export type BounceChequeRequest = Schemas['BounceChequeRequest'];
+/** MUT-2009 (MUT-2222): customers and suppliers imported from a CSV or Excel file. */
+export type ContactImportKind = Schemas['ContactImportKind'];
+export type ContactImportField = NonNullable<Schemas['ContactImportField']>;
+export type ContactImportMapping = Partial<Record<ContactImportField, number>>;
+export type ContactImportCreated = Schemas['ContactImportCreated'];
+export type ContactImportPreview = Schemas['ContactImportPreview'];
+export type ContactImportOutcome = ContactImportPreview['rows'][number]['outcome'];
+export type ContactImportDecision = NonNullable<Schemas['ContactImportCommitRequest']['decisions']>[string];
+export type ContactImportResult = Schemas['ContactImportResult'];
+/** MUT-2211 (MUT-2222): a list exported as CSV or Excel. */
+export type ListExportRequest = Schemas['ListExportRequest'];
+export type ListExportStarted = Schemas['ListExportStarted'];
 export type ChequeAction = 'deposit' | 'undo-deposit' | 'clear' | 'undo-clear' | 'bounce' | 'undo-bounce' | 'return' | 'undo-return';
+/** MUT-2006/2212 (epic MUT-2005): payment reminders to a customer. */
+export type ReminderDraft = Schemas['CustomerReminderDraft'];
+export type ReminderDraftRequest = Schemas['CustomerReminderDraftRequest'];
+export type ReminderRecordRequest = Schemas['CustomerReminderRecordRequest'];
+export type ReminderRecorded = Schemas['CustomerReminderRecorded'];
+export type ReminderHistory = Schemas['CustomerReminderHistory'];
 /** MUT-980/981 (epic MUT-977): accountant messages. */
 export type MessageTemplate = Schemas['MessageTemplate'];
 export type MessageStarter = Schemas['MessageStarter'];
@@ -75,6 +96,15 @@ export type Payslip = Schemas['Payslip'];
 export type PayslipReading = Schemas['PayslipReading'];
 export type PayrollDownload = Schemas['PayrollDownload'];
 export type PayrollMonthStatus = Schemas['PayrollMonthStatus'];
+export type BusinessPapers = Schemas['BusinessPapers'];
+export type BusinessPaperRow = BusinessPapers['items'][number];
+export type BusinessPaperKind = BusinessPaperRow['kind'];
+export type BusinessPaperVersion = NonNullable<Schemas['BusinessPaperVersion']>;
+export type BusinessPaperLink = Schemas['BusinessPaperLink'];
+export type BusinessPaperUpload = Schemas['BusinessPaperUpload'];
+export type BusinessPaperUploadRequest = Schemas['BusinessPaperUploadRequest'];
+export type BusinessPaperPutRequest = Schemas['BusinessPaperPutRequest'];
+export type BusinessPaperPatchRequest = Schemas['BusinessPaperPatchRequest'];
 export type UploadLinkCreated = Schemas['UploadLinkCreated'];
 export type UploadLinkCheck = Schemas['UploadLinkCheck'];
 /** Which door a payroll call goes through: the owner's profile route, or an accountant's client route (ADR-395). */
@@ -209,6 +239,8 @@ export interface IssuedDocumentsQuery {
   state?: 'unpaid' | 'overdue' | 'paid' | 'cancelled';
   /** MUT-1975: with docType QUOTE, only quotes in this state. */
   quoteState?: 'open' | 'partly' | 'converted' | 'expired' | 'cancelled';
+  /** MUT-2214: with docType QUOTE, only quotes that were accepted (QUOTE_ACCEPT). */
+  accepted?: 'true';
   notSent?: 'true';
   /** MUT-2069 (layout C): only the documents that each stand for one amount, with `paidBy`. */
   billing?: 'true';
@@ -217,8 +249,9 @@ export interface IssuedDocumentsQuery {
   cursor?: string | null;
 }
 const countsQuery = (query: IssuedDocumentsQuery) => {
-  const { state, sort, cursor, quoteState, ...rest } = query;
+  const { state, sort, cursor, quoteState, accepted, ...rest } = query;
   void quoteState;
+  void accepted;
   void state;
   void sort;
   void cursor;
@@ -736,6 +769,8 @@ interface RequestOptions {
   ifMatchVersion?: string;
   /** MUT-646: a file sent as it is (the logo), in place of a JSON `body`. */
   file?: Blob;
+  /** MUT-2222: a multipart form (the contact import's file and kind); the browser sets the boundary. */
+  form?: FormData;
   /** MUT-1904: the employee's Form 101 session (`X-Form101-Session`), kept in the page's memory only. */
   form101Session?: string;
   /** MUT-628: the request may outlive the page (fetch keepalive): a save held behind the save confirmation, sent as the tab closes. */
@@ -768,7 +803,7 @@ const CHANGE_PASSWORD_PATH = '/v1/me/password';
 // MUT-535: the monthly summary's opt-out page is the server's: it changes an account's mail, signed in here or not.
 // MUT-710: mailing a new second-step code is the server's: the page is signed out while it runs.
 // MUT-1384 (ADR-470 §8): a signed-out question goes to the server, never the in-page backend.
-const ALWAYS_REMOTE = /^\/v1\/(upload-links|sessions|account-setup|self-service|signups|account-recovery|sign-in-codes|passkey-challenges|oauth|accountant-invites|invitations|share-links|form-101|join|auth\/malafat|mail-preferences|two-factor|receipt-email\/verify|support\/public)(\/|\?|$)/;
+const ALWAYS_REMOTE = /^\/v1\/(upload-links|sessions|account-setup|self-service|signups|account-recovery|sign-in-codes|passkey-challenges|oauth|accountant-invites|invitations|share-links|business-paper-links|form-101|join|auth\/malafat|mail-preferences|two-factor|receipt-email\/verify|support\/public)(\/|\?|$)/;
 /**
  * MUT-562: a share link's visitor routes answer 401 SHARE_VIEW_EXPIRED when the visitor's 8 hours end. That is the
  * link page's own PIN-again state, never the end of whoever is signed in on this browser.
@@ -924,6 +959,7 @@ export async function send(method: Method, path: string, options: RequestOptions
   const headers: Record<string, string> = { Accept: options.accept ?? 'application/json' };
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
   if (options.file) headers['Content-Type'] = options.file.type;
+  if (options.form) delete headers['Content-Type'];
   if (options.profileId) headers['X-Mutaba3a-Profile'] = options.profileId;
   if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey;
   if (options.ifMatchVersion) headers['If-Match'] = options.ifMatchVersion;
@@ -936,7 +972,7 @@ export async function send(method: Method, path: string, options: RequestOptions
     method,
     credentials: 'same-origin',
     headers,
-    body: options.file ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
+    body: options.form ?? options.file ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
     signal: options.signal,
     ...(options.keepalive ? { keepalive: true } : {}),
   };
@@ -1448,6 +1484,34 @@ export const api = {
   /** MUT-662 (D18): cancels a payment request with a record of its own; no Undo. The same key returns the same result. */
   cancelPaymentRequest: (profileId: string, documentId: string, reason: string | null, idempotencyKey: string) =>
     request<IssuedDocument>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/cancel`, { profileId, body: { reason }, idempotencyKey }),
+  /** MUT-2214 (MUT-2010): a quote's live accept link (made on the first call), Mark as accepted, its removal, and the public page's three calls. */
+  quoteAcceptLink: (profileId: string, documentId: string) => request<Schemas['QuoteLink']>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/accept-link`, { profileId, body: {} }),
+  markQuoteAccepted: (profileId: string, documentId: string, body: Schemas['QuoteMarkAcceptedRequest']) =>
+    request<Schemas['QuoteAcceptance']>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/acceptance`, { profileId, body }),
+  removeQuoteAcceptance: (profileId: string, documentId: string) => request<void>('DELETE', `/v1/issued-documents/${encodeURIComponent(documentId)}/acceptance`, { profileId }),
+  viewQuoteLink: (token: string, signal?: AbortSignal) => request<Schemas['PublicQuote']>('POST', '/v1/quote-links/view', { body: { token }, signal }),
+  acceptQuoteLink: (token: string, name: string) => request<Schemas['PublicQuote']>('POST', '/v1/quote-links/accept', { body: { token, name } }),
+  quoteLinkPdf: async (token: string) => (await send('POST', '/v1/quote-links/pdf', { body: { token }, accept: 'application/pdf' })).blob(),
+  /** MUT-2217 (MUT-2007): the profile's price list (saved items). */
+  savedItems: (profileId: string, query: { q?: string; currency?: string; includeArchived?: 'true'; limit?: number } = {}, signal?: AbortSignal) =>
+    request<{ items: Schemas['SavedItem'][] }>('GET', '/v1/saved-items', { profileId, query, signal }),
+  createSavedItem: (profileId: string, body: Schemas['CreateSavedItemRequest']) => request<Schemas['SavedItem']>('POST', '/v1/saved-items', { profileId, body }),
+  updateSavedItem: (profileId: string, itemId: string, version: number, body: Schemas['UpdateSavedItemRequest']) =>
+    request<Schemas['SavedItem']>('PATCH', `/v1/saved-items/${encodeURIComponent(itemId)}`, { profileId, body, ifMatchVersion: String(version) }),
+  archiveSavedItem: (profileId: string, itemId: string) => request<Schemas['SavedItem']>('POST', `/v1/saved-items/${encodeURIComponent(itemId)}/archive`, { profileId, body: {} }),
+  restoreSavedItem: (profileId: string, itemId: string) => request<Schemas['SavedItem']>('POST', `/v1/saved-items/${encodeURIComponent(itemId)}/restore`, { profileId, body: {} }),
+  /** MUT-2219 (MUT-2008): repeat schedules. A schedule only proposes; each date shows in To issue. */
+  repeatSchedules: (profileId: string, query: { customerId?: string; withEnded?: 'true' } = {}, signal?: AbortSignal) =>
+    request<{ items: Schemas['RepeatSchedule'][] }>('GET', '/v1/repeat-schedules', { profileId, query, signal }),
+  createRepeatSchedule: (profileId: string, body: Schemas['CreateRepeatScheduleRequest']) => request<Schemas['RepeatSchedule']>('POST', '/v1/repeat-schedules', { profileId, body }),
+  changeRepeatSchedule: (profileId: string, schedule: Schemas['RepeatSchedule'], body: Schemas['PatchRepeatScheduleRequest']) =>
+    request<Schemas['RepeatSchedule']>('PATCH', `/v1/repeat-schedules/${encodeURIComponent(schedule.id)}`, { profileId, body, ifMatchVersion: String(schedule.version) }),
+  repeatAction: (profileId: string, scheduleId: string, action: 'pause' | 'resume' | 'end') =>
+    request<Schemas['RepeatSchedule']>('POST', `/v1/repeat-schedules/${encodeURIComponent(scheduleId)}/${action}`, { profileId, body: {} }),
+  skipRepeatDate: (profileId: string, scheduleId: string, date: string) =>
+    request<Schemas['RepeatSchedule']>('POST', `/v1/repeat-schedules/${encodeURIComponent(scheduleId)}/skip`, { profileId, body: { date } }),
+  repeatIssueStart: (profileId: string, scheduleId: string, date: string, signal?: AbortSignal) =>
+    request<Schemas['RepeatIssueStart']>('GET', `/v1/repeat-schedules/${encodeURIComponent(scheduleId)}/issue-start`, { profileId, query: { date, late: 'today' }, signal }),
   /** The draft PDF (watermarked), as a file. */
   draftPdf: async (profileId: string, body: IssueDocumentRequest) =>
     (await send('POST', '/v1/issued-documents/preview/pdf', { profileId, body, accept: 'application/pdf' })).blob(),
@@ -1500,6 +1564,24 @@ export const api = {
     request<Get<'/v1/payments/{paymentId}'>>('GET', `/v1/payments/${encodeURIComponent(paymentId)}`, { profileId }),
   /** MUT-1415: cheques by maturity date; `toClear` keeps those still to clear; 404 while CHEQUES is off. */
   cheques: (profileId: string, query: Query<'/v1/cheques'> = {}, signal?: AbortSignal) => request<Get<'/v1/cheques'>>('GET', '/v1/cheques', { profileId, query, signal }),
+  /** MUT-2009: upload the file; the answer carries the columns with the server's suggested matching (404 while CONTACT_IMPORT is off). */
+  createContactImport: (profileId: string, kind: ContactImportKind, file: File, sheet?: string) => {
+    const form = new FormData();
+    form.append('kind', kind);
+    form.append('file', file);
+    if (sheet) form.append('sheet', sheet);
+    return send('POST', '/v1/contact-imports', { profileId, form }).then((r) => r.json() as Promise<ContactImportCreated>);
+  },
+  previewContactImport: (profileId: string, importId: string, mapping: ContactImportMapping) =>
+    request<ContactImportPreview>('POST', `/v1/contact-imports/${encodeURIComponent(importId)}/preview`, { profileId, body: { mapping } }),
+  commitContactImport: (profileId: string, importId: string, mapping: ContactImportMapping, decisions: Record<string, ContactImportDecision>) =>
+    request<ContactImportResult>('POST', `/v1/contact-imports/${encodeURIComponent(importId)}/commit`, { profileId, body: { mapping, decisions } }),
+  /** MUT-2211: the file is made on the server and answers a 120-second ticket; the stream hands it over once (404 while LIST_EXPORT is off). */
+  startListExport: (profileId: string, body: ListExportRequest) => request<ListExportStarted>('POST', '/v1/list-exports', { profileId, body }),
+  streamListExport: async (profileId: string, ticket: string) => {
+    const response = await send('POST', '/v1/list-exports/stream', { profileId, body: { ticket }, accept: '*/*' });
+    return response.blob();
+  },
   /** MUT-1483: emailed cheques waiting for the person (In: received and unsorted), newest first. */
   chequeIntakes: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/cheques/to-confirm'>>('GET', '/v1/cheques/to-confirm', { profileId, signal }),
   confirmChequeIntake: (profileId: string, intakeId: string, version: number, body: ConfirmChequeIntakeRequest) =>
@@ -1509,8 +1591,19 @@ export const api = {
   /** MUT-1478: the raw photo in, the fields it read out (nothing saved but the photo). Signed out: 404, the person types. */
   readCheque: (profileId: string, file: Blob) => request<ChequeRead>('POST', '/v1/cheques/read', { profileId, file }),
   /** MUT-1443: deposit, clear, bounce, return or their undo; If-Match is the cheque's version. */
-  changeCheque: (profileId: string, chequeId: string, action: ChequeAction, version: number, dueDate?: string) =>
-    request<ChequeChange>('POST', `/v1/cheques/${encodeURIComponent(chequeId)}/${action}`, { profileId, ifMatchVersion: String(version), ...(dueDate ? { query: { dueDate } } : {}) }),
+  changeCheque: (profileId: string, chequeId: string, action: ChequeAction, version: number, dueDate?: string, body?: BounceChequeRequest) =>
+    request<ChequeChange>('POST', `/v1/cheques/${encodeURIComponent(chequeId)}/${action}`, { profileId, ifMatchVersion: String(version), ...(dueDate ? { query: { dueDate } } : {}), ...(body ? { body } : {}) }),
+  /** MUT-2057: the bank's reasons for returning a cheque in the profile's country, as data (404 while CHEQUES is off). */
+  chequeReturnReasons: (profileId: string, signal?: AbortSignal) => request<ChequeReturnReasons>('GET', '/v1/cheques/return-reasons', { profileId, signal }),
+  /** MUT-2006: the facts of a reminder (overdue items in one currency, contact, statement link); nothing is recorded. */
+  reminderDraft: (profileId: string, customerId: string, body: ReminderDraftRequest) =>
+    request<ReminderDraft>('POST', `/v1/customers/${encodeURIComponent(customerId)}/reminders/draft`, { profileId, body }),
+  /** MUT-2006: record that the person sent it; the id undoes it for ten seconds. */
+  recordReminder: (profileId: string, customerId: string, body: ReminderRecordRequest) =>
+    request<ReminderRecorded>('POST', `/v1/customers/${encodeURIComponent(customerId)}/reminders`, { profileId, body }),
+  undoReminder: (profileId: string, reminderId: string) => request<void>('POST', `/v1/customer-reminders/${encodeURIComponent(reminderId)}/undo`, { profileId }),
+  customerReminders: (profileId: string, customerId: string, signal?: AbortSignal) =>
+    request<ReminderHistory>('GET', `/v1/customers/${encodeURIComponent(customerId)}/reminders`, { profileId, signal }),
   /** MUT-1443: several cheques from one client, one payment each, one write, under one Idempotency-Key. */
   createChequeBundle: (profileId: string, body: ChequeBundleRequest, idempotencyKey: string, keepalive = false) =>
     request<ChequeBundleResponse>('POST', '/v1/cheque-bundles', { profileId, body, idempotencyKey, keepalive }),
@@ -2096,6 +2189,22 @@ export const api = {
   // MUT-665: a live statement link's visitor. The token travels in the body only; no profile, no session needed.
   viewStatementLink: (token: string, signal?: AbortSignal) => request<Schemas['LiveStatement']>('POST', '/v1/statement-links/view', { body: { token }, signal }),
   statementLinkPdf: async (token: string) => (await send('POST', '/v1/statement-links/pdf', { body: { token }, accept: 'application/pdf' })).blob(),
+
+  // MUT-2224 (epic MUT-2005, server MUT-2012): the business papers, one row per kind; the public page's view needs no profile or session.
+  businessPapers: (profileId: string, signal?: AbortSignal) => request<BusinessPapers>('GET', '/v1/business-papers', { profileId, signal }),
+  startBusinessPaperUpload: (profileId: string, kind: BusinessPaperKind, body: BusinessPaperUploadRequest) =>
+    request<BusinessPaperUpload>('POST', `/v1/business-papers/${kind}/upload`, { profileId, body }),
+  completeBusinessPaperUpload: (profileId: string, fileId: string) => request<NonNullable<Schemas['BusinessPaperFile']>>('POST', `/v1/business-papers/files/${encodeURIComponent(fileId)}/complete`, { profileId, body: {} }),
+  saveBusinessPaper: (profileId: string, kind: BusinessPaperKind, body: BusinessPaperPutRequest) => request<BusinessPaperVersion>('PUT', `/v1/business-papers/${kind}`, { profileId, body }),
+  updateBusinessPaperDates: (profileId: string, kind: BusinessPaperKind, body: BusinessPaperPatchRequest) => request<BusinessPaperVersion>('PATCH', `/v1/business-papers/${kind}`, { profileId, body }),
+  removeBusinessPaper: (profileId: string, kind: BusinessPaperKind) => request<BusinessPaperVersion>('DELETE', `/v1/business-papers/${kind}`, { profileId }),
+  restoreBusinessPaper: (profileId: string, kind: BusinessPaperKind) => request<BusinessPaperVersion>('POST', `/v1/business-papers/${kind}/restore`, { profileId, body: {} }),
+  businessPaperFile: (profileId: string, kind: BusinessPaperKind) => request<{ url: string; expiresAt: string }>('GET', `/v1/business-papers/${kind}/file`, { profileId }),
+  businessPaperLinks: (profileId: string, signal?: AbortSignal) => request<{ items: BusinessPaperLink[] }>('GET', '/v1/business-papers/links', { profileId, signal }),
+  createBusinessPaperLink: (profileId: string, kind: BusinessPaperKind, expiresInDays: 1 | 7 | 30) =>
+    request<BusinessPaperLink>('POST', `/v1/business-papers/${kind}/links`, { profileId, body: { expiresInDays } }),
+  revokeBusinessPaperLink: (profileId: string, linkId: string) => request<BusinessPaperLink>('DELETE', `/v1/business-paper-links/${encodeURIComponent(linkId)}`, { profileId }),
+  viewBusinessPaperLink: (token: string, signal?: AbortSignal) => request<Schemas['PublicBusinessPaper']>('POST', '/v1/business-paper-links/view', { body: { token }, signal }),
 
   // MUT-995 (epic MUT-989): payroll, both doors. Nothing here is signed out (the signed-out portal never holds employees).
   payrollEmployees: (door: PayrollDoor, signal?: AbortSignal) => request<Schemas['EmployeeList']>('GET', `${payrollBase(door)}/employees`, { signal }),

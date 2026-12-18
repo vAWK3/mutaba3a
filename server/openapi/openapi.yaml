@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.476.0-mut2136
+  version: 1.477.0-mut2005
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
     Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read, people:read, people:write, business:read, business:write.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, SERVICE_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, THREAD_BLOCKED, NOT_NOTE_AUTHOR, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, NO_OTHER_PROFILE, PRECONDITION_FAILED, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, ASK_NOT_DUE, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, GONE, VALIDATION_FAILED, NOT_AVAILABLE, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, PARTNER_SERVICE_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, SERVICE_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, THREAD_BLOCKED, NOT_NOTE_AUTHOR, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, NO_OTHER_PROFILE, PRECONDITION_FAILED, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, ASK_NOT_DUE, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, GONE, VALIDATION_FAILED, NOT_AVAILABLE, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, SCAN_UNAVAILABLE, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, PARTNER_SERVICE_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -1370,6 +1370,7 @@ components:
                 - REGISTRY_UNAVAILABLE
                 - TAX_AUTHORITY_UNAVAILABLE
                 - ATTACHMENTS_NOT_CONFIGURED
+                - SCAN_UNAVAILABLE
                 - BILLING_NOT_CONFIGURED
                 - MAILER_NOT_CONFIGURED
                 - SMS_NOT_CONFIGURED
@@ -5850,8 +5851,10 @@ components:
             - receipts_asked
             - period_ready
             - accountant_accepted
+            - quote_accepted
+            - business_paper_expiring
             - null
-          description: "For `reminder`: the push it came from, so the client words it."
+          description: "For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005."
         profileId:
           type: string
           nullable: true
@@ -5891,6 +5894,9 @@ components:
             - receipts
             - period
             - accountant
+            - document
+            - business_papers
+          description: "MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005."
         threadId:
           type: string
           format: uuid
@@ -5902,6 +5908,9 @@ components:
           format: uuid
         periodKey:
           type: string
+        documentId:
+          type: string
+          format: uuid
       required:
         - type
     PeriodStatusResponse:
@@ -9184,6 +9193,10 @@ components:
           format: uuid
         createdBy:
           $ref: "#/components/schemas/OfficeWriter"
+        lastRemindedAt:
+          type: string
+          nullable: true
+          format: date-time
         customerId:
           type: string
           format: uuid
@@ -10552,6 +10565,54 @@ components:
               type: string
               nullable: true
               format: uuid
+            returnedOn:
+              type: string
+              nullable: true
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: "MUT-2057 (since 1.477.0-mut2005, contract 2.204.0): the day the bank returned it; null unless BOUNCED with a recorded return."
+            returnReasonCode:
+              type: string
+              nullable: true
+              description: "MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`."
+            returnReason:
+              type: object
+              nullable: true
+              properties:
+                ar:
+                  type: string
+                en:
+                  type: string
+                he:
+                  type: string
+              required:
+                - ar
+                - en
+                - he
+              description: "MUT-2057: the reason’s label in each language (the Bank of Israel’s own Hebrew); null for OTHER or none."
+            returnReasonNote:
+              type: string
+              nullable: true
+              description: "MUT-2057: the person’s words, at most 120 characters; required with OTHER."
+            bankFee:
+              type: object
+              nullable: true
+              properties:
+                amount:
+                  type: string
+                  pattern: ^-?\d+(\.\d+)?$
+                  description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+                currency:
+                  $ref: "#/components/schemas/Currency"
+                expenseId:
+                  type: string
+                  nullable: true
+                  format: uuid
+                  description: The expense the fee was saved as; null when it was not saved (or the expense was deleted).
+              required:
+                - amount
+                - currency
+                - expenseId
+              description: "MUT-2057: what the bank charged for the return."
             version:
               type: integer
               minimum: 0
@@ -10583,6 +10644,11 @@ components:
             - bundleId
             - imageFileId
             - readId
+            - returnedOn
+            - returnReasonCode
+            - returnReason
+            - returnReasonNote
+            - bankFee
             - version
             - createdAt
           description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
@@ -10896,6 +10962,54 @@ components:
               type: string
               nullable: true
               format: uuid
+            returnedOn:
+              type: string
+              nullable: true
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: "MUT-2057 (since 1.477.0-mut2005, contract 2.204.0): the day the bank returned it; null unless BOUNCED with a recorded return."
+            returnReasonCode:
+              type: string
+              nullable: true
+              description: "MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`."
+            returnReason:
+              type: object
+              nullable: true
+              properties:
+                ar:
+                  type: string
+                en:
+                  type: string
+                he:
+                  type: string
+              required:
+                - ar
+                - en
+                - he
+              description: "MUT-2057: the reason’s label in each language (the Bank of Israel’s own Hebrew); null for OTHER or none."
+            returnReasonNote:
+              type: string
+              nullable: true
+              description: "MUT-2057: the person’s words, at most 120 characters; required with OTHER."
+            bankFee:
+              type: object
+              nullable: true
+              properties:
+                amount:
+                  type: string
+                  pattern: ^-?\d+(\.\d+)?$
+                  description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+                currency:
+                  $ref: "#/components/schemas/Currency"
+                expenseId:
+                  type: string
+                  nullable: true
+                  format: uuid
+                  description: The expense the fee was saved as; null when it was not saved (or the expense was deleted).
+              required:
+                - amount
+                - currency
+                - expenseId
+              description: "MUT-2057: what the bank charged for the return."
             version:
               type: integer
               minimum: 0
@@ -10927,6 +11041,11 @@ components:
             - bundleId
             - imageFileId
             - readId
+            - returnedOn
+            - returnReasonCode
+            - returnReason
+            - returnReasonNote
+            - bankFee
             - version
             - createdAt
           description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
@@ -12337,6 +12456,10 @@ components:
         id:
           type: string
           format: uuid
+        lastRemindedAt:
+          type: string
+          nullable: true
+          format: date-time
         name:
           type: string
         email:
@@ -13769,6 +13892,54 @@ components:
               type: string
               nullable: true
               format: uuid
+            returnedOn:
+              type: string
+              nullable: true
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: "MUT-2057 (since 1.477.0-mut2005, contract 2.204.0): the day the bank returned it; null unless BOUNCED with a recorded return."
+            returnReasonCode:
+              type: string
+              nullable: true
+              description: "MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`."
+            returnReason:
+              type: object
+              nullable: true
+              properties:
+                ar:
+                  type: string
+                en:
+                  type: string
+                he:
+                  type: string
+              required:
+                - ar
+                - en
+                - he
+              description: "MUT-2057: the reason’s label in each language (the Bank of Israel’s own Hebrew); null for OTHER or none."
+            returnReasonNote:
+              type: string
+              nullable: true
+              description: "MUT-2057: the person’s words, at most 120 characters; required with OTHER."
+            bankFee:
+              type: object
+              nullable: true
+              properties:
+                amount:
+                  type: string
+                  pattern: ^-?\d+(\.\d+)?$
+                  description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+                currency:
+                  $ref: "#/components/schemas/Currency"
+                expenseId:
+                  type: string
+                  nullable: true
+                  format: uuid
+                  description: The expense the fee was saved as; null when it was not saved (or the expense was deleted).
+              required:
+                - amount
+                - currency
+                - expenseId
+              description: "MUT-2057: what the bank charged for the return."
             version:
               type: integer
               minimum: 0
@@ -13800,6 +13971,11 @@ components:
             - bundleId
             - imageFileId
             - readId
+            - returnedOn
+            - returnReasonCode
+            - returnReason
+            - returnReasonNote
+            - bankFee
             - version
             - createdAt
           description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
@@ -18046,6 +18222,54 @@ components:
               type: string
               nullable: true
               format: uuid
+            returnedOn:
+              type: string
+              nullable: true
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: "MUT-2057 (since 1.477.0-mut2005, contract 2.204.0): the day the bank returned it; null unless BOUNCED with a recorded return."
+            returnReasonCode:
+              type: string
+              nullable: true
+              description: "MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`."
+            returnReason:
+              type: object
+              nullable: true
+              properties:
+                ar:
+                  type: string
+                en:
+                  type: string
+                he:
+                  type: string
+              required:
+                - ar
+                - en
+                - he
+              description: "MUT-2057: the reason’s label in each language (the Bank of Israel’s own Hebrew); null for OTHER or none."
+            returnReasonNote:
+              type: string
+              nullable: true
+              description: "MUT-2057: the person’s words, at most 120 characters; required with OTHER."
+            bankFee:
+              type: object
+              nullable: true
+              properties:
+                amount:
+                  type: string
+                  pattern: ^-?\d+(\.\d+)?$
+                  description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+                currency:
+                  $ref: "#/components/schemas/Currency"
+                expenseId:
+                  type: string
+                  nullable: true
+                  format: uuid
+                  description: The expense the fee was saved as; null when it was not saved (or the expense was deleted).
+              required:
+                - amount
+                - currency
+                - expenseId
+              description: "MUT-2057: what the bank charged for the return."
             version:
               type: integer
               minimum: 0
@@ -18077,6 +18301,11 @@ components:
             - bundleId
             - imageFileId
             - readId
+            - returnedOn
+            - returnReasonCode
+            - returnReason
+            - returnReasonNote
+            - bankFee
             - version
             - createdAt
       required:
@@ -18292,6 +18521,54 @@ components:
           type: string
           nullable: true
           format: uuid
+        returnedOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "MUT-2057 (since 1.477.0-mut2005, contract 2.204.0): the day the bank returned it; null unless BOUNCED with a recorded return."
+        returnReasonCode:
+          type: string
+          nullable: true
+          description: "MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`."
+        returnReason:
+          type: object
+          nullable: true
+          properties:
+            ar:
+              type: string
+            en:
+              type: string
+            he:
+              type: string
+          required:
+            - ar
+            - en
+            - he
+          description: "MUT-2057: the reason’s label in each language (the Bank of Israel’s own Hebrew); null for OTHER or none."
+        returnReasonNote:
+          type: string
+          nullable: true
+          description: "MUT-2057: the person’s words, at most 120 characters; required with OTHER."
+        bankFee:
+          type: object
+          nullable: true
+          properties:
+            amount:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            currency:
+              $ref: "#/components/schemas/Currency"
+            expenseId:
+              type: string
+              nullable: true
+              format: uuid
+              description: The expense the fee was saved as; null when it was not saved (or the expense was deleted).
+          required:
+            - amount
+            - currency
+            - expenseId
+          description: "MUT-2057: what the bank charged for the return."
         version:
           type: integer
           minimum: 0
@@ -18323,9 +18600,55 @@ components:
         - bundleId
         - imageFileId
         - readId
+        - returnedOn
+        - returnReasonCode
+        - returnReason
+        - returnReasonNote
+        - bankFee
         - version
         - createdAt
       description: "MUT-1443 (ADR-493): one cheque on its payment. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
+    ChequeReturnReasons:
+      type: object
+      properties:
+        source:
+          type: string
+        versionDate:
+          type: string
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              labels:
+                type: object
+                properties:
+                  ar:
+                    type: string
+                  en:
+                    type: string
+                  he:
+                    type: string
+                required:
+                  - ar
+                  - en
+                  - he
+              common:
+                type: boolean
+              hidden:
+                type: boolean
+            required:
+              - code
+              - labels
+              - common
+              - hidden
+      required:
+        - source
+        - versionDate
+        - items
+      description: "MUT-2057: the bank’s reasons for returning a cheque in the profile’s country, as data (Israel: Bank of Israel appendix 305 section A). `common` ones are shown first; hidden ones are kept for reading old records only. `OTHER` is always allowed with a note."
     AttachChequeRequest:
       type: object
       properties:
@@ -18492,6 +18815,43 @@ components:
         - reopenedReceivableIds
         - owedId
         - billId
+    BounceChequeRequest:
+      type: object
+      properties:
+        returnedOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "The day the bank returned it: not in the future, not before the cheque was handed over (422 RETURN_DATE_INVALID)."
+        returnReasonCode:
+          type: string
+          minLength: 1
+          maxLength: 8
+          description: A code from `GET /v1/cheques/return-reasons`, or `OTHER` (422 RETURN_REASON_INVALID).
+        returnReasonNote:
+          type: string
+          nullable: true
+          maxLength: 120
+          description: Required with `OTHER` (422 RETURN_NOTE_REQUIRED); at most 120 characters.
+        bankFee:
+          type: object
+          nullable: true
+          properties:
+            amount:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            currency:
+              $ref: "#/components/schemas/Currency"
+            saveAsExpense:
+              type: boolean
+              description: "Default true: the fee becomes an expense on the return day in the category Bank fees, when the profile has one."
+          required:
+            - amount
+            - currency
+      required:
+        - returnedOn
+        - returnReasonCode
+      description: "MUT-2057: the return of a bounced cheque."
     ChequeBundleResponse:
       type: object
       properties:
@@ -20567,6 +20927,24 @@ components:
           type: string
           pattern: ^\d{4}-\d{2}-\d{2}$
           description: "MUT-1975 (ADR-627): a quote only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): until when it stands. Default: the quote's date + 30 days. Before the date or more than 365 days after it: 422 VALID_UNTIL_INVALID. Since 1.450.0-mut1975."
+        customerOrderRef:
+          type: string
+          maxLength: 40
+          description: "MUT-2056: the customer's own order (PO) number, up to 40 characters, trimmed; empty is none. A quote, tax invoice, payment request, invoice-receipt or delivery note only; a receipt or a credit note refuses it (422 FIELD_NOT_ALLOWED_FOR_TYPE, field customerOrderRef; a credit note copies its tax invoice's). A conversion starts with the quote's. Printed on the document. Since 1.477.0-mut2005."
+        fromRepeat:
+          type: object
+          properties:
+            scheduleId:
+              type: string
+              format: uuid
+            date:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+          required:
+            - scheduleId
+            - date
+          description: "MUT-2008 (ADR-657): issue one date of a repeat schedule (GET /v1/repeat-schedules/{id}/issue-start gives the body). The type, customer and currency must be the schedule's (422 REPEAT_MISMATCH, `details.field`); the date one of its dates (422 REPEAT_DATE_INVALID); not with fromEntry, fromQuote or originalId. One document per date: a second is 409 REPEAT_ALREADY_ISSUED with `documentId`, and nothing is numbered. An ordinary issue otherwise (number, allocation and VAT of the issue date). 422 FEATURE_OFF while REPEAT_DOCUMENTS is off. Since 1.477.0-mut2005."
         skipCustomer:
           type: boolean
           description: "MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957."
@@ -20600,6 +20978,10 @@ components:
               vatExempt:
                 type: boolean
                 description: No VAT on this line
+              savedItemId:
+                type: string
+                format: uuid
+                description: "MUT-2007: the saved item this line was filled from. The line is a copy; the id only counts the item's use when the document is issued (a preview ignores it)."
               unit:
                 type: string
                 minLength: 1
@@ -20736,6 +21118,33 @@ components:
         - $ref: "#/components/schemas/IssuedDocumentBase"
         - type: object
           properties:
+            acceptance:
+              type: object
+              nullable: true
+              properties:
+                name:
+                  type: string
+                  description: The name typed on the link, or given with Mark as accepted. Never called a signature.
+                at:
+                  type: string
+                  format: date-time
+                  description: When it was recorded (server time).
+                on:
+                  type: string
+                  pattern: ^\d{4}-\d{2}-\d{2}$
+                  description: "The day it was accepted: the profile's day of `at`, or the day the owner gave."
+                source:
+                  type: string
+                  enum:
+                    - CUSTOMER
+                    - OWNER
+                  description: "CUSTOMER: typed on the link. OWNER: marked by the business."
+              required:
+                - name
+                - at
+                - on
+                - source
+              description: "MUT-2010 (ADR-655): a quote's acceptance, a fact beside `quote.status` (an accepted quote can be partly converted too); null when none. Absent on other types and while QUOTE_ACCEPT is off. Since 1.477.0-mut2005."
             papers:
               type: array
               items:
@@ -21546,10 +21955,17 @@ components:
           description: "MUT-1975: until when a quote stands; null on every other type. Since 1.450.0-mut1975."
         quote:
           $ref: "#/components/schemas/QuoteFacts"
+        customerOrderRef:
+          type: string
+          nullable: true
+          description: "MUT-2056: the customer's own order number; null when none (and on every receipt). Since 1.477.0-mut2005."
         exitTime:
           type: string
           nullable: true
           description: "MUT-2143: when a delivery note's goods left (HH:mm); null when not given and on every other type. Since 1.468.0-mut2143."
+        hasIqr:
+          type: boolean
+          description: "MUT-2017 (ADR-673): the PDF carries an iQR (a QR with the document's own data for the buyer's expense app). Decided at issue; false on every document issued before it. Since 1.477.0-mut2005, contract 2.204.0."
         deliveryNote:
           $ref: "#/components/schemas/DeliveryNoteFacts"
         fromQuote:
@@ -21637,7 +22053,9 @@ components:
         - paymentRequest
         - validUntil
         - quote
+        - customerOrderRef
         - exitTime
+        - hasIqr
         - deliveryNote
         - fromQuote
       description: An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue).
@@ -21811,10 +22229,15 @@ components:
           description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
         pricesIncludeVat:
           type: boolean
+        customerOrderRef:
+          type: string
+          nullable: true
+          description: "MUT-2056: the quote's customer order number (the drawer may change it); null when none. Since 1.477.0-mut2005."
       required:
         - lines
         - discount
         - pricesIncludeVat
+        - customerOrderRef
       description: "MUT-1975 (N1, N2): FULL on a quote with no conversion yet: its own lines; anything else: one line naming the quote and the share (one per VAT treatment), VAT included. Since 1.450.0-mut1975."
     IssuedDocumentEvents:
       type: object
@@ -21849,6 +22272,7 @@ components:
             - CANCELLED
             - CONVERTED
             - FROM_QUOTE
+            - ACCEPTED
         actorUserId:
           type: string
           nullable: true
@@ -21916,6 +22340,10 @@ components:
             - $ref: "#/components/schemas/IssuedDocType"
             - nullable: true
               description: "PAYMENT on a payment request: the referring document's type."
+        acceptedName:
+          type: string
+          nullable: true
+          description: "MUT-2010: on ACCEPTED (a quote accepted on its link, `actor` null, or marked by `actor`): the name given. Since 1.477.0-mut2005."
       required:
         - at
         - kind
@@ -22829,14 +23257,24 @@ components:
         kind:
           $ref: "#/components/schemas/DueKind"
         entry:
-          allOf:
-            - $ref: "#/components/schemas/DueEntryRef"
-            - type: object
-              properties:
-                number:
-                  type: string
-              required:
-                - number
+          type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - owed
+                - received
+                - repeat
+            id:
+              type: string
+              format: uuid
+            number:
+              type: string
+          required:
+            - kind
+            - id
+            - number
+          description: "The income entry the item is for. MUT-2008: `repeat` for a repeat schedule's date (`id` the schedule, `number` empty, `origin` REPEAT); since 1.477.0-mut2005, only while REPEAT_DOCUMENTS is on."
         customerId:
           type: string
           nullable: true
@@ -22914,6 +23352,29 @@ components:
             - remaining
             - gross
           description: "MUT-2077 (epic MUT-2025): where the item’s money stands, derived on read like `IncomeBacking.state` (an Owed: TO_COLLECT, PARTLY_COLLECTED, COLLECTED, CREDITED, WRITTEN_OFF; a Received: COLLECTED). Absent in the not-for-invoice view. An older server omits it: the client keeps the old wording. Since 1.445.0-mut2077."
+        origin:
+          type: string
+          enum:
+            - REPEAT
+          description: "MUT-2008 (ADR-657): REPEAT for a repeat schedule's date (issued through its issue-start and `fromRepeat`, never by Issue all); absent for an income entry. Since 1.477.0-mut2005."
+        repeat:
+          type: object
+          properties:
+            scheduleId:
+              type: string
+              format: uuid
+            date:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+            overflow:
+              type: integer
+              description: Older dates of the schedule still due beyond the three listed (on its oldest listed item; 0 on the others).
+          required:
+            - scheduleId
+            - date
+            - overflow
+          description: "MUT-2008: the schedule and date of a REPEAT item. Its `amount` is the lines as typed; the issue computes VAT at its date. Since 1.477.0-mut2005."
       required:
         - kind
         - entry
@@ -22936,20 +23397,6 @@ components:
         - TAX_INVOICE_RECEIPT
         - null
       description: The document due; null in the not-for-invoice view
-    DueEntryRef:
-      type: object
-      properties:
-        kind:
-          type: string
-          enum:
-            - owed
-            - received
-        id:
-          type: string
-          format: uuid
-      required:
-        - kind
-        - id
     DueReason:
       type: string
       nullable: true
@@ -23025,6 +23472,20 @@ components:
               minLength: 8
               maxLength: 128
               description: "MUT-2004 (ADR-560): send the item again after the accountant approved issuing it without an allocation number: its hold’s key (the item’s `hold.heldKey`). Issued dated today, with `withoutAllocation`, and the hold closes as ISSUED. A hold in any other status, of another entry, or unknown: 409 ALLOCATION_HOLD_STATE and nothing in the call is issued. In a response, echoed as sent. Since 1.438.0-mut2004."
+    DueEntryRef:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - owed
+            - received
+        id:
+          type: string
+          format: uuid
+      required:
+        - kind
+        - id
     PlanLimitDetails:
       type: object
       properties:
@@ -23040,6 +23501,7 @@ components:
             - accountantMessages
             - documentSms
             - employees
+            - savedItems
           description: "MUT-1436: `documentSms` (monthly; documents sent by SMS) additive since 1.357.0-mut1436. MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.266.0-mut981."
         plan:
           type: string
@@ -23341,6 +23803,292 @@ components:
       required:
         - value
       additionalProperties: false
+    RepeatSchedule:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          format: uuid
+        docType:
+          type: string
+          enum:
+            - TAX_INVOICE
+            - PAYMENT_REQUEST
+            - TAX_INVOICE_RECEIPT
+        currency:
+          type: string
+        language:
+          type: string
+          enum:
+            - he
+            - ar
+            - en
+        customerOrderRef:
+          type: string
+          nullable: true
+        body:
+          $ref: "#/components/schemas/RepeatBody"
+        interval:
+          type: integer
+        day:
+          type: integer
+        firstDate:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        end:
+          $ref: "#/components/schemas/RepeatEnd"
+        state:
+          type: string
+          enum:
+            - ACTIVE
+            - PAUSED
+            - ENDED
+        pausedReason:
+          type: string
+          nullable: true
+          enum:
+            - PERSON
+            - CUSTOMER_ARCHIVED
+            - CANNOT_ISSUE
+            - null
+        due:
+          type: array
+          items:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Calendar date in the organization timezone, YYYY-MM-DD
+          description: Dates due now (at most 3, newest last).
+        overflow:
+          type: integer
+          description: Older due dates left out of `due`.
+        next:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        version:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - customerId
+        - docType
+        - currency
+        - language
+        - customerOrderRef
+        - body
+        - interval
+        - day
+        - firstDate
+        - end
+        - state
+        - pausedReason
+        - due
+        - overflow
+        - next
+        - version
+        - createdAt
+      description: "MUT-2008 (ADR-657): a document repeated on a schedule; it only proposes. Since 1.477.0-mut2005."
+    RepeatBody:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              description:
+                type: string
+                maxLength: 300
+              kind:
+                type: string
+                enum:
+                  - GOODS
+                  - SERVICE
+              quantity:
+                type: string
+                maxLength: 20
+              unitPrice:
+                type: string
+                maxLength: 24
+              discount:
+                type: string
+                maxLength: 24
+              pricesIncludeVat:
+                type: boolean
+              vatExempt:
+                type: boolean
+            required:
+              - description
+              - kind
+              - quantity
+              - unitPrice
+          minItems: 1
+          maxItems: 200
+        pricesIncludeVat:
+          type: boolean
+        discount:
+          type: string
+          maxLength: 24
+        notes:
+          type: string
+          nullable: true
+          maxLength: 2000
+      required:
+        - lines
+    RepeatEnd:
+      oneOf:
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - none
+          required:
+            - kind
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - date
+            date:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+          required:
+            - kind
+            - date
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - count
+            count:
+              type: integer
+              minimum: 1
+              maximum: 600
+          required:
+            - kind
+            - count
+    CreateRepeatScheduleRequest:
+      type: object
+      properties:
+        fromDocumentId:
+          type: string
+          format: uuid
+          description: Copy the lines, customer, type, currency, language and order number of an issued document.
+        draft:
+          type: object
+          properties:
+            customerId:
+              type: string
+              format: uuid
+            docType:
+              type: string
+              enum:
+                - TAX_INVOICE
+                - PAYMENT_REQUEST
+                - TAX_INVOICE_RECEIPT
+            currency:
+              type: string
+              minLength: 3
+              maxLength: 3
+            language:
+              type: string
+              enum:
+                - he
+                - ar
+                - en
+            customerOrderRef:
+              type: string
+              nullable: true
+              maxLength: 40
+            body:
+              $ref: "#/components/schemas/RepeatBody"
+          required:
+            - customerId
+            - docType
+            - currency
+            - language
+            - body
+          description: "Or a draft: the drawer's body."
+        interval:
+          anyOf:
+            - type: number
+              enum:
+                - 1
+            - type: number
+              enum:
+                - 2
+            - type: number
+              enum:
+                - 12
+          description: "Months between dates: 1, 2 or 12."
+        day:
+          type: integer
+          minimum: 0
+          maximum: 28
+          description: 1 to 28, or 0 for the last day of the month.
+        firstDate:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        end:
+          $ref: "#/components/schemas/RepeatEnd"
+      required:
+        - interval
+        - day
+        - firstDate
+        - end
+      additionalProperties: false
+    PatchRepeatScheduleRequest:
+      type: object
+      properties:
+        body:
+          $ref: "#/components/schemas/RepeatBody"
+        interval:
+          anyOf:
+            - type: number
+              enum:
+                - 1
+            - type: number
+              enum:
+                - 2
+            - type: number
+              enum:
+                - 12
+          description: "Months between dates: 1, 2 or 12."
+        day:
+          type: integer
+          minimum: 0
+          maximum: 28
+          description: 1 to 28, or 0 for the last day of the month.
+        end:
+          $ref: "#/components/schemas/RepeatEnd"
+      additionalProperties: false
+    SkipRepeatRequest:
+      type: object
+      properties:
+        date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+      required:
+        - date
+      additionalProperties: false
+    RepeatIssueStart:
+      type: object
+      properties: {}
+      additionalProperties:
+        nullable: true
     DigitalConsent:
       type: object
       properties:
@@ -24755,6 +25503,882 @@ components:
           maxLength: 64
       required:
         - token
+    SavedItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        names:
+          $ref: "#/components/schemas/SavedItemNames"
+        kind:
+          type: string
+          enum:
+            - GOODS
+            - SERVICE
+        unitPrice:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        currency:
+          $ref: "#/components/schemas/Currency"
+        pricesIncludeVat:
+          type: boolean
+        vatExempt:
+          type: boolean
+        unit:
+          type: string
+          nullable: true
+        archivedAt:
+          type: string
+          nullable: true
+          format: date-time
+        useCount:
+          type: integer
+        lastUsedAt:
+          type: string
+          nullable: true
+          format: date-time
+        version:
+          type: integer
+      required:
+        - id
+        - names
+        - kind
+        - unitPrice
+        - currency
+        - pricesIncludeVat
+        - vatExempt
+        - unit
+        - archivedAt
+        - useCount
+        - lastUsedAt
+        - version
+    SavedItemNames:
+      type: object
+      properties:
+        ar:
+          type: string
+          minLength: 1
+          maxLength: 200
+        en:
+          type: string
+          minLength: 1
+          maxLength: 200
+        he:
+          type: string
+          minLength: 1
+          maxLength: 200
+      additionalProperties: false
+      description: The item’s name in each document language it has; at least one, up to 200 characters each. A line shows the document’s language, else any name the item has.
+    CreateSavedItemRequest:
+      anyOf:
+        - type: object
+          properties:
+            names:
+              $ref: "#/components/schemas/SavedItemNames"
+            kind:
+              type: string
+              enum:
+                - GOODS
+                - SERVICE
+            unitPrice:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            currency:
+              $ref: "#/components/schemas/Currency"
+            pricesIncludeVat:
+              type: boolean
+              description: Whether the price includes VAT. Default false.
+            vatExempt:
+              type: boolean
+              description: The line is VAT-exempt. Default false; the rate itself is never stored on the item.
+            unit:
+              type: string
+              nullable: true
+              minLength: 1
+              maxLength: 20
+          required:
+            - names
+            - kind
+            - unitPrice
+            - currency
+          additionalProperties: false
+        - type: object
+          properties:
+            fromLine:
+              type: object
+              properties:
+                description:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                language:
+                  type: string
+                  enum:
+                    - ar
+                    - en
+                    - he
+                kind:
+                  type: string
+                  enum:
+                    - GOODS
+                    - SERVICE
+                unitPrice:
+                  type: string
+                  pattern: ^-?\d+(\.\d+)?$
+                  description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+                currency:
+                  $ref: "#/components/schemas/Currency"
+                pricesIncludeVat:
+                  type: boolean
+                  description: Whether the price includes VAT. Default false.
+                vatExempt:
+                  type: boolean
+                  description: The line is VAT-exempt. Default false; the rate itself is never stored on the item.
+                unit:
+                  type: string
+                  nullable: true
+                  minLength: 1
+                  maxLength: 20
+              required:
+                - description
+                - language
+                - kind
+                - unitPrice
+                - currency
+              additionalProperties: false
+              description: '"Save this line": the typed description becomes the name in the document’s language; price, currency, kind, unit and VAT setting come with it.'
+          required:
+            - fromLine
+          additionalProperties: false
+    UpdateSavedItemRequest:
+      type: object
+      properties:
+        names:
+          $ref: "#/components/schemas/SavedItemNames"
+        kind:
+          type: string
+          enum:
+            - GOODS
+            - SERVICE
+        unitPrice:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        currency:
+          $ref: "#/components/schemas/Currency"
+        pricesIncludeVat:
+          type: boolean
+        vatExempt:
+          type: boolean
+        unit:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 20
+      additionalProperties: false
+    CustomerReminderDraft:
+      type: object
+      properties:
+        customerName:
+          type: string
+        contact:
+          type: object
+          properties:
+            email:
+              type: string
+              nullable: true
+            whatsapp:
+              type: string
+              nullable: true
+              description: International digits for wa.me, or null for a local number.
+          required:
+            - email
+            - whatsapp
+        language:
+          type: string
+          enum:
+            - ar
+            - he
+            - en
+        currency:
+          $ref: "#/components/schemas/Currency"
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              receivableId:
+                type: string
+                format: uuid
+              documentType:
+                type: string
+                nullable: true
+                description: The issued document of this Owed, when it has one.
+              documentNumber:
+                type: string
+                nullable: true
+              dueDate:
+                type: string
+                pattern: ^\d{4}-\d{2}-\d{2}$
+                description: Calendar date in the organization timezone, YYYY-MM-DD
+              daysLate:
+                type: integer
+              outstanding:
+                type: string
+                description: A decimal string in the draft’s currency.
+            required:
+              - receivableId
+              - documentType
+              - documentNumber
+              - dueDate
+              - daysLate
+              - outstanding
+        statementUrl:
+          type: string
+        lastRemindedAt:
+          type: string
+          nullable: true
+          format: date-time
+        lastChannel:
+          type: string
+          nullable: true
+          enum:
+            - whatsapp
+            - email
+            - copy
+            - document_email
+            - null
+        askFirst:
+          type: boolean
+          description: "True when this customer was reminded in this currency in the last 7 days: the client asks before sending another."
+      required:
+        - customerName
+        - contact
+        - language
+        - currency
+        - items
+        - statementUrl
+        - lastRemindedAt
+        - lastChannel
+        - askFirst
+    CustomerReminderDraftRequest:
+      type: object
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        language:
+          type: string
+          enum:
+            - ar
+            - he
+            - en
+          description: "The language of the message and of the statement link the draft makes. Default: ar."
+      required:
+        - currency
+    CustomerReminderRecorded:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        remindedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - remindedAt
+    CustomerReminderRecordRequest:
+      type: object
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        channel:
+          type: string
+          enum:
+            - whatsapp
+            - email
+            - copy
+            - document_email
+        language:
+          type: string
+          enum:
+            - ar
+            - he
+            - en
+        receivableIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 50
+          description: "The Owed the message listed. Default: everything overdue now in the currency."
+        surface:
+          type: string
+          enum:
+            - portal
+            - ios
+            - android
+      required:
+        - currency
+        - channel
+    CustomerReminderHistory:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              currency:
+                $ref: "#/components/schemas/Currency"
+              channel:
+                type: string
+                enum:
+                  - whatsapp
+                  - email
+                  - copy
+                  - document_email
+              remindedAt:
+                type: string
+                format: date-time
+              count:
+                type: integer
+            required:
+              - id
+              - currency
+              - channel
+              - remindedAt
+              - count
+      required:
+        - items
+    QuoteLink:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+          description: The page `/q#<token>`; the token is in the fragment and never reaches a server log.
+        createdAt:
+          type: string
+          format: date-time
+        openCount:
+          type: integer
+        lastOpenedAt:
+          type: string
+          nullable: true
+          format: date-time
+      required:
+        - id
+        - url
+        - createdAt
+        - openCount
+        - lastOpenedAt
+      description: "MUT-2010: a quote's live public link. Since 1.477.0-mut2005."
+    QuoteAcceptance:
+      type: object
+      properties:
+        name:
+          type: string
+          description: The name typed on the link, or given with Mark as accepted. Never called a signature.
+        at:
+          type: string
+          format: date-time
+          description: When it was recorded (server time).
+        on:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "The day it was accepted: the profile's day of `at`, or the day the owner gave."
+        source:
+          type: string
+          enum:
+            - CUSTOMER
+            - OWNER
+          description: "CUSTOMER: typed on the link. OWNER: marked by the business."
+      required:
+        - name
+        - at
+        - on
+        - source
+      description: "MUT-2010 (ADR-655): a quote's acceptance, a recorded fact beside its derived status (never a status of its own). Since 1.477.0-mut2005."
+    QuoteMarkAcceptedRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 200
+          description: "2 to 80 characters after trimming: who said yes."
+        acceptedOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "The day they said yes: not before the quote's date, not after today."
+      required:
+        - name
+        - acceptedOn
+      additionalProperties: false
+    PublicQuote:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+            - open
+            - accepted
+            - expired
+            - closed
+          description: "open: takes an acceptance. accepted: `acceptance` says by whom. expired: past its valid-until date. closed: the business already invoiced part of it."
+        language:
+          type: string
+          enum:
+            - he
+            - ar
+            - en
+        business:
+          type: object
+          properties:
+            name:
+              type: string
+            logo:
+              type: string
+              nullable: true
+              description: "A data: URL of the logo the quote prints, when it has one."
+          required:
+            - name
+            - logo
+        number:
+          type: string
+          description: "As printed: QT-0012."
+        date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        validUntil:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        customer:
+          type: object
+          properties:
+            name:
+              type: string
+          required:
+            - name
+        currency:
+          type: string
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              description:
+                type: string
+              quantity:
+                type: string
+              unitPrice:
+                type: string
+              discount:
+                type: string
+              net:
+                type: string
+            required:
+              - description
+              - quantity
+              - unitPrice
+              - discount
+              - net
+        totals:
+          type: object
+          properties:
+            net:
+              type: string
+            vat:
+              type: string
+            gross:
+              type: string
+            discount:
+              type: string
+          required:
+            - net
+            - vat
+            - gross
+            - discount
+          description: In the quote's one currency (ADR-4).
+        acceptance:
+          type: object
+          nullable: true
+          properties:
+            name:
+              type: string
+            on:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+          required:
+            - name
+            - on
+        pdf:
+          type: boolean
+          description: POST /v1/quote-links/pdf with the same token gives the PDF (false on a server that renders none).
+      required:
+        - state
+        - language
+        - business
+        - number
+        - date
+        - validUntil
+        - customer
+        - currency
+        - lines
+        - totals
+        - acceptance
+        - pdf
+      description: "MUT-2010: what a quote's link shows. Nothing else of the profile. Since 1.477.0-mut2005."
+    QuoteLinkTokenRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 64
+      required:
+        - token
+    QuoteLinkAcceptRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 64
+        name:
+          type: string
+          maxLength: 200
+          description: 2 to 80 characters after trimming.
+      required:
+        - token
+        - name
+    BusinessPapers:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BusinessPaperRow"
+      required:
+        - items
+    BusinessPaperRow:
+      type: object
+      properties:
+        kind:
+          $ref: "#/components/schemas/BusinessPaperKind"
+        labels:
+          type: object
+          properties:
+            he:
+              type: string
+            ar:
+              type: string
+            en:
+              type: string
+          required:
+            - he
+            - ar
+            - en
+        expires:
+          type: string
+          enum:
+            - typical
+            - never
+          description: "typical: the paper usually carries an expiry (ask for the date first)."
+        state:
+          type: string
+          enum:
+            - ok
+            - expiring
+            - expired
+            - missing
+          description: "expiring: within 30 days of its expiry; expired: from the day after it; missing: no file."
+        paper:
+          $ref: "#/components/schemas/BusinessPaperVersion"
+      required:
+        - kind
+        - labels
+        - expires
+        - state
+        - paper
+    BusinessPaperKind:
+      type: string
+      enum:
+        - books_approval
+        - withholding_certificate
+        - incorporation_certificate
+        - owner_id
+        - bank_account_approval
+        - business_licence
+      description: A standard paper of the jurisdiction pack (Israel first).
+    BusinessPaperVersion:
+      type: object
+      nullable: true
+      properties:
+        id:
+          type: string
+          format: uuid
+        issuedOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        expiresOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        savedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          nullable: true
+          format: date-time
+          description: "History only: when it was replaced or removed."
+        file:
+          $ref: "#/components/schemas/BusinessPaperFile"
+      required:
+        - id
+        - issuedOn
+        - expiresOn
+        - savedAt
+        - endedAt
+        - file
+    BusinessPaperFile:
+      type: object
+      nullable: true
+      properties:
+        name:
+          type: string
+        mimeType:
+          type: string
+        sizeBytes:
+          type: integer
+        ready:
+          type: boolean
+          description: "Uploaded, scanned and clean: it can be opened and shared."
+      required:
+        - name
+        - mimeType
+        - sizeBytes
+        - ready
+    BusinessPaperUpload:
+      type: object
+      properties:
+        fileId:
+          type: string
+          format: uuid
+        upload:
+          type: object
+          properties:
+            url:
+              type: string
+            method:
+              type: string
+              enum:
+                - PUT
+            headers:
+              type: object
+              additionalProperties:
+                type: string
+            expiresAt:
+              type: string
+              format: date-time
+          required:
+            - url
+            - method
+            - headers
+            - expiresAt
+      required:
+        - fileId
+        - upload
+    BusinessPaperUploadRequest:
+      type: object
+      properties:
+        filename:
+          type: string
+          minLength: 1
+          maxLength: 200
+        mimeType:
+          type: string
+          maxLength: 100
+        sizeBytes:
+          type: integer
+      required:
+        - filename
+        - mimeType
+        - sizeBytes
+    BusinessPaperPutRequest:
+      type: object
+      properties:
+        attachmentId:
+          type: string
+          format: uuid
+          description: The file from POST …/upload, completed.
+        issuedOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        expiresOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+      required:
+        - attachmentId
+      additionalProperties: false
+    BusinessPaperPatchRequest:
+      type: object
+      properties:
+        issuedOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        expiresOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+      additionalProperties: false
+    BusinessPaperDownload:
+      type: object
+      properties:
+        url:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+        - url
+        - expiresAt
+    BusinessPaperLink:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/BusinessPaperKind"
+        url:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        openCount:
+          type: integer
+        lastOpenedAt:
+          type: string
+          nullable: true
+          format: date-time
+      required:
+        - id
+        - kind
+        - url
+        - expiresAt
+        - createdAt
+        - openCount
+        - lastOpenedAt
+    BusinessPaperLinkRequest:
+      type: object
+      properties:
+        expiresInDays:
+          anyOf:
+            - type: number
+              enum:
+                - 1
+            - type: number
+              enum:
+                - 7
+            - type: number
+              enum:
+                - 30
+          description: 1, 7 or 30; 7 when absent.
+      additionalProperties: false
+    PublicBusinessPaper:
+      type: object
+      properties:
+        business:
+          type: object
+          properties:
+            name:
+              type: string
+          required:
+            - name
+        kind:
+          type: string
+        labels:
+          type: object
+          properties:
+            he:
+              type: string
+            ar:
+              type: string
+            en:
+              type: string
+          required:
+            - he
+            - ar
+            - en
+        fileName:
+          type: string
+        download:
+          type: object
+          properties:
+            url:
+              type: string
+            expiresAt:
+              type: string
+              format: date-time
+          required:
+            - url
+            - expiresAt
+          description: A signed link to the file, working two minutes.
+      required:
+        - business
+        - kind
+        - labels
+        - fileName
+        - download
+      description: "MUT-2012: what a business paper's link shows. Nothing else of the profile. Since 1.477.0-mut2005."
+    BusinessPaperLinkTokenRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 64
+      required:
+        - token
+    BusinessPaperSweepSummary:
+      type: object
+      properties:
+        checked:
+          type: integer
+        reminded:
+          type: integer
+        purgedFiles:
+          type: integer
+      required:
+        - checked
+        - reminded
+        - purgedFiles
     BillingOverview:
       type: object
       properties:
@@ -25426,6 +27050,7 @@ components:
             - documentSmsPerMonth
             - members
             - employees
+            - savedItemsMax
         from:
           type: integer
         to:
@@ -25541,6 +27166,9 @@ components:
         employees:
           type: integer
           description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992."
+        savedItemsMax:
+          type: integer
+          description: "MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.477.0-mut2005."
       required:
         - businesses
         - partners
@@ -25757,6 +27385,9 @@ components:
                   employees:
                     type: integer
                     description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992."
+                  savedItemsMax:
+                    type: integer
+                    description: "MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.477.0-mut2005."
                 required:
                   - businesses
                   - partners
@@ -26350,6 +27981,8 @@ components:
                   type: integer
                 employees:
                   type: integer
+                savedItemsMax:
+                  type: integer
               required:
                 - businesses
                 - partners
@@ -26413,6 +28046,8 @@ components:
                 members:
                   type: integer
                 employees:
+                  type: integer
+                savedItemsMax:
                   type: integer
               required:
                 - businesses
@@ -26659,6 +28294,7 @@ components:
                         - documentSmsPerMonth
                         - members
                         - employees
+                        - savedItemsMax
                     value:
                       type: integer
                     effectiveFrom:
@@ -26880,6 +28516,315 @@ components:
         - duplicates
         - retried
         - rowsDeleted
+    ContactImportCreated:
+      type: object
+      properties:
+        importId:
+          type: string
+          format: uuid
+        rowCount:
+          type: integer
+          description: Data rows (the header is not one).
+        columns:
+          type: array
+          items:
+            type: object
+            properties:
+              index:
+                type: integer
+              header:
+                type: string
+              sample:
+                type: array
+                items:
+                  type: string
+                maxItems: 3
+              suggested:
+                $ref: "#/components/schemas/ContactImportField"
+            required:
+              - index
+              - header
+              - sample
+              - suggested
+      required:
+        - importId
+        - rowCount
+        - columns
+      description: "MUT-2009: the file was scanned, stored and read; the columns come with the server's suggested matching (ar, he and en header synonyms). Since 1.477.0-mut2005, contract 2.204.0; 404 while CONTACT_IMPORT is off."
+    ContactImportField:
+      type: string
+      nullable: true
+      enum:
+        - name
+        - taxId
+        - email
+        - phone
+        - address
+        - contactName
+        - kind
+        - country
+        - registrationNo
+        - null
+    ContactImportUpload:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+          description: A .csv or .xlsx, at most 5 MB and 2,000 rows.
+        kind:
+          $ref: "#/components/schemas/ContactImportKind"
+        sheet:
+          type: string
+          maxLength: 100
+          description: "An .xlsx only: the sheet's name or its 1-based number. Default the first."
+      required:
+        - kind
+    ContactImportKind:
+      type: string
+      enum:
+        - customers
+        - suppliers
+    ContactImportPreview:
+      type: object
+      properties:
+        rows:
+          type: array
+          items:
+            type: object
+            properties:
+              rowIndex:
+                type: integer
+              outcome:
+                type: string
+                enum:
+                  - create
+                  - duplicate
+                  - duplicate_in_file
+                  - invalid
+              name:
+                type: string
+              existingId:
+                type: string
+                format: uuid
+                description: "duplicate: the record it matched."
+              why:
+                type: string
+                enum:
+                  - tax_id
+                  - name
+                description: "duplicate: the same tax or registration number, or the same normalised name (Arabic-aware)."
+              ofRow:
+                type: integer
+                description: "duplicate_in_file: the earlier row it repeats."
+              field:
+                allOf:
+                  - $ref: "#/components/schemas/ContactImportField"
+                  - description: "invalid: the field."
+              reason:
+                type: string
+                description: "invalid: NAME_EMPTY, NAME_TOO_LONG, TAX_ID_INVALID, EMAIL_INVALID, COUNTRY_INVALID, KIND_INVALID, FIELD_NOT_FOR_KIND or REGISTRATION_INVALID."
+            required:
+              - rowIndex
+              - outcome
+        counts:
+          type: object
+          properties:
+            create:
+              type: integer
+            duplicate:
+              type: integer
+            duplicate_in_file:
+              type: integer
+            invalid:
+              type: integer
+          required:
+            - create
+            - duplicate
+            - duplicate_in_file
+            - invalid
+      required:
+        - rows
+        - counts
+      description: "MUT-2009: what each row would do. Nothing is written. Since 1.477.0-mut2005, contract 2.204.0; 404 while CONTACT_IMPORT is off."
+    ContactImportPreviewRequest:
+      type: object
+      properties:
+        mapping:
+          $ref: "#/components/schemas/ContactImportMapping"
+      required:
+        - mapping
+    ContactImportMapping:
+      type: object
+      properties:
+        name:
+          type: integer
+          minimum: 0
+          maximum: 200
+        taxId:
+          type: integer
+          minimum: 0
+          maximum: 200
+        email:
+          type: integer
+          minimum: 0
+          maximum: 200
+        phone:
+          type: integer
+          minimum: 0
+          maximum: 200
+        address:
+          type: integer
+          minimum: 0
+          maximum: 200
+        contactName:
+          type: integer
+          minimum: 0
+          maximum: 200
+        kind:
+          type: integer
+          minimum: 0
+          maximum: 200
+        country:
+          type: integer
+          minimum: 0
+          maximum: 200
+        registrationNo:
+          type: integer
+          minimum: 0
+          maximum: 200
+      description: "`{ field: columnIndex }`. customers: name (required), taxId, email, phone, address, contactName, kind, country. suppliers: name (required), registrationNo, email, phone."
+    ContactImportResult:
+      type: object
+      properties:
+        importId:
+          type: string
+          format: uuid
+        counts:
+          type: object
+          properties:
+            created:
+              type: integer
+            skipped:
+              type: integer
+            merged:
+              type: integer
+            refused:
+              type: integer
+          required:
+            - created
+            - skipped
+            - merged
+            - refused
+        rows:
+          type: array
+          items:
+            type: object
+            properties:
+              rowIndex:
+                type: integer
+              result:
+                type: string
+                enum:
+                  - created
+                  - skipped
+                  - merged
+                  - refused
+              reason:
+                type: string
+              recordId:
+                type: string
+                format: uuid
+            required:
+              - rowIndex
+              - result
+      required:
+        - importId
+        - counts
+        - rows
+      description: "MUT-2009: the answer per row. A second commit of the same import answers this one again. Since 1.477.0-mut2005, contract 2.204.0; 404 while CONTACT_IMPORT is off."
+    ContactImportCommitRequest:
+      type: object
+      properties:
+        mapping:
+          $ref: "#/components/schemas/ContactImportMapping"
+        decisions:
+          type: object
+          additionalProperties:
+            type: string
+            enum:
+              - create
+              - skip
+              - merge_empty_fields
+          description: "By rowIndex. A duplicate is created only with an explicit `create` (a supplier's `create` on a duplicate merges: one supplier per name)."
+      required:
+        - mapping
+    ListExportStarted:
+      type: object
+      properties:
+        ticket:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        rows:
+          type: integer
+        filename:
+          type: string
+      required:
+        - ticket
+        - expiresAt
+        - rows
+        - filename
+      description: "MUT-2211: the file is ready for 120 seconds; `rows` are the data rows in it."
+    ListExportRequest:
+      type: object
+      properties:
+        list:
+          type: string
+          enum:
+            - income
+            - expenses
+            - customers
+            - documents
+            - suppliers
+        format:
+          type: string
+          enum:
+            - csv
+            - xlsx
+        language:
+          type: string
+          enum:
+            - ar
+            - en
+            - he
+          default: en
+          description: The headers' language; an Arabic or Hebrew XLSX is right to left.
+        filters:
+          type: object
+          additionalProperties:
+            anyOf:
+              - type: string
+              - type: number
+              - type: boolean
+              - type: array
+                items:
+                  type: string
+          default: {}
+          description: The query the list route takes, as the screen sends it (repeatable keys as arrays). `limit`, `cursor` and `count` are ignored.
+      required:
+        - list
+        - format
+    ListExportStreamRequest:
+      type: object
+      properties:
+        ticket:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      required:
+        - ticket
     StatementSchedule:
       type: object
       properties:
@@ -29337,6 +31282,54 @@ components:
               type: string
               nullable: true
               format: uuid
+            returnedOn:
+              type: string
+              nullable: true
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: "MUT-2057 (since 1.477.0-mut2005, contract 2.204.0): the day the bank returned it; null unless BOUNCED with a recorded return."
+            returnReasonCode:
+              type: string
+              nullable: true
+              description: "MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`."
+            returnReason:
+              type: object
+              nullable: true
+              properties:
+                ar:
+                  type: string
+                en:
+                  type: string
+                he:
+                  type: string
+              required:
+                - ar
+                - en
+                - he
+              description: "MUT-2057: the reason’s label in each language (the Bank of Israel’s own Hebrew); null for OTHER or none."
+            returnReasonNote:
+              type: string
+              nullable: true
+              description: "MUT-2057: the person’s words, at most 120 characters; required with OTHER."
+            bankFee:
+              type: object
+              nullable: true
+              properties:
+                amount:
+                  type: string
+                  pattern: ^-?\d+(\.\d+)?$
+                  description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+                currency:
+                  $ref: "#/components/schemas/Currency"
+                expenseId:
+                  type: string
+                  nullable: true
+                  format: uuid
+                  description: The expense the fee was saved as; null when it was not saved (or the expense was deleted).
+              required:
+                - amount
+                - currency
+                - expenseId
+              description: "MUT-2057: what the bank charged for the return."
             version:
               type: integer
               minimum: 0
@@ -29368,6 +31361,11 @@ components:
             - bundleId
             - imageFileId
             - readId
+            - returnedOn
+            - returnReasonCode
+            - returnReason
+            - returnReasonNote
+            - bankFee
             - version
             - createdAt
           description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
@@ -34918,6 +36916,16 @@ components:
         - retried
         - failed
         - budgetSpent
+    ContactImportSweepSummary:
+      type: object
+      properties:
+        removed:
+          type: integer
+        failed:
+          type: integer
+      required:
+        - removed
+        - failed
     PayrollRetentionSweepSummary:
       type: object
       properties:
@@ -35151,6 +37159,7 @@ components:
                   - documentSmsPerMonth
                   - members
                   - employees
+                  - savedItemsMax
               value:
                 type: integer
               effectiveFrom:
@@ -35191,6 +37200,7 @@ components:
                   - documentSmsPerMonth
                   - members
                   - employees
+                  - savedItemsMax
               value:
                 type: integer
               previousValue:
@@ -35258,6 +37268,7 @@ components:
                   - documentSmsPerMonth
                   - members
                   - employees
+                  - savedItemsMax
               value:
                 type: integer
               previousValue:
@@ -35335,6 +37346,7 @@ components:
                   - documentSmsPerMonth
                   - members
                   - employees
+                  - savedItemsMax
               value:
                 type: integer
               effectiveFrom:
@@ -35375,6 +37387,7 @@ components:
                   - documentSmsPerMonth
                   - members
                   - employees
+                  - savedItemsMax
               value:
                 type: integer
               previousValue:
@@ -35449,6 +37462,9 @@ components:
                 employees:
                   type: integer
                   description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992."
+                savedItemsMax:
+                  type: integer
+                  description: "MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.477.0-mut2005."
               additionalProperties: false
             solo:
               type: object
@@ -35482,6 +37498,9 @@ components:
                 employees:
                   type: integer
                   description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992."
+                savedItemsMax:
+                  type: integer
+                  description: "MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.477.0-mut2005."
               additionalProperties: false
             business:
               type: object
@@ -35515,6 +37534,9 @@ components:
                 employees:
                   type: integer
                   description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992."
+                savedItemsMax:
+                  type: integer
+                  description: "MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.477.0-mut2005."
               additionalProperties: false
             firm:
               type: object
@@ -35548,6 +37570,9 @@ components:
                 employees:
                   type: integer
                   description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992."
+                savedItemsMax:
+                  type: integer
+                  description: "MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.477.0-mut2005."
               additionalProperties: false
           additionalProperties: false
       required:
@@ -37029,6 +39054,10 @@ components:
           $ref: "#/components/schemas/OfferMail"
         productNews:
           $ref: "#/components/schemas/OfferMail"
+        documentNotices:
+          allOf:
+            - $ref: "#/components/schemas/OfferMail"
+            - description: "MUT-2010: the documents notices (a quote accepted, a business paper expiring), mail and push. Since 1.477.0-mut2005."
       required:
         - accountantNotices
         - periodNotices
@@ -37046,6 +39075,8 @@ components:
             - dailyCheckin
             - pilotEnd
             - productNews
+            - documentNotices
+          description: "MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005."
         on:
           type: boolean
       required:
@@ -37062,6 +39093,8 @@ components:
             - dailyCheckin
             - pilotEnd
             - productNews
+            - documentNotices
+          description: "MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005."
         on:
           type: boolean
       required:
@@ -37083,6 +39116,8 @@ components:
             - dailyCheckin
             - pilotEnd
             - productNews
+            - documentNotices
+          description: "MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005."
         on:
           type: boolean
       required:
@@ -39866,6 +41901,54 @@ components:
               type: string
               nullable: true
               format: uuid
+            returnedOn:
+              type: string
+              nullable: true
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: "MUT-2057 (since 1.477.0-mut2005, contract 2.204.0): the day the bank returned it; null unless BOUNCED with a recorded return."
+            returnReasonCode:
+              type: string
+              nullable: true
+              description: "MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`."
+            returnReason:
+              type: object
+              nullable: true
+              properties:
+                ar:
+                  type: string
+                en:
+                  type: string
+                he:
+                  type: string
+              required:
+                - ar
+                - en
+                - he
+              description: "MUT-2057: the reason’s label in each language (the Bank of Israel’s own Hebrew); null for OTHER or none."
+            returnReasonNote:
+              type: string
+              nullable: true
+              description: "MUT-2057: the person’s words, at most 120 characters; required with OTHER."
+            bankFee:
+              type: object
+              nullable: true
+              properties:
+                amount:
+                  type: string
+                  pattern: ^-?\d+(\.\d+)?$
+                  description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+                currency:
+                  $ref: "#/components/schemas/Currency"
+                expenseId:
+                  type: string
+                  nullable: true
+                  format: uuid
+                  description: The expense the fee was saved as; null when it was not saved (or the expense was deleted).
+              required:
+                - amount
+                - currency
+                - expenseId
+              description: "MUT-2057: what the bank charged for the return."
             version:
               type: integer
               minimum: 0
@@ -39897,6 +41980,11 @@ components:
             - bundleId
             - imageFileId
             - readId
+            - returnedOn
+            - returnReasonCode
+            - returnReason
+            - returnReasonNote
+            - bankFee
             - version
             - createdAt
           description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
@@ -59984,6 +62072,40 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/cheques/return-reasons:
+    get:
+      tags:
+        - Cheques
+      summary: The bank’s reasons for returning a cheque, as data
+      description: "MUT-2057: the list of the profile’s country (Israel: Bank of Israel appendix 305 section A) with its source and version date; empty `items` where a country has none (a reason is then `OTHER` with a note). Since 1.477.0-mut2005, contract 2.204.0; 404 while CHEQUES is off."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChequeReturnReasons"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/cheques/{chequeId}:
     get:
       tags:
@@ -60153,6 +62275,12 @@ paths:
           description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
           name: if-match
           in: header
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BounceChequeRequest"
       responses:
         "200":
           description: Changed
@@ -62575,6 +64703,15 @@ paths:
           required: false
           description: "MUT-1975: keeps only quotes in this status (open, partly converted, converted, expired, cancelled), in the profile's day. Since 1.450.0-mut1975."
           name: quoteState
+          in: query
+        - schema:
+            type: string
+            enum:
+              - "true"
+            description: "MUT-2010: true keeps only quotes with an acceptance (on the link or marked); combines with `quoteState`. Ignored while QUOTE_ACCEPT is off. Since 1.477.0-mut2005."
+          required: false
+          description: "MUT-2010: true keeps only quotes with an acceptance (on the link or marked); combines with `quoteState`. Ignored while QUOTE_ACCEPT is off. Since 1.477.0-mut2005."
+          name: accepted
           in: query
         - schema:
             type: string
@@ -65304,6 +67441,524 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/repeat-schedules:
+    post:
+      tags:
+        - Issuing
+      summary: Repeat a document on a schedule
+      description: "MUT-2008 (flag REPEAT_DOCUMENTS). From an issued document (`fromDocumentId`: a tax invoice, payment request or invoice-receipt with a customer) or a draft. Every 1, 2, 12 months on day 1-28 or the last (0), from `firstDate`, until a date, a count or never. It only proposes: each date shows in To issue; nothing is issued, numbered or sent by it. 422 NOT_REPEATABLE (a quote, receipt, credit note or a document without a customer), INTERVAL_INVALID, DAY_INVALID, FIRST_DATE_INVALID, END_INVALID. Who may issue. Audited as repeat_schedule.created. Since 1.477.0-mut2005."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRepeatScheduleRequest"
+      responses:
+        "201":
+          description: Made
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepeatSchedule"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    get:
+      tags:
+        - Issuing
+      summary: The profile's repeat schedules
+      description: MUT-2008. Newest first, with what is due and the next date; `customerId` narrows; ended ones with `withEnded=true`. Accountants read. Since 1.477.0-mut2005.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: customerId
+          in: query
+        - schema:
+            type: string
+            enum:
+              - "true"
+          required: false
+          name: withEnded
+          in: query
+      responses:
+        "200":
+          description: The schedules
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/RepeatSchedule"
+                required:
+                  - items
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/repeat-schedules/{scheduleId}:
+    get:
+      tags:
+        - Issuing
+      summary: One repeat schedule
+      description: MUT-2008. ETag carries its version (PATCH takes If-Match). Since 1.477.0-mut2005.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: scheduleId
+          in: path
+      responses:
+        "200":
+          description: The schedule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepeatSchedule"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags:
+        - Issuing
+      summary: Change a repeat schedule
+      description: MUT-2008. The lines (body), interval, day or end. If-Match with its version (409 VERSION_MISMATCH otherwise). Dates already issued or skipped stay as they are. Audited as repeat_schedule.changed. Since 1.477.0-mut2005.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: scheduleId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchRepeatScheduleRequest"
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepeatSchedule"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/repeat-schedules/{scheduleId}/pause:
+    post:
+      tags:
+        - Issuing
+      summary: Pause a repeat schedule
+      description: MUT-2008. Nothing is due while paused. Since 1.477.0-mut2005.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: scheduleId
+          in: path
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepeatSchedule"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/repeat-schedules/{scheduleId}/resume:
+    post:
+      tags:
+        - Issuing
+      summary: Resume a repeat schedule
+      description: "MUT-2008. Due again from today: the dates of the pause are not owed afterwards. Since 1.477.0-mut2005."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: scheduleId
+          in: path
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepeatSchedule"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/repeat-schedules/{scheduleId}/end:
+    post:
+      tags:
+        - Issuing
+      summary: End a repeat schedule
+      description: MUT-2008. For good; its issued documents stay. Since 1.477.0-mut2005.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: scheduleId
+          in: path
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepeatSchedule"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/repeat-schedules/{scheduleId}/skip:
+    post:
+      tags:
+        - Issuing
+      summary: Skip one date of a repeat schedule
+      description: MUT-2008. The date leaves To issue and the next one follows (a skip advances like an issue). 422 REPEAT_DATE_INVALID for a date that is not one of its dates or is after today; 409 REPEAT_ALREADY_ISSUED (`documentId`) when it has its document. Since 1.477.0-mut2005.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: scheduleId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SkipRepeatRequest"
+      responses:
+        "200":
+          description: Skipped
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepeatSchedule"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/repeat-schedules/{scheduleId}/issue-start:
+    get:
+      tags:
+        - Issuing
+      summary: What the issue drawer starts with for one date
+      description: "MUT-2008. The body for POST /v1/issued-documents: the schedule's type, customer, currency, language, order number and lines, `documentDate` the date (or today when `late=today`), and `fromRepeat`. The VAT rate and the allocation rules are those of the issue date, applied by the issue. 422 REPEAT_DATE_INVALID; 422 REPEAT_BODY_INVALID when the stored lines no longer pass the issue's checks. Writes nothing. Since 1.477.0-mut2005."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: scheduleId
+          in: path
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Calendar date in the organization timezone, YYYY-MM-DD
+          required: true
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+          name: date
+          in: query
+        - schema:
+            type: string
+            enum:
+              - date
+              - today
+            description: "A date in the past: date (default) keeps it, today dates the document today."
+          required: false
+          description: "A date in the past: date (default) keeps it, today dates the document today."
+          name: late
+          in: query
+      responses:
+        "200":
+          description: The starting body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepeatIssueStart"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/issuing/document-consents:
     post:
       tags:
@@ -67704,6 +70359,1676 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/saved-items:
+    get:
+      tags:
+        - Issuing
+      summary: The profile’s saved items (MUT-2007)
+      description: Live items, ranked by last used, then use count; `q` searches every name and the unit (accents, alef forms and taa marbuta folded), `currency` narrows, `includeArchived=true` adds archived ones. Accountants with issuing access read. 404 while SAVED_ITEMS is off.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            maxLength: 100
+          required: false
+          name: q
+          in: query
+        - schema:
+            $ref: "#/components/schemas/Currency"
+          required: false
+          name: currency
+          in: query
+        - schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+          required: false
+          name: includeArchived
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+          required: false
+          name: limit
+          in: query
+      responses:
+        "200":
+          description: The items
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SavedItem"
+                required:
+                  - items
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Issuing
+      summary: Save an item, or save a typed line (MUT-2007)
+      description: "Either the item’s fields or `fromLine`. The same normalised name, currency and price as a live item answers 409 SAVED_ITEM_EXISTS with its id (the client offers to use it). Over the plan’s `savedItemsMax`: 409 PLAN_LIMIT (limit savedItems). Who may issue may save."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSavedItemRequest"
+      responses:
+        "201":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedItem"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/saved-items/{itemId}:
+    patch:
+      tags:
+        - Issuing
+      summary: Change a saved item (MUT-2007, If-Match)
+      description: Changes the item only, never a document already issued. 409 CONFLICT / VERSION_MISMATCH when the version is stale; 409 SAVED_ITEM_EXISTS when the change makes it the same as another live item.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: itemId
+          in: path
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSavedItemRequest"
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedItem"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/saved-items/{itemId}/archive:
+    post:
+      tags:
+        - Issuing
+      summary: "Archive a saved item (MUT-2007): never deleted"
+      description: Leaves the picker; documents already issued are untouched. A repeat answers the item as it is.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: itemId
+          in: path
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedItem"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: PLAN_LIMIT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/saved-items/{itemId}/restore:
+    post:
+      tags:
+        - Issuing
+      summary: Bring an archived item back (MUT-2007)
+      description: "Back in the picker. Over the plan’s `savedItemsMax`: 409 PLAN_LIMIT."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: itemId
+          in: path
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedItem"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: PLAN_LIMIT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/customers/{customerId}/reminders/draft:
+    post:
+      tags:
+        - Customers
+      summary: "The facts of a payment reminder: overdue items in one currency, the contact and the statement link (MUT-2006)"
+      description: Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off. Reuses the customer’s live statement link in the currency, or makes one in `language`. 409 NOTHING_OVERDUE when nothing is overdue in that currency. 429 after 30 drafts per person per hour. Writes nothing else; the message is the client’s.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerReminderDraftRequest"
+      responses:
+        "200":
+          description: The draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReminderDraft"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: NOTHING_OVERDUE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/customers/{customerId}/reminders:
+    post:
+      tags:
+        - Customers
+      summary: Record that the person reminded a customer (MUT-2006)
+      description: Writes one dated history row (who, when, channel, currency, the Owed listed, the message language) and moves the customer’s latest reminder, which Home’s 3-day hide reads. Never the message. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerReminderRecordRequest"
+      responses:
+        "201":
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReminderRecorded"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: NOTHING_OVERDUE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    get:
+      tags:
+        - Customers
+      summary: The reminders sent to a customer, newest first (MUT-2006)
+      description: Up to 20, undone ones left out; `currency` narrows. For the customer page’s collapsed list.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+        - schema:
+            $ref: "#/components/schemas/Currency"
+          required: false
+          name: currency
+          in: query
+      responses:
+        "200":
+          description: The history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerReminderHistory"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/customer-reminders/{reminderId}/undo:
+    post:
+      tags:
+        - Customers
+      summary: Undo a recorded reminder within ten seconds (MUT-2006)
+      description: The sheet’s Undo after Copy. The person’s own reminder only; 409 REMINDER_UNDO_EXPIRED after the window. The customer’s latest falls back to the previous one.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: reminderId
+          in: path
+      responses:
+        "204":
+          description: Undone
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: REMINDER_UNDO_EXPIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/{documentId}/accept-link:
+    post:
+      tags:
+        - Quote links
+      summary: A quote's link the customer accepts it on
+      description: "MUT-2010 (flag QUOTE_ACCEPT). One live link per quote: made on the first call (201), the same link and URL on every later one (200). Who may issue. 422 NOT_A_QUOTE; 409 CONFLICT (details.reason QUOTE_LINK_CLOSED) on a cancelled or fully converted quote or more than 30 days past its valid-until date. 60 links an hour per person. Since 1.477.0-mut2005."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+      responses:
+        "200":
+          description: The live link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteLink"
+        "201":
+          description: Made
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteLink"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: QUOTE_LINK_CLOSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Quote links
+      summary: Turn a quote's link off
+      description: MUT-2010. The link stops opening for good (a later POST makes a new one, with a new URL). 404 when it has no live link. Since 1.477.0-mut2005.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+      responses:
+        "200":
+          description: Turned off
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  revoked:
+                    type: boolean
+                    enum:
+                      - true
+                required:
+                  - revoked
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/{documentId}/acceptance:
+    post:
+      tags:
+        - Quote links
+      summary: Mark a quote as accepted
+      description: "MUT-2010: for a yes given another way (phone, WhatsApp). Records the acceptance (source OWNER) once; when the quote is already accepted, answers that acceptance (200). Who may issue. 422 NOT_A_QUOTE, 422 VALIDATION_FAILED (name 2-80 characters; acceptedOn not before the quote's date nor after today); 409 CONFLICT (reason QUOTE_CANCELLED). Nobody is notified. Since 1.477.0-mut2005."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteMarkAcceptedRequest"
+      responses:
+        "200":
+          description: Already accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteAcceptance"
+        "201":
+          description: Marked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteAcceptance"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: QUOTE_CANCELLED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Quote links
+      summary: Undo Mark as accepted
+      description: "MUT-2010: removes an acceptance the business marked, while nothing was converted from the quote (409 CONFLICT reason QUOTE_CONVERTED). A customer's acceptance on the link is never removed (409 CONFLICT reason ACCEPTED_BY_CUSTOMER). 404 when it has none. Since 1.477.0-mut2005."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+      responses:
+        "200":
+          description: Removed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  removed:
+                    type: boolean
+                    enum:
+                      - true
+                required:
+                  - removed
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: QUOTE_CONVERTED or ACCEPTED_BY_CUSTOMER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/quote-links/view:
+    post:
+      tags:
+        - Quote links
+      summary: The quote a link opens
+      description: MUT-2010. Public, no sign-in; the token from the link's fragment, in the body. 30 views a minute per link. Counts an open. Since 1.477.0-mut2005.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteLinkTokenRequest"
+      responses:
+        "200":
+          description: The quote
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicQuote"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND (details.reason QUOTE_LINK_UNAVAILABLE): unknown or turned-off link, a cancelled or fully converted quote, more than 30 days past its valid-until date, a closed or closing account, or QUOTE_ACCEPT off. One answer for every cause."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Too many requests (Retry-After)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/quote-links/accept:
+    post:
+      tags:
+        - Quote links
+      summary: Accept the quote
+      description: "MUT-2010. Public. The typed name (2 to 80 characters). Only while the quote is open: past its valid-until date 409 CONFLICT (details.reason QUOTE_EXPIRED); partly invoiced 409 CONFLICT (QUOTE_CLOSED). Once accepted, any later call answers the first acceptance (idempotent). Records the name, the server time, a SHA-256 of the quote's content and the browser family; never the address. The owners are told (push with the quote's number only, mail, the bell). 5 accepts an hour per link and per address. Since 1.477.0-mut2005."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteLinkAcceptRequest"
+      responses:
+        "200":
+          description: Accepted (now or before)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicQuote"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND (details.reason QUOTE_LINK_UNAVAILABLE): unknown or turned-off link, a cancelled or fully converted quote, more than 30 days past its valid-until date, a closed or closing account, or QUOTE_ACCEPT off. One answer for every cause."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: QUOTE_EXPIRED or QUOTE_CLOSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Too many requests (Retry-After)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/quote-links/pdf:
+    post:
+      tags:
+        - Quote links
+      summary: The quote as a PDF
+      description: MUT-2010. Public. The quote as printed, marked as a copy; records no copy. 404 on a server that renders no PDF. Since 1.477.0-mut2005.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteLinkTokenRequest"
+      responses:
+        "200":
+          description: The PDF
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND (details.reason QUOTE_LINK_UNAVAILABLE): unknown or turned-off link, a cancelled or fully converted quote, more than 30 days past its valid-until date, a closed or closing account, or QUOTE_ACCEPT off. One answer for every cause."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Too many requests (Retry-After)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/business-papers:
+    get:
+      tags:
+        - Business papers
+      summary: The profile's business papers, one row per kind
+      description: MUT-2012 (flag BUSINESS_PAPERS). Every kind of the pack in its order, with the current file or none, its dates and state in the profile's day. Owners and co-owners; an accountant reads. Since 1.477.0-mut2005.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The papers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPapers"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/business-papers/{kind}/upload:
+    post:
+      tags:
+        - Business papers
+      summary: Start a paper file upload
+      description: MUT-2012. PDF, JPEG, PNG or HEIC up to 15 MB. PUT the bytes to upload.url, then POST /v1/business-papers/files/{fileId}/complete, then PUT /v1/business-papers/{kind} with it. Owners and co-owners. Since 1.477.0-mut2005.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/BusinessPaperKind"
+          required: true
+          description: A standard paper of the jurisdiction pack (Israel first).
+          name: kind
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BusinessPaperUploadRequest"
+      responses:
+        "201":
+          description: Started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPaperUpload"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/business-papers/files/{fileId}/complete:
+    post:
+      tags:
+        - Business papers
+      summary: Finish a paper file upload
+      description: MUT-2012. Verifies the object (422 UPLOAD_INCOMPLETE or UPLOAD_MISMATCH as an attachment's) and queues its scan; it can be opened and shared once clean. Idempotent. Since 1.477.0-mut2005.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: fileId
+          in: path
+      responses:
+        "200":
+          description: Uploaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPaperFile"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/business-papers/{kind}:
+    put:
+      tags:
+        - Business papers
+      summary: Save a file as the kind's current paper
+      description: MUT-2012. The completed file (attachmentId) becomes the current paper (201); the one before stays in the history (200, replaced). 422 FILE_NOT_FOUND for a file that is not an uploaded paper file of this profile or is already another paper's; 422 EXPIRES_BEFORE_ISSUED. Owners and co-owners. Audited as business_paper.saved. Since 1.477.0-mut2005.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/BusinessPaperKind"
+          required: true
+          description: A standard paper of the jurisdiction pack (Israel first).
+          name: kind
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BusinessPaperPutRequest"
+      responses:
+        "200":
+          description: Replaced
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPaperVersion"
+        "201":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPaperVersion"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags:
+        - Business papers
+      summary: Change the current paper's dates
+      description: MUT-2012. A new expiry starts its reminders again. 404 when the kind has no paper. Since 1.477.0-mut2005.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/BusinessPaperKind"
+          required: true
+          description: A standard paper of the jurisdiction pack (Israel first).
+          name: kind
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BusinessPaperPatchRequest"
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPaperVersion"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Business papers
+      summary: Remove the current paper
+      description: MUT-2012. Kept 30 days for the undo (POST …/restore), then removed with its file. Links already made keep serving it until they end. Audited as business_paper.removed. Since 1.477.0-mut2005.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/BusinessPaperKind"
+          required: true
+          description: A standard paper of the jurisdiction pack (Israel first).
+          name: kind
+          in: path
+      responses:
+        "200":
+          description: Removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPaperVersion"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/business-papers/{kind}/restore:
+    post:
+      tags:
+        - Business papers
+      summary: Undo removing a paper
+      description: MUT-2012. The kind's last removed paper, within 30 days, while the kind has no current one (409 CONFLICT reason PAPER_EXISTS). 404 when there is none to restore. Since 1.477.0-mut2005.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/BusinessPaperKind"
+          required: true
+          description: A standard paper of the jurisdiction pack (Israel first).
+          name: kind
+          in: path
+      responses:
+        "200":
+          description: Restored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPaperVersion"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: PAPER_EXISTS
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {}
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/business-papers/{kind}/history:
+    get:
+      tags:
+        - Business papers
+      summary: A kind's earlier versions
+      description: MUT-2012. Replaced or removed versions of the last 30 days, newest first. Owners, co-owners and an accountant. Since 1.477.0-mut2005.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/BusinessPaperKind"
+          required: true
+          description: A standard paper of the jurisdiction pack (Israel first).
+          name: kind
+          in: path
+      responses:
+        "200":
+          description: The versions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/BusinessPaperVersion"
+                required:
+                  - items
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/business-papers/{kind}/file:
+    get:
+      tags:
+        - Business papers
+      summary: Open the current paper's file
+      description: MUT-2012. A signed link to the file, working 120 seconds, only once it is scanned and clean (409 CONFLICT reason FILE_NOT_READY before). Owners, co-owners and an accountant. Since 1.477.0-mut2005.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/BusinessPaperKind"
+          required: true
+          description: A standard paper of the jurisdiction pack (Israel first).
+          name: kind
+          in: path
+      responses:
+        "200":
+          description: The link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPaperDownload"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: FILE_NOT_READY
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {}
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/business-papers/{kind}/links:
+    post:
+      tags:
+        - Business papers
+      summary: Share the current paper by link
+      description: "MUT-2012. A link (`/bp#token`) to the current version as it is now: a later replacement does not change what it shows. It ends after 1, 7, 30 days (7 by default) or when turned off. 10 live links per profile (409 CONFLICT reason LINK_CAP). 404 when the kind has no paper; 409 FILE_NOT_READY before the scan. No PIN. Owners and co-owners. Since 1.477.0-mut2005."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/BusinessPaperKind"
+          required: true
+          description: A standard paper of the jurisdiction pack (Israel first).
+          name: kind
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BusinessPaperLinkRequest"
+      responses:
+        "201":
+          description: Made
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPaperLink"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: LINK_CAP or FILE_NOT_READY
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {}
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/business-papers/links:
+    get:
+      tags:
+        - Business papers
+      summary: The live share links
+      description: MUT-2012. Not turned off and not ended, newest first, with their opens. Owners and co-owners. Since 1.477.0-mut2005.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The links
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/BusinessPaperLink"
+                required:
+                  - items
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/business-paper-links/{linkId}:
+    delete:
+      tags:
+        - Business papers
+      summary: Turn a share link off
+      description: MUT-2012. For good; 404 when unknown or already off. Owners and co-owners. Since 1.477.0-mut2005.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: linkId
+          in: path
+      responses:
+        "200":
+          description: Turned off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPaperLink"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/business-paper-links/view:
+    post:
+      tags:
+        - Business papers
+      summary: The paper a link opens
+      description: "MUT-2012. Public, no sign-in, no PIN; the token from the link's fragment, in the body. The version that was shared, even after a replacement. 404 (one answer for every cause): unknown, turned off or ended, its file gone or not clean, a closed or closing account, or BUSINESS_PAPERS off. 30 views a minute per link. Counts an open. Since 1.477.0-mut2005."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BusinessPaperLinkTokenRequest"
+      responses:
+        "200":
+          description: The paper
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicBusinessPaper"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: PAPER_LINK_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Too many requests (Retry-After)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/business-papers/sweep:
+    post:
+      tags:
+        - Business papers
+      summary: "Daily: expiry reminders and the removal of old versions (Cloud Scheduler)"
+      description: "MUT-2012. For each current paper with an expiry: one push and bell row to every owner 30 days and 7 days before it and the day after it lapses (each once; the person's switches and quiet hours apply). Then versions replaced or removed more than 30 days ago go with their links and files. Counts only. 404 while BUSINESS_PAPERS is off, after the job token. Since 1.477.0-mut2005."
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: The run's counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPaperSweepSummary"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: The feature is off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: JOBS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/billing:
     get:
       tags:
@@ -69134,6 +73459,309 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "503":
           description: JOBS_NOT_CONFIGURED, or the intake is not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/contact-imports:
+    post:
+      tags:
+        - Contact imports
+      summary: Upload a CSV or Excel file of customers or suppliers
+      description: "The file is scanned (INFECTED or a scanner outage: 422 FILE_REJECTED, 503 SCAN_UNAVAILABLE) and stored; only a clean one is read. CSV: UTF-8 with or without a BOM, UTF-16, Windows-1255 or 1256; comma, semicolon or tab. XLSX: the first sheet, or `sheet`. Up to 5 MB (413) and 2,000 rows (422 TOO_MANY_ROWS). Answers the columns with the suggested matching. The file is deleted 7 days after the upload. Since 1.477.0-mut2005, contract 2.204.0; 404 while CONTACT_IMPORT is off."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/ContactImportUpload"
+      responses:
+        "201":
+          description: Read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContactImportCreated"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/contact-imports/{importId}/preview:
+    post:
+      tags:
+        - Contact imports
+      summary: What each row would do, with the column matching chosen; nothing is written
+      description: "Per row: `create`, `duplicate` (the record and why: the same tax or registration number, or the same normalised name), `duplicate_in_file` or `invalid` (the field and a fixed reason). 422 MAPPING_NAME_REQUIRED, MAPPING_FIELD_INVALID, MAPPING_COLUMN_INVALID. Since 1.477.0-mut2005, contract 2.204.0; 404 while CONTACT_IMPORT is off."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: importId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContactImportPreviewRequest"
+      responses:
+        "200":
+          description: The preview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContactImportPreview"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/contact-imports/{importId}/commit:
+    post:
+      tags:
+        - Contact imports
+      summary: Write what the person confirmed
+      description: "Rows are written 200 at a time. A duplicate is never created without `create` in `decisions` (by rowIndex); `skip` leaves a row out; `merge_empty_fields` fills a customer's empty fields from the file. Once per import: a second commit answers the first result. 409 IMPORT_IN_PROGRESS while another commit of it runs. Since 1.477.0-mut2005, contract 2.204.0; 404 while CONTACT_IMPORT is off."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: importId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContactImportCommitRequest"
+      responses:
+        "200":
+          description: The result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContactImportResult"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/list-exports:
+    post:
+      tags:
+        - Your data
+      summary: Export a list as CSV or Excel, as filtered on screen
+      description: "The list's own route is read with `filters` (the same query it takes, so 422 and 403 are its own), page by page, so the rows are the list's rows. Up to 20000 rows (422 EXPORT_TOO_LARGE with `count`, at least that many: narrow the filter). CSV: UTF-8 with a BOM and the formula guard; XLSX: right to left for ar and he. Each amount in its own currency with a currency column. Answers a 120-second ticket for the stream. income = the Income list (`/v1/receivables`). Since 1.477.0-mut2005, contract 2.204.0; 404 while LIST_EXPORT is off."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ListExportRequest"
+      responses:
+        "200":
+          description: The file is ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListExportStarted"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/list-exports/stream:
+    post:
+      tags:
+        - Your data
+      summary: The file a list export ticket names, once
+      description: "The ticket in the body, within 120 seconds. The file is removed as it is served: a second call, an expired or a forged ticket is one answer, 404 DOWNLOAD_UNAVAILABLE. Since 1.477.0-mut2005."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ListExportStreamRequest"
+      responses:
+        "200":
+          description: The file, as an attachment
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    get:
+      tags:
+        - Your data
+      summary: "The same, by link: ?ticket="
+      description: For a browser download. As the POST.
+      security: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 2000
+          required: true
+          name: ticket
+          in: query
+      responses:
+        "200":
+          description: The file, as an attachment
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
           content:
             application/json:
               schema:
@@ -78312,6 +82940,30 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/contact-imports/sweep:
+    post:
+      tags:
+        - Contact imports
+      summary: Delete the files and rows of expired imports (Cloud Scheduler, daily)
+      description: MUT-2009. An import is kept 24 hours after its commit, or 7 days after its upload. Safe to repeat. Counts only. Since 1.477.0-mut2005.
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: The run’s counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContactImportSweepSummary"
+        "404":
+          description: CONTACT_IMPORT is off
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {}
+                additionalProperties:
+                  nullable: true
   /jobs/v1/payroll/retention-sweep:
     post:
       tags:
@@ -79779,6 +84431,7 @@ paths:
               - daily-checkin
               - pilot-end
               - product-news
+              - document-notices
           required: true
           name: mail
           in: query

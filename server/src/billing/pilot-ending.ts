@@ -7,6 +7,7 @@ import { pilotRecapHeadline, seriesGrantOf } from './pilot-end-job.js';
 import { pilotRecipientsOf } from './pilot-recipients.js';
 import { payingNow } from './pilot.js';
 import { planOfTier } from './plans.js';
+import { whatsappDigits } from '../phone.js';
 
 /**
  * MUT-1108 (epic MUT-1101, ADR-388): the operator's Pilot ending list. Every pilot tester whose pilot ends within 30
@@ -51,13 +52,7 @@ export const PILOT_ENDING_BEHIND_DAYS = PILOT_GRACE_DAYS + 2;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const STAGE_ORDER: readonly PilotEndNoticeStage[] = ['d30', 'd14', 'd7', 'd1', 'end', 'grace_over'];
 
-/** International digits for wa.me: "+972 52-123-4567" or "00972…" → "972521234567"; anything else (a local number) → null. */
-export function whatsappDigits(phone: string | null): string | null {
-  if (!phone) return null;
-  const compact = phone.replace(/[\s().-]/g, '');
-  const match = /^(?:\+|00)(\d{8,15})$/.exec(compact);
-  return match ? match[1]! : null;
-}
+export { whatsappDigits };
 
 function dayOf(iso: string): CalendarDay {
   return { year: Number(iso.slice(0, 4)), month: Number(iso.slice(5, 7)), day: Number(iso.slice(8, 10)) };
