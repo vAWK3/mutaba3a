@@ -6907,3 +6907,8 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `server/src/__tests__/books-check-gone-records.test.ts`: a deleted expense's R4 leaves the report and its count; API 422 for no, zero and negative amounts; the store refuses empty rows on create and update (both stores share the guard; local mode is the memory store); the guard's reasons; a zero statement row refused at Confirm; `liveFindings` unit.
 - `src/hosted/data/__tests__/booksCheckRules.test.ts`: `Row.gone`.
 - QA owed: `portal.books-check.gone-record`.
+
+## MUT-2093: R2 same-number grouping
+- `server/src/books-check/__tests__/engine.test.ts`: Namecheap receipts sharing "4600" with different amounts and dates make no R2; an equal number links only with the same total; a receipt with no amount never joins.
+- `src/hosted/data/__tests__/booksCheckRules.test.ts`: an R2 row with differing amounts has no action.
+- QA owed: `portal.books-check.same-number-amounts`.

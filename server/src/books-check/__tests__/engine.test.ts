@@ -240,9 +240,26 @@ describe('MUT-1060 rules one by one', () => {
     expect(r2).toMatchObject({ confidence: 'SUGGESTED', actionArgs: { expenseId: null } });
   });
 
+  it('MUT-2093: Namecheap receipts sharing a vendor constant (4600) with different amounts and dates are no group', () => {
+    const totals = [82n, 1298n, 2866n, 1298n, 450n, 990n, 1500n, 2100n];
+    const namecheap = totals.map((totalMinor, i) => receipt({ id: `nc${i}`, vendorName: 'Namecheap, Inc.', documentNumber: '4600', currency: 'USD', totalMinor, date: `2025-0${(i % 9) + 1}-1${i}` }));
+    const blank = receipt({ id: 'nc-blank', vendorName: 'Namecheap, Inc.', documentNumber: '4600', date: '2026-01-04' });
+    expect(by(runBooksCheck(snapshot({ receipts: [...namecheap, blank] })).findings, 'R2')).toEqual([]);
+  });
+
+  it('MUT-2093: one number links an invoice and its receipt only with the same total; a receipt with no amount never joins', () => {
+    const inv = receipt({ id: 'q1', vendorName: 'Static Sites', documentNumber: 'INV-2207', currency: 'USD', totalMinor: 900n, date: '2026-11-01' });
+    const rcpt = receipt({ id: 'q2', vendorName: 'Static Sites', documentNumber: 'INV-2207', currency: 'USD', totalMinor: 900n, date: '2026-11-09' });
+    const noAmount = receipt({ id: 'q3', vendorName: 'Static Sites', documentNumber: 'INV-2207', date: '2026-11-09' });
+    const [r2] = by(runBooksCheck(snapshot({ receipts: [inv, rcpt, noAmount] })).findings, 'R2');
+    expect(r2?.refs.receiptIds.slice().sort()).toEqual(['q1', 'q2']);
+    const other = receipt({ id: 'q4', vendorName: 'Static Sites', documentNumber: 'INV-2207', currency: 'USD', totalMinor: 1200n, date: '2026-11-09' });
+    expect(by(runBooksCheck(snapshot({ receipts: [inv, other] })).findings, 'R2')).toEqual([]);
+  });
+
   it('R2: one of the pair already filed: the other files onto the same expense', () => {
-    const a = receipt({ id: 'f1', filingStatus: 'FILED', expenseId: 'e-filed', documentNumber: 'A-77', vendorName: 'Static Sites' });
-    const b = receipt({ id: 'f2', documentNumber: 'A-77', vendorName: 'Static Sites' });
+    const a = receipt({ id: 'f1', filingStatus: 'FILED', expenseId: 'e-filed', documentNumber: 'A-77', vendorName: 'Static Sites', totalMinor: 900n, currency: 'USD' });
+    const b = receipt({ id: 'f2', documentNumber: 'A-77', vendorName: 'Static Sites', totalMinor: 900n, currency: 'USD' });
     const [r2] = by(runBooksCheck(snapshot({ receipts: [a, b], expenses: [expense({ id: 'e-filed', occurredOn: '2026-11-05', amountMinor: 900n, receiptIds: ['f1'] })] })).findings, 'R2');
     expect(r2).toMatchObject({ confidence: 'EXACT', actionArgs: { expenseId: 'e-filed' } });
   });

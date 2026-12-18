@@ -22,10 +22,15 @@ A person sees findings but cannot open the expense or receipt a finding names, f
 - No migration: a Postgres CHECK would have to allow the statement refunds and would need a NOT VALID step on live rows; the store guard does the job.
 
 ## MUT-2093 decisions
-See the ticket's plan comment; summary lands with the ticket.
+- **Cause of 4600.** Namecheap's receipts all print the company address, 4600 East Washington Street, Phoenix. The document-number reader takes a bare number beside an invoice or receipt word (`receipts/extract/docno.ts`, the bare rule), so every Namecheap receipt carried "4600", and R2 linked every pair with an equal number and the same vendor, whatever the amount or date.
+- **R2's number path needs the same total.** Two receipts link by number only when both have a total, in the same currency, and it is equal; a receipt with no amount never links by number (the payment path already needed a total).
+- **A vendor constant is no document number.** A number this vendor prints on receipts of different totals is the vendor's (an address, a phone), not one document's, and links nothing.
+- **Portal backstop.** An R2 row whose receipts' totals differ, or where one has none, offers no Record as one expense (action none, Ignore stays).
+- Open groups of this kind: the next run stales the old findings and does not make them again.
 
 ## QA scenarios
 - **portal.books-check.gone-record** (MUT-2089): open Books check with an Expense-without-a-receipt row; delete that expense elsewhere; come back. The row is gone and the count is one lower; no row shows "— — —"; a row still open on the page reads Changed since the check with Check again.
+- **portal.books-check.same-number-amounts** (MUT-2093): a same-number group whose amounts differ shows no Record as one expense; the Namecheap receipts make no group.
 - MUT-2091/2094 scenarios are added after Basel's pick.
 
 ## Not done here
