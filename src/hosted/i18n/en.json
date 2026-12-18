@@ -62,9 +62,9 @@
       "dismiss": "Dismiss"
     },
     "personalVisibility": {
-      "hide": "Hide Personal",
-      "show": "Show Personal",
-      "hidden": "Personal hidden",
+      "hide": "Hide personal expenses",
+      "show": "Show personal expenses",
+      "hidden": "Personal expenses hidden",
       "undo": "Undo"
     },
     "profilePage": {

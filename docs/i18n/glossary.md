@@ -181,9 +181,9 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | business-profile (P) | Business | أعمال | עסקי | common | - | none: product word | - | - | The profile kind. The plan named Business is plan-business. |
 | opens-on | Opens on | يفتح على | נפתח במסך | common | - | none: product word | - | - | Settings › Ways to log: Home or Keypad. Not "Home page": two Home words in one row (MUT-2047, draft). |
 | personal-profile (P) | Personal | شخصي | אישי | common | - | none: product word | - | - |  |
-| hide-personal (P) | Hide Personal | إخفاء شخصي | הסתר אישי | common | - | none: product word | - | - | The switch on Personal's settings page (MUT-2121, copy approved by Basel 2026-12-17). Hidden Personal is omitted from every list, pick, total and count. |
-| show-personal (P) | Show Personal | إظهار شخصي | הצג אישי | common | - | none: product word | - | - | Last row of the profile sheet while Personal is hidden (MUT-2121). |
-| personal-hidden (P) | Personal hidden | تم إخفاء شخصي | אישי הוסתר | common | - | none: product word | - | - | The toast after hiding, with Undo (MUT-2121). |
+| hide-personal (P) | Hide personal expenses | إخفاء المصاريف الشخصية | הסתר הוצאות אישיות | common | - | none: product word | - | - | The switch on Personal's settings page (MUT-2121, copy approved by Basel 2026-12-17). Hidden Personal is omitted from every list, pick, total and count. |
+| show-personal (P) | Show personal expenses | إظهار المصاريف الشخصية | הצג הוצאות אישיות | common | - | none: product word | - | - | Last row of the profile sheet while Personal is hidden (MUT-2121). |
+| personal-hidden (P) | Personal expenses hidden | تم إخفاء المصاريف الشخصية | הוצאות אישיות הוסתרו | common | - | none: product word | - | - | The toast after hiding, with Undo (MUT-2121). |
 | account (P) | Account | الحساب | חשבון | common | - | none: product word | - | - | The person's sign-in only. A bank account is bank-account. |
 | business | Business | مصلحة | עסק | common | - | none: gov.il ar uses صاحب مصلحة | ar: العمل, منشأة, نشاط تجاري, مكتب (as any business) · en: Company (as any business) | he: משרד, חברה, פירמה | Any business. Firm stays a plan name. Company is a legal form (company). |
 | matter | Matter | الملف | עניין | common | - | none: MUT-1051 | he: תיק | ar: القضية, ملف قضائي | Until projects_v2 ships. Then project replaces it. |

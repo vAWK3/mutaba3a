@@ -6,7 +6,7 @@ import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
 import { canHidePersonal, firstOwnedBusiness } from '../../../session/personalVisibility';
 
 /**
- * MUT-2125 (epic MUT-2120, ADR-638, wireframe A): Hide Personal on Personal's settings page, Show Personal in the chip
+ * MUT-2125 (epic MUT-2120, ADR-638, wireframe A): Hide personal expenses on Personal's settings page, Show personal expenses in the chip
  * sheet. Through the real portal, /v1 stubbed.
  */
 const track = vi.hoisted(() => ({ hidden: vi.fn(), shown: vi.fn() }));
@@ -63,14 +63,14 @@ describe('the rules', () => {
   });
 });
 
-describe('Hide Personal on its settings page', () => {
-  it('turns on: saves, says Personal hidden with Undo, moves to the business and counts it', async () => {
+describe('Hide personal expenses on its settings page', () => {
+  it('turns on: saves, says Personal expenses hidden with Undo, moves to the business and counts it', async () => {
     const { state, api } = server(false);
     const { user, router } = renderPortal(`/p/${ORG_B}/profiles/${ORG_A}`);
-    await user.click(await screen.findByRole('switch', { name: 'Hide Personal' }));
+    await user.click(await screen.findByRole('switch', { name: 'Hide personal expenses' }));
     await waitFor(() => expect(state.hidden).toBe(true));
     expect(api.calls.find((c) => c.method === 'PATCH')?.body).toEqual({ personalHidden: true });
-    expect(await screen.findByText('Personal hidden')).toBeInTheDocument();
+    expect(await screen.findByText('Personal expenses hidden')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
     await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}`));
     expect(track.hidden).toHaveBeenCalledTimes(1);
@@ -79,7 +79,7 @@ describe('Hide Personal on its settings page', () => {
   it('Undo shows Personal again', async () => {
     const { state } = server(false);
     const { user } = renderPortal(`/p/${ORG_B}/profiles/${ORG_A}`);
-    await user.click(await screen.findByRole('switch', { name: 'Hide Personal' }));
+    await user.click(await screen.findByRole('switch', { name: 'Hide personal expenses' }));
     await user.click(await screen.findByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(state.hidden).toBe(false));
     await waitFor(() => expect(track.shown).toHaveBeenCalledTimes(1));
@@ -89,14 +89,14 @@ describe('Hide Personal on its settings page', () => {
     server(false, [personal]);
     renderPortal(`/p/${ORG_A}/profiles/${ORG_A}`);
     await screen.findByRole('heading', { name: 'Personal' });
-    expect(screen.queryByRole('switch', { name: 'Hide Personal' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Hide personal expenses' })).not.toBeInTheDocument();
   });
 
   it('is absent on a business profile', async () => {
     server(false);
     renderPortal(`/p/${ORG_B}/profiles/${ORG_B}`);
     await screen.findByRole('heading', { name: 'Rana Studio' });
-    expect(screen.queryByRole('switch', { name: 'Hide Personal' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Hide personal expenses' })).not.toBeInTheDocument();
   });
 
   it('a stale 409 NO_OTHER_PROFILE says the save failed, reloads, and sends no event', async () => {
@@ -107,15 +107,15 @@ describe('Hide Personal on its settings page', () => {
       'PATCH /v1/me': () => fail(409, 'CONFLICT', { reason: 'NO_OTHER_PROFILE' }),
     });
     const { user } = renderPortal(`/p/${ORG_A}/profiles/${ORG_A}`);
-    await user.click(await screen.findByRole('switch', { name: 'Hide Personal' }));
-    await waitFor(() => expect(screen.queryByRole('switch', { name: 'Hide Personal' })).not.toBeInTheDocument());
+    await user.click(await screen.findByRole('switch', { name: 'Hide personal expenses' }));
+    await waitFor(() => expect(screen.queryByRole('switch', { name: 'Hide personal expenses' })).not.toBeInTheDocument());
     expect(track.hidden).not.toHaveBeenCalled();
   });
 
   it('while hidden the switch is on, and turning it off shows Personal', async () => {
     const { state } = server(true);
     const { user } = renderPortal(`/p/${ORG_A}/profiles/${ORG_A}`);
-    const toggle = await screen.findByRole('switch', { name: 'Hide Personal' });
+    const toggle = await screen.findByRole('switch', { name: 'Hide personal expenses' });
     expect(toggle).toHaveAttribute('aria-checked', 'true');
     await user.click(toggle);
     await waitFor(() => expect(state.hidden).toBe(false));
@@ -126,25 +126,25 @@ describe('Hide Personal on its settings page', () => {
 describe('the chip sheet', () => {
   const rowsOf = (dialog: HTMLElement) => [...dialog.querySelectorAll('[data-profile-row]')].map((n) => n.textContent ?? '');
 
-  it('lists Personal while shown and has no Show Personal row', async () => {
+  it('lists Personal while shown and has no Show personal expenses row', async () => {
     server(false);
     const { user } = renderPortal(`/p/${ORG_B}`);
     await user.click(await screen.findByRole('button', { name: /^Profile:/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Profiles' });
     expect(rowsOf(dialog).some((t) => t.includes('Personal'))).toBe(true);
-    expect(within(dialog).queryByRole('button', { name: 'Show Personal' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Show personal expenses' })).not.toBeInTheDocument();
   });
 
-  it('leaves a hidden Personal out and ends with Show Personal, which brings it back', async () => {
+  it('leaves a hidden Personal out and ends with Show personal expenses, which brings it back', async () => {
     const { state } = server(true);
     const { user } = renderPortal(`/p/${ORG_B}`);
     await user.click(await screen.findByRole('button', { name: /^Profile:/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Profiles' });
     expect(rowsOf(dialog).some((t) => t.includes('Personal'))).toBe(false);
-    await user.click(within(dialog).getByRole('button', { name: 'Show Personal' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Show personal expenses' }));
     await waitFor(() => expect(state.hidden).toBe(false));
     await waitFor(() => expect(rowsOf(dialog).some((t) => t.includes('Personal'))).toBe(true));
-    expect(within(dialog).queryByRole('button', { name: 'Show Personal' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Show personal expenses' })).not.toBeInTheDocument();
     expect(track.shown).toHaveBeenCalledTimes(1);
   });
 
@@ -157,8 +157,8 @@ describe('the chip sheet', () => {
   });
 
   it.each([
-    ['ar', 'إظهار شخصي', /^الملف/],
-    ['he', 'הצג אישי', /^פרופיל/],
+    ['ar', 'إظهار المصاريف الشخصية', /^الملف/],
+    ['he', 'הצג הוצאות אישיות', /^פרופיל/],
   ] as const)('speaks %s', async (lang, show, chipName) => {
     vi.stubEnv('VITE_HEBREW_UI', 'true');
     localStorage.setItem(PORTAL_LANGUAGE_KEY, lang);
