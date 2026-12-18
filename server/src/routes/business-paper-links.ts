@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import { grantedOnProfile } from '../feature-grants.js';
 import { todayFor } from '../agreements/compose.js';
 import { ownerIsClosing } from '../access/owner-closing.js';
 import type { AppEnv, SessionSettings } from '../auth/middleware.js';
@@ -67,7 +68,7 @@ export function businessPaperLinkRoutes(options: BusinessPaperLinkRouteOptions):
     async (c) => {
       c.header('X-Robots-Tag', 'noindex, nofollow');
       c.header('Cache-Control', 'no-store');
-      if (!options.enabled || !options.storage) throw gone();
+      if (!options.storage) throw gone();
       if (!isSamePortalOrigin(c.req, settings)) throw new ApiError('CROSS_SITE_REQUEST', 'Open the link from the MTB3A portal itself');
       const token = c.req.valid('json').token;
       if (!isLinkToken(token)) throw gone();
@@ -82,6 +83,8 @@ export function businessPaperLinkRoutes(options: BusinessPaperLinkRouteOptions):
       if (!link || link.revokedAt !== null || link.expiresAt <= now) throw gone();
       const organization = await baseStore.organizations.getById(link.organizationId);
       if (!organization || (await ownerIsClosing(baseStore, organization))) throw gone();
+      // Epic MUT-2005 grants: off by the flag, the link opens only when the profile's owner holds `business_papers`.
+      if (!(await grantedOnProfile(baseStore, organization, options.enabled, 'business_papers'))) throw gone();
       const paper = await baseStore.businessPapers.versionOf(organization.id, link.paperId);
       const file = paper ? await baseStore.businessPapers.fileOf(organization.id, paper.attachmentId) : null;
       if (!paper || !file || file.status !== 'READY' || file.scanStatus !== 'CLEAN') throw gone();
@@ -105,7 +108,7 @@ export function businessPaperLinkRoutes(options: BusinessPaperLinkRouteOptions):
       responses: { 200: { description: "The run's counts", content: { 'application/json': { schema: SweepSummarySchema } } }, 401: errorResponse('JOB_UNAUTHORIZED'), 404: errorResponse('The feature is off on this server'), 503: errorResponse('JOBS_NOT_CONFIGURED') },
     }),
     async (c) => {
-      if (!options.enabled) throw new ApiError('NOT_FOUND', 'Not found');
+      // Epic MUT-2005 grants: runs whatever BUSINESS_PAPERS says; off, it reminds only on profiles whose owner holds the grant.
       const now = c.get('now')();
       // Every profile's today is within a day of UTC's: read a day wider and decide per profile.
       const horizon = new Date(now.getTime() + 32 * DAY_MS).toISOString().slice(0, 10);
@@ -116,6 +119,7 @@ export function businessPaperLinkRoutes(options: BusinessPaperLinkRouteOptions):
         if (!orgs.has(paper.organizationId)) orgs.set(paper.organizationId, await baseStore.organizations.getById(paper.organizationId));
         const organization = orgs.get(paper.organizationId);
         if (!organization) continue;
+        if (!(await grantedOnProfile(baseStore, organization, options.enabled, 'business_papers'))) continue;
         const today = todayFor(organization, now);
         const threshold = dueReminder(paper.expiresOn, paper.reminderThreshold, today);
         if (threshold === null || !paper.expiresOn) continue;

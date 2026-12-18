@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { featureOn, requireFeature } from '../feature-grants.js';
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import type { AttachmentStorage } from '../attachments/storage.js';
@@ -46,10 +47,13 @@ export interface ListExportOptions {
 
 type Json = Record<string, unknown>;
 
-export function listExportRoutes(_store: LedgerStore, options: ListExportOptions): OpenAPIHono<AppEnv> {
+export function listExportRoutes(store: LedgerStore, options: ListExportOptions): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
-  const assertOn = (c: Context<AppEnv>) => {
-    if (!c.get('listExport')) throw new ApiError('NOT_FOUND', 'Not found');
+  // Epic MUT-2005: off for the person (LIST_EXPORT and no grant), the export answers 404 before its body is read; the
+  // stream (public) is gated by its ticket.
+  app.use('/v1/list-exports', requireFeature(store, 'list_export'));
+  const assertOn = async (c: Context<AppEnv>) => {
+    if (!(await featureOn(c, store, 'list_export'))) throw new ApiError('NOT_FOUND', 'Not found');
   };
   const storage = (): AttachmentStorage => {
     if (!options.storage) throw new ApiError('ATTACHMENTS_NOT_CONFIGURED', 'Files are not configured on this deployment');
@@ -109,7 +113,7 @@ export function listExportRoutes(_store: LedgerStore, options: ListExportOptions
       responses: { 200: { description: 'The file is ready', content: { 'application/json': { schema: ListExportStartedSchema } } }, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      assertOn(c);
+      await assertOn(c);
       const { organization } = sessionAuth(c);
       const body = c.req.valid('json');
       const list = body.list as ListName;
@@ -138,8 +142,9 @@ export function listExportRoutes(_store: LedgerStore, options: ListExportOptions
     },
   );
 
+  // Epic MUT-2005 grants: the ticket is the gate here (public, no person): one is minted only while the feature is on
+  // for the person who asked (flag or grant), and it lives 120 seconds.
   async function stream(c: Context<AppEnv>, ticket: string): Promise<Response> {
-    assertOn(c);
     const claims = verifyListExportTicket(options.settings.pepper, ticket, c.get('now')());
     const gone = () => new ApiError('NOT_FOUND', 'The download is no longer available', { reason: 'DOWNLOAD_UNAVAILABLE' });
     if (!claims) throw gone();

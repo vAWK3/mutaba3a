@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import { featureOn } from '../feature-grants.js';
 import { randomUUID } from 'node:crypto';
 import type { Context } from 'hono';
 import { todayFor, validationError } from '../agreements/compose.js';
@@ -88,8 +89,8 @@ export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPI
   }
 
   /** The profile, when BUSINESS_PAPERS is on and it is a business; `write` also needs an owner or co-owner. */
-  function profileOf(c: Context<AppEnv>, access: 'read' | 'write') {
-    if (!c.get('businessPapers')) throw off();
+  async function profileOf(c: Context<AppEnv>, access: 'read' | 'write') {
+    if (!(await featureOn(c, store, 'business_papers'))) throw off();
     const { organization, user, membershipRole, access: door } = sessionAuth(c);
     if (profileTypeOf(organization) === 'PERSONAL') throw off();
     const owner = door !== 'accountant' && ownsProfile(organization, user.id, membershipRole);
@@ -135,7 +136,7 @@ export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPI
       responses: { 200: json('The papers', z.object({ items: z.array(PaperRowSchema) }).openapi('BusinessPapers')), ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization } = profileOf(c, 'read');
+      const { organization } = await profileOf(c, 'read');
       const today = todayFor(organization, c.get('now')());
       const current = new Map((await store.businessPapers.current(organization.id)).map((p) => [p.kind, p]));
       const items = await Promise.all(
@@ -160,7 +161,7 @@ export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPI
       responses: { 201: json('Started', z.object({ fileId: z.string().uuid(), upload: z.object({ url: z.string(), method: z.literal('PUT'), headers: z.record(z.string(), z.string()), expiresAt: z.string().datetime() }) }).openapi('BusinessPaperUpload')), ...notFoundResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization } = profileOf(c, 'write');
+      const { organization } = await profileOf(c, 'write');
       const s = storage();
       const body = c.req.valid('json');
       const check = checkPaperFile(body);
@@ -185,7 +186,7 @@ export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPI
       responses: { 200: json('Uploaded', FileSchema), ...notFoundResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization } = profileOf(c, 'write');
+      const { organization } = await profileOf(c, 'write');
       const file = await store.businessPapers.getFile(organization.id, c.req.valid('param').fileId);
       if (!file) throw new ApiError('NOT_FOUND', 'No such file');
       if (file.status === 'READY') return c.json(serializeFile(file)!, 200);
@@ -208,7 +209,7 @@ export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPI
       responses: { 200: json('Replaced', VersionSchema), 201: json('Saved', VersionSchema), ...notFoundResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization, user } = profileOf(c, 'write');
+      const { organization, user } = await profileOf(c, 'write');
       const { kind } = c.req.valid('param');
       const body = c.req.valid('json');
       datesValid(body.issuedOn, body.expiresOn);
@@ -231,7 +232,7 @@ export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPI
       responses: { 200: json('Changed', VersionSchema), ...notFoundResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization } = profileOf(c, 'write');
+      const { organization } = await profileOf(c, 'write');
       const { kind } = c.req.valid('param');
       const body = c.req.valid('json');
       const current = (await store.businessPapers.current(organization.id)).find((p) => p.kind === kind);
@@ -255,7 +256,7 @@ export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPI
       responses: { 200: json('Removed', VersionSchema), ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization } = profileOf(c, 'write');
+      const { organization } = await profileOf(c, 'write');
       const { kind } = c.req.valid('param');
       const paper = await store.businessPapers.remove({ organizationId: organization.id, kind, at: c.get('now')() });
       if (!paper) throw new ApiError('NOT_FOUND', 'No paper of this kind');
@@ -276,7 +277,7 @@ export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPI
       responses: { 200: json('Restored', VersionSchema), ...notFoundResponse, 409: json('PAPER_EXISTS', z.object({})), ...errorResponses },
     }),
     async (c) => {
-      const { organization } = profileOf(c, 'write');
+      const { organization } = await profileOf(c, 'write');
       const { kind } = c.req.valid('param');
       const now = c.get('now')();
       const result = await store.businessPapers.restore({ organizationId: organization.id, kind, since: new Date(now.getTime() - KEEP_OLD_VERSIONS_DAYS * DAY_MS), at: now });
@@ -299,7 +300,7 @@ export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPI
       responses: { 200: json('The versions', z.object({ items: z.array(VersionSchema) })), ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization } = profileOf(c, 'read');
+      const { organization } = await profileOf(c, 'read');
       const items = await Promise.all((await store.businessPapers.history(organization.id, c.req.valid('param').kind)).map((p) => version(organization.id, p)));
       return c.json({ items }, 200);
     },
@@ -318,7 +319,7 @@ export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPI
       responses: { 200: json('The link', SignedUrlSchema), ...notFoundResponse, 409: json('FILE_NOT_READY', z.object({})), ...errorResponses },
     }),
     async (c) => {
-      const { organization } = profileOf(c, 'read');
+      const { organization } = await profileOf(c, 'read');
       const paper = (await store.businessPapers.current(organization.id)).find((p) => p.kind === c.req.valid('param').kind);
       if (!paper) throw new ApiError('NOT_FOUND', 'No paper of this kind');
       const file = await store.businessPapers.fileOf(organization.id, paper.attachmentId);
@@ -338,7 +339,7 @@ export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPI
       responses: { 201: json('Made', LinkSchema), ...notFoundResponse, ...validationResponse, 409: json('LINK_CAP or FILE_NOT_READY', z.object({})), ...errorResponses },
     }),
     async (c) => {
-      const { organization, user } = profileOf(c, 'write');
+      const { organization, user } = await profileOf(c, 'write');
       const { kind } = c.req.valid('param');
       const days = c.req.valid('json').expiresInDays ?? DEFAULT_LINK_EXPIRY_DAYS;
       const paper = (await store.businessPapers.current(organization.id)).find((p) => p.kind === kind);
@@ -365,7 +366,7 @@ export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPI
       responses: { 200: json('The links', z.object({ items: z.array(LinkSchema) })), ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization } = profileOf(c, 'write');
+      const { organization } = await profileOf(c, 'write');
       const links = await store.businessPapers.liveLinks(organization.id, c.get('now')());
       return c.json({ items: links.map((l) => linkView(c, l)) }, 200);
     },
@@ -383,7 +384,7 @@ export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPI
       responses: { 200: json('Turned off', LinkSchema), ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization } = profileOf(c, 'write');
+      const { organization } = await profileOf(c, 'write');
       const link = await store.businessPapers.revokeLink({ organizationId: organization.id, id: c.req.valid('param').linkId, at: c.get('now')() });
       if (!link) throw new ApiError('NOT_FOUND', 'No such live link');
       return c.json(linkView(c, link), 200);

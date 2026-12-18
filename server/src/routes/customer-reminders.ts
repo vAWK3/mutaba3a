@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import { featureOn } from '../feature-grants.js';
 import type { Context } from 'hono';
 import { setupLinkOrigin } from '../auth/account-setup.js';
 import { sessionAuth, type AppEnv, type SessionSettings } from '../auth/middleware.js';
@@ -96,8 +97,8 @@ export function customerReminderRoutes(options: CustomerReminderRouteOptions): O
   const app = new OpenAPIHono<AppEnv>();
 
   /** The flag, then the role: owners, co-owners and bookkeepers; an accountant or a submitter reads nothing here. */
-  function gate(c: Context<AppEnv>) {
-    if (!c.get('customerReminders')) throw new ApiError('NOT_FOUND', 'Not found');
+  async function gate(c: Context<AppEnv>) {
+    if (!(await featureOn(c, store, 'customer_reminders'))) throw new ApiError('NOT_FOUND', 'Not found');
     const auth = sessionAuth(c);
     if (!canIssueOn(auth.organization, auth.user.id, auth.membershipRole)) throw notOwner();
     return auth;
@@ -124,7 +125,7 @@ export function customerReminderRoutes(options: CustomerReminderRouteOptions): O
       responses: { 200: { description: 'The draft', content: { 'application/json': { schema: DraftSchema } } }, 409: { description: 'NOTHING_OVERDUE', content: { 'application/json': { schema: ErrorEnvelopeSchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization, user } = gate(c);
+      const { organization, user } = await gate(c);
       const body = c.req.valid('json');
       const customer = await customerOf(organization.id, c.req.valid('param').customerId);
       const now = c.get('now')();
@@ -168,7 +169,7 @@ export function customerReminderRoutes(options: CustomerReminderRouteOptions): O
       responses: { 201: { description: 'Recorded', content: { 'application/json': { schema: RecordedSchema } } }, 409: { description: 'NOTHING_OVERDUE', content: { 'application/json': { schema: ErrorEnvelopeSchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization, user } = gate(c);
+      const { organization, user } = await gate(c);
       const body = c.req.valid('json');
       const customer = await customerOf(organization.id, c.req.valid('param').customerId);
       const now = c.get('now')();
@@ -210,7 +211,7 @@ export function customerReminderRoutes(options: CustomerReminderRouteOptions): O
       responses: { 204: { description: 'Undone' }, 409: { description: 'REMINDER_UNDO_EXPIRED', content: { 'application/json': { schema: ErrorEnvelopeSchema } } }, ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization, user } = gate(c);
+      const { organization, user } = await gate(c);
       const done = await store.customerReminders.undo({ organizationId: organization.id, id: c.req.valid('param').reminderId, userId: user.id, at: c.get('now')(), windowMs: REMINDER_UNDO_WINDOW_MS });
       if (!done) throw new ApiError('CONFLICT', 'This reminder can no longer be undone', { reason: 'REMINDER_UNDO_EXPIRED' });
       return c.body(null, 204);
@@ -229,7 +230,7 @@ export function customerReminderRoutes(options: CustomerReminderRouteOptions): O
       responses: { 200: { description: 'The history', content: { 'application/json': { schema: HistorySchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization } = gate(c);
+      const { organization } = await gate(c);
       const customer = await customerOf(organization.id, c.req.valid('param').customerId);
       const rows = await store.customerReminders.history(organization.id, customer.id, { ...(c.req.valid('query').currency ? { currency: c.req.valid('query').currency as string } : {}), limit: 20 });
       return c.json({ items: rows.map((r) => ({ id: r.id, currency: r.currency as Currency, channel: WIRE_OF_CHANNEL[r.channel] as 'whatsapp' | 'email' | 'copy' | 'document_email', remindedAt: r.remindedAt.toISOString(), count: r.receivableIds.length })) }, 200);

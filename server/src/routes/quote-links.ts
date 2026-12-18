@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import { featureOn, grantedOnProfile } from '../feature-grants.js';
 import { randomUUID } from 'node:crypto';
 import type { Context } from 'hono';
 import { todayFor, validationError } from '../agreements/compose.js';
@@ -121,7 +122,7 @@ export function quoteLinkRoutes(options: QuoteLinkRouteOptions): OpenAPIHono<App
 
   /** The owner's quote: QUOTE_ACCEPT on, who may issue, a quote of this profile. */
   async function ownQuote(c: Context<AppEnv>, documentId: string) {
-    if (!c.get('quoteAccept')) throw off();
+    if (!(await featureOn(c, store, 'quote_accept'))) throw off();
     const organization = await issuingProfileOf(store, c, 'issue');
     const doc = await store.issuing.getById(organization.id, documentId);
     if (!doc) throw new ApiError('NOT_FOUND', 'No such document');
@@ -241,7 +242,9 @@ export function quoteLinkRoutes(options: QuoteLinkRouteOptions): OpenAPIHono<App
   async function openLink(c: Context<AppEnv>, token: string) {
     c.header('X-Robots-Tag', 'noindex, nofollow');
     c.header('Cache-Control', 'no-store');
-    if (!c.get('quoteAccept')) throw unavailableError();
+    // Epic MUT-2005 grants: off by the flag, the link still opens when its profile's owner holds `quote_accept` (QUOTES on).
+    const flagOn = c.get('quoteAccept');
+    if (!flagOn && !c.get('quotes')) throw unavailableError();
     if (!isSamePortalOrigin(c.req, settings)) throw new ApiError('CROSS_SITE_REQUEST', 'Open the link from the MTB3A portal itself');
     if (!isLinkToken(token)) throw unavailableError();
     const now = c.get('now')();
@@ -252,6 +255,7 @@ export function quoteLinkRoutes(options: QuoteLinkRouteOptions): OpenAPIHono<App
     if (!link || link.revokedAt !== null) throw unavailableError();
     const organization = await baseStore.organizations.getById(link.organizationId);
     if (!organization || (await ownerIsClosing(baseStore, organization))) throw unavailableError();
+    if (!(await grantedOnProfile(baseStore, organization, flagOn, 'quote_accept'))) throw unavailableError();
     const doc = await baseStore.issuing.getById(organization.id, link.quoteId);
     if (!doc || doc.docType !== 'QUOTE') throw unavailableError();
     const today = todayFor(organization, now);

@@ -1,4 +1,5 @@
 import { createRoute, z, type OpenAPIHono } from '@hono/zod-openapi';
+import { featureOn } from '../feature-grants.js';
 import { randomUUID } from 'node:crypto';
 import type { Context } from 'hono';
 import { parseAmount, todayFor, validationError } from '../agreements/compose.js';
@@ -193,7 +194,7 @@ export function registerRepeatRoutes(app: OpenAPIHono<AppEnv>, deps: RepeatRoute
   const off = () => new ApiError('NOT_FOUND', 'Not found');
 
   async function profile(c: Context<AppEnv>, access: 'read' | 'issue') {
-    if (!c.get('repeatDocuments')) throw off();
+    if (!(await featureOn(c, store, 'repeat_documents'))) throw off();
     return issuingProfile(c, access);
   }
 
@@ -441,7 +442,7 @@ export function registerRepeatRoutes(app: OpenAPIHono<AppEnv>, deps: RepeatRoute
 export async function assertRepeatIssue(c: Context<AppEnv>, store: LedgerStore, organization: Organization, body: { docType: string; customerId?: string | null | undefined; currency: string; fromRepeat?: { scheduleId: string; date: string } | undefined; fromEntry?: unknown; fromQuote?: unknown; originalId?: unknown }): Promise<void> {
   const from = body.fromRepeat;
   if (!from) return;
-  if (!c.get('repeatDocuments')) throw validationError('FEATURE_OFF', 'Repeating documents is not available yet', { field: 'fromRepeat' });
+  if (!(await featureOn(c, store, 'repeat_documents'))) throw validationError('FEATURE_OFF', 'Repeating documents is not available yet', { field: 'fromRepeat' });
   if (body.fromEntry || body.fromQuote || body.originalId) throw validationError('FIELD_NOT_ALLOWED_FOR_TYPE', 'A repeat date is issued on its own', { field: 'fromRepeat' });
   const s = await store.repeatSchedules.get(organization.id, from.scheduleId);
   if (!s) throw new ApiError('NOT_FOUND', 'No such schedule', { field: 'fromRepeat.scheduleId' });

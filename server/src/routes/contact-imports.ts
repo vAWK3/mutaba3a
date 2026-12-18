@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { featureOn, requireFeature } from '../feature-grants.js';
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -50,8 +51,11 @@ export function bucketOf(n: number): '0' | '1-10' | '11-50' | '51-200' | '201-10
 
 export function contactImportRoutes(store: LedgerStore, options: { storage: AttachmentStorage | null; scanner: MalwareScanner | null; logger: Logger }): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
-  const assertOn = (c: Context<AppEnv>) => {
-    if (!c.get('contactImport')) throw new ApiError('NOT_FOUND', 'Not found');
+  // Epic MUT-2005: off for the person (CONTACT_IMPORT and no grant), every route answers 404 before its body is read.
+  app.use('/v1/contact-imports', requireFeature(store, 'contact_import'));
+  app.use('/v1/contact-imports/*', requireFeature(store, 'contact_import'));
+  const assertOn = async (c: Context<AppEnv>) => {
+    if (!(await featureOn(c, store, 'contact_import'))) throw new ApiError('NOT_FOUND', 'Not found');
   };
   const storage = (): AttachmentStorage => {
     if (!options.storage) throw new ApiError('ATTACHMENTS_NOT_CONFIGURED', 'Files are not configured on this deployment');
@@ -120,7 +124,7 @@ export function contactImportRoutes(store: LedgerStore, options: { storage: Atta
       responses: { 201: json('Read', ContactImportCreatedSchema), ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      assertOn(c);
+      await assertOn(c);
       const { organization, user } = sessionAuth(c);
       const form = await c.req.parseBody();
       const kindRaw = form['kind'];
@@ -184,7 +188,7 @@ export function contactImportRoutes(store: LedgerStore, options: { storage: Atta
       responses: { 200: json('The preview', ContactImportPreviewSchema), ...notFoundResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      assertOn(c);
+      await assertOn(c);
       const { organization } = sessionAuth(c);
       const record = await mustGet(c, c.req.valid('param').importId);
       await assertMayWrite(c, record.kind);
@@ -211,7 +215,7 @@ export function contactImportRoutes(store: LedgerStore, options: { storage: Atta
       responses: { 200: json('The result', ContactImportResultSchema), ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      assertOn(c);
+      await assertOn(c);
       const { organization, user } = sessionAuth(c);
       const record = await mustGet(c, c.req.valid('param').importId);
       await assertMayWrite(c, record.kind);

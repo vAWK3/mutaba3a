@@ -252,14 +252,14 @@ import { signatureDetailsOf, type DocumentSigner } from './issuing/pdf/sign/inde
 import { defaultPack, type RegistryLookup, type TaxAuthorityDeps, type UniformFileHouse } from './jurisdictions/index.js';
 import { businessLookupRoutes } from './routes/business-lookup.js';
 import { recordsExportRoutes } from './routes/records-export.js';
-import { LIST_EXPORT_ENDPOINTS, listExportRoutes } from './routes/list-exports.js';
+import { listExportRoutes } from './routes/list-exports.js';
 import { PERIOD_DOWNLOAD_ENDPOINTS, periodDownloadRoutes, type PeriodDownloadServices } from './routes/period-downloads.js';
 import { PERIOD_DOWNLOAD_POLICY, PERIOD_PACK_CONCURRENCY_DEFAULT, PERIOD_PACK_MAX_RECEIPT_BYTES_DEFAULT, PERIOD_PACK_MAX_ROWS_DEFAULT, StreamSlots, UsedTickets, type DownloadLimits } from './period-pack/index.js';
 import { RECEIPT_UPLOAD_POLICY, receiptRoutes } from './routes/receipts.js';
 import { receiptReadingRoutes } from './routes/receipt-reading.js';
 import { RECEIPT_READ_JOB_PATH } from './receipts/reading/cloud-tasks.js';
 import { createStatementReader } from './bank-statements/job.js';
-import { CONTACT_IMPORT_ENDPOINTS, contactImportRoutes, contactImportSweepRoutes } from './routes/contact-imports.js';
+import { contactImportRoutes, contactImportSweepRoutes } from './routes/contact-imports.js';
 import { bankStatementRoutes, STATEMENT_READ_JOB_PATH } from './routes/bank-statements.js';
 import { createInvoiceReader, type InvoiceReader } from './income-invoices/reading/job.js';
 import { INCOME_INVOICE_READ_JOB_PATH, incomeInvoiceRoutes } from './routes/income-invoices.js';
@@ -1131,10 +1131,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     { endpoints: CLIENT_FEE_ROUTES, on: Boolean(deps.accountantOffice && deps.clientFees), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1410: the accountant's door to a client's tax identity.
     { endpoints: CLIENT_TAX_IDENTITY_ENDPOINTS, on: Boolean(deps.clientIdentity), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
-    // MUT-2009 (ADR-671): contact imports.
-    { endpoints: CONTACT_IMPORT_ENDPOINTS, on: deps.contactImport ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
-    // MUT-2211 (ADR-672): list exports.
-    { endpoints: LIST_EXPORT_ENDPOINTS, on: deps.listExport ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    // MUT-2009 (ADR-671) contact imports and MUT-2211 (ADR-672) list exports are not here: epic MUT-2005 opens them to one
+    // person by the operator's grant (feature-grants.ts), so their 404 comes after authentication, in the routes.
     // MUT-1443 (ADR-493): cheques.
     { endpoints: new Set([...CHEQUE_ENDPOINTS, ...CHEQUE_READ_ENDPOINTS, ...CHEQUE_INTAKE_ENDPOINTS]), on: deps.cheques ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1164: the accounting-software export's card map (ACCOUNTING_EXPORT).
@@ -1837,7 +1835,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', pushDeviceRoutes({ store, enabled: (deps.push ?? DISABLED_PUSH).enabled }));
   app.route('/', attachmentScanJobRoutes({ store: deps.store, storage: deps.attachments ?? null, scanner: deps.attachmentScanner ?? null, enabled: scanOn, logger: deps.logger, ...(deps.attachmentScanTimeoutMs ? { timeoutMs: deps.attachmentScanTimeoutMs } : {}), ...(receiptThumbnailer ? { onClean: (t) => receiptThumbnailer.requested(t.id) } : {}) }));
   // MUT-1147: the payroll retention sweep (7 years after the end day), daily, on the unguarded store; PAYROLL off answers 404 after the job token.
-  app.route('/', contactImportSweepRoutes({ store: deps.store, storage: deps.attachments ?? null, logger: deps.logger, enabled: deps.contactImport ?? false }));
+  app.route('/', contactImportSweepRoutes({ store: deps.store, storage: deps.attachments ?? null, logger: deps.logger, enabled: true /* epic MUT-2005: imports may exist under a grant with CONTACT_IMPORT off; the sweep only deletes expired ones */ }));
   app.route('/', payrollJobRoutes({ store: deps.store, storage: deps.attachments ?? null, logger: deps.logger, enabled: Boolean(deps.payroll) }));
   // MUT-1406 AC 2: the one-off ID backfill after the migration, on the unguarded store; CLIENT_IDENTITY off answers 404 after the job token.
   app.route('/', taxIdentityJobRoutes({ store: deps.store, vault: clientIdentityVault, logger: deps.logger, enabled: Boolean(deps.clientIdentity) }));

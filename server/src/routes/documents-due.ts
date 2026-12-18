@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { featureOn } from '../feature-grants.js';
 import { createRoute, z, type OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { requireScope, type AppEnv } from '../auth/middleware.js';
@@ -236,7 +237,7 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
       // MUT-2077: where each item's money stands (a profile with the business words reads it; others ignore it).
       const backings = q.view === 'not-for-invoice' || items.length === 0 ? new Map<string, DueBacking>() : await dueBackingsOf(store, organization.id, items);
       // MUT-2008 (ADR-657): the repeat schedules' dates, in their customers' groups (REPEAT_DOCUMENTS; never in the not-for-invoice view).
-      const repeats = q.view !== 'not-for-invoice' && list.action === 'ISSUE' && c.get('repeatDocuments') ? olderThan(await repeatDueOf(store, organization, c.get('now')()), q.olderThanMonths, todayFor(organization, c.get('now')())) : [];
+      const repeats = q.view !== 'not-for-invoice' && list.action === 'ISSUE' && (await featureOn(c, store, 'repeat_documents')) ? olderThan(await repeatDueOf(store, organization, c.get('now')()), q.olderThanMonths, todayFor(organization, c.get('now')())) : [];
       return c.json({ view: q.view, groups: withRepeats(grouped(items, list.action, holds, backings), repeats), counts: withRepeatCounts(countsOf(items), repeats) }, 200);
     },
   );
@@ -254,7 +255,7 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
     }),
     async (c) => {
       const organization = await issuingProfile(c, 'read');
-      const repeats = c.get('repeatDocuments') ? await repeatDueOf(store, organization, c.get('now')()) : [];
+      const repeats = (await featureOn(c, store, 'repeat_documents')) ? await repeatDueOf(store, organization, c.get('now')()) : [];
       return c.json({ total: (await toIssueListOf(store, organization)).items.length + repeats.length }, 200);
     },
   );
