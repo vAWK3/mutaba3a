@@ -111,4 +111,14 @@ describe('a firm Malafat syncs has no owner and so no type (null, business: true
     const builtIn = profile({ type: null, business: false, isPersonalDefault: true, owned: true } as Partial<HostedProfile>);
     expect(rows(builtIn, issuing)).not.toContain('business');
   });
+
+  it('MUT-2222: Import from file and Export are two sections, each only with its own server flag', () => {
+    expect(rows(profile())).not.toContain('import');
+    expect(rows(profile())).not.toContain('export');
+    expect(rows(profile(), open, me([...ALL, 'contact_import']))).toContain('import');
+    expect(rows(profile(), open, me([...ALL, 'contact_import']))).not.toContain('export');
+    expect(rows(profile(), open, me([...ALL, 'list_export']))).toContain('export');
+    expect(rows(profile({ type: 'PERSONAL' }), open, me([...ALL, 'contact_import', 'list_export']))).not.toContain('export');
+  });
+
 });

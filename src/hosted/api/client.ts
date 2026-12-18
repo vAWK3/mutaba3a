@@ -36,9 +36,35 @@ export type ChequeDirection = Schemas['ChequeDirection'];
 export type ChequeIntake = Schemas['ChequeIntake'];
 export type ConfirmChequeIntakeRequest = Schemas['ConfirmChequeIntakeRequest'];
 export type ChequeIntakeOutcome = Schemas['ChequeIntakeOutcome'];
+<<<<<<< HEAD
 export type ChequeReturnReasons = Schemas['ChequeReturnReasons'];
 /** MUT-2057 (MUT-2216): what a bounce records of the return; the whole body is optional. */
 export type BounceChequeRequest = Schemas['BounceChequeRequest'];
+=======
+/** MUT-2009 (MUT-2222): customers and suppliers imported from a CSV or Excel file. Hand-typed from the server's schemas until the contract is merged and `schema.d.ts` regenerated. */
+export type ContactImportKind = 'customers' | 'suppliers';
+export type ContactImportField = 'name' | 'taxId' | 'email' | 'phone' | 'address' | 'contactName' | 'kind' | 'country' | 'registrationNo';
+export type ContactImportMapping = Partial<Record<ContactImportField, number>>;
+export interface ContactImportCreated {
+  importId: string;
+  rowCount: number;
+  columns: { index: number; header: string; sample: string[]; suggested: ContactImportField | null }[];
+}
+export type ContactImportOutcome = 'create' | 'duplicate' | 'duplicate_in_file' | 'invalid';
+export interface ContactImportPreview {
+  rows: { rowIndex: number; outcome: ContactImportOutcome; name?: string; existingId?: string; why?: 'tax_id' | 'name'; ofRow?: number; field?: ContactImportField; reason?: string }[];
+  counts: Record<ContactImportOutcome, number>;
+}
+export type ContactImportDecision = 'create' | 'skip' | 'merge_empty_fields';
+export interface ContactImportResult {
+  importId: string;
+  counts: { created: number; skipped: number; merged: number; refused: number };
+  rows: { rowIndex: number; result: 'created' | 'skipped' | 'merged' | 'refused'; reason?: string; recordId?: string }[];
+}
+/** MUT-2211 (MUT-2222): a list exported as CSV or Excel. */
+export type ListExportRequest = Schemas['ListExportRequest'];
+export type ListExportStarted = Schemas['ListExportStarted'];
+>>>>>>> feature/mut-2222-portal-import-export
 export type ChequeAction = 'deposit' | 'undo-deposit' | 'clear' | 'undo-clear' | 'bounce' | 'undo-bounce' | 'return' | 'undo-return';
 /** MUT-2006/2212 (epic MUT-2005): payment reminders to a customer. */
 export type ReminderDraft = Schemas['CustomerReminderDraft'];
@@ -748,6 +774,8 @@ interface RequestOptions {
   ifMatchVersion?: string;
   /** MUT-646: a file sent as it is (the logo), in place of a JSON `body`. */
   file?: Blob;
+  /** MUT-2222: a multipart form (the contact import's file and kind); the browser sets the boundary. */
+  form?: FormData;
   /** MUT-1904: the employee's Form 101 session (`X-Form101-Session`), kept in the page's memory only. */
   form101Session?: string;
   /** MUT-628: the request may outlive the page (fetch keepalive): a save held behind the save confirmation, sent as the tab closes. */
@@ -936,6 +964,7 @@ export async function send(method: Method, path: string, options: RequestOptions
   const headers: Record<string, string> = { Accept: options.accept ?? 'application/json' };
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
   if (options.file) headers['Content-Type'] = options.file.type;
+  if (options.form) delete headers['Content-Type'];
   if (options.profileId) headers['X-Mutaba3a-Profile'] = options.profileId;
   if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey;
   if (options.ifMatchVersion) headers['If-Match'] = options.ifMatchVersion;
@@ -948,7 +977,7 @@ export async function send(method: Method, path: string, options: RequestOptions
     method,
     credentials: 'same-origin',
     headers,
-    body: options.file ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
+    body: options.form ?? options.file ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
     signal: options.signal,
     ...(options.keepalive ? { keepalive: true } : {}),
   };
@@ -1520,6 +1549,24 @@ export const api = {
     request<Get<'/v1/payments/{paymentId}'>>('GET', `/v1/payments/${encodeURIComponent(paymentId)}`, { profileId }),
   /** MUT-1415: cheques by maturity date; `toClear` keeps those still to clear; 404 while CHEQUES is off. */
   cheques: (profileId: string, query: Query<'/v1/cheques'> = {}, signal?: AbortSignal) => request<Get<'/v1/cheques'>>('GET', '/v1/cheques', { profileId, query, signal }),
+  /** MUT-2009: upload the file; the answer carries the columns with the server's suggested matching (404 while CONTACT_IMPORT is off). */
+  createContactImport: (profileId: string, kind: ContactImportKind, file: File, sheet?: string) => {
+    const form = new FormData();
+    form.append('kind', kind);
+    form.append('file', file);
+    if (sheet) form.append('sheet', sheet);
+    return send('POST', '/v1/contact-imports', { profileId, form }).then((r) => r.json() as Promise<ContactImportCreated>);
+  },
+  previewContactImport: (profileId: string, importId: string, mapping: ContactImportMapping) =>
+    request<ContactImportPreview>('POST', `/v1/contact-imports/${encodeURIComponent(importId)}/preview`, { profileId, body: { mapping } }),
+  commitContactImport: (profileId: string, importId: string, mapping: ContactImportMapping, decisions: Record<string, ContactImportDecision>) =>
+    request<ContactImportResult>('POST', `/v1/contact-imports/${encodeURIComponent(importId)}/commit`, { profileId, body: { mapping, decisions } }),
+  /** MUT-2211: the file is made on the server and answers a 120-second ticket; the stream hands it over once (404 while LIST_EXPORT is off). */
+  startListExport: (profileId: string, body: ListExportRequest) => request<ListExportStarted>('POST', '/v1/list-exports', { profileId, body }),
+  streamListExport: async (profileId: string, ticket: string) => {
+    const response = await send('POST', '/v1/list-exports/stream', { profileId, body: { ticket }, accept: '*/*' });
+    return response.blob();
+  },
   /** MUT-1483: emailed cheques waiting for the person (In: received and unsorted), newest first. */
   chequeIntakes: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/cheques/to-confirm'>>('GET', '/v1/cheques/to-confirm', { profileId, signal }),
   confirmChequeIntake: (profileId: string, intakeId: string, version: number, body: ConfirmChequeIntakeRequest) =>

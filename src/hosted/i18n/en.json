@@ -142,6 +142,86 @@
       "hidden": "Personal expenses hidden",
       "undo": "Undo"
     },
+    "transfer": {
+      "errors": {
+        "network": "No connection. Try again."
+      },
+      "import": {
+        "title": "Import from file",
+        "kind": "What to import",
+        "customers": "Customers",
+        "suppliers": "Suppliers",
+        "fileTypes": "CSV or Excel · up to 5 MB · up to 2,000 rows",
+        "choose": "Choose a file",
+        "tooLarge": "The file is over 5 MB",
+        "failed": "The file could not be imported",
+        "rows": "{count} rows",
+        "columns": "Columns",
+        "column": "Column in the file",
+        "fills": "Goes to",
+        "skipColumn": "Not imported",
+        "nameNeeded": "Choose the column with the name",
+        "check": "Check",
+        "back": "Back",
+        "cancel": "Cancel",
+        "field": {
+          "name": "Name",
+          "taxId": "Tax ID",
+          "email": "Email",
+          "phone": "Phone",
+          "address": "Address",
+          "contactName": "Contact",
+          "kind": "Type",
+          "country": "Country",
+          "registrationNo": "Registration no."
+        },
+        "counts": "{create} new · {duplicate} already there · {invalid} not valid",
+        "rowN": "Row {n}",
+        "outcome": {
+          "duplicate": "Already there",
+          "duplicate_in_file": "Repeats row {n}",
+          "invalid": "Not valid"
+        },
+        "decision": {
+          "skip": "Skip",
+          "create": "Create anyway",
+          "merge": "Fill empty fields"
+        },
+        "run": {
+          "one": "Import {count}",
+          "other": "Import {count}"
+        },
+        "imported": {
+          "one": "{count} imported",
+          "other": "{count} imported"
+        },
+        "result": "{created} created · {merged} updated · {skipped} skipped · {refused} refused",
+        "another": "Import another file"
+      },
+      "export": {
+        "title": "Export",
+        "list": "List",
+        "format": "File type",
+        "run": "Export",
+        "done": {
+          "one": "{count} row exported",
+          "other": "{count} rows exported"
+        },
+        "failed": "The export failed",
+        "tooLarge": "Too many rows. Narrow the list first.",
+        "lists": {
+          "income": "Income",
+          "expenses": "Expenses",
+          "customers": "Customers",
+          "documents": "Documents",
+          "suppliers": "Suppliers"
+        },
+        "formats": {
+          "csv": "CSV",
+          "xlsx": "Excel"
+        }
+      }
+    },
     "profilePage": {
       "sections": {
         "details": "Details",
@@ -152,6 +232,8 @@
         "invoicing": "Invoicing",
         "employees": "Employees",
         "categories": "Categories",
+        "import": "Import from file",
+        "export": "Export",
         "members": "Members",
         "firm": "Team"
       },

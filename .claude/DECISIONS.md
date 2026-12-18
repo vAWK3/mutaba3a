@@ -12202,3 +12202,6 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 ## ADR-691 - Portal bounce drawer (MUT-2216)
 **Decision.** Bounced on a received cheque opens a drawer instead of acting at once: reason required (bank's common codes as chips, rest under More reasons, Other with the bank's words), day (default today, not future), optional fee in the cheque's currency with Save as expense on. Issued cheques keep the one-tap actions. No portal analytics event: the API's `cheque_bounced` covers it (no contract change; the 2.210.0 slot in the brief went unused).
+
+## ADR-692 - Portal Import and Export as two settings sections (MUT-2222)
+**Decision.** Import from file and Export are separate profile sections (final-w3 = B), each shown only with its server flag. Import never writes before the last button and creates a duplicate only on the person's Create anyway. Export takes the whole list (no on-screen filters yet) and saves the server's one-time stream as a Blob. No portal analytics events; the servers' own events cover both.
