@@ -29,7 +29,7 @@ test('The customer accepts a quote from its link', { tag: '@portal.quote-accept.
   await page.route('**/v1/quote-links/view', (route) => route.fulfill({ json: publicQuote() }));
   await page.route('**/v1/quote-links/accept', (route) => {
     sent.push(route.request().postDataJSON());
-    return route.fulfill({ json: publicQuote({ state: 'accepted', acceptance: { name: 'Dana Levi', on: daysAgo(0) } }) });
+    return route.fulfill({ json: publicQuote({ state: 'accepted', acceptance: { name: 'Dana Levi', on: daysAgo(0), at: '2026-12-06T19:40:00.000Z', source: 'CUSTOMER' } }) });
   });
   await page.setViewportSize({ width: 390, height: 800 });
 
@@ -46,6 +46,9 @@ test('The customer accepts a quote from its link', { tag: '@portal.quote-accept.
     await page.getByLabel('Your name').fill('Dana Levi');
     await page.getByRole('button', { name: 'Accept quote' }).click();
     await expect(page.getByTestId('quote-link-accepted')).toContainText('Accepted · Dana Levi');
+    // the accepted time: the day and the 24-hour time, no am/pm
+    await expect(page.getByTestId('quote-link-accepted')).toContainText(/6 December 2026, \d{2}:\d{2}/);
+    await expect(page.getByTestId('quote-link-accepted')).not.toContainText(/[AP]M/);
     await expect(page.getByRole('button', { name: 'Accept quote' })).toHaveCount(0);
   });
 
@@ -94,6 +97,7 @@ test('The owner shares the link and marks the quote accepted', { tag: '@portal.q
     await page.getByTestId('quote-mark-save').click();
     await expect(page.getByTestId('quote-accepted-chip')).toHaveText('Accepted');
     await expect(page.getByTestId('quote-accepted')).toContainText('Dana Levi');
+    await expect(page.getByTestId('quote-accepted')).toContainText(/\d{2}:\d{2}/);
     await expect(page.getByTestId('quote-unmark')).toBeVisible();
   });
 });

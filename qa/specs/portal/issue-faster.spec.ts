@@ -78,3 +78,41 @@ test('The order number on a quote reaches the issued document', { tag: '@portal.
 
   expect(api.log.filter((l) => l.method === 'POST' && l.path === '/v1/issued-documents').map((l) => (l.body as { customerOrderRef?: string }).customerOrderRef)).toEqual(['4500-1182']);
 });
+
+test('The next document starts with the customer’s last order number, and issuing offers Save for next time', { tag: '@portal.issue-faster.save-after-issue' }, async ({ page, step }) => {
+  const api = world();
+  const created: unknown[] = [];
+  await api.stub('**/v1/issuing/order-ref-suggestion**', (route) => route.fulfill({ json: { customerOrderRef: '4500-1182' } }));
+  await api.stub('**/v1/saved-items**', (route) => {
+    if (route.request().method() === 'POST') {
+      created.push(route.request().postDataJSON());
+      return route.fulfill({ status: 201, json: item() });
+    }
+    return route.fulfill({ json: { items: [] } });
+  });
+  const drawer = page.getByRole('dialog', { name: 'Issue a document' });
+
+  await step('Open the issue form and pick the customer: the order number is filled from the last document', async () => {
+    await api.open(page, `/p/${OFFICE_A}/owed?view=documents`);
+    await page.getByTestId('issue-open').click();
+    await drawer.getByRole('combobox', { name: 'Client' }).fill('Al-Nour');
+    await drawer.getByRole('option', { name: /Al-Nour/ }).first().click();
+    await expect(drawer.getByLabel('Customer’s order no.')).toHaveValue('4500-1182');
+    await expect(drawer.getByText('From this customer’s last document')).toBeVisible();
+  });
+
+  await step('Type a line and Issue: the sheet offers the line, ticked', async () => {
+    await drawer.getByLabel('Description').fill('Design day');
+    await drawer.getByLabel('Price', { exact: true }).fill('800');
+    await drawer.getByTestId('issue-submit').click();
+    await expect(page.getByTestId('save-for-next')).toBeVisible();
+    await expect(page.getByTestId('save-for-next-line')).toBeChecked();
+  });
+
+  await step('Press Save: the line joins the price list', async () => {
+    await page.getByTestId('save-for-next-save').click();
+    await expect(page.getByText('Added to price list')).toBeVisible();
+  });
+
+  expect(created).toMatchObject([{ fromLine: { description: 'Design day', unitPrice: '800' } }]);
+});
