@@ -131,3 +131,24 @@ test('Income opens on Documents, All, on every business profile, with one State 
     await expect(page.getByRole('menuitem')).toHaveText(['All', 'To collect', 'Collected', 'To attach']);
   });
 });
+
+test('To review in the State filter shows the waiting invoices in place, and the old inbox address lands there', { tag: '@portal.income-documents.to-review-in-place' }, async ({ page, step }) => {
+  const elsewhere = { ...BUSINESS, issuesInvoicesElsewhere: true };
+  const api = new FakeApi({ profiles: [elsewhere], clients: 3, today: '2026-12-11', invoicing: 'ready', issuedDocs: { [OFFICE_A]: DOCS }, extraFeatures: ['business_terms', 'invoice_inbox'] });
+  await step('Open Income on a business profile that issues in another system, with invoices waiting in the inbox', async () => {
+    await api.open(page, INCOME, 'en');
+    await expect(page.getByTestId('income-document-row')).toHaveCount(4);
+  });
+  await step('Choose To review in the State filter', async () => {
+    await page.getByTestId('income-state-button').click();
+    await page.getByRole('menuitem', { name: /^To review/ }).click();
+    await expect(page).toHaveURL(/state=to-review/);
+    await expect(page.getByTestId('income-state-button')).toContainText('To review');
+    await expect(page.getByRole('tab')).toHaveCount(0);
+  });
+  await step('Open the old invoice inbox address', async () => {
+    await page.goto(`${INCOME}/invoices`);
+    await expect(page).toHaveURL(/state=to-review/);
+    await expect(page.getByTestId('income-state-button')).toContainText('To review');
+  });
+});

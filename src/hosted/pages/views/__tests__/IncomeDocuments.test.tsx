@@ -76,7 +76,7 @@ describe('Income on layout C (MUT-2030)', () => {
     const elsewhere = { ...BUSINESS, issuesInvoicesElsewhere: true } as typeof BUSINESS;
     const { user, router } = setup(['business_terms', 'invoice_inbox'], () => ok({ items: [doc(1)], nextCursor: null }), `/p/${ORG_A}/owed`, elsewhere, {
       'GET /v1/income-invoices/counts': () => ok({ toReview: 3, reading: 0 }),
-      'GET /v1/income-invoices': () => ok({ items: [], nextCursor: null }),
+      'GET /v1/income-invoices': () => ok({ items: [], nextCursor: null, dailyGroups: [] }),
     });
     await screen.findAllByTestId('income-document-row');
     await waitFor(() => expect(screen.getByTestId('income-state-dot')).toBeInTheDocument());
@@ -84,8 +84,38 @@ describe('Income on layout C (MUT-2030)', () => {
     const last = screen.getAllByRole('menuitem').at(-1)!;
     expect(last).toHaveTextContent('To review · 3');
     await user.click(last);
-    expect(trackPortal).toHaveBeenCalledWith('money_bucket_opened', { page: 'income', bucket: 'to_review' });
-    await waitFor(() => expect(locationOf(router)).toContain('/owed/invoices'));
+    // MUT-2227: In place: the address names the state, the inbox's list shows under the same button, no tabs of its own.
+    await waitFor(() => expect(locationOf(router)).toContain('state=to-review'));
+    expect(locationOf(router)).not.toContain('/owed/invoices');
+    expect(await screen.findByText('Nothing to review')).toBeInTheDocument();
+    expect(screen.getByTestId('income-state-button')).toHaveTextContent('To review');
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(trackPortal).toHaveBeenCalledWith('money_list_viewed', { page: 'income', state: 'to_review' });
+  });
+
+  it('sends the old invoice inbox address to To review in place on a business profile (MUT-2227)', async () => {
+    const elsewhere = { ...BUSINESS, issuesInvoicesElsewhere: true } as typeof BUSINESS;
+    const { router } = setup(['business_terms', 'invoice_inbox'], () => ok({ items: [doc(1)], nextCursor: null }), `/p/${ORG_A}/owed/invoices?filter=attention`, elsewhere, {
+      'GET /v1/income-invoices/counts': () => ok({ toReview: 3, reading: 0 }),
+      'GET /v1/income-invoices': () => ok({ items: [], nextCursor: null, dailyGroups: [] }),
+    });
+    await waitFor(() => expect(locationOf(router)).toContain('/owed'));
+    await waitFor(() => expect(locationOf(router)).toContain('state=to-review'));
+    expect(locationOf(router)).toContain('filter=attention');
+    expect(screen.getByTestId('income-state-button')).toHaveTextContent('To review');
+  });
+
+  it('shows To review in place from the review inbox where it is on, with the view chips of its own page left out (MUT-2227)', async () => {
+    const { router, user } = setup(['business_terms', 'review_inbox'], () => ok({ items: [doc(1)], nextCursor: null }), `/p/${ORG_A}/owed`, BUSINESS, {
+      'GET /v1/review': () => ok({ items: [] }),
+      'GET /v1/review/counts': () => ok({ total: 0, byDirection: { IN: 0, OUT: 0, UNKNOWN: 0 }, unknownDirection: 0, byGroup: {} }),
+    });
+    await screen.findAllByTestId('income-document-row');
+    await user.click(screen.getByTestId('income-state-button'));
+    await user.click(screen.getByRole('menuitem', { name: 'To review' }));
+    await waitFor(() => expect(locationOf(router)).toContain('state=to-review'));
+    expect(locationOf(router)).not.toContain('/review');
+    expect(screen.queryByRole('tab')).toBeNull();
   });
 
   it('opens the old Received address on Collected, and a bare Documents on All with no state asked', async () => {
