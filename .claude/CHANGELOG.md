@@ -1,3 +1,8 @@
+## 2026-12-18 - Fonts (MUT-940, MUT-2080, epic MUT-1372): Serif Display files confirmed official
+- Why: TD-085 said the two Serif Display files were third-party copies to re-download. Checked against Thmanyah's official family package (with its own LICENSE.pdf): web, server PDF and phone copies of Serif Display Regular and Bold, and the three Sans files, are byte-identical to it. Nothing replaced, nothing re-pinned.
+- Changed: `thmanyah.sha256.json` comment records the check; `before-release.md` gains the unchecked line for Thmanyah's written OK for web embedding (the only thing left, Basel's mail). Phone repo needs no change (its pins are the same hashes).
+- Files: `src/assets/fonts/thmanyah.sha256.json` (comment only), `docs/operations/before-release.md`.
+
 ## 2026-12-18 - Portal (MUT-2206, MUT-2207, epic MUT-2086): Books check Undo, and the open record in the address
 - Why: an edit or delete from a finding had no way back; Back left Books check and a reload lost the open record. Basel asked for both on 2026-12-18 (sprint, no QA).
 - Changed: after an edit from a finding the Saved toast has Undo (PATCH of the changed fields' previous values, If-Match); after a delete the row hides and Expense deleted has Undo, the DELETE held until the toast goes or the tab closes (keepalive), so Undo sends nothing. Read-only gets no Undo. The open record is `?record=…&finding=…`: Back closes the drawer, reload reopens it, Close/Esc leave no entry, a missing record clears the param. Toast gains `onClose`. Fixed in passing: an accountant's Books check page threw (`useProfile` in the R17 row since MUT-1796 and in MUT-2091's drawers). Event `books_check_record_undone` (contract 2.196.0). No new copy (Undo, Undone, Changed since the check exist in ar/en/he).
