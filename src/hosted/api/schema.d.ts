@@ -24770,6 +24770,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cheques/return-reasons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The bank’s reasons for returning a cheque, as data
+         * @description MUT-2057: the list of the profile’s country (Israel: Bank of Israel appendix 305 section A) with its source and version date; empty `items` where a country has none (a reason is then `OTHER` with a note). Since 1.490.0-mut2057, contract 2.210.0; 404 while CHEQUES is off.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The list */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChequeReturnReasons"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cheques/{chequeId}": {
         parameters: {
             query?: never;
@@ -24971,7 +25037,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["BounceChequeRequest"];
+                };
+            };
             responses: {
                 /** @description Changed */
                 200: {
@@ -74762,6 +74832,29 @@ export interface components {
                 imageFileId: string | null;
                 /** Format: uuid */
                 readId: string | null;
+                /** @description MUT-2057 (since 1.490.0-mut2057, contract 2.210.0): the day the bank returned it; null unless BOUNCED with a recorded return. */
+                returnedOn: string | null;
+                /** @description MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`. */
+                returnReasonCode: string | null;
+                /** @description MUT-2057: the reason’s label in each language (the Bank of Israel’s own Hebrew); null for OTHER or none. */
+                returnReason: {
+                    ar: string;
+                    en: string;
+                    he: string;
+                } | null;
+                /** @description MUT-2057: the person’s words, at most 120 characters; required with OTHER. */
+                returnReasonNote: string | null;
+                /** @description MUT-2057: what the bank charged for the return. */
+                bankFee: {
+                    /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                    amount: string;
+                    currency: components["schemas"]["Currency"];
+                    /**
+                     * Format: uuid
+                     * @description The expense the fee was saved as; null when it was not saved (or the expense was deleted).
+                     */
+                    expenseId: string | null;
+                } | null;
                 /** @description Send it back in If-Match on every write. */
                 version: number;
                 /** Format: date-time */
@@ -74909,6 +75002,29 @@ export interface components {
                 imageFileId: string | null;
                 /** Format: uuid */
                 readId: string | null;
+                /** @description MUT-2057 (since 1.490.0-mut2057, contract 2.210.0): the day the bank returned it; null unless BOUNCED with a recorded return. */
+                returnedOn: string | null;
+                /** @description MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`. */
+                returnReasonCode: string | null;
+                /** @description MUT-2057: the reason’s label in each language (the Bank of Israel’s own Hebrew); null for OTHER or none. */
+                returnReason: {
+                    ar: string;
+                    en: string;
+                    he: string;
+                } | null;
+                /** @description MUT-2057: the person’s words, at most 120 characters; required with OTHER. */
+                returnReasonNote: string | null;
+                /** @description MUT-2057: what the bank charged for the return. */
+                bankFee: {
+                    /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                    amount: string;
+                    currency: components["schemas"]["Currency"];
+                    /**
+                     * Format: uuid
+                     * @description The expense the fee was saved as; null when it was not saved (or the expense was deleted).
+                     */
+                    expenseId: string | null;
+                } | null;
                 /** @description Send it back in If-Match on every write. */
                 version: number;
                 /** Format: date-time */
@@ -76031,6 +76147,29 @@ export interface components {
                 imageFileId: string | null;
                 /** Format: uuid */
                 readId: string | null;
+                /** @description MUT-2057 (since 1.490.0-mut2057, contract 2.210.0): the day the bank returned it; null unless BOUNCED with a recorded return. */
+                returnedOn: string | null;
+                /** @description MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`. */
+                returnReasonCode: string | null;
+                /** @description MUT-2057: the reason’s label in each language (the Bank of Israel’s own Hebrew); null for OTHER or none. */
+                returnReason: {
+                    ar: string;
+                    en: string;
+                    he: string;
+                } | null;
+                /** @description MUT-2057: the person’s words, at most 120 characters; required with OTHER. */
+                returnReasonNote: string | null;
+                /** @description MUT-2057: what the bank charged for the return. */
+                bankFee: {
+                    /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                    amount: string;
+                    currency: components["schemas"]["Currency"];
+                    /**
+                     * Format: uuid
+                     * @description The expense the fee was saved as; null when it was not saved (or the expense was deleted).
+                     */
+                    expenseId: string | null;
+                } | null;
                 /** @description Send it back in If-Match on every write. */
                 version: number;
                 /** Format: date-time */
@@ -77678,6 +77817,29 @@ export interface components {
                 imageFileId: string | null;
                 /** Format: uuid */
                 readId: string | null;
+                /** @description MUT-2057 (since 1.490.0-mut2057, contract 2.210.0): the day the bank returned it; null unless BOUNCED with a recorded return. */
+                returnedOn: string | null;
+                /** @description MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`. */
+                returnReasonCode: string | null;
+                /** @description MUT-2057: the reason’s label in each language (the Bank of Israel’s own Hebrew); null for OTHER or none. */
+                returnReason: {
+                    ar: string;
+                    en: string;
+                    he: string;
+                } | null;
+                /** @description MUT-2057: the person’s words, at most 120 characters; required with OTHER. */
+                returnReasonNote: string | null;
+                /** @description MUT-2057: what the bank charged for the return. */
+                bankFee: {
+                    /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                    amount: string;
+                    currency: components["schemas"]["Currency"];
+                    /**
+                     * Format: uuid
+                     * @description The expense the fee was saved as; null when it was not saved (or the expense was deleted).
+                     */
+                    expenseId: string | null;
+                } | null;
                 /** @description Send it back in If-Match on every write. */
                 version: number;
                 /** Format: date-time */
@@ -77804,10 +77966,48 @@ export interface components {
             imageFileId: string | null;
             /** Format: uuid */
             readId: string | null;
+            /** @description MUT-2057 (since 1.490.0-mut2057, contract 2.210.0): the day the bank returned it; null unless BOUNCED with a recorded return. */
+            returnedOn: string | null;
+            /** @description MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`. */
+            returnReasonCode: string | null;
+            /** @description MUT-2057: the reason’s label in each language (the Bank of Israel’s own Hebrew); null for OTHER or none. */
+            returnReason: {
+                ar: string;
+                en: string;
+                he: string;
+            } | null;
+            /** @description MUT-2057: the person’s words, at most 120 characters; required with OTHER. */
+            returnReasonNote: string | null;
+            /** @description MUT-2057: what the bank charged for the return. */
+            bankFee: {
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                amount: string;
+                currency: components["schemas"]["Currency"];
+                /**
+                 * Format: uuid
+                 * @description The expense the fee was saved as; null when it was not saved (or the expense was deleted).
+                 */
+                expenseId: string | null;
+            } | null;
             /** @description Send it back in If-Match on every write. */
             version: number;
             /** Format: date-time */
             createdAt: string;
+        };
+        /** @description MUT-2057: the bank’s reasons for returning a cheque in the profile’s country, as data (Israel: Bank of Israel appendix 305 section A). `common` ones are shown first; hidden ones are kept for reading old records only. `OTHER` is always allowed with a note. */
+        ChequeReturnReasons: {
+            source: string;
+            versionDate: string;
+            items: {
+                code: string;
+                labels: {
+                    ar: string;
+                    en: string;
+                    he: string;
+                };
+                common: boolean;
+                hidden: boolean;
+            }[];
         };
         /** @description Exactly one of paymentId, billPaymentId or expenseId (422 CHEQUE_OWNER_REQUIRED). */
         AttachChequeRequest: {
@@ -77922,6 +78122,22 @@ export interface components {
              * @description Return of a direct expense: the bill it became (ADR-481); null otherwise.
              */
             billId: string | null;
+        };
+        /** @description MUT-2057: the return of a bounced cheque. */
+        BounceChequeRequest: {
+            /** @description The day the bank returned it: not in the future, not before the cheque was handed over (422 RETURN_DATE_INVALID). */
+            returnedOn: string;
+            /** @description A code from `GET /v1/cheques/return-reasons`, or `OTHER` (422 RETURN_REASON_INVALID). */
+            returnReasonCode: string;
+            /** @description Required with `OTHER` (422 RETURN_NOTE_REQUIRED); at most 120 characters. */
+            returnReasonNote?: string | null;
+            bankFee?: {
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                amount: string;
+                currency: components["schemas"]["Currency"];
+                /** @description Default true: the fee becomes an expense on the return day in the category Bank fees, when the profile has one. */
+                saveAsExpense?: boolean;
+            } | null;
         };
         ChequeBundleResponse: {
             /** Format: uuid */
@@ -82914,6 +83130,29 @@ export interface components {
                 imageFileId: string | null;
                 /** Format: uuid */
                 readId: string | null;
+                /** @description MUT-2057 (since 1.490.0-mut2057, contract 2.210.0): the day the bank returned it; null unless BOUNCED with a recorded return. */
+                returnedOn: string | null;
+                /** @description MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`. */
+                returnReasonCode: string | null;
+                /** @description MUT-2057: the reason’s label in each language (the Bank of Israel’s own Hebrew); null for OTHER or none. */
+                returnReason: {
+                    ar: string;
+                    en: string;
+                    he: string;
+                } | null;
+                /** @description MUT-2057: the person’s words, at most 120 characters; required with OTHER. */
+                returnReasonNote: string | null;
+                /** @description MUT-2057: what the bank charged for the return. */
+                bankFee: {
+                    /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                    amount: string;
+                    currency: components["schemas"]["Currency"];
+                    /**
+                     * Format: uuid
+                     * @description The expense the fee was saved as; null when it was not saved (or the expense was deleted).
+                     */
+                    expenseId: string | null;
+                } | null;
                 /** @description Send it back in If-Match on every write. */
                 version: number;
                 /** Format: date-time */
@@ -86999,6 +87238,29 @@ export interface components {
                 imageFileId: string | null;
                 /** Format: uuid */
                 readId: string | null;
+                /** @description MUT-2057 (since 1.490.0-mut2057, contract 2.210.0): the day the bank returned it; null unless BOUNCED with a recorded return. */
+                returnedOn: string | null;
+                /** @description MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`. */
+                returnReasonCode: string | null;
+                /** @description MUT-2057: the reason’s label in each language (the Bank of Israel’s own Hebrew); null for OTHER or none. */
+                returnReason: {
+                    ar: string;
+                    en: string;
+                    he: string;
+                } | null;
+                /** @description MUT-2057: the person’s words, at most 120 characters; required with OTHER. */
+                returnReasonNote: string | null;
+                /** @description MUT-2057: what the bank charged for the return. */
+                bankFee: {
+                    /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                    amount: string;
+                    currency: components["schemas"]["Currency"];
+                    /**
+                     * Format: uuid
+                     * @description The expense the fee was saved as; null when it was not saved (or the expense was deleted).
+                     */
+                    expenseId: string | null;
+                } | null;
                 /** @description Send it back in If-Match on every write. */
                 version: number;
                 /** Format: date-time */

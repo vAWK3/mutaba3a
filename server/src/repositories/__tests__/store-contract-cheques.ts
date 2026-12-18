@@ -121,6 +121,22 @@ export function describeLedgerStoreChequeContract(name: string, makeStore: () =>
       expect(await store.cheques.attach(p.organizationId, { paymentId: gone.id }, cheque(), p.userId, at(7))).toEqual({ kind: 'not_found' });
     });
 
+    it('MUT-2057: a bounce keeps the return and the fee; the fee link is set while BOUNCED; the undo clears all of it', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const { payment: paid } = await store.payments.create(payment(p, { cheque: cheque() }), at(1));
+      const c = (await store.cheques.forPayments(p.organizationId, [paid.id])).get(paid.id)!;
+      expect(await store.cheques.setFeeExpense(p.organizationId, c.id, '00000000-0000-4000-8000-000000000001')).toBeNull();
+      const bounced = await store.cheques.bounce(p.organizationId, c.id, 1, '2026-12-08', at(5), bounceOwed(p), { returnedOn: '2026-12-07', reasonCode: '2', reasonNote: null, fee: { amountMinor: 2_850n, currency: 'ILS' } });
+      if (bounced.kind !== 'bounced') throw new Error(bounced.kind);
+      expect(bounced.record).toMatchObject({ returnedOn: '2026-12-07', returnReasonCode: '2', returnReasonNote: null, bankFeeMinor: 2_850n, bankFeeCurrency: 'ILS', feeExpenseId: null, version: 2 });
+      const linked = await store.cheques.setFeeExpense(p.organizationId, c.id, '00000000-0000-4000-8000-000000000001');
+      expect(linked).toMatchObject({ feeExpenseId: '00000000-0000-4000-8000-000000000001', version: 2 });
+      const undone = await store.cheques.undoBounce(p.organizationId, c.id, 2, '2026-12-08', at(6));
+      if (undone.kind !== 'restored') throw new Error(undone.kind);
+      expect(undone.record).toMatchObject({ state: 'IN_HAND', returnedOn: null, returnReasonCode: null, returnReasonNote: null, bankFeeMinor: null, bankFeeCurrency: null, feeExpenseId: null });
+    });
+
     it('lists by maturity with a cursor; to clear, maturityBefore and the client filter', async () => {
       const store = await makeStore();
       const p = await profile(store);
