@@ -613,6 +613,8 @@ const envSchema = z.object({
    * are additive and always on.
    */
   CATEGORY_SETUP: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-2017 (ISSUED_IQR, ADR-673): a newly issued document's PDF carries an iQR. On unless set to `false`: an emergency kill switch, no user setting. */
+  ISSUED_IQR: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   /**
    * MUT-1662 (epic MUT-1401, ADR-537): Won't be paid (`/v1/receivables/{id}/write-off`, `undo-write-off`, `written-off`, the
    * Books check's R14, `write_off` in /v1/me features). On (the default); `false` makes the routes answer 404 before

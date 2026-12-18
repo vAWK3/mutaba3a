@@ -12035,3 +12035,15 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 **Consequences.** One small column on `expense_categories`, one on `organizations`, three routes, analytics contract 2.202.0. More templates add entries and a specific group without moving the general order.
 **Consequences.** One small column on `expense_categories`, one on `organizations`, three routes, analytics contract 2.201.0. More templates add entries and a specific group without moving the general order.
+
+## ADR-673: Issued documents carry an iQR: iCount's convention plus `alloc` (MUT-2017, epic MUT-2005, 2026-12-18)
+
+**Context.** The buyer's expense app should fill an expense from one scan. iCount publishes a QR convention (help.icount.co.il/expenses/iqr); it is not a Tax Authority standard. Basel, 2026-12-14: on for everyone, no setting, every kind, one extra field. (Contract 2.213.0, API 1.493.0 and ADR-673 are the next free numbers at build time.)
+
+**Decisions.**
+1. **The payload is a snapshot of printed values** (`issuing/iqr.ts`): `provider` "MTB3A", `app_reg_id` (only a real certificate number, never the 00000000 placeholder), `vat_id`, `name`, `email` (if printed), `to_vat_id` (if printed), `doctype` (Tax Authority code: 305, 320, 330, 400, 300 payment request, 200 delivery note; none for a quote, iCount's value is unpublished), `docnum` (as labelled), `date`, `paydate` (the due date, where the document prints one), `cur`, `rate` ("1" for ILS, else the PDF's 4-decimal rate), `sum` (before VAT; a receipt: its total), `vat`, `alloc`. Compact JSON, in that order, an empty field left out, money from minor units as decimal strings in the document's own currency (ADR-004). `wht` and `url` stay out: a withholding amount is not modelled on documents, and an active share link is not looked up yet.
+2. **Decided at issue, stored as a fact**: `issued_documents.hasIqr` (additive column, default false). Every document before it re-downloads as issued; with `ISSUED_IQR=false` (the kill switch, default on) a new document is issued without one. The API answers `hasIqr`; clients send it on `document_issued.has_iqr`.
+3. **One encoder, in the flow**: the QR is `uqr`'s SVG (error correction M, two-module quiet zone, 62 pt, no caption), a pdfmake `svg` node in a row of its own at the end side of the page (right in English, left in Arabic and Hebrew), after the first block of every style of both looks (`documentFrame`, `lookFrame`). It is part of the page flow, so no text can overlap it and later pages carry none. Deviation from the plan: not a per-look corner block (six layouts, one insertion point each). Render then sign is unchanged, so the signature covers it.
+4. **Registration number from the existing setting** (`UNIFORM_FILE_REGISTRATION_NUMBER`, MUT-567).
+
+**Consequences.** One additive migration, a 62 pt row on page 1 of every new document. Not done here: the release-qa decode feature (needs a QR decoder in the qa kit), `url` and `wht`.

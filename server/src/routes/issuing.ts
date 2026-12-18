@@ -756,6 +756,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         dueDate: body.docType === 'TAX_INVOICE' || body.docType === 'PAYMENT_REQUEST' ? (body.dueDate ?? null) : null,
         validUntil,
         ...(exitTime ? { exitTime } : {}),
+        // MUT-2017 (ADR-673): the iQR on the PDF, decided now (ISSUED_IQR, on unless the kill switch is set).
+        ...(c.get('issuedIqr') ? { hasIqr: true } : {}),
         ...(conversion ? { fromQuote: conversion.input } : {}),
         originalId: body.originalId ?? null,
         paidPart: paidPartOf(body, documentDate, todayFor(organization, now)),

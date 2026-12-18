@@ -8462,6 +8462,8 @@ export interface IssuedDocumentRecord {
   validUntil?: IsoDate | null;
   /** MUT-2143 (ADR-639): HH:mm, when a delivery note's goods left; null (or absent) otherwise. */
   exitTime?: string | null;
+  /** MUT-2017 (ADR-673): issued with an iQR on its PDF; decided at issue and never changed (false before it and when ISSUED_IQR is off). */
+  hasIqr?: boolean;
   lines: IssuedDocumentLineRecord[];
   /**
    * MUT-667 (ADR-544): a foreign-currency document's shekel (base) equivalent, frozen at issue; null (or absent) on a
@@ -8545,6 +8547,8 @@ export interface IssueDocumentInput {
   validUntil?: IsoDate | null;
   /** MUT-2143 (ADR-639): a delivery note's exit time (HH:mm); absent or null on every other type. */
   exitTime?: string | null;
+  /** MUT-2017 (ADR-673): print an iQR on this document's PDF; absent = no. */
+  hasIqr?: boolean;
   /**
    * MUT-1975 (ADR-627): the quote this document converts, and the share it covers. The store locks the quote, re-derives
    * what remains from its live conversions and refuses as the route would (`quote_refused`), then writes the conversion

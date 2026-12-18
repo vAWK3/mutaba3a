@@ -1,5 +1,5 @@
 {
-  "version": "2.202.0",
+  "version": "2.213.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -965,6 +965,7 @@
       "description": "MUT-1598 (contract 2.145.0, epic MUT-1586): a person opened a document's history. Never the entries, names, numbers or amounts.",
       "properties": {
         "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request", "quote", "delivery_note"], "description": "The document's type. MUT-1975 (contract 2.167.0): quote." },
+        "has_iqr": { "type": "boolean", "description": "MUT-2017 (contract 2.213.0): the issued document's PDF carries an iQR (the server's `hasIqr` on the issued document). Absent from older senders." },
         "from": { "type": "enum", "values": ["page", "panel"], "description": "Opened on the document page, or in the panel over the list." },
         "via": { "type": "enum", "values": ["delivery", "row"], "description": "MUT-1909 (contract 2.147.0): by the Delivery fact's link or by the History row." }
       }

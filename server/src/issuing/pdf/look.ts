@@ -1,4 +1,5 @@
 import { fontRuns, type PdfFontFamily } from '../../pdf/fonts.js';
+import { withIqr } from './iqr-block.js';
 import { ACCENTS, type AccentKey } from '../types.js';
 import type { Node } from './layout.js';
 import type { PdfSignature, PdfViewModel } from './model.js';
@@ -451,6 +452,6 @@ export function lookFrame(k: LookKit, opts: { font: PdfFontFamily; content: Arra
     background: opts.background,
     header: opts.header,
     footer: opts.footer,
-    content: opts.content.filter((n): n is Node => n !== null),
+    content: withIqr(opts.content.filter((n): n is Node => n !== null), vm),
   };
 }

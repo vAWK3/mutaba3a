@@ -10951,6 +10951,8 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
       validUntil: input.validUntil ?? null,
       // MUT-2143: a delivery note's exit time (the CHECK keeps it on delivery notes only).
       exitTime: input.exitTime ?? null,
+      // MUT-2017: the iQR decision, made at issue (the row is INSERT-only).
+      hasIqr: input.hasIqr === true,
       // MUT-667 (ADR-544): the shekel equivalent, now or never (the row is INSERT-only).
       ...fxColumnsOf(composed, input.vatTreatment),
     },

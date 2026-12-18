@@ -3867,6 +3867,8 @@ model IssuedDocument {
   /// MUT-2143 (ADR-639): HH:mm (24-hour), when the goods left (Addendum 12: the carrier's copy). Delivery notes only
   /// (CHECK issued_documents_exit_time_delivery_note_only); optional there.
   exitTime                String?       @db.VarChar(5)
+  /// MUT-2017 (ADR-673): the PDF carries an iQR (a QR with the document's own data). Decided at issue, never changed; false on every document before it, so a re-download prints as issued.
+  hasIqr                  Boolean       @default(false)
   /// MUT-725 (ADR-513 d4): the matter (project) the document is for. No FK, like creditId (issued documents outlive nothing they name).
   projectId               String?       @db.Uuid
   /// MUT-667 (ADR-544): a document in a foreign currency carries its shekel equivalent, frozen at issue. All null on a

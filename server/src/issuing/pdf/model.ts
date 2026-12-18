@@ -6,6 +6,7 @@ import { CANCELLED_MARK, DELIVERY_NOTE_NOTICE, DOCUMENT_LANGUAGES, docTypeTitle,
 import { PDF_LABELS, type PdfLabels } from './labels.js';
 import { accentOf, type AccentKey } from '../types.js';
 import { changeMinorOf, linesOfDocument } from '../payment-lines.js';
+import { iqrTextOf, type IqrFacts } from '../iqr.js';
 
 /**
  * MUT-640: what a document prints, as plain view data, the same for every style. A style decides where things go and
@@ -29,6 +30,8 @@ export interface PdfRenderOptions {
   expired?: boolean;
   /** MUT-1975: a document issued from a quote prints which (QT-0007) and, for a percent share, the percent. */
   fromQuote?: { number: string; percent: string | null } | null;
+  /** MUT-2017 (ADR-673): what the iQR carries beyond the document (the software registration number); the QR prints only when the document was issued with one. */
+  iqr?: IqrFacts;
 }
 
 export interface LabelValue {
@@ -99,6 +102,8 @@ export interface PdfViewModel {
   transfer: { heading: string; rows: Array<LabelValue & { words: boolean }> } | null;
   notes: string | null;
   footer: string;
+  /** MUT-2017 (ADR-673): the iQR JSON this document prints as a QR on page 1; null on a document issued without one. */
+  iqr: string | null;
 }
 
 /** D-PDF4 + MUT-640 brief: the ink colours; nothing else is printed in colour. */
@@ -323,6 +328,7 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
     transfer: transferBlock(doc, language, l),
     notes: doc.notes,
     footer: l.footer,
+    iqr: iqrTextOf(doc, options.iqr),
   };
 }
 

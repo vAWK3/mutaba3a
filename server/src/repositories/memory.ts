@@ -3721,6 +3721,7 @@ export class MemoryLedgerStore implements LedgerStore {
       dueDate: input.dueDate,
       validUntil: input.validUntil ?? null,
       exitTime: input.exitTime ?? null,
+      hasIqr: input.hasIqr === true,
       ...fxColumnsOf(composed, input.vatTreatment),
       lines: composed.lines.map((l, i) => ({
         index: l.index,
