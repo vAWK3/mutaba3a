@@ -1511,6 +1511,18 @@ export const api = {
     request<Schemas['SavedItem']>('PATCH', `/v1/saved-items/${encodeURIComponent(itemId)}`, { profileId, body, ifMatchVersion: String(version) }),
   archiveSavedItem: (profileId: string, itemId: string) => request<Schemas['SavedItem']>('POST', `/v1/saved-items/${encodeURIComponent(itemId)}/archive`, { profileId, body: {} }),
   restoreSavedItem: (profileId: string, itemId: string) => request<Schemas['SavedItem']>('POST', `/v1/saved-items/${encodeURIComponent(itemId)}/restore`, { profileId, body: {} }),
+  /** MUT-2219 (MUT-2008): repeat schedules. A schedule only proposes; each date shows in To issue. */
+  repeatSchedules: (profileId: string, query: { customerId?: string; withEnded?: 'true' } = {}, signal?: AbortSignal) =>
+    request<{ items: Schemas['RepeatSchedule'][] }>('GET', '/v1/repeat-schedules', { profileId, query, signal }),
+  createRepeatSchedule: (profileId: string, body: Schemas['CreateRepeatScheduleRequest']) => request<Schemas['RepeatSchedule']>('POST', '/v1/repeat-schedules', { profileId, body }),
+  changeRepeatSchedule: (profileId: string, schedule: Schemas['RepeatSchedule'], body: Schemas['PatchRepeatScheduleRequest']) =>
+    request<Schemas['RepeatSchedule']>('PATCH', `/v1/repeat-schedules/${encodeURIComponent(schedule.id)}`, { profileId, body, ifMatchVersion: String(schedule.version) }),
+  repeatAction: (profileId: string, scheduleId: string, action: 'pause' | 'resume' | 'end') =>
+    request<Schemas['RepeatSchedule']>('POST', `/v1/repeat-schedules/${encodeURIComponent(scheduleId)}/${action}`, { profileId, body: {} }),
+  skipRepeatDate: (profileId: string, scheduleId: string, date: string) =>
+    request<Schemas['RepeatSchedule']>('POST', `/v1/repeat-schedules/${encodeURIComponent(scheduleId)}/skip`, { profileId, body: { date } }),
+  repeatIssueStart: (profileId: string, scheduleId: string, date: string, signal?: AbortSignal) =>
+    request<Schemas['RepeatIssueStart']>('GET', `/v1/repeat-schedules/${encodeURIComponent(scheduleId)}/issue-start`, { profileId, query: { date, late: 'today' }, signal }),
   /** The draft PDF (watermarked), as a file. */
   draftPdf: async (profileId: string, body: IssueDocumentRequest) =>
     (await send('POST', '/v1/issued-documents/preview/pdf', { profileId, body, accept: 'application/pdf' })).blob(),

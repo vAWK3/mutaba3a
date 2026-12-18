@@ -48,6 +48,8 @@ import { typeOffered } from '../../data/documentTypes';
 import { useIssuingRules } from '../../data/issuingRules';
 import { FromQuoteFact, QuoteCancelledLine, QuoteCancelPanel, QuoteConversions } from './issued/QuoteBlock';
 import { QuoteAcceptBlock } from './issued/QuoteAcceptBlock';
+import { RepeatBlock } from '../../components/repeat/RepeatBlock';
+import { repeatOn } from '../../data/repeatRules';
 import { stateLabel } from '../../components/stateLabel';
 import { quoteAcceptOn, quotesOn } from '../../data/quotes';
 import { ChainRows, LinkedDocuments } from './issued/LinkedDocuments';
@@ -225,6 +227,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
   });
   const writable = useCanIssue(profile);
   const acceptOn = quoteAcceptOn(useMeOrNull()?.user.features);
+  const repeatFeature = repeatOn(useMeOrNull()?.user.features);
   const [drawer, setDrawer] = useState<IssueStart | null>(null);
   const [busy, setBusy] = useState(false);
   const attempt = useAttemptKey();
@@ -528,6 +531,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
               </h1>
               {d.docType === 'DELIVERY_NOTE' ? <DeliveryNoteStatusLine doc={d} /> : <IssuedStatusLine ref={statusRef} key={stateKey} status={status} currency={cur} changed={stateChanged} />}
               {d.docType === 'QUOTE' && d.quote && acceptOn && <QuoteAcceptBlock profileId={profile.id} doc={d} canIssue={writable} number={docTitle(t, d)} />}
+              {repeatFeature && <RepeatBlock profile={profile} doc={d} canIssue={writable} />}
               <dl className="hp-issued-facts">
                 <div>
                   <dt>{t('hosted.issue.colClient')}</dt>

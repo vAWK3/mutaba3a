@@ -1,4 +1,4 @@
-import { PriceListIcon, PriceListRtlIcon, DeliveryNoteIcon, DeliveryNoteRtlIcon, OrderIcon, OrderRtlIcon, IssueDocumentIcon, IssueDocumentRtlIcon, QuoteIcon, QuoteRtlIcon, SuggestedIcon, SuggestedRtlIcon, TransactionInvoiceIcon, TransactionInvoiceRtlIcon } from '../../components/icons/generated';
+import { PriceListIcon, PriceListRtlIcon, DeliveryNoteIcon, DeliveryNoteRtlIcon, OrderIcon, OrderRtlIcon, IssueDocumentIcon, IssueDocumentRtlIcon, QuoteIcon, QuoteRtlIcon, SuggestedIcon, SuggestedRtlIcon, TransactionInvoiceIcon, TransactionInvoiceRtlIcon, RepeatIcon, RepeatRtlIcon } from '../../components/icons/generated';
 import type { IconProps } from '../../components/icons/generated/types';
 import { useDirection } from '../../lib/i18n/core';
 
@@ -30,4 +30,9 @@ export function OrderGlyph(props: IconProps) {
 /** MUT-2217 (Claude Design, MUT-2005, pick A): the price list's icon, with its own right-to-left drawing. */
 export function PriceListGlyph(props: IconProps) {
   return useDirection() === 'rtl' ? <PriceListRtlIcon {...props} /> : <PriceListIcon {...props} />;
+}
+
+/** MUT-2219 (Claude Design, MUT-2005, pick A): the repeat icon, with its own right-to-left drawing. */
+export function RepeatGlyph(props: IconProps) {
+  return useDirection() === 'rtl' ? <RepeatRtlIcon {...props} /> : <RepeatIcon {...props} />;
 }

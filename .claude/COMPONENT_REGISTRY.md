@@ -3178,3 +3178,5 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 - `src/hosted/pages/quote-link/`: the public `/q` page and its own three-language deck (the quote's language, as the statement page). `pages/views/issued/QuoteAcceptBlock.tsx`: the owner's Share link, Mark as accepted, Accepted chip and Undo on a quote's page. Helpers in `data/quoteAccept.ts`.
 ## LineDescription, PriceListPage, PriceItemDrawer (MUT-2217)
 - `components/issuing/LineDescription.tsx`: a line's description as a combobox over the price list, with Add to price list. `pages/price-list/`: the Price list page and its item drawer. Rules in `data/priceList.ts`, queries in `data/savedItemQueries.ts`.
+## RepeatBlock, RepeatDrawer, RepeatSummary, RepeatDueRow (MUT-2219)
+- `src/hosted/components/repeat/`: the document page's Repeat block and its schedule rail, the set/edit drawer, the one-line summary, and a repeat date's To issue row. Rules in `data/repeatRules.ts`, queries in `data/repeatQueries.ts`.

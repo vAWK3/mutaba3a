@@ -86,6 +86,9 @@ export interface IssueStart {
   appliesToDocumentId?: string;
   /** MUT-2167/2168 (contract 2.185.0): what a tax invoice's `appliesToDocumentId` is, for `document_issued.applies_to_type`; counted only, never sent to the API. */
   appliesToType?: 'receipt' | 'transaction_invoice';
+  /** MUT-2219 (MUT-2008): the date of a repeat schedule this issue answers (sent as `fromRepeat`), and the schedule's order number. */
+  fromRepeat?: { scheduleId: string; date: string };
+  customerOrderRef?: string;
   lines?: Line[];
   /** A receipt paying an invoice: the remaining amount. */
   amount?: string;
@@ -253,8 +256,9 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const [lines, setLines] = useState<Line[]>(start.lines ?? [{ ...EMPTY_LINE, unitPrice: start.amount ?? '' }]);
   const [openLine, setOpenLine] = useState<number | null>(null);
   // MUT-2217: the customer's own order number (open when a quote carries one) and how many lines came from the price list.
-  const [orderRef, setOrderRef] = useState('');
-  const [orderOpen, setOrderOpen] = useState(false);
+  // Integration (MUT-2217 + MUT-2219): a repeat date's start carries its schedule's order number into the same field.
+  const [orderRef, setOrderRef] = useState(start.customerOrderRef ?? '');
+  const [orderOpen, setOrderOpen] = useState(Boolean(start.customerOrderRef));
   const [fromList, setFromList] = useState<ReadonlySet<number>>(new Set());
   const [vatIncluded, setVatIncluded] = useState<boolean | null>(start.pricesIncludeVat ?? null);
   const [documentDate, setDocumentDate] = useState(today);
@@ -399,6 +403,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           ...(takesPayment && start.fromEntry?.kind !== 'received' && start.fromEntry?.kind !== 'bundle' ? { payment: { method, reference: reference.trim() || null, receivedOn } } : {}),
           ...(start.fromEntry ? { fromEntry: start.fromEntry } : {}),
           ...(isQuote ? { validUntil } : {}),
+          ...(start.fromRepeat ? { fromRepeat: start.fromRepeat } : {}),
           ...(takesOrderRef(docType) && orderRef.trim() ? { customerOrderRef: orderRef.trim() } : {}),
           // The outcome and its note join at Issue (submit), so typing the note never asks for a new preview.
           ...(quote && share ? { fromQuote: { id: quote.id, share } } : {}),
@@ -676,6 +681,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             // MUT-2056, MUT-2007 (contract 2.202.0, 2.204.0): whether an order number was on it, and how many lines came from the price list; never a value.
             ...(takesOrderRef(doc.docType) ? { has_order_ref: sent.customerOrderRef !== undefined } : {}),
             ...(priceList ? { lines_from_saved: linesFromSavedBucket([...fromList].filter((i) => i < lines.length).length) } : {}),
+            ...(start.fromRepeat ? { from_repeat: true } : {}),
             allocation: doc.allocationSource === 'API' ? 'api' : doc.allocationSource === 'MANUAL' ? 'manual' : 'none',
             // MUT-1966 (contract 2.152.0): why no allocation number was requested, from the preview the person saw.
             allocation_skipped: allocationSkipped === null || doc.allocationSource ? 'none' : allocationSkipped.reason === 'NO_CUSTOMER' ? 'no_customer' : 'customer_no_number',

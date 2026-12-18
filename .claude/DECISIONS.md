@@ -10605,6 +10605,7 @@ The book reuses the income drawers through a synthetic `HostedProfile` (`clientB
 | ADR-159 §5 ("money records never enter an email"; no amount, currency or date in mail) | No mail names an amount, a currency, a date or a card | The four `card-trial-*` mails only name the plan, price before VAT, the trial's last day and charge day, the card's last 4 digits, the amount charged and the next payment's day (decision 6); `templates.test.ts` allow-lists exactly these | The terms and Visa's trial rules require the person be told what is charged, when, and to which card; Basel, 2026-12-12 | 2026-12-12 |
 | ADR-681 | The quote page carries its own language deck; the owner marks acceptance in place under the title (MUT-2214, epic MUT-2005, 2026-12-18) |  | 2026-12-18 |
 | ADR-682 | The price list is one combobox in the issue form plus one page under Income; "From your documents" is computed on the client (MUT-2217, epic MUT-2005, 2026-12-18) |  | 2026-12-18 |
+| ADR-683 | Repeat rows are their own To issue rows; Skip is held until its Undo goes (MUT-2219, epic MUT-2005, 2026-12-18) |  | 2026-12-18 |
 | Basel's 2026-11-02 "no card digits" call on the card-failed mails (MUT-533) | Mails never show the card's digits | Kept for `card-failed*`; the `card-trial-*` mails show the last 4 digits | Basel, 2026-12-12 (deck note, decision 1) | 2026-12-12 |
 
 **Consequences**:
@@ -12216,3 +12217,7 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 **Decision.** A line's description searches the price list (the document's currency first, other currencies with the price left out, then lines typed three times or more in the latest 50 documents). "Add to price list" saves a typed line; the Price list page (Active, Archived, suggestions, New item, Archive with Undo) is reached from the profile's Invoicing section. The order number is an add-row in the same form for the five types that carry it.
 **Consequences.** No server list of suggestions exists; the client counts. VAT is Standard or Exempt (the server has no zero-rate item). Number collision: renumber at integration.
+## ADR-683: Repeat rows are their own To issue rows; Skip is held until its Undo goes (MUT-2219, epic MUT-2005, 2026-12-18)
+
+**Decision.** A repeat date is a To issue row of its own, outside selection and Issue all; Issue opens the normal drawer from the schedule's issue-start and sends `fromRepeat`; Skip hides the row at once and sends the skip when its Undo toast goes (the server has no un-skip). The document page lists the schedules of its customer and type, since the API links a schedule to no document.
+**Consequences.** A skip is not on the server until the toast goes (a closed tab inside those seconds keeps the row). Number collision: renumber at integration.

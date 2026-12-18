@@ -1199,6 +1199,8 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
       // MUT-2056 (2.202.0): an order number was on the document. MUT-2007 (2.204.0): how many lines came from the price list.
       has_order_ref: 'boolean',
       lines_from_saved: ['none', 'one', 'two_to_three', 'four_plus'],
+      // MUT-2008 (2.203.0): the document answers a repeat schedule's date.
+      from_repeat: 'boolean',
       prices_shown: 'boolean',
       lines_prefilled: 'boolean',
       unit_kind: ['head', 'weight', 'other', 'mixed', 'none'],
