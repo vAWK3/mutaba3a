@@ -980,7 +980,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-2200 (contract 2.191.0): supplier_credit_suggested, supplier_credit_applied and supplier_credit_refused gain place expense.
       home_figures_revealed: ['portal', 'ios', 'android'],
       home_figures_hidden: ['portal', 'ios', 'android'],
-      // MUT-2090 (contract 2.191.0): the Add lane's two events, the portal's alone.
+      // MUT-2090 (contract 2.192.0): the Add lane's two events, the portal's alone.
       home_add_action: ['portal'],
       statement_day_set: ['portal'],
       bell_opened: ['portal', 'ios', 'android'],
