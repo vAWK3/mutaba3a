@@ -3157,7 +3157,7 @@ export class MemoryLedgerStore implements LedgerStore {
 
   /** MUT-1635: what a search reads of a document (its outstanding comes from the status row). */
   private searchable(d: IssuedDocumentRecord, row: StatusRow | undefined): SearchableDocument {
-    return { customerName: String((d.customer as { name?: unknown }).name ?? ''), docType: d.docType, number: d.number, grossMinor: d.grossMinor, outstandingMinor: row?.outstandingMinor ?? null };
+    return { customerName: String((d.customer as { name?: unknown }).name ?? ''), docType: d.docType, number: d.number, grossMinor: d.grossMinor, outstandingMinor: row?.outstandingMinor ?? null, customerOrderRef: d.customerOrderRef ?? null };
   }
 
   private deliveryCopiesOf(documentId: string): DeliveryCopy[] {
@@ -3721,6 +3721,7 @@ export class MemoryLedgerStore implements LedgerStore {
       dueDate: input.dueDate,
       validUntil: input.validUntil ?? null,
       exitTime: input.exitTime ?? null,
+      customerOrderRef: input.customerOrderRef ?? null,
       ...fxColumnsOf(composed, input.vatTreatment),
       lines: composed.lines.map((l, i) => ({
         index: l.index,

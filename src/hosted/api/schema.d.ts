@@ -75516,6 +75516,8 @@ export interface components {
             exitTime?: string;
             /** @description MUT-1975 (ADR-627): a quote only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): until when it stands. Default: the quote's date + 30 days. Before the date or more than 365 days after it: 422 VALID_UNTIL_INVALID. Since 1.450.0-mut1975. */
             validUntil?: string;
+            /** @description MUT-2056: the customer's own order (PO) number, up to 40 characters, trimmed; empty is none. A quote, tax invoice, payment request, invoice-receipt or delivery note only; a receipt or a credit note refuses it (422 FIELD_NOT_ALLOWED_FOR_TYPE, field customerOrderRef; a credit note copies its tax invoice's). A conversion starts with the quote's. Printed on the document. Since 1.477.0-mut2056. */
+            customerOrderRef?: string;
             /** @description MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957. */
             skipCustomer?: boolean;
             lines: {
@@ -75956,6 +75958,8 @@ export interface components {
             /** @description MUT-1975: until when a quote stands; null on every other type. Since 1.450.0-mut1975. */
             validUntil: string | null;
             quote: components["schemas"]["QuoteFacts"];
+            /** @description MUT-2056: the customer's own order number; null when none (and on every receipt). Since 1.477.0-mut2056. */
+            customerOrderRef: string | null;
             /** @description MUT-2143: when a delivery note's goods left (HH:mm); null when not given and on every other type. Since 1.468.0-mut2143. */
             exitTime: string | null;
             deliveryNote: components["schemas"]["DeliveryNoteFacts"];
@@ -76043,6 +76047,8 @@ export interface components {
             /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
             discount: string;
             pricesIncludeVat: boolean;
+            /** @description MUT-2056: the quote's customer order number (the drawer may change it); null when none. Since 1.477.0-mut2056. */
+            customerOrderRef: string | null;
         };
         /** @description MUT-1641: a document's log, oldest first: issued, sent, failed or bounced sends, shares, downloads, payments and their reversals, write-offs and their undo, credit notes, a cancellation. Read from the rows its state stands on. Since 1.362.0-mut1641. */
         IssuedDocumentEvents: {

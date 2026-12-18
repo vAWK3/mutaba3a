@@ -105,3 +105,7 @@ export const MAX_LINES = 200;
 export const MAX_DESCRIPTION_LENGTH = 300;
 /** MUT-2143 (ADR-639): a delivery-note line's unit of measure, as typed (the column holds 32). */
 export const MAX_UNIT_LENGTH = 20;
+/** MUT-2056: the longest customer order (PO) number (the column holds 40). */
+export const CUSTOMER_ORDER_REF_MAX = 40;
+/** MUT-2056: the types that take the customer's order number from the request; a credit note copies its tax invoice's, a receipt has none. */
+export const ORDER_REF_TYPES: ReadonlySet<IssuedDocType> = new Set<IssuedDocType>(['QUOTE', 'TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT', 'DELIVERY_NOTE']);

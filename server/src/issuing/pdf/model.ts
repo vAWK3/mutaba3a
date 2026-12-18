@@ -242,6 +242,8 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
   if (doc.docType === 'QUOTE' && doc.validUntil) meta.push({ label: l.validUntil, value: formatDate(doc.validUntil) });
   // MUT-2143 (ADR-639, Addendum 12): when the goods left, for the carrier's copy.
   if (doc.docType === 'DELIVERY_NOTE' && doc.exitTime) meta.push({ label: l.exitTime, value: doc.exitTime });
+  // MUT-2056: the customer's own order number, when there is one.
+  if (doc.customerOrderRef) meta.push({ label: l.customerOrderRef, value: doc.customerOrderRef });
   if (doc.allocationNumber) meta.push({ label: l.allocation, value: doc.allocationNumber });
   // MUT-725 (ADR-513 d4): the matter, as frozen in the customer snapshot at issue.
   const matter = str(customer['matter']);

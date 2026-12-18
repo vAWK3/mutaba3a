@@ -16,6 +16,8 @@ export interface SearchableDocument {
   number: number;
   grossMinor: bigint;
   outstandingMinor: bigint | null;
+  /** MUT-2056: the customer's order number, searched like the customer's name. */
+  customerOrderRef?: string | null;
 }
 
 /** A search term split into the three things it can match. */
@@ -81,6 +83,7 @@ export function numberMatches(docType: IssuedDocType, number: number, numberTerm
 export function matchesSearch(search: ParsedSearch | null, d: SearchableDocument): boolean {
   if (!search) return true;
   if (normaliseText(d.customerName).includes(search.text)) return true;
+  if (d.customerOrderRef && normaliseText(d.customerOrderRef).includes(search.text)) return true;
   if (numberMatches(d.docType, d.number, search.numberTerm)) return true;
   return search.amountsMinor.some((a) => a === d.grossMinor || a === d.outstandingMinor);
 }
