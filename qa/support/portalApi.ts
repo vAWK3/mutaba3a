@@ -1327,6 +1327,21 @@ export class FakeApi {
   private readonly uncategorized: number;
   private readonly onceQueue: { method: string; path: RegExp; answer: OnceAnswer }[] = [];
   private readonly holds: { method: string; path: RegExp; until: Promise<void> }[] = [];
+  /** MUT-2005 QA: a spec's own answer for a path the fake does not know (last registered wins); `page.route` registered beside it would be shadowed by the portal's catch-all. */
+  private readonly stubs: { match: RegExp; handler: (route: Route) => unknown }[] = [];
+  /** Answer requests whose URL matches `glob` (`**` any run, `*` any run inside a segment) with `handler`, the way `page.route` would. */
+  private readonly patches: { match: RegExp; patch: (body: Record<string, unknown>) => Record<string, unknown> }[] = [];
+  /** Answer with the fake's own JSON, changed by `patch` (a read the world already serves, plus what a stubbed route made). */
+  patchAnswer(glob: string, patch: (body: Record<string, unknown>) => Record<string, unknown>) {
+    this.patches.unshift({ match: this.globRegExp(glob), patch });
+  }
+  private globRegExp(glob: string): RegExp {
+    const source = glob.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '<<ANY>>').replace(/\*/g, '[^/]*').replace(/<<ANY>>/g, '.*');
+    return new RegExp(`^${source}(\\?.*)?$`);
+  }
+  stub(glob: string, handler: (route: Route) => unknown) {
+    this.stubs.unshift({ match: this.globRegExp(glob), handler });
+  }
   private serial = 500;
   /** MUT-453: each Owed entry's credits, newest first. */
   private readonly credits = new Map<string, { id: string; receivableId: string; amount: string; net: string; vat: string; reason: string; effectiveDate: string; createdAt: string }[]>();
@@ -2319,6 +2334,19 @@ export class FakeApi {
 
   private async handle(route: Route, request: Request, url: URL, language: 'en' | 'ar' | 'he'): Promise<boolean> {
     const entry = this.record(request, url);
+    const stubbed = this.stubs.find((x) => x.match.test(request.url()));
+    if (stubbed) {
+      await stubbed.handler(route);
+      return true;
+    }
+    const patched = this.patches.find((x) => x.match.test(request.url()) && request.method() === 'GET');
+    if (patched) {
+      const own = this.answer(entry, language) as { status?: number; contentType?: string; body?: string } | undefined;
+      if (own?.body) {
+        await route.fulfill({ ...own, body: JSON.stringify(patched.patch(JSON.parse(own.body) as Record<string, unknown>)) });
+        return true;
+      }
+    }
     const held = this.holds.findIndex((h) => h.method === entry.method && h.path.test(entry.path));
     if (held >= 0) await this.holds.splice(held, 1)[0]!.until;
     const queued = this.onceQueue.findIndex((q) => q.method === entry.method && q.path.test(entry.path));

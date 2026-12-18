@@ -34,20 +34,20 @@ test('Set a repeat from an issued invoice, issue a due date, skip another', { ta
   });
   const created: unknown[] = [];
   const dates = [daysAgo(3), daysAgo(1)];
-  await page.route('**/v1/repeat-schedules', (route) => {
+  await api.stub('**/v1/repeat-schedules', (route) => {
     if (route.request().method() === 'POST') {
       created.push(route.request().postDataJSON());
       return route.fulfill({ status: 201, json: schedule() });
     }
     return route.fulfill({ json: { items: [] } });
   });
-  await page.route('**/v1/repeat-schedules/*/skip', (route) => {
+  await api.stub('**/v1/repeat-schedules/*/skip', (route) => {
     return route.fulfill({ json: schedule() });
   });
-  await page.route('**/v1/repeat-schedules/*/issue-start**', (route) =>
+  await api.stub('**/v1/repeat-schedules/*/issue-start**', (route) =>
     route.fulfill({ json: { docType: 'TAX_INVOICE', customerId: C1, currency: 'ILS', language: 'en', pricesIncludeVat: false, lines: [{ description: 'Hosting', kind: 'SERVICE', quantity: '1', unitPrice: '1000.00', discount: '' }], fromRepeat: { scheduleId: SCHEDULE, date: dates[0] } } }),
   );
-  await page.route('**/v1/documents-due**', (route) => (route.request().url().includes('/count') ? route.fulfill({ json: { total: dates.length } }) : route.fulfill({ json: due(dates) })));
+  await api.stub('**/v1/documents-due**', (route) => (route.request().url().includes('/count') ? route.fulfill({ json: { total: dates.length } }) : route.fulfill({ json: due(dates) })));
 
   await step('Open the issued invoice and press Repeat…', async () => {
     await api.open(page, `/p/${OFFICE_A}/owed?view=documents`);
