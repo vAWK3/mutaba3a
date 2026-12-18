@@ -152,7 +152,7 @@ test('Upload a receipt with no expense: it lands in To review', { tag: '@portal.
 
   await step('AC2: it is under To review, and the count went up', async () => {
     await expect(grid.getByRole('listitem')).toHaveCount(3);
-    await expect(page.getByText('1 receipt added to To review')).toBeVisible();
+    await expect(page.getByText('1 document added to To review')).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: /^To review\s*3/ })).toBeVisible();
   });
 });
@@ -567,7 +567,7 @@ test('A receipt from a known vendor opens with its last category filled in, unde
   await step('Open a receipt from Egged in Arabic, choose another category', async () => {
     await api.open(page, `${BASE}/receipts`, 'ar');
     await page.getByRole('link', { name: /egged-2\.jpg/ }).click();
-    const category = page.getByLabel(/الفئة/);
+    const category = page.getByLabel(/التصنيف/);
     await expect(category).toHaveValue(travel.id);
     await expect(page.getByText('آخر فئة لهذا المورّد')).toBeVisible();
     await category.selectOption(groceries.id);
@@ -932,7 +932,7 @@ test('Invoice date > Last month narrows the receipts to that month and the count
     await page.getByRole('menuitemradio', { name: /Last month/ }).click();
     await expect(page.getByRole('button', { name: 'Invoice date: November 2026' })).toBeVisible();
     await expect(page.locator('tbody tr')).toHaveCount(1);
-    await expect(page.getByRole('status').filter({ hasText: 'receipt' })).toHaveText('1 receipt');
+    await expect(page.getByRole('status').filter({ hasText: 'document' })).toHaveText('1 document');
     const asked = api.last('GET', /^\/v1\/receipts$/)?.query;
     expect(asked?.get('invoiceFrom')).toBe('2026-11-01');
     expect(asked?.get('invoiceTo')).toBe('2026-11-30');
