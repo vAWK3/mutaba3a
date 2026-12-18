@@ -1,3 +1,9 @@
+## 2026-12-18 - MUT-2214 gap (epic MUT-2005): the accepted time
+- Why: the accepted line showed the day only. Stacked on `feature/mut-2214-quote-page`.
+- Changed: the public quote link's `acceptance` gains `at` (UTC instant) and `source`; the owner's quote already carried `at`. The customer's accepted line and the owner's Accepted line show the day and 24-hour time in the viewer's zone (only the day when the business marked it for another day than it recorded it). Never am/pm.
+- Files: `server/src/routes/quote-links.ts`, `openapi.yaml`, `src/hosted/format/dates.ts` (`formatAcceptedAt`), `pages/statement-link/statementLinkCopy.ts` (`longInstant`), `pages/quote-link/{quoteLinkCopy,QuoteLinkPage}`, `pages/views/issued/QuoteAcceptBlock.tsx`, `api/schema.d.ts`.
+- Tests: `routes-quote-links.test.ts`, `format/__tests__/acceptedAt.test.ts`.
+
 ## 2026-12-18 - Portal (MUT-2214, epic MUT-2005): the customer's quote page with Accept, and Accepted on the owner's quote
 - Why: the server (MUT-2010) could take a customer's yes on a link but nothing showed it. Parity with the phone (MUT-2215).
 - Changed: public page `/q#token` (the quote's language, noindex, no-referrer, one name field and Accept, the locked accepted line, expired, closed, the calm gone page; PDF when the server renders one). Owner: Share link (copy, WhatsApp, mail) and Mark as accepted under the title of a quote, one Accepted chip with the name and day (also on the list row), Undo for an owner mark, an Accepted filter beside the quote states, history ACCEPTED (already worded). Behind the `quote_accept` feature the server sends.
