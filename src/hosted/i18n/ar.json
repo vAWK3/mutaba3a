@@ -81,7 +81,12 @@
         "endAskNone": "إنهاء التكرار؟",
         "repeating": "متكررة",
         "late": "متأخر",
-        "skip": "تخطي"
+        "skip": "تخطي",
+        "noRepeat": "بلا تكرار",
+        "offer": "إصداره إلى {customer} كل شهر؟",
+        "offerYes": "كل شهر في يوم 1",
+        "notNow": "ليس الآن",
+        "cancel": "إلغاء"
       },
     "officeBook": {
       "recordIncome": "تسجيل دخل",

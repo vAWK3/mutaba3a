@@ -125,6 +125,29 @@ describe('Repeat on an issued document (MUT-2219)', () => {
     await waitFor(() => expect(posts[0]).toMatchObject({ interval: 3 }));
   });
 
+  it('just issued with nothing repeating: offers every month, one tap makes it; Not now counts and hides it', async () => {
+    const posts: Record<string, unknown>[] = [];
+    const { user } = portal(`/p/${ORG_A}/documents/issued/${DOC}?issued=true`, docRoutes([], { 'POST /v1/repeat-schedules': (r) => { posts.push(r.body as Record<string, unknown>); return ok(schedule(), 201); } }));
+    expect(await screen.findByTestId('repeat-offer')).toHaveTextContent(/Issue this to .+ every month\?/);
+    await user.click(screen.getByTestId('repeat-offer-yes'));
+    await waitFor(() => expect(posts[0]).toMatchObject({ fromDocumentId: DOC, interval: 1, day: 1, end: { kind: 'none' } }));
+    expect(trackPortal).toHaveBeenCalledWith('document_repeat_set', { interval: 1, from: 'offer', end: 'none' });
+    await waitFor(() => expect(screen.queryByTestId('repeat-offer')).toBeNull());
+  });
+
+  it('Not now hides the offer and counts it; no offer when the page was not just issued', async () => {
+    const { user } = portal(`/p/${ORG_A}/documents/issued/${DOC}?issued=true`, docRoutes([]));
+    await user.click(await screen.findByTestId('repeat-offer-no'));
+    expect(trackPortal).toHaveBeenCalledWith('document_repeat_offer_declined', {});
+    expect(screen.queryByTestId('repeat-offer')).toBeNull();
+  });
+
+  it('no offer on a page opened later', async () => {
+    portal(`/p/${ORG_A}/documents/issued/${DOC}`, docRoutes([]));
+    await screen.findByTestId('repeat-open');
+    expect(screen.queryByTestId('repeat-offer')).toBeNull();
+  });
+
   it('lists the schedule with Pause, Skip next (a date is due) and an in-place End repeat', async () => {
     const calls: string[] = [];
     const { user } = portal(`/p/${ORG_A}/documents/issued/${DOC}`, docRoutes([schedule({ due: ['2026-12-01'], overflow: 1 })], {

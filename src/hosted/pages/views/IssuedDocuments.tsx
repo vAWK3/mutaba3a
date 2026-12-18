@@ -528,7 +528,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
                 <DocTypeIcon type={d.docType} /> {docTitle(t, d)}
               </h1>
               {d.docType === 'DELIVERY_NOTE' ? <DeliveryNoteStatusLine doc={d} /> : <IssuedStatusLine ref={statusRef} key={stateKey} status={status} currency={cur} changed={stateChanged} />}
-              {repeatFeature && <RepeatBlock profile={profile} doc={d} canIssue={writable} />}
+              {repeatFeature && <RepeatBlock profile={profile} doc={d} canIssue={writable} justIssued={justIssued} />}
               <dl className="hp-issued-facts">
                 <div>
                   <dt>{t('hosted.issue.colClient')}</dt>

@@ -78,7 +78,12 @@
         "endAskNone": "לסיים את החזרה?",
         "repeating": "חוזרים",
         "late": "באיחור",
-        "skip": "דילוג"
+        "skip": "דילוג",
+        "noRepeat": "לא חוזר",
+        "offer": "להפיק את זה ל-{customer} כל חודש?",
+        "offerYes": "כל חודש ב-1",
+        "notNow": "לא עכשיו",
+        "cancel": "ביטול"
       },
     "officeBook": {
       "recordIncome": "רישום הכנסה",

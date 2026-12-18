@@ -48,6 +48,9 @@ export interface RepeatForm {
   endDate: string;
 }
 
+/** Every month on the 1st, from the next 1st, never ending: the form's start and the offer's one tap. */
+export const blankForm = (today: string): RepeatForm => ({ interval: 1, day: 1, firstDate: firstDateFor(1, today), endKind: 'none', count: '', endDate: '' });
+
 export function endOf(form: Pick<RepeatForm, 'endKind' | 'count' | 'endDate'>): RepeatEnd | null {
   if (form.endKind === 'none') return { kind: 'none' };
   if (form.endKind === 'date') return /^\d{4}-\d{2}-\d{2}$/.test(form.endDate) ? { kind: 'date', date: form.endDate } : null;

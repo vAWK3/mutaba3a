@@ -6,7 +6,7 @@ import { InPlaceConfirm } from '../InPlaceConfirm';
 import { RepeatGlyph } from '../DirectionalIcons';
 import { useToast } from '../Toast';
 import { useDocumentRepeat, useRepeatMutations } from '../../data/repeatQueries';
-import { repeatable, type RepeatSchedule } from '../../data/repeatRules';
+import { blankForm, repeatable, type RepeatSchedule } from '../../data/repeatRules';
 import { formatDay, todayInZone } from '../../format/dates';
 import { RepeatDrawer } from './RepeatDrawer';
 import { RepeatSummary } from './RepeatSummary';
@@ -18,7 +18,7 @@ import { trackRepeat } from '../../analytics/repeatAnalytics';
  * document; the schedules of its customer and type show their next date, Pause or Resume, Skip next (a date that is
  * due), Edit and End repeat (confirmed in place: what waits in To issue stays). Nothing here issues anything.
  */
-export function RepeatBlock({ profile, doc, canIssue }: { profile: HostedProfile; doc: IssuedDocument; canIssue: boolean }) {
+export function RepeatBlock({ profile, doc, canIssue, justIssued = false }: { profile: HostedProfile; doc: IssuedDocument; canIssue: boolean; justIssued?: boolean }) {
   const { t, language } = useLanguage();
   const toast = useToast();
   const today = todayInZone(profile.timezone);
@@ -27,11 +27,35 @@ export function RepeatBlock({ profile, doc, canIssue }: { profile: HostedProfile
   const [setting, setSetting] = useState(false);
   const [editing, setEditing] = useState<RepeatSchedule | null>(null);
   const [ending, setEnding] = useState<string | null>(null);
+  const [offerDone, setOfferDone] = useState(false);
   if (!canIssue || !repeatable(doc) || schedules.isError) return null;
   const live = schedules.data?.schedule ? [schedules.data.schedule] : [];
   const failed = () => toast(t('hosted.repeat.notSaved'));
+  // W2: just issued with nothing repeating (and not itself a repeat's date): "Issue this to X every month?", one tap.
+  const offered = justIssued && !offerDone && schedules.isSuccess && !schedules.data.schedule && !schedules.data.issuedFrom && live.length === 0;
+  const takeOffer = () =>
+    mutations.create.mutate(
+      { fromDocumentId: doc.id, ...offerBody(today) },
+      { onSuccess: (made) => { trackRepeat('document_repeat_set', { interval: 1, from: 'offer', end: 'none' }); toast(t('hosted.repeat.toastSet', { every: t(`hosted.repeat.every.${made.interval}`), next: made.next ? formatDay(made.next, language) : '' })); setOfferDone(true); }, onError: failed },
+    );
   return (
     <section className="hp-repeat" aria-label={t('hosted.repeat.title')} data-testid="repeat-block">
+      {offered && (
+        <div className="hp-repeat-offer" role="status" data-testid="repeat-offer">
+          <p className="hp-repeat-line">
+            <RepeatGlyph size={18} />
+            <strong>{t('hosted.repeat.offer', { customer: customerNameOf(doc) })}</strong>
+          </p>
+          <div className="hp-issued-actions">
+            <Button variant="primary" size="sm" isLoading={mutations.create.isPending} onClick={takeOffer} data-testid="repeat-offer-yes">
+              {t('hosted.repeat.offerYes')}
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => { trackRepeat('document_repeat_offer_declined'); setOfferDone(true); }} data-testid="repeat-offer-no">
+              {t('hosted.repeat.notNow')}
+            </Button>
+          </div>
+        </div>
+      )}
       {live.map((s) => (
         <div key={s.id} className="hp-repeat-row" data-testid="repeat-schedule">
           <p className="hp-repeat-line">
@@ -84,3 +108,11 @@ export function RepeatBlock({ profile, doc, canIssue }: { profile: HostedProfile
     </section>
   );
 }
+
+/** The offer's one-tap schedule: every month on the 1st from the next 1st, never ending. */
+function offerBody(today: string) {
+  const form = blankForm(today);
+  return { interval: form.interval, day: form.day, firstDate: form.firstDate, end: { kind: 'none' as const } };
+}
+
+const customerNameOf = (doc: IssuedDocument): string => (typeof doc.customer.name === 'string' ? doc.customer.name : '');

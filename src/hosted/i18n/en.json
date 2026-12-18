@@ -77,7 +77,12 @@
         "endAskNone": "End this repeat?",
         "repeating": "Repeating",
         "late": "Overdue",
-        "skip": "Skip"
+        "skip": "Skip",
+        "noRepeat": "Doesn’t repeat",
+        "offer": "Issue this to {customer} every month?",
+        "offerYes": "Every month on the 1st",
+        "notNow": "Not now",
+        "cancel": "Cancel"
       },
     "officeBook": {
       "recordIncome": "Record income",
