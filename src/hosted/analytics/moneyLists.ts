@@ -33,6 +33,6 @@ export function useIncomeListViewed(state: 'all' | 'to-collect' | 'collected', e
   }, [state, enabled]);
 }
 
-export function trackIncomeBucketOpened(bucket: 'to_issue' | 'without_document'): void {
+export function trackIncomeBucketOpened(bucket: 'to_issue' | 'without_document' | 'to_review'): void {
   void trackPortal('money_bucket_opened', { page: 'income', bucket });
 }

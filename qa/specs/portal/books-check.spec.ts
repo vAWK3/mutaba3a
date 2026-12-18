@@ -72,11 +72,11 @@ test('A batch is checked: the banner opens the report; Fix all, a one-tap fix an
     await expect(page.getByRole('button', { name: /Bezeq.*Possible/ })).toBeVisible();
   });
 
-  await step('Not a match moves it to Dismissed; Restore lists it again', async () => {
+  await step('Not a match moves it to Ignored; Restore lists it again', async () => {
     await page.getByRole('button', { name: /Bezeq.*Possible/ }).click();
     await page.getByRole('complementary').getByRole('button', { name: 'Not a match' }).click();
     await expect(page.getByRole('button', { name: /Bezeq.*Possible/ })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Dismissed · 1' }).click();
+    await page.getByRole('button', { name: 'Ignored · 1' }).click();
     await page.getByRole('button', { name: 'Restore' }).click();
     await expect(page.getByRole('button', { name: /Bezeq.*Possible/ })).toBeVisible();
   });
@@ -335,7 +335,7 @@ test('Both are right dismisses a pair and the check does not ask again', { tag: 
     await api.open(page, `${BASE}/check`);
     await card().getByRole('button', { name: 'Both are right' }).click();
     expect(api.calls('POST', new RegExp(`^/v1/books-check/findings/${BC.twin}/dismiss$`))).toHaveLength(1);
-    await expect(page.getByTestId('toast-live')).toHaveText(/Dismissed/);
+    await expect(page.getByTestId('toast-live')).toHaveText(/Ignored/);
     await expect(card()).toHaveCount(0);
   });
 
@@ -343,7 +343,7 @@ test('Both are right dismisses a pair and the check does not ask again', { tag: 
     await page.getByRole('button', { name: 'Check again' }).click();
     await expect.poll(() => api.calls('POST', /^\/v1\/books-check\/runs$/).length).toBe(1);
     await expect(card()).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Dismissed · 1' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ignored · 1' })).toBeVisible();
   });
 });
 

@@ -26,6 +26,7 @@ import { incomeDocumentState, incomeViewAvailable, incomeViewForDocuments, useIn
 import { IncomeDocumentsList, type IncomeListSearch } from '../views/IncomeDocumentsList';
 import { PageHeader } from '../views/shared';
 import { ReviewLine } from '../review/ReviewLine';
+import { IncomeStateFilter } from './IncomeStateFilter';
 import { IncomeViewSwitch } from './IncomeViewSwitch';
 import { OwedStrip } from './OwedStrip';
 
@@ -44,10 +45,11 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
   const { t } = useLanguage();
   const navigate = useNavigate();
   const facts = useIncomeViewFacts();
-  const requested: IncomeView = search.view ?? 'owed';
+  const layoutC = facts.documents === true;
+  // MUT-2073 (ADR-603): a business profile's Income opens on Documents; a bare address is All, `?view=owed` (an old link) To collect.
+  const requested: IncomeView = search.view ?? (layoutC ? 'documents' : 'owed');
   // MUT-2030 (layout C): on a business profile Owed and Received are Documents on To collect / Collected.
   const view = incomeViewAvailable(incomeViewForDocuments(requested, facts), facts);
-  const layoutC = facts.documents === true;
   const businessTerms = useBusinessTerms(profile);
   const docState = incomeDocumentState(requested, (INCOME_DOC_STATES as readonly string[]).includes(search.state ?? '') ? (search.state as (typeof INCOME_DOC_STATES)[number]) : undefined);
   const { filters: listSearch, drawer } = splitIncomeDrawer(search);
@@ -76,7 +78,7 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
     ) : undefined;
 
   // Layout C turns on once the setup read says issuing is here, so a business profile waits for it before drawing Owed or Received.
-  const waitsForSetup = (requested === 'to-issue' || (businessTerms && (requested === 'owed' || requested === 'received'))) && !facts.ready;
+  const waitsForSetup = (requested === 'to-issue' || (businessTerms && (search.view === undefined || requested === 'owed' || requested === 'received'))) && !facts.ready;
   return (
     <>
       <PageHeader help={view === 'owed' ? 'owed' : 'income'} title={t('hosted.destinations.income')}>
@@ -98,7 +100,11 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
           )}
         </span>
       </PageHeader>
-      <IncomeViewSwitch active={layoutC && view === 'to-issue' ? 'documents' : view} />
+      {layoutC ? (
+        <IncomeStateFilter active={view === 'to-issue' ? 'to-issue' : docState} setSearch={setSearch} />
+      ) : (
+        <IncomeViewSwitch active={view} />
+      )}
       <ReviewLine profileId={profile.id} />
       {waitsForSetup ? (
         <Skeleton />
@@ -142,7 +148,7 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
             const merged = Object.fromEntries(Object.entries({ ...kept, ...patch }).filter(([, v]) => v !== undefined));
             go(merged as IncomePageSearch);
           }}
-          onOpenToIssue={() => setSearch({ view: 'to-issue' } as IncomePageSearch)}
+          stateMenu
         />
       ) : facts.issuing ? (
         <>

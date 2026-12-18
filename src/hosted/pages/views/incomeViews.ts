@@ -23,6 +23,8 @@ export interface IncomeViewFacts {
    * are no chips, and their old links open Documents on To collect / Collected.
    */
   documents?: boolean;
+  /** MUT-2073: the review inbox (To review) is on, so the invoice inbox has no chip of its own and To review is its page. */
+  review?: boolean;
 }
 
 /** A chip is one of the page's views, or Invoices, which is the inbox's own page. */
@@ -53,6 +55,27 @@ export function incomeChipsFor(facts: IncomeViewFacts): IncomeChipOption[] {
     { value: 'documents', key: 'documents' },
   ];
   return [...lead, ...rest];
+}
+
+/** MUT-2073 (ADR-603, wireframe B): one entry of the State filter on Income's Documents. */
+export type IncomeStateValue = IncomeDocState | 'to-issue' | 'to-review';
+export interface IncomeStateOption {
+  value: IncomeStateValue;
+  /** `hosted.incomeDocuments.state.<key>` for To review, `hosted.invoices.tabs.<key>` and the filter's All for the rest. */
+  key: 'all' | 'owed' | 'received' | 'toIssue' | 'toAttach' | 'toReview';
+  count?: number;
+}
+
+/** The states a business profile can filter Income's Documents by: All · To collect · Collected, To issue (To attach while it issues elsewhere) where issuing is on, To review where an invoice inbox is. */
+export function incomeStatesFor(facts: Pick<IncomeViewFacts, 'invoices' | 'issuing' | 'issuesElsewhere' | 'review'>): IncomeStateOption[] {
+  const inbox = facts.invoices || facts.review;
+  return [
+    { value: 'all', key: 'all' },
+    { value: 'to-collect', key: 'owed' },
+    { value: 'collected', key: 'received' },
+    ...(facts.issuing ? [{ value: 'to-issue' as const, key: facts.issuesElsewhere ? ('toAttach' as const) : ('toIssue' as const) }] : []),
+    ...(inbox ? [{ value: 'to-review' as const, key: 'toReview' as const, ...(facts.invoices?.toReview ? { count: facts.invoices.toReview } : {}) }] : []),
+  ];
 }
 
 /** Where a view lives: Owed is the bare page, the others carry `?view=`; Invoices is its own page. */
@@ -91,7 +114,7 @@ export function useIncomeViewFacts(): IncomeViewFacts & { ready: boolean } {
   const elsewhere = issuesElsewhere(profile);
   // Ready once the setup read has settled, an error included: a later refetch of it must not put the page back to waiting.
   const ready = !setup.isLoading || setup.isFetched;
-  return { invoices: availability === 'on' && !reviewOn ? { toReview } : null, issuing: !!setup.data, issuesElsewhere: elsewhere, documents: businessTerms && !!setup.data && !elsewhere, ready };
+  return { invoices: availability === 'on' && !reviewOn ? { toReview } : null, issuing: !!setup.data, issuesElsewhere: elsewhere, documents: businessTerms && !!setup.data, review: reviewOn, ready };
 }
 
 /** Old Income addresses and the view each one is now (ADR-192 E1: no old link breaks). */
