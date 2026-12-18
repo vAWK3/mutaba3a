@@ -10595,6 +10595,7 @@ The book reuses the income drawers through a synthetic `HostedProfile` (`clientB
 | Overridden | What it said | Replaced by | Why | Date |
 |---|---|---|---|---|
 | ADR-159 §5 ("money records never enter an email"; no amount, currency or date in mail) | No mail names an amount, a currency, a date or a card | The four `card-trial-*` mails only name the plan, price before VAT, the trial's last day and charge day, the card's last 4 digits, the amount charged and the next payment's day (decision 6); `templates.test.ts` allow-lists exactly these | The terms and Visa's trial rules require the person be told what is charged, when, and to which card; Basel, 2026-12-12 | 2026-12-12 |
+| ADR-681 | The quote page carries its own language deck; the owner marks acceptance in place under the title (MUT-2214, epic MUT-2005, 2026-12-18) |  | 2026-12-18 |
 | Basel's 2026-11-02 "no card digits" call on the card-failed mails (MUT-533) | Mails never show the card's digits | Kept for `card-failed*`; the `card-trial-*` mails show the last 4 digits | Basel, 2026-12-12 (deck note, decision 1) | 2026-12-12 |
 
 **Consequences**:
@@ -12048,3 +12049,8 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 5. **A new mail category, `documentNotices`**, carries the quote-accepted mail and push (and MUT-2012's paper reminders).
 
 **Consequences.** Two additive tables, seven routes behind `QUOTE_ACCEPT`, one push kind, one bell kind, one mail. The UI tickets (portal `/q` page and owner side, phone) build on this.
+
+## ADR-681: The quote page carries its own language deck; the owner marks acceptance in place under the title (MUT-2214, epic MUT-2005, 2026-12-18)
+
+**Decision.** `/q#token` speaks the quote's language (it can be Hebrew) from its own deck beside the page, as `/s` does, and is a signed-out page. It counts its view and the Accept press the cookieless public-page way. The owner's Share link, Mark as accepted, Accepted chip and Undo sit in one block under the quote's title (no new Actions-menu items), shown only while the server sends `quote_accept`; an Accepted filter joins the quote states.
+**Consequences.** Arabic and Hebrew on the page stay draft until reviewed (MUT-2226). The `first` property of `quote_link_created` is inferred from the link's open count (the client does not see 201 vs 200). Number collision: renumber at integration.

@@ -27,6 +27,21 @@
     "loadingSlow": "עדיין נטען…"
   },
   "hosted": {
+      "quote": {
+        "accepted": "אושרה",
+        "shareLink": "שיתוף קישור",
+        "markAccepted": "סימון כמאושרת",
+        "undoMark": "ביטול",
+        "copy": "העתקה",
+        "copied": "הקישור הועתק",
+        "whatsapp": "וואטסאפ",
+        "mail": "מייל",
+        "mailSubject": "{number}",
+        "shareMessage": "{number}: {url}",
+        "markName": "שם",
+        "markDay": "תאריך",
+        "failed": "לא נשמר. נסו שוב."
+      },
     "officeBook": {
       "recordIncome": "רישום הכנסה",
       "band": "כרטסת {client}",
@@ -5257,7 +5272,8 @@
           "partly": "הופקו חלקית",
           "converted": "הופקו",
           "expired": "פג תוקפן",
-          "cancelled": "בוטלו"
+          "cancelled": "בוטלו",
+          "accepted": "אושרה"
         },
         "chip": {
           "quotes": "הצעות מחיר",

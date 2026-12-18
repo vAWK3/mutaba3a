@@ -27,6 +27,21 @@
     "loadingSlow": "ما زلنا نحمّل…"
   },
   "hosted": {
+      "quote": {
+        "accepted": "مقبول",
+        "shareLink": "مشاركة الرابط",
+        "markAccepted": "تسجيل القبول",
+        "undoMark": "تراجع",
+        "copy": "نسخ",
+        "copied": "نُسخ الرابط",
+        "whatsapp": "واتساب",
+        "mail": "بريد",
+        "mailSubject": "{number}",
+        "shareMessage": "{number}: {url}",
+        "markName": "الاسم",
+        "markDay": "التاريخ",
+        "failed": "لم يُحفظ. حاول مجددًا."
+      },
     "officeBook": {
       "recordIncome": "تسجيل دخل",
       "band": "دفتر {client}",
@@ -5338,7 +5353,8 @@
           "partly": "صدر جزئيًا",
           "converted": "صدر",
           "expired": "منتهي",
-          "cancelled": "ملغى"
+          "cancelled": "ملغى",
+          "accepted": "مقبول"
         },
         "chip": {
           "quotes": "عروض الأسعار",

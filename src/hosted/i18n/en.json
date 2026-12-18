@@ -27,6 +27,21 @@
     "loadingSlow": "Still loading…"
   },
   "hosted": {
+      "quote": {
+        "accepted": "Accepted",
+        "shareLink": "Share link",
+        "markAccepted": "Mark as accepted",
+        "undoMark": "Undo",
+        "copy": "Copy",
+        "copied": "Link copied",
+        "whatsapp": "WhatsApp",
+        "mail": "Mail",
+        "mailSubject": "{number}",
+        "shareMessage": "{number}: {url}",
+        "markName": "Name",
+        "markDay": "Date",
+        "failed": "Not saved. Try again."
+      },
     "officeBook": {
       "recordIncome": "Record income",
       "band": "{client} · client book",
@@ -5035,7 +5050,8 @@
           "partly": "Partly issued",
           "converted": "Issued",
           "expired": "Expired",
-          "cancelled": "Cancelled"
+          "cancelled": "Cancelled",
+          "accepted": "Accepted"
         },
         "chip": {
           "quotes": "Quotes",

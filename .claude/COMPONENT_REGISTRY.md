@@ -3167,3 +3167,6 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 
 ## Home Add lane (MUT-2090)
 `src/hosted/pages/home/add/`: `AddLane` (three cards under an sr-only "Add" heading), `ReceiptsAction`, `IncomeAction`, `StatementsAction` (the statements card and its `StatementRow`s), `StatementDay` (Automatic + 1-28 grid, `aria-pressed`, arrows). `src/hosted/components/paymentAccounts/AccountName.tsx` (`<AccountName>`: "Isracard •••• 4821", the name in a `<bdi>`, the digits an LTR run that never shrinks) with `accountNaming.ts` (`useKindWord`, `accountText`). Pure rules in `src/hosted/data/statementRows.ts`; data in `statementScheduleQueries.ts` (`useStatementSchedule`, `useSetStatementDay`). Tests: `StatementsLane.test.tsx`, `statementRows.test.ts`.
+
+## QuoteLinkPage, QuoteAcceptBlock (MUT-2214)
+- `src/hosted/pages/quote-link/`: the public `/q` page and its own three-language deck (the quote's language, as the statement page). `pages/views/issued/QuoteAcceptBlock.tsx`: the owner's Share link, Mark as accepted, Accepted chip and Undo on a quote's page. Helpers in `data/quoteAccept.ts`.

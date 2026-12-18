@@ -416,6 +416,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.201.0': '012b69539863cddbf75cd96a273c52f6132b4677d4cbde69dbe2c2bf178aed4a',
   // MUT-2138: category_created place gains bill.
   '2.202.0': 'f179c76bd4d2e1fe56620adea0b05316dae5566fad22858b1df82fa530342aa0',
+  // MUT-2214 (epic MUT-2005): quote_page_viewed and quote_accept_clicked, the quote page's two cookieless counts; stands for 2.203.0 to 2.205.0 as stacked.
+  '2.206.0': 'b8312b0c33cb96bde74b98ef5c11c090cbeb05f16817f083927a6f024be01374',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -1011,6 +1013,11 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       home_statement_tapped: ['ios', 'android'],
       bell_opened: ['portal', 'ios', 'android'],
       bell_item_opened: ['portal', 'ios', 'android'],
+      // MUT-2010 (contract 2.203.0) and MUT-2214 (2.206.0): the quote's accept link, Mark as accepted, and the public page's two counts.
+      quote_link_created: ['portal', 'ios', 'android'],
+      quote_marked_accepted: ['portal', 'ios', 'android'],
+      quote_page_viewed: ['portal'],
+      quote_accept_clicked: ['portal'],
     });
   });
 
