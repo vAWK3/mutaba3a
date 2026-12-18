@@ -3,6 +3,7 @@ import { wholeUnits } from '../format/reportFormat';
 import type { Currency, HostedProfile, Me, Verdict } from '../api/client';
 import { canReadReports, type Period } from './reports';
 import { billingGateOf } from './trialPrompt';
+import { visibleProfiles } from './visibleProfiles';
 
 /**
  * The Glance (MUT-448): GET /v1/summaries/verdict shaped into the ledger's hero, rows, owed line and footnote. The
@@ -177,9 +178,11 @@ export function allLocked(profiles: readonly HostedProfile[], me: Pick<Me, 'bill
  * (ADR-204 D2 counts owned, co-owned and OWNER firms only). The Glance lists them as link-only rows, "Not in this
  * total", so the corner icon never strands their Reports. `verdict` null: the verdict counted nothing (404).
  */
-export function outsideProfiles(profiles: readonly HostedProfile[], verdict: Verdict | null, me: Pick<Me, 'billingStanding'>): HostedProfile[] {
+export function outsideProfiles(profiles: readonly HostedProfile[], verdict: Verdict | null, me: Pick<Me, 'billingStanding'> & { user?: Pick<Me['user'], 'personalHidden'> | null }): HostedProfile[] {
+  // MUT-2120: a hidden Personal is not listed, not even as a "Not in this total" row.
+  const shown = visibleProfiles(me, profiles);
   const counted = new Set([...(verdict?.profiles ?? []).map((p) => p.profileId), ...(verdict?.unavailable ?? []).map((u) => u.profileId)]);
-  return profiles.filter((p) => !counted.has(p.id) && canReadReports(p) && billingGateOf(me, p) !== 'locked');
+  return shown.filter((p) => !counted.has(p.id) && canReadReports(p) && billingGateOf(me, p) !== 'locked');
 }
 
 /** Review: every profile the verdict counts is locked (the person's own all lapsed while a staffed firm is open). */

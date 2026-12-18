@@ -14,13 +14,11 @@ const BILLS = `/p/${OFFICE_A}/expenses/bills`;
 const drawerOf = (page: Page, name: string | RegExp) => page.getByRole('dialog', { name });
 const PAPER = { source: 'PAPER', receiptId: 'paper-1', creditId: null, billPaymentId: null, kind: 'DELIVERY_NOTE', number: '5534', date: '2026-12-10', fileType: 'PDF', amount: null };
 
-/** The bill's read gains `linked`, and the link and unlink routes change it. */
+/**
+ * The link and unlink routes change the bill's `linked` (the FakeApi answers it on the bill's read from `billLinked`). The
+ * FakeApi's own catch-all /v1 route is registered inside `api.open` and the latest route wins, so this runs in `api.open`'s
+ * `beforeGoto`: after the FakeApi's route, before the page loads. */
 async function papersOnBill(page: Page, billId: string, linked: Array<Record<string, unknown>>) {
-  await page.route(new RegExp(`/v1/bills/${billId}$`), async (route) => {
-    if (route.request().method() !== 'GET') return route.fallback();
-    const response = await route.fetch();
-    return route.fulfill({ response, json: { ...(await response.json()), linked } });
-  });
   await page.route(new RegExp(`/v1/bills/${billId}/link-matches$`), (route) => route.fulfill({ json: { items: [] } }));
   await page.route(new RegExp(`/v1/bills/${billId}/papers(/.*)?$`), (route) => {
     const method = route.request().method();
@@ -33,15 +31,15 @@ async function papersOnBill(page: Page, billId: string, linked: Array<Record<str
 const world = (extra: Record<string, unknown> = {}, linked: Array<Record<string, unknown>> = []) => {
   const bill = stubBill(1, TODAY);
   const note = libraryReceipt(1, { filename: 'dn-5534.pdf', receivedOn: TODAY, documentKind: 'DELIVERY_NOTE' } as never);
-  const api = new FakeApi({ profiles: [FIRM], bills: [bill], receipts: [note], extraFeatures: ['linked_papers'], ...extra });
+  const api = new FakeApi({ profiles: [FIRM], bills: [bill], receipts: [note], extraFeatures: ['linked_papers'], billLinked: { [bill.id]: linked }, ...extra });
   return { api, bill, note, linked };
 };
 
 test('A To-review delivery note is linked to a bill and shows as a paper row', { tag: '@portal.linked-papers.link-from-bill' }, async ({ page, step }) => {
   const { api, bill, linked } = world();
-  await papersOnBill(page, bill.id, linked);
+  const papers = () => papersOnBill(page, bill.id, linked);
   await step('Open a bill with no papers', async () => {
-    await api.open(page, `${BILLS}?bill=${bill.id}`);
+    await api.open(page, `${BILLS}?bill=${bill.id}`, 'en', { beforeGoto: papers });
     await expect(drawerOf(page, bill.vendor).getByRole('button', { name: 'Link a document' })).toBeVisible();
   });
   await step('Press Link a document', async () => {
@@ -61,9 +59,9 @@ test('A To-review delivery note is linked to a bill and shows as a paper row', {
 
 test('A receipt is attached to the payment that has none', { tag: '@portal.linked-papers.attach-to-payment' }, async ({ page, step }) => {
   const { api, bill, linked } = world();
-  await papersOnBill(page, bill.id, linked);
+  const papers = () => papersOnBill(page, bill.id, linked);
   await step('Open a bill with one payment and no receipt on it', async () => {
-    await api.open(page, `${BILLS}?bill=${bill.id}`);
+    await api.open(page, `${BILLS}?bill=${bill.id}`, 'en', { beforeGoto: papers });
     await drawerOf(page, bill.vendor).getByRole('button', { name: 'Record payment' }).click();
     await drawerOf(page, /Record payment/).getByRole('button', { name: 'Record payment' }).click();
   });
@@ -78,9 +76,9 @@ test('A receipt is attached to the payment that has none', { tag: '@portal.linke
 
 test('A credit note on an open bill leads to Apply, not a paper link', { tag: '@portal.linked-papers.apply-credit' }, async ({ page, step }) => {
   const { api, bill, linked } = world({ extraFeatures: ['linked_papers', 'supplier_credits'] });
-  await papersOnBill(page, bill.id, linked);
+  const papers = () => papersOnBill(page, bill.id, linked);
   await step('Open an open bill with supplier credits on', async () => {
-    await api.open(page, `${BILLS}?bill=${bill.id}`);
+    await api.open(page, `${BILLS}?bill=${bill.id}`, 'en', { beforeGoto: papers });
   });
   await step('Press Link a document and choose a To-review credit note', async () => {
     await drawerOf(page, bill.vendor).getByRole('button', { name: 'Link a document' }).click();
@@ -94,7 +92,7 @@ test('A credit note on an open bill leads to Apply, not a paper link', { tag: '@
 test('A delivery note is uploaded onto an issued document and shows after its chain', { tag: '@portal.linked-papers.link-from-issued' }, async ({ page, step }) => {
   // MUT-2200: the fake's issued document carries `papers` while `linked_papers` is on; the paper routes change it.
   const invoice = { docType: 'TAX_INVOICE' as const, number: 1, customerName: 'Northwind Labs', gross: '118.00', documentDate: TODAY, papers: [] };
-  const api = new FakeApi({ profiles: [FIRM], invoicing: 'ready', clients: 1, issuedDocs: { [OFFICE_A]: [invoice] }, extraFeatures: ['linked_papers'] });
+  const api = new FakeApi({ profiles: [FIRM], invoicing: 'ready', clients: 1, issuedDocs: { [OFFICE_A]: [invoice] }, extraFeatures: ['linked_papers', 'document_actions'] });
   const documentId = uid(0xd0, 500);
   await step('Open an issued tax invoice', async () => {
     await api.open(page, `/p/${OFFICE_A}/documents/issued/${documentId}`);
@@ -115,9 +113,9 @@ test('A delivery note is uploaded onto an issued document and shows after its ch
 
 test('Files dropped on the list open the kind step one at a time', { tag: '@portal.linked-papers.drop' }, async ({ page, step }) => {
   const { api, bill, linked } = world();
-  await papersOnBill(page, bill.id, linked);
+  const papers = () => papersOnBill(page, bill.id, linked);
   await step('Open a bill and drag a file over Linked documents', async () => {
-    await api.open(page, `${BILLS}?bill=${bill.id}`);
+    await api.open(page, `${BILLS}?bill=${bill.id}`, 'en', { beforeGoto: papers });
     const list = drawerOf(page, bill.vendor).getByTestId('linked-documents');
     const data = await page.evaluateHandle(() => {
       const transfer = new DataTransfer();
@@ -136,12 +134,14 @@ test('Files dropped on the list open the kind step one at a time', { tag: '@port
 
 test('Link to… on a To-review file picks a target, links and says where it went', { tag: '@portal.linked-papers.link-to' }, async ({ page, step }) => {
   const { api, note, bill, linked } = world();
-  await papersOnBill(page, bill.id, linked);
-  await page.route(/\/v1\/receipts\/[^/]+\/link-targets/, (route) =>
-    route.fulfill({ json: { matches: [], bills: [{ type: 'bill', id: bill.id, title: bill.vendor, number: bill.reference, docType: null, date: TODAY, amount: '1170.00', currency: 'ILS' }], expenses: [], issued: [] } }),
-  );
+  const papers = async () => {
+    await papersOnBill(page, bill.id, linked);
+    await page.route(/\/v1\/receipts\/[^/]+\/link-targets/, (route) =>
+      route.fulfill({ json: { matches: [], bills: [{ type: 'bill', id: bill.id, title: bill.vendor, number: bill.reference, docType: null, date: TODAY, amount: '1170.00', currency: 'ILS' }], expenses: [], issued: [] } }),
+    );
+  };
   await step('Open a To-review file and press Link to…', async () => {
-    await api.open(page, `/p/${OFFICE_A}/expenses/receipts/${note.id}`);
+    await api.open(page, `/p/${OFFICE_A}/expenses/receipts/${note.id}`, 'en', { beforeGoto: papers });
     await page.getByRole('button', { name: 'Link to…' }).click();
   });
   await step('Search a bill and choose it', async () => {
@@ -157,9 +157,9 @@ test('Link to… on a To-review file picks a target, links and says where it wen
 
 test('Unlink removes the paper with no confirm and Undo puts it back', { tag: '@portal.linked-papers.unlink-undo' }, async ({ page, step }) => {
   const { api, bill, linked } = world({}, [PAPER]);
-  await papersOnBill(page, bill.id, linked);
+  const papers = () => papersOnBill(page, bill.id, linked);
   await step('Open a paper on a bill', async () => {
-    await api.open(page, `${BILLS}?bill=${bill.id}`);
+    await api.open(page, `${BILLS}?bill=${bill.id}`, 'en', { beforeGoto: papers });
     await drawerOf(page, bill.vendor).getByRole('button', { name: /Delivery note/ }).click();
   });
   await step('Press Unlink', async () => {
@@ -174,10 +174,10 @@ test('Unlink removes the paper with no confirm and Undo puts it back', { tag: '@
 
 test('A read-only person sees the papers and no Link row or Unlink', { tag: '@portal.linked-papers.read-only' }, async ({ page, step }) => {
   const { bill, linked } = world({}, [PAPER]);
-  const api = new FakeApi({ profiles: [{ ...FIRM, role: 'ACCOUNTANT' as never }], bills: [bill], extraFeatures: ['linked_papers'] });
-  await papersOnBill(page, bill.id, linked);
+  const api = new FakeApi({ profiles: [{ ...FIRM, billsAccess: 'read' as const }], bills: [bill], extraFeatures: ['linked_papers'], billLinked: { [bill.id]: linked } });
+  const papers = () => papersOnBill(page, bill.id, linked);
   await step('Open a bill with a paper as a read-only role', async () => {
-    await api.open(page, `${BILLS}?bill=${bill.id}`);
+    await api.open(page, `${BILLS}?bill=${bill.id}`, 'en', { beforeGoto: papers });
     const drawer = drawerOf(page, bill.vendor);
     await expect(drawer.getByRole('heading', { name: 'Linked documents' })).toBeVisible();
     await expect(drawer.getByRole('button', { name: 'Link a document' })).toHaveCount(0);

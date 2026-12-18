@@ -1475,6 +1475,13 @@ test('A new expense is saved without a customer field in sight', { tag: '@portal
     await drawer.getByRole('combobox', { name: 'Category' }).click();
     await drawer.getByRole('option', { name: 'Travel' }).click();
     await drawer.getByRole('button', { name: 'Save' }).click();
+    // The save asks to be confirmed (Undo or Confirm, a 6 s countdown). Focus starts on Confirm, so Enter confirms; the
+    // harness's own Confirm handler (qa.ts) only runs on a locator action, so a key press leaves the confirming to the spec.
+    await expect(page.getByTestId('save-moment-confirm')).toBeFocused();
+    await page.keyboard.press('Enter');
+  });
+  await step('The expense is sent', async () => {
+    await expect.poll(() => api.last('POST', /^\/v1\/expenses$/)?.body).toBeTruthy();
   });
   expect(api.last('POST', /^\/v1\/expenses$/)?.body).not.toHaveProperty('customerId');
 });
