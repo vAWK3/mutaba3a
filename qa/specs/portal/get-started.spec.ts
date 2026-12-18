@@ -40,7 +40,7 @@ test('Home shows the Get started card with the steps that apply and how far alon
     const region = card(page, 'Get started');
     await expect(region.getByText('1 / 4')).toBeVisible();
     await expect(region.getByRole('button', { name: 'Connect the Tax Authority' })).toBeVisible();
-    await expect(region.getByRole('button', { name: 'Scan your first receipt Done' })).toBeVisible();
+    await expect(region.getByRole('button', { name: 'Scan your first document Done' })).toBeVisible();
     await expect(region).not.toContainText('₪');
   });
 });
@@ -114,7 +114,7 @@ test('Hide removes the card for good, and You › Get started still lists every 
     await api.open(page, `${HOME}/you/get-started`, 'en');
     const main = page.locator('.hp-you-box');
     await expect(main.getByRole('button')).toHaveCount(4);
-    await expect(main.getByRole('button', { name: 'Scan your first receipt Done' })).toBeVisible();
+    await expect(main.getByRole('button', { name: 'Scan your first document Done' })).toBeVisible();
     await expect(main.getByRole('button', { name: 'Connect the Tax Authority' })).toBeVisible();
     await attachScreenshot(page, 'en-portal-get-started-hub');
   });

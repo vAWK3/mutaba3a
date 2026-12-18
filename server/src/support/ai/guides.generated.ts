@@ -327,7 +327,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "he": "חיבור Claude"
     },
     "lead": {
-      "ar": "يستطيع Claude الخاص بك قراءة سجلاتك، وإضافة المصروفات عندما توافق عليها في المحادثة.",
+      "ar": "يستطيع Claude الخاص بك قراءة سجلاتك، وإضافة المصاريف عندما توافق عليها في المحادثة.",
       "en": "Your own Claude can read your records and, when you approve it in the chat, add expenses.",
       "he": "ה-Claude שלכם יכול לקרוא את הרשומות שלכם, ולהוסיף הוצאות כשתאשרו בשיחה."
     },
@@ -472,7 +472,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       },
       {
         "text": {
-          "ar": "عند «ماذا ستتابع؟» اختر «لعمل تجاري» أو «لمصروفاتي الشخصية».",
+          "ar": "عند «ماذا ستتابع؟» اختر «لعمل تجاري» أو «لمصاريفي الشخصية».",
           "en": "At What will you track?, choose For a business or For my own expenses."
         },
         "scene": "guide-signup-2"
@@ -493,7 +493,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       }
     ],
     "note": {
-      "ar": "تتابع مصروفاتك الشخصية؟ اقرأ الشاشات الثلاث ثم اضغط «صوّر إيصالًا».",
+      "ar": "تتابع مصاريفك الشخصية؟ اقرأ الشاشات الثلاث ثم اضغط «صوّر إيصالًا».",
       "en": "Tracking your own expenses? Read the three screens, then press Scan a receipt."
     }
   },
@@ -683,7 +683,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       },
       {
         "text": {
-          "ar": "اضغط «تسجيل دفعة». يصبح القيد «مسدَّد» أو «مدفوع جزئياً».",
+          "ar": "اضغط «تسجيل دفعة». يصبح القيد «مسدّد» أو «مدفوع جزئياً».",
           "en": "Press Record payment. The entry shows Settled or Partly paid.",
           "he": "לחצו «רישום תשלום». הרשומה תציג «מסולק» או «שולמה חלקית»."
         },
@@ -842,7 +842,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "expense-drawer"
     ],
     "title": {
-      "ar": "تسجيل الدخل والمصروفات",
+      "ar": "تسجيل الدخل والمصاريف",
       "en": "Record income and expenses",
       "he": "רישום הכנסות והוצאות"
     },
@@ -871,7 +871,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       },
       {
         "text": {
-          "ar": "اختر فئة للمصروف، أو «مستلم» أو «مستحق» للدخل. المستحق يحتاج إلى زبون.",
+          "ar": "اختر فئة للمصروف، أو «مستلَم» أو «مستحق» للدخل. المستحق يحتاج إلى زبون.",
           "en": "Pick a category for an expense, or Received or Owed for income. Owed needs a client.",
           "he": "בחרו קטגוריה להוצאה, או «התקבל» או «חובות פתוחים» להכנסה. חוב פתוח דורש לקוח."
         },
@@ -892,7 +892,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "he": "כדי להוסיף תאריך, הערה או קבלה, השתמשו ב«להוסיף משהו?» אחרי השמירה."
     },
     "ifStuck": {
-      "ar": "على الويب: «المصروف» ثم «تسجيل مصروف»، أو «المستلَم» ثم «+ إضافة دخل». الدخل المستلم يأخذ تاريخ اليوم أو ما قبله. وإن أخطأت فاضغط «تراجع» خلال ثوانٍ لإلغاء الحفظ.",
+      "ar": "على الويب: «المصروف» ثم «تسجيل مصروف»، أو «المستلَم» ثم «+ إضافة دخل». الدخل المستلَم يأخذ تاريخ اليوم أو ما قبله. وإن أخطأت فاضغط «تراجع» خلال ثوانٍ لإلغاء الحفظ.",
       "en": "On the web: Spent, then Record expense, or Received, then + Add income. Received income takes today's date or an earlier one. Press Undo within a few seconds to take back a save.",
       "he": "באתר: «הוצאות» ואז «רישום הוצאה», או «התקבל» ואז «הוספת הכנסה». הכנסה שהתקבלה מקבלת את תאריך היום או תאריך מוקדם יותר. אם טעיתם, לחצו «ביטול פעולה» תוך שניות כדי לבטל את השמירה."
     }
@@ -1031,7 +1031,7 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
       "he": "לראות לאן הלך הכסף ומי שילם"
     },
     "lead": {
-      "ar": "يعرض تقرير الملف المصروفات حسب الفئة والزبائن الذين دفعوا في الفترة.",
+      "ar": "يعرض تقرير الملف المصاريف حسب الفئة والزبائن الذين دفعوا في الفترة.",
       "en": "A profile's report shows spending by category and the clients who paid in the period.",
       "he": "דוח הפרופיל מציג הוצאות לפי קטגוריה, ואת הלקוחות ששילמו בתקופה."
     },
