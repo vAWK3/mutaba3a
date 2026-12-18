@@ -491,8 +491,11 @@ import { pickOffice } from '../accountants/office.js';
  * 42 (MUT-2088, ADR-640): `paymentAccounts` gained `statementDay` (null on every account a device holds: learning).
  * 43 (MUT-2136, ADR-648): `expCats` gained `groupKey` (null on every category a device holds: resolved
  *    from the preset entry). (`orgs` gained an optional `categoriesReviewedAt`, written only once set.)
+ * 44 (MUT-1899, ADR-662 d7): `orgs` gained `moneyOwnerMtb3aAt` (null on every profile a device holds).
+ * 45 (MUT-2057, ADR-670): `cheques` gained `returnedOn`, `returnReasonCode`, `returnReasonNote`, `bankFeeMinor`,
+ *    `bankFeeCurrency` and `feeExpenseId` (null on every cheque a device holds).
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 44;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 45;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
