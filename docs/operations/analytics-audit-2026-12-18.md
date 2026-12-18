@@ -33,6 +33,7 @@ Status: ok / gap / fixed (this audit).
 
 - `scripts/__tests__/analytics-taxonomy.test.ts` and `analytics-lint.test.ts`: 149 passed (main, 2.196.0).
 - Phone copy: `analytics_contract.dart` `contractVersion = '2.196.0'` matches `main`.
+- **Update (orchestrator, 2026-12-18):** MUT-2073 merged at 2.197.0 on `main` (067d74ddf); MUT-2136 and MUT-2138 must re-bump to 2.198.0. Flags decided ON in the next release: ISSUE_FIRST, DOCUMENT_FLOW, DELIVERY_NOTES, LINKED_PAPERS, TAX_DETAILS_REQUIRED, QUOTES, CATEGORY_SETUP (all seven are in the table above); ACCOUNTING_EXPORT stays off (no UI, no events needed).
 - **Version collision, for the orchestrator**: `feature/mut-2136-category-groups-templates` and `feature/mut-2138-category-picker` both carry 2.197.0 (6 new events); `feature/mut-2073-income-opens-documents` also says 2.197.0 with no new events; `feature/mut-2150-expenses-header-one-row` still says 2.196.0 and is behind main (lacks `books_check_record_undone`). The first of these to merge keeps 2.197.0; the next must rebase, re-take `events.json`, bump to the next minor, and re-run the taxonomy test and the phone sha fixture. I did not edit these branches.
 - `feature/mut-2136`/`2138`: portal emitters missing for `categories_review_*`, `category_offer_applied`, `expense_client_switch_toggled`. Owner: the MUT-2136/2138 builders, before merge (never skip analytics events).
 
