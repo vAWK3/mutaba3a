@@ -416,6 +416,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.201.0': '012b69539863cddbf75cd96a273c52f6132b4677d4cbde69dbe2c2bf178aed4a',
   // MUT-2138: category_created place gains bill.
   '2.202.0': 'f179c76bd4d2e1fe56620adea0b05316dae5566fad22858b1df82fa530342aa0',
+  // MUT-2274 (epic MUT-2005): pay_methods_changed {scope, count, has_bank}; customer_reminder_sent and serverEvents.customer_reminded gain has_pay_methods; `serverEvents` documents pay_page_opened and pay_method_used (the statement page's beacon). Stacked on MUT-2006 (2.203.0, not pinned on its branch); 2.204.0 to 2.206.0 are taken on integration/mut-2005-mini-crm.
+  '2.207.0': 'c85babe10348e0c03181bf7c50fa8a296f25262c3b5a7e4ea91fea97d8a2974e',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -977,6 +979,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-582: the partner funnel (the link page is the portal's; the rest follow on the phone with MUT-584).
       partner_link_opened: ['portal'],
       partner_signup_attributed: ['portal', 'ios', 'android'],
+      // MUT-2006, MUT-2274 (epic MUT-2005): reminders and the ways to pay they carry.
+      customer_reminder_sent: ['portal', 'ios', 'android'],
+      pay_methods_changed: ['portal', 'ios', 'android'],
       partner_page_viewed: ['portal', 'ios', 'android'],
       partner_link_copied: ['portal', 'ios', 'android'],
       // MUT-982/983/984/985 (epic MUT-977): accountant messages; the client's two also come from the phone.
@@ -1170,6 +1175,8 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
       // MUT-2167/MUT-2168 (2.185.0, ADR-642): a tax invoice for a receipt or for a transaction invoice's open amount.
       applies_to_type: ['receipt', 'transaction_invoice'],
       // MUT-2143 / MUT-2171 (2.188.0, 2.189.0): a delivery note's facts, as booleans, buckets and a count only.
+      // MUT-2056 (2.202.0): an order number was on the document.
+      has_order_ref: 'boolean',
       prices_shown: 'boolean',
       lines_prefilled: 'boolean',
       unit_kind: ['head', 'weight', 'other', 'mixed', 'none'],
