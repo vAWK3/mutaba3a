@@ -864,7 +864,7 @@ describe('expense categories', () => {
     const list = () => h.app.request('/v1/expense-categories', { headers: p.as(a.org.id) });
     const first = await read(await list());
     expect(first.items.map((c: Loose) => c.name)).toEqual(LAW_FIRM_PRESET.map((c) => c.nameAr));
-    expect(first.items[0]).toEqual({ id: expect.any(String), name: LAW_FIRM_PRESET[0]!.nameAr, presetKey: LAW_FIRM_PRESET[0]!.key, color: LAW_FIRM_PRESET[0]!.color, archived: false, group: { key: 'workplace', order: 1, name: 'مكان العمل' }, icon: 'workplace', expenseCount: 0, version: 1, createdAt: expect.any(String), updatedAt: expect.any(String) });
+    expect(first.items[0]).toEqual({ id: expect.any(String), name: LAW_FIRM_PRESET[0]!.nameAr, presetKey: LAW_FIRM_PRESET[0]!.key, otherNames: [LAW_FIRM_PRESET[0]!.name, LAW_FIRM_PRESET[0]!.nameHe], color: LAW_FIRM_PRESET[0]!.color, archived: false, group: { key: 'workplace', order: 1, name: 'مكان العمل' }, icon: 'workplace', expenseCount: 0, version: 1, createdAt: expect.any(String), updatedAt: expect.any(String) });
     await list();
     const seeded = (await h.store.audit.list(a.org.id, { action: 'expense_category.seeded' }, { limit: 10, cursor: null })).items;
     expect(seeded).toHaveLength(1);
