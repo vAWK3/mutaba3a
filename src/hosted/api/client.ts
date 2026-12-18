@@ -1781,6 +1781,7 @@ export const api = {
     request<Schemas['PaperLinked']>('DELETE', `/v1/bills/${encodeURIComponent(billId)}/papers/${encodeURIComponent(receiptId)}`, { profileId }),
   billLinkMatches: (profileId: string, billId: string, signal?: AbortSignal) => request<Schemas['LinkMatches']>('GET', `/v1/bills/${encodeURIComponent(billId)}/link-matches`, { profileId, signal }),
   expenseLinkMatches: (profileId: string, expenseId: string, signal?: AbortSignal) => request<Schemas['LinkMatches']>('GET', `/v1/expenses/${encodeURIComponent(expenseId)}/link-matches`, { profileId, signal }),
+  issuedLinkMatches: (profileId: string, documentId: string, signal?: AbortSignal) => request<Schemas['LinkMatches']>('GET', `/v1/issued-documents/${encodeURIComponent(documentId)}/link-matches`, { profileId, signal }),
   startIssuedPaper: (profileId: string, documentId: string, body: Schemas['CreateIssuedPaperRequest']) =>
     request<Schemas['CreateIssuedPaperResponse']>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/papers`, { profileId, body }),
   completeIssuedPaper: (profileId: string, documentId: string, attachmentId: string) =>

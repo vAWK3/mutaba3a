@@ -53,6 +53,15 @@ function renderIt(extra: Partial<LinkedPapersProps> = {}) {
 }
 
 describe('Linked documents with papers (MUT-2178)', () => {
+  it('every row has a leading icon from the set, Other included (MUT-2200)', () => {
+    const other: LinkedRowModel = { ...paper, key: 'PAPER:r2', kind: 'OTHER', number: null, fileId: 'r2' };
+    const order: LinkedRowModel = { ...paper, key: 'PAPER:r3', kind: 'ORDER', number: '12', fileId: 'r3' };
+    renderIt({ rows: [paper, other, order] });
+    const rows = screen.getAllByRole('button').filter((b) => b.classList.contains('hp-you-row') && !b.textContent?.includes('Link a document'));
+    expect(rows).toHaveLength(3);
+    for (const row of rows) expect(row.querySelector('svg')).not.toBeNull();
+  });
+
   it('write access, no rows: the Link row alone, no heading', () => {
     renderIt();
     expect(screen.getByRole('button', { name: 'Link a document' })).toBeInTheDocument();

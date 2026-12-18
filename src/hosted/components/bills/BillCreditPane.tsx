@@ -3,9 +3,11 @@ import { Button } from '../../../components/ui/Button';
 import { ErrorIcon } from '../../../components/icons/generated';
 import { useLanguage } from '../../../lib/i18n/core';
 import { trackPortal } from '../../analytics/portalAnalytics';
-import type { BillDetail, HostedProfile, SupplierCredit } from '../../api/client';
+import type { BillDetail, ExpenseDetail, HostedProfile, SupplierCredit } from '../../api/client';
 import { useAttemptKey } from '../../data/attemptKey';
 import { canonicalAmount, leftAfter } from '../../data/billRules';
+import { creditSubjectOf } from '../../data/supplierCreditRules';
+import { MoneyStrip } from '../MoneyStrip';
 import { useApplySupplierCredit, useOpenCredits, useReverseSupplierCredit } from '../../data/supplierCreditQueries';
 import { ageBucket, applyAmountError, applyCap, creditRefusal, namesBill } from '../../data/supplierCreditRules';
 import { formatDay } from '../../format/dates';
@@ -23,13 +25,20 @@ import { BillAmounts } from './BillAmounts';
  */
 const FORM_ID = 'hosted-bill-credit-form';
 
-export function BillCreditPane({ profile, bill, onBack, onDone, onClose, onReread }: { profile: HostedProfile; bill: BillDetail; onBack: () => void; onDone: (left: string) => void; onClose: () => void; onReread: () => void }) {
+/**
+ * MUT-2200 (R6 of MUT-2175): the same pane for an expense. Pass `bill` or `expense`; the subject (supplier, currency, what is left to
+ * set a credit against) is read once and the rest is unchanged. An expense has no number to match a credit note's reference.
+ */
+export function BillCreditPane({ profile, bill: billProp, expense, onBack, onDone, onClose, onReread }: { profile: HostedProfile; bill?: BillDetail; expense?: ExpenseDetail; onBack: () => void; onDone: (left: string) => void; onClose: () => void; onReread: () => void }) {
   const { t, language } = useLanguage();
   const showToast = useToast();
   const attempt = useAttemptKey();
   const apply = useApplySupplierCredit(profile.id);
   const reverse = useReverseSupplierCredit(profile.id);
   const ids = { amount: useId(), group: useId() };
+  const subject = creditSubjectOf(billProp ? { kind: 'bill', bill: billProp } : { kind: 'expense', expense: expense as ExpenseDetail });
+  // Only the fields the pane reads; an expense answers with the same names as a bill.
+  const bill = { id: subject.id, vendorId: subject.vendorId, vendor: subject.vendor, currency: subject.currency, outstanding: subject.left, reference: subject.reference };
   const credits = useOpenCredits(profile.id, bill.vendorId, bill.currency, true);
   const list = credits.data ?? [];
   const [picked, setPicked] = useState<string | null>(null);
@@ -51,13 +60,13 @@ export function BillCreditPane({ profile, bill, onBack, onDone, onClose, onRerea
   useEffect(() => {
     if (!credits.data || told.current) return;
     told.current = true;
-    void trackPortal('supplier_credit_suggested', { match: credits.data.length === 0 ? 'none' : credits.data.some((c) => namesBill(c.referencedNumber, bill.reference)) ? 'reference' : 'supplier_amount', candidates: credits.data.length, place: 'bill' });
-  }, [credits.data, bill.reference]);
+    void trackPortal('supplier_credit_suggested', { match: credits.data.length === 0 ? 'none' : credits.data.some((c) => namesBill(c.referencedNumber, bill.reference)) ? 'reference' : 'supplier_amount', candidates: credits.data.length, place: subject.kind });
+  }, [credits.data, bill.reference, subject.kind]);
 
   const undo = (credit: SupplierCredit, applicationId: string, createdAt: string) => async () => {
     try {
       await reverse.mutateAsync({ creditId: credit.id, applicationId });
-      void trackPortal('supplier_credit_unapplied', { via: 'toast', target: 'bill', age_days_bucket: ageBucket(createdAt, new Date()) });
+      void trackPortal('supplier_credit_unapplied', { via: 'toast', target: subject.kind, age_days_bucket: ageBucket(createdAt, new Date()) });
       showToast(t('hosted.credits.undone'), { tone: 'info' });
     } catch {
       showToast(t('hosted.bills.errors.generic'));
@@ -72,7 +81,7 @@ export function BillCreditPane({ profile, bill, onBack, onDone, onClose, onRerea
       setTyped(amount);
       return;
     }
-    const body = { billId: bill.id, amount: canonical };
+    const body = subject.kind === 'bill' ? { billId: bill.id, amount: canonical } : { expenseId: bill.id, amount: canonical };
     try {
       const credit = await apply.mutateAsync({ creditId: chosen.id, body, version: chosen.version, idempotencyKey: attempt.keyFor({ creditId: chosen.id, ...body }) });
       attempt.succeeded();
@@ -80,8 +89,8 @@ export function BillCreditPane({ profile, bill, onBack, onDone, onClose, onRerea
       const left = leftAfter(bill.outstanding, canonical, bill.currency) ?? '0';
       void trackPortal('supplier_credit_applied', {
         match: namesBill(chosen.referencedNumber, bill.reference) ? 'reference' : 'picked',
-        target: 'bill',
-        place: 'bill',
+        target: subject.kind,
+        place: subject.kind,
         currency: bill.currency,
         partial: !isZeroDecimal(credit.left),
         settled: isZeroDecimal(left),
@@ -95,7 +104,7 @@ export function BillCreditPane({ profile, bill, onBack, onDone, onClose, onRerea
     } catch (error) {
       if (endsAttempt(error)) attempt.succeeded();
       const refusal = creditRefusal(error);
-      if (refusal.reason) void trackPortal('supplier_credit_refused', { reason: refusal.reason, place: 'bill' });
+      if (refusal.reason) void trackPortal('supplier_credit_refused', { reason: refusal.reason, place: subject.kind });
       if (refusal.reason === 'over_outstanding' && refusal.left) setField(t('hosted.credits.max', { amount: money(refusal.left) }));
       else setBanner(refusal.key);
       if (refusal.reread) {
@@ -127,7 +136,19 @@ export function BillCreditPane({ profile, bill, onBack, onDone, onClose, onRerea
           <span>{t(banner)}</span>
         </div>
       )}
-      <BillAmounts bill={bill} />
+      {billProp ? (
+        <BillAmounts bill={billProp} />
+      ) : (
+        <MoneyStrip
+          className="hp-bill-amounts"
+          label={t('hosted.bills.detail.amounts')}
+          currency={subject.currency}
+          stats={[
+            { label: t('hosted.bills.detail.total'), value: subject.total },
+            { label: t('hosted.bills.detail.left'), value: subject.left },
+          ]}
+        />
+      )}
       <form id={FORM_ID} onSubmit={(event) => void submit(event)} noValidate>
         {credits.isError ? (
           <p className="form-error" role="alert">

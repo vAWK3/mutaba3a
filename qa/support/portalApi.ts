@@ -881,6 +881,8 @@ export interface StubIssuedSeed {
   events?: StubEventSeed[];
   /** MUT-1909: the document's internal notes (GET …/notes), oldest first. */
   notes?: StubNoteSeed[];
+  /** MUT-2200 (LINKED_PAPERS, pair with `extraFeatures: ['linked_papers']`): the papers already linked to the document; the read answers `papers` and the paper routes change it. */
+  papers?: Array<{ kind: 'DELIVERY_NOTE' | 'ORDER' | 'OTHER'; number?: string | null; date?: string | null; fileType?: 'PDF' | 'IMAGE'; filename?: string }>;
   /** MUT-2142 (DOCUMENT_FLOW): the document's `nextSteps` and `chain` as the server sends them; `$self` and `$doc:<index>` in an id name this document and the seeded one at that index. */
   flow?: { nextSteps?: Record<string, Json>; chain?: Array<Record<string, Json>> };
 }
@@ -1346,6 +1348,8 @@ export class FakeApi {
   /** MUT-646: per profile; null = issuing off. */
   readonly issuing: Map<string, StubIssuing> | null;
   private readonly issuedSeeds: Record<string, StubIssuedSeed[]>;
+  /** MUT-2200: an issued document's papers, by document id (seeded from `papers`). */
+  private readonly issuedPapers = new Map<string, Array<Record<string, Json>>>();
   private readonly documentFeatures: { send?: boolean; actions?: boolean } | undefined;
   /** MUT-1585: seeded documents whose customer has no email (bulk send skips them). */
   private readonly noEmailDocs = new Set<string>();
@@ -3321,6 +3325,46 @@ export class FakeApi {
   }
 
   /** MUT-570: issued documents as the server answers them: 18% VAT, gap-free numbers per type, an Owed per tax invoice. */
+
+  /** MUT-2200: the papers of an issued document; a seeded document's come from its `papers` the first time they are read. */
+  private papersOf(documentId: string): Array<Record<string, Json>> {
+    let list = this.issuedPapers.get(documentId);
+    if (!list) {
+      const seed = Object.values(this.issuedSeeds).flat().find((_, i) => uid(0xd0, 500 + i) === documentId);
+      list = (seed?.papers ?? []).map((p, i) => ({ id: uid(0xe0, 700 + i), kind: p.kind, number: p.number ?? null, date: p.date ?? null, filename: p.filename ?? 'paper.pdf', fileType: p.fileType ?? 'PDF', status: 'READY' }));
+      this.issuedPapers.set(documentId, list);
+    }
+    return list;
+  }
+
+  /** MUT-2200: POST …/papers (start), …/papers/{id}/complete, …/papers/from-receipt, DELETE and the relink, as the server answers them. */
+  private issuedPapersAnswer(e: Logged, documentId: string, subId?: string, action?: string) {
+    const list = this.papersOf(documentId);
+    const body = (e.body ?? {}) as Record<string, Json>;
+    const made = (extra: Record<string, Json>) => ({ id: uid(0xe0, 800 + list.length), kind: 'OTHER', number: null, date: null, filename: 'paper.pdf', fileType: 'PDF', status: 'READY', ...extra });
+    if (e.method === 'POST' && !subId) {
+      const paper = made({ kind: body.kind ?? 'OTHER', number: body.number ?? null, date: body.date ?? null, filename: body.filename ?? 'paper.pdf', status: 'UPLOADING' });
+      list.push(paper);
+      return json({ paper, upload: { url: `${STORAGE}/upload/${String(paper.id)}`, method: 'PUT', headers: { 'Content-Type': 'application/pdf' }, expiresAt: '2099-01-01T00:00:00Z' } }, 201);
+    }
+    if (e.method === 'POST' && subId === 'from-receipt') {
+      const paper = made({ kind: body.kind ?? 'OTHER', number: body.number ?? null, date: body.date ?? null });
+      list.push(paper);
+      return json(paper, 201);
+    }
+    const paper = list.find((p) => p.id === subId);
+    if (!paper) return json({ error: { code: 'NOT_FOUND', message: 'No such paper', details: null, requestId: 'req-qa-2200' } }, 404);
+    if (e.method === 'POST' && action === 'complete') {
+      paper.status = 'READY';
+      return json(paper);
+    }
+    if (e.method === 'DELETE') {
+      list.splice(list.indexOf(paper), 1);
+      return json({ ok: true });
+    }
+    return json(paper);
+  }
+
   private issuedAnswer(e: Logged, state: StubIssuing, id: string | undefined, sub: string | undefined, missing: string[], fields: string[] = [], subId?: string, action?: string) {
     const { method } = e;
     const pdf = { status: 200, contentType: 'application/pdf', body: '%PDF-1.4 qa' };
@@ -3442,8 +3486,11 @@ export class FakeApi {
     }
     if (method === 'GET' && id && !sub) {
       const d = state.docs.find((x) => x.id === id);
-      return d ? json(withFacts(d)) : json(null, 404);
+      if (!d) return json(null, 404);
+      return json(this.extraFeatures.includes('linked_papers') ? { ...withFacts(d), papers: this.papersOf(id) } : withFacts(d));
     }
+    if (id && sub === 'link-matches' && method === 'GET') return json({ items: [] });
+    if (id && sub === 'papers') return this.issuedPapersAnswer(e, id, subId, action);
     if (id && (sub === 'events' || sub === 'notes')) return this.historyAnswer(e, state, id, sub, subId, action);
     if (id && sub === 'pdf') return pdf;
     if (method === 'POST' && !id) {

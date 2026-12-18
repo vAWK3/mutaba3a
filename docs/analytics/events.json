@@ -1,5 +1,5 @@
 {
-  "version": "2.191.0",
+  "version": "2.192.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -212,7 +212,7 @@
           "description": "How the best suggestion was found: the number the credit note names, the same supplier and an amount that fits, or no suggestion."
         },
         "candidates": { "type": "integer", "description": "How many suggestions the drawer lists (0 to 3)." },
-        "place": { "type": "enum", "values": ["review", "bill"], "description": "Where they were shown: the To review drawer, or a bill's Apply credit pane." }
+        "place": { "type": "enum", "values": ["review", "bill", "expense"], "description": "Where they were shown: the To review drawer, a bill's Apply credit pane, or an expense's (MUT-2200)." }
       }
     },
     "supplier_credit_applied": {
@@ -225,7 +225,7 @@
           "description": "How the target was found: its number is the one the credit note names, a same-supplier suggestion, or the person's own pick."
         },
         "target": { "type": "enum", "values": ["bill", "expense"], "description": "What it was set against." },
-        "place": { "type": "enum", "values": ["review", "bill"], "description": "Where it was applied: the To review drawer, or the bill's Apply credit pane." },
+        "place": { "type": "enum", "values": ["review", "bill", "expense"], "description": "Where it was applied: the To review drawer, the bill's Apply credit pane, or an expense's (MUT-2200)." },
         "currency": { "type": "currency", "description": "The credit's currency code. Never the amount." },
         "partial": { "type": "boolean", "description": "true when part of the credit is left on the supplier." },
         "settled": { "type": "boolean", "description": "true when the bill now has nothing left to pay (always false for an expense)." }
@@ -263,7 +263,7 @@
           "values": ["over_outstanding", "currency", "already_applied", "bill_gone", "vendor", "closed_month"],
           "description": "Why: more than is left, another currency, nothing left on the credit (or changed meanwhile), the bill or expense is gone, another supplier's, or a closed month."
         },
-        "place": { "type": "enum", "values": ["review", "bill"], "description": "Where it was tried." }
+        "place": { "type": "enum", "values": ["review", "bill", "expense"], "description": "Where it was tried." }
       }
     },
     "bill_payment_recorded": {

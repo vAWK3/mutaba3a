@@ -17,6 +17,9 @@ import { useSavedFlashStore } from '../../lib/savedFlashStore';
 import { ReceiptUploader } from './ReceiptUploader';
 import { CreditLineRow } from './credits/CreditLineRow';
 import { LinkedPapers } from './linked/LinkedPapers';
+import { BillCreditPane } from './bills/BillCreditPane';
+import { creditSubjectOf } from '../data/supplierCreditRules';
+import { useSupplierCreditsOn } from '../data/supplierCreditQueries';
 import { expenseNeedsReceipt, paperRowOf } from '../data/linkedPapers';
 import { useLinkedPapersOn } from '../data/linkedPapersQueries';
 import { billsWritable } from '../data/billRules';
@@ -425,6 +428,9 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   // MUT-1328: Move needs the receipts library (hosted, switched on); signed out there is no To review to go back to.
   const receiptsLibrary = useReceiptsAvailability(profileId).availability;
   const papersOn = useLinkedPapersOn();
+  const creditsOn = useSupplierCreditsOn();
+  // MUT-2200: Apply to this expense, from a credit note linked here; the pane swaps in where the drawer's body was.
+  const [creditPane, setCreditPane] = useState(false);
   const officeWriter = existingExpense ? writerOf(existingExpense, officeReopen ? null : me?.user.id) : null;
   const isLoading = categoriesLoading || (mode === 'edit' && expenseLoading);
   // MUT-1419: a new expense starts on the ways to log when something beside typing applies (the phone's QR on a wide screen, the person's receipts address).
@@ -440,6 +446,21 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           <BrandLoader size={40} />
         </div>
       </Drawer>
+    );
+  }
+
+  const creditLeft = mode === 'edit' && existingExpense ? creditSubjectOf({ kind: 'expense', expense: existingExpense }).left : '0';
+  const creditOpen = creditsOn && !locked && /[1-9]/.test(creditLeft);
+  if (creditPane && creditOpen && profile && existingExpense) {
+    return (
+      <BillCreditPane
+        profile={profile}
+        expense={existingExpense}
+        onBack={() => setCreditPane(false)}
+        onClose={close}
+        onReread={() => void queryClient.invalidateQueries({ queryKey: expenseKey(profileId, existingExpense.id) })}
+        onDone={() => setCreditPane(false)}
+      />
     );
   }
 
@@ -592,8 +613,9 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           profileId={profileId}
           target={{ type: 'expense', id: existingExpense.id }}
           rows={existingExpense.linked.map((item) => paperRowOf(item.source, item))}
-          context={{ creditsOn: false /* MUT-2178: the portal has no apply pane for an expense yet; a credit note links */, billOpen: false, waiting: [], expenseNeedsReceipt: expenseNeedsReceipt(existingExpense) }}
+          context={{ creditsOn: creditOpen, billOpen: false, waiting: [], expenseNeedsReceipt: expenseNeedsReceipt(existingExpense) }}
           canWrite={!locked && !readOnly}
+          onApply={() => setCreditPane(true)}
           onReread={() => void queryClient.invalidateQueries({ queryKey: expenseKey(profileId, existingExpense.id) })}
         />
       )}

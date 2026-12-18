@@ -9,6 +9,7 @@ import { formatDay } from '../../format/dates';
 import { RowButton, RowGroup } from '../YouRows';
 import { useToast } from '../Toast';
 import { LinkPane, type TargetContext } from './LinkPane';
+import { PaperKindGlyph } from './PaperKindGlyph';
 import { PaperTitle } from './PaperTitle';
 import { paperTitleText } from './paperTitleText';
 import { PaperViewer } from './PaperViewer';
@@ -220,6 +221,7 @@ export function LinkedPapers({ profileId, target, rows, leadRows, leadCount = 0,
           return (
             <RowButton
               key={row.key}
+              lead={<PaperKindGlyph kind={row.kind} />}
               label={<PaperTitle kind={row.kind} number={row.number} />}
               sub={sub || undefined}
               current={row.current && !paper}
@@ -231,6 +233,7 @@ export function LinkedPapers({ profileId, target, rows, leadRows, leadCount = 0,
         {pending.map((p) => (
           <RowButton
             key={p.id}
+            lead={<PaperKindGlyph kind={null} />}
             label={p.title}
             sub={p.phase === 'failed' ? <span className="hp-link-error">{t('hosted.linkedDocs.uploadFailed')}</span> : t('hosted.receipts.uploading')}
             onClick={() => p.phase === 'failed' && p.retry()}

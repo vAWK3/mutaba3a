@@ -14,6 +14,7 @@ import { useOnline } from '../../data/useOnline';
 import { formatDay } from '../../format/dates';
 import { ErrorIcon } from '../../../components/icons/generated';
 import { RowGroup } from '../YouRows';
+import { FilePreview } from './FilePreview';
 
 /**
  * MUT-2178 (ux-refined §2.1): the two steps of linking a paper: the file (upload, From To review with Matches on top,
@@ -156,6 +157,7 @@ export function LinkPane({ profileId, target, context, linkedFileIds, initialFil
         <FileStep profileId={profileId} target={target} linkedFileIds={linkedFileIds} online={online} onFile={pickFile} onReceipt={(receipt, source, matchRank) => { setPicked({ from: source, receipt }); setRank(matchRank); }} />
       ) : (
         <div className="hp-link-kind">
+          {picked.from === 'upload' && <FilePreview file={picked.file} />}
           <p className="hp-link-file" dir="auto">
             {picked.from === 'upload' ? picked.file.name : picked.receipt.filename}
             <small> · {t(`hosted.linkedDocs.fileType.${typeOf(picked.from === 'upload' ? picked.file.type : picked.receipt.mimeType) === 'PDF' ? 'pdf' : 'photo'}`)}</small>

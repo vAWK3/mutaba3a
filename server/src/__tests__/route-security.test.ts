@@ -266,6 +266,7 @@ const ISSUING_OPERATIONS = [
   // MUT-2178: a To-review file as a paper, and the Link to… picker's read.
   'POST /v1/issued-documents/{documentId}/papers/from-receipt',
   'GET /v1/receipts/{receiptId}/link-targets',
+  'GET /v1/issued-documents/{documentId}/link-matches',
   // MUT-2176: outside papers on an issued document, and the Matches read.
   'POST /v1/issued-documents/{documentId}/papers',
   'POST /v1/issued-documents/{documentId}/papers/{attachmentId}/complete',
