@@ -7,7 +7,7 @@ import { saveBlobAs } from '../../data/download';
 import { useToast } from '../Toast';
 import '../cheques/cheques.css';
 
-export const EXPORT_LISTS: readonly ListExportRequest['list'][] = ['income', 'expenses', 'customers', 'documents', 'suppliers'];
+const EXPORT_LISTS: readonly ListExportRequest['list'][] = ['income', 'expenses', 'customers', 'documents', 'suppliers'];
 const FORMATS: readonly ListExportRequest['format'][] = ['csv', 'xlsx'];
 
 /**
