@@ -53,3 +53,13 @@ features:
     expect:
       - The answer is 404 and the page says it doesn't exist, in Arabic then English
       - The link opens the home page
+  - id: llms-txt
+    title: llms.txt lists the site's public pages for AI assistants, and every listed address answers and is in the sitemap
+    tier: secondary
+    tickets: [MUT-2019]
+    steps:
+      - Open /llms.txt
+      - Open every address it lists
+    expect:
+      - The answer is 200 plain text in UTF-8, with a title, an Arabic, a Hebrew and an English summary line, and sections of linked pages
+      - Every listed address answers 200 and is in the sitemap
