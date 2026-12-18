@@ -100,7 +100,7 @@ export function RemindDrawer({ profile, customerId, customerName, currency: give
 
   const messageLanguage = language ?? messageLanguageOf(draft?.language);
   const composed = useMemo(
-    () => (draft && currency ? composeReminder({ language: messageLanguage, customerName: draft.customerName, business: profile.name, currency, items: draft.items, ticked, statementUrl: draft.statementUrl }) : ''),
+    () => (draft && currency ? composeReminder({ language: messageLanguage, customerName: draft.customerName, business: profile.name, currency, items: draft.items, ticked, statementUrl: draft.statementUrl, hasPayMethods: (draft.payMethodIds?.length ?? 0) > 0 }) : ''),
     [draft, currency, messageLanguage, profile.name, ticked],
   );
   const text = edited ?? composed;

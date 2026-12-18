@@ -37,6 +37,7 @@ import { isBusinessProfile } from '../personal-profile.js';
 import { daysSinceSentBucket, payPageOpenThrottle, type PayPageOpenThrottle } from '../pay-methods/events.js';
 import { payFactsOf, resolvePayMethods, servedPayMethods, type PublicPayMethod } from '../pay-methods/resolve.js';
 import { OLD_LINKS_SHOW_NONE } from '../pay-methods/rules.js';
+import { recordPayOnLink, waysToPayApply } from '../pay-methods/send.js';
 import { LiveStatementPaySchema, PayEventRequestSchema } from '../pay-methods/schemas.js';
 
 /**
@@ -97,7 +98,17 @@ const StatementLinkSchema = z
   })
   .openapi('StatementLink');
 
-const CreateStatementLinkRequestSchema = z.object({ currency: CurrencySchema, language: LanguageSchema }).openapi('CreateStatementLinkRequest');
+const CreateStatementLinkRequestSchema = z
+  .object({
+    currency: CurrencySchema,
+    language: LanguageSchema,
+    payMethodIds: z
+      .array(z.string().uuid())
+      .max(6)
+      .nullable()
+      .optional()
+      .openapi({ description: 'MUT-2275. This send’s ticked ways to pay (ids from /v1/pay-methods); `[]` shows none, null or absent follows the customer, then the business. Ignored while HOW_TO_PAY is off.' }),
+  }).openapi('CreateStatementLinkRequest');
 const StatementLinkIdParamSchema = z.object({ linkId: z.string().uuid() });
 const StatementLinkTokenRequestSchema = z.object({ token: z.string().min(1).max(64) }).openapi('StatementLinkTokenRequest');
 
@@ -268,7 +279,7 @@ export function statementRoutes(options: StatementRouteOptions): OpenAPIHono<App
       path: '/v1/customers/{customerId}/statement-links',
       tags: ['Customers'],
       summary: 'Make a live statement link for the client in one currency, or get the one that exists',
-      description: 'MUT-665 (D23). One live link per client and currency: 201 when made, 200 with the live one when it exists. Anyone with the link can open the statement until the owner turns it off. Owner only.',
+      description: 'MUT-665 (D23). One live link per client and currency: 201 when made, 200 with the live one when it exists. Anyone with the link can open the statement until the owner turns it off. Owner only. MUT-2275: while HOW_TO_PAY is on (or the owner holds the grant) on a business profile, this call is the send: it stores `payMethodIds` (this send’s ticks, else the customer’s, else the business’s ways), the page language and the 60-day window on the link.',
       security: SESSION_ONLY,
       request: { params: CustomerIdParamSchema, body: jsonBody(CreateStatementLinkRequestSchema) },
       responses: {
@@ -287,6 +298,8 @@ export function statementRoutes(options: StatementRouteOptions): OpenAPIHono<App
       const budget = await createLimiter.check(`statement-link-create:${user.id}`, now);
       if (!budget.allowed) throw rateLimited(c, budget.retryAfterSeconds, 'Too many links; try again later');
       const result = await ensureLiveLink(store, settings.pepper, { organizationId: organization.id, customerId: customer.id, currency: body.currency, language: body.language, userId: user.id, at: now });
+      // MUT-2275: handing the link out is a send: this send's ways to pay and language go onto it (the latest send wins).
+      if (await waysToPayApply(store, organization, c.get('howToPay'))) await recordPayOnLink(store, organization, result.link, { requested: body.payMethodIds, language: body.language, now });
       return c.json(serializeLink(c, result.link), result.kind === 'created' ? 201 : 200);
     },
   );

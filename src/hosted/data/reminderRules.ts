@@ -55,6 +55,8 @@ interface Words {
   due: string;
   total: string;
   statement: string;
+  /** MUT-2275: the one line when the link carries ways to pay; the ways themselves are never in the message. */
+  viewAndPay: string;
   closing: string;
   subject: (business: string) => string;
   noDocument: string;
@@ -68,6 +70,7 @@ const WORDS: Readonly<Record<MessageLanguage, Words>> = {
     due: 'موعد الدفع',
     total: 'المجموع',
     statement: 'كشف الحساب',
+    viewAndPay: 'للاطلاع والدفع',
     closing: 'إذا دفعتم، تجاهلوا هذه الرسالة. شكرًا لكم.',
     subject: (business) => `تذكير بالدفع من ${business}`,
     noDocument: 'مبلغ مستحق',
@@ -78,6 +81,7 @@ const WORDS: Readonly<Record<MessageLanguage, Words>> = {
     due: 'לתשלום עד',
     total: 'סה״כ',
     statement: 'דף החשבון',
+    viewAndPay: 'לצפייה ולתשלום',
     closing: 'אם כבר שילמתם, אפשר להתעלם מההודעה. תודה!',
     subject: (business) => `תזכורת תשלום מ${business}`,
     noDocument: 'סכום פתוח',
@@ -88,6 +92,7 @@ const WORDS: Readonly<Record<MessageLanguage, Words>> = {
     due: 'due',
     total: 'Total',
     statement: 'Statement',
+    viewAndPay: 'View and pay',
     closing: "If you've already paid, please ignore this message. Thank you.",
     subject: (business) => `Payment reminder from ${business}`,
     noDocument: 'Open amount',
@@ -118,6 +123,8 @@ export interface MessageFacts {
   /** The ticked receivable ids; the server's list when absent. */
   ticked?: ReadonlySet<string>;
   statementUrl: string;
+  /** The draft names at least one way to pay (MUT-2275): the statement line becomes "View and pay". */
+  hasPayMethods?: boolean;
 }
 
 export function reminderItems(facts: Pick<MessageFacts, 'items' | 'ticked'>): ReminderDraft['items'] {
@@ -133,7 +140,7 @@ export function composeReminder(facts: MessageFacts): string {
     return `• ${doc} · ${formatDecimal(item.outstanding, facts.currency, facts.language)} · ${words.due} ${formatDay(item.dueDate, facts.language)}`;
   });
   const total = items.length > 1 ? [`${words.total}: ${formatDecimal(sumDecimals(items.map((i) => i.outstanding)), facts.currency, facts.language)}`] : [];
-  return [words.greeting(firstNameOf(facts.customerName)), words.intro(facts.business), '', ...lines, ...total, '', `${words.statement}: ${facts.statementUrl}`, '', words.closing].join('\n');
+  return [words.greeting(firstNameOf(facts.customerName)), words.intro(facts.business), '', ...lines, ...total, '', `${facts.hasPayMethods ? words.viewAndPay : words.statement}: ${facts.statementUrl}`, '', words.closing].join('\n');
 }
 
 export const reminderSubject = (language: MessageLanguage, business: string): string => WORDS[language].subject(business);

@@ -244,3 +244,81 @@ describe('the statement page’s ways to pay (MUT-2274)', () => {
     expect(h.events.events.find((e) => e.name === 'customer_reminded')?.properties.has_pay_methods).toBe(true);
   });
 });
+
+describe('a send carries the request’s ways to pay and language (MUT-2275)', () => {
+  async function owed(h: H, w: W) {
+    expect((await h.app.request('/v1/issuing/numbering', json({ alreadyIssuing: false }, w.on, 'PUT'))).status).toBe(200);
+    const doc = await h.app.request('/v1/issued-documents', json({ docType: 'TAX_INVOICE', documentDate: '2026-10-01', dueDate: '2026-10-15', currency: 'ILS', language: 'en', customerId: w.customerId, lines: [{ description: 'Work', kind: 'SERVICE', quantity: '1', unitPrice: '1000.00' }] }, { ...w.on, ...idem() }));
+    expect(doc.status).toBe(201);
+  }
+  const remind = (h: H, w: W, body: Record<string, unknown>) => h.app.request(`/v1/customers/${w.customerId}/reminders`, json({ currency: 'ILS', channel: 'copy', ...body }, { ...w.on, ...idem() }));
+  const draft = async (h: H, w: W, body: Record<string, unknown> = {}) => read(await h.app.request(`/v1/customers/${w.customerId}/reminders/draft`, json({ currency: 'ILS', ...body }, w.on)));
+  const kinds = (page: Loose) => page.pay.methods.map((m: Loose) => m.kind);
+
+  it('a reminder stores the business’s default ways and its language on the link; the page shows them', async () => {
+    const h = harness();
+    const w = await world(h);
+    await fullSet(w);
+    await owed(h, w);
+    const d = await draft(h, w, { language: 'ar' });
+    expect(d.payMethodIds).toHaveLength(5);
+    const link = await liveLink(h, w);
+    expect((await read(await view(h, link.token))).pay).toBeNull();
+    expect((await remind(h, w, { language: 'he' })).status).toBe(201);
+    const page = await read(await view(h, link.token));
+    expect(page.language).toBe('he');
+    expect(kinds(page)).toEqual(['BANK_TRANSFER', 'PAY_LINK', 'PHONE', 'OFFICE', 'CHEQUE']);
+    // The window starts at the send.
+    h.setNow(new Date(h.now().getTime() + 61 * DAY));
+    expect(kinds(await read(await view(h, link.token)))).toEqual(['PHONE', 'OFFICE', 'CHEQUE']);
+  });
+
+  it('this send’s ticks win over the customer’s choice, which wins over the business’s; [] shows none', async () => {
+    const h = harness();
+    const w = await world(h);
+    const set = await fullSet(w);
+    const ids = Object.fromEntries(set.methods.map((m: Loose) => [m.kind, m.id]));
+    await owed(h, w);
+    const link = await liveLink(h, w);
+    expect((await h.app.request(`/v1/customers/${w.customerId}/pay-methods`, json({ payMethodIds: [ids.CASH, ids.PHONE] }, w.on, 'PUT'))).status).toBe(200);
+    expect((await remind(h, w, {})).status).toBe(201);
+    expect(kinds(await read(await view(h, link.token)))).toEqual(['PHONE', 'CASH']);
+    // The draft shows what the send would show, and writes nothing.
+    expect((await draft(h, w, { payMethodIds: [ids.CHEQUE] })).payMethodIds).toEqual([ids.CHEQUE]);
+    expect(kinds(await read(await view(h, link.token)))).toEqual(['PHONE', 'CASH']);
+    expect((await remind(h, w, { payMethodIds: [ids.CHEQUE, ids.BANK_TRANSFER, '00000000-0000-4000-8000-000000000009'] })).status).toBe(201);
+    expect(kinds(await read(await view(h, link.token)))).toEqual(['BANK_TRANSFER', 'CHEQUE']);
+    expect((await remind(h, w, { payMethodIds: [] })).status).toBe(201);
+    expect((await read(await view(h, link.token))).pay.methods).toEqual([]);
+    const sent = h.events.events.filter((e) => e.name === 'customer_reminded').map((e) => e.properties.has_pay_methods);
+    expect(sent).toEqual([true, true, false]);
+  });
+
+  it('a statement send (the owner’s link call) does the same, and sets the language', async () => {
+    const h = harness();
+    const w = await world(h);
+    const set = await fullSet(w);
+    const ids = Object.fromEntries(set.methods.map((m: Loose) => [m.kind, m.id]));
+    const link = await liveLink(h, w);
+    const send = (body: Record<string, unknown>) => h.app.request(`/v1/customers/${w.customerId}/statement-links`, json({ currency: 'ILS', language: 'ar', ...body }, w.on));
+    expect((await send({ payMethodIds: [ids.PHONE, ids.CASH] })).status).toBe(200);
+    const page = await read(await view(h, link.token));
+    expect(page.language).toBe('ar');
+    expect(kinds(page)).toEqual(['PHONE', 'CASH']);
+    expect((await send({})).status).toBe(200);
+    expect(kinds(await read(await view(h, link.token)))).toHaveLength(5);
+  });
+
+  it('leaves links alone while the flag is off or on a personal profile', async () => {
+    const h = harness({ on: false });
+    const w = await world(h);
+    await owed(h, w);
+    const link = await liveLink(h, w);
+    expect((await remind(h, w, { payMethodIds: [], language: 'he' })).status).toBe(201);
+    expect((await draft(h, w)).payMethodIds).toBeUndefined();
+    const stored = await h.store.statementLinks.getById(w.profileId, link.id);
+    expect(stored?.payMethodIds ?? null).toBeNull();
+    expect(stored?.language).toBe('en');
+    expect(h.events.events.find((e) => e.name === 'customer_reminded')?.properties.has_pay_methods).toBe(false);
+  });
+});

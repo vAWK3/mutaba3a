@@ -1,5 +1,5 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
-import { featureOn, grantedOnProfile } from '../feature-grants.js';
+import { featureOn } from '../feature-grants.js';
 import type { Context } from 'hono';
 import { setupLinkOrigin } from '../auth/account-setup.js';
 import { sessionAuth, type AppEnv, type SessionSettings } from '../auth/middleware.js';
@@ -24,8 +24,7 @@ import type { CustomerRecord, LedgerStore } from '../repositories/ports.js';
 import { CurrencySchema, CustomerIdParamSchema, ErrorEnvelopeSchema, IsoDateSchema } from '../schemas.js';
 import { ensureLiveLink, statementLinkToken, statementLinkUrl } from '../statements/links.js';
 import { errorResponses, notFoundResponse, validationResponse } from './shared.js';
-import { isBusinessProfile } from '../personal-profile.js';
-import { resolvedForCustomer } from '../pay-methods/resolve.js';
+import { payIdsForSend, recordPayOnLink, waysToPayApply } from '../pay-methods/send.js';
 
 /**
  * MUT-2006 (epic MUT-2005, amends ADR-630 d7): remind a customer about overdue amounts. A draft (the overdue items in one
@@ -44,10 +43,17 @@ const SESSION_ONLY = [{ session: [] }, { deviceSession: [] }];
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
 const LanguageSchema = z.enum(DOCUMENT_LANGUAGES);
 
+const PayMethodIdsSchema = z
+  .array(z.string().uuid())
+  .max(6)
+  .nullable()
+  .openapi({ description: 'MUT-2275. This send’s ticked ways to pay (ids from /v1/pay-methods); `[]` shows none, null or absent follows the customer, then the business. Ignored while HOW_TO_PAY is off.' });
+
 const DraftRequestSchema = z
   .object({
     currency: CurrencySchema,
     language: LanguageSchema.optional().openapi({ description: 'The language of the message and of the statement link the draft makes. Default: ar.' }),
+    payMethodIds: PayMethodIdsSchema.optional(),
   })
   .openapi('CustomerReminderDraftRequest');
 
@@ -71,6 +77,7 @@ const DraftSchema = z
     lastRemindedAt: z.string().datetime().nullable(),
     lastChannel: z.enum(['whatsapp', 'email', 'copy', 'document_email']).nullable(),
     askFirst: z.boolean().openapi({ description: 'True when this customer was reminded in this currency in the last 7 days: the client asks before sending another.' }),
+    payMethodIds: z.array(z.string().uuid()).optional().openapi({ description: 'MUT-2275. The ways to pay this send would show (this send’s ticks, else the customer’s, else the business’s), in the business’s order. Absent while HOW_TO_PAY is off and on personal profiles. Non-empty: the message gains its one “View and pay” line.' }),
   })
   .openapi('CustomerReminderDraft');
 
@@ -80,6 +87,7 @@ const RecordRequestSchema = z
     channel: z.enum(['whatsapp', 'email', 'copy', 'document_email']),
     language: LanguageSchema.optional(),
     receivableIds: z.array(z.string().uuid()).max(50).optional().openapi({ description: 'The Owed the message listed. Default: everything overdue now in the currency.' }),
+    payMethodIds: PayMethodIdsSchema.optional(),
     surface: z.enum(['portal', 'ios', 'android']).optional(),
   })
   .openapi('CustomerReminderRecordRequest');
@@ -141,8 +149,11 @@ export function customerReminderRoutes(options: CustomerReminderRouteOptions): O
       const language: DocumentLanguage = body.language ?? 'ar';
       const { link } = await ensureLiveLink(store, settings.pepper, { organizationId: organization.id, customerId: customer.id, currency: body.currency, language, userId: user.id, at: now });
       const last = (await store.customerReminders.lastByCurrency(organization.id, customer.id)).get(body.currency) ?? null;
+      // MUT-2275: what this send would show, so the Remind drawer can tick and the message knows whether to carry its line. Writes nothing.
+      const payMethodIds = (await waysToPayApply(store, organization, c.get('howToPay'))) ? await payIdsForSend(store, organization, customer.id, body.payMethodIds) : undefined;
       return c.json(
         {
+          ...(payMethodIds ? { payMethodIds } : {}),
           customerName: customer.name,
           contact: contactOf(customer),
           language,
@@ -190,14 +201,21 @@ export function customerReminderRoutes(options: CustomerReminderRouteOptions): O
         receivableIds: listed.map((i) => i.receivable.id),
       });
       if (!row) throw new ApiError('NOT_FOUND', 'No such customer');
+      // MUT-2275: this send's ways to pay and language go onto the customer's live link for the currency (the latest send wins).
+      let payIds: string[] | null = null;
+      if (await waysToPayApply(store, organization, c.get('howToPay'))) {
+        const language: DocumentLanguage = body.language ?? 'ar';
+        const { link } = await ensureLiveLink(store, settings.pepper, { organizationId: organization.id, customerId: customer.id, currency: body.currency, language, userId: user.id, at: now });
+        payIds = await recordPayOnLink(store, organization, link, { requested: body.payMethodIds, language, now });
+      }
       await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'customer.reminded', entityType: 'customer', entityId: customer.id, metadata: { currency: body.currency, channel: body.channel }, requestId: c.get('requestId') });
       events.emit('customer_reminded', {
         channel: body.channel,
         items_bucket: itemsBucket(listed.length),
         days_late_bucket: daysLateBucket(Math.max(0, ...listed.map((i) => i.daysLate))),
         is_repeat: last !== null,
-        // MUT-2274: whether the link this reminder carries shows ways to pay (HOW_TO_PAY or the owner's grant).
-        has_pay_methods: (await grantedOnProfile(store, organization, c.get('howToPay'), 'how_to_pay')) && isBusinessProfile(organization) && (await resolvedForCustomer(store, organization, customer.id)).length > 0,
+        // MUT-2274 / MUT-2275: whether the link this reminder carries shows at least one way to pay.
+        has_pay_methods: payIds !== null && payIds.length > 0,
       });
       return c.json({ id: row.id, remindedAt: row.remindedAt.toISOString() }, 201);
     },
