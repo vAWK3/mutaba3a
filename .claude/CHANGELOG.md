@@ -134,6 +134,10 @@
 - Why: pen-test hardening; with open signup and several profiles per person, the only send limit was 60 an hour per profile.
 - Changed: `sendIssuedDocument` also checks a day's cap per person (200, the sender's user id, across every profile) and per account (400, the payer's usage subject, else the profile); a send with inline consent (an address nobody agreed for yet) counts double against the person's cap. A refusal is the existing 429 RATE_LIMITED with Retry-After (the batch skips as RATE_LIMITED); the first refusal a day per scope calls `reporter.captureMessage('warning', 'document_send_daily_cap')` (the alert). Consent text unchanged: inline consent still needs the sender's own act per send and is the weighted path. Invisible hardening, no flag, no new copy.
 - Files: `server/src/issuing/{send,send-action}.ts`, `routes/issuing.ts`, `app.ts`, test `routes-issuing-send.test.ts`.
+## 2026-12-18 - Server (MUT-2234, epic MUT-2232): phone sign-up, create mails capped per recipient domain, alert on the breaker
+- Why: pen-test hardening; 200 create mails a day server-wide could be used up by about 40 addresses of one domain, blocking every real phone sign-up.
+- Changed: a create code is mailed only if the recipient domain is under its share of the day (webmail 100, any other domain 10) before the server-wide 200 is spent; either refusal answers the same 202 and mails nothing, logs, and raises `reporter.captureMessage('warning', 'device_signup_mail_cap', {scope, domain})` once a day per scope. `device_signup_captcha` is NOT flipped here: Basel's inbox item (turn it on once the min-build floor sends the token). Phone QA flow not built (no QA in sprint mode; phone repo).
+- Files: `server/src/auth/sign-in-code.ts`, `routes/self-service.ts`, `app.ts`, test `routes-device-signup.test.ts`.
 ## 2026-12-18 - Website QA (MUT-2020, 2021, 2022, epic MUT-2005): release-QA specs for the tools, feature pages, blog and app call to action; copy approval recorded
 
 - Why: the website tools had no QA feature or spec (sprint, no QA); Basel approved the ar/en/he copy on 2026-12-18.
