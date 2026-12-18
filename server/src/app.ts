@@ -103,6 +103,7 @@ import { SCOPES } from './auth/scopes.js';
 import { requestScopedStore } from './auth/store-guard.js';
 import { ARGON2_MINIMUMS, createArgon2Hasher, type PasswordHasher } from './auth/users.js';
 import { ApiError, ERROR_CODES } from './errors.js';
+import { jsonBodyCap } from './http/json-body-cap.js';
 import { CURRENT_TERMS, type CurrentTerms } from './legal.js';
 import type { CachedFxRates } from './fx-rates.js';
 import type { Logger } from './logger.js';
@@ -995,6 +996,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
 
   // The store guard reads the request it runs in from here (store-guard.ts).
   app.use('*', contextStorage());
+  // MUT-2241: a JSON body is at most 1 MiB (per-route overrides in http/json-body-cap.ts).
+  app.use('*', jsonBodyCap());
   // MUT-56: whether responses report `scanStatus` (the serializers read it from the request's context).
   app.use('*', (_c, next) => runWithScanFlag(scanOn, next));
   app.use('*', async (c, next) => {
