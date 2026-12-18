@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your Data and Papers</title>
+<meta name="description" content="MUT-2005 W3: three whole alternatives for importing customers and suppliers, exporting lists, and keeping business papers, on the portal and the phone.">
+<style>
+:root{
+  --bg:#FCF6ED;--surface:#FFFCF7;--surface-2:#F4F2FB;--line:#E6E2ED;--line-strong:#C9C2D6;--text:#392F4B;--muted:#564E68;
+  --accent:#795DBA;--accent-solid:#5E439E;--on-accent:#FDF8F0;--lav:#E0D7FF;--lav-ink:#4D387E;
+  --mint:#BAEBD4;--mint-ink:#00513E;--rose:#FFCED5;--rose-ink:#742B35;--butter:#F6E8B3;--butter-ink:#67450A;
+  --overlay:rgba(57,47,75,.32);--shadow:0 10px 30px rgba(57,47,75,.16);
+  --page:#EFEAE2;--page-ink:#2a2233;--note:#fff;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --sans:"Thmanyah Sans",-apple-system,"SF Arabic","Geeza Pro","Segoe UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#221B2D;--surface:#2E273C;--surface-2:#3B334C;--line:#4B435A;--line-strong:#6A6180;--text:#F4EEE4;--muted:#BAB3C8;
+  --accent:#BCA9F7;--accent-solid:#C8B7FF;--on-accent:#2B1F3F;--lav:#453A64;--lav-ink:#DBCEFF;
+  --mint:#134E39;--mint-ink:#A5E9CA;--rose:#62313A;--rose-ink:#FFC2CB;--butter:#57451E;--butter-ink:#F0DE99;
+  --overlay:rgba(0,0,0,.5);--page:#17121f;--page-ink:#efe9f5;--note:#221B2D;}}
+:root[data-theme="dark"]{
+  --bg:#221B2D;--surface:#2E273C;--surface-2:#3B334C;--line:#4B435A;--line-strong:#6A6180;--text:#F4EEE4;--muted:#BAB3C8;
+  --accent:#BCA9F7;--accent-solid:#C8B7FF;--on-accent:#2B1F3F;--lav:#453A64;--lav-ink:#DBCEFF;
+  --mint:#134E39;--mint-ink:#A5E9CA;--rose:#62313A;--rose-ink:#FFC2CB;--butter:#57451E;--butter-ink:#F0DE99;
+  --overlay:rgba(0,0,0,.5);--page:#17121f;--page-ink:#efe9f5;--note:#221B2D;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--page-ink);font:15px/1.5 var(--sans)}
+button{font:inherit;color:inherit}
+.wrap{max-width:1500px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:22px;margin:0 0 4px}
+.lead{margin:0 0 14px;max-width:900px;opacity:.85}
+.bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:8px 0}
+.seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:999px;overflow:hidden;background:var(--note)}
+.seg button{border:0;background:transparent;padding:7px 14px;min-height:36px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent-solid);color:var(--on-accent)}
+.lbl{font-size:12px;text-transform:uppercase;letter-spacing:.06em;opacity:.7}
+.card{background:var(--note);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:12px 0}
+.card h2{margin:0 0 6px;font-size:17px}
+.card dl{display:grid;grid-template-columns:110px 1fr;gap:4px 12px;margin:0}
+.card dt{font-weight:600}.card dd{margin:0}
+.steps{display:flex;flex-wrap:wrap;gap:6px}
+.steps button,.conds button{border:1px solid var(--line-strong);background:var(--note);border-radius:10px;padding:6px 11px;cursor:pointer;min-height:34px}
+.steps button[aria-pressed="true"],.conds button[aria-pressed="true"]{border-color:var(--accent-solid);box-shadow:inset 0 0 0 1px var(--accent-solid);font-weight:600}
+.conds{display:flex;flex-wrap:wrap;gap:6px}
+.frames{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start;margin-top:14px}
+.cap{font-size:12px;opacity:.75;margin-top:6px}
+.reco{border-color:var(--accent)}
+/* ---------- app surfaces ---------- */
+.desk,.phone{background:var(--bg);color:var(--text);border:1px solid var(--line-strong);position:relative;overflow:hidden;font-family:var(--sans)}
+.desk{width:1040px;max-width:100%;height:660px;border-radius:12px;display:flex;flex-direction:column}
+.phone{width:375px;height:760px;border-radius:44px;display:flex;flex-direction:column;border-width:8px;border-color:#1d1a22}
+.desk *:focus-visible,.phone *:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.chrome{display:flex;align-items:center;gap:10px;padding:10px 16px}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-weight:500}
+.dot{width:10px;height:10px;border-radius:50%;background:#795DBA;display:inline-block}
+.pill{display:flex;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px}
+.pill span{padding:8px 14px;border-radius:999px;color:var(--muted)}
+.pill span.on{background:var(--lav);color:var(--lav-ink);font-weight:600}
+.you{margin-inline-start:auto;width:40px;height:40px;border-radius:50%;background:var(--surface-2);border:1px solid var(--line);display:grid;place-items:center;font-size:13px}
+.main{flex:1;overflow:auto;padding:6px 28px 20px;position:relative}
+.ptitle{display:flex;align-items:center;gap:12px;margin:8px 0 10px}
+.ptitle h3{font-size:20px;margin:0;font-weight:700}
+.sp{flex:1}
+.btn{border:1px solid transparent;border-radius:12px;min-height:40px;padding:0 16px;cursor:pointer;background:var(--accent-solid);color:var(--on-accent);font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.btn:active,.tbtn:active,.row-b:active{transform:scale(.97)}
+.btn.sec{background:var(--surface);color:var(--text);border-color:var(--line-strong)}
+.btn.ton{background:var(--lav);color:var(--lav-ink)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.tbtn{border:0;background:transparent;color:var(--accent-solid);font-weight:600;min-height:44px;padding:0 6px;cursor:pointer}
+[data-theme="dark"] .tbtn{color:var(--accent)}
+.tbtn.danger{color:var(--rose-ink)}
+.fchips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px;align-items:center}
+.fchip{border:1px solid var(--line-strong);border-radius:999px;padding:4px 12px;min-height:34px;display:inline-flex;align-items:center;background:var(--surface);font-size:14px}
+.fchip.on{background:var(--lav);color:var(--lav-ink);border-color:transparent}
+.fchip.act{background:var(--accent-solid);color:var(--on-accent);border-color:transparent;font-weight:600;cursor:pointer}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.r{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--line);min-height:52px}
+.r:first-child{border-top:0}
+.r .t{flex:1;min-width:0}
+.r .n{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.r .s{font-size:13px;color:var(--muted)}
+.amt{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.badge{font-size:12px;font-weight:600;border-radius:8px;padding:2px 8px;white-space:nowrap}
+.b-warn{background:var(--butter);color:var(--butter-ink)}.b-err{background:var(--rose);color:var(--rose-ink)}.b-ok{background:var(--mint);color:var(--mint-ink)}.b-n{background:var(--surface-2);color:var(--muted)}
+.banner{border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:14px;display:flex;gap:10px;align-items:center}
+.banner.err{background:var(--rose);color:var(--rose-ink)}.banner.warn{background:var(--butter);color:var(--butter-ink)}.banner.info{background:var(--lav);color:var(--lav-ink)}
+.ph{display:inline-flex;align-items:center;justify-content:center;border:1px dashed var(--line-strong);border-radius:8px;color:var(--muted);font-size:11px;padding:2px 6px;font-family:var(--mono);direction:ltr;unicode-bidi:isolate}
+.scrim{position:absolute;inset:0;background:var(--overlay)}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:480px;max-width:100%;background:var(--surface);box-shadow:var(--shadow);display:flex;flex-direction:column;animation:dIn .32s cubic-bezier(.2,.9,.25,1)}
+[dir="rtl"] .drawer{animation-name:dInR}
+@keyframes dIn{from{transform:translateX(40px);opacity:.4}to{transform:none;opacity:1}}
+@keyframes dInR{from{transform:translateX(-40px);opacity:.4}to{transform:none;opacity:1}}
+.dh{display:flex;align-items:center;gap:8px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.dh h4{margin:0;font-size:17px;font-weight:600;flex:1}
+.x{width:40px;height:40px;border-radius:50%;border:0;background:var(--surface-2);cursor:pointer}
+.db{flex:1;overflow:auto;padding:16px 18px}
+.df{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line);background:var(--bg)}
+.dots{display:flex;gap:6px;margin:0 0 12px;font-size:12px;color:var(--muted)}
+.dots span{padding:2px 8px;border-radius:999px;background:var(--surface-2)}
+.dots span.on{background:var(--lav);color:var(--lav-ink);font-weight:600}
+.drop{border:2px dashed var(--line-strong);border-radius:16px;padding:26px 16px;text-align:center;background:var(--bg)}
+.drop p{margin:6px 0}
+.mrow{display:grid;grid-template-columns:1fr 24px 1fr;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.mrow:first-of-type{border-top:0}
+.mrow .src{font-weight:500}.mrow .ex{font-size:12px;color:var(--muted)}
+.sel{border:1px solid var(--line-strong);border-radius:10px;padding:7px 10px;background:var(--surface-2);min-height:40px;display:flex;align-items:center;justify-content:space-between}
+.sel.miss{border-style:dashed;color:var(--muted)}
+.grp{margin:14px 0 6px;font-size:13px;font-weight:700;color:var(--muted);display:flex;gap:8px;align-items:center}
+.choice{display:inline-flex;border:1px solid var(--line-strong);border-radius:10px;overflow:hidden}
+.choice button{border:0;background:transparent;padding:5px 10px;min-height:36px;cursor:pointer;font-size:13px}
+.choice button[aria-pressed="true"]{background:var(--lav);color:var(--lav-ink);font-weight:600}
+.counts{display:flex;gap:10px;margin:6px 0 14px}
+.counts div{flex:1;background:var(--surface-2);border-radius:12px;padding:10px 12px}
+.counts b{display:block;font-family:var(--mono);font-size:24px}
+.toast{position:absolute;bottom:16px;inset-inline-start:16px;background:var(--text);color:var(--bg);border-radius:12px;padding:10px 14px;display:flex;gap:12px;align-items:center;box-shadow:var(--shadow);font-size:14px}
+.toast .tbtn{color:var(--lav)}
+.pop{position:absolute;background:var(--surface);border:1px solid var(--line-strong);border-radius:14px;box-shadow:var(--shadow);padding:12px;width:290px;z-index:5;animation:pIn .16s ease-out}
+@keyframes pIn{from{transform:scale(.96);opacity:0}to{transform:none;opacity:1}}
+.radio{display:flex;align-items:center;gap:10px;min-height:44px;border-top:1px solid var(--line);padding:0 4px}
+.radio:first-child{border-top:0}
+.radio i{width:18px;height:18px;border-radius:50%;border:2px solid var(--line-strong);display:inline-block}
+.radio.on i{border:6px solid var(--accent-solid)}
+.settings{display:grid;grid-template-columns:250px 1fr;gap:22px}
+.side .r{min-height:46px}
+.side .r.cur{background:var(--lav);color:var(--lav-ink);font-weight:600}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.pc{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:6px;min-height:150px}
+.pc.missing{border-style:dashed;background:transparent}
+.pc .k{font-weight:600}
+.field{display:flex;flex-direction:column;gap:4px;margin:0 0 12px}
+.field label{font-size:13px;color:var(--muted)}
+.input{border:1px solid var(--line-strong);border-radius:10px;padding:9px 12px;background:var(--surface-2);min-height:42px}
+.grid{width:100%;border-collapse:collapse;font-size:14px}
+.grid th,.grid td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:start;white-space:nowrap}
+.grid th{background:var(--surface-2);font-weight:600}
+.grid tr.dup td{background:color-mix(in srgb,var(--butter) 55%,transparent)}
+.grid tr.bad td{background:color-mix(in srgb,var(--rose) 55%,transparent)}
+.gbar{position:sticky;bottom:0;display:flex;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--line-strong);border-radius:14px;padding:10px 14px;margin-top:10px;box-shadow:var(--shadow)}
+.wallet{display:flex;flex-direction:column;gap:-10px}
+.wc{border-radius:18px;padding:14px 16px;margin-top:-26px;box-shadow:0 -2px 10px rgba(0,0,0,.08);background:var(--surface);border:1px solid var(--line);min-height:84px}
+.wc:first-child{margin-top:0}
+.wc.w1{background:var(--lav)}.wc.w2{background:var(--butter)}.wc.w3{background:var(--mint)}.wc.w4{background:var(--surface-2)}
+.wc .k{font-weight:700}
+/* phone */
+.sb{display:flex;justify-content:space-between;padding:12px 26px 4px;font-size:13px;font-weight:600;direction:ltr}
+.ptop{display:flex;align-items:center;gap:8px;padding:6px 16px 8px;min-height:52px}
+.ptop h3{margin:0;font-size:22px;font-weight:700;flex:1}
+.pbody{flex:1;overflow:auto;padding:0 14px 14px;position:relative}
+.pbar{display:flex;justify-content:space-around;border-top:1px solid var(--line);padding:8px 4px 22px;font-size:11px;color:var(--muted);background:var(--surface)}
+.pbar b{color:var(--accent-solid)}
+.sheet{position:absolute;inset-inline:0;bottom:0;background:var(--surface);border-radius:22px 22px 0 0;box-shadow:var(--shadow);padding:10px 16px 26px;animation:sIn .3s cubic-bezier(.2,.9,.25,1);max-height:88%;overflow:auto}
+@keyframes sIn{from{transform:translateY(40px);opacity:.5}to{transform:none;opacity:1}}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--line-strong);margin:0 auto 10px}
+.lock{position:absolute;inset:0;background:linear-gradient(#3d3352,#1d1a22);color:#fff;padding:60px 14px}
+.lock .time{font-size:64px;text-align:center;font-weight:300;direction:ltr}
+.notif{background:rgba(255,255,255,.2);border-radius:18px;padding:10px 14px;margin-top:30px;backdrop-filter:blur(20px)}
+.menu{position:absolute;inset-inline-end:14px;top:96px;background:var(--surface);border:1px solid var(--line-strong);border-radius:14px;box-shadow:var(--shadow);width:230px;z-index:4}
+.menu .r{min-height:46px}
+@media (prefers-reduced-motion:reduce){.drawer,.sheet,.pop{animation:fade .15s ease}@keyframes fade{from{opacity:0}to{opacity:1}}}
+@media (max-width:700px){.card dl{grid-template-columns:1fr}.desk{height:auto;min-height:560px}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+(function(){
+'use strict';
+var root=document.getElementById('app');
+function store(k,v){try{if(v===undefined)return window.localStorage.getItem(k);window.localStorage.setItem(k,v);}catch(e){return null;}}
+var st={alt:'A',lang:'ar',theme:store('w3theme')||'light',part:'import',step:'entry',cond:'normal',viewer:'owner',days:7,fmt:'xlsx',dup:{d1:'skip',d2:'skip',d3:'skip'},linkStopped:false,picked:{p1:true,p2:true}};
+var LI={ar:0,en:1,he:2};
+var S={
+home:['الرئيسية','Home','בית'],income:['الدخل','Income','הכנסות'],expenses:['المصاريف','Expenses','הוצאות'],customers:['الزبائن','Customers','לקוחות'],suppliers:['المورّدون','Suppliers','ספקים'],more:['المزيد','More','עוד'],
+importF:['استيراد من ملف','Import from file','ייבוא מקובץ'],exportF:['تصدير','Export','ייצוא'],newCustomer:['زبون جديد','New customer','לקוח חדש'],search:['بحث','Search','חיפוש'],
+dropPaper:['أفلت ملف PDF أو صورة هنا','Drop a PDF or photo here','גררו לכאן PDF או תמונה'],
+chooseFile:['اختر ملفًا','Choose file','בחירת קובץ'],drop:['أفلت ملف Excel أو CSV هنا','Drop an Excel or CSV file here','גררו לכאן קובץ Excel או CSV'],limits:['xlsx أو csv · حتى 500 سطر','xlsx or csv · up to 500 rows','xlsx או csv · עד 500 שורות'],sample:['تنزيل نموذج','Download a sample','הורדת קובץ לדוגמה'],
+sFile:['الملف','File','קובץ'],sCols:['الأعمدة','Columns','עמודות'],sPrev:['المعاينة','Preview','תצוגה מקדימה'],sRes:['النتيجة','Result','תוצאה'],
+match:['طابِق الأعمدة','Match columns','התאמת עמודות'],inFile:['في الملف','In the file','בקובץ'],inApp:['في متابعة','In MTB3A','ב-MTB3A'],
+fName:['الاسم','Name','שם'],fTax:['رقم المشتغل أو الشركة','Tax ID','מספר עוסק או ח.פ.'],fPhone:['الهاتف','Phone','טלפון'],fEmail:['البريد الإلكتروني','Email','אימייל'],fKind:['زبون أو مورّد','Customer or supplier','לקוח או ספק'],fSkip:['لا تستورد','Don\'t import','לא לייבא'],
+importAs:['استورد كـ','Import as','לייבא בתור'],asCust:['زبائن','Customers','לקוחות'],asSupp:['مورّدين','Suppliers','ספקים'],asCol:['حسب عمود','From a column','לפי עמודה'],
+next:['التالي','Next','הבא'],back:['رجوع','Back','חזרה'],cancel:['إلغاء','Cancel','ביטול'],done:['تم','Done','סיום'],
+gNew:['جديد','New','חדשים'],gDup:['موجود من قبل','Already here','כבר קיימים'],gBad:['لا يمكن إضافته','Can\'t add','לא ניתן להוסיף'],
+byTax:['نفس رقم المشتغل','Same tax ID','אותו מספר עוסק'],byName:['نفس الاسم','Same name','אותו שם'],skip:['تخطَّ','Skip','דילוג'],addNew:['أضف كجديد','Add as new','הוספה כחדש'],
+noName:['بلا اسم','No name','חסר שם'],badTax:['رقم المشتغل غير صحيح','Tax ID isn\'t valid','מספר עוסק לא תקין'],row:['سطر','Row','שורה'],andMore:['و{n} غيرها','and {n} more','ועוד {n}'],
+addN:['أضف {n}','Add {n}','הוספת {n}'],rAdded:['أُضيف','Added','נוספו'],rSkipped:['تُخطّي','Skipped','דולגו'],rNot:['لم يُضَف','Not added','לא נוספו'],
+dlBad:['تنزيل الأسطر التي لم تُضَف','Download the rows not added','הורדת השורות שלא נוספו'],showCust:['عرض الزبائن','Show customers','הצגת הלקוחות'],
+fileErr:['لا يمكن قراءة الملف: فيه 742 سطرًا والحد 500','Can\'t read this file: it has 742 rows, the limit is 500','לא ניתן לקרוא את הקובץ: יש בו 742 שורות, המגבלה 500'],
+offline:['لا اتصال · جرّب حين يعود','No connection · try again when you\'re back online','אין חיבור · נסו שוב כשהחיבור יחזור'],retry:['حاول مجددًا','Try again','נסו שוב'],
+noCust:['لا زبائن بعد','No customers yet','אין לקוחות עדיין'],
+rowsN:['{n} سطرًا','{n} rows','{n} שורות'],download:['تنزيل','Download','הורדה'],share:['مشاركة','Share','שיתוף'],downloaded:['تم التنزيل','Downloaded','הורד'],noRows:['لا أسطر للتصدير','Nothing to export','אין מה לייצא'],
+toCollect:['للتحصيل','To collect','לגבייה'],listL:['القائمة','List','רשימה'],periodL:['الفترة','Period','תקופה'],stateL:['الحالة','State','מצב'],formatL:['الصيغة','Format','פורמט'],documents:['المستندات','Documents','מסמכים'],
+taxInv:['فاتورة ضريبية','Tax invoice','חשבונית מס'],
+papers:['أوراق المصلحة','Business papers','מסמכי העסק'],bizDetails:['تفاصيل المصلحة','Business details','פרטי העסק'],invoicing:['الفوترة','Invoicing','הפקת מסמכים'],accountant:['المحاسب','Accountant','רואה חשבון'],impExp:['استيراد وتصدير','Import and export','ייבוא וייצוא'],
+add:['أضف','Add','הוספה'],replace:['استبدل','Replace','החלפה'],until:['حتى {d}','Until {d}','עד {d}'],expIn:['ينتهي بعد {n} يومًا','Expires in {n} days','פג תוקף בעוד {n} ימים'],expired:['انتهى في {d}','Expired {d}','פג תוקף ב-{d}'],
+expDate:['تاريخ الانتهاء','Expiry date','תאריך תפוגה'],optional:['اختياري','Optional','רשות'],save:['حفظ','Save','שמירה'],
+linkTo:['رابط لهذه الورقة','Link to this paper','קישור למסמך'],linkFor:['الرابط صالح لـ','Link works for','הקישור תקף'],d1:['يوم','1 day','יום'],d7:['7 أيام','7 days','7 ימים'],d30:['30 يومًا','30 days','30 ימים'],
+copy:['نسخ الرابط','Copy link','העתקת קישור'],wa:['واتساب','WhatsApp','וואטסאפ'],mail:['بريد','Mail','מייל'],active:['روابط فعّالة','Active links','קישורים פעילים'],stop:['أوقف','Stop','הפסקה'],opened:['فُتح: {n}','Opened: {n}','נפתח: {n}'],
+untilShort:['حتى {d}','until {d}','עד {d}'],stopped:['أُوقف الرابط','Link stopped','הקישור הופסק'],undo:['تراجع','Undo','ביטול'],
+clientBooks:['دفاتر العملاء','Client books','ספרי לקוחות'],photo:['صورة','Photo','תמונה'],fileW:['ملف','File','קובץ'],scan:['مسح','Scan','סריקה'],
+remTitle:['ورقة تنتهي في {d}','A paper expires on {d}','מסמך פג תוקף ב-{d}'],sendPapers:['أرسل أوراقًا','Send papers','שליחת מסמכים'],oneLink:['رابط واحد · 7 أيام','One link · 7 days','קישור אחד · 7 ימים'],
+toDecide:['{n} جديدًا · {d} للتقرير · {b} لا يُضاف','{n} new · {d} to decide · {b} can\'t add','{n} חדשים · {d} להחלטה · {b} לא יתווספו'],
+dropOn:['أفلت الملف على القائمة','Drop the file on the list','גררו את הקובץ אל הרשימה'],openIn:['فتح في متابعة','Open in MTB3A','פתיחה ב-MTB3A'],
+excelN:['Excel · {n}','Excel · {n}','Excel · {n}'],recent:['آخر الزبائن','Recent customers','לקוחות אחרונים'],
+read:['للاطلاع','View only','לצפייה בלבד'],now:['الآن','now','עכשיו'],bell:['التنبيهات','Notifications','התראות'],
+kind_b:['مصادقة إدارة دفاتر الحسابات','Books-management approval','אישור ניהול ספרים'],kind_w:['مصادقة خصم الضريبة من المصدر','Withholding-tax certificate','אישור ניכוי מס במקור'],kind_i:['شهادة تسجيل الشركة','Certificate of incorporation','תעודת התאגדות'],kind_o:['هوية صاحب المصلحة','Owner\'s ID','תעודת זהות של בעל העסק'],kind_k:['مصادقة الحساب البنكي','Bank-account confirmation','אישור ניהול חשבון'],kind_l:['رخصة المصلحة','Business licence','רישיון עסק']
+};
+function t(k,v){var a=S[k];var s=a?a[LI[st.lang]]:k;if(v)for(var p in v)s=s.split('{'+p+'}').join(v[p]);return s;}
+var MON={ar:['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'],en:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],he:['בינואר','בפברואר','במרץ','באפריל','במאי','ביוני','ביולי','באוגוסט','בספטמבר','באוקטובר','בנובמבר','בדצמבר']};
+var MONF={ar:MON.ar,en:['January','February','March','April','May','June','July','August','September','October','November','December'],he:['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר']};
+function dt(y,m,d){return d+' '+MON[st.lang][m-1]+(y?' '+y:'');}
+function mon(y,m){return MONF[st.lang][m-1]+' '+y;}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function bd(s){return '<bdi dir="auto">'+esc(s)+'</bdi>';}
+function brand(){return st.lang==='ar'?'متابعة':'MTB3A';}
+
+/* ---------- seeded data (the person's own records, not translated) ---------- */
+var CUST=[['شركة النور للمقاولات','513456789'],['مكتب سما للتصميم','557120334'],['סטודיו שרון','558812009'],['דן לוי בע"מ','514887660'],['Yousef Khoury Photography','301229871'],['مختبر الأمل','516440218']];
+var FILE='زبائن-البرنامج-القديم.xlsx';
+var COLS=[['الاسم','fName','مطعم أبو شكري'],['رقم المشتغل','fTax','514233871'],['هاتف','fPhone','052-418 7730'],['البريد','fEmail','abushukri@gmail.com'],['النوع','fKind','زبون'],['ملاحظات','fSkip','يدفع بشيك']];
+var NEW=[['مطعم أبو شكري','514233871','c'],['יוסי מזרחי בע"מ','515998812','c'],['استوديو كرمل للتصوير','','c'],['Hadid Engineering','516004417','c'],['صيدلية الشفاء','557309145','c'],['גלית אברהם','039112456','c'],['مخبز السنابل','558221007','s'],['Nasser & Co.','515667320','c'],['עמותת נוף','580334129','c'],['ورود ليان','','c'],['קפה אלמה','516778213','c'],['مركز رؤى للتعليم','558990341','c'],['Dr. Lina Saba','033451227','c'],['مؤسسة جذور','580112776','c']];
+var DUP=[['d1','شركة النور','513456789','شركة النور للمقاولات','byTax',4],['d2','Dan Levi Ltd','514887660','דן לוי בע"מ','byTax',9],['d3','مُختبر الأمل','','مختبر الأمل','byName',15]];
+var BAD=[[12,'','052-771 0042','noName'],[17,'حلويات زلاطيمو','51234','badTax']];
+var INC=[['1042','شركة النور للمقاولات',2,'₪ 4,200.00'],['1045','Hadid Engineering',5,'$ 1,800.00'],['1047','مكتب سما للتصميم',9,'₪ 1,150.00'],['1050','דן לוי בע"מ',12,'₪ 7,080.00'],['1053','مطعم أبو شكري',16,'₪ 590.00']];
+var PAP=[['b','ishur-nihul-sfarim-2026.pdf',[2027,3,31]],['w','nikui-bamakor-2026.pdf',[2026,12,31]],['i','teudat-hitagdut.pdf',null],['o','ID-rana-haddad.jpg',null],['k','ishur-bank-leumi.pdf',null],['l',null,null]];
+function dupAdds(){var n=0;for(var k in st.dup)if(st.dup[k]==='add')n++;return n;}
+
+/* ---------- alternatives meta ---------- */
+var ALT={
+A:{name:'A · At the list',thesis:'Import, export and papers live where the list or the record already is: Import from file in the Customers (and Suppliers) list menu opens a four-step drawer; Export sits on each list\'s toolbar and takes exactly what the filters show; papers are one more group inside Business details.',best:'Starts where they are (principle 1) and keeps the filters the person already set, so the file matches the screen without re-choosing anything. Fewest new places: no new nav item, no new profile section.',cost:'Import is found only from the list (a new profile with no customers needs the empty state to offer it). Papers share a page with the business form, so a long Business details page.',learns:'Morning (customer import from the customer list, sample template, preview before save); Zoho (export from the list toolbar).'},
+B:{name:'B · One place for your data',thesis:'A profile settings section, Import and export, holds both directions as forms (pick a list, a period, a state, a format), and Business papers gets its own section of cards. The phone puts both under More.',best:'One address to tell an accountant ("Profile settings › Import and export"); the export form can take lists the person isn\'t looking at; papers get room for six cards with their dates.',cost:'Export no longer matches the screen: filters are chosen again in a form (fewest decisions, principle 3, loses). Two new sections in profile settings; one more hop from the moment the need appears.',learns:'QuickBooks and Wave (import and export in settings); iCount (a papers area apart from the business form).'},
+C:{name:'C · In the page, from anywhere',thesis:'No wizard: drop a file on the list (or share it to MTB3A from WhatsApp or Files on the phone) and the list itself turns into a review grid where columns and duplicates are fixed in place. Export is one chip at the end of the filter row. Papers are a wallet, and a customer who asks for papers gets them from their own page, several in one link.',best:'Shortest path (drop → review → add), and the phone starts where the file already is (WhatsApp, Files). Sending papers from the customer page matches how the request arrives.',cost:'A grid is dense on a phone and harder for VoiceOver than a stepped flow; the chip export hides the CSV choice one level down; one link with several papers widens what a leaked link shows (MUT-2012 asks for one paper per link).',learns:'Airtable and Notion (CSV drop into a grid); Apple Wallet (cards with a date); Morning (send a document from the customer).'}
+};
+var PARTS={import:['entry','file','match','preview','result'],export:['list','menu','done'],papers:['list','add','share','links','reminder']};
+var PNAMES={import:'Import',export:'Export',papers:'Papers'};
+var SNAMES={entry:'Entry',file:'File',match:'Columns',preview:'Preview',result:'Result',list:'List',menu:'Choose',done:'Done',add:'Add a paper',share:'Share',links:'Active links',reminder:'Expiry reminder'};
+var CONDS={import:['normal','empty','fileError','offline'],export:['normal','noRows','offline'],papers:['normal','empty','offline']};
+var CNAMES={normal:'Normal',empty:'Empty',fileError:'File error',offline:'Offline',noRows:'No rows'};
+
+/* ---------- shells ---------- */
+function deskShell(on,body,overlay){
+  var p=[['home','home'],['income','income'],['expenses','expenses'],['customers','customers']].map(function(x){return '<span class="'+(x[0]===on?'on':'')+'">'+t(x[1])+'</span>';}).join('');
+  var top=st.viewer==='accountant'&&st.part==='papers'?'<span class="chip">'+t('clientBooks')+'</span>':'<span class="chip"><span class="dot"></span>'+bd('استوديو رنا')+' ▾</span><div class="pill">'+p+'</div>';
+  return '<div class="chrome">'+top+'<span class="you">ر</span></div><div class="main">'+body+'</div>'+(overlay||'');
+}
+function phoneShell(title,body,on,overlay,trail){
+  var tabs=[['home','home'],['income','income'],['expenses','expenses'],['customers','customers'],['more','more']].map(function(x){return x[0]===on?'<b>'+t(x[1])+'</b>':'<span>'+t(x[1])+'</span>';}).join('');
+  return '<div class="sb"><span>09:41</span><span>5G ▮▮▮</span></div><div class="ptop"><h3>'+title+'</h3>'+(trail||'')+'</div><div class="pbody">'+body+'</div><div class="pbar">'+tabs+'</div>'+(overlay||'');
+}
+function drawer(title,body,foot,sub){return '<div class="scrim" data-go="'+(st.part==='import'?'entry':'list')+'"></div><div class="drawer" role="dialog" aria-label="'+esc(title)+'"><div class="dh"><h4>'+title+'</h4><button class="x" aria-label="close" data-go="'+(st.part==='import'?'entry':'list')+'">✕</button></div><div class="db">'+(sub||'')+body+'</div>'+(foot?'<div class="df">'+foot+'</div>':'')+'</div>';}
+function banner(){return st.cond==='offline'?'<div class="banner warn" role="alert">'+t('offline')+'</div>':'';}
+function dis(){return st.cond==='offline'?' disabled':'';}
+function dots(i){var n=['sFile','sCols','sPrev','sRes'];return '<div class="dots">'+n.map(function(k,j){return '<span class="'+(j===i?'on':'')+'">'+(j+1)+' · '+t(k)+'</span>';}).join('')+'</div>';}
+
+/* ---------- import content ---------- */
+function custList(phone){
+  if(st.cond==='empty')return '<div class="drop" style="margin-top:10px"><span class="ph">[D? still: customers empty scene]</span><p><b>'+t('noCust')+'</b></p><p><button class="btn" data-go="file">'+t('importF')+'</button> <button class="btn sec">'+t('newCustomer')+'</button></p></div>';
+  return '<div class="box">'+CUST.map(function(c){return '<div class="r"><div class="t"><div class="n">'+bd(c[0])+'</div><div class="s" dir="ltr" style="text-align:start">'+c[1]+'</div></div>'+(phone?'<span>›</span>':'')+'</div>';}).join('')+'</div>';
+}
+function impFile(){
+  var err=st.cond==='fileError'?'<div class="banner err" role="alert">'+t('fileErr')+'</div>':'';
+  return err+'<div class="drop"><span class="ph">[D? icon: file]</span><p><b>'+t('drop')+'</b></p><p class="s" style="color:var(--muted);font-size:13px">'+t('limits')+'</p><p><button class="btn sec" data-go="match">'+t('chooseFile')+'</button></p></div><p><button class="tbtn">'+t('sample')+'</button></p>';
+}
+function impMatch(){
+  var rows=COLS.map(function(c){var miss=c[1]==='fSkip';return '<div class="mrow"><div><div class="src">'+bd(c[0])+'</div><div class="ex">'+bd(c[2])+'</div></div><div aria-hidden="true">'+(st.lang==='en'?'→':'←')+'</div><div class="sel'+(miss?' miss':'')+'">'+t(c[1])+' <span>▾</span></div></div>';}).join('');
+  return '<p style="margin:0 0 8px"><b>'+bd(FILE)+'</b> · '+t('rowsN',{n:19})+'</p><div class="field"><label>'+t('importAs')+'</label><div class="choice"><button aria-pressed="false">'+t('asCust')+'</button><button aria-pressed="false">'+t('asSupp')+'</button><button aria-pressed="true">'+t('asCol')+': '+bd('النوع')+'</button></div></div><div class="grp"><span style="flex:1">'+t('inFile')+'</span><span style="flex:1">'+t('inApp')+'</span></div>'+rows;
+}
+function dupRows(compact){
+  return DUP.map(function(d){var c=st.dup[d[0]];return '<div class="r" style="flex-wrap:wrap"><div class="t"><div class="n">'+bd(d[1])+'</div><div class="s">'+t('row')+' '+d[5]+' · '+t(d[4])+': '+bd(d[3])+'</div></div><div class="choice" role="group"><button data-dup="'+d[0]+':skip" aria-pressed="'+(c==='skip')+'">'+t('skip')+'</button><button data-dup="'+d[0]+':add" aria-pressed="'+(c==='add')+'">'+t('addNew')+'</button></div></div>';}).join('');
+}
+function badRows(){return BAD.map(function(b){return '<div class="r"><div class="t"><div class="n">'+(b[1]?bd(b[1]):'—')+'</div><div class="s">'+t('row')+' '+b[0]+'</div></div><span class="badge b-err">'+t(b[3])+'</span></div>';}).join('');}
+function newRows(n){return NEW.slice(0,n).map(function(r){return '<div class="r"><div class="t"><div class="n">'+bd(r[0])+'</div><div class="s">'+(r[2]==='s'?t('asSupp'):t('asCust'))+(r[1]?' · <span dir="ltr">'+r[1]+'</span>':'')+'</div></div></div>';}).join('')+'<div class="r"><span class="s" style="color:var(--muted)">'+t('andMore',{n:NEW.length-n})+'</span></div>';}
+function impPreview(){
+  return banner()+'<div class="grp">'+t('gDup')+' · 3</div><div class="box">'+dupRows()+'</div><div class="grp">'+t('gBad')+' · 2</div><div class="box">'+badRows()+'</div><div class="grp">'+t('gNew')+' · 14</div><div class="box">'+newRows(4)+'</div>';
+}
+function impResult(){
+  var a=14+dupAdds(),s=3-dupAdds();
+  return '<span class="ph">[D? still: import done]</span><div class="counts"><div>'+t('rAdded')+'<b>'+a+'</b></div><div>'+t('rSkipped')+'<b>'+s+'</b></div><div>'+t('rNot')+'<b>2</b></div></div><div class="box">'+badRows()+'</div><p><button class="tbtn">'+t('dlBad')+'</button></p>';
+}
+function impFoot(){
+  var s=st.step;
+  if(s==='file')return '<button class="btn sec" data-go="entry">'+t('cancel')+'</button>';
+  if(s==='match')return '<button class="btn sec" data-go="file">'+t('back')+'</button><button class="btn" data-go="preview">'+t('next')+'</button>';
+  if(s==='preview')return '<button class="btn sec" data-go="match">'+t('back')+'</button><button class="btn" data-go="result"'+dis()+'>'+t('addN',{n:14+dupAdds()})+'</button>';
+  return '<button class="btn" data-go="entry">'+t('showCust')+'</button>';
+}
+function impStepBody(){var s=st.step;return s==='file'?impFile():s==='match'?impMatch():s==='preview'?impPreview():impResult();}
+function impIdx(){return {file:0,match:1,preview:2,result:3}[st.step];}
+function custTabs(){return '<div class="fchips"><span class="fchip on">'+t('customers')+'</span><span class="fchip">'+t('suppliers')+'</span><span class="sp"></span><span class="fchip">'+t('search')+'</span></div>';}
+
+/* C grid */
+function grid(phone){
+  var head=COLS.slice(0,5).map(function(c){return '<th><div style="font-size:12px;color:var(--muted)">'+bd(c[0])+'</div><span class="sel" style="min-height:30px;padding:2px 8px;font-size:12px">'+t(c[1])+' ▾</span></th>';}).join('');
+  var rows=DUP.map(function(d){var c=st.dup[d[0]];return '<tr class="dup"><td>'+d[5]+'</td><td>'+bd(d[1])+'<div style="font-size:12px">'+t(d[4])+': '+bd(d[3])+'</div></td><td dir="ltr">'+(d[2]||'—')+'</td><td colspan="3"><div class="choice"><button data-dup="'+d[0]+':skip" aria-pressed="'+(c==='skip')+'">'+t('skip')+'</button><button data-dup="'+d[0]+':add" aria-pressed="'+(c==='add')+'">'+t('addNew')+'</button></div></td></tr>';}).join('')+
+    BAD.map(function(b){return '<tr class="bad"><td>'+b[0]+'</td><td>'+(b[1]?bd(b[1]):'—')+'</td><td dir="ltr">'+(b[2])+'</td><td colspan="3"><span class="badge b-err">'+t(b[3])+'</span></td></tr>';}).join('')+
+    NEW.slice(0,phone?3:6).map(function(r,i){return '<tr><td>'+(i+1)+'</td><td>'+bd(r[0])+'</td><td dir="ltr">'+(r[1]||'—')+'</td><td colspan="3">'+(r[2]==='s'?t('asSupp'):t('asCust'))+'</td></tr>';}).join('');
+  var hd=phone?'':'<thead><tr><th>#</th>'+head+'</tr></thead>';
+  return banner()+'<div style="overflow:auto"><table class="grid">'+hd+'<tbody>'+rows+'</tbody></table></div><div class="gbar"><span style="flex:1;font-size:14px">'+t('toDecide',{n:14,d:3,b:2})+'</span><button class="btn sec" data-go="entry">'+t('cancel')+'</button><button class="btn" data-go="result"'+dis()+'>'+t('addN',{n:14+dupAdds()})+'</button></div>';
+}
+
+function deskImport(){
+  var a=st.alt,s=st.step;
+  if(a==='B')return deskShell('',hubPage('import'));
+  if(a==='C'){
+    var body='<div class="ptitle"><h3>'+t('customers')+'</h3><span class="sp"></span><button class="btn">'+t('newCustomer')+'</button></div>'+custTabs();
+    if(s==='entry')body+=custList()+'<p class="cap" style="color:var(--muted)">'+t('dropOn')+' <span class="ph">[D? motion: list lifts to take the file]</span></p>';
+    else if(s==='file')body+=(st.cond==='fileError'?'<div class="banner err" role="alert">'+t('fileErr')+'</div>':'')+'<div class="drop" style="border-color:var(--accent);background:var(--lav)"><span class="ph">[D? motion: drop target]</span><p><b>'+t('dropOn')+'</b></p><p><button class="btn sec" data-go="match">'+t('chooseFile')+'</button></p></div>';
+    else if(s==='result')body+='<div class="banner info">'+t('rAdded')+' '+(14+dupAdds())+' · '+t('rSkipped')+' '+(3-dupAdds())+' · '+t('rNot')+' 2 <span class="sp"></span><button class="tbtn">'+t('dlBad')+'</button></div>'+custList();
+    else body+='<p style="margin:0 0 8px"><b>'+bd(FILE)+'</b> · '+t('rowsN',{n:19})+'</p>'+grid(false);
+    return deskShell('customers',body);
+  }
+  var bodyA='<div class="ptitle"><h3>'+t('customers')+'</h3><span class="sp"></span><button class="tbtn" data-go="file">'+t('importF')+'</button><button class="tbtn">'+t('exportF')+'</button><button class="btn">'+t('newCustomer')+'</button></div>'+custTabs()+custList();
+  var ov=s==='entry'?'':drawer(t('importF'),impStepBody(),impFoot(),dots(impIdx()));
+  return deskShell('customers',bodyA,ov);
+}
+function hubPage(which){
+  var side=[['bizDetails'],['invoicing'],['accountant'],['impExp'],['papers']].map(function(x){var cur=(which==='papers'?'papers':'impExp')===x[0];return '<div class="r'+(cur?' cur':'')+'">'+t(x[0])+'<span class="sp"></span>›</div>';}).join('');
+  var pane;
+  if(which==='import'){
+    var s=st.step;
+    pane='<h3 style="margin:4px 0 12px;font-size:20px">'+t('impExp')+'</h3><div class="fchips"><span class="fchip on">'+t('importF')+'</span><span class="fchip" data-part="export">'+t('exportF')+'</span></div>';
+    if(s==='entry')pane+=(st.cond==='empty'?'':'')+'<div class="box"><div class="r"><div class="t"><div class="n">'+t('customers')+' · '+t('suppliers')+'</div><div class="s">'+t('limits')+'</div></div><button class="btn" data-go="file">'+t('chooseFile')+'</button></div></div><p><button class="tbtn">'+t('sample')+'</button></p>';
+    else pane+=dots(impIdx())+impStepBody()+'<div style="display:flex;gap:8px;margin-top:14px">'+impFoot()+'</div>';
+  } else if(which==='export'){
+    pane='<h3 style="margin:4px 0 12px;font-size:20px">'+t('impExp')+'</h3><div class="fchips"><span class="fchip" data-part="import">'+t('importF')+'</span><span class="fchip on">'+t('exportF')+'</span></div>'+banner()+exportForm();
+  } else pane=papersCards();
+  return '<div class="settings"><div class="side"><div class="r" style="border:0"><span class="dot"></span> <b>'+bd('استوديو رنا')+'</b></div><div class="box">'+side+'</div></div><div>'+pane+'</div></div>';
+}
+function exportForm(){
+  var nr=st.cond==='noRows';
+  var seg=function(arr,on){return '<div class="choice">'+arr.map(function(k){return '<button aria-pressed="'+(k===on)+'">'+t(k)+'</button>';}).join('')+'</div>';};
+  return '<div class="field"><label>'+t('listL')+'</label>'+seg(['income','expenses','customers','documents'],'income')+'</div><div class="field"><label>'+t('periodL')+'</label><div class="input">'+mon(2026,12)+' ▾</div></div><div class="field"><label>'+t('stateL')+'</label><div class="input">'+t('toCollect')+' ▾</div></div><div class="field"><label>'+t('formatL')+'</label><div class="choice"><button data-fmt="xlsx" aria-pressed="'+(st.fmt==='xlsx')+'">Excel</button><button data-fmt="csv" aria-pressed="'+(st.fmt==='csv')+'">CSV</button></div></div><div style="display:flex;gap:10px;align-items:center"><button class="btn" data-go="done"'+(nr||st.cond==='offline'?' disabled':'')+'>'+t('download')+'</button><span style="color:var(--muted)">'+(nr?t('noRows'):t('rowsN',{n:23}))+'</span></div>';
+}
+
+/* ---------- export ---------- */
+function incRows(phone){
+  if(st.cond==='noRows')return '<div class="drop"><p><b>'+t('noRows')+'</b></p></div>';
+  return '<div class="box">'+INC.map(function(r){return '<div class="r"><div class="t"><div class="n">'+bd(r[1])+'</div><div class="s">'+t('taxInv')+' '+r[0]+' · '+dt(null,12,r[2])+'</div></div><span class="amt"><bdi>'+r[3]+'</bdi></span></div>';}).join('')+'</div>';
+}
+function fchips(extra){return '<div class="fchips"><span class="fchip on">'+t('toCollect')+' ▾</span><span class="fchip on">'+mon(2026,12)+' ▾</span><span class="fchip">₪ $ ▾</span>'+(extra||'')+'</div>';}
+function fname(){return 'income-to-collect-2026-12.'+st.fmt;}
+function exportPop(){
+  var nr=st.cond==='noRows';
+  return '<div class="pop" style="top:120px;inset-inline-end:40px" role="dialog" aria-label="'+t('exportF')+'"><div class="radio'+(st.fmt==='xlsx'?' on':'')+'" data-fmt="xlsx"><i></i>Excel</div><div class="radio'+(st.fmt==='csv'?' on':'')+'" data-fmt="csv"><i></i>CSV</div><div style="display:flex;align-items:center;gap:8px;margin-top:10px"><span style="flex:1;color:var(--muted);font-size:13px">'+(nr?t('noRows'):t('rowsN',{n:23}))+'</span><button class="btn" data-go="done"'+(nr||st.cond==='offline'?' disabled':'')+'>'+t('download')+'</button></div></div>';
+}
+function toast(msg,undo){return '<div class="toast" role="status">'+msg+(undo?'<button class="tbtn" data-act="undo">'+t('undo')+'</button>':'')+'</div>';}
+function deskExport(){
+  var a=st.alt,s=st.step;
+  if(a==='B')return deskShell('',hubPage('export'),s==='done'?toast(t('downloaded')+' · <bdi dir="ltr">'+fname()+'</bdi>'):'');
+  var head='<div class="ptitle"><h3>'+t('income')+'</h3><span class="sp"></span>'+(a==='A'?'<button class="tbtn" data-go="menu">'+t('exportF')+'</button>':'')+'<button class="btn">+ '+t('add')+'</button></div>';
+  var chipC=a==='C'?'<span class="sp"></span><button class="fchip act" data-go="'+(st.cond==='noRows'?'list':'done')+'"'+(st.cond!=='normal'?' disabled':'')+'><span class="ph" style="border-color:currentColor;color:inherit">[D? icon: export]</span>&nbsp;'+t('excelN',{n:st.cond==='noRows'?0:23})+'</button><button class="fchip" data-go="menu" aria-label="'+t('formatL')+'">▾</button>':'';
+  var body=head+banner()+fchips(chipC)+incRows();
+  var ov='';
+  if(s==='menu')ov=a==='A'?exportPop():'<div class="pop" style="top:150px;inset-inline-end:30px"><div class="radio'+(st.fmt==='xlsx'?' on':'')+'" data-fmt="xlsx"><i></i>Excel</div><div class="radio'+(st.fmt==='csv'?' on':'')+'" data-fmt="csv"><i></i>CSV</div></div>';
+  if(s==='done')ov=toast(t('downloaded')+' · <bdi dir="ltr">'+fname()+'</bdi>');
+  return deskShell('income',body,ov);
+}
+
+/* ---------- papers ---------- */
+function pState(p){
+  if(st.cond==='empty')return {miss:true};
+  if(!p[1])return {miss:true};
+  if(!p[2])return {};
+  var d=p[2];if(d[0]===2026&&d[1]===12)return {warn:t('expIn',{n:13}),until:dt(d[0],d[1],d[2])};
+  return {until:dt(d[0],d[1],d[2])};
+}
+function paperRows(acct){
+  return '<div class="box">'+PAP.map(function(p,i){var s=pState(p);var act;
+    if(acct)act=s.miss?'':'<button class="tbtn">'+t('download')+'</button>';
+    else act=s.miss?'<button class="tbtn" data-go="add">'+t('add')+'</button>':'<button class="tbtn" data-go="share">'+t('share')+'</button>';
+    return '<div class="r" style="flex-wrap:wrap"><div class="t"><div class="n">'+t('kind_'+p[0])+'</div><div class="s">'+(s.miss?'—':(s.until?t('until',{d:s.until}):'<bdi dir="ltr">'+p[1]+'</bdi>'))+'</div></div>'+(s.warn&&!acct?'<span class="badge b-warn">'+s.warn+'</span>':'')+act+'</div>';}).join('')+'</div>';
+}
+function bizForm(){return '<div class="box" style="margin-bottom:16px"><div class="r"><div class="t"><div class="s">'+t('fName')+'</div><div class="n">'+bd('استوديو رنا للتصميم')+'</div></div></div><div class="r"><div class="t"><div class="s">'+t('fTax')+'</div><div class="n" dir="ltr" style="text-align:start">039 448 120</div></div></div></div>';}
+function settingsWrap(cur,pane){
+  var side=[['bizDetails'],['invoicing'],['accountant']].concat(st.alt==='B'?[['impExp'],['papers']]:[]).map(function(x){return '<div class="r'+(x[0]===cur?' cur':'')+'">'+t(x[0])+'<span class="sp"></span>›</div>';}).join('');
+  return '<div class="settings"><div class="side"><div class="r" style="border:0"><span class="dot"></span> <b>'+bd('استوديو رنا')+'</b></div><div class="box">'+side+'</div></div><div>'+pane+'</div></div>';
+}
+function papersCards(){
+  var acct=st.viewer==='accountant';
+  return '<h3 style="margin:4px 0 12px;font-size:20px">'+t('papers')+'</h3>'+banner()+'<div class="cards">'+PAP.map(function(p,i){var s=pState(p);
+    return '<div class="pc'+(s.miss?' missing':'')+'"><span class="ph" style="align-self:flex-start">[D? icon: paper '+p[0]+']</span><div class="k">'+t('kind_'+p[0])+'</div><div class="s" style="color:var(--muted);font-size:13px">'+(s.miss?'':(s.until?t('until',{d:s.until}):'<bdi dir="ltr">'+p[1]+'</bdi>'))+'</div>'+(s.warn?'<span class="badge b-warn" style="align-self:flex-start">'+s.warn+'</span>':'')+'<span class="sp"></span><div>'+(acct?(s.miss?'':'<button class="tbtn">'+t('download')+'</button>'):(s.miss?'<button class="btn ton" data-go="add">'+t('add')+'</button>':'<button class="tbtn" data-go="share">'+t('share')+'</button><button class="tbtn" data-go="add">'+t('replace')+'</button>'))+'</div></div>';}).join('')+'</div>';
+}
+function walletCards(acct){
+  var cls=['w1','w2','w3','w4','w4','w4'];
+  return '<div class="wallet">'+PAP.filter(function(p){return !pState(p).miss;}).map(function(p,i){var s=pState(p);return '<div class="wc '+cls[i]+'" data-go="'+(acct?'list':'share')+'"><div class="k">'+t('kind_'+p[0])+'</div><div style="font-size:13px">'+(s.until?t('until',{d:s.until}):'')+'</div>'+(s.warn?'<span class="badge b-warn">'+s.warn+'</span>':'')+'</div>';}).join('')+'</div>'+(acct?'':'<p><button class="btn ton" data-go="add">'+t('add')+'</button></p>');
+}
+function addBody(){return banner()+'<div class="drop"><span class="ph">[D? icon: paper w]</span><p><b>'+t('dropPaper')+'</b></p><p><button class="btn sec">'+t('chooseFile')+'</button></p></div><div class="field" style="margin-top:14px"><label>'+t('expDate')+' · '+t('optional')+'</label><div class="input">'+dt(2027,12,31)+'</div></div>';}
+function shareBody(multi){
+  var seg='<div class="choice">'+[[1,'d1'],[7,'d7'],[30,'d30']].map(function(d){return '<button data-days="'+d[0]+'" aria-pressed="'+(st.days===d[0])+'">'+t(d[1])+'</button>';}).join('')+'</div>';
+  var pick=multi?'<div class="box" style="margin-bottom:14px">'+PAP.slice(0,5).map(function(p,i){var id='p'+(i+1);return '<div class="r radio'+(st.picked[id]?' on':'')+'" data-pick="'+id+'"><i style="border-radius:5px"></i>'+t('kind_'+p[0])+'</div>';}).join('')+'</div>':'';
+  return banner()+pick+'<div class="field"><label>'+t('linkFor')+'</label>'+seg+'</div><div class="input" dir="ltr" style="font-family:var(--mono);font-size:13px;margin-bottom:12px">mtb3a.com/p#k7Q2…xR9</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn"'+dis()+' data-go="links">'+t('wa')+'</button><button class="btn sec"'+dis()+' data-go="links">'+t('mail')+'</button><button class="btn sec"'+dis()+' data-go="links">'+t('copy')+'</button></div>';
+}
+function linksBody(){
+  if(st.linkStopped)return '<div class="drop"><p>—</p></div>';
+  return '<div class="grp">'+t('active')+'</div><div class="box"><div class="r"><div class="t"><div class="n">'+t('kind_w')+'</div><div class="s">'+t('untilShort',{d:dt(null,12,25)})+' · '+t('opened',{n:2})+'</div></div><button class="tbtn danger" data-act="stop">'+t('stop')+'</button></div><div class="r"><div class="t"><div class="n">'+t('kind_b')+'</div><div class="s">'+t('untilShort',{d:dt(null,12,20)})+' · '+t('opened',{n:0})+'</div></div><button class="tbtn danger" data-act="stop">'+t('stop')+'</button></div></div>';
+}
+function bellPop(){return '<div class="pop" style="top:60px;inset-inline-end:16px;width:340px"><div class="grp" style="margin-top:0">'+t('bell')+'</div><div class="r" style="border:0;padding:6px 0"><div class="t"><div class="n">'+t('remTitle',{d:dt(null,12,31)})+'</div><div class="s">'+t('kind_w')+'</div></div><button class="tbtn" data-go="add">'+t('replace')+'</button></div></div>';}
+function deskPapers(){
+  var a=st.alt,s=st.step,acct=st.viewer==='accountant';
+  if(acct){var body='<div class="ptitle"><h3>'+bd('استوديو رنا')+' · '+t('papers')+'</h3><span class="badge b-n">'+t('read')+'</span></div>'+(a==='C'?walletCards(true):a==='B'?papersCards():paperRows(true));return deskShell('',body);}
+  var ov='';
+  if(a==='C'&&(s==='share'||s==='links')){
+    var cbody='<div class="ptitle"><h3>'+bd('شركة النور للمقاولات')+'</h3><span class="sp"></span><button class="btn ton" data-go="share">'+t('sendPapers')+'</button></div><div class="fchips"><span class="fchip on">'+t('documents')+'</span><span class="fchip">'+t('income')+'</span></div><div class="box"><div class="r"><div class="t"><div class="n">'+t('taxInv')+' 1042</div><div class="s">'+dt(null,12,2)+'</div></div><span class="amt"><bdi>₪ 4,200.00</bdi></span></div><div class="r"><div class="t"><div class="n">'+t('taxInv')+' 1031</div><div class="s">'+dt(null,11,14)+'</div></div><span class="amt"><bdi>₪ 2,950.00</bdi></span></div></div>';
+    ov=s==='share'?drawer(t('sendPapers'),shareBody(true),'<button class="btn sec" data-go="list">'+t('cancel')+'</button>'):drawer(t('sendPapers'),linksBody(),'<button class="btn" data-go="list">'+t('done')+'</button>');
+    return deskShell('customers',cbody,ov+(st.linkStopped?toast(t('stopped'),true):''));
+  }
+  var pane;
+  if(a==='B')pane=papersCards();
+  else pane='<h3 style="margin:4px 0 12px;font-size:20px">'+t('bizDetails')+'</h3>'+bizForm()+'<div class="grp">'+t('papers')+'</div>'+(a==='C'?walletCards(false):banner()+paperRows(false));
+  var body=settingsWrap(a==='B'?'papers':'bizDetails',pane);
+  if(s==='add')ov=drawer(t('kind_w'),addBody(),'<button class="btn sec" data-go="list">'+t('cancel')+'</button><button class="btn" data-go="list"'+dis()+'>'+t('save')+'</button>');
+  if(s==='share')ov=drawer(t('kind_w'),'<p style="margin:0 0 12px;color:var(--muted)">'+t('linkTo')+'</p>'+shareBody(false),'<button class="btn sec" data-go="list">'+t('cancel')+'</button>');
+  if(s==='links')ov=drawer(t('papers'),linksBody(),'<button class="btn" data-go="list">'+t('done')+'</button>')+(st.linkStopped?toast(t('stopped'),true):'');
+  if(s==='reminder')ov=bellPop();
+  return deskShell('',body,ov);
+}
+
+/* ---------- phone ---------- */
+function phImport(){
+  var a=st.alt,s=st.step;
+  var title=a==='B'?t('impExp'):t('customers');
+  var more='<button class="x" aria-label="more" data-go="entry">⋯</button>';
+  if(s==='entry'){
+    if(a==='C')return phoneShell(t('customers'),custList(true),'customers','<div class="sheet"><div class="grab"></div><p style="margin:0 0 8px"><b>WhatsApp</b> · '+bd(FILE)+'</p><span class="ph">[iOS share sheet]</span><div class="r" style="margin-top:8px"><span class="ph">[app icon]</span><div class="t"><div class="n">'+brand()+'</div></div><button class="btn" data-go="match">'+t('openIn')+'</button></div></div>');
+    if(a==='B')return phoneShell(t('impExp'),'<div class="box"><div class="r" data-go="file"><div class="t"><div class="n">'+t('importF')+'</div><div class="s">'+t('limits')+'</div></div>›</div><div class="r" data-part="export"><div class="t"><div class="n">'+t('exportF')+'</div></div>›</div></div>','more');
+    return phoneShell(t('customers'),custList(true),'customers',st.cond==='empty'?'':'<div class="menu"><div class="r" data-go="file">'+t('importF')+'</div><div class="r">'+t('exportF')+'</div></div>',more);
+  }
+  if(s==='file'){
+    return phoneShell(t('importF'),(st.cond==='fileError'?'<div class="banner err" role="alert">'+t('fileErr')+'</div>':'')+'<div class="sheet" style="position:relative;animation:none;box-shadow:none;border:1px solid var(--line)"><span class="ph">[iOS Files picker]</span><div class="box" style="margin-top:8px"><div class="r" data-go="match"><span class="ph">xlsx</span><div class="t"><div class="n">'+bd(FILE)+'</div><div class="s">'+dt(null,12,17)+' · 14:20</div></div></div><div class="r"><span class="ph">csv</span><div class="t"><div class="n">'+bd('ספקים-2026.csv')+'</div></div></div></div></div><p><button class="tbtn">'+t('sample')+'</button></p>','customers');
+  }
+  if(a==='C'&&(s==='match'||s==='preview')){
+    var cards=DUP.map(function(d){var c=st.dup[d[0]];return '<div class="box" style="margin-bottom:8px;background:color-mix(in srgb,var(--butter) 50%,var(--surface))"><div class="r" style="flex-wrap:wrap"><div class="t"><div class="n">'+bd(d[1])+'</div><div class="s">'+t(d[4])+': '+bd(d[3])+'</div></div><div class="choice"><button data-dup="'+d[0]+':skip" aria-pressed="'+(c==='skip')+'">'+t('skip')+'</button><button data-dup="'+d[0]+':add" aria-pressed="'+(c==='add')+'">'+t('addNew')+'</button></div></div></div>';}).join('');
+    var head='<div class="fchips">'+COLS.slice(0,5).map(function(c){return '<span class="fchip">'+bd(c[0])+' → '+t(c[1])+'</span>';}).join('')+'</div>';
+    return phoneShell(bd(FILE),banner()+head+cards+'<div class="box">'+badRows()+'</div><div class="grp">'+t('gNew')+' · 14</div><div class="box">'+newRows(3)+'</div>','customers','<div style="position:absolute;inset-inline:12px;bottom:84px" class="gbar"><span style="flex:1;font-size:13px">'+t('toDecide',{n:14,d:3,b:2})+'</span><button class="btn" data-go="result"'+dis()+'>'+t('addN',{n:14+dupAdds()})+'</button></div>');
+  }
+  var body=dots(impIdx()).replace('class="dots"','class="dots" style="flex-wrap:wrap"')+impStepBody()+'<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">'+impFoot()+'</div>';
+  return phoneShell(s==='result'?t('sRes'):t('importF'),body,a==='B'?'more':'customers');
+}
+function phExport(){
+  var a=st.alt,s=st.step;
+  if(a==='B'){
+    var b=banner()+exportForm().replace(/<div class="choice">/,'<div class="choice" style="flex-wrap:wrap">');
+    return phoneShell(t('exportF'),b,'more',s==='done'?'<div class="sheet"><div class="grab"></div><p><bdi dir="ltr">'+fname()+'</bdi></p><span class="ph">[iOS share sheet: WhatsApp · Mail · Files]</span></div>':'');
+  }
+  var share='<button class="x" aria-label="'+t('exportF')+'" data-go="menu"'+(a==='C'?' style="display:none"':'')+'><span class="ph">[D? icon: export]</span></button>';
+  var extra=a==='C'?'<button class="fchip act" data-go="done"'+(st.cond!=='normal'?' disabled':'')+'>'+t('excelN',{n:st.cond==='noRows'?0:23})+'</button>':'';
+  var body=banner()+'<div class="fchips"><span class="fchip on">'+t('toCollect')+'</span><span class="fchip on">'+mon(2026,12)+'</span>'+extra+'</div>'+incRows(true);
+  var ov='';
+  if(s==='menu')ov='<div class="sheet"><div class="grab"></div><div class="grp" style="margin-top:0">'+t('exportF')+' · '+(st.cond==='noRows'?t('noRows'):t('rowsN',{n:23}))+'</div><div class="radio'+(st.fmt==='xlsx'?' on':'')+'" data-fmt="xlsx"><i></i>Excel</div><div class="radio'+(st.fmt==='csv'?' on':'')+'" data-fmt="csv"><i></i>CSV</div><p><button class="btn" style="width:100%;justify-content:center" data-go="done"'+(st.cond!=='normal'?' disabled':'')+'>'+t('share')+'</button></p></div>';
+  if(s==='done')ov='<div class="sheet"><div class="grab"></div><p style="margin:0 0 8px"><bdi dir="ltr">'+fname()+'</bdi> · 23</p><span class="ph">[iOS share sheet: WhatsApp · Mail · Save to Files]</span></div>';
+  return phoneShell(t('income'),body,'income',ov,share);
+}
+function phPapers(){
+  var a=st.alt,s=st.step,acct=st.viewer==='accountant';
+  if(s==='reminder')return '<div class="lock"><div class="time">09:00</div><div class="notif"><b>'+brand()+'</b> · '+t('now')+'<div>'+t('remTitle',{d:dt(null,12,31)})+'</div></div><p style="text-align:center;opacity:.7;font-size:12px;margin-top:20px">'+'<span class="ph" style="color:#ddd">[tap → Business papers, the paper\'s row]</span></p></div>';
+  var list=a==='C'?walletCards(acct):paperRows(acct);
+  if(a==='B'&&!acct)list='<div class="cards" style="grid-template-columns:1fr 1fr">'+PAP.map(function(p){var st2=pState(p);return '<div class="pc'+(st2.miss?' missing':'')+'" style="min-height:110px" data-go="'+(st2.miss?'add':'share')+'"><div class="k" style="font-size:14px">'+t('kind_'+p[0])+'</div><div style="font-size:12px;color:var(--muted)">'+(st2.until?t('until',{d:st2.until}):'')+'</div>'+(st2.warn?'<span class="badge b-warn" style="align-self:flex-start">'+st2.warn+'</span>':'')+(st2.miss?'<span class="tbtn">+ '+t('add')+'</span>':'')+'</div>';}).join('')+'</div>';
+  var body=(a==='B'?'':'<div class="box" style="margin-bottom:12px"><div class="r"><div class="t"><div class="s">'+t('fName')+'</div><div class="n">'+bd('استوديو رنا للتصميم')+'</div></div>›</div></div><div class="grp">'+t('papers')+'</div>')+banner()+list;
+  var title=acct?bd('استوديو رنا'):(a==='B'?t('papers'):t('bizDetails'));
+  var ov='';
+  if(!acct){
+    if(s==='add')ov='<div class="sheet"><div class="grab"></div><div class="grp" style="margin-top:0">'+t('kind_w')+'</div><div style="display:flex;gap:8px"><button class="btn sec">'+t('scan')+'</button><button class="btn sec">'+t('photo')+'</button><button class="btn sec">'+t('fileW')+'</button></div><div class="field" style="margin-top:14px"><label>'+t('expDate')+' · '+t('optional')+'</label><div class="input">'+dt(2027,12,31)+'</div></div><button class="btn" style="width:100%;justify-content:center" data-go="list"'+dis()+'>'+t('save')+'</button></div>';
+    if(s==='share')ov='<div class="sheet"><div class="grab"></div><div class="grp" style="margin-top:0">'+(a==='C'?t('sendPapers')+' · '+bd('شركة النور للمقاولات'):t('kind_w'))+'</div>'+shareBody(a==='C')+'</div>';
+    if(s==='links')ov='<div class="sheet"><div class="grab"></div>'+linksBody()+'</div>'+(st.linkStopped?'<div class="toast" style="bottom:100px">'+t('stopped')+'<button class="tbtn" data-act="undo">'+t('undo')+'</button></div>':'');
+  }
+  return phoneShell(title,body,a==='C'&&s==='share'?'customers':'more',ov);
+}
+
+/* ---------- page ---------- */
+function segB(name,opts,cur,labels){return '<span class="lbl">'+name+'</span><div class="seg" role="group" aria-label="'+name+'">'+opts.map(function(o,i){return '<button data-set="'+name.toLowerCase()+':'+o+'" aria-pressed="'+(o===cur)+'">'+(labels?labels[i]:o)+'</button>';}).join('')+'</div>';}
+function render(){
+  var A=ALT[st.alt];
+  document.documentElement.setAttribute('data-theme',st.theme);
+  var dir=st.lang==='en'?'ltr':'rtl';
+  var desk=st.part==='import'?deskImport():st.part==='export'?deskExport():deskPapers();
+  var phone=st.part==='import'?phImport():st.part==='export'?phExport():phPapers();
+  var steps=PARTS[st.part].map(function(s){return '<button data-go="'+s+'" aria-pressed="'+(s===st.step)+'">'+SNAMES[s]+'</button>';}).join('');
+  var conds=CONDS[st.part].map(function(c){return '<button data-cond="'+c+'" aria-pressed="'+(c===st.cond)+'">'+CNAMES[c]+'</button>';}).join('');
+  var viewer=st.part==='papers'?'<span class="lbl">Viewer</span><div class="seg"><button data-viewer="owner" aria-pressed="'+(st.viewer==='owner')+'">Owner</button><button data-viewer="accountant" aria-pressed="'+(st.viewer==='accountant')+'">Accountant</button></div>':'';
+  root.innerHTML='<h1>W3 · Your data and papers <span style="font-weight:400;opacity:.7">(MUT-2009, MUT-2012)</span></h1>'+
+  '<p class="lead">Import customers and suppliers from a file, export the four lists as they are filtered, and keep the business papers with their dates. Portal and phone, three whole alternatives. Click through inside the frames or use the step buttons.</p>'+
+  '<div class="bar">'+segB('Alt',['A','B','C'],st.alt)+segB('Lang',['ar','en','he'],st.lang)+segB('Theme',['light','dark'],st.theme)+'</div>'+
+  '<div class="card"><h2>'+A.name+'</h2><dl><dt>Thesis</dt><dd>'+A.thesis+'</dd><dt>Best at</dt><dd>'+A.best+'</dd><dt>Costs</dt><dd>'+A.cost+'</dd><dt>Learns from</dt><dd>'+A.learns+'</dd></dl></div>'+
+  '<div class="bar"><span class="lbl">Part</span><div class="seg">'+['import','export','papers'].map(function(p){return '<button data-part="'+p+'" aria-pressed="'+(p===st.part)+'">'+PNAMES[p]+'</button>';}).join('')+'</div>'+viewer+'</div>'+
+  '<div class="bar"><span class="lbl">Step</span><div class="steps">'+steps+'</div><span class="lbl">State</span><div class="conds">'+conds+'</div></div>'+
+  '<div class="frames"><div><div class="desk" dir="'+dir+'" lang="'+st.lang+'" data-frame="desk">'+desk+'</div><div class="cap">Portal, desktop (1040 wide)</div></div><div><div class="phone" dir="'+dir+'" lang="'+st.lang+'" data-frame="phone">'+phone+'</div><div class="cap">Phone (Flutter, 375 pt)</div></div></div>'+
+  '<div class="card reco"><h2>Recommendation: A, with one piece of C</h2><p style="margin:0">A starts where the need appears (principle 1: the list you are looking at), keeps the filters you already set so the file matches the screen with no form (principle 3), and puts papers where the business record already lives. From C, take only the phone\'s share-to-MTB3A entry for import (a file arriving in WhatsApp opens straight into the import), because that is where Excel files reach a phone. B adds two settings sections and makes export a form; C\'s grid is weak on a phone and with VoiceOver, and its many-papers link goes beyond MUT-2012\'s one paper per link.</p></div>';
+}
+root.addEventListener('click',function(e){
+  var el=e.target.closest('[data-set],[data-go],[data-part],[data-cond],[data-viewer],[data-dup],[data-fmt],[data-days],[data-pick],[data-act]');
+  if(!el||el.disabled)return;
+  var d=el.dataset;
+  if(d.set){var p=d.set.split(':');if(p[0]==='alt')st.alt=p[1];if(p[0]==='lang')st.lang=p[1];if(p[0]==='theme'){st.theme=p[1];store('w3theme',p[1]);}}
+  else if(d.part){st.part=d.part;st.step=PARTS[d.part][0];st.cond='normal';}
+  else if(d.go){st.step=d.go;if(d.go!=='links')st.linkStopped=false;}
+  else if(d.cond){st.cond=d.cond;}
+  else if(d.viewer){st.viewer=d.viewer;st.step='list';}
+  else if(d.dup){var q=d.dup.split(':');st.dup[q[0]]=q[1];}
+  else if(d.fmt){st.fmt=d.fmt;}
+  else if(d.days){st.days=+d.days;}
+  else if(d.pick){st.picked[d.pick]=!st.picked[d.pick];}
+  else if(d.act==='stop'){st.linkStopped=true;}
+  else if(d.act==='undo'){st.linkStopped=false;}
+  render();
+});
+render();
+})();
+</script>
+</body>
+</html>

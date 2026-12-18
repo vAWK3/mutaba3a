@@ -1,0 +1,823 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Issue faster wireframes</title>
+<meta name="description" content="MUT-2005 W2: saved items, customer order number, repeat a document — three alternatives, portal and phone.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=IBM+Plex+Sans+Hebrew:wght@400;500;700&display=swap">
+<style>
+:root{
+  --bg:#FCF6ED;--surface:#FFFCF7;--surface-2:#F4F2FB;--line:#E6E2ED;--line-strong:#CFC9DA;
+  --text:#392F4B;--muted:#564E68;--accent:#795DBA;--accent-solid:#5E439E;--on-accent:#FDF8F0;
+  --lav:#E0D7FF;--lav-ink:#4D387E;--mint:#BAEBD4;--mint-ink:#00513E;--rose:#FFCED5;--rose-ink:#742B35;
+  --butter:#F6E8B3;--butter-ink:#67450A;--overlay:rgba(34,27,45,.38);--shadow:0 12px 40px rgba(57,47,75,.16);
+  --glass:rgba(255,252,247,.78);--page:#EFE8DC;
+  --font:'Thmanyah Sans','IBM Plex Sans Arabic','IBM Plex Sans Hebrew',system-ui,sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,monospace;
+  --spring:cubic-bezier(.32,.72,0,1);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#221B2D;--surface:#2E273C;--surface-2:#3B334C;--line:#4B435A;--line-strong:#5E5570;--text:#F4EEE4;--muted:#BAB3C8;
+  --accent:#BCA9F7;--accent-solid:#BCA9F7;--on-accent:#2B1F3F;--lav:#453A64;--lav-ink:#DBCEFF;--mint:#134E39;--mint-ink:#A5E9CA;
+  --rose:#62313A;--rose-ink:#FFC2CB;--butter:#57451E;--butter-ink:#F0DE99;--overlay:rgba(0,0,0,.5);--shadow:0 12px 40px rgba(0,0,0,.45);
+  --glass:rgba(46,39,60,.8);--page:#17121F;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#221B2D;--surface:#2E273C;--surface-2:#3B334C;--line:#4B435A;--line-strong:#5E5570;--text:#F4EEE4;--muted:#BAB3C8;
+  --accent:#BCA9F7;--accent-solid:#BCA9F7;--on-accent:#2B1F3F;--lav:#453A64;--lav-ink:#DBCEFF;--mint:#134E39;--mint-ink:#A5E9CA;
+  --rose:#62313A;--rose-ink:#FFC2CB;--butter:#57451E;--butter-ink:#F0DE99;--overlay:rgba(0,0,0,.5);--shadow:0 12px 40px rgba(0,0,0,.45);
+  --glass:rgba(46,39,60,.8);--page:#17121F;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--page);color:var(--text);font:16px/1.5 var(--font);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+input,textarea,select{font:inherit;color:var(--text)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;unicode-bidi:isolate;direction:ltr;display:inline-block}
+/* ---------- wireframe chrome ---------- */
+.wf-top{position:sticky;top:0;z-index:50;background:var(--surface);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.wf-title{font-weight:700;font-size:15px;margin-inline-end:auto}
+.wf-title small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.wf-group{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.wf-group>span{font-size:12px;color:var(--muted);margin-inline-end:4px}
+.seg{border:1px solid var(--line-strong);background:var(--bg);border-radius:999px;padding:4px 11px;font-size:13px;min-height:32px}
+.seg[aria-pressed="true"]{background:var(--lav);color:var(--lav-ink);border-color:transparent;font-weight:600}
+.wf-main{padding:16px;max-width:1520px;margin:0 auto}
+.alt-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 18px;margin-bottom:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 22px}
+.alt-card h2{grid-column:1/-1;margin:0;font-size:18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.alt-card p{margin:0;font-size:14px}
+.alt-card b{display:block;font-size:12px;color:var(--muted);font-weight:500}
+.rec{background:var(--mint);color:var(--mint-ink);font-size:12px;border-radius:999px;padding:2px 10px;font-weight:600}
+.notrec{background:var(--surface-2);color:var(--muted);font-size:12px;border-radius:999px;padding:2px 10px}
+.wf-note{font-size:12px;color:var(--muted);margin:6px 2px 14px}
+.stage{display:flex;flex-direction:column;gap:22px}
+.frame-label{font-size:12px;color:var(--muted);margin:0 0 6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.frame-label .seg{min-height:26px;padding:2px 9px;font-size:12px}
+.desk-wrap{overflow-x:auto;padding-bottom:6px}
+.desk{width:1180px;height:720px;border-radius:14px;border:1px solid var(--line-strong);background:var(--bg);box-shadow:var(--shadow);position:relative;overflow:hidden;display:flex;flex-direction:column}
+.desk-bar{height:34px;background:var(--surface-2);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 12px;font-size:12px;color:var(--muted);direction:ltr}
+.desk-bar i{width:10px;height:10px;border-radius:50%;background:var(--line-strong);display:inline-block}
+.desk-bar .url{margin-inline-start:12px;background:var(--bg);border-radius:8px;padding:2px 10px;flex:1;max-width:520px}
+.desk-body{flex:1;position:relative;overflow:auto}
+.phones{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+.phone{width:390px;height:844px;border-radius:48px;border:10px solid #1d1726;background:var(--bg);position:relative;overflow:hidden;box-shadow:var(--shadow);flex:none}
+.phone-status{height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font-size:14px;font-weight:600;direction:ltr}
+.phone-body{position:absolute;top:44px;bottom:0;left:0;right:0;overflow-y:auto;padding-bottom:96px}
+.phone-body.nobar{padding-bottom:24px}
+/* ---------- app chrome (portal) ---------- */
+.pill-row{display:flex;justify-content:center;align-items:center;gap:10px;padding:14px 20px 6px}
+.chip-profile{display:flex;align-items:center;gap:8px;background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:0 14px;height:44px;font-size:15px;font-weight:500}
+.dot{width:10px;height:10px;border-radius:50%;background:#795DBA;display:inline-block}
+.pill{display:flex;background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:4px;gap:2px}
+.pill button{border:0;background:none;border-radius:999px;padding:0 16px;height:36px;font-size:15px}
+.pill button[aria-current="page"]{background:var(--lav);color:var(--lav-ink);font-weight:600}
+.bell{position:relative;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--glass);display:grid;place-items:center}
+.bell .badge-dot{position:absolute;top:8px;inset-inline-end:9px;width:9px;height:9px;border-radius:50%;background:var(--rose-ink)}
+.page{padding:8px 32px 40px}
+.page h1{font-size:20px;margin:10px 0 4px;font-weight:700}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:8px 0 16px;flex-wrap:wrap}
+.tabs button{border:0;background:none;padding:10px 14px;font-size:15px;color:var(--muted);border-bottom:2px solid transparent;min-height:44px}
+.tabs button[aria-current="page"]{color:var(--accent-solid);border-bottom-color:var(--accent-solid);font-weight:600}
+:root[data-theme="dark"] .tabs button[aria-current="page"]{color:var(--accent)}
+.tbl{width:100%;border-collapse:separate;border-spacing:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:15px}
+.tbl th{font-weight:500;font-size:13px;color:var(--muted);text-align:start;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--surface)}
+.tbl td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tr.flash td{background:var(--lav)}
+.tbl .amt{text-align:end;white-space:nowrap}
+.sub{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.link{border:0;background:none;color:var(--accent-solid);padding:0 6px;min-height:44px;font-size:14px;font-weight:500}
+:root[data-theme="dark"] .link{color:var(--accent)}
+.link.danger{color:var(--rose-ink)}
+.chipx{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+.chip-over{background:var(--rose);color:var(--rose-ink)}
+.chip-warn{background:var(--butter);color:var(--butter-ink)}
+.chip-ok{background:var(--mint);color:var(--mint-ink)}
+.chip-neu{background:var(--surface-2);color:var(--muted)}
+.chip-lav{background:var(--lav);color:var(--lav-ink)}
+.btn{border:0;border-radius:12px;min-height:44px;padding:0 18px;font-weight:600;font-size:15px;background:var(--accent-solid);color:var(--on-accent);transition:transform .12s}
+.btn:active{transform:scale(.96)}
+.btn.sec{background:var(--surface-2);color:var(--text);border:1px solid var(--line-strong)}
+.btn.danger{background:var(--rose-ink);color:var(--bg)}
+.btn.wide{width:100%}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn.big{min-height:52px;border-radius:14px;font-size:16px}
+.row-actions{display:flex;gap:2px;justify-content:flex-end;flex-wrap:wrap}
+/* drawer */
+.scrim{position:absolute;inset:0;background:var(--overlay);z-index:20;animation:fade .2s}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:480px;background:var(--surface);z-index:21;display:flex;flex-direction:column;box-shadow:var(--shadow);animation:slideIn .42s var(--spring)}
+.drawer.doc{width:760px}.drawer.wide{width:1040px}
+[dir="rtl"] .drawer{animation-name:slideInR}
+.drawer-head{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.drawer-head h2{font-size:17px;margin:0;flex:1;font-weight:600}
+.xbtn{width:44px;height:44px;border-radius:50%;border:0;background:var(--surface-2);font-size:18px}
+.drawer-body{flex:1;overflow-y:auto;padding:18px 20px}
+.drawer-foot{border-top:1px solid var(--line);background:var(--bg);padding:12px 20px;display:flex;gap:10px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
+.drawer-foot .grow{flex:1}
+@keyframes slideIn{from{transform:translateX(100%)}to{transform:none}}
+@keyframes slideInR{from{transform:translateX(-100%)}to{transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes rise{from{transform:translateY(100%)}to{transform:none}}
+/* fields */
+.field{margin-bottom:14px}
+.field>label,.lbl{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+.input{width:100%;min-height:44px;border:1px solid var(--line-strong);background:var(--surface-2);border-radius:12px;padding:8px 12px;font-size:15px}
+textarea.input{min-height:150px;line-height:1.55;resize:vertical}
+.addrow{border:0;background:none;color:var(--accent-solid);font-weight:500;min-height:44px;padding:0;font-size:15px}
+:root[data-theme="dark"] .addrow{color:var(--accent)}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.rg{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.rg>.r{display:flex;align-items:center;gap:12px;padding:10px 14px;min-height:52px;border-bottom:1px solid var(--line)}
+.rg>.r:last-child{border-bottom:0}
+.r .grow{flex:1;min-width:0}
+.r .t{font-weight:500}
+button.r{width:100%;border:0;background:none;text-align:start}
+.check{width:22px;height:22px;border-radius:6px;border:2px solid var(--line-strong);display:grid;place-items:center;font-size:13px;flex:none}
+.check.on{background:var(--accent-solid);border-color:var(--accent-solid);color:var(--on-accent)}
+.radio{width:22px;height:22px;border-radius:50%;border:2px solid var(--line-strong);flex:none;position:relative}
+.radio.on{border-color:var(--accent-solid)}
+.radio.on::after{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--accent-solid)}
+.switch{width:46px;height:28px;border-radius:999px;background:var(--line-strong);position:relative;border:0;flex:none}
+.switch::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:inset-inline-start .2s}
+.switch.on{background:var(--accent-solid)}
+.switch.on::after{inset-inline-start:21px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.ch{border:1px solid var(--line-strong);background:var(--surface);border-radius:999px;min-height:40px;padding:0 14px;font-size:14px}
+.ch.on{background:var(--lav);color:var(--lav-ink);border-color:transparent;font-weight:600}
+.segbar{display:inline-flex;background:var(--surface-2);border-radius:12px;padding:3px;gap:2px}
+.segbar button{border:0;background:none;border-radius:10px;min-height:36px;padding:0 14px;font-size:14px}
+.segbar button[aria-pressed="true"]{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600}
+/* banners & toast */
+.banner{display:flex;gap:10px;align-items:flex-start;border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:14px}
+.banner.err{background:var(--rose);color:var(--rose-ink)}
+.banner.info{background:var(--lav);color:var(--lav-ink)}
+.banner.warn{background:var(--butter);color:var(--butter-ink)}
+.banner.ok{background:var(--mint);color:var(--mint-ink)}
+.toast{position:absolute;bottom:22px;inset-inline-start:22px;z-index:40;background:var(--text);color:var(--bg);border-radius:14px;padding:10px 12px 10px 16px;display:flex;gap:14px;align-items:center;font-size:14px;box-shadow:var(--shadow);animation:fade .2s;max-width:calc(100% - 44px)}
+.toast button{border:0;background:none;color:var(--lav);font-weight:600;min-height:36px}
+.phone .toast{bottom:104px;inset-inline-start:14px;inset-inline-end:14px}
+/* icons: names from the custom set; placeholders where the set has none */
+.ic{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:5px;border:1.5px solid currentColor;font-size:8px;font-weight:700;line-height:1;opacity:.75;padding:0 2px;font-family:var(--mono);flex:none;direction:ltr}
+.ph{display:inline-flex;align-items:center;gap:4px;border:1.5px dashed var(--accent);color:var(--accent-solid);border-radius:8px;padding:2px 6px;font-size:11px;font-family:var(--mono);direction:ltr;background:transparent}
+:root[data-theme="dark"] .ph{color:var(--accent)}
+.ph.blk{display:flex;justify-content:center;min-height:56px;border-radius:14px;margin:8px 0}
+/* phone app */
+.p-head{display:flex;align-items:center;gap:10px;padding:6px 16px 8px}
+.p-head h1{font-size:24px;margin:0;font-weight:700;flex:1}
+.p-back{border:0;background:none;min-width:44px;min-height:44px;font-size:22px;color:var(--accent-solid)}
+.p-sec{padding:0 16px}
+.p-bar{position:absolute;bottom:0;left:0;right:0;height:84px;background:var(--glass);backdrop-filter:blur(20px);border-top:1px solid var(--line);display:flex;align-items:flex-start;justify-content:space-around;padding-top:8px;z-index:5}
+.p-bar button{border:0;background:none;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:56px;min-height:44px;color:var(--muted)}
+.p-bar button[aria-current="page"]{color:var(--accent-solid);font-weight:600}
+.p-bar .pchip{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;flex-direction:row;color:var(--text);min-height:32px;margin-top:6px}
+.p-tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 16px 10px}
+.p-tabs button{border:1px solid var(--line);background:var(--surface);border-radius:999px;min-height:36px;padding:0 13px;font-size:14px;white-space:nowrap}
+.p-tabs button[aria-current="page"]{background:var(--lav);color:var(--lav-ink);border-color:transparent;font-weight:600}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.p-row{display:flex;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);min-height:60px}
+.p-row:last-child{border-bottom:0}
+.sheet-scrim{position:absolute;inset:0;background:var(--overlay);z-index:20;animation:fade .2s}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:92%;background:var(--surface);border-radius:22px 22px 0 0;z-index:21;display:flex;flex-direction:column;animation:rise .42s var(--spring)}
+.sheet.full{top:12px;max-height:none}
+.sheet-head{display:flex;align-items:center;gap:8px;padding:14px 16px 10px}
+.sheet-head h2{flex:1;margin:0;font-size:18px;font-weight:700}
+.sheet-body{overflow-y:auto;padding:4px 16px 16px;flex:1}
+.sheet-foot{padding:10px 16px 28px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.push{position:absolute;top:50px;left:10px;right:10px;z-index:30;background:var(--glass);backdrop-filter:blur(20px);border-radius:20px;padding:10px 14px;box-shadow:var(--shadow);font-size:14px;animation:fade .3s;border:1px solid var(--line);text-align:start;width:calc(100% - 20px)}
+.push b{display:block}
+.handoff{position:absolute;inset:0;z-index:35;background:#0b141a;color:#e9edef;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;text-align:center;font-size:14px}
+.handoff .bubble{background:#005c4b;color:#e9edef;border-radius:12px;padding:10px 12px;max-width:300px;text-align:start;white-space:pre-wrap;font-size:13px;line-height:1.5}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.big-num{font-family:var(--mono);font-size:28px;font-weight:500}
+.sp{height:12px}
+.flex{display:flex;gap:10px;align-items:center}
+.between{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.confirm{background:var(--butter);color:var(--butter-ink);border-radius:12px;padding:12px 14px;font-size:14px;width:100%}
+.confirm .flex{margin-top:8px;justify-content:flex-end}
+.paper{background:#fff;color:#222;border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.15);padding:18px;font-size:11px;line-height:1.5}
+.paper .hl{outline:2px dashed #C0475A;outline-offset:2px;border-radius:3px;background:#fff3f4}
+.legend{font-size:12px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:640px){.wf-main{padding:10px}.alt-card{padding:12px}}
+
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+(function () {
+'use strict';
+var PAGE_ID = 'mut2005-w2';
+/* shared wireframe engine: wrapped in an IIFE by build.mjs (no globals) */
+var STORE_KEY = PAGE_ID + ':prefs';
+var S = { alt: 'A', lang: 'ar', theme: 'light', state: 'normal', toast: null };
+try { var mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)'); if (mq && mq.matches) S.theme = 'dark'; } catch (e) {}
+try { var saved = JSON.parse(window.localStorage.getItem(STORE_KEY) || 'null'); if (saved) { ['alt', 'lang', 'theme'].forEach(function (k) { if (saved[k]) S[k] = saved[k]; }); } } catch (e) {}
+function savePrefs() { try { window.localStorage.setItem(STORE_KEY, JSON.stringify({ alt: S.alt, lang: S.lang, theme: S.theme })); } catch (e) {} }
+
+var T = {};
+function addT(o) { Object.keys(o).forEach(function (k) { T[k] = o[k]; }); }
+function t(k) {
+  var e = T[k]; var s = e ? (e[S.lang] != null ? e[S.lang] : e.en) : k;
+  for (var i = 1; i < arguments.length; i++) s = s.split('{' + (i - 1) + '}').join(arguments[i]);
+  return s;
+}
+function tl(k, lang) { var e = T[k]; return e ? e[lang] : k; }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+var MONTHS = {
+  ar: ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'],
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  he: ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר']
+};
+function fmtDate(iso, lang, withYear) {
+  lang = lang || S.lang; var p = iso.split('-'); var d = +p[2], m = +p[1] - 1, y = p[0];
+  var yr = withYear === false ? '' : ' ' + y;
+  if (lang === 'en') return d + ' ' + MONTHS.en[m] + yr;
+  if (lang === 'he') return d + ' ב' + MONTHS.he[m] + yr;
+  return d + ' ' + MONTHS.ar[m] + yr;
+}
+function shortDate(iso, lang) { return fmtDate(iso, lang, false); }
+var CUR = { ILS: '₪', USD: '$', EUR: '€' };
+function fmtAmt(minor, cur, lang) {
+  lang = lang || S.lang; var v = (minor / 100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  var sym = CUR[cur] || cur;
+  var s = lang === 'en' ? sym + v : v + ' ' + sym;
+  return '<span class="num">' + s + '</span>';
+}
+function plainAmt(minor, cur, lang) { var v = (minor / 100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); var sym = CUR[cur] || cur; return (lang || S.lang) === 'en' ? sym + v : v + ' ' + sym; }
+function daysBetween(a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 864e5); }
+function addDays(iso, n) { var d = new Date(Date.parse(iso) + n * 864e5); return d.toISOString().slice(0, 10); }
+function daysWord(n, lang) {
+  lang = lang || S.lang;
+  if (lang === 'en') return n === 1 ? '1 day' : n + ' days';
+  if (lang === 'he') return n === 1 ? 'יום' : n === 2 ? 'יומיים' : n + ' ימים';
+  if (n === 1) return 'يوم'; if (n === 2) return 'يومين'; if (n <= 10) return n + ' أيام'; return n + ' يومًا';
+}
+function ic(name) { return '<span class="ic" title="icon: ' + name + '" aria-hidden="true">' + name.slice(0, 3) + '</span>'; }
+function ph(label, block) { return '<span class="ph' + (block ? ' blk' : '') + '" title="Claude Design placeholder">[D? ' + esc(label) + ']</span>'; }
+function seg(act, val, cur, label) { return '<button class="seg" data-a="' + act + '" data-v="' + val + '" aria-pressed="' + (cur === val) + '">' + label + '</button>'; }
+function showToast(frame, text, undoAct) { S.toast = { frame: frame, text: text, undo: undoAct || null }; }
+function toastHtml(frame) {
+  if (!S.toast || S.toast.frame !== frame) return '';
+  return '<div class="toast" role="status"><span>' + S.toast.text + '</span>' + (S.toast.undo ? '<button data-a="' + S.toast.undo + '">' + t('undo') + '</button>' : '') + '<button data-a="toastClose" aria-label="close">✕</button></div>';
+}
+addT({
+  undo: { ar: 'تراجع', en: 'Undo', he: 'ביטול' },
+  cancel: { ar: 'إلغاء', en: 'Cancel', he: 'ביטול' },
+  save: { ar: 'حفظ', en: 'Save', he: 'שמירה' },
+  close: { ar: 'إغلاق', en: 'Close', he: 'סגירה' },
+  retry: { ar: 'إعادة المحاولة', en: 'Try again', he: 'לנסות שוב' },
+  offline: { ar: 'لا يوجد اتصال', en: 'Offline', he: 'אין חיבור' },
+  unreach: { ar: 'تعذّر التحميل.', en: "Couldn't load.", he: 'הטעינה נכשלה.' },
+  home: { ar: 'الرئيسية', en: 'Home', he: 'בית' },
+  income: { ar: 'الدخل', en: 'Income', he: 'הכנסות' },
+  expenses: { ar: 'المصاريف', en: 'Expenses', he: 'הוצאות' },
+  customers: { ar: 'الزبائن', en: 'Customers', he: 'לקוחות' },
+  profileName: { ar: 'استوديو رنا', en: 'Rana Studio', he: 'סטודיו ראנה' },
+  tabCollect: { ar: 'للتحصيل', en: 'To collect', he: 'לגבייה' },
+  tabInvoices: { ar: 'الفواتير', en: 'Invoices', he: 'חשבוניות' },
+  tabCollected: { ar: 'محصَّل', en: 'Collected', he: 'התקבל' },
+  tabToIssue: { ar: 'للإصدار', en: 'To issue', he: 'להפקה' },
+  tabDocs: { ar: 'المستندات', en: 'Documents', he: 'מסמכים' },
+  wfAlt: { ar: 'البديل', en: 'Alternative', he: 'חלופה' },
+  wfLang: { ar: 'اللغة', en: 'Language', he: 'שפה' },
+  wfTheme: { ar: 'المظهر', en: 'Theme', he: 'ערכת צבע' },
+  wfState: { ar: 'الحالة', en: 'State', he: 'מצב' },
+  wfPart: { ar: 'الجزء', en: 'Part', he: 'חלק' },
+  stNormal: { ar: 'عادي', en: 'Normal', he: 'רגיל' },
+  stEmpty: { ar: 'فارغ', en: 'Empty', he: 'ריק' },
+  stError: { ar: 'خطأ', en: 'Error', he: 'שגיאה' },
+  stOffline: { ar: 'بلا اتصال', en: 'Offline', he: 'לא מקוון' },
+  light: { ar: 'فاتح', en: 'Light', he: 'בהיר' },
+  dark: { ar: 'داكن', en: 'Dark', he: 'כהה' },
+  reset: { ar: 'من البداية', en: 'Restart flow', he: 'מההתחלה' },
+  thesis: { ar: 'الفكرة', en: 'Thesis', he: 'הרעיון' },
+  bestAt: { ar: 'أفضل في', en: 'Best at', he: 'הכי טוב ב' },
+  costs: { ar: 'الثمن', en: 'Costs', he: 'המחיר' },
+  learns: { ar: 'تتعلّم من', en: 'Learns from', he: 'לומד מ' },
+  recommended: { ar: 'موصى به', en: 'Recommended', he: 'מומלץ' },
+  deskLabel: { ar: 'البوابة (سطح المكتب)', en: 'Portal (desktop)', he: 'פורטל (מחשב)' },
+  phoneLabel: { ar: 'تطبيق الهاتف', en: 'Phone app', he: 'אפליקציה' }
+});
+
+function topBar(title, sub, parts) {
+  var h = '<header class="wf-top"><div class="wf-title">' + title + '<small>' + sub + '</small></div>';
+  h += '<div class="wf-group" role="group" aria-label="part"><span>' + t('wfPart') + '</span>' + parts.map(function (p) { return seg('part', p[0], S.part, p[1]); }).join('') + '</div>';
+  h += '<div class="wf-group" role="group" aria-label="alternative"><span>' + t('wfAlt') + '</span>' + ['A', 'B', 'C'].map(function (a) { return seg('alt', a, S.alt, a); }).join('') + '</div>';
+  h += '<div class="wf-group" role="group" aria-label="language"><span>' + t('wfLang') + '</span>' + seg('lang', 'ar', S.lang, 'عربي') + seg('lang', 'en', S.lang, 'EN') + seg('lang', 'he', S.lang, 'עברית') + '</div>';
+  h += '<div class="wf-group" role="group" aria-label="theme"><span>' + t('wfTheme') + '</span>' + seg('theme', 'light', S.theme, t('light')) + seg('theme', 'dark', S.theme, t('dark')) + '</div>';
+  h += '<div class="wf-group" role="group" aria-label="state"><span>' + t('wfState') + '</span>' + seg('state', 'normal', S.state, t('stNormal')) + seg('state', 'empty', S.state, t('stEmpty')) + seg('state', 'error', S.state, t('stError')) + seg('state', 'offline', S.state, t('stOffline')) + '</div>';
+  h += '<button class="seg" data-a="reset">' + t('reset') + '</button></header>';
+  return h;
+}
+function altCard(alts) {
+  var a = alts[S.alt];
+  return '<section class="alt-card" aria-label="alternative"><h2>' + S.alt + ' · ' + t(a.name) + (a.rec ? ' <span class="rec">' + t('recommended') + '</span>' : '') + '</h2>' +
+    '<p><b>' + t('thesis') + '</b>' + t(a.thesis) + '</p><p><b>' + t('bestAt') + '</b>' + t(a.best) + '</p><p><b>' + t('costs') + '</b>' + t(a.costs) + '</p><p><b>' + t('learns') + '</b>' + t(a.learns) + '</p></section>';
+}
+function deskFrame(url, inner) {
+  return '<div><p class="frame-label">' + t('deskLabel') + '</p><div class="desk-wrap"><div class="desk" data-frame="d"><div class="desk-bar"><i></i><i></i><i></i><span class="url">' + esc(url) + '</span></div><div class="desk-body">' + inner + toastHtml('d') + '</div></div></div></div>';
+}
+function phoneFrame(id, label, inner, opts) {
+  opts = opts || {};
+  return '<div><p class="frame-label">' + label + (opts.chips || '') + '</p><div class="phone" data-frame="' + id + '"><div class="phone-status"><span>09:41</span><span>5G ▮▮▮</span></div><div class="phone-body' + (opts.nobar ? ' nobar' : '') + '">' + inner + '</div>' + (opts.nobar ? '' : phoneBar(opts.tab || 'income')) + (opts.overlay || '') + toastHtml(id) + '</div></div>';
+}
+function phoneBar(cur) {
+  return '<nav class="p-bar"><button class="pchip"><span class="dot"></span>' + t('profileName') + '</button>' +
+    ['home', 'income', 'expenses', 'customers'].map(function (k) { return '<button ' + (cur === k ? 'aria-current="page"' : '') + '>' + ic(k === 'customers' ? 'people' : k === 'expenses' ? 'expense' : k) + t(k) + '</button>'; }).join('') + '</nav>';
+}
+function portalChrome(cur, bellDot) {
+  return '<div class="pill-row"><div class="chip-profile"><span class="dot"></span>' + t('profileName') + ' ▾</div><nav class="pill">' +
+    ['home', 'income', 'expenses', 'customers'].map(function (k) { return '<button ' + (cur === k ? 'aria-current="page"' : '') + ' data-a="dnav" data-v="' + k + '">' + t(k) + '</button>'; }).join('') +
+    '</nav><button class="bell" data-a="bell" aria-label="bell">' + ic('bell') + (bellDot ? '<span class="badge-dot"></span>' : '') + '</button></div>';
+}
+function render() {
+  document.documentElement.setAttribute('dir', S.lang === 'en' ? 'ltr' : 'rtl');
+  document.documentElement.setAttribute('lang', S.lang);
+  document.documentElement.setAttribute('data-theme', S.theme);
+  document.getElementById('app').innerHTML = renderPage();
+}
+function boot() {
+  document.addEventListener('click', function (ev) {
+    var el = ev.target.closest('[data-a]'); if (!el) return;
+    var a = el.getAttribute('data-a'), v = el.getAttribute('data-v');
+    if (a === 'alt') { S.alt = v; resetFlow(); }
+    else if (a === 'lang') S.lang = v;
+    else if (a === 'theme') S.theme = v;
+    else if (a === 'state') { S.state = v; }
+    else if (a === 'part') { S.part = v; resetFlow(); }
+    else if (a === 'reset') resetFlow();
+    else if (a === 'toastClose') S.toast = null;
+    else if (ACT[a]) { ACT[a](v, el); }
+    else return;
+    savePrefs(); render();
+  });
+  document.addEventListener('input', function (ev) {
+    var el = ev.target; var k = el.getAttribute && el.getAttribute('data-in'); if (!k || !INP[k]) return;
+    INP[k](el.value, el);
+  });
+  resetFlow(); render();
+}
+
+/* W2 · Issue faster: MUT-2007 saved items, MUT-2056 customer's order number, MUT-2008 repeat a document */
+var TODAY = '2026-12-18';
+S.part = 'issue';
+var ITEMS0 = [
+  { id: 'social', names: { ar: 'إدارة حسابات التواصل (شهري)', en: 'Social media management (monthly)', he: 'ניהול רשתות חברתיות (חודשי)' }, price: 180000, cur: 'ILS', kind: 'svc', vat: 'std', unit: 'month', used: 11 },
+  { id: 'logo', names: { ar: 'تصميم شعار', en: 'Logo design', he: 'עיצוב לוגו' }, price: 250000, cur: 'ILS', kind: 'svc', vat: 'std', unit: 'unit', used: 6 },
+  { id: 'hour', names: { ar: 'ساعة تصميم', en: 'Design hour', he: 'שעת עיצוב' }, price: 22000, cur: 'ILS', kind: 'svc', vat: 'std', unit: 'hour', used: 31 },
+  { id: 'menu', names: { ar: 'تصميم قائمة الطعام', en: 'Menu design', he: '' }, price: 85000, cur: 'ILS', kind: 'svc', vat: 'std', unit: 'unit', used: 3 },
+  { id: 'site', names: { ar: 'صيانة موقع', en: 'Website maintenance', he: 'תחזוקת אתר' }, price: 30000, cur: 'USD', kind: 'svc', vat: 'zero', unit: 'month', used: 8 },
+  { id: 'cards', names: { ar: 'طباعة بطاقات عمل', en: 'Business card printing', he: 'הדפסת כרטיסי ביקור' }, price: 18000, cur: 'ILS', kind: 'goods', vat: 'std', unit: 'pack', used: 2, archived: true }
+];
+var RECENT = [{ ar: 'تصوير منتجات', en: 'Product photography', he: 'צילום מוצרים', price: 120000, n: 4 }, { ar: 'تعديلات على الشعار', en: 'Logo revisions', he: 'תיקונים בלוגו', price: 40000, n: 3 }];
+var SIM_DATES = ['2026-12-18', '2027-01-01', '2027-02-01', '2027-03-04'];
+
+addT({
+  pageTitle: { ar: 'W2 · إصدار أسرع', en: 'W2 · Issue faster', he: 'W2 · הפקה מהירה' },
+  pageSub: { ar: 'MUT-2007 البنود المحفوظة · MUT-2056 رقم طلبية الزبون · MUT-2008 تكرار مستند — مسودة نصوص', en: 'MUT-2007 saved items · MUT-2056 customer’s order no. · MUT-2008 repeat a document — copy is draft until the Arabic pass', he: 'MUT-2007 פריטים שמורים · MUT-2056 מס׳ הזמנה · MUT-2008 חזרה על מסמך — טיוטת נוסח' },
+  partIssue: { ar: 'الإصدار (بنود + رقم الطلبية)', en: 'Issue (items + order no.)', he: 'הפקה (פריטים + הזמנה)' },
+  partItems: { ar: 'إدارة البنود', en: 'Manage items', he: 'ניהול פריטים' },
+  partRepeat: { ar: 'التكرار', en: 'Repeat', he: 'חזרה' },
+  aName: { ar: 'داخل درج الإصدار', en: 'Inside the issue drawer', he: 'בתוך מגירת ההפקה' },
+  aThesis: { ar: 'كل شيء يحدث حيث يُكتب المستند: البنود تظهر وأنت تكتب السطر، «حفظ البند» تحت السطر، رقم الطلبية سطر إضافي، و«تكرار» سطر في الدرج وعلى المستند الصادر. القائمة الصغيرة في إعدادات الفوترة.', en: 'Everything happens where the document is written: items appear as you type a line, “Save this line” sits under it, the order number is an add-row, and “Repeat” is a row in the drawer and on the issued document. The small list lives in Invoicing settings.', he: 'הכול קורה איפה שכותבים את המסמך: פריטים מופיעים בהקלדה, "שמירת השורה" מתחתיה, מס׳ ההזמנה שורת הוספה, ו"חזרה" שורה במגירה ובמסמך.' },
+  aBest: { ar: 'لا مكان جديد؛ يعمل نفسه على الهاتف والبوابة؛ الدرج يبقى أول شيء (drawer-first).', en: 'No new place; works the same on phone and portal; stays drawer-first.', he: 'אין מקום חדש; זהה בטלפון ובפורטל; נשאר drawer-first.' },
+  aCosts: { ar: 'قائمة البنود مخفية في الإعدادات؛ رؤية كل التكرارات معًا غير ممكنة إلا من «للإصدار».', en: 'The item list is tucked in settings; there is no single view of all repeats except what To issue shows.', he: 'רשימת הפריטים חבויה בהגדרות; אין תצוגה אחת לכל החזרות.' },
+  aLearns: { ar: 'بنود Morning (اسم، سعر، عملة)؛ تفضيل الضريبة لكل بند في Zoho؛ وضع Reminder في QuickBooks كوضع وحيد.', en: 'Morning’s items (name, price, currency); Zoho’s per-item VAT preference; QuickBooks’ Reminder mode as the only mode.', he: 'הפריטים של מורנינג; העדפת מע״מ לפריט של Zoho; מצב Reminder של QuickBooks כמצב יחיד.' },
+  bName: { ar: 'أماكن خاصة', en: 'Places of their own', he: 'מקומות משלהם' },
+  bThesis: { ar: 'البنود «قائمة أسعار» لها صفحة، وتظهر لوحة بجانب النموذج في درج إصدار عريض؛ رقم الطلبية حقل ثابت في بطاقة الزبون؛ التكرارات قسم «متكررة» في للإصدار، تُنشأ وتُدار هناك.', en: 'Items become a Price list with its own page, shown as a panel beside the form in a wide issue drawer; the order number is a fixed field in the customer card; repeats get a Repeating section in To issue, created and managed there.', he: 'הפריטים הופכים ל"מחירון" עם דף משלו ולוח לצד הטופס; מס׳ ההזמנה שדה קבוע; לחזרות יש מקטע "חוזרים" בלהפקה.' },
+  bBest: { ar: 'رؤية كل الأسعار وكل التكرارات في مكان واحد؛ مناسب لمن عنده بنود كثيرة.', en: 'Seeing every price and every repeat in one place; suits people with many items.', he: 'לראות כל מחיר וכל חזרה במקום אחד.' },
+  bCosts: { ar: 'صفحة جديدة وقسم جديد للتعلّم؛ درج أعرض على البوابة؛ شاشة كاملة على الهاتف لاختيار بند؛ حقل رقم الطلبية ظاهر دائمًا ولو نادرًا ما يُستعمل.', en: 'A new page and section to learn; a wider drawer on the portal; a full screen to pick an item on the phone; an order-number field always visible though rarely used.', he: 'דף ומקטע חדשים; מגירה רחבה; מסך מלא לבחירת פריט; שדה הזמנה תמיד גלוי.' },
+  bLearns: { ar: 'قوائم الأصناف في Morning و iCount؛ قوالب التكرار في QuickBooks.', en: 'Item lists in Morning and iCount; QuickBooks’ recurring templates list.', he: 'רשימות פריטים במורנינג וב-iCount; רשימת התבניות של QuickBooks.' },
+  cName: { ar: 'التطبيق يتعلّم ويعرض', en: 'The app learns and offers', he: 'האפליקציה לומדת ומציעה' },
+  cThesis: { ar: 'MTB3A يقترح من مستنداتك: أسطر كتبتها من قبل تظهر بجانب البنود، وبعد الإصدار يعرض «حفظ للمرة القادمة؟»؛ رقم الطلبية يظهر وحده إن استعمله هذا الزبون قبلًا؛ وإصدار مشابه لشهر سابق يعرض «إصداره كل شهر؟».', en: 'MTB3A suggests from your own documents: lines you wrote before sit beside saved items, and after issuing it offers “Save for next time?”; the order number appears by itself when this customer used one before; issuing something like last month’s offers “Issue this every month?”.', he: 'MTB3A מציע ממסמכים קודמים: שורות שכתבת, "לשמור לפעם הבאה?", מס׳ הזמנה כשהלקוח השתמש בו, ו"להפיק כל חודש?".' },
+  cBest: { ar: 'بلا إعداد؛ يلتقط العادات التي لا يعلنها الشخص.', en: 'Nothing to set up; picks up habits the person never declares.', he: 'בלי הגדרות; קולט הרגלים.' },
+  cCosts: { ar: 'العروض تحتاج قواعد وضبطًا ولا بيانات بعد؛ لحظة ما بعد الإصدار تصبح مزدحمة؛ اقتراح خاطئ يزعج.', en: 'Offers need rules and tuning with no data yet; the after-issue moment gets crowded; a wrong suggestion annoys.', he: 'הצעות דורשות כללים וכיול; רגע אחרי ההפקה עמוס; הצעה שגויה מעצבנת.' },
+  cLearns: { ar: 'الإكمال التلقائي في Zoho من الفواتير السابقة؛ عناصر iCount النصية (الشهر/السنة) في التكرار.', en: 'Zoho’s autocomplete from past invoices; iCount’s month/year placeholders in retainers.', he: 'השלמה אוטומטית של Zoho; משתני חודש/שנה של iCount.' },
+  issueDoc: { ar: 'إصدار مستند', en: 'Issue a document', he: 'הפקת מסמך' },
+  taxInv: { ar: 'فاتورة ضريبية', en: 'Tax invoice', he: 'חשבונית מס' },
+  trxInv: { ar: 'فاتورة صفقة', en: 'Transaction invoice', he: 'חשבונית עסקה' },
+  quote: { ar: 'عرض سعر', en: 'Quote', he: 'הצעת מחיר' },
+  customer: { ar: 'الزبون', en: 'Customer', he: 'לקוח' },
+  docLang: { ar: 'لغة المستند', en: 'Document language', he: 'שפת המסמך' },
+  lines: { ar: 'البنود', en: 'Lines', he: 'שורות' },
+  addLine: { ar: 'إضافة سطر', en: 'Add line', he: 'הוספת שורה' },
+  lineDesc: { ar: 'الوصف', en: 'Description', he: 'תיאור' },
+  qty: { ar: 'الكمية', en: 'Qty', he: 'כמות' },
+  price: { ar: 'السعر', en: 'Price', he: 'מחיר' },
+  vatStd: { ar: 'ضريبة 18%', en: 'VAT 18%', he: 'מע״מ 18%' },
+  vatZero: { ar: 'نسبة صفر', en: 'Zero rate', he: 'מע״מ אפס' },
+  vatExempt: { ar: 'معفى', en: 'Exempt', he: 'פטור' },
+  savedItems: { ar: 'البنود المحفوظة', en: 'Saved items', he: 'פריטים שמורים' },
+  otherCur: { ar: 'عملات أخرى', en: 'Other currencies', he: 'מטבעות אחרים' },
+  recentLines: { ar: 'من مستنداتك', en: 'From your documents', he: 'מהמסמכים שלך' },
+  newLine: { ar: 'سطر جديد', en: 'New line', he: 'שורה חדשה' },
+  searchItems: { ar: 'ابحث أو اكتب سطرًا', en: 'Search or type a line', he: 'חיפוש או הקלדת שורה' },
+  noName: { ar: 'بلا اسم {0}', en: 'No {0} name', he: 'אין שם ב{0}' },
+  langAr: { ar: 'عربي', en: 'Arabic', he: 'ערבית' },
+  langEn: { ar: 'إنجليزي', en: 'English', he: 'אנגלית' },
+  langHe: { ar: 'عبري', en: 'Hebrew', he: 'עברית' },
+  saveLine: { ar: 'حفظ البند', en: 'Save this line', he: 'שמירת השורה כפריט' },
+  saveItemTitle: { ar: 'حفظ كبند', en: 'Save as item', he: 'שמירה כפריט' },
+  nameIn: { ar: 'الاسم ({0})', en: 'Name ({0})', he: 'שם ({0})' },
+  otherNames: { ar: 'أسماء بلغات أخرى', en: 'Names in other languages', he: 'שמות בשפות אחרות' },
+  unit: { ar: 'الوحدة', en: 'Unit', he: 'יחידה' },
+  u_unit: { ar: 'وحدة', en: 'unit', he: 'יחידה' }, u_hour: { ar: 'ساعة', en: 'hour', he: 'שעה' }, u_month: { ar: 'شهر', en: 'month', he: 'חודש' }, u_pack: { ar: 'رزمة', en: 'pack', he: 'חבילה' },
+  kind: { ar: 'النوع', en: 'Kind', he: 'סוג' },
+  kSvc: { ar: 'خدمة', en: 'Service', he: 'שירות' }, kGoods: { ar: 'بضاعة', en: 'Goods', he: 'טובין' },
+  vatLbl: { ar: 'الضريبة', en: 'VAT', he: 'מע״מ' },
+  currency: { ar: 'العملة', en: 'Currency', he: 'מטבע' },
+  savedToast: { ar: 'حُفظ في البنود', en: 'Saved to items', he: 'נשמר בפריטים' },
+  sameName: { ar: 'يوجد بند بهذا الاسم بسعر {0}.', en: 'An item with this name exists at {0}.', he: 'קיים פריט בשם הזה במחיר {0}.' },
+  updatePrice: { ar: 'تحديث سعره', en: 'Update its price', he: 'עדכון המחיר' },
+  saveAsNew: { ar: 'حفظ كبند جديد', en: 'Save as new', he: 'שמירה כפריט חדש' },
+  orderNo: { ar: 'رقم طلبية الزبون', en: 'Customer’s order no.', he: 'מס׳ ההזמנה של הלקוח' },
+  orderPrint: { ar: 'رقم الطلبية', en: 'Order no.', he: 'מס׳ הזמנה' },
+  fromLastDoc: { ar: 'من آخر مستند لهذا الزبون', en: 'From this customer’s last document', he: 'מהמסמך האחרון של הלקוח' },
+  whereItPrints: { ar: 'مكان الطباعة', en: 'Where it prints', he: 'איפה זה מודפס' },
+  issue: { ar: 'إصدار', en: 'Issue', he: 'הפקה' },
+  issueN: { ar: 'إصدار {0}', en: 'Issue {0}', he: 'הפקת {0}' },
+  issuedToast: { ar: 'صدرت فاتورة ضريبية {0}', en: 'Tax invoice {0} issued', he: 'חשבונית מס {0} הופקה' },
+  saveForNext: { ar: 'حفظ للمرة القادمة؟', en: 'Save for next time?', he: 'לשמור לפעם הבאה?' },
+  notNow: { ar: 'ليس الآن', en: 'Not now', he: 'לא עכשיו' },
+  issued: { ar: 'صدر', en: 'Issued', he: 'הופק' },
+  total: { ar: 'المجموع', en: 'Total', he: 'סה״כ' },
+  repeat: { ar: 'تكرار', en: 'Repeat', he: 'חזרה' },
+  noRepeat: { ar: 'بلا تكرار', en: 'Doesn’t repeat', he: 'לא חוזר' },
+  every: { ar: 'كل', en: 'Every', he: 'כל' },
+  months1: { ar: 'شهر', en: 'month', he: 'חודש' }, months2: { ar: 'شهرين', en: '2 months', he: 'חודשיים' }, months3: { ar: '3 أشهر', en: '3 months', he: '3 חודשים' }, months12: { ar: 'سنة', en: 'year', he: 'שנה' },
+  onDay: { ar: 'في يوم', en: 'On day', he: 'ביום' },
+  firstOn: { ar: 'أول مرة', en: 'First', he: 'פעם ראשונה' },
+  ends: { ar: 'ينتهي', en: 'Ends', he: 'מסתיים' },
+  never: { ar: 'أبدًا', en: 'Never', he: 'אף פעם' },
+  afterN: { ar: 'بعد {0} مرات', en: 'After {0} times', he: 'אחרי {0} פעמים' },
+  onDate: { ar: 'في تاريخ', en: 'On a date', he: 'בתאריך' },
+  saveRepeat: { ar: 'حفظ التكرار', en: 'Save repeat', he: 'שמירת החזרה' },
+  repeatsEvery: { ar: 'يتكرر كل {0} · التالي {1}', en: 'Repeats every {0} · next {1}', he: 'חוזר כל {0} · הבא {1}' },
+  paused: { ar: 'متوقّف مؤقتًا', en: 'Paused', he: 'מושהה' },
+  ended: { ar: 'انتهى التكرار', en: 'Repeat ended', he: 'החזרה הסתיימה' },
+  pause: { ar: 'إيقاف مؤقت', en: 'Pause', he: 'השהיה' },
+  resume: { ar: 'استئناف', en: 'Resume', he: 'חידוש' },
+  skipNext: { ar: 'تخطي القادم', en: 'Skip next', he: 'דילוג על הבא' },
+  skip: { ar: 'تخطي', en: 'Skip', he: 'דילוג' },
+  endRepeat: { ar: 'إنهاء التكرار', en: 'End repeat', he: 'סיום החזרה' },
+  endAsk: { ar: 'إنهاء التكرار؟ {0} في للإصدار تبقى.', en: 'End this repeat? {0} waiting in To issue stay.', he: 'לסיים את החזרה? {0} שממתינים בלהפקה נשארים.' },
+  skippedToast: { ar: 'تُخطّي {0}', en: '{0} skipped', he: '{0} דולג' },
+  late: { ar: 'متأخر', en: 'Late', he: 'באיחור' },
+  toIssueEmpty: { ar: 'لا شيء للإصدار', en: 'Nothing to issue', he: 'אין מה להפיק' },
+  repeating: { ar: 'متكررة', en: 'Repeating', he: 'חוזרים' },
+  newRepeat: { ar: 'تكرار جديد', en: 'New repeat', he: 'חזרה חדשה' },
+  simDate: { ar: 'تاريخ المحاكاة:', en: 'Simulated date:', he: 'תאריך מדומה:' },
+  pushDue: { ar: 'مستند للإصدار اليوم · مطعم زيتونة', en: '1 document to issue today · مطعم زيتونة', he: 'מסמך להפקה היום · مطعم زيتونة' },
+  pushDueN: { ar: '{0} مستندات للإصدار · مطعم زيتونة', en: '{0} documents to issue · مطعم زيتونة', he: '{0} מסמכים להפקה · مطعم زيتونة' },
+  offerRepeat: { ar: 'إصداره لمطعم زيتونة كل شهر؟', en: 'Issue this to مطعم زيتونة every month?', he: 'להפיק את זה ל-مطعم زيتونة כל חודש?' },
+  offerRepeatBtn: { ar: 'كل شهر في يوم 1', en: 'Every month on the 1st', he: 'כל חודש ב-1' },
+  docPanel: { ar: 'فاتورة ضريبية 1060', en: 'Tax invoice 1060', he: 'חשבונית מס 1060' },
+  repeatTitle: { ar: 'تكرار المستند', en: 'Repeat this document', he: 'חזרה על המסמך' },
+  repeatAsk: { ar: 'تكرار…', en: 'Repeat…', he: 'חזרה…' },
+  invoicing: { ar: 'الفوترة', en: 'Invoicing', he: 'חשבוניות' },
+  businessDetails: { ar: 'تفاصيل العمل', en: 'Business details', he: 'פרטי העסק' },
+  sharing: { ar: 'المشاركة', en: 'Sharing', he: 'שיתוף' },
+  newItem: { ar: 'بند جديد', en: 'New item', he: 'פריט חדש' },
+  active: { ar: 'فعّالة', en: 'Active', he: 'פעילים' },
+  archived: { ar: 'مؤرشفة', en: 'Archived', he: 'בארכיון' },
+  archive: { ar: 'أرشفة', en: 'Archive', he: 'העברה לארכיון' },
+  restore: { ar: 'استعادة', en: 'Restore', he: 'שחזור' },
+  archivedToast: { ar: 'أُرشف {0}', en: '{0} archived', he: '{0} הועבר לארכיון' },
+  noItems: { ar: 'لا بنود محفوظة بعد', en: 'No saved items yet', he: 'עדיין אין פריטים שמורים' },
+  usedN: { ar: 'استُعمل {0} مرة', en: 'Used {0} times', he: 'שימוש {0} פעמים' },
+  priceList: { ar: 'قائمة الأسعار', en: 'Price list', he: 'מחירון' },
+  suggested: { ar: 'كتبته {0} مرات', en: 'You wrote it {0} times', he: 'כתבת את זה {0} פעמים' },
+  more: { ar: 'المزيد', en: 'More', he: 'עוד' },
+  editItem: { ar: 'تعديل البند', en: 'Edit item', he: 'עריכת פריט' },
+  oldDocsKeep: { ar: '', en: '', he: '' },
+  print: { ar: 'معاينة', en: 'Preview', he: 'תצוגה מקדימה' },
+  billTo: { ar: 'إلى: مطعم زيتونة · ح.ف 514229871', en: 'To: مطعم زيتونة · Co. 514229871', he: 'לכבוד: مطعم زيتونة · ח.פ 514229871' },
+  fromQuote: { ar: 'من عرض السعر 0012', en: 'From quote 0012', he: 'מהצעת מחיר 0012' },
+  issueStub: { ar: 'درج الإصدار العادي، معبّأ بالبنود (رقم التخصيص يُطلب عند الإصدار)', en: 'The normal issue drawer, filled with the lines (allocation number asked at issue)', he: 'מגירת ההפקה הרגילה, ממולאת (מספר הקצאה בזמן ההפקה)' },
+  waiting: { ar: 'بانتظارك', en: 'waiting', he: 'ממתינים' },
+  repeatOn: { ar: 'يتكرر', en: 'Repeats', he: 'חוזר' },
+  date: { ar: 'التاريخ', en: 'Date', he: 'תאריך' },
+  edit: { ar: 'تعديل', en: 'Edit', he: 'עריכה' }
+});
+var PARTS = [['issue', 'partIssue'], ['items', 'partItems'], ['repeat', 'partRepeat']];
+var ALTS = {
+  A: { name: 'aName', thesis: 'aThesis', best: 'aBest', costs: 'aCosts', learns: 'aLearns', rec: true },
+  B: { name: 'bName', thesis: 'bThesis', best: 'bBest', costs: 'bCosts', learns: 'bLearns' },
+  C: { name: 'cName', thesis: 'cThesis', best: 'cBest', costs: 'cCosts', learns: 'cLearns' }
+};
+function vatName(v) { return t(v === 'std' ? 'vatStd' : v === 'zero' ? 'vatZero' : 'vatExempt'); }
+function langName(l) { return t(l === 'ar' ? 'langAr' : l === 'en' ? 'langEn' : 'langHe'); }
+function itemName(it, l) { return it.names[l] || it.names.ar || it.names.en; }
+
+function resetFlow() {
+  S.toast = null;
+  S.items = JSON.parse(JSON.stringify(ITEMS0)); S.nextNo = 1062;
+  S.iss = { docLang: 'ar', lines: [{ item: 'social', desc: null, qty: 1, price: 180000, vat: 'std' }, { item: null, desc: 'تصوير منتجات', qty: 1, price: 120000, vat: 'std' }], query: '', picker: { d: false, p: false }, order: S.alt === 'C' ? '4500-1182' : '', orderOpen: S.alt !== 'A', save: null, success: false, saveChecks: {}, repeat: 'none', pScreen: 'form', pSheet: null };
+  S.im = { tab: 'active', edit: null, sugg: true };
+  S.sim = 0; S.rep = null; S.repDone = {}; S.repSkip = {}; S.repEdit = { d: false, p: false }; S.endAsk = false; S.issuing = null; S.offer = S.alt === 'C'; S.push = false; S.bView = 'docs';
+  S.pRepScreen = S.alt === 'B' ? 'toissue' : 'doc';
+}
+function simDate() { return SIM_DATES[S.sim]; }
+function occurrences() {
+  if (!S.rep) return [];
+  var out = [], d = S.rep.start, n = 0;
+  while (d <= simDate() && n < 24) {
+    var stop = S.rep.endKind === 'count' && n >= S.rep.count;
+    if (stop || (S.rep.ended && d > S.rep.endedOn)) break;
+    if (!(S.rep.pausedFrom && d >= S.rep.pausedFrom) && !S.repDone[d] && !S.repSkip[d]) out.push(d);
+    n++; d = nextMonth(d, S.rep.every);
+  }
+  return out;
+}
+function nextMonth(iso, k) { var p = iso.split('-'); var m = +p[1] - 1 + (k || 1); var y = +p[0] + Math.floor(m / 12); m = m % 12; return y + '-' + String(m + 1).padStart(2, '0') + '-' + String(S.rep ? S.rep.day : 1).padStart(2, '0'); }
+function nextDate() { if (!S.rep) return null; var d = S.rep.start, n = 0; while ((d <= simDate() || S.repSkip[d]) && n < 30) { d = nextMonth(d, S.rep.every); n++; } return d; }
+function frameOf(el) { return el.closest('[data-frame]').getAttribute('data-frame'); }
+function defaultRep() { return { every: 1, day: 1, start: '2027-01-01', endKind: 'never', count: 12, pausedFrom: null, ended: false }; }
+
+var ACT = {
+  dnav: function () {},
+  bell: function () {},
+  docLang: function (v) { S.iss.docLang = v; },
+  openPicker: function (v, el) { var f = frameOf(el); S.iss.picker[f] = true; if (f === 'p') S.iss.pSheet = 'picker'; },
+  closePicker: function (v, el) { var f = frameOf(el); S.iss.picker[f] = false; if (f === 'p') S.iss.pSheet = null; },
+  pick: function (v, el) {
+    var f = frameOf(el); var it = S.items.filter(function (x) { return x.id === v; })[0];
+    S.iss.lines.push({ item: it.id, qty: 1, price: it.cur === 'ILS' ? it.price : null, vat: it.vat, otherCur: it.cur !== 'ILS' });
+    S.iss.picker[f] = false; if (f === 'p') S.iss.pSheet = null;
+  },
+  pickRecent: function (v, el) { var f = frameOf(el); var r = RECENT[+v]; S.iss.lines.push({ item: null, desc: r[S.iss.docLang], qty: 1, price: r.price, vat: 'std' }); S.iss.picker[f] = false; if (f === 'p') S.iss.pSheet = null; },
+  newLine: function (v, el) { var f = frameOf(el); S.iss.lines.push({ item: null, desc: S.iss.query || '', qty: 1, price: null, vat: 'std' }); S.iss.picker[f] = false; if (f === 'p') S.iss.pSheet = null; },
+  rmLine: function (v) { S.iss.lines.splice(+v, 1); S.iss.save = null; S.iss.saveChecks = {}; if (S.iss.pSheet === 'save') S.iss.pSheet = null; },
+  saveLine: function (v, el) { var f = frameOf(el); S.iss.save = { idx: +v, f: f, other: false, conflict: false }; if (f === 'p') S.iss.pSheet = 'save'; },
+  saveLineCancel: function (v, el) { S.iss.save = null; if (frameOf(el) === 'p') S.iss.pSheet = null; },
+  saveLineOther: function () { S.iss.save.other = true; },
+  saveLineDo: function (v, el) {
+    var f = frameOf(el); var L = S.iss.lines[S.iss.save.idx]; var nm = (S.iss.save.name != null ? S.iss.save.name : L.desc) || '';
+    if (S.state === 'offline' || S.state === 'error') { S.iss.save.err = true; return; }
+    var clash = S.items.filter(function (x) { return x.names[S.iss.docLang] === nm; })[0];
+    if (clash && v !== 'force' && v !== 'update') { S.iss.save.conflict = clash.id; return; }
+    if (v === 'update' && clash) { clash.price = L.price; L.item = clash.id; }
+    else { var id = 'n' + Date.now() % 100000; var names = { ar: '', en: '', he: '' }; names[S.iss.docLang] = nm; S.items.unshift({ id: id, names: names, price: L.price || 0, cur: 'ILS', kind: 'svc', vat: L.vat, unit: 'unit', used: 1 }); L.item = id; }
+    S.iss.save = null; if (f === 'p') S.iss.pSheet = null; showToast(f, t('savedToast'));
+  },
+  orderOpen: function () { S.iss.orderOpen = true; },
+  issueDoc: function (v, el) {
+    var f = frameOf(el);
+    if (S.state === 'offline' || S.state === 'error') { S.iss.issueErr = true; return; }
+    var no = S.nextNo++;
+    if (S.alt === 'C') { S.iss.success = no; S.iss.successF = f; S.iss.saveChecks = {}; S.iss.lines.forEach(function (L, i) { if (!L.item) S.iss.saveChecks[i] = true; }); if (f === 'p') S.iss.pSheet = 'success'; }
+    else showToast(f, t('issuedToast', no));
+  },
+  succCheck: function (v) { S.iss.saveChecks[v] = !S.iss.saveChecks[v]; },
+  succSave: function (v, el) { var f = frameOf(el); var n = 0; Object.keys(S.iss.saveChecks).forEach(function (i) { if (S.iss.saveChecks[i]) { var L = S.iss.lines[i]; var names = { ar: '', en: '', he: '' }; names[S.iss.docLang] = L.desc; S.items.unshift({ id: 'n' + i, names: names, price: L.price, cur: 'ILS', kind: 'svc', vat: 'std', unit: 'unit', used: 1 }); n++; } }); S.iss.success = false; S.iss.pSheet = null; if (n) showToast(f, t('savedToast')); },
+  succClose: function () { S.iss.success = false; S.iss.pSheet = null; },
+  repeatRow: function (v, el) { var f = frameOf(el); S.repEdit[f] = true; S.repDraft = S.rep ? JSON.parse(JSON.stringify(S.rep)) : defaultRep(); },
+  repEvery: function (v) { S.repDraft.every = +v; },
+  repDay: function (v) { S.repDraft.day = +v; S.repDraft.start = '2027-01-' + String(+v).padStart(2, '0'); },
+  repEnd: function (v) { S.repDraft.endKind = v; },
+  repSave: function (v, el) { var f = frameOf(el); if (S.state === 'offline' || S.state === 'error') { S.repErr = true; return; } S.rep = S.repDraft; S.repEdit = { d: false, p: false }; S.iss.repeat = 'set'; S.offer = false; S.repErr = false; showToast(f, t('repeatsEvery', t('months' + S.rep.every), fmtDate(nextDate(), null, false))); },
+  repCancel: function () { S.repEdit = { d: false, p: false }; },
+  repPause: function () { if (S.rep.pausedFrom) S.rep.pausedFrom = null; else S.rep.pausedFrom = nextDate(); },
+  repSkipNext: function (v, el) { var n = nextDate(); S.repSkip[n] = true; showToast(frameOf(el), t('skippedToast', fmtDate(n, null, false)), 'undoSkip'); S.lastSkip = n; },
+  undoSkip: function () { if (S.lastSkip) delete S.repSkip[S.lastSkip]; S.toast = null; },
+  repEnd2: function () { S.endAsk = true; },
+  repEndNo: function () { S.endAsk = false; },
+  repEndYes: function () { S.rep.ended = true; S.rep.endedOn = simDate(); S.endAsk = false; },
+  sim: function (v) { S.sim = +v; S.push = S.rep && occurrences().length > 0 && !S.rep.ended; },
+  occIssue: function (v, el) { S.issuing = { date: v, f: frameOf(el) }; S.push = false; },
+  occIssueDo: function (v, el) { var f = frameOf(el); if (S.state === 'offline' || S.state === 'error') { S.occErr = true; return; } S.repDone[S.issuing.date] = S.nextNo; showToast(f, t('issuedToast', S.nextNo++)); S.issuing = null; S.occErr = false; },
+  occIssueClose: function () { S.issuing = null; S.occErr = false; },
+  occSkip: function (v, el) { S.repSkip[v] = true; S.lastSkip = v; showToast(frameOf(el), t('skippedToast', fmtDate(v, null, false)), 'undoSkip'); },
+  offerYes: function (v, el) { S.rep = defaultRep(); S.offer = false; showToast(frameOf(el), t('repeatsEvery', t('months1'), fmtDate(nextDate(), null, false))); },
+  offerNo: function () { S.offer = false; },
+  bView: function (v) { S.bView = v; },
+  pushTap: function () { S.push = false; S.pRepScreen = 'toissue'; },
+  pRep: function (v) { S.pRepScreen = v; },
+  newRepeat: function (v, el) { var f = frameOf(el); S.repEdit[f] = true; S.repDraft = defaultRep(); },
+  // items
+  imTab: function (v) { S.im.tab = v; },
+  imEdit: function (v, el) { var f = frameOf(el); S.im.edit = { id: v, f: f }; },
+  imNew: function (v, el) { var f = frameOf(el); S.im.edit = { id: null, f: f }; },
+  imClose: function () { S.im.edit = null; },
+  imSave: function (v, el) { if (S.state === 'offline' || S.state === 'error') { S.im.err = true; return; } var f = frameOf(el); S.im.edit = null; S.im.err = false; showToast(f, t('savedToast')); },
+  imArchive: function (v, el) { var it = S.items.filter(function (x) { return x.id === v; })[0]; it.archived = !it.archived; S.im.edit = null; S.lastArch = v; if (it.archived) showToast(frameOf(el), t('archivedToast', esc(itemName(it, S.lang))), 'undoArch'); },
+  undoArch: function () { var it = S.items.filter(function (x) { return x.id === S.lastArch; })[0]; if (it) it.archived = false; S.toast = null; },
+  imSugg: function (v, el) { var r = RECENT[+v]; S.items.unshift({ id: 's' + v, names: { ar: r.ar, en: r.en, he: r.he }, price: r.price, cur: 'ILS', kind: 'svc', vat: 'std', unit: 'unit', used: r.n }); RECENT[+v].done = true; showToast(frameOf(el), t('savedToast')); }
+};
+var INP = {
+  query: function (v, el) { S.iss.query = v; var box = el.closest('[data-frame]').querySelector('.pick-list'); if (box) box.innerHTML = pickList(frameOf(el)); },
+  order: function (v) { S.iss.order = v; var p = document.querySelectorAll('.order-print'); for (var i = 0; i < p.length; i++) p[i].textContent = v; },
+  saveName: function (v) { S.iss.save.name = v; }
+};
+
+/* ---------- pieces ---------- */
+function pickList(f) {
+  var q = (S.iss.query || '').trim().toLowerCase(); var L = S.iss.docLang;
+  var act = S.items.filter(function (x) { return !x.archived && (!q || (x.names.ar + x.names.en + x.names.he).toLowerCase().indexOf(q) >= 0); });
+  var same = act.filter(function (x) { return x.cur === 'ILS'; }), other = act.filter(function (x) { return x.cur !== 'ILS'; });
+  if (S.state === 'empty') { same = []; other = []; }
+  var row = function (x) { var miss = !x.names[L]; return '<button class="r" data-a="pick" data-v="' + x.id + '"><div class="grow"><div class="t" dir="auto">' + esc(itemName(x, L)) + '</div><div class="sub">' + t('u_' + x.unit) + ' · ' + vatName(x.vat) + (miss ? ' · <span class="chipx chip-neu">' + t('noName', langName(L)) + '</span>' : '') + '</div></div>' + fmtAmt(x.price, x.cur) + '</button>'; };
+  var h = '';
+  if (S.state === 'error') return '<div class="banner err">' + t('unreach') + ' <button class="link" data-a="state" data-v="normal">' + t('retry') + '</button></div>';
+  h += '<p class="lbl" style="margin:8px 4px">' + t('savedItems') + '</p><div class="rg">' + (same.length ? same.map(row).join('') : '<div class="r muted">' + t('noItems') + '</div>') + '</div>';
+  if (S.alt === 'C') h += '<p class="lbl" style="margin:12px 4px 6px">' + t('recentLines') + '</p><div class="rg">' + RECENT.map(function (r, i) { return '<button class="r" data-a="pickRecent" data-v="' + i + '"><div class="grow"><div>' + esc(r[L]) + '</div><div class="sub">' + t('suggested', r.n) + '</div></div>' + fmtAmt(r.price, 'ILS') + '</button>'; }).join('') + '</div>';
+  if (other.length) h += '<p class="lbl" style="margin:12px 4px 6px">' + t('otherCur') + '</p><div class="rg">' + other.map(row).join('') + '</div>';
+  h += '<div class="rg" style="margin-top:10px"><button class="r" data-a="newLine">' + ic('add') + '<div class="grow">' + t('newLine') + (q ? ': «' + esc(S.iss.query) + '»' : '') + '</div></button></div>';
+  return h;
+}
+function lineDesc(L) { if (L.item) { var it = S.items.filter(function (x) { return x.id === L.item; })[0]; return itemName(it, S.iss.docLang); } return L.desc || ''; }
+function linesHtml(f, phone) {
+  return S.iss.lines.map(function (L, i) {
+    var it = L.item ? S.items.filter(function (x) { return x.id === L.item; })[0] : null;
+    var miss = it && !it.names[S.iss.docLang];
+    var save = !L.item && L.desc ? '<button class="link" data-a="saveLine" data-v="' + i + '" style="padding:0;min-height:32px">' + ph('icon: saved item') + ' ' + t('saveLine') + '</button>' : '';
+    var priceCell = L.price != null ? fmtAmt(L.price, 'ILS') : '<span class="muted small">' + t('price') + ' ₪ —</span>';
+    if (phone) return '<div class="card" style="padding:12px"><div class="between"><div style="flex:1;min-width:0"><div class="t" dir="auto">' + esc(lineDesc(L)) + '</div><div class="sub">' + L.qty + ' × ' + priceCell + ' · ' + vatName(L.vat) + (miss ? ' · <span class="chipx chip-neu">' + t('noName', langName(S.iss.docLang)) + '</span>' : '') + (L.otherCur ? ' · <span class="chipx chip-warn">USD → ₪</span>' : '') + '</div></div><button class="xbtn" data-a="rmLine" data-v="' + i + '" aria-label="remove" style="width:36px;height:36px">✕</button></div>' + save + '</div>';
+    return '<div class="rg" style="margin-bottom:8px"><div class="r" style="display:grid;grid-template-columns:1fr 70px 130px 110px 36px;gap:10px"><div dir="auto"><div class="t">' + esc(lineDesc(L)) + '</div>' + (it ? '<div class="sub">' + ph('icon: saved item') + (miss ? ' <span class="chipx chip-neu">' + t('noName', langName(S.iss.docLang)) + '</span>' : '') + (L.otherCur ? ' <span class="chipx chip-warn">' + t('otherCur') + ': ' + fmtAmt(it.price, it.cur) + '</span>' : '') + '</div>' : save) + '</div><div class="num">' + L.qty + '</div><div>' + priceCell + '</div><div class="small">' + vatName(L.vat) + '</div><button class="xbtn" style="width:32px;height:32px;font-size:13px" data-a="rmLine" data-v="' + i + '">✕</button></div></div>';
+  }).join('');
+}
+function saveForm(f) {
+  var s = S.iss.save; var L = S.iss.lines[s.idx]; var nm = s.name != null ? s.name : (L.desc || '');
+  var h = '';
+  if (s.err) h += '<div class="banner err">' + t(S.state === 'offline' ? 'offline' : 'unreach') + '</div>';
+  if (s.conflict) { var c = S.items.filter(function (x) { return x.id === s.conflict; })[0]; return h + '<div class="confirm">' + t('sameName', plainAmt(c.price, c.cur)) + '<div class="flex"><button class="btn sec" data-a="saveLineDo" data-v="force">' + t('saveAsNew') + '</button><button class="btn" data-a="saveLineDo" data-v="update">' + t('updatePrice') + '</button></div></div>'; }
+  h += '<div class="field"><label>' + t('nameIn', langName(S.iss.docLang)) + '</label><input class="input" data-in="saveName" value="' + esc(nm) + '" dir="auto"></div>';
+  if (!s.other) h += '<button class="addrow" data-a="saveLineOther">+ ' + t('otherNames') + '</button>';
+  else h += ['ar', 'en', 'he'].filter(function (l) { return l !== S.iss.docLang; }).map(function (l) { return '<div class="field"><label>' + t('nameIn', langName(l)) + '</label><input class="input" dir="' + (l === 'en' ? 'ltr' : 'rtl') + '"></div>'; }).join('');
+  h += '<div class="rg" style="margin-top:8px"><div class="r"><div class="grow muted small">' + t('price') + '</div>' + (L.price != null ? fmtAmt(L.price, 'ILS') : '—') + '</div><div class="r"><div class="grow muted small">' + t('vatLbl') + '</div>' + vatName(L.vat) + '</div><div class="r"><div class="grow muted small">' + t('unit') + '</div>' + t('u_unit') + ' ▾</div></div>';
+  return h;
+}
+function orderField(phone) {
+  var o = S.iss;
+  if (!o.orderOpen && !o.order) return '<button class="addrow" data-a="orderOpen">+ ' + t('orderNo') + '</button>';
+  return '<div class="field"><label>' + t('orderNo') + (S.alt === 'C' && o.order === '4500-1182' ? ' <span title="' + t('fromLastDoc') + '">' + ic('info') + '</span>' : '') + '</label><input class="input" dir="ltr" maxlength="40" data-in="order" value="' + esc(o.order) + '" placeholder="4500-1182"></div>';
+}
+function paper() {
+  return '<div class="paper" dir="' + (S.iss.docLang === 'en' ? 'ltr' : 'rtl') + '"><div style="display:flex;justify-content:space-between"><b>' + tl('profileName', S.iss.docLang) + '</b><span>' + tl('taxInv', S.iss.docLang) + ' ' + S.nextNo + '</span></div><div style="margin-top:6px">' + tl('billTo', S.iss.docLang) + '</div><div class="hl" style="display:inline-block;margin-top:4px;padding:1px 4px">' + tl('orderPrint', S.iss.docLang) + ': <span class="order-print">' + esc(S.iss.order || '—') + '</span></div><div style="border-top:1px solid #ddd;margin-top:8px;padding-top:6px">' + S.iss.lines.map(function (L) { return '<div style="display:flex;justify-content:space-between"><span>' + esc(lineDesc(L)) + '</span><span>' + (L.price != null ? plainAmt(L.price, 'ILS', S.iss.docLang) : '') + '</span></div>'; }).join('') + '</div></div>';
+}
+function issueForm(f, phone) {
+  var h = '';
+  if (S.iss.issueErr) h += '<div class="banner err" role="alert">' + t(S.state === 'offline' ? 'offline' : 'unreach') + '</div>';
+  else if (S.state === 'offline') h += '<div class="banner warn">' + ic('offline') + t('offline') + '</div>';
+  h += '<div class="chips" style="margin-bottom:12px"><button class="ch on">' + ic('tax-invoice') + ' ' + t('taxInv') + '</button><button class="ch">' + t('trxInv') + '</button><button class="ch">' + t('quote') + '</button></div>';
+  if (S.alt === 'B') h += '<div class="box" style="padding:12px;margin-bottom:12px"><div class="field"><label>' + t('customer') + '</label><div class="input">مطعم زيتونة ▾</div></div>' + orderField(phone) + '</div>';
+  else h += '<div class="field"><label>' + t('customer') + '</label><div class="input">مطعم زيتونة ▾</div></div>' + orderField(phone);
+  h += '<div class="between"><span class="lbl">' + t('lines') + '</span><span class="flex small">' + t('docLang') + ' ' + ['ar', 'en', 'he'].map(function (l) { return '<button class="seg" style="min-height:28px;padding:2px 9px" data-a="docLang" data-v="' + l + '" aria-pressed="' + (S.iss.docLang === l) + '">' + (l === 'ar' ? 'ع' : l === 'en' ? 'EN' : 'עב') + '</button>'; }).join('') + '</span></div>';
+  h += linesHtml(f, phone);
+  if (S.alt !== 'B' || phone) {
+    if (!phone && S.iss.picker.d) h += '<div class="box" style="padding:8px;box-shadow:var(--shadow);position:relative;z-index:3"><input class="input" data-in="query" placeholder="' + t('searchItems') + '" value="' + esc(S.iss.query) + '" autofocus><div class="pick-list" style="max-height:300px;overflow:auto">' + pickList(f) + '</div><button class="link" data-a="closePicker">' + t('close') + '</button></div>';
+    else h += '<button class="addrow" data-a="openPicker">+ ' + t('addLine') + '</button>';
+  }
+  if (S.alt === 'A') h += '<div class="rg" style="margin-top:14px"><button class="r" data-a="repeatRow">' + ph('icon: repeat') + '<div class="grow">' + t('repeat') + '</div><span class="muted">' + (S.rep ? t('repeatsEvery', t('months' + S.rep.every), fmtDate(nextDate(), null, false)) : t('noRepeat')) + ' ›</span></button></div>';
+  if (S.repEdit[f] && S.part === 'issue') h += '<div class="box" style="padding:14px;margin-top:10px">' + repeatForm(f) + '</div>';
+  return h;
+}
+function totalLine() { var s = S.iss.lines.reduce(function (a, L) { return a + (L.price || 0) * L.qty; }, 0); return fmtAmt(Math.round(s * 1.18), 'ILS'); }
+function successBody(f) {
+  var no = S.iss.success; var h = '<div class="banner ok">' + ic('success') + t('issuedToast', no) + '</div>';
+  var idx = Object.keys(S.iss.saveChecks);
+  if (idx.length) h += '<p class="lbl">' + t('saveForNext') + '</p><div class="rg">' + idx.map(function (i) { var on = S.iss.saveChecks[i]; return '<button class="r" data-a="succCheck" data-v="' + i + '" role="checkbox" aria-checked="' + on + '"><span class="check ' + (on ? 'on' : '') + '">' + (on ? '✓' : '') + '</span><div class="grow" dir="auto">' + esc(lineDesc(S.iss.lines[i])) + '</div>' + (S.iss.lines[i].price != null ? fmtAmt(S.iss.lines[i].price, 'ILS') : '') + '</button>'; }).join('') + '</div>';
+  if (S.offer && !S.rep) h += '<div class="box" style="padding:12px;margin-top:12px">' + ph('icon: repeat') + ' <b>' + t('offerRepeat') + '</b><div class="flex" style="margin-top:8px;flex-wrap:wrap"><button class="btn" data-a="offerYes">' + t('offerRepeatBtn') + '</button><button class="btn sec" data-a="offerNo">' + t('notNow') + '</button></div></div>';
+  return h;
+}
+function deskIssue() {
+  var h = portalChrome('income') + '<div class="page"><h1>' + t('income') + '</h1>' + tabsIncome('docs') + '<p class="muted">…</p></div>';
+  var wide = S.alt === 'B';
+  h += '<div class="scrim"></div><aside class="drawer ' + (wide ? 'wide' : 'doc') + '" role="dialog" aria-modal="true"><div class="drawer-head"><h2>' + t('issueDoc') + '</h2><button class="xbtn">✕</button></div><div class="drawer-body" style="display:grid;grid-template-columns:' + (wide ? '300px 1fr 260px' : '1fr 250px') + ';gap:18px;align-items:start">';
+  if (wide) h += '<div><p class="lbl">' + t('priceList') + '</p><input class="input" data-in="query" placeholder="' + t('searchItems') + '" value="' + esc(S.iss.query) + '" style="margin-bottom:8px"><div class="pick-list">' + pickList('d') + '</div></div>';
+  h += '<div>' + (S.iss.success && S.iss.successF === 'd' ? successBody('d') : issueForm('d', false)) + '</div><div><p class="lbl">' + t('whereItPrints') + '</p>' + paper() + '</div></div>';
+  h += '<div class="drawer-foot"><span class="grow">' + t('total') + ' ' + totalLine() + '</span>' + (S.iss.success && S.iss.successF === 'd' ? '<button class="btn sec" data-a="succClose">' + t('notNow') + '</button><button class="btn" data-a="succSave">' + t('save') + '</button>' : '<button class="btn sec">' + t('cancel') + '</button><button class="btn" data-a="issueDoc">' + t('issue') + '</button>') + '</div></aside>';
+  if (S.iss.save && S.iss.save.f === 'd') h += '<div class="box" role="dialog" style="position:absolute;top:150px;inset-inline-end:300px;width:380px;z-index:30;padding:16px;box-shadow:var(--shadow)"><h3 style="margin:0 0 10px;font-size:16px">' + t('saveItemTitle') + '</h3>' + saveForm('d') + (S.iss.save.conflict ? '' : '<div class="flex" style="justify-content:flex-end;margin-top:12px"><button class="btn sec" data-a="saveLineCancel">' + t('cancel') + '</button><button class="btn" data-a="saveLineDo">' + t('save') + '</button></div>') + '</div>';
+  return h;
+}
+function tabsIncome(cur) { return '<div class="tabs">' + [['collect', 'tabCollect'], ['collected', 'tabCollected'], ['toissue', 'tabToIssue'], ['docs', 'tabDocs']].map(function (x) { return '<button ' + (x[0] === cur ? 'aria-current="page"' : '') + '>' + t(x[1]) + '</button>'; }).join('') + '</div>'; }
+function phoneIssue() {
+  var h = '<div class="p-head"><button class="p-back">✕</button><h1 style="font-size:20px">' + t('issueDoc') + '</h1></div><div class="p-sec">' + issueForm('p', true) + '<div class="sp"></div><button class="btn big wide" data-a="issueDoc">' + t('issueN', t('taxInv')) + ' · ' + totalLine() + '</button></div>';
+  var o = '', sh = S.iss.pSheet;
+  if (sh === 'picker') o = '<div class="sheet-scrim" data-a="closePicker"></div><div class="sheet' + (S.alt === 'B' ? ' full' : '') + '" role="dialog"><div class="sheet-head"><h2>' + (S.alt === 'B' ? t('priceList') : t('addLine')) + '</h2><button class="xbtn" data-a="closePicker">✕</button></div><div class="sheet-body"><input class="input" data-in="query" placeholder="' + t('searchItems') + '" value="' + esc(S.iss.query) + '">' + (S.alt === 'B' ? '<div class="segbar" style="margin-top:8px"><button aria-pressed="true">' + t('kSvc') + '</button><button>' + t('kGoods') + '</button></div>' : '') + '<div class="pick-list">' + pickList('p') + '</div></div></div>';
+  if (sh === 'save' && S.iss.save) o = '<div class="sheet-scrim"></div><div class="sheet" role="dialog"><div class="sheet-head"><h2>' + t('saveItemTitle') + '</h2><button class="xbtn" data-a="saveLineCancel">✕</button></div><div class="sheet-body">' + saveForm('p') + '</div>' + (S.iss.save.conflict ? '' : '<div class="sheet-foot"><button class="btn big wide" data-a="saveLineDo">' + t('save') + '</button></div>') + '</div>';
+  if (sh === 'success') o = '<div class="sheet-scrim"></div><div class="sheet" role="dialog"><div class="sheet-head"><h2>' + t('issued') + '</h2><button class="xbtn" data-a="succClose">✕</button></div><div class="sheet-body">' + successBody('p') + '</div><div class="sheet-foot"><button class="btn big wide" data-a="succSave">' + t('save') + '</button><button class="btn sec wide" data-a="succClose">' + t('notNow') + '</button></div></div>';
+  return phoneFrame('p', t('phoneLabel'), h, { nobar: true, overlay: o });
+}
+/* ---------- manage items ---------- */
+function itemsList(f, phone) {
+  var h = '';
+  if (S.state === 'error') return '<div class="banner err">' + t('unreach') + ' <button class="link" data-a="state" data-v="normal">' + t('retry') + '</button></div>';
+  if (S.state === 'offline') h += '<div class="banner warn">' + ic('offline') + t('offline') + '</div>';
+  var list = S.state === 'empty' ? [] : S.items.filter(function (x) { return S.im.tab === 'active' ? !x.archived : x.archived; });
+  h += '<div class="between" style="margin-bottom:10px"><div class="segbar"><button data-a="imTab" data-v="active" aria-pressed="' + (S.im.tab === 'active') + '">' + t('active') + '</button><button data-a="imTab" data-v="archived" aria-pressed="' + (S.im.tab === 'archived') + '">' + t('archived') + '</button></div>' + (phone ? '' : '<button class="btn" data-a="imNew">+ ' + t('newItem') + '</button>') + '</div>';
+  if (S.alt === 'C' && S.im.tab === 'active') { var sg = RECENT.filter(function (r) { return !r.done; }); if (sg.length) h += '<p class="lbl">' + t('recentLines') + '</p><div class="rg" style="margin-bottom:14px">' + sg.map(function (r) { var i = RECENT.indexOf(r); return '<div class="r"><div class="grow"><div dir="auto">' + esc(r[S.lang]) + '</div><div class="sub">' + t('suggested', r.n) + ' · ' + fmtAmt(r.price, 'ILS') + '</div></div><button class="link" data-a="imSugg" data-v="' + i + '">' + t('save') + '</button></div>'; }).join('') + '</div>'; }
+  if (!list.length) return h + '<div class="card" style="text-align:center">' + ph('still: no saved items', true) + '<p>' + t('noItems') + '</p><button class="btn" data-a="imNew">+ ' + t('newItem') + '</button></div>';
+  if (S.alt === 'B' && !phone) return h + '<table class="tbl"><thead><tr><th>' + t('lineDesc') + '</th><th>' + t('unit') + '</th><th>' + t('vatLbl') + '</th><th></th><th class="amt">' + t('price') + '</th></tr></thead><tbody>' + list.map(function (x) { return '<tr><td><button class="link" style="padding:0;color:var(--text);font-weight:600" data-a="imEdit" data-v="' + x.id + '" dir="auto">' + esc(itemName(x, S.lang)) + '</button></td><td>' + t('u_' + x.unit) + '</td><td>' + vatName(x.vat) + '</td><td class="small muted">' + t('usedN', x.used) + '</td><td class="amt">' + fmtAmt(x.price, x.cur) + '</td></tr>'; }).join('') + '</tbody></table>';
+  return h + '<div class="rg">' + list.map(function (x) { return '<button class="r" data-a="imEdit" data-v="' + x.id + '"><div class="grow"><div class="t" dir="auto">' + esc(itemName(x, S.lang)) + '</div><div class="sub">' + t('u_' + x.unit) + ' · ' + vatName(x.vat) + '</div></div>' + fmtAmt(x.price, x.cur) + '<span class="muted">›</span></button>'; }).join('') + '</div>' + (phone ? '<div class="sp"></div><button class="btn wide" data-a="imNew">+ ' + t('newItem') + '</button>' : '');
+}
+function itemForm() {
+  var it = S.im.edit.id ? S.items.filter(function (x) { return x.id === S.im.edit.id; })[0] : { names: { ar: '', en: '', he: '' }, price: 0, cur: 'ILS', kind: 'svc', vat: 'std', unit: 'unit' };
+  var h = S.im.err ? '<div class="banner err">' + t(S.state === 'offline' ? 'offline' : 'unreach') + '</div>' : '';
+  h += ['ar', 'en', 'he'].map(function (l) { return '<div class="field"><label>' + t('nameIn', langName(l)) + '</label><input class="input" dir="' + (l === 'en' ? 'ltr' : 'rtl') + '" value="' + esc(it.names[l]) + '"></div>'; }).join('');
+  h += '<div style="display:grid;grid-template-columns:1fr 110px;gap:10px"><div class="field"><label>' + t('price') + '</label><input class="input num" style="display:block;direction:ltr" value="' + (it.price / 100).toFixed(2) + '"></div><div class="field"><label>' + t('currency') + '</label><div class="input">' + it.cur + ' ▾</div></div></div>';
+  h += '<p class="lbl">' + t('kind') + '</p><div class="segbar" style="margin-bottom:12px"><button aria-pressed="' + (it.kind === 'svc') + '">' + t('kSvc') + '</button><button aria-pressed="' + (it.kind === 'goods') + '">' + t('kGoods') + '</button></div>';
+  h += '<p class="lbl">' + t('vatLbl') + '</p><div class="chips" style="margin-bottom:12px">' + ['std', 'zero', 'exempt'].map(function (v) { return '<button class="ch ' + (it.vat === v ? 'on' : '') + '">' + vatName(v) + '</button>'; }).join('') + '</div>';
+  h += '<div class="field"><label>' + t('unit') + '</label><div class="input">' + t('u_' + it.unit) + ' ▾</div></div>';
+  return { h: h, it: it };
+}
+function deskItems() {
+  var crumb = S.alt === 'B' ? '<h1>' + t('priceList') + '</h1>' : '<h1>' + t('profileName') + '</h1><div class="tabs"><button>' + t('businessDetails') + '</button><button aria-current="page">' + t('invoicing') + '</button><button>' + t('sharing') + '</button></div><h2 style="font-size:17px">' + t('savedItems') + '</h2>';
+  var h = portalChrome(S.alt === 'B' ? 'income' : '') + '<div class="page" style="max-width:820px">' + crumb + itemsList('d', false) + '</div>';
+  if (S.im.edit && S.im.edit.f === 'd') { var fm = itemForm(); h += '<div class="scrim" data-a="imClose"></div><aside class="drawer" role="dialog" aria-modal="true"><div class="drawer-head"><h2>' + (S.im.edit.id ? t('editItem') : t('newItem')) + '</h2><button class="xbtn" data-a="imClose">✕</button></div><div class="drawer-body">' + fm.h + '</div><div class="drawer-foot">' + (S.im.edit.id ? '<div class="grow"><button class="btn sec" data-a="imArchive" data-v="' + S.im.edit.id + '">' + (fm.it.archived ? t('restore') : t('archive')) + '</button></div>' : '') + '<button class="btn sec" data-a="imClose">' + t('cancel') + '</button><button class="btn" data-a="imSave">' + t('save') + '</button></div></aside>'; }
+  return h;
+}
+function phoneItems() {
+  var h = '<div class="p-head"><button class="p-back">‹</button><h1 style="font-size:20px">' + (S.alt === 'B' ? t('priceList') : t('savedItems')) + '</h1></div><div class="p-sec">' + itemsList('p', true) + '</div>';
+  var o = '';
+  if (S.im.edit && S.im.edit.f === 'p') { var fm = itemForm(); o = '<div class="sheet-scrim"></div><div class="sheet full" role="dialog"><div class="sheet-head"><h2>' + (S.im.edit.id ? t('editItem') : t('newItem')) + '</h2><button class="xbtn" data-a="imClose">✕</button></div><div class="sheet-body">' + fm.h + (S.im.edit.id ? '<button class="btn sec wide" data-a="imArchive" data-v="' + S.im.edit.id + '">' + (fm.it.archived ? t('restore') : t('archive')) + '</button>' : '') + '</div><div class="sheet-foot"><button class="btn big wide" data-a="imSave">' + t('save') + '</button></div></div>'; }
+  return phoneFrame('p', t('phoneLabel'), h, { tab: S.alt === 'B' ? 'income' : 'home', overlay: o });
+}
+/* ---------- repeat ---------- */
+function repeatForm(f) {
+  var r = S.repDraft || defaultRep(); var h = '';
+  if (S.repErr) h += '<div class="banner err">' + t(S.state === 'offline' ? 'offline' : 'unreach') + '</div>';
+  h += '<p class="lbl">' + t('every') + '</p><div class="chips" style="margin-bottom:12px">' + [1, 2, 3, 12].map(function (k) { return '<button class="ch ' + (r.every === k ? 'on' : '') + '" data-a="repEvery" data-v="' + k + '">' + t('months' + k) + '</button>'; }).join('') + '</div>';
+  h += '<p class="lbl">' + t('onDay') + '</p><div class="chips" style="margin-bottom:12px">' + [1, 10, 15, 28].map(function (k) { return '<button class="ch ' + (r.day === k ? 'on' : '') + '" data-a="repDay" data-v="' + k + '"><span class="num">' + k + '</span></button>'; }).join('') + '<button class="ch">…</button></div>';
+  h += '<div class="field"><label>' + t('firstOn') + '</label><button class="input" style="text-align:start">' + ic('calendar') + ' ' + fmtDate(r.start) + '</button></div>';
+  h += '<p class="lbl">' + t('ends') + '</p><div class="rg">' + [['never', t('never')], ['count', t('afterN', r.count)], ['date', t('onDate')]].map(function (e) { return '<button class="r" data-a="repEnd" data-v="' + e[0] + '"><span class="radio ' + (r.endKind === e[0] ? 'on' : '') + '"></span><div class="grow">' + e[1] + '</div></button>'; }).join('') + '</div>';
+  h += '<div class="flex" style="justify-content:flex-end;margin-top:12px"><button class="btn sec" data-a="repCancel">' + t('cancel') + '</button><button class="btn" data-a="repSave">' + t('saveRepeat') + '</button></div>';
+  return h;
+}
+function repeatRail(f) {
+  if (!S.rep) return '<button class="btn sec wide" data-a="repeatRow">' + ph('icon: repeat') + ' ' + t('repeatAsk') + '</button>';
+  if (S.rep.ended) return '<p class="sub">' + ph('icon: repeat') + ' ' + t('ended') + '</p>';
+  var h = '<div class="box" style="padding:12px"><div class="sub">' + ph('icon: repeat') + ' ' + t('repeatsEvery', t('months' + S.rep.every), fmtDate(nextDate(), null, false)) + '</div>' + (S.rep.pausedFrom ? '<span class="chipx chip-neu">' + t('paused') + '</span>' : '');
+  if (S.endAsk) h += '<div class="confirm" style="margin-top:8px">' + t('endAsk', occurrences().length) + '<div class="flex"><button class="btn sec" data-a="repEndNo">' + t('cancel') + '</button><button class="btn danger" data-a="repEndYes">' + t('endRepeat') + '</button></div></div>';
+  else h += '<div class="row-actions" style="justify-content:flex-start"><button class="link" data-a="repPause">' + (S.rep.pausedFrom ? t('resume') : t('pause')) + '</button><button class="link" data-a="repSkipNext">' + t('skipNext') + '</button><button class="link" data-a="repeatRow">' + t('edit') + '</button><button class="link danger" data-a="repEnd2">' + t('endRepeat') + '</button></div>';
+  return h + '</div>';
+}
+function occRows(f, phone) {
+  var occ = occurrences(); var h = '';
+  if (S.state === 'offline') h += '<div class="banner warn">' + ic('offline') + t('offline') + '</div>';
+  if (S.state === 'empty' || !occ.length) return h + '<p class="muted">' + t('toIssueEmpty') + '</p>';
+  return h + '<div class="rg">' + occ.map(function (d) {
+    var late = d < simDate();
+    return '<div class="r"><div class="grow"><div class="t">مطعم زيتونة</div><div class="sub">' + ph('icon: repeat') + ' ' + esc(itemName(S.items[0], S.lang)) + ' · ' + fmtDate(d, null, false) + (late ? ' <span class="chipx chip-over">' + t('late') + '</span>' : '') + '</div></div>' + (phone ? '' : fmtAmt(212400, 'ILS')) + '<button class="btn" data-a="occIssue" data-v="' + d + '">' + t('issue') + '</button><button class="link" data-a="occSkip" data-v="' + d + '">' + t('skip') + '</button></div>';
+  }).join('') + '</div>';
+}
+function issuingDrawer(f) {
+  if (!S.issuing || S.issuing.f !== f) return '';
+  var body = (S.occErr ? '<div class="banner err">' + t(S.state === 'offline' ? 'offline' : 'unreach') + '</div>' : '') + ph('drawer: ' + t('issueStub'), true) + '<div class="rg"><div class="r"><div class="grow">' + t('customer') + '</div>مطعم زيتونة</div><div class="r"><div class="grow" dir="auto">' + esc(itemName(S.items[0], 'ar')) + ' — ' + fmtDate(S.issuing.date, 'ar', true).replace(/^\d+ /, '') + '</div>' + fmtAmt(180000, 'ILS') + '</div><div class="r"><div class="grow">' + t('date') + '</div>' + fmtDate(simDate()) + '</div></div>';
+  if (f === 'd') return '<div class="scrim" data-a="occIssueClose"></div><aside class="drawer doc" role="dialog" aria-modal="true"><div class="drawer-head"><h2>' + t('issueDoc') + '</h2><button class="xbtn" data-a="occIssueClose">✕</button></div><div class="drawer-body">' + body + '</div><div class="drawer-foot"><button class="btn sec" data-a="occIssueClose">' + t('cancel') + '</button><button class="btn" data-a="occIssueDo">' + t('issue') + '</button></div></aside>';
+  return '<div class="sheet-scrim"></div><div class="sheet full" role="dialog"><div class="sheet-head"><h2>' + t('issueDoc') + '</h2><button class="xbtn" data-a="occIssueClose">✕</button></div><div class="sheet-body">' + body + '</div><div class="sheet-foot"><button class="btn big wide" data-a="occIssueDo">' + t('issueN', t('taxInv')) + ' · ' + fmtAmt(212400, 'ILS') + '</button></div></div>';
+}
+function deskRepeat() {
+  var h = portalChrome('income') + '<div class="page"><h1>' + t('income') + '</h1>';
+  if (S.alt === 'B') {
+    h += tabsIncome('toissue') + '<div class="segbar" style="margin-bottom:12px"><button data-a="bView" data-v="docs" aria-pressed="' + (S.bView === 'docs') + '">' + t('tabToIssue') + '</button><button data-a="bView" data-v="rep" aria-pressed="' + (S.bView === 'rep') + '">' + t('repeating') + '</button></div>';
+    if (S.bView === 'rep') h += '<div class="between" style="margin-bottom:10px"><span></span><button class="btn" data-a="newRepeat">+ ' + t('newRepeat') + '</button></div>' + (S.rep ? '<div class="rg"><div class="r"><div class="grow"><div class="t">مطعم زيتونة</div><div class="sub">' + esc(itemName(S.items[0], S.lang)) + ' · ' + fmtAmt(212400, 'ILS') + '</div></div><div style="width:420px">' + repeatRail('d') + '</div></div></div>' : '<p class="muted">' + t('toIssueEmpty') + '</p>');
+    else h += occRows('d', false);
+    h += '</div>';
+    if (S.repEdit.d) h += '<div class="scrim" data-a="repCancel"></div><aside class="drawer doc" role="dialog"><div class="drawer-head"><h2>' + t('newRepeat') + '</h2><button class="xbtn" data-a="repCancel">✕</button></div><div class="drawer-body"><div class="field"><label>' + t('customer') + '</label><div class="input">مطعم زيتونة ▾</div></div>' + '<div class="rg" style="margin-bottom:14px"><div class="r"><div class="grow">' + esc(itemName(S.items[0], S.lang)) + '</div>' + fmtAmt(180000, 'ILS') + '</div></div>' + repeatForm('d') + '</div></aside>';
+  } else {
+    h += tabsIncome(S.sim > 0 ? 'toissue' : 'docs');
+    h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start"><section><h2 style="font-size:16px">' + t('tabToIssue') + '</h2>' + occRows('d', false) + '</section><section class="box" style="padding:16px"><h2 style="font-size:16px;margin-top:0">' + t('docPanel') + '</h2><div class="sub">مطعم زيتونة · ' + fmtDate('2026-12-01') + ' · ' + fmtAmt(212400, 'ILS') + '</div><div class="sp"></div>';
+    if (S.alt === 'C' && S.offer && !S.rep) h += '<div class="banner ok">' + ic('success') + t('issuedToast', 1060) + '</div><div class="box" style="padding:12px">' + ph('icon: repeat') + ' <b>' + t('offerRepeat') + '</b><div class="flex" style="margin-top:8px;flex-wrap:wrap"><button class="btn" data-a="offerYes">' + t('offerRepeatBtn') + '</button><button class="btn sec" data-a="offerNo">' + t('notNow') + '</button></div></div>';
+    else h += S.repEdit.d ? repeatForm('d') : repeatRail('d');
+    h += '</section></div></div>';
+  }
+  return h + issuingDrawer('d');
+}
+function phoneRepeat() {
+  var h = '', o = '';
+  if (S.pRepScreen === 'toissue') {
+    h += '<div class="p-head"><h1>' + t('income') + '</h1></div><div class="p-tabs"><button>' + t('tabCollect') + '</button><button aria-current="page">' + t('tabToIssue') + '</button><button data-a="pRep" data-v="doc">' + t('tabDocs') + '</button></div><div class="p-sec">';
+    if (S.alt === 'B') h += '<div class="segbar" style="margin-bottom:10px"><button data-a="bView" data-v="docs" aria-pressed="' + (S.bView === 'docs') + '">' + t('tabToIssue') + '</button><button data-a="bView" data-v="rep" aria-pressed="' + (S.bView === 'rep') + '">' + t('repeating') + '</button></div>';
+    if (S.alt === 'B' && S.bView === 'rep') h += (S.rep ? repeatRail('p') : '<p class="muted">' + t('toIssueEmpty') + '</p>') + '<div class="sp"></div><button class="btn wide" data-a="newRepeat">+ ' + t('newRepeat') + '</button>';
+    else h += occRows('p', true);
+    h += '</div>';
+  } else {
+    h += '<div class="p-head"><button class="p-back" data-a="pRep" data-v="toissue">‹</button><h1 style="font-size:20px">' + t('docPanel') + '</h1></div><div class="p-sec"><div class="card"><div class="sub">مطعم زيتونة · ' + fmtDate('2026-12-01') + '</div><div class="big-num">' + fmtAmt(212400, 'ILS') + '</div></div>';
+    if (S.alt === 'C' && S.offer && !S.rep) h += '<div class="card">' + ph('icon: repeat') + ' <b>' + t('offerRepeat') + '</b><div class="sp"></div><button class="btn wide" data-a="offerYes">' + t('offerRepeatBtn') + '</button><div class="sp"></div><button class="btn sec wide" data-a="offerNo">' + t('notNow') + '</button></div>';
+    else h += repeatRail('p');
+    h += '</div>';
+  }
+  if (S.repEdit.p) o += '<div class="sheet-scrim"></div><div class="sheet" role="dialog"><div class="sheet-head"><h2>' + t('repeatTitle') + '</h2><button class="xbtn" data-a="repCancel">✕</button></div><div class="sheet-body">' + repeatForm('p') + '</div></div>';
+  if (S.push) o += '<button class="push" data-a="pushTap"><span class="small muted">MTB3A · 08:00</span><b>' + (occurrences().length > 1 ? t('pushDueN', occurrences().length) : t('pushDue')) + '</b></button>';
+  o += issuingDrawer('p');
+  return phoneFrame('p', t('phoneLabel'), h, { tab: 'income', overlay: o, chips: ' · ' + t('simDate') + ' ' + SIM_DATES.map(function (d, i) { return seg('sim', String(i), String(S.sim), shortDate(d)); }).join('') });
+}
+
+function renderPage() {
+  var h = topBar(t('pageTitle'), t('pageSub'), PARTS.map(function (p) { return [p[0], t(p[1])]; })) + '<main class="wf-main">' + altCard(ALTS) + '<div class="stage">';
+  if (S.part === 'issue') h += deskFrame('app.mtb3a.com/p/rana-studio/documents?issue=1', deskIssue()) + '<div class="phones">' + phoneIssue() + '</div>';
+  else if (S.part === 'items') h += deskFrame(S.alt === 'B' ? 'app.mtb3a.com/p/rana-studio/items' : 'app.mtb3a.com/p/rana-studio/profiles/rana/invoicing', deskItems()) + '<div class="phones">' + phoneItems() + '</div>';
+  else h += '<p class="wf-note">' + t('simDate') + ' ' + SIM_DATES.map(function (d, i) { return seg('sim', String(i), String(S.sim), fmtDate(d)); }).join(' ') + '</p>' + deskFrame('app.mtb3a.com/p/rana-studio/documents?doc=1060', deskRepeat()) + '<div class="phones">' + phoneRepeat() + '</div>';
+  return h + '</div></main>';
+}
+
+boot();
+})();
+</script>
+</body>
+</html>
