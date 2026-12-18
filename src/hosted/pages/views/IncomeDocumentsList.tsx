@@ -36,9 +36,11 @@ export interface IncomeDocumentsListProps {
   /** A client's list: the client is fixed, its column and the buckets go. */
   customerId?: string | undefined;
   onOpenToIssue?: (() => void) | undefined;
+  /** MUT-2073: Income's State filter sits above the page, so the list draws no segment row and no To issue bucket row. */
+  stateMenu?: boolean;
 }
 
-export function IncomeDocumentsList({ profile, state, search, onChange, customerId, onOpenToIssue }: IncomeDocumentsListProps) {
+export function IncomeDocumentsList({ profile, state, search, onChange, customerId, onOpenToIssue, stateMenu }: IncomeDocumentsListProps) {
   const { t } = useLanguage();
   const today = useMemo(() => todayInZone(profile.timezone), [profile.timezone]);
   const serverState = serverStateOf(state);
@@ -46,7 +48,7 @@ export function IncomeDocumentsList({ profile, state, search, onChange, customer
   useIncomeListViewed(state, true);
   const rows = useMemo<Row[] | undefined>(() => (list.data ? list.data.pages.flatMap((page) => page.items).map((doc) => incomeRow(doc, today)) : undefined), [list.data, today]);
   const buckets = !customerId && incomeBucketsShown(state);
-  const due = useDocumentsDue(profile.id, 'to-issue', 0, buckets);
+  const due = useDocumentsDue(profile.id, 'to-issue', 0, buckets && !stateMenu);
   const dueItems = useMemo(() => (due.data?.groups ?? []).flatMap((g) => g.items), [due.data]);
   const dueCurrencies = useMemo(() => needsBucketCurrencies(dueItems), [dueItems]);
 
@@ -60,12 +62,14 @@ export function IncomeDocumentsList({ profile, state, search, onChange, customer
 
   return (
     <>
-      <SegmentedTabs<IncomeDocState>
-        label={t('hosted.incomeDocuments.filter.label')}
-        options={segments}
-        value={state}
-        onChange={(next) => onChange({ state: next === 'all' ? undefined : next, doc: undefined })}
-      />
+      {!stateMenu && (
+        <SegmentedTabs<IncomeDocState>
+          label={t('hosted.incomeDocuments.filter.label')}
+          options={segments}
+          value={state}
+          onChange={(next) => onChange({ state: next === 'all' ? undefined : next, doc: undefined })}
+        />
+      )}
       <QueryView
         queries={[list]}
         data={rows}
@@ -97,7 +101,7 @@ export function IncomeDocumentsList({ profile, state, search, onChange, customer
       </QueryView>
       {buckets && (
         <>
-          {dueItems.length > 0 && onOpenToIssue && (
+          {!stateMenu && dueItems.length > 0 && onOpenToIssue && (
             <BucketRow
               kind="income"
               label={t('hosted.invoices.tabs.toIssue')}

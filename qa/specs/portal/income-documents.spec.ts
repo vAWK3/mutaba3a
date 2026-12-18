@@ -9,6 +9,11 @@ import { FakeApi, receivable, type StubIssuedSeed } from '../../support/portalAp
 const BUSINESS = { ...office(OFFICE_A, 'Nour Studio'), business: true };
 const [C1, C2] = [customer(0).id, customer(1).id];
 const INCOME = `/p/${OFFICE_A}/owed`;
+/** MUT-2073 (wireframe B): Income's one State filter; a menu of states instead of a row of tabs. */
+const chooseState = async (page: import('@playwright/test').Page, name: string) => {
+  await page.getByTestId('income-state-button').click();
+  await page.getByRole('menuitem', { name, exact: true }).click();
+};
 const DOCS: StubIssuedSeed[] = [
   { docType: 'TAX_INVOICE', number: 1007, customerId: C1, customerName: 'Client 1', gross: '1180.00', documentDate: '2026-12-08', settlement: 'OPEN', dueDate: '2099-12-31' },
   { docType: 'TAX_INVOICE', number: 1006, customerId: C2, customerName: 'Client 2', gross: '2360.00', documentDate: '2026-12-02', settlement: 'OPEN', dueDate: '2026-12-01', overdue: true },
@@ -18,16 +23,16 @@ const DOCS: StubIssuedSeed[] = [
 const world = (docs: StubIssuedSeed[] = DOCS, extra: Partial<ConstructorParameters<typeof FakeApi>[0]> = {}) =>
   new FakeApi({ profiles: [BUSINESS], clients: 3, today: '2026-12-11', invoicing: 'ready', issuedDocs: { [OFFICE_A]: docs }, extraFeatures: ['business_terms'], ...extra });
 
-test('Income opens on To collect, each document with its state word', { tag: '@portal.income-documents.documents-states' }, async ({ page, step }) => {
+test('The old Receivables address opens To collect, each document with its state word', { tag: '@portal.income-documents.documents-states' }, async ({ page, step }) => {
   const api = world();
   await step('Open Income on a business profile with an unpaid tax invoice, an overdue one and a partly collected one', async () => {
-    await api.open(page, INCOME, 'ar');
+    await api.open(page, `/p/${OFFICE_A}/receivables`, 'ar');
   });
   await step('Read the rows in Arabic, then in English', async () => {
     await expect(page.getByTestId('income-document-row')).toHaveCount(3);
-    await api.open(page, INCOME, 'en');
+    await api.open(page, `/p/${OFFICE_A}/receivables`, 'en');
     const rows = page.getByTestId('income-document-row');
-    await expect(page.getByRole('tab', { name: 'To collect' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('income-state-button')).toContainText('To collect');
     await expect(rows.nth(0).getByTestId('income-document-state')).toHaveText('To collect');
     await expect(rows.nth(1).getByTestId('income-document-overdue')).toBeVisible();
     await expect(rows.nth(1).getByTestId('income-document-state')).toHaveCount(0);
@@ -43,28 +48,27 @@ test('All, To collect and Collected switch the list; the old Received link opens
     const rows = page.getByTestId('income-document-row');
     await expect(rows).toHaveCount(1);
     await expect(rows.nth(0).getByTestId('income-document-state')).toHaveText('Collected');
-    await expect(page.getByRole('tab', { name: 'Collected' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('income-state-button')).toContainText('Collected');
   });
   await step('Open All, then To collect', async () => {
-    await page.getByRole('tab', { name: 'All' }).click();
+    await chooseState(page, 'All');
     await expect(page.getByTestId('income-document-row')).toHaveCount(4);
-    await page.getByRole('tab', { name: 'To collect' }).click();
+    await chooseState(page, 'To collect');
     await expect(page.getByTestId('income-document-row')).toHaveCount(3);
-    await expect(page.getByRole('tab', { name: 'Owed' })).toHaveCount(0);
-    await expect(page.getByRole('tab', { name: 'Received' })).toHaveCount(0);
+    await expect(page.getByRole('tab')).toHaveCount(0);
   });
 });
 
-test('To issue is a bucket row after the list on All only', { tag: '@portal.income-documents.documents-buckets' }, async ({ page, step }) => {
+test('To issue is an entry of the State filter, and only Without document stays a row after the list', { tag: '@portal.income-documents.documents-buckets' }, async ({ page, step }) => {
   const api = world(DOCS, { documentsDue: [{ kind: 'TAX_INVOICE', entry: { kind: 'owed', id: 'a0000000-0000-4000-8000-0000000000a1', number: 'CHG-2026-0043' }, customerId: C1, amount: '300.00', date: '2026-12-10' }] });
   await step('Open Documents on All with money waiting for a tax invoice', async () => {
     await api.open(page, `${INCOME}?view=documents`, 'en');
     await expect(page.getByTestId('income-document-row')).toHaveCount(4);
-    await expect(page.getByTestId('bucket-row-income').first()).toBeVisible();
-  });
-  await step('Open To collect', async () => {
-    await page.getByRole('tab', { name: 'To collect' }).click();
     await expect(page.getByTestId('bucket-row-income')).toHaveCount(0);
+  });
+  await step('Choose To issue in the State filter', async () => {
+    await chooseState(page, 'To issue');
+    await expect(page).toHaveURL(/view=to-issue/);
   });
 });
 
@@ -109,5 +113,21 @@ test('A To issue row says where its money stands beside the document to issue', 
     await expect(page.getByTestId(`due-state-${ENTRY}`)).toHaveText('· To collect');
     await expect(page.getByTestId(`due-state-${PARTLY}`)).toContainText('Partly collected');
     await expect(page.getByTestId(`due-state-${PARTLY}`)).toContainText('left');
+  });
+});
+
+test('Income opens on Documents, All, on every business profile, with one State filter in place of tabs', { tag: '@portal.income-documents.opens-on-documents' }, async ({ page, step }) => {
+  const elsewhere = { ...BUSINESS, issuesInvoicesElsewhere: true };
+  const api = new FakeApi({ profiles: [elsewhere], clients: 3, today: '2026-12-11', invoicing: 'ready', issuedDocs: { [OFFICE_A]: DOCS }, extraFeatures: ['business_terms'] });
+  await step('Open Income from the pill on a profile that issues in another system', async () => {
+    await api.open(page, `/p/${OFFICE_A}`, 'en');
+    await page.getByRole('link', { name: 'Income', exact: true }).first().click();
+    await expect(page.getByTestId('income-document-row')).toHaveCount(4);
+    await expect(page.getByRole('tab')).toHaveCount(0);
+    await expect(page.getByTestId('income-state-button')).toContainText('State');
+  });
+  await step('Open the State filter', async () => {
+    await page.getByTestId('income-state-button').click();
+    await expect(page.getByRole('menuitem')).toHaveText(['All', 'To collect', 'Collected', 'To attach']);
   });
 });

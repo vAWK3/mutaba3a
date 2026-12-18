@@ -3243,3 +3243,6 @@ Server `isBusinessProfile(organization)` (`personal-profile.ts`), portal `isBusi
 
 ## A page opened as a drawer elsewhere asks a host where to go next (MUT-2091, ADR-646)
 When a full page's body is reused in a drawer over another page (the receipt review over Books check), its "move on" navigations go through a small context hook (`useReviewOnward()` in `pages/views/receiptReviewHost.ts`): without a host it navigates as before; inside `ReceiptReviewHost.Provider` it calls the host's `onDone` and the drawer closes. `useReviewEmbedded()` drops the page's own title (the drawer has it). Never copy the page body into a second component.
+
+## One State filter instead of a row of view tabs (MUT-2073, ADR-603)
+When a page's views are states of one list, draw one button and a menu (`MoreActionsMenu` with `current`), not a row of tabs. The states come from a pure function of the profile's facts (`incomeStatesFor`), so the order is a unit test; an entry that is another page (To review) navigates and the button carries a dot while something waits there. An old address keeps naming its state in the URL (`?view=owed`), the bare address is the page's opening view.

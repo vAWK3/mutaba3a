@@ -6925,3 +6925,9 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `recordChanges.test.ts`: changed-field values, left buckets, an R2 row without removed receipts.
 - QA (not recorded, sprint): `portal.books-check.open-record`, `delete-record`, `remove-from-group`, `read-only-records`.
 
+
+## MUT-2073: Income opens on Documents with one State filter
+- `incomeViews.test.ts`: `incomeStatesFor` order (All · To collect · Collected, To issue/To attach with issuing, To review last with its count); `parseIncomePage` keeps an explicit `view=owed`.
+- `IncomeDocuments.test.tsx`: Receivables link opens To collect; bare Income is All with no tabs; issues-elsewhere profile opens Documents with To attach; To review entry with count and dot, event `to_review`, navigates to the inbox; To issue is a menu entry, no bucket row.
+- `destinations.test.ts`: the pill's Income is `/owed`.
+- QA (not run, sprint): `portal.income-documents.opens-on-documents` and the changed documents-states, -segments, -buckets flows.
