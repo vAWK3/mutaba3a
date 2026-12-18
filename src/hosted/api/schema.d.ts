@@ -28292,6 +28292,8 @@ export interface paths {
                     state?: "unpaid" | "overdue" | "paid" | "cancelled";
                     /** @description MUT-1975: keeps only quotes in this status (open, partly converted, converted, expired, cancelled), in the profile's day. Since 1.450.0-mut1975. */
                     quoteState?: "open" | "partly" | "converted" | "expired" | "cancelled";
+                    /** @description MUT-2010: true keeps only quotes with an acceptance (on the link or marked); combines with `quoteState`. Ignored while QUOTE_ACCEPT is off. Since 1.479.0-mut2010. */
+                    accepted?: "true";
                     /** @description MUT-1641: true keeps documents neither sent by MTB3A nor shared (delivery NOT_SENT); combines with any state. Ignored while sending documents is off. Since 1.362.0-mut1641. */
                     notSent?: "true" | "false";
                     /** @description MUT-2069 (layout C): only the documents that each stand for one amount: tax invoices, transaction invoices (payment requests, not cancelled), tax invoice/receipts and receipts that refer to no billing document (no `originalId` on a tax invoice or transaction invoice, and their payment pays no Owed a live tax invoice or transaction invoice bills). Credit notes, quotes and receipts or tax invoice/receipts issued against a listed document are left out; those show in the listed document's `paidBy`. `state` keeps its meaning over this set; the counts take it too. Without it the list is unchanged. Since 1.444.0-mut2069. */
@@ -33787,7 +33789,7 @@ export interface paths {
         };
         /**
          * The issued documents a paper probably belongs to (MUT-2176)
-         * @description The "Matches" group of the Link to… picker: the profile's newest issued documents ranked by the shared matcher against what the paper names (party, number, amount, date within 14 days). It only orders the choices; nothing links without a person's tap. At most 20. 404 while LINKED_PAPERS is off. Since 1.470.0-mut2176.
+         * @description The "Matches" group of the Link to… picker: the profile's newest issued documents ranked by the shared matcher against what the paper names (party, number, amount, date within 14 days). It only orders the choices; nothing links without a person's tap. At most 20. Needs the right to issue (an accountant's read grant is refused). 404 while LINKED_PAPERS is off. Since 1.470.0-mut2176.
          */
         get: {
             parameters: {
@@ -37212,6 +37214,1761 @@ export interface paths {
                 };
                 /** @description Rate limited */
                 429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/issued-documents/{documentId}/accept-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A quote's link the customer accepts it on
+         * @description MUT-2010 (flag QUOTE_ACCEPT). One live link per quote: made on the first call (201), the same link and URL on every later one (200). Who may issue. 422 NOT_A_QUOTE; 409 CONFLICT (details.reason QUOTE_LINK_CLOSED) on a cancelled or fully converted quote or more than 30 days past its valid-until date. 60 links an hour per person. Since 1.479.0-mut2010.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The live link */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuoteLink"];
+                    };
+                };
+                /** @description Made */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuoteLink"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description QUOTE_LINK_CLOSED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Turn a quote's link off
+         * @description MUT-2010. The link stops opening for good (a later POST makes a new one, with a new URL). 404 when it has no live link. Since 1.479.0-mut2010.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Turned off */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            revoked: true;
+                        };
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/issued-documents/{documentId}/acceptance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a quote as accepted
+         * @description MUT-2010: for a yes given another way (phone, WhatsApp). Records the acceptance (source OWNER) once; when the quote is already accepted, answers that acceptance (200). Who may issue. 422 NOT_A_QUOTE, 422 VALIDATION_FAILED (name 2-80 characters; acceptedOn not before the quote's date nor after today); 409 CONFLICT (reason QUOTE_CANCELLED). Nobody is notified. Since 1.479.0-mut2010.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["QuoteMarkAcceptedRequest"];
+                };
+            };
+            responses: {
+                /** @description Already accepted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuoteAcceptance"];
+                    };
+                };
+                /** @description Marked */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuoteAcceptance"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description QUOTE_CANCELLED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Undo Mark as accepted
+         * @description MUT-2010: removes an acceptance the business marked, while nothing was converted from the quote (409 CONFLICT reason QUOTE_CONVERTED). A customer's acceptance on the link is never removed (409 CONFLICT reason ACCEPTED_BY_CUSTOMER). 404 when it has none. Since 1.479.0-mut2010.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            removed: true;
+                        };
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description QUOTE_CONVERTED or ACCEPTED_BY_CUSTOMER */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/quote-links/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The quote a link opens
+         * @description MUT-2010. Public, no sign-in; the token from the link's fragment, in the body. 30 views a minute per link. Counts an open. Since 1.479.0-mut2010.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["QuoteLinkTokenRequest"];
+                };
+            };
+            responses: {
+                /** @description The quote */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicQuote"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND (details.reason QUOTE_LINK_UNAVAILABLE): unknown or turned-off link, a cancelled or fully converted quote, more than 30 days past its valid-until date, a closed or closing account, or QUOTE_ACCEPT off. One answer for every cause. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Too many requests (Retry-After) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/quote-links/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept the quote
+         * @description MUT-2010. Public. The typed name (2 to 80 characters). Only while the quote is open: past its valid-until date 409 CONFLICT (details.reason QUOTE_EXPIRED); partly invoiced 409 CONFLICT (QUOTE_CLOSED). Once accepted, any later call answers the first acceptance (idempotent). Records the name, the server time, a SHA-256 of the quote's content and the browser family; never the address. The owners are told (push with the quote's number only, mail, the bell). 5 accepts an hour per link and per address. Since 1.479.0-mut2010.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["QuoteLinkAcceptRequest"];
+                };
+            };
+            responses: {
+                /** @description Accepted (now or before) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicQuote"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND (details.reason QUOTE_LINK_UNAVAILABLE): unknown or turned-off link, a cancelled or fully converted quote, more than 30 days past its valid-until date, a closed or closing account, or QUOTE_ACCEPT off. One answer for every cause. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description QUOTE_EXPIRED or QUOTE_CLOSED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Too many requests (Retry-After) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/quote-links/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The quote as a PDF
+         * @description MUT-2010. Public. The quote as printed, marked as a copy; records no copy. 404 on a server that renders no PDF. Since 1.479.0-mut2010.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["QuoteLinkTokenRequest"];
+                };
+            };
+            responses: {
+                /** @description The PDF */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": string;
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND (details.reason QUOTE_LINK_UNAVAILABLE): unknown or turned-off link, a cancelled or fully converted quote, more than 30 days past its valid-until date, a closed or closing account, or QUOTE_ACCEPT off. One answer for every cause. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Too many requests (Retry-After) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-papers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The profile's business papers, one row per kind
+         * @description MUT-2012 (flag BUSINESS_PAPERS). Every kind of the pack in its order, with the current file or none, its dates and state in the profile's day. Owners and co-owners; an accountant reads. Since 1.480.0-mut2012.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The papers */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessPapers"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-papers/{kind}/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a paper file upload
+         * @description MUT-2012. PDF, JPEG, PNG or HEIC up to 15 MB. PUT the bytes to upload.url, then POST /v1/business-papers/files/{fileId}/complete, then PUT /v1/business-papers/{kind} with it. Owners and co-owners. Since 1.480.0-mut2012.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description A standard paper of the jurisdiction pack (Israel first). */
+                    kind: components["schemas"]["BusinessPaperKind"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BusinessPaperUploadRequest"];
+                };
+            };
+            responses: {
+                /** @description Started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessPaperUpload"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-papers/files/{fileId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish a paper file upload
+         * @description MUT-2012. Verifies the object (422 UPLOAD_INCOMPLETE or UPLOAD_MISMATCH as an attachment's) and queues its scan; it can be opened and shared once clean. Idempotent. Since 1.480.0-mut2012.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    fileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Uploaded */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessPaperFile"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-papers/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save a file as the kind's current paper
+         * @description MUT-2012. The completed file (attachmentId) becomes the current paper (201); the one before stays in the history (200, replaced). 422 FILE_NOT_FOUND for a file that is not an uploaded paper file of this profile or is already another paper's; 422 EXPIRES_BEFORE_ISSUED. Owners and co-owners. Audited as business_paper.saved. Since 1.480.0-mut2012.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description A standard paper of the jurisdiction pack (Israel first). */
+                    kind: components["schemas"]["BusinessPaperKind"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BusinessPaperPutRequest"];
+                };
+            };
+            responses: {
+                /** @description Replaced */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessPaperVersion"];
+                    };
+                };
+                /** @description Saved */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessPaperVersion"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Remove the current paper
+         * @description MUT-2012. Kept 30 days for the undo (POST …/restore), then removed with its file. Links already made keep serving it until they end. Audited as business_paper.removed. Since 1.480.0-mut2012.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description A standard paper of the jurisdiction pack (Israel first). */
+                    kind: components["schemas"]["BusinessPaperKind"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessPaperVersion"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Change the current paper's dates
+         * @description MUT-2012. A new expiry starts its reminders again. 404 when the kind has no paper. Since 1.480.0-mut2012.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description A standard paper of the jurisdiction pack (Israel first). */
+                    kind: components["schemas"]["BusinessPaperKind"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BusinessPaperPatchRequest"];
+                };
+            };
+            responses: {
+                /** @description Changed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessPaperVersion"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/business-papers/{kind}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo removing a paper
+         * @description MUT-2012. The kind's last removed paper, within 30 days, while the kind has no current one (409 CONFLICT reason PAPER_EXISTS). 404 when there is none to restore. Since 1.480.0-mut2012.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description A standard paper of the jurisdiction pack (Israel first). */
+                    kind: components["schemas"]["BusinessPaperKind"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Restored */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessPaperVersion"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PAPER_EXISTS */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-papers/{kind}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A kind's earlier versions
+         * @description MUT-2012. Replaced or removed versions of the last 30 days, newest first. Owners, co-owners and an accountant. Since 1.480.0-mut2012.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description A standard paper of the jurisdiction pack (Israel first). */
+                    kind: components["schemas"]["BusinessPaperKind"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The versions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["BusinessPaperVersion"][];
+                        };
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-papers/{kind}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open the current paper's file
+         * @description MUT-2012. A signed link to the file, working 120 seconds, only once it is scanned and clean (409 CONFLICT reason FILE_NOT_READY before). Owners, co-owners and an accountant. Since 1.480.0-mut2012.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description A standard paper of the jurisdiction pack (Israel first). */
+                    kind: components["schemas"]["BusinessPaperKind"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The link */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessPaperDownload"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description FILE_NOT_READY */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-papers/{kind}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Share the current paper by link
+         * @description MUT-2012. A link (`/bp#token`) to the current version as it is now: a later replacement does not change what it shows. It ends after 1, 7, 30 days (7 by default) or when turned off. 10 live links per profile (409 CONFLICT reason LINK_CAP). 404 when the kind has no paper; 409 FILE_NOT_READY before the scan. No PIN. Owners and co-owners. Since 1.480.0-mut2012.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description A standard paper of the jurisdiction pack (Israel first). */
+                    kind: components["schemas"]["BusinessPaperKind"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BusinessPaperLinkRequest"];
+                };
+            };
+            responses: {
+                /** @description Made */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessPaperLink"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LINK_CAP or FILE_NOT_READY */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-papers/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The live share links
+         * @description MUT-2012. Not turned off and not ended, newest first, with their opens. Owners and co-owners. Since 1.480.0-mut2012.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The links */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["BusinessPaperLink"][];
+                        };
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-paper-links/{linkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Turn a share link off
+         * @description MUT-2012. For good; 404 when unknown or already off. Owners and co-owners. Since 1.480.0-mut2012.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    linkId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Turned off */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessPaperLink"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-paper-links/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The paper a link opens
+         * @description MUT-2012. Public, no sign-in, no PIN; the token from the link's fragment, in the body. The version that was shared, even after a replacement. 404 (one answer for every cause): unknown, turned off or ended, its file gone or not clean, a closed or closing account, or BUSINESS_PAPERS off. 30 views a minute per link. Counts an open. Since 1.480.0-mut2012.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BusinessPaperLinkTokenRequest"];
+                };
+            };
+            responses: {
+                /** @description The paper */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicBusinessPaper"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PAPER_LINK_UNAVAILABLE */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Too many requests (Retry-After) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/v1/business-papers/sweep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Daily: expiry reminders and the removal of old versions (Cloud Scheduler)
+         * @description MUT-2012. For each current paper with an expiry: one push and bell row to every owner 30 days and 7 days before it and the day after it lapses (each once; the person's switches and quiet hours apply). Then versions replaced or removed more than 30 days ago go with their links and files. Counts only. 404 while BUSINESS_PAPERS is off, after the job token. Since 1.480.0-mut2012.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The run's counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessPaperSweepSummary"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The feature is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description JOBS_NOT_CONFIGURED */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -55687,7 +57444,7 @@ export interface paths {
         post: {
             parameters: {
                 query: {
-                    mail: "offers" | "monthly-summary" | "accountant-notices" | "period-notices" | "daily-checkin" | "pilot-end" | "product-news";
+                    mail: "offers" | "monthly-summary" | "accountant-notices" | "period-notices" | "daily-checkin" | "pilot-end" | "product-news" | "document-notices";
                     token: string;
                 };
                 header?: never;
@@ -71186,10 +72943,10 @@ export interface components {
             /** @enum {string} */
             kind: "message" | "inquiry" | "request" | "reminder";
             /**
-             * @description For `reminder`: the push it came from, so the client words it.
+             * @description For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.479.0-mut2010; clients skip a kind they don't know. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.480.0-mut2012.
              * @enum {string|null}
              */
-            reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | null;
+            reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | "quote_accepted" | "business_paper_expiring" | null;
             /** Format: uuid */
             profileId: string | null;
             profileName: string | null;
@@ -71201,8 +72958,11 @@ export interface components {
             target: components["schemas"]["NotificationTarget"];
         };
         NotificationTarget: {
-            /** @enum {string} */
-            type: "thread" | "request" | "receipts" | "period" | "accountant";
+            /**
+             * @description MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.479.0-mut2010. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.480.0-mut2012.
+             * @enum {string}
+             */
+            type: "thread" | "request" | "receipts" | "period" | "accountant" | "document" | "business_papers";
             /** Format: uuid */
             threadId?: string;
             /** Format: uuid */
@@ -71210,6 +72970,8 @@ export interface components {
             /** Format: uuid */
             profileId?: string;
             periodKey?: string;
+            /** Format: uuid */
+            documentId?: string;
         };
         PeriodStatusResponse: {
             /** Format: uuid */
@@ -77173,6 +78935,23 @@ export interface components {
         };
         /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
         IssuedDocument: components["schemas"]["IssuedDocumentBase"] & {
+            /** @description MUT-2010 (ADR-655): a quote's acceptance, a fact beside `quote.status` (an accepted quote can be partly converted too); null when none. Absent on other types and while QUOTE_ACCEPT is off. Since 1.479.0-mut2010. */
+            acceptance?: {
+                /** @description The name typed on the link, or given with Mark as accepted. Never called a signature. */
+                name: string;
+                /**
+                 * Format: date-time
+                 * @description When it was recorded (server time).
+                 */
+                at: string;
+                /** @description The day it was accepted: the profile's day of `at`, or the day the owner gave. */
+                on: string;
+                /**
+                 * @description CUSTOMER: typed on the link. OWNER: marked by the business.
+                 * @enum {string}
+                 */
+                source: "CUSTOMER" | "OWNER";
+            } | null;
             /** @description MUT-2176 (ADR-643): the papers linked to this document, in link order, at most 50; absent while LINKED_PAPERS is off. Never part of `chain`. Since 1.470.0-mut2176. */
             papers?: components["schemas"]["IssuedPaper"][];
             /** @description Paid + credited on its Owed, at most its gross; null on a credit note */
@@ -77636,7 +79415,7 @@ export interface components {
             /** Format: date-time */
             at: string;
             /** @enum {string} */
-            kind: "ISSUED" | "SENT" | "SEND_FAILED" | "BOUNCED" | "SHARED" | "DOWNLOADED" | "PAYMENT" | "PAYMENT_REVERSED" | "WRITTEN_OFF" | "WRITE_OFF_UNDONE" | "CREDITED" | "CANCELLED" | "CONVERTED" | "FROM_QUOTE";
+            kind: "ISSUED" | "SENT" | "SEND_FAILED" | "BOUNCED" | "SHARED" | "DOWNLOADED" | "PAYMENT" | "PAYMENT_REVERSED" | "WRITTEN_OFF" | "WRITE_OFF_UNDONE" | "CREDITED" | "CANCELLED" | "CONVERTED" | "FROM_QUOTE" | "ACCEPTED";
             /**
              * Format: uuid
              * @description Deprecated: use `actor`. Who did it; null when no person did (a Malafat-fed payment).
@@ -77671,6 +79450,8 @@ export interface components {
             /** @description ISSUED: the document's number; CREDITED: the credit note's; PAYMENT on a payment request: the 320/400's; CANCELLED: the cancellation's. */
             number: number | null;
             docType: components["schemas"]["IssuedDocType"] & unknown;
+            /** @description MUT-2010: on ACCEPTED (a quote accepted on its link, `actor` null, or marked by `actor`): the name given. Since 1.479.0-mut2010. */
+            acceptedName?: string | null;
         };
         CancelPaymentRequest: {
             reason?: string | null;
@@ -79096,6 +80877,230 @@ export interface components {
                 remindedAt: string;
                 count: number;
             }[];
+        };
+        /** @description MUT-2010: a quote's live public link. Since 1.479.0-mut2010. */
+        QuoteLink: {
+            /** Format: uuid */
+            id: string;
+            /** @description The page `/q#<token>`; the token is in the fragment and never reaches a server log. */
+            url: string;
+            /** Format: date-time */
+            createdAt: string;
+            openCount: number;
+            /** Format: date-time */
+            lastOpenedAt: string | null;
+        };
+        /** @description MUT-2010 (ADR-655): a quote's acceptance, a recorded fact beside its derived status (never a status of its own). Since 1.479.0-mut2010. */
+        QuoteAcceptance: {
+            /** @description The name typed on the link, or given with Mark as accepted. Never called a signature. */
+            name: string;
+            /**
+             * Format: date-time
+             * @description When it was recorded (server time).
+             */
+            at: string;
+            /** @description The day it was accepted: the profile's day of `at`, or the day the owner gave. */
+            on: string;
+            /**
+             * @description CUSTOMER: typed on the link. OWNER: marked by the business.
+             * @enum {string}
+             */
+            source: "CUSTOMER" | "OWNER";
+        };
+        QuoteMarkAcceptedRequest: {
+            /** @description 2 to 80 characters after trimming: who said yes. */
+            name: string;
+            /** @description The day they said yes: not before the quote's date, not after today. */
+            acceptedOn: string;
+        };
+        /** @description MUT-2010: what a quote's link shows. Nothing else of the profile. Since 1.479.0-mut2010. */
+        PublicQuote: {
+            /**
+             * @description open: takes an acceptance. accepted: `acceptance` says by whom. expired: past its valid-until date. closed: the business already invoiced part of it.
+             * @enum {string}
+             */
+            state: "open" | "accepted" | "expired" | "closed";
+            /** @enum {string} */
+            language: "he" | "ar" | "en";
+            business: {
+                name: string;
+                /** @description A data: URL of the logo the quote prints, when it has one. */
+                logo: string | null;
+            };
+            /** @description As printed: QT-0012. */
+            number: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            date: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            validUntil: string;
+            customer: {
+                name: string;
+            };
+            currency: string;
+            lines: {
+                description: string;
+                quantity: string;
+                unitPrice: string;
+                discount: string;
+                net: string;
+            }[];
+            /** @description In the quote's one currency (ADR-4). */
+            totals: {
+                net: string;
+                vat: string;
+                gross: string;
+                discount: string;
+            };
+            acceptance: {
+                name: string;
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                on: string;
+            } | null;
+            /** @description POST /v1/quote-links/pdf with the same token gives the PDF (false on a server that renders none). */
+            pdf: boolean;
+        };
+        QuoteLinkTokenRequest: {
+            token: string;
+        };
+        QuoteLinkAcceptRequest: {
+            token: string;
+            /** @description 2 to 80 characters after trimming. */
+            name: string;
+        };
+        BusinessPapers: {
+            items: components["schemas"]["BusinessPaperRow"][];
+        };
+        BusinessPaperRow: {
+            kind: components["schemas"]["BusinessPaperKind"];
+            labels: {
+                he: string;
+                ar: string;
+                en: string;
+            };
+            /**
+             * @description typical: the paper usually carries an expiry (ask for the date first).
+             * @enum {string}
+             */
+            expires: "typical" | "never";
+            /**
+             * @description expiring: within 30 days of its expiry; expired: from the day after it; missing: no file.
+             * @enum {string}
+             */
+            state: "ok" | "expiring" | "expired" | "missing";
+            paper: components["schemas"]["BusinessPaperVersion"];
+        };
+        /**
+         * @description A standard paper of the jurisdiction pack (Israel first).
+         * @enum {string}
+         */
+        BusinessPaperKind: "books_approval" | "withholding_certificate" | "incorporation_certificate" | "owner_id" | "bank_account_approval" | "business_licence";
+        BusinessPaperVersion: {
+            /** Format: uuid */
+            id: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            issuedOn: string | null;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            expiresOn: string | null;
+            /** Format: date-time */
+            savedAt: string;
+            /**
+             * Format: date-time
+             * @description History only: when it was replaced or removed.
+             */
+            endedAt: string | null;
+            file: components["schemas"]["BusinessPaperFile"];
+        } | null;
+        BusinessPaperFile: {
+            name: string;
+            mimeType: string;
+            sizeBytes: number;
+            /** @description Uploaded, scanned and clean: it can be opened and shared. */
+            ready: boolean;
+        } | null;
+        BusinessPaperUpload: {
+            /** Format: uuid */
+            fileId: string;
+            upload: {
+                url: string;
+                /** @enum {string} */
+                method: "PUT";
+                headers: {
+                    [key: string]: string;
+                };
+                /** Format: date-time */
+                expiresAt: string;
+            };
+        };
+        BusinessPaperUploadRequest: {
+            filename: string;
+            mimeType: string;
+            sizeBytes: number;
+        };
+        BusinessPaperPutRequest: {
+            /**
+             * Format: uuid
+             * @description The file from POST …/upload, completed.
+             */
+            attachmentId: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            issuedOn?: string | null;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            expiresOn?: string | null;
+        };
+        BusinessPaperPatchRequest: {
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            issuedOn?: string | null;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            expiresOn?: string | null;
+        };
+        BusinessPaperDownload: {
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        BusinessPaperLink: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["BusinessPaperKind"];
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            createdAt: string;
+            openCount: number;
+            /** Format: date-time */
+            lastOpenedAt: string | null;
+        };
+        BusinessPaperLinkRequest: {
+            /** @description 1, 7 or 30; 7 when absent. */
+            expiresInDays?: 1 | 7 | 30;
+        };
+        /** @description MUT-2012: what a business paper's link shows. Nothing else of the profile. Since 1.480.0-mut2012. */
+        PublicBusinessPaper: {
+            business: {
+                name: string;
+            };
+            kind: string;
+            labels: {
+                he: string;
+                ar: string;
+                en: string;
+            };
+            fileName: string;
+            /** @description A signed link to the file, working two minutes. */
+            download: {
+                url: string;
+                /** Format: date-time */
+                expiresAt: string;
+            };
+        };
+        BusinessPaperLinkTokenRequest: {
+            token: string;
+        };
+        BusinessPaperSweepSummary: {
+            checked: number;
+            reminded: number;
+            purgedFiles: number;
         };
         BillingOverview: {
             configured: boolean;
@@ -83861,21 +85866,31 @@ export interface components {
             dailyCheckin: components["schemas"]["OfferMail"];
             pilotEnd: components["schemas"]["OfferMail"];
             productNews: components["schemas"]["OfferMail"];
+            documentNotices?: components["schemas"]["OfferMail"] & unknown;
         };
         MailCategoryState: {
-            /** @enum {string} */
-            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews";
+            /**
+             * @description MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.479.0-mut2010.
+             * @enum {string}
+             */
+            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews" | "documentNotices";
             on: boolean;
         };
         MailPrefChange: {
-            /** @enum {string} */
-            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews";
+            /**
+             * @description MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.479.0-mut2010.
+             * @enum {string}
+             */
+            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews" | "documentNotices";
             on: boolean;
         };
         MailCategoryOffRequest: {
             token: string;
-            /** @enum {string} */
-            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews";
+            /**
+             * @description MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.479.0-mut2010.
+             * @enum {string}
+             */
+            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews" | "documentNotices";
             on: boolean;
         };
         Unsubscribed: {
