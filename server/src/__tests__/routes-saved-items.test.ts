@@ -20,7 +20,7 @@ async function world(options: { on?: boolean; starter?: boolean } = {}) {
   const customer = await read(await h.app.request('/v1/customers', json({ name: 'Acme' }, { ...on, ...idem() })));
   const post = (path: string, body: Record<string, unknown>, extra: Record<string, string> = {}) => h.app.request(path, json(body, { ...on, ...idem(), ...extra }));
   const patch = (path: string, body: Record<string, unknown>, version: number) => h.app.request(path, json(body, { ...on, 'if-match': String(version) }, 'PATCH'));
-  const list = async (query = '') => (await read(await h.app.request(`/v1/saved-items${query}`, { headers: on }))).items as Array<Record<string, any>>;
+  const list = async (query = '') => (await read(await h.app.request(`/v1/saved-items${query}`, { headers: on }))).items as Array<{ id: string } & Record<string, unknown>>;
   return { h, on, customerId: customer.id as string, post, patch, list };
 }
 const ITEM = { names: { ar: 'استشارة', en: 'Consulting' }, kind: 'SERVICE', unitPrice: '250.00', currency: 'ILS' };
