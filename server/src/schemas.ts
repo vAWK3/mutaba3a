@@ -7647,6 +7647,16 @@ export const ProvisionPartnerProfileBaseSchema = z.object({
   timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }).default('Asia/Jerusalem'),
 });
 
+/** MUT-1899 (ADR-649 d7): the operator's per-profile switch "MTB3A owns the money". */
+export const OperatorMoneyOwnerRequestSchema = z.object({ enabled: z.boolean() }).openapi('OperatorMoneyOwnerRequest');
+export const OperatorMoneyOwnerSchema = z
+  .object({
+    organizationId: z.string().uuid(),
+    tenantId: z.string(),
+    moneyOwnerMtb3aAt: z.string().datetime().nullable().openapi({ description: 'Null = off: Malafat’s ledger rules apply; set = MTB3A owns this profile’s money since then' }),
+  })
+  .openapi('OperatorMoneyOwner');
+
 export const OperatorMalafatDelegationSchema = z
   .object({
     organizationId: z.string().uuid(),

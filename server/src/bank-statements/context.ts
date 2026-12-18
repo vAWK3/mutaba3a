@@ -1,5 +1,5 @@
 import { addDays, type IsoDate } from '../dates.js';
-import { isMalafatFirm } from '../personal-profile.js';
+import { malafatBlocksMoney } from '../personal-profile.js';
 import { isIsoDate } from '../dates.js';
 import { isSupportedCurrency } from '../money.js';
 import type { CustomerRecord, ExpenseCursor, ExpenseReceiptRecord, ExpenseRecord, LedgerStore, Organization, PageCursor, PaymentRecord, ReceiptCursor, ReceiptLibraryItem } from '../repositories/ports.js';
@@ -98,7 +98,7 @@ export async function loadProfileContext(store: LedgerStore, profile: Organizati
       }),
       customers: customers.map((x) => ({ id: x.id, name: x.name })),
       payments: payments.flatMap((p) => (p.customerId ? paymentText(p.reference, p.notes).map((text) => ({ customerId: p.customerId as string, text })) : [])),
-      malafat: isMalafatFirm(profile),
+      malafat: malafatBlocksMoney(profile),
     },
     ai: {
       profileId: profile.id,

@@ -71,6 +71,15 @@ export function isBusinessProfile(organization: Pick<Organization, 'personalOwne
   return organization.personalOwnerUserId === null && organization.profileType !== 'PERSONAL';
 }
 
+/**
+ * MUT-1899 (ADR-649 d7): whether Malafat's ledger rules still bar the money on this profile: it is Malafat-synced and
+ * the operator has not switched "MTB3A owns the money" on. The money guards (invoice inbox, expenses, statements, the
+ * person's agent) read this; the people guards (members, owners, co-owners) stay on `isMalafatFirm`.
+ */
+export function malafatBlocksMoney(organization: Pick<Organization, 'memberSyncAt' | 'moneyOwnerMtb3aAt'>): boolean {
+  return organization.memberSyncAt !== null && organization.moneyOwnerMtb3aAt === null;
+}
+
 /** MUT-594: a firm whose members Malafat syncs: they are read-only in MTB3A, and partners own it. */
 export function isMalafatFirm(organization: Pick<Organization, 'memberSyncAt'>): boolean {
   return organization.memberSyncAt !== null;

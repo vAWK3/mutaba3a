@@ -542,6 +542,14 @@ export class PrismaLedgerStore implements LedgerStore {
 
   readonly organizations: OrganizationRepository = {
     create: (input) => translate(() => this.prisma.organization.create({ data: input })),
+    setMoneyOwnerMtb3a: ({ id, enabled, at, audit }) =>
+      this.prisma.$transaction(async (tx) => {
+        const existing = await tx.organization.findUnique({ where: { id } });
+        if (!existing) return null;
+        const organization = await tx.organization.update({ where: { id }, data: { moneyOwnerMtb3aAt: enabled ? (existing.moneyOwnerMtb3aAt ?? at) : null } });
+        if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows([...audit], at) });
+        return organization;
+      }),
     getById: (id) => this.prisma.organization.findUnique({ where: { id } }),
     getByIds: (ids) => this.prisma.organization.findMany({ where: { id: { in: [...ids] } } }),
     getBySlug: (slug) => this.prisma.organization.findUnique({ where: { slug } }),

@@ -85,6 +85,8 @@ export interface Organization {
   version: number;
   /** MUT-594 (ADR-254 D2): members come from Malafat's sync since this instant; null = managed in MTB3A. */
   memberSyncAt: Date | null;
+  /** MUT-1899 (ADR-649 d7): MTB3A owns this Malafat-synced profile's money since this instant; null = Malafat's ledger. */
+  moneyOwnerMtb3aAt: Date | null;
   /**
    * MUT-307 (firm-books §5.1): a submitter's new expense waits for approval while this is on and team features are on
    * (approval.ts `initialApprovalFor`). Optional: absent reads false (a device's snapshot never carries it).
@@ -356,6 +358,8 @@ export type UpdateOwnedOrganizationResult =
 
 export interface OrganizationRepository {
   create(input: CreateOrganizationInput): Promise<Organization>;
+  /** MUT-1899 (ADR-649 d7): the operator's switch, with its audit rows in the same transaction; null for an unknown organization. */
+  setMoneyOwnerMtb3a(input: { id: string; enabled: boolean; at: Date; audit: AuditEventInput[] }): Promise<Organization | null>;
   getById(id: string): Promise<Organization | null>;
   /** MUT-861: many organizations in one read (a job's batch); ids that match nothing are absent. */
   getByIds(ids: readonly string[]): Promise<Organization[]>;
