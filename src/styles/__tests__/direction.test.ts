@@ -275,7 +275,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/client-books/ClientDocumentsGallery.tsx': { ltr: 1, auto: 1 }, // release guard: classified as a typed name or number (D)
   'src/hosted/pages/operator/OperatorSupportCalls.tsx': { ltr: 4, auto: 2 }, // release guard: classified as a typed name or number (D)
   'src/hosted/pages/views/ClientDetailPage.tsx': { auto: 1 }, // release guard: classified as a typed name or number (D)
-  'src/hosted/pages/views/IssuedDocumentsTable.tsx': { auto: 1 }, // release guard: classified as a typed name or number (D)
+  'src/hosted/pages/views/IssuedDocumentsTable.tsx': { auto: 2 }, // release guard: classified as a typed name or number (D)
   'src/hosted/support/CallOffer.tsx': { ltr: 1 }, // release guard: classified as a typed name or number (D)
   // MUT-1853 / MUT-1904 / MUT-1905: tax details and the electronic Form 101: ID, tax and passport numbers read left to right (B); names and addresses are text the person typed (D); the declaration and result carry Hebrew form text whichever language the page is in (rtl)
   'src/hosted/components/MissingTaxDetailsCard.tsx': { auto: 1, ltr: 1 },
