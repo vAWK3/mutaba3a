@@ -49,7 +49,14 @@ What was built:
 - **A receipt's Delete keeps its Undo** (MUT-257 discards: the receipt is hidden at once and deleted when the Undo closes), so its row reads Changed since the check instead of running a check that would still see it.
 - Remove, Ignore, read-only and the four events match the portal; `changed` comes from reading the expense again after Save.
 
+## MUT-2206, MUT-2207 decisions (ADR-647)
+- No new visual: the toasts are the existing undo toast (Saved · Undo, Expense deleted · Undo, Undone); layout B unchanged.
+- Delete is held until the toast goes (nothing sent on Undo); an edit's Undo PATCHes the previous values with If-Match. The confirm stays.
+- The open record is `?record=expense:<id>|receipt:<id>&finding=<id>`; Back closes, reload reopens, Close/Esc leave no entry, a gone record clears it.
+
 ## QA scenarios
+- **portal.books-check.record-address** (MUT-2207): open an expense from a row, reload (same drawer), Back (drawer closes, findings as they were), open again and Close (no entry left), load a record id that does not exist (nothing opens, the param goes).
+- **portal.books-check.undo-record** (MUT-2206): edit the amount, Save, Undo (Undone, old amount, the row comes back); Delete, confirm, Undo (row back, receipt and links kept); without Undo the delete goes when the toast goes; a lapsed profile has no Undo.
 - **portal.books-check.gone-record** (MUT-2089): open Books check with an Expense-without-a-receipt row; delete that expense elsewhere; come back. The row is gone and the count is one lower; no row shows "— — —"; a row still open on the page reads Changed since the check with Check again.
 - **portal.books-check.same-number-amounts** (MUT-2093): a same-number group whose amounts differ shows no Record as one expense; the Namecheap receipts make no group.
 - **portal.books-check.open-record** (MUT-2091): open Books check, pick an "Expense with no receipt" row, press the expense in the pane, change its amount and Save. The drawer opens over the page with the list still in view; after Save the toast says Saved and the row re-checks (Checking…, then it leaves or shows the new amount).

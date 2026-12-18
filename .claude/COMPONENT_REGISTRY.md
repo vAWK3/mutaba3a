@@ -2311,6 +2311,7 @@ DESIGN.md's destructive confirm as one component: `InPlaceConfirm({ message, can
 
 ### Toast action — `src/hosted/components/Toast.tsx`
 `show(message, { tone, action: { label, onAction } })`: a `.press` link-button in either tone; using it closes the toast; hover/focus holds the 6 s timer.
+MUT-2206: `onClose?: () => void` runs once when the toast goes without its action (ran out, or another toast replaced it, or the provider unmounts); the held-delete pattern sends its write there.
 MUT-722: `detail?: string` adds a quieter second line under the message (`.hp-toast-detail`), read with it in the polite region; used by the save toast's "Finish setting up invoicing" hint.
 
 ### useSetupHint — `src/hosted/components/setupHint.ts`

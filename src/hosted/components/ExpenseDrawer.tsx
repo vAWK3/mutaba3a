@@ -37,6 +37,7 @@ import { BrandLoader } from '../../components/brand/BrandLoader';
 import { trackPortal } from '../analytics/portalAnalytics';
 import { payeeSourceOf } from '../analytics/vendorSuggestions';
 import { InGroupsLine } from './groups/InGroupsLine';
+import { revertBodyOf } from '../lib/expenseRevert';
 import { createExpenseBody, updateExpenseAllocationNumber, updateExpenseMoney, updateExpenseVat, useHostedExpenseForm, vatValuesOf, type HostedExpenseFormValues } from './expenseForm/useHostedExpenseForm';
 import { HostedExpenseFields } from './expenseForm/HostedExpenseFields';
 import { checkExpenseCheque } from './cheques/chequeForm';
@@ -122,7 +123,18 @@ export interface ExpenseDrawerProps {
   /** MUT-1942 (`?paidBy=cheque`): a new expense opens on Cheque, where the profile asks how it was paid and CHEQUES is on. */
   startPaidBy?: 'cheque';
   /** MUT-2091: an edit was saved; the body's field names say what changed (the Books check re-checks its row). */
-  onSaved?: (expenseId: string, changed: readonly string[]) => void;
+  onSaved?: (expenseId: string, changed: readonly string[], undo: ExpenseEditUndo) => void;
+  /**
+   * MUT-2206: Delete (after its confirm) hands the expense to the caller instead of deleting it: the caller holds the
+   * delete behind an Undo toast and sends it when the toast goes. The drawer closes through `onDeleted` (else `onClose`).
+   */
+  holdDelete?: (expense: Expense) => void;
+}
+
+/** MUT-2206: what puts an edit back: the previous values of the fields it changed, against the version it saved. */
+export interface ExpenseEditUndo {
+  body: UpdateExpenseRequest;
+  version: string;
 }
 
 /**
@@ -141,7 +153,7 @@ function newExpenseCurrency(profileCurrency: Currency | undefined): Currency {
   return profileCurrency && (HOSTED_CURRENCIES as readonly string[]).includes(profileCurrency) ? profileCurrency : 'USD';
 }
 
-export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, onDeleted, canAddClient = false, readOnly = false, onCreated, firm = false, startTyping = false, defaultCurrency, onMove, submitter = false, approvalOn = false, officeReopen = false, startUnpaid = false, onBilled, startPaidBy, onSaved }: ExpenseDrawerProps) {
+export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, onDeleted, canAddClient = false, readOnly = false, onCreated, firm = false, startTyping = false, defaultCurrency, onMove, submitter = false, approvalOn = false, officeReopen = false, startUnpaid = false, onBilled, startPaidBy, onSaved, holdDelete }: ExpenseDrawerProps) {
   // After-save feedback (R1 via HP1, MUT-91): always from the drawer, the one
   // place that knows a save happened (ADR-057 §4). Delete marks nothing.
   const markSaved = (id: string, confirmed = false) => useSavedFlashStore.getState().markSaved({ kind: 'expense', ids: [id], profileId, ...(confirmed ? { confirmed } : {}) });
@@ -329,7 +341,10 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
         };
         const updated = await updateMutation.mutateAsync({ expenseId: existingExpense.id, body, version: String(existingExpense.version) });
         checkAfterSave(updated, 'expense', 'typed');
-        if (onSaved) onSaved(updated.id, changedKeys(existingExpense, body));
+        if (onSaved) {
+          const changed = changedKeys(existingExpense, body);
+          onSaved(updated.id, changed, { body: revertBodyOf(existingExpense, changed), version: String(updated.version) });
+        }
         if (unpaid.on) {
           if (!(await toBill(updated, values))) return;
           close();
@@ -416,6 +431,12 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   const deleteMessage = existingExpense ? expenseDeleteMessage(existingExpense, language, t) : '';
   const handleDelete = async () => {
     if (!existingExpense) return;
+    if (holdDelete) {
+      holdDelete(existingExpense);
+      if (onDeleted) onDeleted(existingExpense.id);
+      else onClose();
+      return;
+    }
     try {
       await deleteMutation.mutateAsync(existingExpense.id);
       if (onDeleted) onDeleted(existingExpense.id);

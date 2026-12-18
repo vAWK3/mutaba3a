@@ -11991,6 +11991,19 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 **Consequences.** An accountant (who sees only expenses with a receipt) no longer gets rows about expenses they cannot see. A finding about a deleted record disappears at once instead of at the next run.
 
+## ADR-647: Books check Undo holds an expense delete until its toast goes; the open record lives in the address (MUT-2206, MUT-2207, epic MUT-2086, 2026-12-18)
+
+**Context.** ADR-646 kept a confirm on a drawer delete because nothing could restore a deleted expense; an edit from a finding had no way back; the open record was page state, so Back left Books check and a reload lost it.
+
+**Decisions.**
+1. **An expense delete from a finding is held, not restored.** After the confirm the row hides and nothing is sent while the Undo toast is up; the DELETE goes when the toast goes (its new `onClose`: run out or replaced), or by fetch keepalive on `pagehide` (`data/heldExpenseDelete.ts`, the MUT-628 held-write pattern for a delete). Undo sends nothing, so links, receipts and the expense's history stay exactly as they were. No server restore endpoint. The confirm stays (ADR-646 D4): the toast is a second chance, not a replacement.
+2. **An edit's Undo is a PATCH of the previous values of only the fields the edit changed** (`lib/expenseRevert.ts`), sent with If-Match on the version the edit saved: a change made elsewhere in between refuses the Undo ("Changed since the check"). Money goes back as amount and currency together (ADR-096).
+3. **Read-only profiles and accountants get no Undo**: they have no Save and no Delete.
+4. **The open record is `?record=expense:<id>|receipt:<id>&finding=<id>`** on `/p/$id/check` and `/client-books/$id/check`. Opening pushes; Back pops it (the drawer is drawn from the address). Close or Esc goes back over the entry it pushed, or replaces the address when a reload opened it, so closing never leaves an entry behind. A 404 for the record clears the param (replace). A malformed value opens nothing.
+5. **The phone holds its delete in memory** until the snack bar closes; if the app is killed in that window the expense stays (the safe side). One new event, `books_check_record_undone {rule, record_kind, undid: edit|delete}` (contract 2.196.0); `books_check_record_deleted` is sent when the held delete is actually sent.
+
+**Consequences.** An accountant's Books check page renders again: it read `useProfile()` (in the R17 row and in MUT-2091's drawers) outside a profile; both now read the profile only when one is open, and a receipt opens read-only there.
+
 ## ADR-646: Books check pane B: records open their drawers over the page, a change re-checks by a new run, R2 Remove is an apply argument (MUT-2091, epic MUT-2086, 2026-12-18)
 
 **Context.** The pane named records but could not open them; next steps navigated away; a wrong amount, currency or expense could not be fixed or deleted from the page. Basel picked wireframe B (side pane) on 2026-12-18.
