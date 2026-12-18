@@ -856,6 +856,28 @@
       },
       "dueToday": "Due today",
       "pastDue": "Past due",
+      "bounce": {
+        "title": "Bounced cheque",
+        "mark": "Mark as bounced",
+        "reason": "Bank’s return reason",
+        "more": "More reasons",
+        "other": "Other reason",
+        "otherPlaceholder": "As the bank wrote it",
+        "date": "Returned on",
+        "fee": "Bank fee",
+        "optional": "optional",
+        "saveFee": "Save the fee as an expense",
+        "saveFeeSub": "Bank fees · {bank}",
+        "errors": {
+          "reason": "Pick the bank’s reason",
+          "note": "Write the reason as the bank wrote it",
+          "fee": "Enter the fee as an amount"
+        },
+        "toast": {
+          "bounced": "Marked as bounced",
+          "bouncedFee": "Marked as bounced · fee in expenses"
+        }
+      },
       "action": {
         "deposit": "Deposited",
         "clear": "Cleared",

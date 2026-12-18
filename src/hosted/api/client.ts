@@ -36,6 +36,9 @@ export type ChequeDirection = Schemas['ChequeDirection'];
 export type ChequeIntake = Schemas['ChequeIntake'];
 export type ConfirmChequeIntakeRequest = Schemas['ConfirmChequeIntakeRequest'];
 export type ChequeIntakeOutcome = Schemas['ChequeIntakeOutcome'];
+export type ChequeReturnReasons = Schemas['ChequeReturnReasons'];
+/** MUT-2057 (MUT-2216): what a bounce records of the return; the whole body is optional. */
+export type BounceChequeRequest = Schemas['BounceChequeRequest'];
 export type ChequeAction = 'deposit' | 'undo-deposit' | 'clear' | 'undo-clear' | 'bounce' | 'undo-bounce' | 'return' | 'undo-return';
 /** MUT-980/981 (epic MUT-977): accountant messages. */
 export type MessageTemplate = Schemas['MessageTemplate'];
@@ -1509,8 +1512,10 @@ export const api = {
   /** MUT-1478: the raw photo in, the fields it read out (nothing saved but the photo). Signed out: 404, the person types. */
   readCheque: (profileId: string, file: Blob) => request<ChequeRead>('POST', '/v1/cheques/read', { profileId, file }),
   /** MUT-1443: deposit, clear, bounce, return or their undo; If-Match is the cheque's version. */
-  changeCheque: (profileId: string, chequeId: string, action: ChequeAction, version: number, dueDate?: string) =>
-    request<ChequeChange>('POST', `/v1/cheques/${encodeURIComponent(chequeId)}/${action}`, { profileId, ifMatchVersion: String(version), ...(dueDate ? { query: { dueDate } } : {}) }),
+  changeCheque: (profileId: string, chequeId: string, action: ChequeAction, version: number, dueDate?: string, body?: BounceChequeRequest) =>
+    request<ChequeChange>('POST', `/v1/cheques/${encodeURIComponent(chequeId)}/${action}`, { profileId, ifMatchVersion: String(version), ...(dueDate ? { query: { dueDate } } : {}), ...(body ? { body } : {}) }),
+  /** MUT-2057: the bank's reasons for returning a cheque in the profile's country, as data (404 while CHEQUES is off). */
+  chequeReturnReasons: (profileId: string, signal?: AbortSignal) => request<ChequeReturnReasons>('GET', '/v1/cheques/return-reasons', { profileId, signal }),
   /** MUT-1443: several cheques from one client, one payment each, one write, under one Idempotency-Key. */
   createChequeBundle: (profileId: string, body: ChequeBundleRequest, idempotencyKey: string, keepalive = false) =>
     request<ChequeBundleResponse>('POST', '/v1/cheque-bundles', { profileId, body, idempotencyKey, keepalive }),

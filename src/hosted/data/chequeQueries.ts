@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type BillPayment, type Cheque, type ChequeAction, type ChequeInput, type ChequeBundleRequest, type ChequeDirection, type ChequeIntake, type ChequeRow, type ConfirmChequeIntakeRequest } from '../api/client';
+import { api, type BillPayment, type BounceChequeRequest, type Cheque, type ChequeAction, type ChequeInput, type ChequeBundleRequest, type ChequeDirection, type ChequeIntake, type ChequeRow, type ConfirmChequeIntakeRequest } from '../api/client';
 import { useMeOrNull, profileKey } from '../session/me';
 import { invalidateIncome } from './incomeQueries';
 import { everyPage } from './queries';
@@ -43,13 +43,18 @@ export function useReadCheque(profileId: string) {
 export function useChequeChange(profileId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ chequeId, action, version, dueDate }: { chequeId: string; action: ChequeAction; version: number; dueDate?: string }) => api.changeCheque(profileId, chequeId, action, version, dueDate),
+    mutationFn: ({ chequeId, action, version, dueDate, body }: { chequeId: string; action: ChequeAction; version: number; dueDate?: string; body?: BounceChequeRequest }) => api.changeCheque(profileId, chequeId, action, version, dueDate, body),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: chequesKey(profileId) });
       invalidateIncome(queryClient, profileId);
       void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'bills') });
     },
   });
+}
+
+/** MUT-2057 (MUT-2216): the bank's return reasons for the bounce drawer; fetched when it opens, rarely changes. */
+export function useChequeReturnReasons(profileId: string) {
+  return useQuery({ queryKey: [...chequesKey(profileId), 'return-reasons'], queryFn: ({ signal }) => api.chequeReturnReasons(profileId, signal), staleTime: 60 * 60 * 1000 });
 }
 
 export function useCreateChequeBundle(profileId: string) {
