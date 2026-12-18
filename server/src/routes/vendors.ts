@@ -2,10 +2,11 @@ import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { isBusinessProfile } from '../personal-profile.js';
 import type { LedgerStore } from '../repositories/ports.js';
-import { ListVendorsQuerySchema, VendorSuggestionListSchema } from '../schemas.js';
+import { ListVendorsQuerySchema, VendorDetailSchema, VendorIdParamSchema, VendorSuggestionListSchema } from '../schemas.js';
+import { ApiError } from '../errors.js';
 import { serializeVendorSuggestion } from '../serializers.js';
 import { suggestVendors } from '../vendors/suggest.js';
-import { errorResponses, validationResponse } from './shared.js';
+import { errorResponses, notFoundResponse, validationResponse } from './shared.js';
 import { PERSON_OR_MALAFAT } from './security.js';
 
 
@@ -38,6 +39,26 @@ export function vendorRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const result = await suggestVendors(store, organization.id, { q: q ?? '', limit, context, timezone: organization.timezone, now: c.get('now')() });
       const firm = isBusinessProfile(organization);
       return c.json({ items: result.items.map((hit) => serializeVendorSuggestion(hit, firm)), ranking: result.ranking }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/vendors/{vendorId}',
+      tags: ['Expenses'],
+      summary: 'One vendor: its name, tax ID, contact and default category (MUT-2251)',
+      description: 'The vendor page\'s details. Its expenses are `GET /v1/expenses?vendorId=`. 404 for a vendor this profile does not have. Since 1.495.0-mut2252.',
+      security: PERSON_OR_MALAFAT,
+      middleware: [requireScope('expenses:read')] as const,
+      request: { params: VendorIdParamSchema },
+      responses: { 200: { description: 'The vendor', content: { 'application/json': { schema: VendorDetailSchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization } = sessionAuth(c);
+      const vendor = await store.vendors.getById(organization.id, c.req.valid('param').vendorId);
+      if (!vendor) throw new ApiError('NOT_FOUND', 'No such vendor');
+      return c.json({ id: vendor.id, name: vendor.canonicalName, registrationNo: vendor.registrationNo, phone: vendor.phone, email: vendor.email, lastCategoryId: vendor.lastCategoryId, version: vendor.version }, 200);
     },
   );
 

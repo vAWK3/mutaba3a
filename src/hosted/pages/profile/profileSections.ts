@@ -51,6 +51,8 @@ export function profilePageRows(me: Me, profile: HostedProfile, gates: ProfileSe
   section('invoicing', !gates.local && !personal && (owner || mayAskOnMalafatFirm(profile)) && gates.invoicing);
   section('employees', employeesOpen(me, profile, gates.local));
   section('categories', owner && gates.writable && !isSubmitter(profile));
+  // MUT-2252 (pick A): a business profile's cards and bank accounts, each with its own page; its owners, like Categories.
+  section('accounts', !gates.local && !personal && owner && !isSubmitter(profile));
   // MUT-2222: Import from file and Export, two sections (final-w3 = B), each only where its server flag is on.
   section('import', !gates.local && !personal && owner && gates.writable && !isSubmitter(profile) && featureOn(me, 'contact_import'));
   section('export', !gates.local && !personal && !isSubmitter(profile) && featureOn(me, 'list_export'));
@@ -72,6 +74,8 @@ export function markRepeatsName(name: string, markLabel: string): boolean {
 export function parseProfilePageSearch(raw: Record<string, unknown>): ProfilePageSearchShape {
   const back = backOf(raw.back);
   const entry = raw.entry === 'chip' || raw.entry === 'gear' ? raw.entry : undefined;
-  return { ...parseSharingSearch(raw), ...parseEmployeesSearch(raw), ...parseSetupStepSearch(raw), ...parseBrandTabSearch(raw), ...(back ? { back } : {}), ...(entry ? { entry } : {}) };
+  // MUT-2252: the open account's page in the Payment accounts section.
+  const account = typeof raw.account === 'string' && /^[0-9a-f-]{36}$/i.test(raw.account) ? raw.account.toLowerCase() : undefined;
+  return { ...parseSharingSearch(raw), ...parseEmployeesSearch(raw), ...parseSetupStepSearch(raw), ...parseBrandTabSearch(raw), ...(back ? { back } : {}), ...(entry ? { entry } : {}), ...(account ? { account } : {}) };
 }
-export type ProfilePageSearchShape = ReturnType<typeof parseSharingSearch> & ReturnType<typeof parseEmployeesSearch> & ReturnType<typeof parseSetupStepSearch> & ReturnType<typeof parseBrandTabSearch> & { back?: string; entry?: 'chip' | 'gear' };
+export type ProfilePageSearchShape = ReturnType<typeof parseSharingSearch> & ReturnType<typeof parseEmployeesSearch> & ReturnType<typeof parseSetupStepSearch> & ReturnType<typeof parseBrandTabSearch> & { back?: string; entry?: 'chip' | 'gear'; account?: string };

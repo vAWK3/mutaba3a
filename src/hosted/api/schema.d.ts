@@ -21743,6 +21743,8 @@ export interface paths {
                     paidWith?: ("CASH" | "BANK" | "CARD" | "CHEQUE" | "OTHER")[];
                     /** @description MUT-1988: only this supplier's expenses. Since 1.434.0-mut1988. */
                     vendorId?: string;
+                    /** @description MUT-2252: only expenses paid from this card or bank account (archived ones too). Since 1.495.0-mut2252. */
+                    paymentAccountId?: string;
                     /** @description MUT-1988: amount at least this, in `currency` (422 AMOUNT_NEEDS_CURRENCY without it; 422 AMOUNT_RANGE_INVALID above `amountMax`). */
                     amountMin?: string;
                     /** @description MUT-1988: amount at most this, in `currency`. */
@@ -23719,6 +23721,92 @@ export interface paths {
                 };
                 /** @description Key lacks the required scope */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/vendors/{vendorId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One vendor: its name, tax ID, contact and default category (MUT-2251)
+         * @description The vendor page's details. Its expenses are `GET /v1/expenses?vendorId=`. 404 for a vendor this profile does not have. Since 1.495.0-mut2252.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    vendorId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The vendor */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VendorDetail"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -78167,6 +78255,22 @@ export interface components {
             amountMinor: string;
             currency: components["schemas"]["Currency"];
         } | null;
+        VendorDetail: {
+            /** Format: uuid */
+            id: string;
+            /** @description The vendor's own name (its first spelling). */
+            name: string;
+            /** @description Its tax or company number as typed; null when none was given (the page marks it "No tax ID"). */
+            registrationNo: string | null;
+            phone: string | null;
+            email: string | null;
+            /**
+             * Format: uuid
+             * @description The category its last expense was saved with: the next expense's prefill.
+             */
+            lastCategoryId: string | null;
+            version: number;
+        };
         SupplierPage: {
             items: components["schemas"]["Supplier"][];
             nextCursor: string | null;

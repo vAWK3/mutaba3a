@@ -6963,3 +6963,6 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 
 ## MUT-2219 (repeat a document, portal)
 - Rules: `data/__tests__/repeatRules.test.ts`. UI: `components/repeat/__tests__/Repeat.test.tsx` (the To issue rows, Issue with `fromRepeat`, Skip with Undo, set, the rail, flag off, a quote). QA: `qa/features/portal/repeat.yaml`, `qa/specs/portal/repeat.spec.ts`.
+
+## MUT-2251 / MUT-2252 / MUT-2253 (entity homes, portal)
+- Server: `routes-vendors.test.ts` (GET /v1/vendors/{id}: details, null tax ID, 404 across profiles; `?vendorId=` on expenses), `routes-payment-accounts.test.ts` (`?paymentAccountId=`, archived account too). UI: `pages/__tests__/EntityHomes.test.tsx` (accounts list, Removed (n), account page and its expenses; supplier page Ledger/Documents/Details, No tax ID; month and year totals), `views.test.tsx` (Matters tab with the read-only drawer; no tab without matter money; Details without the matters table), `profileSections.test.ts` (Payment accounts for a business owner). QA: `qa/features/portal/entity-homes.yaml`, specs not written (sprint mode).

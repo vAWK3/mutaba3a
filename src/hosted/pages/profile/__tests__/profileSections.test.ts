@@ -18,7 +18,7 @@ const rows = (p: HostedProfile, gates = open, m = me()) => profilePageRows(m, p,
 describe('profilePageRows (MUT-1657, ux §1.2)', () => {
   it('a business owner sees every section that applies, Owners third', () => {
     const list = rows(profile());
-    expect(list).toEqual(['details', 'business', 'owners', 'accountant', 'invoicing', 'employees', 'categories']);
+    expect(list).toEqual(['details', 'business', 'owners', 'accountant', 'invoicing', 'employees', 'categories', 'accounts']);
     expect(list[2]).toBe('owners');
   });
 
@@ -55,7 +55,7 @@ describe('profilePageRows (MUT-1657, ux §1.2)', () => {
   });
 
   it('hides what the server does not offer', () => {
-    expect(rows(profile(), open, me([]))).toEqual(['details', 'owners', 'invoicing', 'categories']);
+    expect(rows(profile(), open, me([]))).toEqual(['details', 'owners', 'invoicing', 'categories', 'accounts']);
     expect(rows(profile(), { ...open, invoicing: false })).not.toContain('invoicing');
   });
 

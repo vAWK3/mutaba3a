@@ -10950,6 +10950,7 @@ function matchesExpense(e: ExpenseRecord, f: ExpenseFilter): boolean {
     (!f.projectId || e.projectId === f.projectId) &&
     (!f.paidWith || (e.paidWith != null && f.paidWith.includes(e.paidWith))) &&
     (!f.vendorId || e.vendorId === f.vendorId) &&
+    (!f.paymentAccountId || e.paymentAccountId === f.paymentAccountId) &&
     (!f.amountRange || inAmountRange(e.amountMinor, f.amountRange)) &&
     // MUT-305 (O7): a firm SUBMITTER's own rows.
     (!f.createdByUserId || e.createdByUserId === f.createdByUserId) &&

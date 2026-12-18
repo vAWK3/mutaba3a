@@ -22,6 +22,7 @@ import { ProfileLogo } from '../../components/ProfileLogo';
 import { ProfileOwnersSection } from '../../components/ProfileOwnersSection';
 import { ScheduleBody } from '../../components/ScheduleDrawer';
 import { RowGroup, RowNavLink } from '../../components/YouRows';
+import { PaymentAccountsSection } from '../../components/paymentAccounts/PaymentAccountsSection';
 import { useToast } from '../../components/Toast';
 import { CATEGORIES_LIST, CATEGORIES_NEW } from '../../data/filters';
 import { useInvoiceInboxAvailability } from '../../data/incomeInvoiceQueries';
@@ -57,6 +58,8 @@ export interface ProfilePageSearch extends SharingSearch, EmployeesSearch {
   tab?: BrandTab;
   /** How the page was reached (the chip's row, a gear); read once for the event, never kept. */
   entry?: Exclude<ProfileSettingsEntry, 'deeplink'>;
+  /** MUT-2252: the card or bank account whose page is open. */
+  account?: string;
 }
 
 /**
@@ -201,6 +204,8 @@ function Pane({ section, work, edited, search }: { section: ProfileSection; work
       return <EmployeesPage profile={edited} search={{ ...(search.employee ? { employee: search.employee } : {}), ...(search.form101 ? { form101: search.form101 } : {}) }} embedded />;
     case 'categories':
       return <CategoriesPane edited={edited} />;
+    case 'accounts':
+      return <PaymentAccountsSection profile={edited} work={work} accountId={search.account} />;
     case 'import':
       return <ContactImportSection profile={edited} />;
     case 'export':

@@ -6262,6 +6262,20 @@ export const ListSuppliersQuerySchema = z.object({
   cursor: z.string().optional().openapi({ description: 'Opaque `nextCursor` from the previous page.' }),
 });
 
+/** MUT-2251: GET /v1/vendors/{vendorId}, the vendor's own page (its details; its expenses come from GET /v1/expenses?vendorId=). */
+export const VendorIdParamSchema = z.object({ vendorId: uuid });
+export const VendorDetailSchema = z
+  .object({
+    id: uuid,
+    name: z.string().openapi({ description: 'The vendor\'s own name (its first spelling).' }),
+    registrationNo: z.string().nullable().openapi({ description: 'Its tax or company number as typed; null when none was given (the page marks it "No tax ID").' }),
+    phone: z.string().nullable(),
+    email: z.string().nullable(),
+    lastCategoryId: uuid.nullable().openapi({ description: 'The category its last expense was saved with: the next expense\'s prefill.' }),
+    version: z.number().int(),
+  })
+  .openapi('VendorDetail');
+
 /** MUT-254: GET /v1/vendors, the vendor typeahead. */
 export const ListVendorsQuerySchema = z.object({
   q: z.string().max(200).optional().openapi({ description: 'What was typed so far. Empty or absent: the most recently used vendors.' }),
@@ -6494,6 +6508,7 @@ export const ListExpensesQuerySchema = z.object({
   q: z.string().trim().min(1).max(100).optional().openapi({ description: 'MUT-1988: search the full history. Matches the title, notes, the vendor as typed, the linked supplier\'s name and aliases (case-insensitive, any script, diacritics ignored for suppliers), or an amount equal to the expense (typed with or without separators, Western or Arabic-Indic digits). `%` and `_` are literal. Combines with every other filter. Since 1.434.0-mut1988.' }),
   paidWith: repeatable(PaidWithSchema).openapi({ description: 'MUT-1988: how it was paid; repeat the parameter for several (any of them). Since 1.434.0-mut1988.' }),
   vendorId: uuid.optional().openapi({ description: 'MUT-1988: only this supplier\'s expenses. Since 1.434.0-mut1988.' }),
+  paymentAccountId: uuid.optional().openapi({ description: 'MUT-2252: only expenses paid from this card or bank account (archived ones too). Since 1.495.0-mut2252.' }),
   ...amountRangeQuery,
   count: countOnlyQuery,
 });

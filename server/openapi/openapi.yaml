@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.494.0-mut1899
+  version: 1.495.0-mut2252
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -17665,6 +17665,40 @@ components:
         - amount
         - amountMinor
         - currency
+    VendorDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: The vendor's own name (its first spelling).
+        registrationNo:
+          type: string
+          nullable: true
+          description: Its tax or company number as typed; null when none was given (the page marks it "No tax ID").
+        phone:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        lastCategoryId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "The category its last expense was saved with: the next expense's prefill."
+        version:
+          type: integer
+      required:
+        - id
+        - name
+        - registrationNo
+        - phone
+        - email
+        - lastCategoryId
+        - version
     SupplierPage:
       type: object
       properties:
@@ -59885,6 +59919,14 @@ paths:
           in: query
         - schema:
             type: string
+            format: uuid
+            description: "MUT-2252: only expenses paid from this card or bank account (archived ones too). Since 1.495.0-mut2252."
+          required: false
+          description: "MUT-2252: only expenses paid from this card or bank account (archived ones too). Since 1.495.0-mut2252."
+          name: paymentAccountId
+          in: query
+        - schema:
+            type: string
             pattern: ^-?\d+(\.\d+)?$
             description: "MUT-1988: amount at least this, in `currency` (422 AMOUNT_NEEDS_CURRENCY without it; 422 AMOUNT_RANGE_INVALID above `amountMax`)."
           required: false
@@ -61319,6 +61361,60 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "403":
           description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/vendors/{vendorId}:
+    get:
+      tags:
+        - Expenses
+      summary: "One vendor: its name, tax ID, contact and default category (MUT-2251)"
+      description: The vendor page's details. Its expenses are `GET /v1/expenses?vendorId=`. 404 for a vendor this profile does not have. Since 1.495.0-mut2252.
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: vendorId
+          in: path
+      responses:
+        "200":
+          description: The vendor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorDetail"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
           content:
             application/json:
               schema:

@@ -382,6 +382,7 @@
         "invoicing": "Invoicing",
         "employees": "Employees",
         "categories": "Categories",
+        "accounts": "Payment accounts",
         "import": "Import from file",
         "export": "Export",
         "members": "Members",
@@ -919,6 +920,24 @@
       "nameTooLong": "The name is over 200 characters.",
       "settled": "Settled"
     },
+    "vendorPage": {
+      "open": "{name} ›",
+      "back": "Expenses",
+      "tabs": {
+        "ledger": "Ledger",
+        "documents": "Documents",
+        "details": "Details"
+      },
+      "thisYear": "This year",
+      "noExpenses": "No expenses with this supplier yet",
+      "noDocuments": "No receipts or supplier bills yet",
+      "more": "Show more",
+      "taxId": "VAT file or company number",
+      "noTaxId": "No tax ID",
+      "phone": "Phone",
+      "email": "Email",
+      "category": "Default category"
+    },
     "client": {
       "back": "All clients",
       "clientBook": "Client book",
@@ -928,6 +947,7 @@
       "tabs": {
         "ledger": "Ledger card",
         "documents": "Documents",
+        "matters": "Matters",
         "details": "Details"
       },
       "lastPayment": "Last payment: {date}",
@@ -937,6 +957,9 @@
       "dueToday": "Due today",
       "notYetDue": "Not yet due",
       "unallocated": "Not yet applied",
+      "matterDrawer": {
+        "managed": "Managed in Malafat"
+      },
       "matters": "Matters",
       "matterColumns": {
         "matter": "Matter",
@@ -9093,6 +9116,10 @@
     "paymentAccounts": {
       "card": "Card",
       "account": "Account",
+      "removed": "Removed ({n})",
+      "removedOne": "Removed",
+      "thisMonth": "This month",
+      "noActivity": "No expenses paid from this account yet",
       "addCard": "Add card",
       "addBank": "Add bank account",
       "add": "Add",

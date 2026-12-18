@@ -3,8 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
-import type { Currency, CustomerSummary, Project, ProjectSummary } from '../../api/client';
-import { HostedTable, type Column } from '../../components/HostedTable';
+import type { Currency, CustomerSummary } from '../../api/client';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { ReadOnlyNotice } from '../../components/ReadOnlyNotice';
 import { INCOME_DOC_STATES, splitIncomeDrawer, type ClientDetailSearch, type ClientTab, type DocumentsListSearch } from '../../data/filters';
@@ -21,6 +20,8 @@ import { formatDay } from '../../format/dates';
 import { useMe, useProfile, useWriteGate } from '../../session/me';
 import { OfficeWriterLine } from '../../components/OfficeWriterLine';
 import { DocumentsList } from './DocumentsList';
+import { ClientMatters, MatterDrawer } from './ClientMatters';
+import { hasMatterMoney, matterMoneyRows } from '../../data/entityHomes';
 import { LedgerCard } from '../../components/ledger/LedgerCard';
 import { StatementDrawer } from '../../components/ledger/StatementDrawer';
 import { PageHeader, StatusBadge } from './shared';
@@ -41,7 +42,7 @@ interface ClientDetailPageProps {
   setSearch: (next: ClientDetailSearch) => void;
 }
 
-const CLIENT_TAB_ORDER: readonly ClientTab[] = ['ledger', 'documents', 'details'];
+const CLIENT_TAB_ORDER: readonly ClientTab[] = ['ledger', 'documents', 'matters', 'details'];
 
 export function ClientDetailPage({ customerId, search, setSearch }: ClientDetailPageProps) {
   const profile = useProfile();
@@ -49,15 +50,19 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
   const customer = useCustomer(profile.id, customerId);
   // MUT-2030 (layout C): a business profile's client lists its income as documents with a state word.
   const layoutC = useIncomeViewFacts().documents === true;
-  const tab: ClientTab = search.tab ?? 'ledger';
   const summary = useCustomerSummary(profile.id, customerId);
+  // MUT-2253: Matters is a tab only where the client has a matter with money on it.
+  const showMatters = hasMatterMoney(summary.data);
+  const matterDirectory = useProjectDirectory(profile.id, customerId);
+  const matterRows = useMemo(() => (summary.data && matterDirectory.data ? matterMoneyRows(summary.data, matterDirectory.data) : []), [summary.data, matterDirectory.data]);
+  const tab: ClientTab = search.tab === 'matters' && !showMatters ? 'ledger' : (search.tab ?? 'ledger');
   const currencies = (summary.data?.currencies ?? []).map((b) => b.currency as Currency);
   // MUT-1025: the currencies something is owed in; Record payment (several entries) shows only when there is one.
   const owedCurrencies = (summary.data?.currencies ?? []).filter((b) => typeof b.outstanding === 'string' && !isZeroDecimal(b.outstanding)).map((b) => b.currency as Currency);
   // MUT-133: drawer state lives beside the tab's filters, never in them (eng review R1).
   const { filters: withStatement, drawer } = splitIncomeDrawer(search);
   // MUT-9: the statement drawer's key sits beside the filters too.
-  const { statement: statementOpen, ...rest } = withStatement;
+  const { statement: statementOpen, matter: openMatter, ...rest } = withStatement;
   // MUT-361: nothing to add, settle or re-date on a read-only profile.
   const { writable } = useWriteGate();
   const features = useMe().user.features;
@@ -132,7 +137,7 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
           )}
           <SegmentedTabs<ClientTab>
             className="hp-tabs"
-            options={CLIENT_TAB_ORDER.map((value) => ({ value, label: t(`hosted.client.tabs.${value}`) }))}
+            options={CLIENT_TAB_ORDER.filter((value) => value !== 'matters' || showMatters).map((value) => ({ value, label: t(`hosted.client.tabs.${value}`) }))}
             value={tab}
             onChange={(next) => setSearch({ tab: next === 'ledger' ? undefined : next })}
           />
@@ -180,6 +185,10 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
               <DocumentsList fixedCustomerId={customerId} filters={{ kind: search.kind }} setFilters={(f) => setSearch({ tab, kind: f.kind })} />
             </>
           )}
+          {tab === 'matters' && <ClientMatters rows={matterRows} onOpen={(projectId) => setSearch({ ...rest, tab, matter: projectId })} />}
+          {tab === 'matters' && openMatter && (
+            <MatterDrawer profileId={profile.id} customerId={customerId} rows={matterRows.filter((r) => r.projectId === openMatter)} onClose={() => setSearch({ ...rest, tab })} />
+          )}
           {tab === 'details' && (
             <>
               <ClientBusinessDetails profileId={profile.id} client={client} writable={canAddClient(profile, writable)} />
@@ -219,20 +228,18 @@ function ClientSummary({ customerId, notFound }: { customerId: string; notFound:
   const profile = useProfile();
   const { t, language } = useLanguage();
   const summary = useCustomerSummary(profile.id, customerId);
-  const projects = useProjectDirectory(profile.id, customerId);
-  const data = summary.data && projects.data ? { summary: summary.data, matters: projects.data } : undefined;
 
   return (
     <>
       <ReadOnlyNotice profile={profile} />
-      <QueryView queries={[summary, projects]} data={data} loading={<Skeleton strip />} notFound={notFound}>
-        {({ summary: s, matters }) => (
+      <QueryView queries={[summary]} data={summary.data} loading={<Skeleton strip />} notFound={notFound}>
+        {(s) => (
           <>
             <p className="hp-asof">
               {s.lastPaymentOn ? t('hosted.client.lastPayment', { date: formatDay(s.lastPaymentOn, language) }) : t('hosted.client.noPayments')}
             </p>
             {s.currencies.map((block) => (
-              <CurrencyBlock key={block.currency} block={block} matters={matters} />
+              <CurrencyBlock key={block.currency} block={block} />
             ))}
           </>
         )}
@@ -243,45 +250,10 @@ function ClientSummary({ customerId, notFound }: { customerId: string; notFound:
 
 type CurrencyBlockData = CustomerSummary['currencies'][number];
 
-interface MatterRow {
-  id: string;
-  name: string;
-  agreed: string | null;
-  posted: string;
-  paid: string;
-  outstanding: string;
-  status: string;
-}
-
-function CurrencyBlock({ block, matters }: { block: CurrencyBlockData; matters: Map<string, Project> }) {
+/** Details' per-currency strip. MUT-2253: the matters table moved to the Matters tab. */
+function CurrencyBlock({ block }: { block: CurrencyBlockData }) {
   const { t } = useLanguage();
-  const rows = useMemo<MatterRow[]>(
-    () =>
-      block.projects.map((p: ProjectSummary) => ({
-        id: p.projectId,
-        name: matters.get(p.projectId)?.name ?? '—',
-        agreed: p.agreed ?? p.monthly,
-        posted: p.posted,
-        paid: p.paid,
-        outstanding: p.outstanding,
-        status: p.status,
-      })),
-    [block.projects, matters],
-  );
-
   const currency = block.currency;
-  const columns = useMemo<Column<MatterRow>[]>(
-    () => [
-      { key: 'matter', header: t('hosted.client.matterColumns.matter'), cell: (r) => r.name },
-      { key: 'agreed', header: t('hosted.client.matterColumns.agreed'), numeric: true, cell: (r) => (r.agreed ? <DecimalAmount value={r.agreed} currency={currency} /> : '—') },
-      { key: 'posted', header: t('hosted.client.matterColumns.posted'), numeric: true, cell: (r) => <DecimalAmount value={r.posted} currency={currency} /> },
-      { key: 'paid', header: t('hosted.client.matterColumns.paid'), numeric: true, cell: (r) => <DecimalAmount value={r.paid} currency={currency} /> },
-      { key: 'outstanding', header: t('hosted.client.matterColumns.outstanding'), numeric: true, cell: (r) => <DecimalAmount value={r.outstanding} currency={currency} /> },
-      { key: 'status', header: t('hosted.client.matterColumns.status'), cell: (r) => <StatusBadge family="project" status={r.status} /> },
-    ],
-    [t, currency],
-  );
-
   return (
     <section className="hp-currency-block" aria-label={currency}>
       <div className="hp-strip" role="group" aria-label={currency}>
@@ -297,11 +269,6 @@ function CurrencyBlock({ block, matters }: { block: CurrencyBlockData; matters: 
           <StatusBadge family="customer" status={block.status} />
         </span>
       </div>
-      {rows.length > 0 ? (
-        <HostedTable label={t('hosted.client.matters')} columns={columns} rows={rows} rowKey={(r) => r.id} />
-      ) : (
-        <p className="hp-muted">{t('hosted.client.noMatters')}</p>
-      )}
     </section>
   );
 }
