@@ -68,10 +68,10 @@ afterEach(() => localStorage.clear());
 
 describe('a quote’s acceptance, owner side (MUT-2214)', () => {
   it('Share link makes the link once and offers copy, WhatsApp and mail', async () => {
-    const { user } = portal(quoteDoc({}, {}), { [`POST /v1/issued-documents/${QUOTE}/accept-link`]: () => ok({ id: 'l1', url: 'https://app.mtb3a.com/q#tok', createdAt: '2026-12-18T10:00:00Z', openCount: 0, lastOpenedAt: null }, 201) });
+    const { user } = portal(quoteDoc({}, {}), { [`POST /v1/issued-documents/${QUOTE}/accept-link`]: () => ok({ id: 'l1', url: 'https://app.example.com/q#tok', createdAt: '2026-12-18T10:00:00Z', openCount: 0, lastOpenedAt: null }, 201) });
     await user.click(await screen.findByTestId('quote-share-link'));
-    expect(await screen.findByText('https://app.mtb3a.com/q#tok')).toBeInTheDocument();
-    expect(screen.getByTestId('quote-share-whatsapp')).toHaveAttribute('href', expect.stringContaining('wa.me/?text=' + encodeURIComponent('Quote QT-0007: https://app.mtb3a.com/q#tok')));
+    expect(await screen.findByText('https://app.example.com/q#tok')).toBeInTheDocument();
+    expect(screen.getByTestId('quote-share-whatsapp')).toHaveAttribute('href', expect.stringContaining('wa.me/?text=' + encodeURIComponent('Quote QT-0007: https://app.example.com/q#tok')));
     expect(screen.getByTestId('quote-share-mail').getAttribute('href')).toMatch(/^mailto:\?subject=/);
     expect(trackPortal).toHaveBeenCalledWith('quote_link_created', { first: true });
   });

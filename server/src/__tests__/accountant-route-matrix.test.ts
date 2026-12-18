@@ -159,6 +159,7 @@ const ALLOWED_GETS = [
   // MUT-2071: the desk band's balances (summaries:read + bills:read, as the VAT summary).
   'GET /v1/summaries/books',
   'GET /v1/vendors',
+  'GET /v1/vendors/{vendorId}',
   // MUT-1990: the Suppliers list, counts of the expenses the accountant may see.
   'GET /v1/suppliers',
   // MUT-1472: "As last time" reads the client's expenses.
