@@ -160,15 +160,15 @@ function StatementRow({
           <span className="hp-stmt-text">
             <AccountName account={account} />
             <span className="hp-stmt-sub" aria-hidden="true">
-              {text}
+              {line === 'late' && (
+                <Badge variant="overdue" size="sm">
+                  {t('hosted.home.statements.late')}
+                </Badge>
+              )}
+              <span>{text}</span>
             </span>
           </span>
         </button>
-        {line === 'late' && (
-          <Badge variant="overdue" size="sm" aria-hidden="true">
-            {t('hosted.home.statements.late')}
-          </Badge>
-        )}
         {weight && (
           <Button variant={weight} size="sm" className="hp-stmt-add" disabled={uploading} aria-label={t('hosted.home.statements.addFor', { account: name })} onClick={() => onAdd(account.paymentAccountId, isDueNow(line))}>
             {t('hosted.home.statements.add')}

@@ -2492,6 +2492,8 @@ export class FakeApi {
 
     // MUT-1472: payment accounts, the last 4 digits only.
     // MUT-2090: statements on (a seeded schedule): the list, the schedule, an upload for an account, and the day of an account
+    // statements are off unless a schedule is seeded: the personal Home asks and reads a 404 as off
+    if (!this.home?.statements && resource === 'bank-statements' && id === 'schedule') return notFound();
     if (this.home?.statements && resource === 'bank-statements') return this.statementScheduleAnswer(e, id, sub);
     if (this.home?.statements && resource === 'payment-accounts' && e.method === 'PATCH' && id && (e.body as { statementDay?: number | null } | null)?.statementDay !== undefined) {
       const day = (e.body as { statementDay: number | null }).statementDay;

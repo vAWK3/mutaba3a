@@ -549,6 +549,7 @@ const A_NEXT = 'f0000001-0000-4000-8000-000000000003';
 test('Home asks for a statement the day it is due, marks it Late only when the server says so, and takes it with the account already chosen', { tag: '@portal.home.statements-due' }, async ({ page, step }) => {
   const api = new FakeApi({
     ...BUSINESS_WORLD,
+    receipts: [libraryReceipt(1, { filename: 'shufersal.pdf', mimeType: 'application/pdf' })],
     home: {
       statements: [
         { id: A_LATE, kind: 'CARD', label: 'Isracard', tail: '4821', state: 'LATE', dueOn: daysFromToday(-6), expectedDay: 1, source: 'LEARNED' },
@@ -566,11 +567,12 @@ test('Home asks for a statement the day it is due, marks it Late only when the s
     await expect(card().getByTestId('home-statement-row')).toHaveCount(3);
   });
 
-  await step('The sixth day after is Late, the fifth is only Due, and a later one is Next with a quiet button', async () => {
+  await step('The sixth day after is Late, the fifth is only Due, and an account added last week has no button', async () => {
     await expect(row(/Isracard •••• 4821/).getByText('Late', { exact: true })).toBeVisible();
     await expect(row(/Hapoalim •••• 1290/).getByText('Late', { exact: true })).toHaveCount(0);
     await expect(row(/Hapoalim •••• 1290/).getByRole('button', { name: /^Add statement, Hapoalim/ })).toBeVisible();
-    await expect(row(/Max •••• 7733/).getByRole('button', { name: /^Add statement, Max/ })).toBeVisible();
+    await expect(row(/Max •••• 7733/).getByRole('button', { name: /^Add statement, Max/ })).toHaveCount(0);
+    await expect(row(/Max •••• 7733/)).toContainText('Added');
   });
 
   await step('Choose the day a statement comes: one press saves it', async () => {

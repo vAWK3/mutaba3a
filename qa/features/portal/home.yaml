@@ -133,7 +133,7 @@ features:
       - Press Add on the late account and pick a PDF
     expect:
       - The card lists the accounts as "Isracard •••• 4821" with its kind icon, in the server's order
-      - The sixth day after is marked Late; the fifth is only Due, with a tonal Add; the account added last week shows Next
+      - The sixth day after is marked Late; the fifth is only Due; both have a tonal Add; the account added last week shows Added and Next, with no button
       - Choosing 15 sends PATCH statementDay 15 for that account and closes the day choice
       - The PDF is sent to /v1/bank-statements/reads with that account in paymentAccountId
   - id: clear

@@ -47,7 +47,7 @@ export function useStatementSchedule(profile: HostedProfile, enabled: boolean): 
   }
   if (own.isError) return isOff(own.error) ? { status: 'off', accounts: [] } : { status: 'error', accounts: [] };
   if (!own.data) return { status: 'loading', accounts: [] };
-  return { status: 'ok', accounts: own.data.accounts };
+  return { status: 'ok', accounts: own.data.accounts ?? [] };
 }
 
 /**
