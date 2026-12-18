@@ -63,7 +63,7 @@ export function storeLinkUrl(link: MobileAppLink, campaign?: StoreCampaign): str
 }
 
 /** Where a store link was clicked, so the store consoles can attribute the install (MUT-154). */
-export type StoreCampaign = 'mutaba3a-landing' | 'mutaba3a-portal';
+export type StoreCampaign = 'mutaba3a-landing' | 'mutaba3a-portal' | 'mutaba3a-site-tool' | 'mutaba3a-site-feature' | 'mutaba3a-site-blog';
 
 /**
  * App Store Connect's provider token (Analytics › Campaigns), which Apple

@@ -1,3 +1,4 @@
+import type { ContactImportRecord, ImportMapping, ImportResult } from '../contact-import/types.js';
 import type { PaidByRef } from '../issuing/billing-documents.js';
 import type { TaxIdentityPlainValues } from '../tax-identity/plan-write.js';
 import type { TaxIdentityRecord } from '../tax-identity/records.js';
@@ -2381,9 +2382,9 @@ export interface UserRecord {
 /** ADR-279: the one stored choice for promotional mail; turning it back on stores null. */
 export type OfferMailChoice = 'OFF';
 /** MUT-615: the categories a person can switch (their mail's List-Unsubscribe turns the matching one off). */
-export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd' | 'productNews';
+export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd' | 'productNews' | 'documentNotices';
 export type MailPrefs = Partial<Record<MailCategory, 'OFF'>>;
-export const MAIL_CATEGORIES: readonly MailCategory[] = ['accountantNotices', 'periodNotices', 'dailyCheckin', 'pilotEnd', 'productNews'];
+export const MAIL_CATEGORIES: readonly MailCategory[] = ['accountantNotices', 'periodNotices', 'dailyCheckin', 'pilotEnd', 'productNews', 'documentNotices'];
 /** The stored JSON as MailPrefs: only known categories set to 'OFF' survive. */
 export function mailPrefsOf(raw: unknown): MailPrefs {
   const out: MailPrefs = {};
@@ -4070,6 +4071,8 @@ export interface LedgerStore {
   paymentAccounts: PaymentAccountRepository;
   /** MUT-1443 (ADR-493): cheques received and paid with, on their payments. Domain `payments`. */
   cheques: ChequeRepository;
+  /** MUT-2007 (epic MUT-2005): a profile's saved items for document lines. */
+  savedItems: SavedItemRepository;
   /** MUT-1483: cheques that arrived by email, waiting to be confirmed. Domain `payments`. */
   chequeIntakes: ChequeIntakeRepository;
   expenseReceipts: ExpenseReceiptRepository;
@@ -4186,6 +4189,12 @@ export interface LedgerStore {
   shareLinks: ShareLinkRepository;
   /** MUT-665: live statement links. Owner routes from a session; the public page reads on the base store. */
   statementLinks: StatementLinkRepository;
+  /** MUT-2010: a quote's public link and its acceptance. Owner routes from a session; the public page on the base store. */
+  quoteLinks: QuoteLinkRepository;
+  /** MUT-2012: standard business papers, their versions and share links. Owner routes from a session, accountants read; the public page and the sweep on the base store. */
+  businessPapers: BusinessPaperRepository;
+  /** MUT-2008: documents repeated on a schedule (who may issue writes; accountants read). The issue of an occurrence rides `issuing.issue`. */
+  repeatSchedules: RepeatScheduleRepository;
   /** MUT-314 (ADR-248): a period download's size estimate and its batched name lookups. Reads only. */
   periodPack: PeriodPackRepository;
   /** MUT-568 (ADR-260): issued documents, INSERT-only legal records, and the details printed on them. Session only. */
@@ -4219,6 +4228,8 @@ export interface LedgerStore {
   supplierCredits: SupplierCreditRepository;
   /** MUT-791: bank and card statements read into transactions; the person's own (sessionOnly), the read job unguarded. */
   bankStatementReads: BankStatementReadRepository;
+  /** MUT-2009: uploads of customers or suppliers from a CSV or Excel file (contact-import/). */
+  contactImports: ContactImportRepository;
   /**
    * MUT-507 (epic MUT-1294, ADR-448): the invoice inbox, copies of invoices a business issued elsewhere waiting to become
    * income. Reads `{ read: 'payments' }`, writes `{ write: 'payments' }`; the read job and the cleanup sweep, operator.
@@ -4445,6 +4456,206 @@ export interface StatementLinkRepository {
   restore(input: { organizationId: string; id: string }): Promise<{ kind: 'restored'; link: StatementLinkRecord } | { kind: 'conflict' } | { kind: 'gone' }>;
   /** One more open by a visitor (the JSON page, not its PDF). */
   recordOpen(input: { id: string; at: Date }): Promise<void>;
+}
+
+// ---- MUT-2010 (epic MUT-2005): a quote's public link and its acceptance ----------------------------------------
+
+/**
+ * A quote's public link (`/q#token`): at most one live link per quote (a partial unique index), revocable; a new link
+ * gets a new id and so a new token. The token is derived from the id (links/token.ts) and only its digest is stored.
+ */
+export interface QuoteLinkRecord {
+  id: string;
+  organizationId: string;
+  quoteId: string;
+  tokenDigest: string;
+  createdByUserId: string | null;
+  createdAt: Date;
+  revokedAt: Date | null;
+  openCount: number;
+  lastOpenedAt: Date | null;
+}
+
+export const QUOTE_ACCEPTANCE_SOURCES = ['CUSTOMER', 'OWNER'] as const;
+export type QuoteAcceptanceSource = (typeof QUOTE_ACCEPTANCE_SOURCES)[number];
+
+/**
+ * The recorded fact that a quote was accepted (never a signature, ADR-655). CUSTOMER: typed on the link; OWNER: "Mark
+ * as accepted" for a yes given another way. One per quote. No IP is ever stored.
+ */
+export interface QuoteAcceptanceRecord {
+  quoteId: string;
+  organizationId: string;
+  source: QuoteAcceptanceSource;
+  /** The typed name (2-80 characters). */
+  name: string;
+  /** Server time it was recorded. */
+  acceptedAt: Date;
+  /** OWNER: the day the customer said yes, as the owner gave it; CUSTOMER: the profile's day of `acceptedAt`. */
+  acceptedOn: string;
+  /** SHA-256 (hex) of the quote's issued content at acceptance (quote-accept.ts `quoteContentHash`). */
+  contentHash: string;
+  /** CUSTOMER: the browser family from the user agent ("safari-ios"); null for OWNER. */
+  uaFamily: string | null;
+  /** CUSTOMER: the link it was accepted on; null for OWNER. */
+  linkId: string | null;
+  /** OWNER: who marked it; null for CUSTOMER. */
+  recordedByUserId: string | null;
+}
+
+export interface QuoteLinkRepository {
+  /** One live link per quote: answers the live one when it exists (`existing`), else creates. Race-safe as statement links. */
+  create(input: { id: string; organizationId: string; quoteId: string; tokenDigest: string; createdByUserId: string; at: Date }): Promise<{ kind: 'created' | 'existing'; link: QuoteLinkRecord }>;
+  findLive(organizationId: string, quoteId: string): Promise<QuoteLinkRecord | null>;
+  findByTokenDigest(tokenDigest: string): Promise<QuoteLinkRecord | null>;
+  /** Turns the quote's live link off; null when there is none. */
+  revokeLive(input: { organizationId: string; quoteId: string; at: Date }): Promise<QuoteLinkRecord | null>;
+  /** One more open by a visitor. */
+  recordOpen(input: { id: string; at: Date }): Promise<void>;
+  /** The acceptances of these quotes, by quote id. */
+  acceptancesOf(organizationId: string, quoteIds: readonly string[]): Promise<Map<string, QuoteAcceptanceRecord>>;
+  /** Records the acceptance once: a second call answers the first (`existing`), whatever it carries. */
+  accept(input: QuoteAcceptanceRecord): Promise<{ kind: 'created' | 'existing'; acceptance: QuoteAcceptanceRecord }>;
+  /** Removes an OWNER acceptance (the owner's undo); a CUSTOMER acceptance is never removed. False when there is none to remove. */
+  removeOwnerAcceptance(organizationId: string, quoteId: string): Promise<boolean>;
+}
+
+// ---- MUT-2012 (epic MUT-2005, ADR-656): business papers and their links ------------------------------------------
+
+/** One version of a standard business paper: the current one has neither `replacedAt` nor `deletedAt` (one per kind). */
+export interface BusinessPaperRecord {
+  id: string;
+  organizationId: string;
+  /** A kind of the jurisdiction pack (business-papers/papers.ts). */
+  kind: string;
+  /** Its file: an attachment row of kind BUSINESS_PAPER. */
+  attachmentId: string;
+  issuedOn: IsoDate | null;
+  expiresOn: IsoDate | null;
+  replacedAt: Date | null;
+  deletedAt: Date | null;
+  /** The last expiry reminder sent (30, 7, 0 = lapsed); null = none yet. Reset when `expiresOn` changes. */
+  reminderThreshold: number | null;
+  createdByUserId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+// ---- MUT-2008 (epic MUT-2005, ADR-657): documents repeated on a schedule -----------------------------------------
+
+/** A document's lines repeated on a schedule; it only proposes (To issue), a person issues. */
+export interface RepeatScheduleRecord {
+  id: string;
+  organizationId: string;
+  customerId: string;
+  /** TAX_INVOICE | PAYMENT_REQUEST | TAX_INVOICE_RECEIPT */
+  docType: string;
+  currency: string;
+  language: string;
+  /** The issue body's repeated part, as the API takes it (lines, pricesIncludeVat, discount, notes), checked again at issue-start. */
+  body: JsonObject;
+  customerOrderRef: string | null;
+  interval: number;
+  /** 1–28, or 0 = the month's last day. */
+  day: number;
+  firstDate: IsoDate;
+  endKind: 'NONE' | 'DATE' | 'COUNT';
+  endDate: IsoDate | null;
+  endCount: number | null;
+  /** Occurrences before it are not due (set on resume). */
+  dueFrom: IsoDate | null;
+  pausedAt: Date | null;
+  /** PERSON, or CUSTOMER_ARCHIVED / CANNOT_ISSUE when it paused itself. */
+  pausedReason: string | null;
+  endedAt: Date | null;
+  /** The document it was made from, when made from one. */
+  fromDocumentId: string | null;
+  version: number;
+  createdByUserId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** A share link to one version of a paper (`/bp#token`): it keeps serving that version after a replacement. */
+export interface BusinessPaperLinkRecord {
+  id: string;
+  organizationId: string;
+  paperId: string;
+  kind: string;
+  tokenDigest: string;
+  expiresAt: Date;
+  revokedAt: Date | null;
+  openCount: number;
+  lastOpenedAt: Date | null;
+  createdByUserId: string | null;
+  createdAt: Date;
+}
+
+export interface BusinessPaperRepository {
+  /** A BUSINESS_PAPER attachment row in PENDING_UPLOAD, keyed `org/<org>/business-papers/<id>`; never listed by /v1/attachments. */
+  startFile(input: { id: string; organizationId: string; filename: string; mimeType: string; sizeBytes: number; storageKey: string; requestId: string | null; at: Date }): Promise<AttachmentRecord>;
+  /** A live BUSINESS_PAPER file of the profile. */
+  getFile(organizationId: string, fileId: string): Promise<AttachmentRecord | null>;
+  /** PENDING_UPLOAD → READY, pinned to the verified generation (the scan reads it). Idempotent. */
+  completeFile(organizationId: string, fileId: string, at: Date, generation: string | null): Promise<AttachmentRecord | null>;
+  /** The current papers, one per kind at most. */
+  current(organizationId: string): Promise<BusinessPaperRecord[]>;
+  getById(organizationId: string, id: string): Promise<BusinessPaperRecord | null>;
+  /** The kind's earlier versions (replaced or deleted, not yet purged), newest first. */
+  history(organizationId: string, kind: string): Promise<BusinessPaperRecord[]>;
+  /**
+   * Makes the file the kind's current paper; the one before is kept as history (`replacedAt`). `file_not_found`: not a
+   * READY paper file of this profile, or already some paper's.
+   */
+  put(input: { id: string; organizationId: string; kind: string; attachmentId: string; issuedOn: IsoDate | null; expiresOn: IsoDate | null; userId: string; at: Date }): Promise<{ kind: 'put'; paper: BusinessPaperRecord; replaced: boolean } | { kind: 'file_not_found' }>;
+  /** Changes the current paper's dates (undefined = unchanged); a new expiry clears the reminders sent. Null when there is none. */
+  patch(input: { organizationId: string; kind: string; issuedOn?: IsoDate | null; expiresOn?: IsoDate | null; at: Date }): Promise<BusinessPaperRecord | null>;
+  /** Removes the current paper (kept 30 days for the undo). Null when there is none. */
+  remove(input: { organizationId: string; kind: string; at: Date }): Promise<BusinessPaperRecord | null>;
+  /** The undo: the kind's latest removed version, removed since `since`, comes back when the kind has none current. */
+  restore(input: { organizationId: string; kind: string; since: Date; at: Date }): Promise<{ kind: 'restored'; paper: BusinessPaperRecord } | { kind: 'conflict' } | { kind: 'gone' }>;
+  /** Every current paper with an expiry on or before `expiresBy`, across profiles (the reminders sweep). */
+  expiringBy(expiresBy: IsoDate): Promise<BusinessPaperRecord[]>;
+  /** Records the reminder sent, only if `expiresOn` is still the one it was for. */
+  markReminded(input: { id: string; threshold: number; expiresOn: IsoDate }): Promise<boolean>;
+  /** Deletes versions replaced or removed before `before` (and their links), soft-deletes their files; answers the files' keys. */
+  purgeOld(before: Date, at: Date): Promise<string[]>;
+  /** A share link, at most `max` live (not revoked, not expired at `at`) per profile. */
+  createLink(input: { id: string; organizationId: string; paperId: string; kind: string; tokenDigest: string; expiresAt: Date; createdByUserId: string; at: Date }, max: number): Promise<{ kind: 'created'; link: BusinessPaperLinkRecord } | { kind: 'cap' }>;
+  /** The profile's live links, newest first. */
+  liveLinks(organizationId: string, at: Date): Promise<BusinessPaperLinkRecord[]>;
+  revokeLink(input: { organizationId: string; id: string; at: Date }): Promise<BusinessPaperLinkRecord | null>;
+  findLinkByDigest(tokenDigest: string): Promise<BusinessPaperLinkRecord | null>;
+  recordLinkOpen(input: { id: string; at: Date }): Promise<void>;
+  /** A version by id whatever its state (a link serves the version it was made on). */
+  versionOf(organizationId: string, paperId: string): Promise<BusinessPaperRecord | null>;
+  /** The file of a version, whatever the paper's state; null when its file was purged. */
+  fileOf(organizationId: string, attachmentId: string): Promise<AttachmentRecord | null>;
+}
+
+/** An occurrence's fact: issued (its document) or skipped. Unique per schedule and date. */
+export interface RepeatOccurrenceRecord {
+  scheduleId: string;
+  organizationId: string;
+  date: IsoDate;
+  documentId: string | null;
+  skippedAt: Date | null;
+  createdAt: Date;
+}
+
+export type RepeatSchedulePatch = Partial<Pick<RepeatScheduleRecord, 'body' | 'customerOrderRef' | 'interval' | 'day' | 'endKind' | 'endDate' | 'endCount' | 'dueFrom' | 'pausedAt' | 'pausedReason' | 'endedAt'>>;
+
+export interface RepeatScheduleRepository {
+  create(record: Omit<RepeatScheduleRecord, 'version' | 'updatedAt'>): Promise<RepeatScheduleRecord>;
+  get(organizationId: string, id: string): Promise<RepeatScheduleRecord | null>;
+  /** Newest first; `customerId` narrows; ended ones only with `withEnded`. */
+  list(organizationId: string, filter: { customerId?: string; withEnded?: boolean }): Promise<RepeatScheduleRecord[]>;
+  /** Changes it when `expectedVersion` is still its version (null = any); the version goes up by one. */
+  update(organizationId: string, id: string, patch: RepeatSchedulePatch, at: Date, expectedVersion: number | null): Promise<{ kind: 'updated'; schedule: RepeatScheduleRecord } | { kind: 'version_mismatch'; schedule: RepeatScheduleRecord } | { kind: 'not_found' }>;
+  /** The facts of these schedules, by schedule id. */
+  occurrencesOf(organizationId: string, scheduleIds: readonly string[]): Promise<Map<string, RepeatOccurrenceRecord[]>>;
+  /** Records a skip; `issued` when the date already has its document (nothing changes). */
+  skip(input: { organizationId: string; scheduleId: string; date: IsoDate; at: Date }): Promise<{ kind: 'skipped' } | { kind: 'issued'; documentId: string }>;
 }
 
 // ---- MUT-559 (ADR-245): accountant grants ------------------------------------
@@ -6215,6 +6426,24 @@ export interface ResolveVendorInput {
  * MUT-254 (ADR-183): vendors per profile, saved automatically from any typed vendor. Session-only (store guard
  * `expenses`); Malafat's API key never reaches them.
  */
+/** MUT-2009 (ADR-671): the rows of `contact_imports`. The file itself is in the attachments bucket under `storageKey`. */
+export interface ContactImportRepository {
+  create(record: Omit<ContactImportRecord, 'status' | 'mapping' | 'result' | 'committedAt' | 'updatedAt'>, at: Date): Promise<ContactImportRecord>;
+  get(organizationId: string, id: string): Promise<ContactImportRecord | null>;
+  /** After a preview: UPLOADED becomes PREVIEWED; any other status is left alone. */
+  markPreviewed(organizationId: string, id: string, at: Date): Promise<void>;
+  /**
+   * Takes the commit: UPLOADED or PREVIEWED (or a COMMITTING one nobody finished within `staleAfterMs`) becomes COMMITTING
+   * with the mapping, and the row comes back; null when it is COMMITTED already, being committed, or not there. One commit at a time.
+   */
+  claimCommit(organizationId: string, id: string, mapping: ImportMapping, at: Date, staleAfterMs: number): Promise<ContactImportRecord | null>;
+  /** The commit's answer: COMMITTED, the result kept, the row expires `ttlMs` later. */
+  finishCommit(organizationId: string, id: string, result: ImportResult, at: Date, ttlMs: number): Promise<ContactImportRecord | null>;
+  /** The expired rows (file key kept so the caller removes the object first), oldest first, at most `limit`. System jobs only. */
+  expired(at: Date, limit: number): Promise<ContactImportRecord[]>;
+  remove(organizationId: string, id: string): Promise<void>;
+}
+
 export interface VendorRepository {
   /**
    * Find the vendor a typed name means, or create it — exactly (decision V1), in one transaction retried whole once
@@ -6787,6 +7016,13 @@ export interface ChequeRecord extends ChequeDetails {
   /** The organization's day of the last state change. */
   stateOn: IsoDate;
   bundleId: string | null;
+  /** MUT-2057: a BOUNCED cheque's return day, reason code and note, bank fee and the expense it was saved as; null otherwise. */
+  returnedOn: IsoDate | null;
+  returnReasonCode: string | null;
+  returnReasonNote: string | null;
+  bankFeeMinor: bigint | null;
+  bankFeeCurrency: string | null;
+  feeExpenseId: string | null;
   createdByUserId: string | null;
   version: number;
   createdAt: Date;
@@ -6857,6 +7093,14 @@ export type ReturnResult =
   | { kind: 'returned'; record: ChequeRecord }
   | { kind: 'stale'; record: ChequeRecord }
   | { kind: 'not_found' };
+
+/** MUT-2057: what a bounce records of the return (the route has checked the code against the country's list). */
+export interface BounceReturnInput {
+  returnedOn: IsoDate;
+  reasonCode: string;
+  reasonNote: string | null;
+  fee: { amountMinor: bigint; currency: string } | null;
+}
 
 /** The Owed a bounce raises: its client, matter and day; the store fills the money from the payment. */
 export interface BounceOwedInput {
@@ -6961,7 +7205,9 @@ export interface ChequeRepository {
    * released so those Owed reopen), and, when the payment had money not paying any Owed and `owed` is given, a new
    * Owed for that much (`bouncedChequeId`). Throws StateConflict('payment', 'PAYMENT_NOT_POSTED' | 'PAYMENT_HAS_REFUND').
    */
-  bounce(organizationId: string, id: string, expectedVersion: number, stateOn: IsoDate, at: Date, owed: BounceOwedInput | null): Promise<BounceResult>;
+  bounce(organizationId: string, id: string, expectedVersion: number, stateOn: IsoDate, at: Date, owed: BounceOwedInput | null, returned?: BounceReturnInput | null): Promise<BounceResult>;
+  /** MUT-2057: links the expense a bounce's fee was saved as (no version change: a link, not a edit). Null when the cheque is gone or no longer BOUNCED. */
+  setFeeExpense(organizationId: string, id: string, expenseId: string | null): Promise<ChequeRecord | null>;
   /**
    * The same day's undo, one transaction: the Owed the bounce raised is removed (StateConflict('cheque',
    * 'OWED_ALREADY_PAID') once anything paid or credited it), the payment POSTED again with the allocations it had
@@ -8468,6 +8714,10 @@ export interface IssuedDocumentRecord {
   validUntil?: IsoDate | null;
   /** MUT-2143 (ADR-639): HH:mm, when a delivery note's goods left; null (or absent) otherwise. */
   exitTime?: string | null;
+  /** MUT-2056: the customer's own order (PO) number; null (or absent) when none. */
+  customerOrderRef?: string | null;
+  /** MUT-2017 (ADR-673): issued with an iQR on its PDF; decided at issue and never changed (false before it and when ISSUED_IQR is off). */
+  hasIqr?: boolean;
   lines: IssuedDocumentLineRecord[];
   /**
    * MUT-667 (ADR-544): a foreign-currency document's shekel (base) equivalent, frozen at issue; null (or absent) on a
@@ -8551,12 +8801,21 @@ export interface IssueDocumentInput {
   validUntil?: IsoDate | null;
   /** MUT-2143 (ADR-639): a delivery note's exit time (HH:mm); absent or null on every other type. */
   exitTime?: string | null;
+  /** MUT-2056: the customer's own order (PO) number; null (or absent) when none. */
+  customerOrderRef?: string | null;
+  /** MUT-2017 (ADR-673): print an iQR on this document's PDF; absent = no. */
+  hasIqr?: boolean;
   /**
    * MUT-1975 (ADR-627): the quote this document converts, and the share it covers. The store locks the quote, re-derives
    * what remains from its live conversions and refuses as the route would (`quote_refused`), then writes the conversion
    * record after the document, in the same transaction. Absent: not a conversion.
    */
   fromQuote?: QuoteConversionInput | null;
+  /**
+   * MUT-2008 (ADR-657): the schedule occurrence this document issues. The store records it in the issue's transaction
+   * (unique per schedule and date) and refuses a second (`repeat_issued`); a skipped date becomes issued.
+   */
+  fromRepeat?: { scheduleId: string; date: IsoDate } | null;
   /** 330: the tax invoice or invoice-receipt it credits. */
   originalId: string | null;
   /**
@@ -8733,6 +8992,8 @@ export type IssueResult =
   | { kind: 'quote_refused'; reason: 'QUOTE_NOT_FOUND' | 'QUOTE_CANCELLED' | 'QUOTE_FULLY_CONVERTED' | 'QUOTE_CHANGED' }
   /** MUT-1975: the share covers more than remains (a conversion that landed first took it). */
   | { kind: 'quote_share_exceeds'; remainingMinor: bigint }
+  /** MUT-2008: this schedule date already has its document. */
+  | { kind: 'repeat_issued'; documentId: string }
   /**
    * MUT-2167 (ADR-642): a tax invoice (305) for a receipt was refused: the receipt pays an invoice or Owed already, its
    * money was reversed, a tax invoice documents it already, or the 305's currency or amount is not the receipt's.
@@ -12279,12 +12540,50 @@ export interface CustomerReminderRepository {
   markReminded(input: { organizationId: string; customerId: string; userId: string; at: Date }): Promise<boolean>;
   /** The last reminder of each of these customers that has one. */
   lastRemindedOf(organizationId: string, customerIds: readonly string[]): Promise<Map<string, Date>>;
+  /**
+   * MUT-2006: writes one history row and moves the customer's latest (the hide above) in the same step. Null when the
+   * customer isn't the profile's or is archived.
+   */
+  record(input: CustomerReminderInput): Promise<CustomerReminderLogRecord | null>;
+  /** Marks the row undone when it is the person's own and `at` is within `windowMs` of it; the latest then falls back to the newest one left. False when it can't be. */
+  undo(input: { organizationId: string; id: string; userId: string; at: Date; windowMs: number }): Promise<boolean>;
+  /** Newest first, undone rows left out; `currency` narrows. */
+  history(organizationId: string, customerId: string, options: { currency?: string; limit: number }): Promise<CustomerReminderLogRecord[]>;
+  /** The latest live reminder per currency of one customer. */
+  lastByCurrency(organizationId: string, customerId: string): Promise<Map<string, CustomerReminderLogRecord>>;
+}
+
+/** MUT-2006: how a reminder went out. COPY is the person copying the text; DOCUMENT_EMAIL is the phone Home's older email. */
+export const REMINDER_CHANNELS = ['WHATSAPP', 'EMAIL', 'COPY', 'DOCUMENT_EMAIL'] as const;
+export type ReminderChannel = (typeof REMINDER_CHANNELS)[number];
+
+export interface CustomerReminderInput {
+  organizationId: string;
+  customerId: string;
+  userId: string;
+  at: Date;
+  currency: string;
+  channel: ReminderChannel;
+  messageLanguage: string;
+  receivableIds: readonly string[];
+}
+
+export interface CustomerReminderLogRecord {
+  id: string;
+  organizationId: string;
+  customerId: string;
+  currency: string;
+  receivableIds: string[];
+  channel: ReminderChannel;
+  messageLanguage: string;
+  remindedAt: Date;
+  remindedByUserId: string | null;
 }
 
 // ---- MUT-2083 (epic MUT-2041, ADR-631): the bell's own rows --------------------------------------------------------
 
 /** The server pushes the bell lists as reminders (ADR-531); an accountant's request is its own source. */
-export const NOTIFICATION_REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted'] as const;
+export const NOTIFICATION_REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'business_paper_expiring'] as const;
 export type NotificationReminderKind = (typeof NOTIFICATION_REMINDER_KINDS)[number];
 
 export interface NotificationEventRecord {
@@ -12318,4 +12617,56 @@ export interface NotificationRepository {
   markRequestRead(input: { userId: string; requestKey: string; at: Date }): Promise<void>;
   /** Which of these request keys the person has read. */
   readRequestKeys(userId: string, requestKeys: readonly string[]): Promise<Set<string>>;
+}
+
+// ---- MUT-2007 (epic MUT-2005): saved items --------------------------------------------------------------------------
+
+export interface SavedItemNames {
+  ar?: string | undefined;
+  en?: string | undefined;
+  he?: string | undefined;
+}
+
+export interface SavedItemRecord {
+  id: string;
+  organizationId: string;
+  names: SavedItemNames;
+  nameKeys: string[];
+  searchText: string;
+  kind: 'GOODS' | 'SERVICE';
+  unitPriceMinor: bigint;
+  currency: string;
+  pricesIncludeVat: boolean;
+  vatExempt: boolean;
+  unit: string | null;
+  archivedAt: Date | null;
+  useCount: number;
+  lastUsedAt: Date | null;
+  version: number;
+  createdByUserId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type NewSavedItem = Pick<SavedItemRecord, 'names' | 'nameKeys' | 'searchText' | 'kind' | 'unitPriceMinor' | 'currency' | 'pricesIncludeVat' | 'vatExempt' | 'unit'>;
+
+export type CreateSavedItemResult = { kind: 'created'; item: SavedItemRecord } | { kind: 'exists'; item: SavedItemRecord } | { kind: 'cap'; used: number };
+export type UpdateSavedItemResult = { kind: 'updated'; item: SavedItemRecord } | { kind: 'not_found' } | { kind: 'conflict'; item: SavedItemRecord } | { kind: 'exists'; item: SavedItemRecord };
+
+export interface SavedItemRepository {
+  /**
+   * Adds the item unless a live one has the same normalised name, currency and price (`exists`, with that item) or the
+   * profile already holds `cap` live items (`cap`). `cap` null = no limit.
+   */
+  create(organizationId: string, item: NewSavedItem, createdByUserId: string | null, cap: number | null, at: Date): Promise<CreateSavedItemResult>;
+  getById(organizationId: string, id: string): Promise<SavedItemRecord | null>;
+  /** Live items (and archived when asked) matching `search` (normalised text), ranked: last used, then use count, then newest. */
+  list(organizationId: string, filter: { search?: string; currency?: string; includeArchived: boolean }, limit: number): Promise<SavedItemRecord[]>;
+  /** A change guarded by the version the person read; the duplicate guard applies to the result. */
+  update(organizationId: string, id: string, expectedVersion: number, patch: Partial<NewSavedItem>, at: Date): Promise<UpdateSavedItemResult>;
+  /** Archives or restores; false when there is no such item. Restoring over the cap is the route's check (`countLive`). */
+  setArchived(organizationId: string, id: string, archived: boolean, at: Date): Promise<SavedItemRecord | null>;
+  countLive(organizationId: string): Promise<number>;
+  /** An issue used these items: use count + 1 and the last used time, for those that are the profile's. */
+  touch(organizationId: string, ids: readonly string[], at: Date): Promise<void>;
 }

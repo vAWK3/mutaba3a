@@ -486,11 +486,15 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-642 | A tax invoice may document a receipt or close a transaction invoice; it posts no second income and VAT counts once (MUT-2167, MUT-2168, epic MUT-2132; extends ADR-637, ADR-271, ADR-624, ADR-625), 2026-12-17 | Accepted: the receipt (MUT-2167, 2026-12-17) and the transaction invoice (MUT-2168, 2026-12-18). Behind `DOCUMENT_FLOW` (on in the next release, Basel 2026-12-… | 2026-12-17 |
 | ADR-643 | Outside papers link to the record they belong to and carry no money (MUT-2176, MUT-2177, epic MUT-2175), 2026-12-17 | Accepted (technical, RULES §3; written in full by MUT-2177, the first server ticket to merge). Behind `LINKED_PAPERS` (default off; `linked_papers` in `/v1/me`… | 2026-12-17 |
 | ADR-644 | Business and personal profiles: one kind decides the words and the rules; personal keeps Owed, Received and Spent, with no document requirement (MUT-2031, epic MUT-2025; completes ADR-567 decision 3), 2026-12-18 | Accepted (planner decision in MUT-2031, built 2026-12-18; the words are the shipped ones, approved with the glossary on 2026-12-15, ADR-567). | 2026-12-18 |
+| ADR-660 | The website is written to be quoted: visible answers first, structured data generated from them (FAQPage over visible answers, SoftwareApplication without ratings, Organization areaServed from verified places), AI crawlers named and allowed, places only as sourced facts (MUT-2248), 2026-12-18 | Accepted (technical, epic-ops planner, RULES §3; amends the MUT-693 rule in `src/pages/landing/seo/jsonLd.ts` and ADR-377 on Basel's MUT-2248 brief; number re-checked at merge). | 2026-12-18 |
 | ADR-645 | Books check findings whose record went are left out; no write path makes an empty expense (MUT-2089, epic MUT-2086, 2026-12-18) |  | 2026-12-18 |
 | ADR-646 | Books check pane B: records open their drawers over the page, a change re-checks by a new run, R2 Remove is an apply argument (MUT-2091, epic MUT-2086, 2026-12-18) |  | 2026-12-18 |
 | ADR-647 | Books check Undo holds an expense delete until its toast goes; the open record lives in the address (MUT-2206, MUT-2207, epic MUT-2086, 2026-12-18) |  | 2026-12-18 |
 | ADR-648 | Category groups and icons are server data; templates are preset-key lists; the categories review is a stored act (MUT-2136, epic MUT-1402, 2026-12-18) |  | 2026-12-18 |
 | ADR-662 | The tax entity is owned by MTB3A, partner apps extend it with roles and dynamic fields; on a Malafat-synced profile MTB3A owns the financial side (MUT-1899; overrides MUT-1894 decision 2 and BAR-37 decision 2; extends ADR-542, ADR-543, ADR-557), 2026-12-18 | Accepted (Basel, 2026-12-18). Decision 8 holds the existing Sader clients until the plan in decisions 1 to 5 is written. | 2026-12-18 |
+| ADR-649 | Saved items are per-profile copies, never references; VAT stays dated on the document (MUT-2007, epic MUT-2005, 2026-12-18) |  | 2026-12-18 |
+| ADR-680 | One Remind drawer for every entry point; Home's weekly card keeps its hidden state on the device (MUT-2212, epic MUT-2005, 2026-12-18) |  | 2026-12-18 |
+| ADR-690 | Business papers are their own profile settings section; the public page speaks the visitor's language; a share link is made at the channel tap (MUT-2224, epic MUT-2005, 2026-12-18) |  | 2026-12-18 |
 <!-- index:end -->
 
 ---
@@ -10600,6 +10604,9 @@ The book reuses the income drawers through a synthetic `HostedProfile` (`clientB
 | Overridden | What it said | Replaced by | Why | Date |
 |---|---|---|---|---|
 | ADR-159 §5 ("money records never enter an email"; no amount, currency or date in mail) | No mail names an amount, a currency, a date or a card | The four `card-trial-*` mails only name the plan, price before VAT, the trial's last day and charge day, the card's last 4 digits, the amount charged and the next payment's day (decision 6); `templates.test.ts` allow-lists exactly these | The terms and Visa's trial rules require the person be told what is charged, when, and to which card; Basel, 2026-12-12 | 2026-12-12 |
+| ADR-681 | The quote page carries its own language deck; the owner marks acceptance in place under the title (MUT-2214, epic MUT-2005, 2026-12-18) |  | 2026-12-18 |
+| ADR-682 | The price list is one combobox in the issue form plus one page under Income; "From your documents" is computed on the client (MUT-2217, epic MUT-2005, 2026-12-18) |  | 2026-12-18 |
+| ADR-683 | Repeat rows are their own To issue rows; Skip is held until its Undo goes (MUT-2219, epic MUT-2005, 2026-12-18) |  | 2026-12-18 |
 | Basel's 2026-11-02 "no card digits" call on the card-failed mails (MUT-533) | Mails never show the card's digits | Kept for `card-failed*`; the `card-trial-*` mails show the last 4 digits | Basel, 2026-12-12 (deck note, decision 1) | 2026-12-12 |
 
 **Consequences**:
@@ -12067,3 +12074,177 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 - d3 linking: Malafat's `POST /v1/customers|projects` with its `externalReference` adopts instead of copying: `linkTo` names the entity, or a customer with the same tax ID is taken. 409 ALREADY_LINKED, 422 LINK_NOT_ALLOWED off a switched profile.
 - d4: "New matter" is made in MTB3A as a project of the client and announced as `matter.created`; Malafat creates its matter and links it with `linkTo`, after which it is Malafat's. The General matter is Malafat's own (it makes one per client); for a client made here, Malafat makes it when it adopts the client and links it back.
 - Events are written after the request's own write, not in its transaction; a lost one is repaired by Malafat's periodic re-read of GET /v1/customers.
+## ADR-630 amendment d7: a dated history of customer reminders, never the message (MUT-2006, epic MUT-2005, 2026-12-18)
+
+**Decision.** `customer_reminders` (one row per customer, the latest date Home's 3-day hide reads) stays. Beside it, `customer_reminder_log` keeps one row per reminder the person sent: customer, currency, the receivables listed (ids), channel (WHATSAPP, EMAIL, COPY, DOCUMENT_EMAIL), the message language, when, by whom and an `undoneAt` set by Undo within 10 seconds. The message text is composed by the client from the shared copy deck and goes out from the person's own WhatsApp or mail; the server never receives or keeps it. A second reminder in the same currency within 7 days asks first (`askFirst`). The statement link a reminder carries is the customer's one live link per currency (`ensureLiveLink`), reused, never one per reminder. Owners, co-owners and bookkeepers use it; an accountant only reads `lastRemindedAt`. Dark behind `CUSTOMER_REMINDERS` (`customer_reminders` in /v1/me); the older Home route records through the same store (one DOCUMENT_EMAIL row per overdue currency).
+**Consequences.** One additive table, four routes, the API's first generic server-event sink (`analytics/server-events.ts`, logged unless PostHog is on), analytics contract 2.203.0.
+
+## ADR-649: Saved items are per-profile copies, never references; VAT stays dated on the document (MUT-2007, epic MUT-2005, 2026-12-18)
+
+**Decision.** A saved item (`saved_items`) holds names per language, kind, price with its currency, whether VAT is included, an exempt flag and a unit. It fills a document line by copy: the issued line keeps its own text and prices, and the item only counts its use (`useCount`, `lastUsedAt`), so editing or archiving an item can never change an issued document. The VAT rate is never stored on the item: it stays dated and is read on the document's date. Items are archived, never deleted. The same normalised name, currency and price is one item (409 `SAVED_ITEM_EXISTS`). The cap is plan data (`savedItemsMax`, 500 on every plan, MUT-949). Dark behind `SAVED_ITEMS`.
+**Consequences.** One additive table, five routes, a plan-limit field, analytics contract 2.203.0. The records file and signed-out local mode do not carry items yet.
+## ADR-655: A quote is accepted by a typed name on its link; an acceptance is a recorded fact, not a signature (MUT-2010, epic MUT-2005, 2026-12-18)
+
+**Context.** A quote ended when it was sent. Morning and Zoho let the customer accept on the public page; a click is not a secure electronic signature under the Electronic Signature Law 2001 (research.md), and MUT-1975's derived states must stay untouched.
+
+**Decisions.**
+1. **One live link per quote**, token = HMAC of the link's own id (`links/token.ts`, shared with statement links), so the owner copies the same URL again, a revoked link stays dead and a new link has a new token. The link stops opening when the quote is cancelled or fully converted, or 30 days past its valid-until date (one uniform 404).
+2. **Acceptance is a fact beside the status**, not a status: `quote_acceptances` (one per quote) and `acceptance` on the read; the TS state and the `issued_document_states` view are unchanged, so a quote can be accepted and partly converted at once. It records the typed name, server time, the day, a SHA-256 of the issued content and the browser family; never an IP (a keyed hash only, in the rate limiter's window). Nothing calls it a signature.
+3. **The owner's Mark as accepted** (source OWNER) records a yes given another way; it can be undone while nothing was converted. A customer's acceptance is never removed.
+4. **Lock screen keeps ADR-352**: the push says the quote's number only; the typed name is in the mail and the app.
+5. **A new mail category, `documentNotices`**, carries the quote-accepted mail and push (and MUT-2012's paper reminders).
+
+**Consequences.** Two additive tables, seven routes behind `QUOTE_ACCEPT`, one push kind, one bell kind, one mail. The UI tickets (portal `/q` page and owner side, phone) build on this.
+
+## ADR-656: Business papers: one current file per standard kind; links serve the version shared (MUT-2012, epic MUT-2005, 2026-12-18)
+
+**Context.** A business sends the same official papers to customers again and again; some expire yearly. iCount keeps one slot per paper.
+
+**Decisions.**
+1. **Kinds are pack data** (`jurisdictions/il/business-papers.json`), one current file per kind (partial unique index); replacing keeps the old version as history for 30 days, then a daily sweep removes it with its file. Removing is undone within the same 30 days.
+2. **Files are attachments of kind BUSINESS_PAPER**, on the scan pipeline, outside every /v1/attachments read, and served (owner, accountant, visitor) only when READY and CLEAN, by a two-minute signed link.
+3. **A share link serves the version it was made on**, ends after 1, 7 or 30 days (7 by default, Basel 2026-12-18) or when turned off; 10 live per profile; no PIN; token = HMAC of the link's id (`links/token.ts`), page `/bp`.
+4. **Reminders** 30 and 7 days before the expiry and the day after it lapses, once each per paper and expiry (`reminderThreshold`), to every owner by push (the kind only, never a number) and the bell; the `documentNotices` switch and quiet hours apply. A daily Cloud Scheduler job at 07:00 UTC.
+5. **Roles**: owners and co-owners write; an accountant reads; other members are refused (the papers include the owner's ID). Business profiles only; signed in only (local mode has no file scan).
+
+**Consequences.** One enum value, two tables, a sweep job. The UI tickets (portal and phone) and the `/bp` page build on this.
+## ADR-657: Repeating documents are schedules that only propose; issuing stays a person's act (MUT-2008, epic MUT-2005, 2026-12-18)
+
+**Context.** iCount issues recurring documents by itself every day at 15:00 and sends them; QuickBooks' reminder mode is closer to what a person wants but never advances when a date is skipped. MTB3A's retainers (ADR on retainers, MUT-226/1727) post an Owed before any document exists.
+
+**Decisions.**
+1. **A schedule only proposes.** Each date is a To issue item (`origin: REPEAT`); a person issues it through the normal issue (number, allocation, VAT of the issue date) or skips it. A schedule never issues, numbers, asks for an allocation, posts an Owed or sends.
+2. **Occurrences are computed** from the schedule (first date, interval 1/2/12, day 1-28 or last, end by date/count/never) and stored facts (issued or skipped, unique per schedule and date); no job, no rows ahead. Issue and skip both advance. At most 3 missed dates per schedule are listed, the rest counted.
+3. **The issue records the date in its own transaction** (`fromRepeat`), so two racing issues leave one document (409 REPEAT_ALREADY_ISSUED).
+4. **Lines are a snapshot** of the issue body's shape, checked again at issue-start (a change in the rules refuses that schedule, never crashes).
+5. **Retainers stay amount-based Owed charges**; repeats are the line-based sibling for people who bill a document. They do not merge in v1. ADR-457 holds: a profile that issues elsewhere is proposed nothing.
+6. **Signed out**: the routes ride the issuing routes and stay dark there (the flag is never on locally); like issued documents, schedules are not in the local snapshot.
+
+**Consequences.** Two additive tables, the repeat routes, REPEAT items in To issue and Home's count. The portal and phone "repeat" tickets build the UI.
+
+## ADR-660: The Website Is Written to Be Quoted: Visible Answers, Schema From the Same Data, AI Crawlers Allowed, Places as Sourced Facts Only (MUT-2248)
+
+**Date:** 2026-12-18. **Status:** Accepted (technical, epic-ops planner on Basel's MUT-2248 brief of 2026-12-18; the number is re-checked at merge, 649 to 655 are claimed by branches in flight). **Amends** the MUT-693 rule ("never FAQPage, HowTo or SoftwareApplication", `jsonLd.ts`) and extends ADR-377 (prerendered pages, one registry).
+
+**Context.** Basel wants mtb3a.com to appear as the answer, in Google and in AI assistants, in Arabic, Hebrew and English, including for people in 14 named towns. Research (`.claude/designs/mut-2248/research.md`, `research-aeo-geo.md`): Google's AI features use ordinary indexing and say structured data is not required; FAQ rich results ended on 7 May 2026 and HowTo earlier; SoftwareApplication's rich result needs real ratings; Bing rewards visible FAQ sections, tables, sources and freshness, and Microsoft says schema helps its models; OpenAI, Perplexity and Anthropic cite only what their search bots (OAI-SearchBot, PerplexityBot, Claude-SearchBot) may crawl; Google names city pages that funnel to one page as doorway abuse.
+
+**Decisions.**
+1. **Visible first.** Every answer is visible HTML in the prerender (question as a heading, a direct answer of 40 to 60 words, then source and date). Nothing is said only in markup.
+2. **One answers bank.** `src/content/answers/<id>.json` holds each question in every language with `kind` (`product`, `tax`, `place`), `sources[]`, `reviewer`, `lastReviewed`, `status` (`draft`, `reviewed`). The page block, the FAQPage JSON-LD, `llms-full.txt` and the sitemap `lastmod` are generated from it. A `tax` answer without a named reviewer and a `lastReviewed` date is never built (the MUT-698 named-reviewer rule; the reviewer is decided in MUT-2247).
+3. **Structured data.** FAQPage only over the answer blocks a page shows, 1:1 with the visible text (a test compares them). No HowTo (retired; visible numbered steps instead). SoftwareApplication (`MobileApplication` + `WebApplication`, `applicationCategory: BusinessApplication`, `operatingSystem`) on the home page, `offers` only for a price the page itself shows (VAT-exclusive, from the plan catalog), never `aggregateRating` or `review` until real reviews are shown. Organization gains `sameAs` (the store listings), `knowsLanguage` (ar, he, en), and `areaServed`: `IL` only (MTB3A serves the whole country; local relevance comes from the visible, verified office facts, never from markup listing towns). No LocalBusiness (no premises). A tax answer drops out of the build 12 months after its `lastReviewed` until it is reviewed again; the end-of-month (جاري / שוטף+) answer counts as a tool answer (arithmetic matching the calculator, no legal claim).
+4. **Crawlers.** robots.txt keeps `Allow: /` for everyone and names the search bots (Googlebot, Bingbot, OAI-SearchBot, PerplexityBot, Claude-SearchBot, Applebot), the user-fetch agents (ChatGPT-User, Claude-User, Perplexity-User) and the training bots (GPTBot, ClaudeBot, Google-Extended, Applebot-Extended, CCBot) explicitly, so a later policy change is a one-line edit; training bots stay allowed unless Basel says otherwise. Any WAF in front of mtb3a.com (MUT-2096) must not challenge the search and user-fetch bots; the release gate fetches the home page with their user agents.
+5. **Places are facts, not pages.** `src/content/places/<slug>.json`: each fact (`authority`, `assessingOffice`, `vatOffice`, `niBranch`, `licensingUrl`, …) carries `value` per language, `source` (an official URL) and `checkedOn`. A build test refuses a fact without both, and one older than 12 months; a place is shown only with at least three verified facts. No per-town URL in v1; places live in one module or page (Basel's layout pick). Neutral official names in Arabic and Hebrew; no population or demographic claim without a CBS source.
+6. **Languages.** hreflang stays language-only (`ar` x-default, `he`, `en`); never redirect by IP or Accept-Language (ADR-377 D2 holds).
+7. **Measurement without consent banners.** `landing_page_viewed` carries `ref_kind` (`search`, `ai`, `social`, `site`, `direct`, `other`) and `ai_source` (`chatgpt`, `perplexity`, `gemini`, `copilot`, `claude`, `other`) derived in the browser from the referrer host and `utm_source`; never the raw referrer or URL (ADR-298 enums only). Search Console and Bing Webmaster Tools are verified as an operator step.
+
+**Consequences.** The MUT-693 comment in `jsonLd.ts` changes; tests cover the visible-to-schema match and the source rule. Copy stays the bottleneck: answers ship only after arabic-copy-pass, a Hebrew native check and /slopmonster, and tax answers only after the named reviewer.
+
+**Alternatives considered.** No FAQPage at all (MUT-693 as is): loses a cheap signal Bing and Copilot read, against Basel's brief. A page per town: Google's doorway definition, and the facts to fill 14 honest pages do not exist yet. Blocking training bots: does not affect citation, but the goal is that assistants know MTB3A.
+
+## ADR-661 (proposed): The accountant review desk lives in the product: a `review` thread kind, versioned items, append-only decisions, bylines only from a decision (MUT-2250, 2026-12-18)
+
+**Status.** Proposed by the epic-ops planner; the placement (option A of MUT-2250) waits for Basel's answer in the Epic Inbox. Plan: `.claude/designs/mut-2250/` (shape.md compares options A-F).
+
+**Context.** MTB3A puts tax questions and tax content to a reviewing accountant. The record must say who answered or approved which version and when, so agents and tickets can build from it and a public page can say "Reviewed by {name}, {date}" honestly. MUT-698's `src/content/help/reviews.json` records reviews by hand, with the reviewer as the string `accountant`. The pilot accountant already signs in to MTB3A as an accountant.
+
+**Decisions.**
+1. **Data in the product database**, not an Artifact db or an Atlassian tool. A review item is a `support_threads` row of a new kind `review` (ADR-508 §2 extended): the thread carries the notes, files (`support_message_files`, scanned), per-person reads and notifications. `organization_id` stays null for `review`; the CHECK becomes `kind IN ('support','review') OR organization_id IS NOT NULL`. Operator support queries keep `deskWhere` (kind = support); reviews have their own operator list.
+2. **New tables**: `review_items` (thread id PK/FK, kind `question|content`, title, public context URL (https, our domains only), internal ticket key (never sent to the reviewer), options JSON, status, reviewer user id); `review_versions` (item, n, body, content SHA-256, files, sent_at; immutable once sent); `review_decisions` (append-only: version, reviewer user id, public name snapshot, outcome `answered|approved|changes_asked|confirmed|corrected`, option key, text, `source` `reviewer|meeting`, recorded_by, at); `review_events` (append-only audit: created, sent, opened, decided, version_added, closed, exported; actor kind and id). Triggers refuse UPDATE and DELETE on decisions and events. `AuditEvent` is not used: it requires an organization.
+3. **Approval binds to a version hash.** Approving v2 never approves v3; a new version reopens the item. An approved version can't be edited, only superseded.
+4. **A meeting answer is the operator's record until the reviewer confirms it.** `source: meeting` decisions are shown to the reviewer to Confirm or Correct; only a reviewer-sourced decision (`answered`, `approved`, `confirmed`, `corrected`) counts as his.
+5. **Roster as a stored role**: `User.reviewerAt` (ADR-363 pattern), granted and removed on the operator console; `reviewer_profiles` holds the public name per locale and `name_shown_consented_at`. No consent, no name on a public page.
+6. **Who sees what** (`support/kinds/review.ts`, ADR-508 §4): the assigned reviewer while `reviewerAt` is set; operators through `/v1/operator/reviews` behind `operatorGate` (writes step-up as other operator writes); agents through the admin token (`/admin/reviews`). Anyone else gets 404. The reviewer never sees ticket keys, other reviewers' items or any profile data.
+7. **No customer data in an item**: the create route refuses bodies and files' names matching e-mail, phone, Israeli ID (check digit), IBAN or card-number patterns (409 `REVIEW_PERSONAL_DATA`), operator override not offered.
+8. **The website reads approvals at build time, never at runtime.** `scripts/reviews/pull.mjs` (admin token) appends approved content reviews to `src/content/help/reviews.json` with `decisionId`, `reviewerName` and `versionHash`; the MUT-698 check refuses an entry dated on or after the cutoff without a `decisionId`. The blog (MUT-2022) byline reads the same file.
+9. **Feature flag `review_desk`** (per-user, granted with the role); server routes additive and unflagged.
+
+**Consequences.** One enum value, four tables, one column on `users`, three route groups, one mail template, analytics contract minor bump. MUT-698's hand-typed reviews stay valid before the cutoff. Revisit if a reviewer outside MTB3A appears (options B/C of MUT-2250).
+## ADR-670: A bounced cheque keeps its reason, day and fee as data on the cheque; the reason list is the country pack's (MUT-2057, epic MUT-2005, 2026-12-18)
+
+**Context.** A returned cheque had only a state. Israeli bookkeeping wants the bank's reason (Bank of Israel appendix 305 section A), the return day and the fee. (ADR number and contract/API versions are the next free ones at build time: the first MUT-2005 branches collide on 2.203.0 and ADR-649, so this ticket takes 2.210.0, API 1.490.0 and ADR-670.)
+
+**Decisions.**
+1. **Six nullable columns on `cheques`** (`returnedOn`, `returnReasonCode`, `returnReasonNote` 120, `bankFeeMinor`, `bankFeeCurrency`, `feeExpenseId`); CHECK: the fee pair is both or neither and positive, and nothing is set unless BOUNCED. Not a new document type and not a negative receipt (MUT-1981).
+2. **The list is data in the pack** (`jurisdictions/il/cheque-return-reasons.json`, with `source` and `versionDate`; `JurisdictionPack.chequeReturnReasons`); `GET /v1/cheques/return-reasons` serves it (common first, hidden bank-to-bank codes 63 and 66 kept for reading). `OTHER` is always allowed and needs a note. Hebrew labels are the appendix's; ar and en are drafts for the Review Desk.
+3. **The bounce body is optional** (`BounceChequeRequest`): without it the state moves as before, so the portal and older phones keep working. Validation before any write: the day is not in the future and not before the cheque was handed over, the code is in the list or OTHER, a note up to 120 characters, the fee a positive amount.
+4. **The fee expense is written after the bounce, not inside its transaction** (deviation from the plan): it goes through the normal expense path (own checks, category Bank fees found by its preset name, none when the profile has no such category), and a failure leaves the bounce standing without a fee link; the person adds the expense by hand. Undo-bounce clears the return and removes the fee expense unless it was edited since (version 1).
+5. **The cheque answers `returnReason` as `{ar,en,he}`**, not one string: a serializer with no locale keeps all three; clients pick theirs.
+6. **Analytics**: server event `cheque_bounced { reason_code, has_fee, fee_saved }` (2.210.0), never the note, number or account.
+
+**Consequences.** One additive migration, one route, one pack field. Not done here: the document log's PAYMENT_REVERSED line carrying the reason (its facts do not read cheques yet).
+## ADR-671: Contact import is upload, preview, commit on the server; one parser for portal and phone (MUT-2009, epic MUT-2005, 2026-12-18)
+
+**Context.** Switching from another tool means retyping customers and suppliers. The API-key `/v1/import` is JSON rows for integrations. (Contract 2.211.0, API 1.491.0 and ADR-671 are the next free numbers at build time; the first MUT-2005 branches collide on 2.203.0 and ADR-649.)
+
+**Decisions.**
+1. **Three calls, signed in only** (flag `CONTACT_IMPORT`, outside `PORTAL_ROUTES`): `POST /v1/contact-imports` (multipart `file`, `kind`, optional `sheet`) answers the columns with suggested matching; `.../{id}/preview {mapping}` answers each row's outcome and writes nothing; `.../{id}/commit {mapping, decisions}` writes once and answers per row. Signed-out people keep Download and Restore.
+2. **The server parses**, so the phone stays thin: one CSV reader (`contact-import/csv.ts`: BOM, UTF-16, Windows-1255 or 1256 chosen by letter count, comma/semicolon/tab, RFC 4180) and `exceljs` (moved from devDependencies) for XLSX. A formula cell is read as its stored result, never evaluated. The format comes from the bytes.
+3. **Scanned before stored**: the upload is scanned in the request (INFECTED 422 FILE_REJECTED, outage 503 SCAN_UNAVAILABLE); no scanner configured (dev) = no scan, as elsewhere. The file sits in the attachments bucket under `org/<id>/contact-imports/<importId>` (an account deletion removes it with the profile prefix). Deviation from the plan: not the attachments table or sweep.
+4. **No second copy of the rows**: preview and commit parse the file again; `contact_imports.result` keeps per-row outcome, reason code and record id only. Rows go 24 hours after a commit or 7 days after the upload (daily job `/jobs/v1/contact-imports/sweep`, Cloud Scheduler `contact_import_sweep`).
+5. **Duplicates**: same tax or registration number, or the same normalised name (`vendorNameKey`: Arabic-aware, equality, not fuzzy), or an earlier row of the same file. Never created without an explicit `create`; the portal offers Skip or Add as new only (the server also takes `merge_empty_fields`). A supplier is unique by name, so a duplicate supplier's `create` merges (`vendors.resolve`).
+6. **Idempotent commit**: `claimCommit` moves UPLOADED/PREVIEWED to COMMITTING (a stale COMMITTING after 10 minutes can be retaken; the rows already written then read as duplicates); a COMMITTED import answers its stored result. Rows are written 200 at a time, one at a time inside (the store has no multi-row transaction); a row's failure is its `refused WRITE_FAILED`.
+7. **No plan cap on customers exists today**, so none is enforced (AC 7 is conditional); the hook is the commit's per-row create.
+8. **Analytics**: server events `contacts_import_started {kind, format, rows_bucket}` and `contacts_import_finished {kind, created/skipped/refused/duplicates buckets}`.
+
+**Consequences.** One additive migration (`contact_imports`), one dependency in production, three routes and a job. Not done here: the portal and phone screens (MUT-2214, MUT-2223).
+## ADR-672: A list export reads the list's own route, so its rows are the list's rows (MUT-2211, epic MUT-2005, 2026-12-18)
+
+**Context.** iCount has an Excel icon on every list; MTB3A had the period report, the records file and the statement CSV, no list export. The filters of Income, Expenses, Customers, Documents and Suppliers live inside five route handlers (store guards, accountant views, externals, states). (Contract 2.212.0, API 1.492.0 and ADR-672 are the next free numbers at build time.)
+
+**Decisions.**
+1. **The export calls the list route, not the store.** `POST /v1/list-exports {list, format, filters, language}` reads `/v1/receivables` (income), `/v1/expenses`, `/v1/customers`, `/v1/issued-documents` or `/v1/suppliers` as the same person (cookie, profile and origin forwarded), page by page with the filters as the screen sends them. The route's own validation, scope, guard and accountant grants apply, so "whoever can read the list can export it" and "same filters, same ids" hold by construction; a filter the list refuses is its 422. The cost is one internal request per page (at most 100 for 20,000 rows).
+2. **The file is written at the POST, read once at the stream.** CSV (UTF-8 with a BOM, the formula guard on text, amounts raw) or XLSX (the period pack's writer: RTL sheet for ar and he, bold frozen header, amounts as numbers) goes to the attachments bucket under `list-exports/<org>/<id>`; a 120-second ticket (`list-exports/ticket.ts`, the period downloads' HMAC shape, its own domain) names it. `POST` or `GET /v1/list-exports/stream` serves it and removes it; an unread file goes by a one-day bucket lifecycle rule on the `list-exports/` prefix. Deviation from the plan: not the period-downloads stream (its claims are period-shaped).
+3. **Columns are trilingual and per list** (`list-exports/sources.ts`); each amount in its own currency beside a currency column, never summed (ADR-004); dates ISO. Income = the Owed list (state words To collect / Collected). Ids become names through one read of the profile's customers and categories.
+4. **Up to 20,000 rows**: more is 422 `EXPORT_TOO_LARGE` with `count` (at least the cap: the walk stops just past it, so the count is not exact) and `max`.
+5. **Analytics**: server event `list_exported {list, format, rows_bucket, filtered}`; no row, filter value or id.
+
+**Consequences.** One flag (`LIST_EXPORT`, `list_export` in /v1/me), one bucket lifecycle rule, no migration. The portal and phone screens are MUT-2216 and MUT-2223.
+**Consequences.** One additive table, five routes, a plan-limit field, analytics contract 2.204.0. The records file and signed-out local mode do not carry items yet.
+
+## ADR-680: One Remind drawer for every entry point; Home's weekly card keeps its hidden state on the device (MUT-2212, epic MUT-2005, 2026-12-18)
+
+**Decision.** An Owed row, the customer page and Home's Late to pay card open the same drawer (`RemindDrawer`), which drafts from the server, composes the message from the shared copy deck in the customer's language (editable) and hands off to the person's own WhatsApp, mail or clipboard; the reminder is recorded at the tap and Undo removes only our record. A reminder inside 7 days asks once in place. The weekly card shows from the first Sunday open through the week and its "hide until next week" is kept per person and profile in `localStorage` (no server preference exists; the week is the person's own calendar). Owed gets a Documents · By customer switch, remembered per person on the device. Analytics `customer_reminder_sent` uses `place`, not `surface`.
+**Consequences.** Hiding the card does not follow a person to another browser (the phone has no card yet). No new server surface. Number collision: claimed 680 because the stacked MUT-2005 branches use 649 to 670 independently; renumber on merge. Analytics contract 2.205.0 on this stack.
+## ADR-681: The quote page carries its own language deck; the owner marks acceptance in place under the title (MUT-2214, epic MUT-2005, 2026-12-18)
+
+**Decision.** `/q#token` speaks the quote's language (it can be Hebrew) from its own deck beside the page, as `/s` does, and is a signed-out page. It counts its view and the Accept press the cookieless public-page way. The owner's Share link, Mark as accepted, Accepted chip and Undo sit in one block under the quote's title (no new Actions-menu items), shown only while the server sends `quote_accept`; an Accepted filter joins the quote states.
+**Consequences.** Arabic and Hebrew on the page stay draft until reviewed (MUT-2226). The `first` property of `quote_link_created` is inferred from the link's open count (the client does not see 201 vs 200). Number collision: renumber at integration.
+## ADR-673: Issued documents carry an iQR: iCount's convention plus `alloc` (MUT-2017, epic MUT-2005, 2026-12-18)
+
+**Context.** The buyer's expense app should fill an expense from one scan. iCount publishes a QR convention (help.icount.co.il/expenses/iqr); it is not a Tax Authority standard. Basel, 2026-12-14: on for everyone, no setting, every kind, one extra field. (Contract 2.213.0, API 1.493.0 and ADR-673 are the next free numbers at build time.)
+
+**Decisions.**
+1. **The payload is a snapshot of printed values** (`issuing/iqr.ts`): `provider` "MTB3A", `app_reg_id` (only a real certificate number, never the 00000000 placeholder), `vat_id`, `name`, `email` (if printed), `to_vat_id` (if printed), `doctype` (Tax Authority code: 305, 320, 330, 400, 300 payment request, 200 delivery note; none for a quote, iCount's value is unpublished), `docnum` (as labelled), `date`, `paydate` (the due date, where the document prints one), `cur`, `rate` ("1" for ILS, else the PDF's 4-decimal rate), `sum` (before VAT; a receipt: its total), `vat`, `alloc`. Compact JSON, in that order, an empty field left out, money from minor units as decimal strings in the document's own currency (ADR-004). `wht` and `url` stay out: a withholding amount is not modelled on documents, and an active share link is not looked up yet.
+2. **Decided at issue, stored as a fact**: `issued_documents.hasIqr` (additive column, default false). Every document before it re-downloads as issued; with `ISSUED_IQR=false` (the kill switch, default on) a new document is issued without one. The API answers `hasIqr`; clients send it on `document_issued.has_iqr`.
+3. **One encoder, in the flow**: the QR is `uqr`'s SVG (error correction M, two-module quiet zone, 62 pt, no caption), a pdfmake `svg` node in a row of its own at the end side of the page (right in English, left in Arabic and Hebrew), after the first block of every style of both looks (`documentFrame`, `lookFrame`). It is part of the page flow, so no text can overlap it and later pages carry none. Deviation from the plan: not a per-look corner block (six layouts, one insertion point each). Render then sign is unchanged, so the signature covers it.
+4. **Registration number from the existing setting** (`UNIFORM_FILE_REGISTRATION_NUMBER`, MUT-567).
+
+**Consequences.** One additive migration, a 62 pt row on page 1 of every new document. Not done here: the release-qa decode feature (needs a QR decoder in the qa kit), `url` and `wht`.
+## ADR-674: A received receipt's iQR fills the expense exactly (MUT-2018, epic MUT-2005, 2026-12-18)
+
+**Context.** MUT-2017's documents (and iCount's) carry an iQR: JSON with the document's own data. The receipt reader already outranks printed text with an exact QR (MUT-490, ZATCA and JoFotara TLV). (ADR-674 is the next free number at build time; ADR-673 is MUT-2017's iQR writer on its own branch.)
+
+**Decisions.**
+1. **`parseIqr` is registered after `parseTlvQr`** in `QR_PARSERS` (a base64 TLV never starts with `{`). A payload is an iQR when it is a JSON object with `docnum` and a `doctype` or `provider`; anything else (not JSON, an array, another shape) is null and the printed text reads as before.
+2. **Fields, source `qr`, confidence 1**: `name` as vendor name (60 characters), `vat_id` as registration number (9 to 15 digits), `docnum` as document number, `date`, `alloc` as allocation number (9 digits), and the money group: `cur` (ILS when absent; one the API does not take reads no money), total, VAT. `sum` is before VAT, so total = `sum` + `vat`; a receipt (doctype 400) total = `sum`; without a readable VAT on a tax invoice the total is not known and is left out. Amounts are plain decimals with at most the currency's digits (JOD three); a bad number drops that field only.
+3. **Not read**: the rate and the withholding amount, because a receipt suggestion has no slot for either (a new expense column is outside this ticket); a foreign payload keeps its currency, which is what the review needs.
+4. **No flag, no log**: the parser only adds exact values where a QR exists, never logs, stores the payload nowhere (MUT-490). Not done: the OCR bench images with an iQR and the `qr_kind` field (no `receipt_read` event exists in the contract today).
+
+## ADR-691 - Portal bounce drawer (MUT-2216)
+**Decision.** Bounced on a received cheque opens a drawer instead of acting at once: reason required (bank's common codes as chips, rest under More reasons, Other with the bank's words), day (default today, not future), optional fee in the cheque's currency with Save as expense on. Issued cheques keep the one-tap actions. No portal analytics event: the API's `cheque_bounced` covers it (no contract change; the 2.210.0 slot in the brief went unused).
+
+## ADR-692 - Portal Import and Export as two settings sections (MUT-2222)
+**Decision.** Import from file and Export are separate profile sections (final-w3 = B), each shown only with its server flag. Import never writes before the last button and creates a duplicate only on the person's Create anyway. Export takes the whole list (no on-screen filters yet) and saves the server's one-time stream as a Blob. No portal analytics events; the servers' own events cover both.
+
+## ADR-690: Business papers are their own profile settings section; the public page speaks the visitor's language; a share link is made at the channel tap (MUT-2224, epic MUT-2005, 2026-12-18)
+
+**Decision.** W3 final (Basel, 2026-12-18) splits import, export and papers into three settings sections, so papers are the `papers` section after Business details, shown on a business profile when `business_papers` is on, to every role that reads the profile; writes are for owners and co-owners (`profile.owned`), the accountant reads and opens. A row is quiet unless the paper is expiring (30 days out) or expired. The share drawer picks 1, 7 (default) or 30 days and then a channel; the link is made at that tap so no unused link takes one of the 10 live slots, and WhatsApp opens its window in the tap. The public `/bp#token` page reuses the statement link's shell and the visitor's browser language (Arabic when unknown), and says one line when the link is gone. Stop has no Undo (the server has no restore for links); removing a paper does (restore, 30 days).
+**Consequences.** `business_paper_shared` gains `channel` (contract 2.209.0, renumber on merge). Number collision: 690 claimed for this stack; renumber on merge.
+## ADR-682: The price list is one combobox in the issue form plus one page under Income (MUT-2217, epic MUT-2005, 2026-12-18)
+
+**Decision.** A line's description searches the price list (the document's currency first, other currencies with the price left out, then lines typed three times or more in the latest 50 documents). "Add to price list" saves a typed line; the Price list page (Active, Archived, suggestions, New item, Archive with Undo) is reached from the profile's Invoicing section. The order number is an add-row in the same form for the five types that carry it.
+**Consequences.** No server list of suggestions exists; the client counts. VAT is Standard or Exempt (the server has no zero-rate item). Number collision: renumber at integration.
+## ADR-683: Repeat rows are their own To issue rows; Skip is held until its Undo goes (MUT-2219, epic MUT-2005, 2026-12-18)
+
+**Decision.** A repeat date is a To issue row of its own, outside selection and Issue all; Issue opens the normal drawer from the schedule's issue-start and sends `fromRepeat`; Skip hides the row at once and sends the skip when its Undo toast goes (the server has no un-skip). The document page lists the schedules of its customer and type, since the API links a schedule to no document.
+**Consequences.** A skip is not on the server until the toast goes (a closed tab inside those seconds keeps the row). Number collision: renumber at integration.

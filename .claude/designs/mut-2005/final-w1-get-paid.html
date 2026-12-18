@@ -1,0 +1,1055 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Get paid final</title>
+<meta name="description" content="MUT-2005 W1 final: weekly remind card, To collect with a by-customer switch, quote accept, bounced cheque. Portal and phone, ar/en/he.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=IBM+Plex+Sans+Hebrew:wght@400;500;700&display=swap">
+<style>
+:root{
+  --bg:#FCF6ED;--surface:#FFFCF7;--surface-2:#F4F2FB;--line:#E6E2ED;--line-strong:#CFC9DA;
+  --text:#392F4B;--muted:#564E68;--accent:#795DBA;--accent-solid:#5E439E;--on-accent:#FDF8F0;
+  --lav:#E0D7FF;--lav-ink:#4D387E;--mint:#BAEBD4;--mint-ink:#00513E;--rose:#FFCED5;--rose-ink:#742B35;
+  --butter:#F6E8B3;--butter-ink:#67450A;--overlay:rgba(34,27,45,.38);--shadow:0 12px 40px rgba(57,47,75,.16);
+  --glass:rgba(255,252,247,.78);--page:#EFE8DC;
+  --font:'Thmanyah Sans','IBM Plex Sans Arabic','IBM Plex Sans Hebrew',system-ui,sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,monospace;
+  --spring:cubic-bezier(.32,.72,0,1);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#221B2D;--surface:#2E273C;--surface-2:#3B334C;--line:#4B435A;--line-strong:#5E5570;--text:#F4EEE4;--muted:#BAB3C8;
+  --accent:#BCA9F7;--accent-solid:#BCA9F7;--on-accent:#2B1F3F;--lav:#453A64;--lav-ink:#DBCEFF;--mint:#134E39;--mint-ink:#A5E9CA;
+  --rose:#62313A;--rose-ink:#FFC2CB;--butter:#57451E;--butter-ink:#F0DE99;--overlay:rgba(0,0,0,.5);--shadow:0 12px 40px rgba(0,0,0,.45);
+  --glass:rgba(46,39,60,.8);--page:#17121F;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#221B2D;--surface:#2E273C;--surface-2:#3B334C;--line:#4B435A;--line-strong:#5E5570;--text:#F4EEE4;--muted:#BAB3C8;
+  --accent:#BCA9F7;--accent-solid:#BCA9F7;--on-accent:#2B1F3F;--lav:#453A64;--lav-ink:#DBCEFF;--mint:#134E39;--mint-ink:#A5E9CA;
+  --rose:#62313A;--rose-ink:#FFC2CB;--butter:#57451E;--butter-ink:#F0DE99;--overlay:rgba(0,0,0,.5);--shadow:0 12px 40px rgba(0,0,0,.45);
+  --glass:rgba(46,39,60,.8);--page:#17121F;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--page);color:var(--text);font:16px/1.5 var(--font);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+input,textarea,select{font:inherit;color:var(--text)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;unicode-bidi:isolate;direction:ltr;display:inline-block}
+/* ---------- wireframe chrome ---------- */
+.wf-top{position:sticky;top:0;z-index:50;background:var(--surface);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.wf-title{font-weight:700;font-size:15px;margin-inline-end:auto}
+.wf-title small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.wf-group{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.wf-group>span{font-size:12px;color:var(--muted);margin-inline-end:4px}
+.seg{border:1px solid var(--line-strong);background:var(--bg);border-radius:999px;padding:4px 11px;font-size:13px;min-height:32px}
+.seg[aria-pressed="true"]{background:var(--lav);color:var(--lav-ink);border-color:transparent;font-weight:600}
+.wf-main{padding:16px;max-width:1520px;margin:0 auto}
+.alt-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 18px;margin-bottom:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 22px}
+.alt-card h2{grid-column:1/-1;margin:0;font-size:18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.alt-card p{margin:0;font-size:14px}
+.alt-card b{display:block;font-size:12px;color:var(--muted);font-weight:500}
+.rec{background:var(--mint);color:var(--mint-ink);font-size:12px;border-radius:999px;padding:2px 10px;font-weight:600}
+.notrec{background:var(--surface-2);color:var(--muted);font-size:12px;border-radius:999px;padding:2px 10px}
+.wf-note{font-size:12px;color:var(--muted);margin:6px 2px 14px}
+.stage{display:flex;flex-direction:column;gap:22px}
+.frame-label{font-size:12px;color:var(--muted);margin:0 0 6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.frame-label .seg{min-height:26px;padding:2px 9px;font-size:12px}
+.desk-wrap{overflow-x:auto;padding-bottom:6px}
+.desk{width:1180px;height:720px;border-radius:14px;border:1px solid var(--line-strong);background:var(--bg);box-shadow:var(--shadow);position:relative;overflow:hidden;display:flex;flex-direction:column}
+.desk-bar{height:34px;background:var(--surface-2);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 12px;font-size:12px;color:var(--muted);direction:ltr}
+.desk-bar i{width:10px;height:10px;border-radius:50%;background:var(--line-strong);display:inline-block}
+.desk-bar .url{margin-inline-start:12px;background:var(--bg);border-radius:8px;padding:2px 10px;flex:1;max-width:520px}
+.desk-body{flex:1;position:relative;overflow:auto}
+.phones{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+.phone{width:390px;height:844px;border-radius:48px;border:10px solid #1d1726;background:var(--bg);position:relative;overflow:hidden;box-shadow:var(--shadow);flex:none}
+.phone-status{height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font-size:14px;font-weight:600;direction:ltr}
+.phone-body{position:absolute;top:44px;bottom:0;left:0;right:0;overflow-y:auto;padding-bottom:96px}
+.phone-body.nobar{padding-bottom:24px}
+/* ---------- app chrome (portal) ---------- */
+.pill-row{display:flex;justify-content:center;align-items:center;gap:10px;padding:14px 20px 6px}
+.chip-profile{display:flex;align-items:center;gap:8px;background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:0 14px;height:44px;font-size:15px;font-weight:500}
+.dot{width:10px;height:10px;border-radius:50%;background:#795DBA;display:inline-block}
+.pill{display:flex;background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:4px;gap:2px}
+.pill button{border:0;background:none;border-radius:999px;padding:0 16px;height:36px;font-size:15px}
+.pill button[aria-current="page"]{background:var(--lav);color:var(--lav-ink);font-weight:600}
+.bell{position:relative;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--glass);display:grid;place-items:center}
+.bell .badge-dot{position:absolute;top:8px;inset-inline-end:9px;width:9px;height:9px;border-radius:50%;background:var(--rose-ink)}
+.page{padding:8px 32px 40px}
+.page h1{font-size:20px;margin:10px 0 4px;font-weight:700}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:8px 0 16px;flex-wrap:wrap}
+.tabs button{border:0;background:none;padding:10px 14px;font-size:15px;color:var(--muted);border-bottom:2px solid transparent;min-height:44px}
+.tabs button[aria-current="page"]{color:var(--accent-solid);border-bottom-color:var(--accent-solid);font-weight:600}
+:root[data-theme="dark"] .tabs button[aria-current="page"]{color:var(--accent)}
+.tbl{width:100%;border-collapse:separate;border-spacing:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:15px}
+.tbl th{font-weight:500;font-size:13px;color:var(--muted);text-align:start;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--surface)}
+.tbl td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tr.flash td{background:var(--lav)}
+.tbl .amt{text-align:end;white-space:nowrap}
+.sub{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.link{border:0;background:none;color:var(--accent-solid);padding:0 6px;min-height:44px;font-size:14px;font-weight:500}
+:root[data-theme="dark"] .link{color:var(--accent)}
+.link.danger{color:var(--rose-ink)}
+.chipx{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+.chip-over{background:var(--rose);color:var(--rose-ink)}
+.chip-warn{background:var(--butter);color:var(--butter-ink)}
+.chip-ok{background:var(--mint);color:var(--mint-ink)}
+.chip-neu{background:var(--surface-2);color:var(--muted)}
+.chip-lav{background:var(--lav);color:var(--lav-ink)}
+.btn{border:0;border-radius:12px;min-height:44px;padding:0 18px;font-weight:600;font-size:15px;background:var(--accent-solid);color:var(--on-accent);transition:transform .12s}
+.btn:active{transform:scale(.96)}
+.btn.sec{background:var(--surface-2);color:var(--text);border:1px solid var(--line-strong)}
+.btn.danger{background:var(--rose-ink);color:var(--bg)}
+.btn.wide{width:100%}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn.big{min-height:52px;border-radius:14px;font-size:16px}
+.row-actions{display:flex;gap:2px;justify-content:flex-end;flex-wrap:wrap}
+/* drawer */
+.scrim{position:absolute;inset:0;background:var(--overlay);z-index:20;animation:fade .2s}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:480px;background:var(--surface);z-index:21;display:flex;flex-direction:column;box-shadow:var(--shadow);animation:slideIn .42s var(--spring)}
+.drawer.doc{width:760px}.drawer.wide{width:1040px}
+[dir="rtl"] .drawer{animation-name:slideInR}
+.drawer-head{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.drawer-head h2{font-size:17px;margin:0;flex:1;font-weight:600}
+.xbtn{width:44px;height:44px;border-radius:50%;border:0;background:var(--surface-2);font-size:18px}
+.drawer-body{flex:1;overflow-y:auto;padding:18px 20px}
+.drawer-foot{border-top:1px solid var(--line);background:var(--bg);padding:12px 20px;display:flex;gap:10px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
+.drawer-foot .grow{flex:1}
+@keyframes slideIn{from{transform:translateX(100%)}to{transform:none}}
+@keyframes slideInR{from{transform:translateX(-100%)}to{transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes rise{from{transform:translateY(100%)}to{transform:none}}
+/* fields */
+.field{margin-bottom:14px}
+.field>label,.lbl{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+.input{width:100%;min-height:44px;border:1px solid var(--line-strong);background:var(--surface-2);border-radius:12px;padding:8px 12px;font-size:15px}
+textarea.input{min-height:150px;line-height:1.55;resize:vertical}
+.addrow{border:0;background:none;color:var(--accent-solid);font-weight:500;min-height:44px;padding:0;font-size:15px}
+:root[data-theme="dark"] .addrow{color:var(--accent)}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.rg{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.rg>.r{display:flex;align-items:center;gap:12px;padding:10px 14px;min-height:52px;border-bottom:1px solid var(--line)}
+.rg>.r:last-child{border-bottom:0}
+.r .grow{flex:1;min-width:0}
+.r .t{font-weight:500}
+button.r{width:100%;border:0;background:none;text-align:start}
+.check{width:22px;height:22px;border-radius:6px;border:2px solid var(--line-strong);display:grid;place-items:center;font-size:13px;flex:none}
+.check.on{background:var(--accent-solid);border-color:var(--accent-solid);color:var(--on-accent)}
+.radio{width:22px;height:22px;border-radius:50%;border:2px solid var(--line-strong);flex:none;position:relative}
+.radio.on{border-color:var(--accent-solid)}
+.radio.on::after{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--accent-solid)}
+.switch{width:46px;height:28px;border-radius:999px;background:var(--line-strong);position:relative;border:0;flex:none}
+.switch::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:inset-inline-start .2s}
+.switch.on{background:var(--accent-solid)}
+.switch.on::after{inset-inline-start:21px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.ch{border:1px solid var(--line-strong);background:var(--surface);border-radius:999px;min-height:40px;padding:0 14px;font-size:14px}
+.ch.on{background:var(--lav);color:var(--lav-ink);border-color:transparent;font-weight:600}
+.segbar{display:inline-flex;background:var(--surface-2);border-radius:12px;padding:3px;gap:2px}
+.segbar button{border:0;background:none;border-radius:10px;min-height:36px;padding:0 14px;font-size:14px}
+.segbar button[aria-pressed="true"]{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600}
+/* banners & toast */
+.banner{display:flex;gap:10px;align-items:flex-start;border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:14px}
+.banner.err{background:var(--rose);color:var(--rose-ink)}
+.banner.info{background:var(--lav);color:var(--lav-ink)}
+.banner.warn{background:var(--butter);color:var(--butter-ink)}
+.banner.ok{background:var(--mint);color:var(--mint-ink)}
+.toast{position:absolute;bottom:22px;inset-inline-start:22px;z-index:40;background:var(--text);color:var(--bg);border-radius:14px;padding:10px 12px 10px 16px;display:flex;gap:14px;align-items:center;font-size:14px;box-shadow:var(--shadow);animation:fade .2s;max-width:calc(100% - 44px)}
+.toast button{border:0;background:none;color:var(--lav);font-weight:600;min-height:36px}
+.phone .toast{bottom:104px;inset-inline-start:14px;inset-inline-end:14px}
+/* icons: names from the custom set; placeholders where the set has none */
+.ic{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:5px;border:1.5px solid currentColor;font-size:8px;font-weight:700;line-height:1;opacity:.75;padding:0 2px;font-family:var(--mono);flex:none;direction:ltr}
+.ph{display:inline-flex;align-items:center;gap:4px;border:1.5px dashed var(--accent);color:var(--accent-solid);border-radius:8px;padding:2px 6px;font-size:11px;font-family:var(--mono);direction:ltr;background:transparent}
+:root[data-theme="dark"] .ph{color:var(--accent)}
+.ph.blk{display:flex;justify-content:center;min-height:56px;border-radius:14px;margin:8px 0}
+/* phone app */
+.p-head{display:flex;align-items:center;gap:10px;padding:6px 16px 8px}
+.p-head h1{font-size:24px;margin:0;font-weight:700;flex:1}
+.p-back{border:0;background:none;min-width:44px;min-height:44px;font-size:22px;color:var(--accent-solid)}
+.p-sec{padding:0 16px}
+.p-bar{position:absolute;bottom:0;left:0;right:0;height:84px;background:var(--glass);backdrop-filter:blur(20px);border-top:1px solid var(--line);display:flex;align-items:flex-start;justify-content:space-around;padding-top:8px;z-index:5}
+.p-bar button{border:0;background:none;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:56px;min-height:44px;color:var(--muted)}
+.p-bar button[aria-current="page"]{color:var(--accent-solid);font-weight:600}
+.p-bar .pchip{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;flex-direction:row;color:var(--text);min-height:32px;margin-top:6px}
+.p-tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 16px 10px}
+.p-tabs button{border:1px solid var(--line);background:var(--surface);border-radius:999px;min-height:36px;padding:0 13px;font-size:14px;white-space:nowrap}
+.p-tabs button[aria-current="page"]{background:var(--lav);color:var(--lav-ink);border-color:transparent;font-weight:600}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.p-row{display:flex;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);min-height:60px}
+.p-row:last-child{border-bottom:0}
+.sheet-scrim{position:absolute;inset:0;background:var(--overlay);z-index:20;animation:fade .2s}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:92%;background:var(--surface);border-radius:22px 22px 0 0;z-index:21;display:flex;flex-direction:column;animation:rise .42s var(--spring)}
+.sheet.full{top:12px;max-height:none}
+.sheet-head{display:flex;align-items:center;gap:8px;padding:14px 16px 10px}
+.sheet-head h2{flex:1;margin:0;font-size:18px;font-weight:700}
+.sheet-body{overflow-y:auto;padding:4px 16px 16px;flex:1}
+.sheet-foot{padding:10px 16px 28px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.push{position:absolute;top:50px;left:10px;right:10px;z-index:30;background:var(--glass);backdrop-filter:blur(20px);border-radius:20px;padding:10px 14px;box-shadow:var(--shadow);font-size:14px;animation:fade .3s;border:1px solid var(--line);text-align:start;width:calc(100% - 20px)}
+.push b{display:block}
+.handoff{position:absolute;inset:0;z-index:35;background:#0b141a;color:#e9edef;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;text-align:center;font-size:14px}
+.handoff .bubble{background:#005c4b;color:#e9edef;border-radius:12px;padding:10px 12px;max-width:300px;text-align:start;white-space:pre-wrap;font-size:13px;line-height:1.5}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.big-num{font-family:var(--mono);font-size:28px;font-weight:500}
+.sp{height:12px}
+.flex{display:flex;gap:10px;align-items:center}
+.between{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.confirm{background:var(--butter);color:var(--butter-ink);border-radius:12px;padding:12px 14px;font-size:14px;width:100%}
+.confirm .flex{margin-top:8px;justify-content:flex-end}
+.paper{background:#fff;color:#222;border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.15);padding:18px;font-size:11px;line-height:1.5}
+.paper .hl{outline:2px dashed #C0475A;outline-offset:2px;border-radius:3px;background:#fff3f4}
+.legend{font-size:12px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:640px){.wf-main{padding:10px}.alt-card{padding:12px}}
+
+
+.final-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 18px;margin-bottom:16px}
+.final-card h2{margin:0 0 8px;font-size:18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.final-card .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px 22px}
+.final-card b{display:block;font-size:12px;color:var(--muted);font-weight:500;margin-bottom:2px}
+.final-card ul{margin:0;padding-inline-start:18px;font-size:14px}
+.final-card li{margin:2px 0}
+.final-card p{margin:0;font-size:14px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+(function () {
+'use strict';
+var PAGE_ID = 'mut2005-w1-final';
+/* shared wireframe engine: wrapped in an IIFE by build.mjs (no globals) */
+var STORE_KEY = PAGE_ID + ':prefs';
+var S = { alt: 'F', lang: 'ar', theme: 'light', state: 'normal', toast: null };
+try { var mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)'); if (mq && mq.matches) S.theme = 'dark'; } catch (e) {}
+try { var saved = JSON.parse(window.localStorage.getItem(STORE_KEY) || 'null'); if (saved) { ['lang', 'theme'].forEach(function (k) { if (saved[k]) S[k] = saved[k]; }); } } catch (e) {}
+function savePrefs() { try { window.localStorage.setItem(STORE_KEY, JSON.stringify({ alt: S.alt, lang: S.lang, theme: S.theme })); } catch (e) {} }
+
+var T = {};
+function addT(o) { Object.keys(o).forEach(function (k) { T[k] = o[k]; }); }
+function t(k) {
+  var e = T[k]; var s = e ? (e[S.lang] != null ? e[S.lang] : e.en) : k;
+  for (var i = 1; i < arguments.length; i++) s = s.split('{' + (i - 1) + '}').join(arguments[i]);
+  return s;
+}
+function tl(k, lang) { var e = T[k]; return e ? e[lang] : k; }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+var MONTHS = {
+  ar: ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'],
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  he: ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר']
+};
+function fmtDate(iso, lang, withYear) {
+  lang = lang || S.lang; var p = iso.split('-'); var d = +p[2], m = +p[1] - 1, y = p[0];
+  var yr = withYear === false ? '' : ' ' + y;
+  if (lang === 'en') return d + ' ' + MONTHS.en[m] + yr;
+  if (lang === 'he') return d + ' ב' + MONTHS.he[m] + yr;
+  return d + ' ' + MONTHS.ar[m] + yr;
+}
+function shortDate(iso, lang) { return fmtDate(iso, lang, false); }
+var CUR = { ILS: '₪', USD: '$', EUR: '€' };
+function fmtAmt(minor, cur, lang) {
+  lang = lang || S.lang; var v = (minor / 100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  var sym = CUR[cur] || cur;
+  var s = lang === 'en' ? sym + v : v + ' ' + sym;
+  return '<span class="num">' + s + '</span>';
+}
+function plainAmt(minor, cur, lang) { var v = (minor / 100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); var sym = CUR[cur] || cur; return (lang || S.lang) === 'en' ? sym + v : v + ' ' + sym; }
+function daysBetween(a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 864e5); }
+function addDays(iso, n) { var d = new Date(Date.parse(iso) + n * 864e5); return d.toISOString().slice(0, 10); }
+function daysWord(n, lang) {
+  lang = lang || S.lang;
+  if (lang === 'en') return n === 1 ? '1 day' : n + ' days';
+  if (lang === 'he') return n === 1 ? 'יום' : n === 2 ? 'יומיים' : n + ' ימים';
+  if (n === 1) return 'يوم'; if (n === 2) return 'يومين'; if (n <= 10) return n + ' أيام'; return n + ' يومًا';
+}
+function ic(name) { return '<span class="ic" title="icon: ' + name + '" aria-hidden="true">' + name.slice(0, 3) + '</span>'; }
+function ph(label, block) { return '<span class="ph' + (block ? ' blk' : '') + '" title="Claude Design placeholder">[D? ' + esc(label) + ']</span>'; }
+function seg(act, val, cur, label) { return '<button class="seg" data-a="' + act + '" data-v="' + val + '" aria-pressed="' + (cur === val) + '">' + label + '</button>'; }
+function showToast(frame, text, undoAct) { S.toast = { frame: frame, text: text, undo: undoAct || null }; }
+function toastHtml(frame) {
+  if (!S.toast || S.toast.frame !== frame) return '';
+  return '<div class="toast" role="status"><span>' + S.toast.text + '</span>' + (S.toast.undo ? '<button data-a="' + S.toast.undo + '">' + t('undo') + '</button>' : '') + '<button data-a="toastClose" aria-label="close">✕</button></div>';
+}
+addT({
+  undo: { ar: 'تراجع', en: 'Undo', he: 'ביטול' },
+  cancel: { ar: 'إلغاء', en: 'Cancel', he: 'ביטול' },
+  save: { ar: 'حفظ', en: 'Save', he: 'שמירה' },
+  close: { ar: 'إغلاق', en: 'Close', he: 'סגירה' },
+  retry: { ar: 'إعادة المحاولة', en: 'Try again', he: 'לנסות שוב' },
+  offline: { ar: 'لا يوجد اتصال', en: 'Offline', he: 'אין חיבור' },
+  unreach: { ar: 'تعذّر التحميل.', en: "Couldn't load.", he: 'הטעינה נכשלה.' },
+  home: { ar: 'الرئيسية', en: 'Home', he: 'בית' },
+  income: { ar: 'الدخل', en: 'Income', he: 'הכנסות' },
+  expenses: { ar: 'المصاريف', en: 'Expenses', he: 'הוצאות' },
+  customers: { ar: 'الزبائن', en: 'Customers', he: 'לקוחות' },
+  profileName: { ar: 'استوديو رنا', en: 'Rana Studio', he: 'סטודיו ראנה' },
+  tabCollect: { ar: 'للتحصيل', en: 'To collect', he: 'לגבייה' },
+  tabInvoices: { ar: 'الفواتير', en: 'Invoices', he: 'חשבוניות' },
+  tabCollected: { ar: 'محصَّل', en: 'Collected', he: 'התקבל' },
+  tabToIssue: { ar: 'للإصدار', en: 'To issue', he: 'להפקה' },
+  tabDocs: { ar: 'المستندات', en: 'Documents', he: 'מסמכים' },
+  wfAlt: { ar: 'البديل', en: 'Alternative', he: 'חלופה' },
+  wfLang: { ar: 'اللغة', en: 'Language', he: 'שפה' },
+  wfTheme: { ar: 'المظهر', en: 'Theme', he: 'ערכת צבע' },
+  wfState: { ar: 'الحالة', en: 'State', he: 'מצב' },
+  wfPart: { ar: 'الجزء', en: 'Part', he: 'חלק' },
+  stNormal: { ar: 'عادي', en: 'Normal', he: 'רגיל' },
+  stEmpty: { ar: 'فارغ', en: 'Empty', he: 'ריק' },
+  stError: { ar: 'خطأ', en: 'Error', he: 'שגיאה' },
+  stOffline: { ar: 'بلا اتصال', en: 'Offline', he: 'לא מקוון' },
+  light: { ar: 'فاتح', en: 'Light', he: 'בהיר' },
+  dark: { ar: 'داكن', en: 'Dark', he: 'כהה' },
+  reset: { ar: 'من البداية', en: 'Restart flow', he: 'מההתחלה' },
+  thesis: { ar: 'الفكرة', en: 'Thesis', he: 'הרעיון' },
+  bestAt: { ar: 'أفضل في', en: 'Best at', he: 'הכי טוב ב' },
+  costs: { ar: 'الثمن', en: 'Costs', he: 'המחיר' },
+  learns: { ar: 'تتعلّم من', en: 'Learns from', he: 'לומד מ' },
+  recommended: { ar: 'موصى به', en: 'Recommended', he: 'מומלץ' },
+  deskLabel: { ar: 'البوابة (سطح المكتب)', en: 'Portal (desktop)', he: 'פורטל (מחשב)' },
+  phoneLabel: { ar: 'تطبيق الهاتف', en: 'Phone app', he: 'אפליקציה' }
+});
+
+function topBar(title, sub, parts) {
+  var h = '<header class="wf-top"><div class="wf-title">' + title + '<small>' + sub + '</small></div>';
+  h += '<div class="wf-group" role="group" aria-label="part"><span>' + t('wfPart') + '</span>' + parts.map(function (p) { return seg('part', p[0], S.part, p[1]); }).join('') + '</div>';
+  h += '<div class="wf-group" role="group" aria-label="language"><span>' + t('wfLang') + '</span>' + seg('lang', 'ar', S.lang, 'عربي') + seg('lang', 'en', S.lang, 'EN') + seg('lang', 'he', S.lang, 'עברית') + '</div>';
+  h += '<div class="wf-group" role="group" aria-label="theme"><span>' + t('wfTheme') + '</span>' + seg('theme', 'light', S.theme, t('light')) + seg('theme', 'dark', S.theme, t('dark')) + '</div>';
+  h += '<div class="wf-group" role="group" aria-label="state"><span>' + t('wfState') + '</span>' + seg('state', 'normal', S.state, t('stNormal')) + seg('state', 'empty', S.state, t('stEmpty')) + seg('state', 'error', S.state, t('stError')) + seg('state', 'offline', S.state, t('stOffline')) + '</div>';
+  h += '<button class="seg" data-a="reset">' + t('reset') + '</button></header>';
+  return h;
+}
+function altCard(alts) {
+  var a = alts[S.alt];
+  return '<section class="alt-card" aria-label="alternative"><h2>' + S.alt + ' · ' + t(a.name) + (a.rec ? ' <span class="rec">' + t('recommended') + '</span>' : '') + '</h2>' +
+    '<p><b>' + t('thesis') + '</b>' + t(a.thesis) + '</p><p><b>' + t('bestAt') + '</b>' + t(a.best) + '</p><p><b>' + t('costs') + '</b>' + t(a.costs) + '</p><p><b>' + t('learns') + '</b>' + t(a.learns) + '</p></section>';
+}
+
+function finalCard() {
+  var f = FINAL[S.part] || FINAL._; var L = S.lang === 'ar' ? 'ar' : 'en';
+  function list(a) { return '<ul>' + (a[L] || a.en).map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>'; }
+  return '<section class="final-card" aria-label="final design"><h2>' + (L === 'ar' ? 'التصميم النهائي · ' : 'Final design · ') + (f.title[L] || f.title.en) + ' <span class="rec">' + (L === 'ar' ? 'اختيار باسل: ' : 'Basel’s pick: ') + f.pick + '</span></h2>' +
+    '<div class="cols"><div><b>' + (L === 'ar' ? 'كيف يجتمع' : 'How it fits together') + '</b>' + list(f.how) + '</div>' +
+    '<div><b>' + (L === 'ar' ? 'ما تغيّر عمّا رأيته' : 'Changed from what you saw') + '</b>' + list(f.changed) + '</div>' +
+    '<div><b>' + (L === 'ar' ? 'مراجعة apple-design' : 'apple-design pass') + '</b>' + list(f.apple) + '</div></div></section>';
+}
+var FINAL = {"remind": {"title": {"en": "Remind", "ar": "التذكير"}, "pick": "C + A (B by toggle)", "how": {"en": ["<b>Home (C):</b> a “Late to pay” card shows once a week (from the first open on Sunday), names only, with “Remind them one by one”. ✕ hides it until next week, with Undo.", "<b>To collect (A):</b> Remind on each late row opens one drawer / sheet. A “By document · By customer” switch groups the list by customer (B’s view); the choice is remembered per person.", "<b>Customer page:</b> To collect per currency with Remind, and past reminders listed, collapsed (your answer on MUT-2212).", "One drawer (portal) / one sheet (phone) for every entry point. Recorded at the channel tap, Undo in the toast, 7-day re-ask in place."], "ar": ["<b>الرئيسية (C):</b> بطاقة «متأخرون في الدفع» مرة في الأسبوع (من أول فتح يوم الأحد)، بالأسماء فقط، مع «تذكيرهم واحدًا واحدًا». ✕ تخفيها حتى الأسبوع القادم، مع تراجع.", "<b>للتحصيل (A):</b> «تذكير» على كل سطر متأخر يفتح الدرج / الورقة نفسها. مفتاح «المستندات · حسب الزبون» يجمع القائمة حسب الزبون (عرض B)، ويُحفظ الاختيار.", "<b>صفحة الزبون:</b> للتحصيل بكل عملة مع «تذكير»، والتذكيرات السابقة مطويّة (جوابك على MUT-2212).", "درج واحد (البوابة) وورقة واحدة (الهاتف) لكل المداخل. يُسجَّل عند لمس القناة، تراجع في الإشعار، وسؤال الأيام السبعة في مكانه."]}, "changed": {"en": ["Home’s late group became a weekly, dismissable card (was always on in C).", "B’s separate “collect drawer” is gone; its grouping lives behind the switch, its history on the customer page (collapsed).", "No history inside the remind drawer: it stays one decision (which channel).", "The queue sheet on the phone is full height only while going one by one."], "ar": ["مجموعة المتأخرين في الرئيسية صارت بطاقة أسبوعية تُخفى (كانت دائمة في C).", "درج B المنفصل أُلغي؛ التجميع خلف المفتاح، والسجل في صفحة الزبون (مطويّ).", "لا سجل داخل درج التذكير: يبقى قرارًا واحدًا (أي قناة).", "ورقة الطابور على الهاتف بطول الشاشة فقط أثناء «واحدًا واحدًا»."]}, "apple": {"en": ["Feedback: the row flashes and the mark changes on the same frame as the toast (haptic: success on the phone at the channel tap’s return).", "Restraint: once a week, ✕ always visible, no badge on Home.", "Spatial consistency: the sheet rises from the tapped row and returns to it; in the queue it slides sideways to the next customer (RTL: from the left).", "Reduced motion: cross-fade instead of slide."], "ar": ["التغذية الراجعة: السطر يومض والعلامة تتغيّر مع الإشعار في الإطار نفسه (اهتزاز نجاح على الهاتف عند العودة).", "الاعتدال: مرة في الأسبوع، ✕ ظاهرة دائمًا، بلا شارة على الرئيسية.", "الاتساق المكاني: الورقة تصعد من السطر وتعود إليه؛ في الطابور تنزلق جانبًا للزبون التالي (من اليسار في RTL).", "تقليل الحركة: تلاشٍ بدل الانزلاق."]}}, "quote": {"title": {"en": "Quote accept", "ar": "قبول عرض السعر"}, "pick": "A (no separate pick) + manual accept", "how": {"en": ["Customer: name and Accept at the end of the quote page; the page locks.", "Owner: push + bell row; the panel shows “Accepted · name · time” and Issue from quote.", "<b>New:</b> “Mark as accepted” text action in the owner’s panel for a WhatsApp yes, recorded as you (your answer on MUT-2010)."], "ar": ["الزبون: الاسم و«قبول» في آخر صفحة العرض؛ الصفحة تُقفل.", "المالك: إشعار وسطر في الجرس؛ اللوحة تعرض «قُبل · الاسم · الوقت» و«إصدار من عرض السعر».", "<b>جديد:</b> «تسجيل كمقبول» في لوحة المالك لموافقة عبر واتساب، تُسجَّل باسمك (جوابك على MUT-2010)."]}, "changed": {"en": ["You gave no separate pick for quotes; this keeps A (recommended). Say so in the answer if you want B or C here.", "Manual Mark as accepted added."], "ar": ["لم تختر شيئًا منفصلًا للعروض؛ بقي A (الموصى به). قل ذلك في الجواب إن أردت B أو C هنا.", "أُضيف «تسجيل كمقبول» يدويًا."]}, "apple": {"en": ["Commit moment: the lock banner fades in once (≤ 300 ms); no confetti.", "Accept is the only filled button on the customer page."], "ar": ["لحظة الالتزام: شريط القفل يظهر مرة (≤ 300 ms)؛ بلا احتفال.", "«قبول» هو الزر الممتلئ الوحيد في صفحة الزبون."]}}, "cheque": {"title": {"en": "Bounced cheque", "ar": "شيك مرتجع"}, "pick": "A (no separate pick)", "how": {"en": ["Bounced inside the cheque’s drawer swaps to a pane: 8 common reasons as chips with the bank code, More reasons, Other; date; optional fee; “Save the fee as an expense” on by default."], "ar": ["«مرتجع» داخل درج الشيك يبدّل المحتوى: 8 أسباب شائعة برمز البنك، أسباب أخرى، سبب آخر؛ التاريخ؛ رسوم اختيارية؛ «حفظ الرسوم كمصروف» مفعّل."]}, "changed": {"en": ["You gave no separate pick for cheques; A stays. No C “Cleared?” prompt (calm)."], "ar": ["لا اختيار منفصل للشيكات؛ بقي A. بلا سؤال «صُرف؟» من C (هدوء)."]}, "apple": {"en": ["Mark as bounced is the danger button and disabled until a reason is picked; haptic: warning on save."], "ar": ["«تسجيله مرتجعًا» زر خطر ومعطّل حتى يُختار سبب؛ اهتزاز تحذير عند الحفظ."]}}};
+function deskFrame(url, inner) {
+  return '<div><p class="frame-label">' + t('deskLabel') + '</p><div class="desk-wrap"><div class="desk" data-frame="d"><div class="desk-bar"><i></i><i></i><i></i><span class="url">' + esc(url) + '</span></div><div class="desk-body">' + inner + toastHtml('d') + '</div></div></div></div>';
+}
+function phoneFrame(id, label, inner, opts) {
+  opts = opts || {};
+  return '<div><p class="frame-label">' + label + (opts.chips || '') + '</p><div class="phone" data-frame="' + id + '"><div class="phone-status"><span>09:41</span><span>5G ▮▮▮</span></div><div class="phone-body' + (opts.nobar ? ' nobar' : '') + '">' + inner + '</div>' + (opts.nobar ? '' : phoneBar(opts.tab || 'income')) + (opts.overlay || '') + toastHtml(id) + '</div></div>';
+}
+function phoneBar(cur) {
+  return '<nav class="p-bar"><button class="pchip"><span class="dot"></span>' + t('profileName') + '</button>' +
+    ['home', 'income', 'expenses', 'customers'].map(function (k) { return '<button ' + (cur === k ? 'aria-current="page"' : '') + '>' + ic(k === 'customers' ? 'people' : k === 'expenses' ? 'expense' : k) + t(k) + '</button>'; }).join('') + '</nav>';
+}
+function portalChrome(cur, bellDot) {
+  return '<div class="pill-row"><div class="chip-profile"><span class="dot"></span>' + t('profileName') + ' ▾</div><nav class="pill">' +
+    ['home', 'income', 'expenses', 'customers'].map(function (k) { return '<button ' + (cur === k ? 'aria-current="page"' : '') + ' data-a="dnav" data-v="' + k + '">' + t(k) + '</button>'; }).join('') +
+    '</nav><button class="bell" data-a="bell" aria-label="bell">' + ic('bell') + (bellDot ? '<span class="badge-dot"></span>' : '') + '</button></div>';
+}
+function render() {
+  document.documentElement.setAttribute('dir', S.lang === 'en' ? 'ltr' : 'rtl');
+  document.documentElement.setAttribute('lang', S.lang);
+  document.documentElement.setAttribute('data-theme', S.theme);
+  document.getElementById('app').innerHTML = renderPage();
+}
+function boot() {
+  document.addEventListener('click', function (ev) {
+    var el = ev.target.closest('[data-a]'); if (!el) return;
+    var a = el.getAttribute('data-a'), v = el.getAttribute('data-v');
+    if (a === 'alt') { S.alt = v; resetFlow(); }
+    else if (a === 'lang') S.lang = v;
+    else if (a === 'theme') S.theme = v;
+    else if (a === 'state') { S.state = v; }
+    else if (a === 'part') { S.part = v; resetFlow(); }
+    else if (a === 'reset') resetFlow();
+    else if (a === 'toastClose') S.toast = null;
+    else if (ACT[a]) { ACT[a](v, el); }
+    else return;
+    savePrefs(); render();
+  });
+  document.addEventListener('input', function (ev) {
+    var el = ev.target; var k = el.getAttribute && el.getAttribute('data-in'); if (!k || !INP[k]) return;
+    INP[k](el.value, el);
+  });
+  resetFlow(); render();
+}
+
+/* W1 · Get paid: MUT-2006 remind, MUT-2010 quote accept, MUT-2057 bounced cheque */
+var TODAY = '2026-12-18';
+S.part = 'remind';
+var CUSTS = {
+  rami: { name: 'رامي حداد', first: 'رامي', lang: 'ar', phone: '052-731-4418', email: 'rami.haddad@gmail.com' },
+  noor: { name: 'Al-Noor Trading Ltd', first: 'Al-Noor Trading', lang: 'en', phone: '054-220-1187', email: 'accounts@alnoor-trading.co.il' },
+  yossi: { name: 'יוסי לוי', first: 'יוסי', lang: 'he', phone: '', email: 'yossi.levi@walla.co.il' },
+  sanaa: { name: 'سناء خوري', first: 'سناء', lang: 'ar', phone: '050-913-2276', email: '' }
+};
+var DOCS = [
+  { id: '1043', cust: 'rami', kind: 'taxInv', amt: 468000, cur: 'ILS', due: '2026-11-18' },
+  { id: '1051', cust: 'rami', kind: 'taxInv', amt: 117000, cur: 'ILS', due: '2026-12-02' },
+  { id: '1047', cust: 'noor', kind: 'taxInv', amt: 240000, cur: 'USD', due: '2026-11-25' },
+  { id: '1055', cust: 'noor', kind: 'trxInv', amt: 351000, cur: 'ILS', due: '2026-12-10' },
+  { id: '1049', cust: 'yossi', kind: 'taxInv', amt: 234000, cur: 'ILS', due: '2026-11-30' },
+  { id: '1058', cust: 'sanaa', kind: 'taxInv', amt: 90000, cur: 'ILS', due: '2026-12-28' }
+];
+var LINKS = { 'rami|ILS': 'mtb3a.com/s#R7kqA2…', 'noor|ILS': 'mtb3a.com/s#N0rL9x…', 'noor|USD': 'mtb3a.com/s#N0rU4m…', 'yossi|ILS': 'mtb3a.com/s#Y5sV1c…' };
+var REASONS = [
+  [2, 1, 'لا يوجد رصيد كافٍ', 'Not enough funds', 'אין כיסוי מספיק'],
+  [3, 1, 'الحساب مقيّد', 'Account restricted', 'חשבון מוגבל'],
+  [6, 1, 'أمر بإيقاف الشيك', 'Stop-payment order', 'נתקבלה הוראת ביטול'],
+  [8, 1, 'الحساب مُغلق', 'Account closed', 'החשבון נסגר'],
+  [10, 1, 'توقيع الساحب غير سليم', "Drawer's signature not valid", 'חתימת המושך אינה תקינה'],
+  [16, 1, 'ينقصه توقيع الساحب', "Drawer's signature missing", 'חסרה חתימת המושך'],
+  [18, 1, 'انتهت مدّته', 'Out of date', 'עבר זמנו'],
+  [29, 1, 'الحساب محجوز', 'Account seized', 'חשבון מעוקל'],
+  [4, 0, 'أحد الموقّعين مقيّد', 'A signer is restricted', 'מי מהחותמים מוגבל'],
+  [5, 0, 'توفي أحد أصحاب الحساب', 'An account holder died', 'מי מבעלי החשבון נפטר'],
+  [7, 0, 'نموذج الشيك ملغى', 'Cheque form cancelled', 'טופס השיק בוטל'],
+  [9, 0, 'الحساب غير موجود', "Account doesn't exist", 'החשבון לא קיים'],
+  [11, 0, 'دفتر الشيكات لم يُفعَّل', 'Cheque book not activated', 'פנקס לא שופעל על ידי הלקוח'],
+  [12, 0, 'لا تُستعمل شيكات في الحساب', 'No cheque activity on the account', 'אין בחשבון פעילות בשיקים'],
+  [13, 0, 'خطأ في تفاصيل الحساب أو توجيه الشيك', 'Account details or routing error', 'שגיאה בהקלדת פרטי חשבון המושך או שגיאה בניתוב השיק'],
+  [15, 0, 'غير قابل للتظهير', 'Not transferable', 'לא ניתן להעברה'],
+  [17, 0, 'المبلغ بالكلمات يختلف عن الأرقام', "Amount in words doesn't match figures", 'אין התאמה בין הסכום במילים לסכום בספרות'],
+  [19, 0, 'قُدّم قبل تاريخه', 'Presented before its date', 'הוצג לפני זמנו'],
+  [20, 0, 'ينقصه التظهير', 'Endorsement missing', 'חסר היסב'],
+  [21, 0, 'التظهير غير سليم', 'Endorsement not valid', 'ההיסב אינו תקין'],
+  [22, 0, 'ينقص توقيع بجانب التصحيح', 'Signature missing beside a correction', 'חסרה חתימה בצד התיקון'],
+  [23, 0, 'ينقص اسم المستفيد', 'Payee name missing', 'חסר שם המוטב'],
+  [26, 0, 'قُدّم الرفض متأخرًا', 'Refusal presented late', 'הסירוב הוצג באיחור'],
+  [27, 0, 'المبلغ يتجاوز الحد على الشيك', "Amount over the cheque's limit", 'הסכום חורג מההגבלה שבשיק'],
+  [28, 0, 'مبلغ الشيك يختلف عن الخصم', 'Cheque amount differs from the charge', 'סכום השיק שונה מהחיוב'],
+  [70, 0, 'أمر قضائي', 'Court order', 'צו שיפוטי'],
+  [71, 0, 'تغيير ممنوع في الشيك', 'Forbidden change to the cheque', 'בוצע שינוי אסור בשיק'],
+  [72, 0, 'البنك المسحوب عليه توقّف عن الدفع', 'Drawee bank stopped paying', 'הפסקת מילוי התחייבויות בנק שעליו נמשך השיק'],
+  [73, 0, 'أُودع في حساب ليس باسم المستفيد', "Deposited to an account not in the payee's name", 'הופקד לחשבון שאינו מתנהל על שם הנחזה לנפרע בשיק'],
+  [74, 0, 'تنقص تفاصيل التعريف في الحساب', 'Identification details missing', 'חסרים פרטי זיהוי בחשבון הנמשך'],
+  [75, 0, 'عملية ممنوعة قانونًا', 'Not allowed by law', 'פעולה אסורה עפ"י דין'],
+  [76, 0, 'قانون النقد: ظُهّر أكثر من مرة', 'Cash law: endorsed more than once', 'חוק המזומן, השיק הוסב יותר מפעם אחת'],
+  [77, 0, 'قانون النقد: ينقص اسم المظهِّر أو هويته', "Cash law: endorser's name or ID missing", 'חוק המזומן, חסר שם מסב או ת.ז. מסב'],
+  [78, 0, 'قانون النقد: ينقص اسم المظهَّر له', "Cash law: endorsee's name missing", 'חוק המזומן, חסר שם נסב'],
+  [98, 0, 'خصم مكرّر', 'Charged twice', 'חיוב כפול (הצגה נוספת לאחר שבוצע חיוב)']
+];
+function reasonLabel(code) { if (code === 'other') return t('cOther'); var r = REASONS.filter(function (x) { return x[0] === code; })[0]; return r ? r[S.lang === 'ar' ? 2 : S.lang === 'en' ? 3 : 4] : ''; }
+
+addT({
+  pageTitle: { ar: 'W1 · التحصيل', en: 'W1 · Get paid', he: 'W1 · גבייה' },
+  pageSub: { ar: 'MUT-2006 تذكير · MUT-2010 قبول عرض السعر · MUT-2057 شيك مرتجع — مسودة نصوص، تمرّ على مراجعة العربية', en: 'MUT-2006 reminders · MUT-2010 quote accept · MUT-2057 bounced cheque — copy is draft until the Arabic pass', he: 'MUT-2006 תזכורות · MUT-2010 אישור הצעה · MUT-2057 שיק שחזר — טיוטת נוסח' },
+  partRemind: { ar: 'التذكير', en: 'Remind', he: 'תזכורת' },
+  partQuote: { ar: 'قبول عرض السعر', en: 'Quote accept', he: 'אישור הצעה' },
+  partCheque: { ar: 'شيك مرتجع', en: 'Bounced cheque', he: 'שיק שחזר' },
+  // alternatives
+  aName: { ar: 'عند السطر', en: 'At the row', he: 'בשורה עצמה' },
+  aThesis: { ar: 'كل إجراء على السطر الذي يُظهر المشكلة: تذكير على السطر المتأخر، قبول في آخر صفحة العرض، مرتجع داخل درج الشيك. ورقة تذكير واحدة للرئيسية وللتحصيل وصفحة الزبون.', en: 'Every action sits on the row that shows the problem: Remind on the late row, Accept at the end of the quote, Bounced inside the cheque’s own drawer. One Remind sheet serves Home, To collect and the customer page.', he: 'כל פעולה יושבת על השורה שמראה את הבעיה. גיליון תזכורת אחד לבית, לגבייה ולדף הלקוח.' },
+  aBest: { ar: 'يبدأ حيث الشخص أصلًا؛ لا شيء جديد لتعلّمه؛ أقل عدد شاشات. زر التذكير في الرئيسية يأخذ الورقة الجديدة فقط.', en: 'Starts where they already are; nothing new to learn; fewest screens. Home’s existing Remind just gets the new sheet.', he: 'מתחיל איפה שהם כבר נמצאים; אין מה ללמוד; הכי מעט מסכים.' },
+  aCosts: { ar: 'سجلّ التذكيرات يظهر كعلامة على السطر وفي صفحة الزبون فقط. زبون بمستندين متأخرين يظهر له «تذكير» مرتين (يفتحان الورقة نفسها).', en: 'Reminder history shows only as the row mark and on the customer page. A customer with two late documents shows Remind twice (both open the same per-customer sheet).', he: 'היסטוריית תזכורות רק כסימון בשורה ובדף הלקוח. לקוח עם שני מסמכים באיחור מקבל "תזכורת" פעמיים.' },
+  aLearns: { ar: 'زر «تذكير الآن» في Morning مع معاينة؛ رابط عرض السعر المقفل بعد الموافقة (Morning)؛ إشعار الإرجاع من البنك (رموز بنك إسرائيل).', en: 'Morning’s remind-now on a late document with a preview; Morning’s quote link locked after approval; the bank’s return notice (Bank of Israel codes).', he: 'כפתור "תזכורת מיידית" של מורנינג עם תצוגה מקדימה; קישור ההצעה הנעול אחרי אישור; הודעת ההחזרה של הבנק.' },
+  bName: { ar: 'درج التحصيل لكل زبون', en: 'The customer’s collect drawer', he: 'מגירת הגבייה של הלקוח' },
+  bThesis: { ar: 'مكان واحد لكل زبون يجمع كل ما يخص التحصيل: المتأخر بكل عملة، كل تذكير أُرسل، رابط كشف الحساب والرسالة. القبول بخطوتين، والمرتجع بخطوات قصيرة.', en: 'One place per customer holds everything about getting paid: late documents per currency, every reminder sent, the statement link, the message. Quote accept takes two steps; a bounced cheque is a short stepper.', he: 'מקום אחד לכל לקוח: מה באיחור בכל מטבע, כל תזכורת שנשלחה, קישור דף החשבון וההודעה.' },
+  bBest: { ar: 'رؤية العلاقة كاملة قبل الكتابة؛ سجلّ عند الخلاف.', en: 'Seeing the whole relationship before writing; a record when there is a dispute.', he: 'לראות את כל הקשר לפני שכותבים; תיעוד במחלוקת.' },
+  bCosts: { ar: 'نقرة إضافية من السطر المتأخر؛ عرض جديد «حسب الزبون» في للتحصيل؛ الخطوات تضيف نقرات لنموذج من ثلاثة حقول.', en: 'One more tap from the late row; a new By customer view on To collect; the stepper adds taps to a three-field form.', he: 'הקשה נוספת מהשורה; תצוגה חדשה "לפי לקוח"; אשף מוסיף הקשות לטופס של שלושה שדות.' },
+  bLearns: { ar: 'بوابة الزبون في Zoho؛ كشوف الحساب في FreshBooks؛ صفحة كشف الحساب الموجودة في MTB3A.', en: 'Zoho’s customer portal for estimates; FreshBooks client statements; MTB3A’s own statement page.', he: 'פורטל הלקוח של Zoho; דפי לקוח של FreshBooks; דף החשבון הקיים של MTB3A.' },
+  cName: { ar: 'التطبيق يذكّرك', en: 'The app brings it up', he: 'האפליקציה מעלה את זה' },
+  cThesis: { ar: 'MTB3A يلاحظ اللحظة ويسأل: الرئيسية تعرض المتأخرين بالأسماء فقط وتعرض تذكيرهم واحدًا واحدًا؛ إشعار القبول يفتح «إصدار من عرض السعر» جاهزًا؛ شيك مودَع كان يجب أن يُصرف يسأل «صُرف؟».', en: 'MTB3A notices the moment and asks: Home lists late customers (names only) and offers to remind them one by one; an accepted quote’s push opens Issue from quote ready; a deposited cheque that should have cleared asks “Cleared?”.', he: 'MTB3A מזהה את הרגע ושואל: הבית מציג מי באיחור (שמות בלבד) ומציע תזכורת אחד-אחד; התראת אישור פותחת הפקה מהצעה; שיק שהופקד שואל "נפרע?".' },
+  cBest: { ar: 'ألّا تنسى أبدًا؛ اللحاق بالمتأخر دفعة واحدة آخر النهار.', en: 'Never forgetting; catching up in one go at day end.', he: 'לא לשכוח לעולם; להשלים הכול בסוף היום.' },
+  cCosts: { ar: 'تنبيهات أكثر تحتاج ضبطًا (هدوء)؛ مجموعة جديدة في الرئيسية؛ الطابور قد يشبه قائمة واجبات؛ لا بيانات استخدام بعد لضبط التوقيت.', en: 'More prompts to calibrate (calm budget); Home gains a group; the queue can feel like a chore list; no usage data yet to tune the timing.', he: 'יותר הנחיות לכייל; קבוצה חדשה בבית; התור עלול להרגיש כמו מטלות; אין עדיין נתוני שימוש.' },
+  cLearns: { ar: 'وضع Reminder في QuickBooks؛ توقيت التذكير في Stripe (لكن الشخص هو من يرسل)؛ الإشعارات الحساسة للوقت في Apple.', en: 'QuickBooks’ Reminder mode; Stripe’s reminder timing (but the person still sends); Apple’s time-sensitive notifications.', he: 'מצב Reminder של QuickBooks; תזמון התזכורות של Stripe; התראות רגישות-זמן של Apple.' },
+  // remind
+  colCustomer: { ar: 'الزبون', en: 'Customer', he: 'לקוח' },
+  colDoc: { ar: 'المستند', en: 'Document', he: 'מסמך' },
+  colDue: { ar: 'موعد الدفع', en: 'Due date', he: 'לתשלום עד' },
+  colAmt: { ar: 'المبلغ', en: 'Amount', he: 'סכום' },
+  taxInv: { ar: 'فاتورة ضريبية', en: 'Tax invoice', he: 'חשבונית מס' },
+  trxInv: { ar: 'فاتورة صفقة', en: 'Transaction invoice', he: 'חשבונית עסקה' },
+  overdue: { ar: 'متأخر', en: 'Overdue', he: 'באיחור' },
+  lateBy: { ar: 'متأخر {0}', en: '{0} late', he: 'באיחור של {0}' },
+  remind: { ar: 'تذكير', en: 'Remind', he: 'תזכורת' },
+  recordPay: { ar: 'تسجيل دفعة', en: 'Record payment', he: 'רישום תשלום' },
+  remindedAgo: { ar: 'ذُكّر قبل {0}', en: 'Reminded {0} ago', he: 'נשלחה תזכורת לפני {0}' },
+  remindedToday: { ar: 'ذُكّر اليوم', en: 'Reminded today', he: 'נשלחה תזכורת היום' },
+  pendingSync: { ar: 'يُحفظ عند الاتصال', en: 'Saves when online', he: 'יישמר כשיהיה חיבור' },
+  remindTitle: { ar: 'تذكير {0}', en: 'Remind {0}', he: 'תזכורת ל{0}' },
+  message: { ar: 'الرسالة', en: 'Message', he: 'הודעה' },
+  edit: { ar: 'تعديل', en: 'Edit', he: 'עריכה' },
+  done: { ar: 'تم', en: 'Done', he: 'סיום' },
+  statementLink: { ar: 'رابط كشف الحساب', en: 'Statement link', he: 'קישור לדף החשבון' },
+  whatsapp: { ar: 'واتساب', en: 'WhatsApp', he: 'וואטסאפ' },
+  mail: { ar: 'بريد', en: 'Mail', he: 'מייל' },
+  copy: { ar: 'نسخ', en: 'Copy', he: 'העתקה' },
+  addMobile: { ar: 'إضافة رقم الهاتف', en: 'Add mobile number', he: 'הוספת מספר נייד' },
+  addEmail: { ar: 'إضافة بريد', en: 'Add email', he: 'הוספת מייל' },
+  mobile: { ar: 'رقم الهاتف', en: 'Mobile number', he: 'מספר נייד' },
+  askAgain: { ar: 'ذكّرته قبل {0} عبر {1}. تذكير مرة أخرى؟', en: 'You reminded them {0} ago on {1}. Remind again?', he: 'שלחת תזכורת לפני {0} ב{1}. לשלוח שוב?' },
+  askAgainToday: { ar: 'ذكّرته اليوم عبر {0}. تذكير مرة أخرى؟', en: 'You reminded them today on {0}. Remind again?', he: 'שלחת תזכורת היום ב{0}. לשלוח שוב?' },
+  remindAgain: { ar: 'تذكير مرة أخرى', en: 'Remind again', he: 'לשלוח שוב' },
+  toastReminded: { ar: 'ذُكّر {0}', en: '{0} reminded', he: 'נשלחה תזכורת ל{0}' },
+  toastCopied: { ar: 'نُسخت الرسالة', en: 'Message copied', he: 'ההודעה הועתקה' },
+  noLate: { ar: 'لا متأخرات', en: 'Nothing overdue', he: 'אין איחורים' },
+  linkErr: { ar: 'تعذّر تجهيز رابط كشف الحساب.', en: "Couldn't get the statement link.", he: 'לא הצלחנו להכין את הקישור לדף החשבון.' },
+  offlineBanner: { ar: 'لا يوجد اتصال. التذكير يُرسل، وعلامته تُحفظ عند الاتصال.', en: 'Offline. You can still send; the mark saves when you’re back online.', he: 'אין חיבור. אפשר לשלוח; הסימון יישמר כשיחזור החיבור.' },
+  offlineShort: { ar: 'لا يوجد اتصال', en: 'Offline', he: 'אין חיבור' },
+  byDocs: { ar: 'المستندات', en: 'Documents', he: 'מסמכים' },
+  byCust: { ar: 'حسب الزبون', en: 'By customer', he: 'לפי לקוח' },
+  lateDocs: { ar: '{0} متأخرة', en: '{0} late', he: '{0} באיחור' },
+  history: { ar: 'التذكيرات', en: 'Reminders', he: 'תזכורות' },
+  noHistory: { ar: 'لا تذكيرات بعد', en: 'No reminders yet', he: 'עדיין אין תזכורות' },
+  lateGroup: { ar: 'متأخرون في الدفع', en: 'Late to pay', he: 'באיחור בתשלום' },
+  remindOneByOne: { ar: 'تذكيرهم واحدًا واحدًا', en: 'Remind them one by one', he: 'תזכורת אחד אחרי השני' },
+  skip: { ar: 'تخطي', en: 'Skip', he: 'דילוג' },
+  ofN: { ar: '{0} من {1}', en: '{0} of {1}', he: '{0} מתוך {1}' },
+  queueDone: { ar: 'انتهيت من القائمة', en: 'All caught up', he: 'סיימת את הרשימה' },
+  startFrom: { ar: 'البداية من:', en: 'Start from:', he: 'התחלה מ:' },
+  fromOwed: { ar: 'للتحصيل', en: 'To collect', he: 'לגבייה' },
+  fromHome: { ar: 'الرئيسية', en: 'Home', he: 'בית' },
+  fromCust: { ar: 'صفحة الزبون', en: 'Customer', he: 'דף לקוח' },
+  backToApp: { ar: 'رجوع إلى MTB3A', en: 'Back to MTB3A', he: 'חזרה ל-MTB3A' },
+  handoffNote: { ar: 'واتساب الخاص بك (نظام الهاتف، ليس تصميمنا)', en: 'Your own WhatsApp (the phone’s, not our design)', he: 'הוואטסאפ שלך (של הטלפון, לא העיצוב שלנו)' },
+  toCollectSec: { ar: 'للتحصيل', en: 'To collect', he: 'לגבייה' },
+  allLate: { ar: 'متأخر', en: 'Late', he: 'באיחור' },
+  notDue: { ar: 'موعد الدفع {0}', en: 'Due {0}', he: 'לתשלום עד {0}' },
+  msgLangLbl: { ar: 'لغة الرسالة', en: 'Message language', he: 'שפת ההודעה' },
+  // quote
+  qTitle: { ar: 'عرض سعر 0012', en: 'Quote 0012', he: 'הצעת מחיר 0012' },
+  qTo: { ar: 'إلى', en: 'To', he: 'לכבוד' },
+  qDate: { ar: 'التاريخ', en: 'Date', he: 'תאריך' },
+  validUntil: { ar: 'ساري حتى', en: 'Valid until', he: 'בתוקף עד' },
+  qLine1: { ar: 'تصميم هوية بصرية', en: 'Brand identity design', he: 'עיצוב זהות מותג' },
+  qLine2: { ar: 'تصميم قائمة الطعام', en: 'Menu design', he: 'עיצוב תפריט' },
+  beforeVat: { ar: 'قبل الضريبة', en: 'Before VAT', he: 'לפני מע״מ' },
+  vat: { ar: 'ضريبة القيمة المضافة 18%', en: 'VAT 18%', he: 'מע״מ 18%' },
+  total: { ar: 'المجموع', en: 'Total', he: 'סה״כ' },
+  notTaxDoc: { ar: 'ليس مستندًا ضريبيًا', en: 'Not a tax document', he: 'אינו מסמך מס' },
+  yourName: { ar: 'اسمك', en: 'Your name', he: 'השם שלך' },
+  acceptQuote: { ar: 'قبول عرض السعر', en: 'Accept quote', he: 'אישור הצעת המחיר' },
+  accept: { ar: 'قبول', en: 'Accept', he: 'אישור' },
+  acceptedBy: { ar: 'قُبل · {0} · {1}', en: 'Accepted · {0} · {1}', he: 'אושרה · {0} · {1}' },
+  expiredOn: { ar: 'انتهت صلاحية عرض السعر في {0}.', en: 'This quote expired on {0}.', he: 'תוקף הצעת המחיר הסתיים ב-{0}.' },
+  cancelledQ: { ar: 'أُلغي عرض السعر هذا.', en: 'This quote was cancelled.', he: 'הצעת המחיר בוטלה.' },
+  linkGone: { ar: 'هذا الرابط لم يعد يعمل.', en: 'This link no longer works.', he: 'הקישור הזה כבר לא פעיל.' },
+  notSaved: { ar: 'لم يُحفظ القبول. حاول مرة أخرى.', en: 'Not saved. Try again.', he: 'לא נשמר. נסו שוב.' },
+  qOpen: { ar: 'مفتوح', en: 'Open', he: 'פתוחה' },
+  qExpired: { ar: 'منتهي', en: 'Expired', he: 'פג תוקף' },
+  qAccepted: { ar: 'مقبول', en: 'Accepted', he: 'אושרה' },
+  qCancelled: { ar: 'ملغى', en: 'Cancelled', he: 'בוטלה' },
+  qLinkState: { ar: 'حالة العرض:', en: 'Quote state:', he: 'מצב ההצעה:' },
+  custPhone: { ar: 'هاتف الزبون (الرابط، بلا حساب)', en: 'Customer’s phone (the link, no account)', he: 'הטלפון של הלקוח (קישור, בלי חשבון)' },
+  ownerPhone: { ar: 'هاتف صاحب العمل', en: 'Owner’s phone', he: 'הטלפון של בעל העסק' },
+  issueFromQuote: { ar: 'إصدار من عرض السعر', en: 'Issue from quote', he: 'הפקה מהצעת המחיר' },
+  pushAccepted: { ar: '{0} قبل عرض السعر 0012', en: '{0} accepted quote 0012', he: '{0} אישר/ה את הצעת המחיר 0012' },
+  sharedOn: { ar: 'شورك {0}', en: 'Shared {0}', he: 'שותפה {0}' },
+  bellTitle: { ar: 'الإشعارات', en: 'Notifications', he: 'התראות' },
+  issueDrawerStub: { ar: 'درج «إصدار من عرض السعر» كما هو اليوم (MUT-1975)', en: 'The Issue from quote drawer, as built today (MUT-1975)', he: 'מגירת ההפקה מהצעה, כפי שהיא היום (MUT-1975)' },
+  lockScreen: { ar: 'شاشة القفل', en: 'Lock screen', he: 'מסך נעילה' },
+  businessPhone: { ar: 'للتواصل: 052-555-0192', en: 'Contact: 052-555-0192', he: 'ליצירת קשר: 052-555-0192' },
+  showDetails: { ar: 'التفاصيل', en: 'Details', he: 'פרטים' },
+  waitingAccept: { ar: 'لم يُقبل بعد. اقبل من هاتف الزبون ←', en: 'Not accepted yet. Accept on the customer’s phone →', he: 'עוד לא אושרה. אשרו בטלפון של הלקוח ←' },
+  qNameShort: { ar: 'اكتب الاسم كاملًا', en: 'Type your full name', he: 'נא להקליד שם מלא' },
+  // cheque
+  chqTitle: { ar: 'شيك 004512', en: 'Cheque 004512', he: 'שיק 004512' },
+  chqFrom: { ar: 'من', en: 'From', he: 'מאת' },
+  bankLbl: { ar: 'البنك', en: 'Bank', he: 'בנק' },
+  bankVal: { ar: 'بنك لئومي · فرع 912', en: 'Bank Leumi · branch 912', he: 'בנק לאומי · סניף 912' },
+  chqDate: { ar: 'تاريخ الشيك', en: 'Cheque date', he: 'תאריך פירעון' },
+  deposited: { ar: 'مودَع', en: 'Deposited', he: 'הופקד' },
+  depositedOn: { ar: 'أُودع {0}', en: 'Deposited {0}', he: 'הופקד {0}' },
+  cleared: { ar: 'صُرف', en: 'Cleared', he: 'נפרע' },
+  bounced: { ar: 'مرتجع', en: 'Bounced', he: 'חזר' },
+  markBounced: { ar: 'تسجيله مرتجعًا', en: 'Mark as bounced', he: 'סימון כשיק שחזר' },
+  cReason: { ar: 'سبب الإرجاع من البنك', en: 'Bank’s return reason', he: 'סיבת ההחזרה של הבנק' },
+  cMore: { ar: 'أسباب أخرى', en: 'More reasons', he: 'סיבות נוספות' },
+  cOther: { ar: 'سبب آخر', en: 'Other reason', he: 'סיבה אחרת' },
+  cOtherPh: { ar: 'كما كتبه البنك', en: 'As the bank wrote it', he: 'כפי שהבנק כתב' },
+  cDate: { ar: 'تاريخ الإرجاع', en: 'Returned on', he: 'תאריך ההחזרה' },
+  cFee: { ar: 'رسوم البنك', en: 'Bank fee', he: 'עמלת בנק' },
+  optional: { ar: 'اختياري', en: 'optional', he: 'לא חובה' },
+  cFeeExp: { ar: 'حفظ الرسوم كمصروف', en: 'Save the fee as an expense', he: 'שמירת העמלה כהוצאה' },
+  cFeeExpSub: { ar: 'رسوم بنكية · بنك لئومي', en: 'Bank fees · Bank Leumi', he: 'עמלות בנק · בנק לאומי' },
+  cResultOwed: { ar: '{0} للتحصيل من جديد من {1}', en: '{0} to collect again from {1}', he: '{0} לגבייה שוב מ{1}' },
+  cUndo: { ar: 'إلغاء الإرجاع', en: 'Undo bounce', he: 'ביטול ההחזרה' },
+  cSearch: { ar: 'بحث برقم أو كلمة', en: 'Search by code or word', he: 'חיפוש לפי קוד או מילה' },
+  cStep: { ar: 'خطوة {0} من 3', en: 'Step {0} of 3', he: 'שלב {0} מתוך 3' },
+  next: { ar: 'التالي', en: 'Next', he: 'הבא' },
+  back: { ar: 'رجوع', en: 'Back', he: 'חזרה' },
+  cReview: { ar: 'مراجعة', en: 'Review', he: 'סיכום' },
+  cPrompt: { ar: 'الشيك 004512 أُودع قبل 7 أيام. صُرف؟', en: 'Cheque 004512 was deposited 7 days ago. Cleared?', he: 'שיק 004512 הופקד לפני 7 ימים. נפרע?' },
+  noCheques: { ar: 'لا شيكات بانتظار الصرف', en: 'No cheques waiting to clear', he: 'אין שיקים שממתינים לפירעון' },
+  saveErr: { ar: 'لم يُحفظ. حاول مرة أخرى.', en: 'Not saved. Try again.', he: 'לא נשמר. נסו שוב.' },
+  feeExpToast: { ar: 'سُجّل مرتجعًا · الرسوم في المصاريف', en: 'Marked as bounced · fee in expenses', he: 'סומן כשיק שחזר · העמלה בהוצאות' },
+  bouncedToast: { ar: 'سُجّل مرتجعًا', en: 'Marked as bounced', he: 'סומן כשיק שחזר' },
+  receipt0388: { ar: 'إيصال 0388', en: 'Receipt 0388', he: 'קבלה 0388' },
+  feeExpLink: { ar: 'مصروف: رسوم بنكية', en: 'Expense: Bank fees', he: 'הוצאה: עמלות בנק' },
+  chequesTab: { ar: 'الشيكات', en: 'Cheques', he: 'שיקים' },
+  remindDesc: { ar: 'تذكير', en: 'Remind', he: 'תזכורת' },
+  hideWeek: { ar: 'إخفاء حتى الأسبوع القادم', en: 'Hide until next week', he: 'הסתרה עד השבוע הבא' },
+  hiddenToast: { ar: 'أُخفيت حتى الأسبوع القادم', en: 'Hidden until next week', he: 'הוסתר עד השבוע הבא' },
+  wfNextWeek: { ar: 'الأسبوع القادم ▸', en: 'Next week ▸', he: 'השבוע הבא ▸' },
+  markAccepted: { ar: 'تسجيل القبول', en: 'Mark as accepted', he: 'סימון כמאושרת' },
+  ownerName: { ar: 'رنا (أنت)', en: 'Rana (you)', he: 'ראנה (את/ה)' },
+  groupLbl: { ar: 'عرض', en: 'View', he: 'תצוגה' }
+});
+
+var PARTS = [['remind', 'partRemind'], ['quote', 'partQuote'], ['cheque', 'partCheque']];
+var ALTS = {
+  A: { name: 'aName', thesis: 'aThesis', best: 'aBest', costs: 'aCosts', learns: 'aLearns', rec: true },
+  B: { name: 'bName', thesis: 'bThesis', best: 'bBest', costs: 'bCosts', learns: 'bLearns' },
+  C: { name: 'cName', thesis: 'cThesis', best: 'cBest', costs: 'cCosts', learns: 'cLearns' }
+};
+
+function resetFlow() {
+  S.toast = null;
+  S.rem = { 'noor|ILS': { date: '2026-12-15', ch: 'whatsapp' }, 'rami|ILS': { date: '2026-11-27', ch: 'mail' } };
+  S.remLog = [{ key: 'rami|ILS', date: '2026-11-27', ch: 'mail', docs: ['1043'] }, { key: 'noor|ILS', date: '2026-12-15', ch: 'whatsapp', docs: ['1055'] }];
+  S.r = { d: { open: false }, p: { open: false } };
+  S.pStart = 'owed'; S.pScreen = 'home';
+  S.dScreen = 'home'; S.dView = S.dView || 'docs'; S.pView = S.pView || 'docs'; S.week = { hidden: false }; S.histOpen = false;
+  S.handoff = null; S.flash = null; S.queue = null;
+  S.q = { status: 'open', name: '', sheet: false, err: false, acceptedBy: '', at: '', push: false, ownerScreen: 'quote', bell: false, issue: false };
+  S.c = { status: 'deposited', open: false, pOpen: false, step: 1, reason: null, more: false, other: '', fee: '', feeExp: true, search: '', prompt: true };
+  CUSTS.yossi.phone = '';
+}
+function lateDocs(cust, cur) {
+  if (S.state === 'empty') return [];
+  return DOCS.filter(function (d) { return (!cust || d.cust === cust) && (!cur || d.cur === cur) && d.due < TODAY; });
+}
+function lateCurs(cust) { var o = []; lateDocs(cust).forEach(function (d) { if (o.indexOf(d.cur) < 0) o.push(d.cur); }); return o; }
+function lateCusts() { var o = []; lateDocs().forEach(function (d) { if (o.indexOf(d.cust) < 0) o.push(d.cust); }); return o; }
+function chName(ch) { return t(ch === 'whatsapp' ? 'whatsapp' : ch === 'mail' ? 'mail' : 'copy'); }
+function markHtml(cust, cur) {
+  var r = S.rem[cust + '|' + cur]; if (!r) return '';
+  var n = daysBetween(r.date, TODAY);
+  var txt = n === 0 ? t('remindedToday') : t('remindedAgo', daysWord(n));
+  return '<span class="sub">' + ic('bell') + ' ' + txt + (r.pending ? ' <span title="' + t('pendingSync') + '">' + ic('pending') + '</span>' : '') + '</span>';
+}
+function message(cust, cur, ids, lang) {
+  var c = CUSTS[cust]; var docs = DOCS.filter(function (d) { return ids.indexOf(d.id) >= 0; });
+  var biz = tl('profileName', lang); var link = LINKS[cust + '|' + cur] || 'mtb3a.com/s#…';
+  var lines = docs.map(function (d) { return '• ' + tl(d.kind, lang) + ' ' + d.id + ' · ' + plainAmt(d.amt, d.cur, lang) + ' · ' + (lang === 'ar' ? 'موعد الدفع ' : lang === 'he' ? 'לתשלום עד ' : 'due ') + fmtDate(d.due, lang, false); }).join('\n');
+  var sum = docs.reduce(function (a, d) { return a + d.amt; }, 0);
+  var tot = docs.length > 1 ? '\n' + (lang === 'ar' ? 'المجموع: ' : lang === 'he' ? 'סה״כ: ' : 'Total: ') + plainAmt(sum, cur, lang) : '';
+  if (lang === 'ar') return 'مرحبًا ' + c.first + '،\nتذكير ودّي من ' + biz + ' بما لم يُدفع بعد:\n' + lines + tot + '\nكشف الحساب: ' + link + '\nإذا دفعتم، تجاهلوا هذه الرسالة. شكرًا لكم.';
+  if (lang === 'he') return 'שלום ' + c.first + ',\nתזכורת ידידותית מ' + biz + ' על מה שטרם שולם:\n' + lines + tot + '\nדף החשבון: ' + link + '\nאם כבר שילמתם, אפשר להתעלם מההודעה. תודה!';
+  return 'Hello ' + c.first + ',\nA friendly reminder from ' + biz + ' about what is still open:\n' + lines + tot + '\nStatement: ' + link + "\nIf you've already paid, please ignore this message. Thank you.";
+}
+function openRemind(f, cust, cur) {
+  var curs = lateCurs(cust); cur = cur || curs[0];
+  var ids = lateDocs(cust, cur).map(function (d) { return d.id; });
+  S.r[f] = { open: true, cust: cust, cur: cur, ids: ids, lang: CUSTS[cust].lang, text: null, edit: false, ask: null, addNum: false, num: '' };
+}
+function doSend(f, ch) {
+  var r = S.r[f]; var key = r.cust + '|' + r.cur;
+  S.prevRem = { key: key, val: S.rem[key] };
+  S.rem[key] = { date: TODAY, ch: ch, pending: S.state === 'offline' };
+  S.remLog.push({ key: key, date: TODAY, ch: ch, docs: r.ids.slice() });
+  var name = CUSTS[r.cust].name; S.flash = r.cust;
+  if (S.queue && S.queue.f === f) { S.queue.i++; S.r[f] = { open: false }; if (S.queue.i < S.queue.items.length) { var it = S.queue.items[S.queue.i]; openRemind(f, it[0], it[1]); S.r[f].inQueue = true; } else { S.queue = null; S.r[f] = { open: false, done: f === 'p' }; } }
+  else S.r[f] = { open: false };
+  if (f !== 'd' && ch !== 'copy') { S.handoff = { f: f, ch: ch, text: r.text || message(r.cust, r.cur, r.ids, r.lang), name: name }; return; }
+  showToast(f, (ch === 'copy' ? t('toastCopied') + ' · ' : '') + t('toastReminded', esc(name)) + (S.state === 'offline' ? ' · ' + t('pendingSync') : ''), 'undoRemind');
+}
+var ACT = {
+  dnav: function (v) { if (v === 'home') S.dScreen = 'home'; else if (v === 'customers') S.dScreen = 'cust'; else S.dScreen = S.part === 'cheque' ? 'collected' : S.part === 'quote' ? 'docs' : 'owed'; S.r.d = { open: false }; },
+  bell: function () { S.q.bell = !S.q.bell; },
+  dView: function (v) { S.dView = v; },
+  openR: function (v, el) { var f = el.closest('[data-frame]').getAttribute('data-frame'); var p = v.split('|'); openRemind(f, p[0], p[1]); },
+  closeR: function (v, el) { var f = el.closest('[data-frame]').getAttribute('data-frame'); S.r[f] = { open: false }; if (S.queue && f === S.queue.f) S.queue = null; },
+  rCur: function (v, el) { var f = el.closest('[data-frame]').getAttribute('data-frame'); var r = S.r[f]; openRemind(f, r.cust, v); S.r[f].inQueue = r.inQueue; },
+  rDoc: function (v, el) { var f = el.closest('[data-frame]').getAttribute('data-frame'); var r = S.r[f]; var i = r.ids.indexOf(v); if (i >= 0) { if (r.ids.length > 1) r.ids.splice(i, 1); } else r.ids.push(v); r.text = null; },
+  rLang: function (v, el) { var f = el.closest('[data-frame]').getAttribute('data-frame'); S.r[f].lang = v; S.r[f].text = null; },
+  rEdit: function (v, el) { var f = el.closest('[data-frame]').getAttribute('data-frame'); S.r[f].edit = !S.r[f].edit; },
+  rAddNum: function (v, el) { var f = el.closest('[data-frame]').getAttribute('data-frame'); S.r[f].addNum = true; },
+  rSend: function (v, el) {
+    var f = el.closest('[data-frame]').getAttribute('data-frame'); var r = S.r[f];
+    if (S.state === 'error') return;
+    if (v === 'whatsapp' && !CUSTS[r.cust].phone) { if (r.num && r.num.replace(/\D/g, '').length >= 9) CUSTS[r.cust].phone = r.num; else { r.addNum = true; return; } }
+    var last = S.rem[r.cust + '|' + r.cur];
+    if (last && daysBetween(last.date, TODAY) < 7 && r.ask !== 'ok:' + v) { r.ask = v; return; }
+    doSend(f, v);
+  },
+  rAskOk: function (v, el) { var f = el.closest('[data-frame]').getAttribute('data-frame'); S.r[f].ask = 'ok:' + v; doSend(f, v); },
+  rAskNo: function (v, el) { var f = el.closest('[data-frame]').getAttribute('data-frame'); S.r[f].ask = null; },
+  undoRemind: function () { if (S.prevRem) { if (S.prevRem.val) S.rem[S.prevRem.key] = S.prevRem.val; else delete S.rem[S.prevRem.key]; S.remLog.pop(); S.prevRem = null; } S.toast = null; },
+  handoffBack: function () { var h = S.handoff; S.handoff = null; showToast(h.f, t('toastReminded', esc(h.name)) + (S.state === 'offline' ? ' · ' + t('pendingSync') : ''), 'undoRemind'); },
+  pStart: function (v) { S.pScreen = v; S.r.p = { open: false }; S.queue = null; },
+  pCust: function (v) { S.pScreen = 'cust'; S.pCustId = v; },
+  dCust: function (v) { S.dScreen = 'custPage'; S.dCustId = v; S.r.d = { open: false }; },
+  queue: function (v, el) {
+    var f = el.closest('[data-frame]').getAttribute('data-frame'); var items = [];
+    lateCusts().forEach(function (c) { lateCurs(c).forEach(function (cur) { items.push([c, cur]); }); });
+    S.queue = { f: f, items: items, i: 0 }; openRemind(f, items[0][0], items[0][1]); S.r[f].inQueue = true;
+  },
+  qSkip: function (v, el) { var f = el.closest('[data-frame]').getAttribute('data-frame'); S.queue.i++; if (S.queue.i < S.queue.items.length) { var it = S.queue.items[S.queue.i]; openRemind(f, it[0], it[1]); S.r[f].inQueue = true; } else { S.queue = null; S.r[f] = { open: false, done: f === 'p' }; } },
+  pView: function (v) { S.pView = v; },
+  weekHide: function (v, el) { var f = el.closest('[data-frame]').getAttribute('data-frame'); S.week.hidden = true; showToast(f, t('hiddenToast'), 'weekUndo'); },
+  weekUndo: function () { S.week.hidden = false; S.toast = null; },
+  weekNext: function () { S.week.hidden = false; },
+  hist: function () { S.histOpen = !S.histOpen; },
+  qMark: function () { S.q.status = 'accepted'; S.q.acceptedBy = t('ownerName'); S.q.at = '11:05'; },
+  // quote
+  qStatus: function (v) { S.q.status = v; S.q.err = false; if (v === 'accepted') { S.q.acceptedBy = S.q.acceptedBy || 'مازن عودة'; S.q.at = S.q.at || '10:42'; } },
+  qAccept: function () {
+    if (S.state === 'offline') return;
+    if ((S.q.name || '').trim().length < 2) { S.q.nameErr = true; return; }
+    if (S.state === 'error') { S.q.err = true; return; }
+    S.q.status = 'accepted'; S.q.acceptedBy = S.q.name.trim(); S.q.at = '10:42'; S.q.sheet = false; S.q.push = true; S.q.ownerScreen = S.alt === 'C' ? 'issue' : 'quote';
+  },
+  qSheet: function () { S.q.sheet = !S.q.sheet; },
+  qPushTap: function () { S.q.push = false; S.q.ownerScreen = S.alt === 'C' ? 'issue' : 'quote'; S.q.opened = true; },
+  qIssue: function (v, el) { var f = el.closest('[data-frame]').getAttribute('data-frame'); if (f === 'd') S.q.issue = true; else S.q.ownerScreen = 'issue'; },
+  qIssueClose: function (v, el) { var f = el.closest('[data-frame]').getAttribute('data-frame'); if (f === 'd') S.q.issue = false; else S.q.ownerScreen = 'quote'; },
+  qDetails: function () { S.q.details = !S.q.details; },
+  // cheque
+  cOpen: function (v, el) { var f = el.closest('[data-frame]').getAttribute('data-frame'); if (f === 'd') S.c.open = v || 'view'; else S.c.pOpen = v || 'view'; S.c.step = 1; },
+  cClose: function (v, el) { var f = el.closest('[data-frame]').getAttribute('data-frame'); if (f === 'd') S.c.open = false; else S.c.pOpen = false; },
+  cBounce: function (v, el) { var f = el.closest('[data-frame]').getAttribute('data-frame'); if (f === 'd') S.c.open = 'bounce'; else S.c.pOpen = 'bounce'; S.c.step = 1; S.c.prompt = false; },
+  cCleared: function (v, el) { var f = el.closest('[data-frame]').getAttribute('data-frame'); S.c.status = 'cleared'; S.c.prompt = false; S.c.open = false; S.c.pOpen = false; showToast(f, t('cleared')); },
+  cReason: function (v) { S.c.reason = v === 'other' ? 'other' : +v; },
+  cMore: function () { S.c.more = !S.c.more; },
+  cFeeExp: function () { S.c.feeExp = !S.c.feeExp; },
+  cStep: function (v) { S.c.step = +v; },
+  cSave: function (v, el) {
+    var f = el.closest('[data-frame]').getAttribute('data-frame');
+    if (S.state === 'offline' || !S.c.reason) return;
+    if (S.state === 'error') { S.c.err = true; return; }
+    S.c.status = 'bounced'; S.c.err = false; if (f === 'd') S.c.open = 'view'; else S.c.pOpen = 'view';
+    showToast(f, S.c.fee && S.c.feeExp ? t('feeExpToast') : t('bouncedToast'), 'cUndo');
+  },
+  cUndo: function () { S.c.status = 'deposited'; S.toast = null; }
+};
+var INP = {
+  rText: function (v, el) { var f = el.closest('[data-frame]').getAttribute('data-frame'); S.r[f].text = v; },
+  rNum: function (v, el) { var f = el.closest('[data-frame]').getAttribute('data-frame'); S.r[f].num = v; },
+  qName: function (v) { S.q.name = v; S.q.nameErr = false; },
+  cOther: function (v) { S.c.other = v; },
+  cFee: function (v) { S.c.fee = v; },
+  cSearch: function (v) { S.c.search = v; var el = document.getElementById('reasonList'); if (el) el.innerHTML = reasonListHtml(true); }
+};
+
+/* ---------- Remind sheet body (shared by every entry point) ---------- */
+function remindBody(f, phone) {
+  var r = S.r[f]; var c = CUSTS[r.cust]; var h = '';
+  if (S.state === 'error') h += '<div class="banner err" role="alert">' + ic('error') + '<span>' + t('linkErr') + '</span><button class="link" data-a="state" data-v="normal">' + t('retry') + '</button></div>';
+  if (S.state === 'offline') h += '<div class="banner warn">' + ic('offline') + '<span>' + t('offlineBanner') + '</span></div>';
+  if (r.inQueue && S.queue) h += '<p class="small muted">' + t('ofN', S.queue.i + 1, S.queue.items.length) + '</p>';
+  if (S.alt === 'B') {
+    var log = S.remLog.filter(function (x) { return x.key.split('|')[0] === r.cust; }).slice().reverse();
+    h += '<p class="lbl">' + t('history') + '</p><div class="rg" style="margin-bottom:14px">' + (log.length ? log.map(function (x) { return '<div class="r">' + ic(x.ch === 'whatsapp' ? 'share' : x.ch === 'mail' ? 'email' : 'copy') + '<div class="grow"><div>' + fmtDate(x.date) + ' · ' + chName(x.ch) + '</div><div class="sub">' + x.docs.map(function (id) { return id; }).join(', ') + ' · ' + x.key.split('|')[1] + '</div></div></div>'; }).join('') : '<div class="r muted">' + t('noHistory') + '</div>') + '</div>';
+  }
+  var curs = lateCurs(r.cust);
+  if (curs.length > 1) h += '<div class="segbar" style="margin-bottom:12px">' + curs.map(function (cu) { return '<button data-a="rCur" data-v="' + cu + '" aria-pressed="' + (cu === r.cur) + '">' + cu + '</button>'; }).join('') + '</div>';
+  h += '<div class="rg" style="margin-bottom:6px">' + lateDocs(r.cust, r.cur).map(function (d) {
+    var on = r.ids.indexOf(d.id) >= 0;
+    return '<button class="r" data-a="rDoc" data-v="' + d.id + '" role="checkbox" aria-checked="' + on + '"><span class="check ' + (on ? 'on' : '') + '">' + (on ? '✓' : '') + '</span><div class="grow"><div class="t">' + t(d.kind) + ' ' + d.id + '</div><div class="sub">' + t('lateBy', daysWord(daysBetween(d.due, TODAY))) + '</div></div>' + fmtAmt(d.amt, d.cur) + '</button>';
+  }).join('') + '</div>';
+  var mark = markHtml(r.cust, r.cur); if (mark) h += '<div style="margin:6px 2px 12px">' + mark + '</div>';
+  var text = r.text != null ? r.text : message(r.cust, r.cur, r.ids, r.lang);
+  var mdir = r.lang === 'en' ? 'ltr' : 'rtl';
+  h += '<div class="between" style="margin-top:10px"><span class="lbl" style="margin:0">' + t('message') + '</span><span class="flex">' +
+    ['ar', 'en', 'he'].map(function (l) { return '<button class="seg" style="min-height:28px;padding:2px 9px" data-a="rLang" data-v="' + l + '" aria-pressed="' + (r.lang === l) + '" aria-label="' + t('msgLangLbl') + '">' + (l === 'ar' ? 'ع' : l === 'en' ? 'EN' : 'עב') + '</button>'; }).join('') +
+    (phone ? '<button class="link" data-a="rEdit">' + (r.edit ? t('done') : t('edit')) + '</button>' : '') + '</span></div>';
+  if (!phone || r.edit) h += '<textarea class="input" dir="' + mdir + '" data-in="rText" aria-label="' + t('message') + '">' + esc(text) + '</textarea>';
+  else h += '<div class="card" dir="' + mdir + '" style="white-space:pre-wrap;font-size:14px;background:var(--surface-2)">' + esc(text) + '</div>';
+  h += '<div class="sub" style="margin:8px 2px 4px">' + ic('link') + ' ' + t('statementLink') + ' · <span class="num">' + (LINKS[r.cust + '|' + r.cur] || '') + '</span></div>';
+  if (r.addNum && !c.phone) h += '<div class="field" style="margin-top:10px"><label>' + t('mobile') + '</label><input class="input" dir="ltr" inputmode="tel" placeholder="05X-XXX-XXXX" data-in="rNum" value="' + esc(r.num) + '"></div>';
+  return h;
+}
+function remindActions(f, phone) {
+  var r = S.r[f]; var c = CUSTS[r.cust]; var dis = S.state === 'error' ? ' disabled' : '';
+  if (r.ask && r.ask.indexOf('ok:') !== 0) {
+    var last = S.rem[r.cust + '|' + r.cur]; var n = daysBetween(last.date, TODAY);
+    return '<div class="confirm" role="group">' + (n === 0 ? t('askAgainToday', chName(last.ch)) : t('askAgain', daysWord(n), chName(last.ch))) + '<div class="flex"><button class="btn sec" data-a="rAskNo">' + t('cancel') + '</button><button class="btn" data-a="rAskOk" data-v="' + r.ask + '">' + t('remindAgain') + '</button></div></div>';
+  }
+  var wa = c.phone ? t('whatsapp') + ' <span class="num small">' + c.phone + '</span>' : (r.addNum ? t('whatsapp') : t('addMobile'));
+  var skip = r.inQueue ? '<button class="btn sec' + (phone ? ' wide' : '') + '" data-a="qSkip">' + t('skip') + '</button>' : '';
+  var btns = '<button class="btn' + (phone ? ' big wide' : '') + '" data-a="rSend" data-v="whatsapp"' + dis + '>' + ph('icon: WhatsApp mark') + ' ' + wa + '</button>' +
+    '<button class="btn sec' + (phone ? ' wide' : '') + '" data-a="rSend" data-v="mail"' + (c.email ? dis : ' disabled') + '>' + ic('email') + ' ' + (c.email ? t('mail') : t('addEmail')) + '</button>' +
+    '<button class="btn sec' + (phone ? ' wide' : '') + '" data-a="rSend" data-v="copy"' + dis + '>' + ic('copy') + ' ' + t('copy') + '</button>' + skip;
+  return btns;
+}
+function remindDrawer() {
+  var r = S.r.d; if (!r.open) { if (r.done) return ''; return ''; }
+  return '<div class="scrim" data-a="closeR"></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="remind"><div class="drawer-head"><h2>' + t('remindTitle', esc(CUSTS[r.cust].name)) + '</h2><button class="xbtn" data-a="closeR" aria-label="' + t('close') + '">✕</button></div><div class="drawer-body">' + remindBody('d', false) + '</div><div class="drawer-foot">' + remindActions('d', false) + '</div></aside>';
+}
+function remindSheet() {
+  var r = S.r.p; if (!r.open) return '';
+  var full = !!r.inQueue;
+  return '<div class="sheet-scrim"></div><div class="sheet' + (full ? ' full' : '') + '" role="dialog" aria-modal="true"><div class="sheet-head"><h2>' + t('remindTitle', esc(CUSTS[r.cust].name)) + '</h2><button class="xbtn" data-a="closeR" aria-label="' + t('close') + '">✕</button></div><div class="sheet-body">' + remindBody('p', true) + '</div><div class="sheet-foot">' + remindActions('p', true) + '</div></div>';
+}
+
+/* ---------- Remind: desktop screens ---------- */
+function owedTable() {
+  if (S.state === 'error' && false) return '';
+  var rows = DOCS.filter(function (d) { return S.state !== 'empty' || d.due >= TODAY; });
+  var h = '';
+  if (S.state === 'offline') h += '<div class="banner warn">' + ic('offline') + t('offlineShort') + '</div>';
+  h += '<div class="segbar" style="margin-bottom:12px" aria-label="' + t('groupLbl') + '">' + '<button data-a="dView" data-v="docs" aria-pressed="' + (S.dView === 'docs') + '">' + t('byDocs') + '</button><button data-a="dView" data-v="cust" aria-pressed="' + (S.dView === 'cust') + '">' + t('byCust') + '</button></div>';
+  if (S.dView === 'cust') {
+    var custs = ['rami', 'noor', 'yossi', 'sanaa'].filter(function (c) { return S.state !== 'empty' || c === 'sanaa'; });
+    h += '<table class="tbl"><thead><tr><th>' + t('colCustomer') + '</th><th></th><th class="amt">' + t('colAmt') + '</th><th></th></tr></thead><tbody>' + custs.map(function (c) {
+      var late = lateDocs(c); var curs = lateCurs(c); var all = DOCS.filter(function (d) { return d.cust === c; });
+      var byCur = {}; all.forEach(function (d) { byCur[d.cur] = (byCur[d.cur] || 0) + d.amt; });
+      return '<tr class="' + (S.flash === c ? 'flash' : '') + '"><td><button class="link" style="padding:0;font-size:15px;color:var(--text);font-weight:600" data-a="openR" data-v="' + c + '|">' + esc(CUSTS[c].name) + '</button><div>' + curs.map(function (cu) { return markHtml(c, cu); }).join('') + '</div></td><td>' + (late.length ? '<span class="chipx chip-over">' + t('lateDocs', late.length) + '</span>' : '') + '</td><td class="amt">' + Object.keys(byCur).map(function (k) { return '<div>' + fmtAmt(byCur[k], k) + '</div>'; }).join('') + '</td><td class="row-actions">' + (late.length ? '<button class="link" data-a="openR" data-v="' + c + '|">' + t('remind') + '</button>' : '') + '</td></tr>';
+    }).join('') + '</tbody></table>';
+    return h;
+  }
+  if (!rows.filter(function (d) { return d.due < TODAY; }).length && S.state === 'empty') h += '<p class="muted small">' + t('noLate') + '</p>';
+  h += '<table class="tbl"><thead><tr><th>' + t('colCustomer') + '</th><th>' + t('colDoc') + '</th><th>' + t('colDue') + '</th><th class="amt">' + t('colAmt') + '</th><th></th></tr></thead><tbody>' + rows.map(function (d) {
+    var late = S.state !== 'empty' && d.due < TODAY;
+    return '<tr class="' + (S.flash === d.cust ? 'flash' : '') + '"><td><button class="link" style="padding:0;font-size:15px;color:var(--text);font-weight:600" data-a="dCust" data-v="' + d.cust + '">' + esc(CUSTS[d.cust].name) + '</button>' + (late ? '<div>' + markHtml(d.cust, d.cur) + '</div>' : '') + '</td><td>' + t(d.kind) + ' <span class="num">' + d.id + '</span></td><td>' + shortDate(d.due) + (late ? ' <span class="chipx chip-over">' + t('lateBy', daysWord(daysBetween(d.due, TODAY))) + '</span>' : '') + '</td><td class="amt">' + fmtAmt(d.amt, d.cur) + '</td><td><div class="row-actions">' + (late ? '<button class="link" data-a="openR" data-v="' + d.cust + '|' + d.cur + '">' + t('remind') + '</button>' : '') + '<button class="link">' + t('recordPay') + '</button></div></td></tr>';
+  }).join('') + '</tbody></table>';
+  return h;
+}
+function incomeTabs(cur) {
+  return '<div class="tabs">' + [['collect', 'tabCollect'], ['inv', 'tabInvoices'], ['collected', 'tabCollected'], ['toissue', 'tabToIssue'], ['docs', 'tabDocs']].map(function (x) { return '<button ' + (x[0] === cur ? 'aria-current="page"' : '') + '>' + t(x[1]) + '</button>'; }).join('') + '</div>';
+}
+function deskRemind() {
+  var h = portalChrome(S.dScreen === 'home' ? 'home' : S.dScreen === 'custPage' ? 'customers' : 'income') + '<div class="page">';
+  if (S.dScreen === 'home') {
+    var lc = lateCusts();
+    h += '<h1>' + t('home') + '</h1><p class="small muted">' + ph('still: Business Home layout A as built (MUT-2085) — unchanged parts omitted') + '</p>';
+    h += weekCard(false);
+      (lc.length ? lc.map(function (c) { var oldest = lateDocs(c).reduce(function (a, d) { return d.due < a ? d.due : a; }, '9999'); return '<div class="r"><div class="grow"><div class="t">' + esc(CUSTS[c].name) + '</div><div class="sub">' + t('lateBy', daysWord(daysBetween(oldest, TODAY))) + ' ' + lateCurs(c).map(function (cu) { return markHtml(c, cu); }).join(' ') + '</div></div><button class="link" data-a="openR" data-v="' + c + '|">' + t('remind') + '</button></div>'; }).join('') : '<div class="r muted">' + t('noLate') + '</div>') + '</div></section>';
+  } else if (S.dScreen === 'custPage') {
+    var c = S.dCustId || 'rami';
+    h += '<h1>' + esc(CUSTS[c].name) + '</h1><p class="sub">' + (CUSTS[c].phone || '—') + ' · ' + (CUSTS[c].email || '—') + '</p>';
+    h += '<section class="box" style="padding:16px;max-width:640px;margin-top:12px"><h2 style="font-size:17px;margin:0 0 10px">' + t('toCollectSec') + '</h2>' + collectBlock(c, false) + histBlock(c) + '</section>';
+  } else {
+    h += '<h1>' + t('income') + '</h1>' + incomeTabs('collect') + owedTable();
+  }
+  return h + '</div>' + remindDrawer();
+}
+function collectBlock(c, phone) {
+  var all = DOCS.filter(function (d) { return d.cust === c && (S.state !== 'empty' || d.due >= TODAY); });
+  var curs = []; all.forEach(function (d) { if (curs.indexOf(d.cur) < 0) curs.push(d.cur); });
+  return curs.map(function (cu) {
+    var docs = all.filter(function (d) { return d.cur === cu; }); var late = lateDocs(c, cu);
+    return '<div class="rg" style="margin-bottom:10px">' + docs.map(function (d) { var l = d.due < TODAY && S.state !== 'empty'; return '<div class="r"><div class="grow"><div>' + t(d.kind) + ' <span class="num">' + d.id + '</span></div><div class="sub">' + (l ? '<span class="chipx chip-over">' + t('lateBy', daysWord(daysBetween(d.due, TODAY))) + '</span>' : t('notDue', shortDate(d.due))) + '</div></div>' + fmtAmt(d.amt, d.cur) + '</div>'; }).join('') +
+      (late.length ? '<div class="r"><div class="grow">' + markHtml(c, cu) + '</div><button class="' + (phone ? 'btn' : 'link') + '" data-a="openR" data-v="' + c + '|' + cu + '">' + ic('bell') + ' ' + t('remind') + (curs.length > 1 ? ' · ' + cu : '') + '</button></div>' : '') + '</div>';
+  }).join('');
+}
+function histBlock(c) {
+  var log = S.remLog.filter(function (x) { return x.key.split('|')[0] === c; }).slice().reverse();
+  var h = '<button class="addrow" data-a="hist" aria-expanded="' + S.histOpen + '">' + t('history') + ' · ' + log.length + (S.histOpen ? ' ▴' : ' ▾') + '</button>';
+  if (S.histOpen) h += '<div class="rg">' + (log.length ? log.map(function (x) { return '<div class="r">' + ic(x.ch === 'whatsapp' ? 'share' : x.ch === 'mail' ? 'email' : 'copy') + '<div class="grow"><div>' + fmtDate(x.date) + ' · ' + chName(x.ch) + '</div><div class="sub">' + x.docs.join(', ') + ' · ' + x.key.split('|')[1] + '</div></div></div>'; }).join('') : '<div class="r muted">' + t('noHistory') + '</div>') + '</div>';
+  return h;
+}
+function weekCard(phone) {
+  var lc = lateCusts();
+  if (S.week.hidden) return '<p class="small muted">' + ph('wireframe: card hidden this week') + ' <button class="seg" data-a="weekNext">' + t('wfNextWeek') + '</button></p>';
+  if (!lc.length) return '';
+  var rows = lc.map(function (c) { var oldest = lateDocs(c).reduce(function (a, d) { return d.due < a ? d.due : a; }, '9999'); return '<div class="' + (phone ? 'p-row" style="padding-inline:0' : 'r') + '"><div class="grow" style="flex:1"><div class="t">' + esc(CUSTS[c].name) + '</div><div class="sub">' + t('lateBy', daysWord(daysBetween(oldest, TODAY))) + '</div>' + lateCurs(c).map(function (cu) { return markHtml(c, cu); }).join('') + '</div><button class="link" data-a="openR" data-v="' + c + '|">' + t('remind') + '</button></div>'; }).join('');
+  var head = '<div class="between"><b style="font-size:' + (phone ? '16' : '17') + 'px">' + t('lateGroup') + '</b><button class="xbtn" data-a="weekHide" aria-label="' + t('hideWeek') + '" title="' + t('hideWeek') + '">✕</button></div>';
+  var cta = '<button class="btn' + (phone ? ' wide' : '') + '" style="margin-top:10px" data-a="queue">' + t('remindOneByOne') + '</button>';
+  return phone ? '<div class="card">' + head + rows + cta + '</div>' : '<section class="box" style="padding:14px;max-width:620px;margin-top:12px">' + head + '<div class="rg" style="margin-top:10px">' + rows + '</div>' + cta + '</section>';
+}
+/* ---------- Remind: phone screens ---------- */
+function phoneRemind() {
+  var h = '', tab = 'income';
+  if (S.pScreen === 'home') {
+    tab = 'home'; var lc = lateCusts();
+    h += '<div class="p-head"><h1>' + t('home') + '</h1></div><div class="p-sec">' + ph('still: Home as built — other cards omitted', true) + weekCard(true) + '</div>';
+      '<div class="card"><div class="between"><b>' + t('lateGroup') + '</b>' + (S.alt === 'C' && lc.length ? '<button class="link" data-a="queue">' + t('remindOneByOne') + '</button>' : '') + '</div>' +
+      (lc.length ? lc.map(function (c) { var oldest = lateDocs(c).reduce(function (a, d) { return d.due < a ? d.due : a; }, '9999'); return '<div class="p-row" style="padding-inline:0"><div class="grow" style="flex:1"><div class="t">' + esc(CUSTS[c].name) + '</div><div class="sub">' + t('lateBy', daysWord(daysBetween(oldest, TODAY))) + '</div>' + lateCurs(c).map(function (cu) { return markHtml(c, cu); }).join('') + '</div><button class="link" data-a="openR" data-v="' + c + '|">' + t('remind') + '</button></div>'; }).join('') : '<p class="muted">' + t('noLate') + '</p>') + '</div></div>';
+  } else if (S.pScreen === 'cust') {
+    tab = 'customers'; var c = S.pCustId || 'rami';
+    h += '<div class="p-head"><button class="p-back" data-a="pStart" data-v="owed" aria-label="' + t('back') + '">‹</button><h1 style="font-size:20px">' + esc(CUSTS[c].name) + '</h1></div><div class="p-sec">';
+    h += '<p class="lbl">' + t('toCollectSec') + '</p>' + collectBlock(c, true);
+    h += histBlock(c);
+    h += '<div class="sp"></div><div class="rg"><div class="r">' + ic('statement') + '<div class="grow">' + t('statementLink') + '</div><span class="muted">›</span></div></div></div>';
+  } else if (S.pScreen === 'custList') {
+    tab = 'customers';
+    h += '<div class="p-head"><h1>' + t('customers') + '</h1></div><div class="p-sec"><div class="rg">' + ['rami', 'noor', 'yossi', 'sanaa'].map(function (c) { var late = lateDocs(c); return '<button class="r" data-a="pCust" data-v="' + c + '"><div class="grow"><div class="t">' + esc(CUSTS[c].name) + '</div>' + lateCurs(c).map(function (cu) { return markHtml(c, cu); }).join('') + '</div>' + (late.length ? '<span class="chipx chip-over">' + t('lateDocs', late.length) + '</span>' : '') + '<span class="muted">›</span></button>'; }).join('') + '</div></div>';
+  } else {
+    h += '<div class="p-head"><h1>' + t('income') + '</h1></div><div class="p-tabs"><button aria-current="page">' + t('tabCollect') + '</button><button>' + t('tabCollected') + '</button><button>' + t('tabToIssue') + '</button><button>' + t('tabDocs') + '</button></div><div class="p-sec">';
+    if (S.state === 'offline') h += '<div class="banner warn">' + ic('offline') + t('offlineShort') + '</div>';
+    h += '<div class="segbar" style="margin-bottom:10px">' + seg('pView', 'docs', S.pView, t('byDocs')) + seg('pView', 'cust', S.pView, t('byCust')) + '</div>';
+    var rows = DOCS.filter(function (d) { return S.state !== 'empty' || d.due >= TODAY; });
+    if (S.state === 'empty') h += '<p class="muted small">' + t('noLate') + '</p>';
+    if (S.pView === 'cust') {
+      h += '<div class="rg">' + ['rami', 'noor', 'yossi', 'sanaa'].filter(function (c) { return S.state !== 'empty' || c === 'sanaa'; }).map(function (c) { var late = lateDocs(c); var byCur = {}; DOCS.filter(function (d) { return d.cust === c; }).forEach(function (d) { byCur[d.cur] = (byCur[d.cur] || 0) + d.amt; }); return '<div class="p-row' + (S.flash === c ? '" style="background:var(--lav)' : '') + '"><div style="flex:1;min-width:0"><button class="link" style="padding:0;min-height:0;color:var(--text);font-weight:600;font-size:16px" data-a="pCust" data-v="' + c + '">' + esc(CUSTS[c].name) + '</button><div class="sub">' + (late.length ? '<span class="chipx chip-over">' + t('lateDocs', late.length) + '</span>' : '') + '</div>' + lateCurs(c).map(function (cu) { return markHtml(c, cu); }).join('') + '</div><div style="text-align:end">' + Object.keys(byCur).map(function (k) { return '<div>' + fmtAmt(byCur[k], k) + '</div>'; }).join('') + (late.length ? '<div><button class="link" data-a="openR" data-v="' + c + '|">' + t('remind') + '</button></div>' : '') + '</div></div>'; }).join('') + '</div></div>';
+    } else
+    h += '<div class="rg">' + rows.map(function (d) {
+      var late = d.due < TODAY && S.state !== 'empty';
+      return '<div class="p-row' + (S.flash === d.cust ? '" style="background:var(--lav)' : '') + '"><div style="flex:1;min-width:0"><button class="link" style="padding:0;min-height:0;color:var(--text);font-weight:600;font-size:16px" data-a="pCust" data-v="' + d.cust + '">' + esc(CUSTS[d.cust].name) + '</button><div class="sub">' + t(d.kind) + ' <span class="num">' + d.id + '</span>' + (late ? ' <span class="chipx chip-over">' + t('lateBy', daysWord(daysBetween(d.due, TODAY))) + '</span>' : ' · ' + t('notDue', shortDate(d.due))) + '</div>' + (late ? markHtml(d.cust, d.cur) : '') + '</div><div style="text-align:end">' + fmtAmt(d.amt, d.cur) + (late ? '<div><button class="link" data-a="openR" data-v="' + d.cust + '|' + d.cur + '">' + t('remind') + '</button></div>' : '') + '</div></div>';
+    }).join('') + '</div></div>';
+  }
+  var overlay = remindSheet();
+  if (S.r.p.done) overlay += '<div class="sheet-scrim"></div><div class="sheet"><div class="sheet-body" style="text-align:center;padding:30px">' + ph('still: queue finished', true) + '<h2>' + t('queueDone') + '</h2><button class="btn wide" data-a="closeR">' + t('done') + '</button></div></div>';
+  if (S.handoff && S.handoff.f === 'p') overlay += '<div class="handoff"><p class="small" style="opacity:.7">' + t('handoffNote') + '</p><div class="bubble" dir="auto">' + esc(S.handoff.text) + '</div><button class="btn" data-a="handoffBack">' + t('backToApp') + '</button></div>';
+  var chips = ' · ' + t('startFrom') + ' ' + seg('pStart', 'owed', S.pScreen, t('fromOwed')) + seg('pStart', 'home', S.pScreen, t('fromHome')) + seg('pStart', 'cust', S.pScreen, t('fromCust'));
+  return phoneFrame('p', t('phoneLabel'), h, { tab: tab, overlay: overlay, chips: chips });
+}
+
+/* ---------- Quote ---------- */
+var QLINES = [['qLine1', 1, 600000], ['qLine2', 2, 85000]];
+function quoteDoc(compact) {
+  var lines = QLINES.map(function (l) { return '<div class="between small" style="padding:6px 0;border-bottom:1px solid var(--line)"><span>' + t(l[0]) + ' <span class="muted">× ' + l[1] + '</span></span>' + fmtAmt(l[1] * l[2], 'ILS') + '</div>'; }).join('');
+  var valid = S.q.status === 'expired' ? '2026-12-10' : '2027-01-14';
+  return '<div class="between"><span>' + ph('still: business logo plate') + '</span><span class="small muted">' + t('notTaxDoc') + '</span></div>' +
+    '<h2 style="margin:10px 0 2px;font-size:20px">' + t('qTitle') + '</h2><div class="sub">' + t('profileName') + ' · ' + t('qDate') + ' ' + fmtDate('2026-11-25') + '</div><div class="sub">' + t('validUntil') + ' ' + fmtDate(valid) + '</div><div class="sub">' + t('qTo') + ': مطعم زيتونة</div>' +
+    (compact && !S.q.details ? '<button class="link" data-a="qDetails" style="padding:0">' + t('showDetails') + ' ▾</button>' : '<div style="margin-top:10px">' + lines + '<div class="between small" style="padding-top:6px"><span>' + t('beforeVat') + '</span>' + fmtAmt(770000, 'ILS') + '</div><div class="between small"><span>' + t('vat') + '</span>' + fmtAmt(138600, 'ILS') + '</div></div>') +
+    '<div class="between" style="margin-top:8px;font-weight:700"><span>' + t('total') + '</span><span class="big-num" style="font-size:22px">' + fmtAmt(908600, 'ILS') + '</span></div>';
+}
+function acceptBlock() {
+  var st = S.q.status, h = '';
+  if (S.state === 'empty') return '<div class="card" style="text-align:center">' + ph('still: link no longer works', true) + '<p>' + t('linkGone') + '</p></div>';
+  if (st === 'accepted') return '<div class="banner ok" role="status">' + ic('lock') + '<span>' + t('acceptedBy', esc(S.q.acceptedBy), fmtDate(TODAY) + (S.lang === 'ar' ? '، ' : ', ') + S.q.at) + '</span></div>';
+  if (st === 'expired') return '<div class="banner warn">' + t('expiredOn', fmtDate('2026-12-10')) + '</div><p class="small">' + t('businessPhone') + '</p>';
+  if (st === 'cancelled') return '<div class="banner warn">' + t('cancelledQ') + '</div>';
+  if (S.state === 'offline') h += '<div class="banner warn">' + ic('offline') + t('offline') + '</div>';
+  if (S.q.err) h += '<div class="banner err" role="alert">' + t('notSaved') + '</div>';
+  h += '<div class="field"><label for="qn">' + t('yourName') + '</label><input id="qn" class="input" data-in="qName" autocomplete="name" value="' + esc(S.q.name) + '">' + (S.q.nameErr ? '<div class="small" style="color:var(--rose-ink)">' + t('qNameShort') + '</div>' : '') + '</div>';
+  h += '<button class="btn big wide" data-a="qAccept"' + (S.state === 'offline' ? ' disabled' : '') + '>' + t('acceptQuote') + '</button>';
+  return h;
+}
+function custQuotePhone() {
+  var st = S.q.status; var h = '<div style="padding:4px 14px 8px"><div style="background:var(--surface-2);border-radius:12px;padding:8px 12px;font-size:13px;text-align:center" dir="ltr">🔒 mtb3a.com/q#Zt8Q…</div></div><div class="p-sec">';
+  var overlay = '';
+  if (S.alt === 'C' && st === 'open' && S.state !== 'empty') {
+    h += '<div class="card" style="border-color:var(--accent)"><div class="sub">' + t('qTitle') + ' · ' + t('profileName') + '</div><div class="big-num">' + fmtAmt(908600, 'ILS') + '</div><div class="sub" style="margin-bottom:10px">' + t('validUntil') + ' ' + fmtDate('2027-01-14') + '</div>' + acceptBlock() + '</div><div class="card">' + quoteDoc(true) + '</div>';
+  } else if (S.alt === 'B' && st === 'open' && S.state !== 'empty') {
+    h += '<div class="card">' + quoteDoc(false) + '</div>';
+    if (S.q.err || S.state === 'offline') h += acceptBlockBanners();
+    overlay += '<div style="position:absolute;bottom:0;left:0;right:0;padding:12px 16px 28px;background:var(--glass);backdrop-filter:blur(20px);border-top:1px solid var(--line);z-index:6" class="between"><span class="big-num" style="font-size:18px">' + fmtAmt(908600, 'ILS') + '</span><button class="btn" data-a="qSheet">' + t('accept') + '</button></div>';
+    if (S.q.sheet) overlay += '<div class="sheet-scrim" data-a="qSheet"></div><div class="sheet" role="dialog" aria-modal="true"><div class="sheet-head"><h2>' + t('acceptQuote') + '</h2><button class="xbtn" data-a="qSheet">✕</button></div><div class="sheet-body">' + acceptBlock() + '</div></div>';
+  } else {
+    h += '<div class="card">' + quoteDoc(false) + '</div><div class="card">' + acceptBlock() + '</div>';
+  }
+  h += '</div>';
+  var chips = ' · ' + t('qLinkState') + ' ' + ['open', 'expired', 'accepted', 'cancelled'].map(function (s) { return seg('qStatus', s, st, t('q' + s.charAt(0).toUpperCase() + s.slice(1))); }).join('');
+  return phoneFrame('q1', t('custPhone'), h, { nobar: true, overlay: overlay, chips: chips });
+}
+function acceptBlockBanners() { var h = ''; if (S.state === 'offline') h += '<div class="banner warn">' + t('offline') + '</div>'; if (S.q.err) h += '<div class="banner err">' + t('notSaved') + '</div>'; return h; }
+function ownerQuoteState() {
+  if (S.q.status === 'accepted') return '<div class="banner ok">' + ic('check') + '<span>' + t('acceptedBy', esc(S.q.acceptedBy), fmtDate(TODAY) + (S.lang === 'ar' ? '، ' : ', ') + S.q.at) + '</span></div>';
+  if (S.q.status === 'expired') return '<p><span class="chipx chip-warn">' + t('qExpired') + '</span></p>';
+  if (S.q.status === 'cancelled') return '<p><span class="chipx chip-neu">' + t('qCancelled') + '</span></p>';
+  return '<p class="sub">' + ic('share') + ' ' + t('sharedOn', shortDate('2026-11-25')) + '</p><p class="small muted">' + t('waitingAccept') + '</p><button class="link" style="padding:0" data-a="qMark">' + t('markAccepted') + '</button>';
+}
+function ownerQuotePhone() {
+  var h = '', overlay = '';
+  if (S.q.ownerScreen === 'issue') {
+    h += '<div class="p-head"><button class="p-back" data-a="qIssueClose">‹</button><h1 style="font-size:20px">' + t('issueFromQuote') + '</h1></div><div class="p-sec">' + ph('screen: ' + t('issueDrawerStub'), true) + '<div class="card">' + quoteDoc(false) + '</div></div>';
+  } else {
+    h += '<div class="p-head"><button class="p-back">‹</button><h1 style="font-size:20px">' + t('qTitle') + '</h1></div><div class="p-sec"><div class="card"><div class="sub">مطعم زيتونة</div><div class="big-num">' + fmtAmt(908600, 'ILS') + '</div>' + ownerQuoteState() + '</div>' +
+      (S.q.status !== 'cancelled' ? '<button class="btn big wide" data-a="qIssue">' + t('issueFromQuote') + '</button>' : '') + '</div>';
+  }
+  if (S.q.push) overlay += '<button class="push" data-a="qPushTap"><span class="small muted">MTB3A · ' + t('lockScreen') + '</span><b>' + t('pushAccepted', 'مطعم زيتونة') + '</b><span class="small">' + esc(S.q.acceptedBy) + '</span></button>';
+  return phoneFrame('q2', t('ownerPhone'), h, { tab: 'income', overlay: overlay });
+}
+function deskQuote() {
+  var h = portalChrome('income', S.q.status === 'accepted') + '<div class="page"><h1>' + t('income') + '</h1>' + incomeTabs('docs');
+  h += '<table class="tbl"><tbody><tr class="flash"><td>' + ic('quote') + ' ' + t('qTitle') + '</td><td>مطعم زيتونة</td><td>' + (S.q.status === 'accepted' ? '' : S.q.status === 'expired' ? '<span class="chipx chip-warn">' + t('qExpired') + '</span>' : '') + '</td><td class="amt">' + fmtAmt(908600, 'ILS') + '</td></tr><tr><td>' + t('taxInv') + ' 1058</td><td>سناء خوري</td><td></td><td class="amt">' + fmtAmt(90000, 'ILS') + '</td></tr><tr><td>' + t('taxInv') + ' 1055</td><td>Al-Noor Trading Ltd</td><td></td><td class="amt">' + fmtAmt(351000, 'ILS') + '</td></tr></tbody></table></div>';
+  h += '<aside class="drawer doc" style="animation:none" aria-label="document panel"><div class="drawer-head"><h2>' + t('qTitle') + '</h2></div><div class="drawer-body" style="display:grid;grid-template-columns:240px 1fr;gap:18px"><div>' + ownerQuoteState() + (S.q.status !== 'cancelled' ? '<button class="btn wide" data-a="qIssue">' + t('issueFromQuote') + '</button>' : '') + '</div><div class="paper">' + quoteDoc(false).replace(/var\(--line\)/g, '#eee') + '</div></div></aside>';
+  if (S.q.bell) h += '<div class="box" style="position:absolute;top:64px;inset-inline-end:200px;width:340px;z-index:25;box-shadow:var(--shadow);padding:8px"><p class="lbl" style="padding:4px 8px">' + t('bellTitle') + '</p><div class="rg">' + (S.q.status === 'accepted' ? '<button class="r" data-a="bell">' + ic('quote') + '<div class="grow"><div>' + t('pushAccepted', 'مطعم زيتونة') + '</div><div class="sub">' + S.q.at + '</div></div></button>' : '<div class="r muted">—</div>') + '</div></div>';
+  if (S.q.issue) h += '<div class="scrim" data-a="qIssueClose"></div><aside class="drawer" role="dialog"><div class="drawer-head"><h2>' + t('issueFromQuote') + '</h2><button class="xbtn" data-a="qIssueClose">✕</button></div><div class="drawer-body">' + ph('drawer: ' + t('issueDrawerStub'), true) + '</div></aside>';
+  return h;
+}
+
+/* ---------- Cheque ---------- */
+function reasonListHtml(searchOnly) {
+  var q = (S.c.search || '').trim().toLowerCase();
+  var list = REASONS.filter(function (r) { return !q || String(r[0]) === q || (r[2] + r[3] + r[4]).toLowerCase().indexOf(q) >= 0; });
+  return '<div class="rg">' + list.map(function (r) { var on = S.c.reason === r[0]; return '<button class="r" data-a="cReason" data-v="' + r[0] + '" role="radio" aria-checked="' + on + '"><span class="radio ' + (on ? 'on' : '') + '"></span><div class="grow">' + reasonLabel(r[0]) + '</div><span class="num small muted">' + r[0] + '</span></button>'; }).join('') +
+    '<button class="r" data-a="cReason" data-v="other" role="radio" aria-checked="' + (S.c.reason === 'other') + '"><span class="radio ' + (S.c.reason === 'other' ? 'on' : '') + '"></span><div class="grow">' + t('cOther') + '</div></button></div>';
+}
+function reasonChips() {
+  var common = REASONS.filter(function (r) { return r[1]; });
+  var h = '<div class="chips" role="radiogroup">' + common.map(function (r) { return '<button class="ch ' + (S.c.reason === r[0] ? 'on' : '') + '" data-a="cReason" data-v="' + r[0] + '" role="radio" aria-checked="' + (S.c.reason === r[0]) + '">' + reasonLabel(r[0]) + ' <span class="num small muted">' + r[0] + '</span></button>'; }).join('') + '</div>';
+  h += '<button class="addrow" data-a="cMore">' + t('cMore') + (S.c.more ? ' ▴' : ' ▾') + '</button>';
+  if (S.c.more) h += '<div class="rg">' + REASONS.filter(function (r) { return !r[1]; }).map(function (r) { var on = S.c.reason === r[0]; return '<button class="r" data-a="cReason" data-v="' + r[0] + '"><span class="radio ' + (on ? 'on' : '') + '"></span><div class="grow">' + reasonLabel(r[0]) + '</div><span class="num small muted">' + r[0] + '</span></button>'; }).join('') + '<button class="r" data-a="cReason" data-v="other"><span class="radio ' + (S.c.reason === 'other' ? 'on' : '') + '"></span><div class="grow">' + t('cOther') + '</div></button></div>';
+  return h;
+}
+function feeFields() {
+  return '<div class="field"><label>' + t('cDate') + '</label><button class="input" style="text-align:start">' + ic('calendar') + ' ' + fmtDate(TODAY) + '</button></div>' +
+    '<div class="field"><label>' + t('cFee') + ' · ' + t('optional') + '</label><input class="input num" style="direction:ltr;display:block" inputmode="decimal" placeholder="0.00 ₪" data-in="cFee" value="' + esc(S.c.fee) + '"></div>' +
+    '<div class="rg"><div class="r"><div class="grow"><div>' + t('cFeeExp') + '</div><div class="sub">' + t('cFeeExpSub') + '</div></div><button class="switch ' + (S.c.feeExp ? 'on' : '') + '" role="switch" aria-checked="' + S.c.feeExp + '" data-a="cFeeExp" aria-label="' + t('cFeeExp') + '"></button></div></div>';
+}
+function bounceForm() {
+  var h = '';
+  if (S.c.err) h += '<div class="banner err" role="alert">' + t('saveErr') + '</div>';
+  if (S.state === 'offline') h += '<div class="banner warn">' + ic('offline') + t('offline') + '</div>';
+  if (S.alt === 'B') {
+    h += '<p class="small muted">' + t('cStep', S.c.step) + '</p>';
+    if (S.c.step === 1) h += '<p class="lbl">' + t('cReason') + '</p><input class="input" data-in="cSearch" placeholder="' + t('cSearch') + '" value="' + esc(S.c.search) + '" style="margin-bottom:10px"><div id="reasonList">' + reasonListHtml() + '</div>';
+    else if (S.c.step === 2) h += feeFields();
+    else h += chequeSummary(true);
+  } else if (S.alt === 'C') {
+    h += '<p class="lbl">' + t('cReason') + '</p><input class="input" data-in="cSearch" placeholder="' + t('cSearch') + '" value="' + esc(S.c.search) + '" style="margin-bottom:10px"><div id="reasonList">' + reasonListHtml() + '</div><div class="sp"></div>' + feeFields();
+  } else {
+    h += '<p class="lbl">' + t('cReason') + '</p>' + reasonChips() + '<div class="sp"></div>' + feeFields();
+  }
+  if (S.c.reason === 'other' && (S.alt !== 'B' || S.c.step === 1)) h += '<div class="field" style="margin-top:12px"><label>' + t('cOther') + '</label><input class="input" data-in="cOther" placeholder="' + t('cOtherPh') + '" value="' + esc(S.c.other) + '"></div>';
+  return h;
+}
+function bounceFoot(phone) {
+  var dis = (S.state === 'offline' || !S.c.reason) ? ' disabled' : '';
+  var w = phone ? ' big wide' : '';
+  if (S.alt === 'B') {
+    if (S.c.step < 3) return (S.c.step > 1 ? '<button class="btn sec' + w + '" data-a="cStep" data-v="' + (S.c.step - 1) + '">' + t('back') + '</button>' : '') + '<button class="btn' + w + '" data-a="cStep" data-v="' + (S.c.step + 1) + '"' + (S.c.reason ? '' : ' disabled') + '>' + t('next') + '</button>';
+    return '<button class="btn sec' + w + '" data-a="cStep" data-v="2">' + t('back') + '</button><button class="btn danger' + w + '" data-a="cSave"' + dis + '>' + t('markBounced') + '</button>';
+  }
+  return '<button class="btn danger' + w + '" data-a="cSave"' + dis + '>' + t('markBounced') + '</button>';
+}
+function chequeSummary(review) {
+  var b = S.c.status === 'bounced';
+  var h = '<div class="rg">' +
+    '<div class="r"><div class="grow muted small">' + t('chqFrom') + '</div><div>رامي حداد</div></div>' +
+    '<div class="r"><div class="grow muted small">' + t('colAmt') + '</div>' + fmtAmt(300000, 'ILS') + '</div>' +
+    '<div class="r"><div class="grow muted small">' + t('bankLbl') + '</div><div>' + t('bankVal') + '</div></div>' +
+    '<div class="r"><div class="grow muted small">' + t('chqDate') + '</div><div>' + fmtDate('2026-12-10') + '</div></div>' +
+    '<div class="r"><div class="grow muted small">' + t('deposited') + '</div><div>' + fmtDate('2026-12-11') + '</div></div>';
+  if (b || review) h += '<div class="r"><div class="grow muted small">' + t('cReason') + '</div><div>' + (S.c.reason === 'other' ? esc(S.c.other || t('cOther')) : reasonLabel(S.c.reason)) + ' <span class="num small muted">' + (S.c.reason !== 'other' ? S.c.reason : '') + '</span></div></div><div class="r"><div class="grow muted small">' + t('cDate') + '</div><div>' + fmtDate(TODAY) + '</div></div>' +
+    (S.c.fee ? '<div class="r"><div class="grow muted small">' + t('cFee') + '</div><div>' + fmtAmt(Math.round(parseFloat(S.c.fee) * 100) || 0, 'ILS') + (S.c.feeExp ? ' · ' + t('feeExpLink') : '') + '</div></div>' : '');
+  h += '</div>';
+  if (b) h += '<div class="banner warn" style="margin-top:12px">' + t('cResultOwed', fmtAmt(300000, 'ILS'), 'رامي حداد') + '</div><button class="link" data-a="cUndo">' + t('cUndo') + '</button> <button class="link">' + t('receipt0388') + '</button>';
+  return h;
+}
+function chequeView(phone) {
+  var b = S.c.status === 'bounced';
+  var head = '<p>' + (b ? '<span class="chipx chip-over">' + t('bounced') + '</span>' : S.c.status === 'cleared' ? t('cleared') : t('depositedOn', shortDate('2026-12-11'))) + '</p>';
+  var acts = (!b && S.c.status !== 'cleared') ? '<div class="' + (phone ? '' : 'flex') + '" style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn sec' + (phone ? ' wide' : '') + '" data-a="cCleared">' + t('cleared') + '</button><button class="btn sec' + (phone ? ' wide' : '') + '" data-a="cBounce" style="color:var(--rose-ink)">' + t('bounced') + '</button></div>' : '';
+  return head + chequeSummary(false) + acts;
+}
+function chequeRows(frame) {
+  var h = '';
+  if (S.alt === 'C' && S.c.prompt && S.c.status === 'deposited' && S.state !== 'empty') h += '<div class="banner warn" style="align-items:center"><span style="flex:1">' + ic('cheque') + ' ' + t('cPrompt') + '</span><button class="btn sec" data-a="cCleared">' + t('cleared') + '</button><button class="btn sec" data-a="cBounce">' + t('bounced') + '</button></div>';
+  if (S.state === 'empty') return h + '<p class="muted">' + t('noCheques') + '</p>';
+  var st = S.c.status === 'bounced' ? '<span class="chipx chip-over">' + t('bounced') + '</span>' : S.c.status === 'cleared' ? t('cleared') : t('depositedOn', shortDate('2026-12-11'));
+  if (frame === 'd') return h + '<table class="tbl"><tbody><tr><td><button class="link" style="padding:0;color:var(--text);font-weight:600" data-a="cOpen">' + ic('cheque') + ' ' + t('chqTitle') + '</button><div class="sub">رامي حداد</div></td><td>' + st + '</td><td class="amt">' + fmtAmt(300000, 'ILS') + '</td></tr><tr><td>' + ic('cheque') + ' ' + t('taxInv') + ' 1040 · ' + t('cleared') + '<div class="sub">سناء خوري</div></td><td>' + t('cleared') + '</td><td class="amt">' + fmtAmt(120000, 'ILS') + '</td></tr></tbody></table>';
+  return h + '<div class="rg"><button class="r" data-a="cOpen"><div class="grow"><div class="t">' + t('chqTitle') + '</div><div class="sub">رامي حداد · ' + st + '</div></div>' + fmtAmt(300000, 'ILS') + '</button><div class="r"><div class="grow"><div class="t">شيك 003981</div><div class="sub">سناء خوري · ' + t('cleared') + '</div></div>' + fmtAmt(120000, 'ILS') + '</div></div>';
+}
+function deskCheque() {
+  var h = portalChrome('income') + '<div class="page"><h1>' + t('income') + '</h1>' + incomeTabs('collected') + chequeRows('d') + '</div>';
+  var o = S.c.open;
+  if (o) {
+    var title = o === 'bounce' ? t('markBounced') + ' · 004512' : t('chqTitle');
+    h += '<div class="scrim" data-a="cClose"></div><aside class="drawer" role="dialog" aria-modal="true"><div class="drawer-head"><h2>' + title + '</h2><button class="xbtn" data-a="cClose">✕</button></div><div class="drawer-body">' + (o === 'bounce' ? bounceForm() : chequeView(false)) + '</div>' + (o === 'bounce' ? '<div class="drawer-foot">' + '<button class="btn sec" data-a="cOpen">' + t('cancel') + '</button>' + bounceFoot(false) + '</div>' : '') + '</aside>';
+  }
+  return h;
+}
+function phoneCheque() {
+  var h = '<div class="p-head"><h1>' + t('income') + '</h1></div><div class="p-tabs"><button>' + t('tabCollect') + '</button><button aria-current="page">' + t('tabCollected') + '</button><button>' + t('chequesTab') + '</button></div><div class="p-sec">' + chequeRows('p') + '</div>';
+  var o = S.c.pOpen, overlay = '';
+  if (o === 'view') overlay = '<div class="sheet-scrim" data-a="cClose"></div><div class="sheet" role="dialog"><div class="sheet-head"><h2>' + t('chqTitle') + '</h2><button class="xbtn" data-a="cClose">✕</button></div><div class="sheet-body">' + chequeView(true) + '</div></div>';
+  if (o === 'bounce') overlay = '<div class="sheet-scrim"></div><div class="sheet' + (S.alt === 'B' ? ' full' : '') + '" role="dialog" aria-modal="true"><div class="sheet-head"><h2>' + t('markBounced') + '</h2><button class="xbtn" data-a="cClose">✕</button></div><div class="sheet-body">' + bounceForm() + '</div><div class="sheet-foot">' + bounceFoot(true) + '</div></div>';
+  return phoneFrame('p', t('phoneLabel'), h, { tab: 'income', overlay: overlay });
+}
+
+function renderPage() {
+  var h = topBar(t('pageTitle'), t('pageSub'), PARTS.map(function (p) { return [p[0], t(p[1])]; })) + '<main class="wf-main">' + finalCard();
+  h += '<div class="stage">';
+  if (S.part === 'remind') h += deskFrame('app.mtb3a.com/p/rana-studio/' + (S.dScreen === 'home' ? '' : 'receivables'), deskRemind()) + '<div class="phones">' + phoneRemind() + '</div>';
+  else if (S.part === 'quote') h += deskFrame('app.mtb3a.com/p/rana-studio/documents?doc=q0012', deskQuote()) + '<div class="phones">' + custQuotePhone() + ownerQuotePhone() + '</div>';
+  else h += deskFrame('app.mtb3a.com/p/rana-studio/payments', deskCheque()) + '<div class="phones">' + phoneCheque() + '</div>';
+  return h + '</div></main>';
+}
+
+boot();
+})();
+</script>
+</body>
+</html>

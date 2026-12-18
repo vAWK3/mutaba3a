@@ -7,6 +7,9 @@ import { Skeleton } from '../../components/QueryView';
 import { useInvoiceInboxAvailability } from '../../data/incomeInvoiceQueries';
 import { issuesElsewhere, useIntroSeen, useIssuer, useIssuerLogoUrl, useIssuingCounters, useIssuingSetup } from '../../data/issuingQueries';
 import { useMeOrNull, useWritableFor } from '../../session/me';
+import { RowGroup, RowNavLink } from '../../components/YouRows';
+import { PriceListGlyph } from '../../components/DirectionalIcons';
+import { priceListOn } from '../../data/priceList';
 import { businessDetailsOn } from '../../data/transferRules';
 import { profileSheetPath } from '../../shell/youRoutes';
 import { isolate } from '../sharing/sharingRules';
@@ -35,6 +38,7 @@ import { afterTaxAuthority, DEFAULT_INK, REQUIRED_STEPS, SETUP_STEPS, stepTitleK
 /** MUT-1657: `embedded` is the Invoicing section of the profile's settings page (it names the profile and leads back itself). */
 export function InvoicingSetupPage({ profile, initialStep, embedded = false }: { profile: HostedProfile; /** MUT-722: the step to open on. */ initialStep?: SetupStep; embedded?: boolean }) {
   const t = useT();
+  const me = useMeOrNull();
   const setup = useIssuingSetup(profile.id);
   const issuer = useIssuer(profile.id);
   const inbox = useInvoiceInboxAvailability(profile).availability;
@@ -63,6 +67,11 @@ export function InvoicingSetupPage({ profile, initialStep, embedded = false }: {
       {profile.type === 'BUSINESS' && !onMalafatFirm(profile) && (!noIssuing || inbox === 'on') && <IssuesElsewhereSection profile={profile} />}
       {/* MUT-2171: Document types, right after it: not while the profile issues elsewhere, and only where the server lists a switch. */}
       {profile.type === 'BUSINESS' && !onMalafatFirm(profile) && !elsewhere && !noIssuing && !(setup.data && isManagedInMalafat(setup.data)) && <DocumentTypesSection profile={profile} />}
+      {profile.type === 'BUSINESS' && !onMalafatFirm(profile) && !elsewhere && !noIssuing && priceListOn(me?.user.features) && (
+        <RowGroup>
+          <RowNavLink label={t('hosted.priceList.title')} to={`/p/${profile.id}/price-list`} lead={<PriceListGlyph size={20} />} />
+        </RowGroup>
+      )}
       {noIssuing ? (
         inbox === 'checking' && <Skeleton />
       ) : failed ? (

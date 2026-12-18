@@ -8,10 +8,41 @@ export function issueStartForDue(item: DueItem, t: (key: string) => string, from
     ...(from ? { from } : {}),
     ...(item.customerId ? { customerId: item.customerId } : {}),
     docType: item.kind as IssueStart['docType'],
-    fromEntry: { kind: item.entry.kind, id: item.entry.id },
+    // MUT-2008: REPEAT rows (entry kind `repeat`) start from the schedule's issue-start instead (the repeat UI ticket).
+    fromEntry: { kind: item.entry.kind as 'owed' | 'received', id: item.entry.id },
     pricesIncludeVat: true,
     ...(item.currency !== 'ILS' ? { currency: item.currency } : {}),
     lines: [{ description: t('hosted.issue.offer.line'), kind: 'SERVICE', quantity: '1', unitPrice: item.amount, discount: '', pricesIncludeVat: true }],
     ...(item.appliesToDocumentId ? { appliesToDocumentId: item.appliesToDocumentId } : {}),
+  };
+}
+
+type RepeatLine = { description?: string; kind?: 'GOODS' | 'SERVICE'; quantity?: string; unitPrice?: string; discount?: string; pricesIncludeVat?: boolean; vatExempt?: boolean };
+
+/**
+ * MUT-2219 (MUT-2008): the Issue drawer's start for one date of a repeat schedule, from the schedule's issue-start (the body
+ * of POST /v1/issued-documents). The drawer dates it today and the issue numbers it as any document; `fromRepeat` tells
+ * the server which date this issue answers.
+ */
+export function issueStartForRepeat(body: Record<string, unknown>, repeat: { scheduleId: string; date: string }, t: (key: string) => string): IssueStart {
+  const lines = ((body.lines as RepeatLine[] | undefined) ?? []).map((l) => ({
+    description: l.description ?? t('hosted.issue.offer.line'),
+    kind: l.kind ?? 'SERVICE',
+    quantity: l.quantity ?? '1',
+    unitPrice: l.unitPrice ?? '',
+    discount: l.discount ?? '',
+    ...(l.pricesIncludeVat !== undefined ? { pricesIncludeVat: l.pricesIncludeVat } : {}),
+    ...(l.vatExempt ? { vatExempt: true } : {}),
+  }));
+  const currency = typeof body.currency === 'string' ? body.currency : 'ILS';
+  return {
+    from: 'to_issue',
+    ...(typeof body.customerId === 'string' ? { customerId: body.customerId } : {}),
+    docType: body.docType as IssueStart['docType'],
+    ...(currency !== 'ILS' ? { currency: currency as IssueStart['currency'] } : {}),
+    ...(typeof body.pricesIncludeVat === 'boolean' ? { pricesIncludeVat: body.pricesIncludeVat } : {}),
+    lines,
+    fromRepeat: repeat,
+    ...(typeof body.customerOrderRef === 'string' && body.customerOrderRef ? { customerOrderRef: body.customerOrderRef } : {}),
   };
 }

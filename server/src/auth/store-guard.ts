@@ -396,7 +396,7 @@ export const STORE_ACCESS: StoreAccess = {
   userIdempotency: { claim: 'sessionOnly', get: 'sessionOnly', complete: 'sessionOnly', fail: 'sessionOnly' },
   // MUT-507: findByTaxId is the invoice inbox's client lookup, a read like getById.
   // MUT-2043: the last reminder to pay, written by the business Home's Remind (a customers write, like editing one).
-  customerReminders: { markReminded: { write: 'customers' }, lastRemindedOf: 'read' },
+  customerReminders: { markReminded: { write: 'customers' }, lastRemindedOf: 'read', record: { write: 'customers' }, undo: { write: 'customers' }, history: 'read', lastByCurrency: 'read' },
   // MUT-2083: the bell is the person's own; the routes are session-only and /v1/me reads the flag for any principal that may read it.
   notifications: { record: 'sessionOnly', recentOf: 'sessionOnly', hasUnread: 'read', markRead: 'sessionOnly', markRequestRead: 'sessionOnly', readRequestKeys: 'sessionOnly' },
   customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' }, findByTaxId: 'read', findByName: 'read', listRecent: 'read' },
@@ -579,6 +579,8 @@ export const STORE_ACCESS: StoreAccess = {
     findByTail: { read: 'expenses' },
     update: { write: 'expenses' },
   },
+  // MUT-2007: saved items are the issuer's: who may issue writes them, an accountant reads.
+  savedItems: { create: { write: 'issuing' }, getById: { read: 'issuing' }, list: { read: 'issuing' }, update: { write: 'issuing' }, setArchived: { write: 'issuing' }, countLive: { read: 'issuing' }, touch: { write: 'issuing' } },
   // MUT-1443 (ADR-493): cheques ride on their money: income's are the person's capture writes, a paid-with cheque's
   // return is a bills write; every read is the payments domain (an accountant reads, never writes).
   cheques: {
@@ -591,6 +593,7 @@ export const STORE_ACCESS: StoreAccess = {
     update: { write: 'capture' },
     setState: { write: 'capture' },
     bounce: { write: 'capture' },
+    setFeeExpense: { write: 'capture' },
     undoBounce: { write: 'capture' },
     markReturned: { write: 'bills' },
     undoReturn: { write: 'bills' },
@@ -1392,6 +1395,57 @@ export const STORE_ACCESS: StoreAccess = {
     findByTokenDigest: 'operator',
     recordOpen: 'operator',
   },
+  /** MUT-2008: repeat schedules are issuing data: who may issue writes them (the route checks the role); accountants read. */
+  repeatSchedules: {
+    create: { write: 'issuing' },
+    get: { read: 'issuing' },
+    list: { read: 'issuing' },
+    update: { write: 'issuing' },
+    occurrencesOf: { read: 'issuing' },
+    skip: { write: 'issuing' },
+  },
+  /**
+   * MUT-2010: who may issue creates and revokes a quote's link and marks it accepted (the route checks the issuing role);
+   * a quote's read carries its acceptance (`acceptancesOf`, a read). The public page reads, counts opens and records a
+   * customer's acceptance on the store beneath any guard, so those methods are refused to every principal.
+   */
+  /**
+   * MUT-2012 (ADR-656): an owner's business papers, from their session (the route checks they own the profile; staff
+   * are refused there); an accountant reads them through the attachments read. The public page, the reminders sweep
+   * and the purge run on the store beneath any guard.
+   */
+  businessPapers: {
+    startFile: 'sessionOnly',
+    getFile: { read: 'attachments' },
+    completeFile: 'sessionOnly',
+    current: { read: 'attachments' },
+    getById: { read: 'attachments' },
+    versionOf: { read: 'attachments' },
+    fileOf: { read: 'attachments' },
+    history: { read: 'attachments' },
+    put: 'sessionOnly',
+    patch: 'sessionOnly',
+    remove: 'sessionOnly',
+    restore: 'sessionOnly',
+    createLink: 'sessionOnly',
+    liveLinks: 'sessionOnly',
+    revokeLink: 'sessionOnly',
+    expiringBy: 'operator',
+    markReminded: 'operator',
+    purgeOld: 'operator',
+    findLinkByDigest: 'operator',
+    recordLinkOpen: 'operator',
+  },
+  quoteLinks: {
+    create: { write: 'issuing' },
+    findLive: { read: 'issuing' },
+    revokeLive: { write: 'issuing' },
+    acceptancesOf: { read: 'issuing' },
+    accept: { write: 'issuing' },
+    removeOwnerAcceptance: { write: 'issuing' },
+    findByTokenDigest: 'operator',
+    recordOpen: 'operator',
+  },
   /**
    * MUT-314 (ADR-248): a period download's estimate and name lookups. Expense data (vendors, receipts), so an API key
    * never reaches them; every read-only guard (accountant, share link, the download stream) lets them through.
@@ -1442,6 +1496,16 @@ export const STORE_ACCESS: StoreAccess = {
   pushDevices: { register: 'sessionOnly', removeForSession: 'sessionOnly', listLive: 'operator', countLive: 'sessionOnly', removeByIds: 'operator' },
   // MUT-791: a statement is the profile's expense data (an API key never reaches it); the read job, its sweep and the
   // expiry run on the store beneath the guard.
+  // MUT-2009 (ADR-671): imports of customers or suppliers are the profile's own records; the sweep reads and removes as a system job.
+  contactImports: {
+    create: { write: 'customers' },
+    get: { read: 'customers' },
+    markPreviewed: { write: 'customers' },
+    claimCommit: { write: 'customers' },
+    finishCommit: { write: 'customers' },
+    expired: 'control',
+    remove: { write: 'customers' },
+  },
   bankStatementReads: {
     create: { write: 'expenses' },
     get: { read: 'expenses' },

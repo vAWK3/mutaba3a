@@ -94,8 +94,8 @@ describe('MUT-1170: the documents zip', () => {
     expect(await textOf(await produce(h, w, receipt.id))).toContain('מקור');
 
     const index = indexOf(files);
-    expect(index[0]).toEqual(['Kind', 'File', 'Ref', 'Date', 'Supplier or client', 'Currency', 'Amount', 'Status', 'Original or copy', 'Row id']);
-    expect(index.slice(1).map((l) => [l[0], l[1], l[3], l[7], l[8], l[9]])).toEqual([
+    expect(index[0]).toEqual(['Kind', 'File', 'Ref', 'Date', 'Supplier or client', 'Currency', 'Amount', 'Status', 'Original or copy', 'Customer order no.', 'Row id']);
+    expect(index.slice(1).map((l) => [l[0], l[1], l[3], l[7], l[8], l[10]])).toEqual([
       ['receipt', 'receipts/E0001-1.png', '2026-11-03', 'ok', '', a.id],
       ['issued', 'issued/Transaction-invoice-PR-0001.pdf', '2026-11-05', 'ok', 'copy', request.id],
       ['issued', 'issued/Tax-invoice-2.pdf', '2026-11-05', 'ok', 'original', invoice.id],

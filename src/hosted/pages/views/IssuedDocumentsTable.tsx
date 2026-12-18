@@ -25,7 +25,7 @@ import { SearchInput } from '../../../components/filters/SearchInput';
 import { getLocale } from '../../../lib/i18n/core';
 import { DEFAULT_DOC_SORT, DOC_SORTS, DOC_STATES, type DocSort, type DocumentsListSearch } from '../../data/filters';
 import { countQueryOf, listQueryOf, menuMonths } from '../../data/issuedListQuery';
-import { quotesOn } from '../../data/quotes';
+import { quoteAcceptOn, quotesOn } from '../../data/quotes';
 import { useMeOrNull } from '../../session/me';
 import { useIssuedDocumentCounts, useIssuedDocumentList } from '../../data/issuedQueries';
 import { documentTypeSettingsOf } from '../../data/documentTypes';
@@ -92,6 +92,7 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
   const counts = useIssuedDocumentCounts(profile.id, countQueryOf(search, canSend, customerId, base));
   // MUT-1975: the Quotes chip, while /v1/me names quotes (or a link already asks for quotes).
   const quotesShown = quotesOn(useMeOrNull()?.user.features) || search.quotes === true;
+  const acceptOn = quoteAcceptOn(useMeOrNull()?.user.features);
   // MUT-2171: the Delivery notes chip shows once the business has issued a note (a switch turned off later keeps it); asked only while the type is switchable at all.
   const rules = useIssuingRules(profile.id);
   const notesSwitchable = documentTypeSettingsOf(rules.data?.rules).length > 0;
@@ -247,7 +248,7 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
         onState={(state) => change({ state, quotes: undefined, quoteState: undefined, notes: undefined })}
         onNotSent={(on) => change({ notSent: on ? true : undefined })}
         notes={notesShown ? { on: search.notes === true, onToggle: (on) => change({ notes: on ? true : undefined, quotes: undefined, quoteState: undefined, state: undefined }) } : undefined}
-        quotes={quotesShown ? { on: search.quotes === true, state: search.quoteState, counts: quoteCounts, onToggle: (on) => change({ quotes: on ? true : undefined, quoteState: undefined, state: undefined, notes: undefined }), onState: (quoteState) => change({ quoteState }) } : undefined}
+        quotes={quotesShown ? { on: search.quotes === true, state: search.quoteState, accepted: acceptOn ? search.accepted === true : undefined, counts: quoteCounts, onToggle: (on) => change({ quotes: on ? true : undefined, quoteState: undefined, accepted: undefined, state: undefined, notes: undefined }), onState: (quoteState) => change({ quoteState }), onAccepted: (accepted) => change({ accepted: accepted ? true : undefined }) } : undefined}
       />
       {list.isError ? (
         <div role="alert" data-testid="issued-error">
@@ -346,6 +347,12 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
                       {(doc.docType !== 'DELIVERY_NOTE' || status.chip.key === 'CANCELLED') && (
                         <StateChip tone={status.chip.tone} testId="issued-status">
                           {stateLabel(t, language, status.chip)}
+                        </StateChip>
+                      )}
+                      {/* MUT-2214: a quote that was accepted says so, once and without colour alarm (QUOTE_ACCEPT). */}
+                      {acceptOn && doc.docType === 'QUOTE' && doc.acceptance && (
+                        <StateChip tone="paid" testId="issued-quote-accepted">
+                          {t('hosted.quote.accepted')}
                         </StateChip>
                       )}
                     </td>

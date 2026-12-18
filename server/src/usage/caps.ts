@@ -113,7 +113,7 @@ export function meterView<M extends UsageMeter>(meter: M, used: number, plan: Us
 }
 
 /** A stock limit of the plan (businesses owned, partners or members on a business), or null where the plan has no row. */
-export function stockLimitOf(plan: UsagePlan, stock: 'businesses' | 'partners' | 'members' | 'employees', table: LimitsTable = PLAN_LIMITS): number | null {
+export function stockLimitOf(plan: UsagePlan, stock: 'businesses' | 'partners' | 'members' | 'employees' | 'savedItemsMax', table: LimitsTable = PLAN_LIMITS): number | null {
   const limited = limitsPlanOf(plan);
   return hasLimits(limited) ? table[limited][stock] : null;
 }

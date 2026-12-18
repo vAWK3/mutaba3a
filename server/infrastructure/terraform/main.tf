@@ -68,7 +68,41 @@ locals {
   moments_learn_job = "mutaba3a-moments-learn${local.suffix}"
   # MUT-1002 (ADR-385): the opt-in daily check-in, every 15 minutes.
   daily_checkin_sweep_job = "mutaba3a-daily-checkin-sweep${local.suffix}"
-  # MUT-1374 (ADR-476): the support desk's reply-clock sweep, every 10 minutes.
+  business_papers_sweep_job = "mutaba3a-business-papers-sweep${local.suffix}"
+  # MUT-2012 (ADR-656): business papers, daily at 07:00 UTC (outside quiet hours in Israel): the expiry reminders (30 and
+# 7 days before, and on lapse; each once per paper and expiry) and the removal of versions older than 30 days. Only with
+# business_papers; a retry or a second run sends nothing twice. Epic MUT-2005: always scheduled, since the operator's
+# `business_papers` grant opens papers to one owner while the flag is off; the job reminds only where the flag or the
+# owner's grant says so.
+resource "google_cloud_scheduler_job" "business_papers_sweep" {
+  count = 1
+
+  project          = var.project_id
+  name             = local.business_papers_sweep_job
+  region           = var.region
+  description      = "Business paper expiry reminders and old-version removal (MUT-2012)."
+  schedule         = "0 7 * * *"
+  time_zone        = "Etc/UTC"
+  attempt_deadline = "180s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 1
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/business-papers/sweep"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-1374 (ADR-476): the support desk's reply-clock sweep, every 10 minutes.
   support_sweep_job  = "mutaba3a-support-sweep${local.suffix}"
   support_weekly_job = "mutaba3a-support-weekly${local.suffix}"
   # MUT-419: the daily trial reminders need mail, Stripe (their Subscribe links) and the lapse gate (what they announce).
@@ -1313,6 +1347,38 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2009 (epic MUT-2005): importing customers and suppliers from a CSV or Excel file: the /v1/contact-imports routes and `contact_import` in /v1/me features.
+        dynamic "env" {
+          for_each = var.contact_import ? { CONTACT_IMPORT = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-2211 (epic MUT-2005): exporting a list as CSV or Excel: the /v1/list-exports routes and `list_export` in /v1/me features.
+        dynamic "env" {
+          for_each = var.list_export ? { LIST_EXPORT = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-2017 (ADR-673): the iQR on newly issued documents; dark for the MUT-2005 ship (default false, per-person grant `issued_iqr`).
+        dynamic "env" {
+          for_each = var.issued_iqr ? { ISSUED_IQR = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-2018 (epic MUT-2005): the iQR reader on received receipts; dark by default.
+        dynamic "env" {
+          for_each = var.iqr_reader ? { IQR_READER = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-2175 (ADR-643): papers linked from outside MTB3A; off = the fields are absent and the routes answer 404.
         dynamic "env" {
           for_each = var.linked_papers ? { LINKED_PAPERS = "true" } : {}
@@ -1321,9 +1387,49 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2010: off = its routes answer 404.
+        dynamic "env" {
+          for_each = var.quote_accept ? { QUOTE_ACCEPT = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-2012: business papers; off = its routes answer 404.
+        dynamic "env" {
+          for_each = var.business_papers ? { BUSINESS_PAPERS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-2008: off = its routes answer 404.
+        dynamic "env" {
+          for_each = var.repeat_documents ? { REPEAT_DOCUMENTS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-2136 (ADR-648): grouped categories and the categories review in the clients; off = today's picker.
         dynamic "env" {
           for_each = var.category_setup ? { CATEGORY_SETUP = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-2007 (epic MUT-2005): saved_items
+        dynamic "env" {
+          for_each = var.saved_items ? { SAVED_ITEMS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-2006 (epic MUT-2005): customer_reminders
+        dynamic "env" {
+          for_each = var.customer_reminders ? { CUSTOMER_REMINDERS = "true" } : {}
           content {
             name  = env.key
             value = env.value
@@ -2557,6 +2663,17 @@ resource "google_storage_bucket" "attachments" {
     }
     condition {
       age = 1
+    }
+  }
+
+  # MUT-2211 (ADR-672): a list export's file lives from its POST to its one read (two minutes); one never read goes after a day.
+  lifecycle_rule {
+    action {
+      type = "Delete"
+    }
+    condition {
+      age            = 1
+      matches_prefix = ["list-exports/"]
     }
   }
 }

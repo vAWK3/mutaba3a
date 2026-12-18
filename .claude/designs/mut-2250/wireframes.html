@@ -1,0 +1,739 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review Desk Wireframes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=IBM+Plex+Sans+Hebrew:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Tokens: MTB3A brand primitives (src/styles/brand/mutaba3a-theme.css) mapped to the portal's semantic roles (DESIGN.md). */
+:root{
+  --bg:#FCF6ED;--surface:#FFFCF7;--surface-2:#F4F2FB;--surface-hover:#F7F3FA;--text:#392F4B;--muted:#564E68;
+  --border:#E6E2ED;--border-strong:#CFC8DB;--accent:#795DBA;--accent-solid:#5E439E;--accent-text:#5E439E;--on-accent:#FFFFFF;
+  --accent-subtle:#E0D7FF;--on-accent-subtle:#4D387E;--success:#00513E;--success-subtle:#BAEBD4;--warning:#67450A;--warning-subtle:#F6E8B3;
+  --error:#742B35;--error-subtle:#FFCED5;--info:#4D387E;--info-subtle:#E0D7FF;--overlay:rgba(34,27,45,.38);--shadow:0 12px 32px rgba(57,47,75,.16);
+  --chrome:#EDE7F3;--r-sm:12px;--r-md:14px;--r-lg:18px;--r-card:24px;
+  --font:"IBM Plex Sans","IBM Plex Sans Arabic","IBM Plex Sans Hebrew",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#221B2D;--surface:#2E273C;--surface-2:#3B334C;--surface-hover:#352D45;--text:#F4EEE4;--muted:#BAB3C8;--border:#4B435A;--border-strong:#625A72;
+    --accent:#BCA9F7;--accent-solid:#C8B7FF;--accent-text:#C8B7FF;--on-accent:#221B2D;--accent-subtle:#453A64;--on-accent-subtle:#DBCEFF;
+    --success:#A5E9CA;--success-subtle:#134E39;--warning:#F0DE99;--warning-subtle:#57451E;--error:#FFC2CB;--error-subtle:#62313A;--info:#DBCEFF;--info-subtle:#453A64;
+    --overlay:rgba(0,0,0,.5);--shadow:0 12px 32px rgba(0,0,0,.45);--chrome:#2A2337;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#221B2D;--surface:#2E273C;--surface-2:#3B334C;--surface-hover:#352D45;--text:#F4EEE4;--muted:#BAB3C8;--border:#4B435A;--border-strong:#625A72;
+  --accent:#BCA9F7;--accent-solid:#C8B7FF;--accent-text:#C8B7FF;--on-accent:#221B2D;--accent-subtle:#453A64;--on-accent-subtle:#DBCEFF;
+  --success:#A5E9CA;--success-subtle:#134E39;--warning:#F0DE99;--warning-subtle:#57451E;--error:#FFC2CB;--error-subtle:#62313A;--info:#DBCEFF;--info-subtle:#453A64;
+  --overlay:rgba(0,0,0,.5);--shadow:0 12px 32px rgba(0,0,0,.45);--chrome:#2A2337;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:16px;line-height:1.45}
+button,input,textarea,select{font:inherit;color:inherit}
+.wrap{max-width:1560px;margin:0 auto;padding:16px}
+/* wireframe chrome (not product UI) */
+.tb{position:sticky;top:0;z-index:50;background:var(--bg);border-bottom:1px solid var(--border);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.tb h1{font-size:16px;margin:0 8px 0 0}
+.grp{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.grp>span{font-size:12px;color:var(--muted)}
+.seg{display:inline-flex;border:1px solid var(--border-strong);border-radius:999px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:6px 11px;font-size:13px;cursor:pointer;min-height:32px}
+.seg button[aria-pressed="true"]{background:var(--accent-subtle);color:var(--on-accent-subtle);font-weight:600}
+.thesis{margin:14px 0;padding:14px 16px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface);font-size:14px}
+.thesis b{font-size:15px}
+.thesis dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:8px 0 0}
+.thesis dt{color:var(--muted)}.thesis dd{margin:0}
+.rec{display:inline-block;margin-inline-start:8px;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--success-subtle);color:var(--success)}
+.frames{display:grid;grid-template-columns:minmax(0,1fr) 391px;gap:20px;align-items:start}
+@media (max-width:1100px){.frames{grid-template-columns:minmax(0,1fr)}}
+.flabel{font-size:12px;color:var(--muted);margin:0 0 6px}
+.dscroll{overflow-x:auto;border:1px solid var(--border-strong);border-radius:var(--r-md);background:var(--bg)}
+.side{display:grid;gap:20px}
+.phone{width:375px;max-width:100%;height:760px;border:8px solid #18131f;border-radius:44px;overflow:hidden;position:relative;background:var(--bg);margin:0 auto}
+.mail{border:1px solid var(--border-strong);border-radius:var(--r-md);background:var(--surface);overflow:hidden;font-size:14px}
+.mail .mh{padding:10px 14px;border-bottom:1px solid var(--border);color:var(--muted);font-size:12px}
+.mail .mh b{color:var(--text);font-size:14px;display:block}
+.mail .mb{padding:14px}
+.mail ul{margin:6px 0 14px;padding-inline-start:18px}
+.ev{font-family:var(--mono);font-size:12px;border:1px solid var(--border);border-radius:var(--r-sm);padding:10px;background:var(--surface);min-height:80px}
+.ev div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev .srv{color:var(--muted)}
+.note{font-size:12px;color:var(--muted)}
+/* ---------- product UI ---------- */
+.app{position:relative;background:var(--bg);color:var(--text);min-height:100%;font-size:16px}
+.d .app{min-width:1020px;min-height:720px}
+.p .app{height:100%;overflow:hidden;display:flex;flex-direction:column}
+.p .scroll{flex:1;overflow-y:auto;padding-bottom:96px}
+.chrome{display:flex;align-items:center;gap:12px;padding:12px 20px}
+.pill{display:inline-flex;gap:2px;padding:4px;border-radius:999px;background:var(--chrome);border:1px solid var(--border)}
+.pill a{display:inline-flex;align-items:center;gap:6px;padding:0 14px;min-height:40px;border-radius:999px;text-decoration:none;color:var(--text);font-size:15px;cursor:pointer}
+.pill a[aria-current="page"]{background:var(--surface);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.you{margin-inline-start:auto;width:44px;height:44px;border-radius:50%;background:var(--surface-2);display:grid;place-items:center;font-size:12px;color:var(--muted)}
+.cnt{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-size:11px;font-weight:500;font-family:var(--mono)}
+.page{padding:8px 28px 28px}
+.p .page{padding:4px 16px 16px}
+.ph1{display:flex;align-items:center;gap:12px;margin:8px 0 14px}
+.ph1 h1{font-size:20px;margin:0;font-weight:700}
+.ph1 .sp{flex:1}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:14px;overflow-x:auto}
+.tab{border:0;background:none;padding:10px 12px;min-height:44px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--accent-text);border-bottom-color:var(--accent);font-weight:600}
+.btn{border:0;border-radius:999px;padding:0 18px;min-height:44px;background:var(--accent-solid);color:var(--on-accent);font-weight:600;cursor:pointer}
+.btn[disabled]{opacity:.45;cursor:default}
+.btn2{border:1px solid var(--border-strong);border-radius:999px;padding:0 18px;min-height:44px;background:var(--surface);color:var(--text);cursor:pointer}
+.lnk{border:0;background:none;color:var(--accent-text);padding:0 4px;min-height:44px;cursor:pointer;font-size:14px}
+.press:active{transform:scale(.97)}
+.gh{font-size:13px;color:var(--muted);margin:16px 0 6px;font-weight:600}
+.rows{border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface);overflow:hidden}
+.row{display:flex;align-items:center;gap:10px;width:100%;text-align:start;border:0;border-top:1px solid var(--border);background:none;padding:10px 14px;min-height:56px;cursor:pointer}
+.row:first-child{border-top:0}
+.row:hover{background:var(--surface-hover)}
+.row[aria-current="true"]{background:var(--accent-subtle);color:var(--on-accent-subtle)}
+.row .rx{flex:1;min-width:0}
+.row .rt{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row.unread .rt{font-weight:700}
+.row .rm{display:block;font-size:13px;color:var(--muted)}
+.row[aria-current="true"] .rm{color:inherit}
+.chev{color:var(--muted)}
+[dir="rtl"] .chev{display:inline-block;transform:scaleX(-1)}
+.split{display:grid;grid-template-columns:340px minmax(0,1fr);gap:24px;align-items:start}
+.panebox{border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);padding:20px 24px;min-height:520px}
+.kindl{font-size:13px;color:var(--muted)}
+.it h2{font-size:20px;margin:4px 0 10px;font-weight:700}
+.body p{margin:0 0 8px}
+.ctx{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.file{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:var(--r-sm);padding:6px 10px;font-size:13px;background:var(--bg)}
+.phi{display:inline-grid;place-items:center;border:1px dashed var(--border-strong);border-radius:6px;color:var(--muted);font-size:9px;line-height:1.1;text-align:center;padding:2px;width:28px;height:28px;flex:none}
+.phs{display:grid;place-items:center;border:1px dashed var(--border-strong);border-radius:var(--r-md);color:var(--muted);font-size:12px;width:160px;height:160px;margin:24px auto 12px;text-align:center;padding:8px}
+.blk{margin-top:16px;padding-top:16px;border-top:1px solid var(--border)}
+.opt{display:flex;align-items:center;gap:12px;width:100%;text-align:start;border:1px solid var(--border-strong);border-radius:var(--r-sm);background:var(--bg);padding:10px 14px;min-height:48px;margin-bottom:8px;cursor:pointer}
+.opt .dot{width:20px;height:20px;border-radius:50%;border:2px solid var(--border-strong);flex:none}
+.opt[aria-checked="true"]{border-color:var(--accent);background:var(--accent-subtle);color:var(--on-accent-subtle)}
+.opt[aria-checked="true"] .dot{border:6px solid var(--accent)}
+textarea,input[type=text]{width:100%;border:1px solid var(--border-strong);border-radius:var(--r-sm);background:var(--surface-2);padding:10px 12px;min-height:44px}
+textarea{min-height:88px;resize:vertical}
+label.fl{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
+.ferr{font-size:13px;color:var(--error);margin-top:4px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.p .acts.pin{position:sticky;bottom:0;background:var(--bg);padding:10px 0;margin-bottom:-10px}
+.quote{border-inline-start:3px solid var(--accent);background:var(--surface-2);padding:10px 14px;border-radius:var(--r-sm);margin:8px 0}
+.doc{border:1px solid var(--border);border-radius:var(--r-md);background:var(--bg);padding:14px 16px;margin:10px 0}
+.doc h3{margin:0 0 8px;font-size:16px}
+.chg{font-size:14px;margin:6px 0}
+.chg b{font-weight:600}
+.banner{display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:var(--r-sm);margin-bottom:12px;font-size:15px}
+.banner .sp{flex:1}
+.b-err{background:var(--error-subtle);color:var(--error)}
+.b-info{background:var(--info-subtle);color:var(--info)}
+.b-warn{background:var(--warning-subtle);color:var(--warning)}
+.b-ok{background:var(--success-subtle);color:var(--success)}
+.badge{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px}
+.badge-warn{background:var(--warning-subtle);color:var(--warning)}
+.byline{font-size:14px;color:var(--muted);border:1px dashed var(--border-strong);border-radius:var(--r-sm);padding:8px 12px;margin-top:8px}
+.notes .nt{padding:8px 0;border-top:1px solid var(--border);font-size:15px}
+.notes .nt:first-of-type{border-top:0}
+.notes .nm{font-size:12px;color:var(--muted)}
+.compose{display:flex;gap:8px;margin-top:8px}
+.compose input{flex:1}
+.toast{position:absolute;inset-block-end:20px;inset-inline-end:20px;display:flex;align-items:center;gap:12px;background:var(--text);color:var(--bg);border-radius:var(--r-md);padding:8px 8px 8px 16px;box-shadow:var(--shadow);z-index:30;min-height:48px;overflow:hidden}
+[dir="rtl"] .toast{padding:8px 16px 8px 8px}
+.toast .lnk{color:var(--bg);font-weight:600;text-decoration:underline}
+.toast .drain{position:absolute;inset-block-end:0;inset-inline-start:0;height:3px;background:var(--accent);animation:drain 6s linear forwards}
+@keyframes drain{from{width:100%}to{width:0}}
+.p .toast{inset-inline:12px;inset-block-end:84px}
+.scrim{position:absolute;inset:0;background:var(--overlay);z-index:20}
+.drawer{position:absolute;inset-block:0;inset-inline-end:0;width:480px;max-width:100%;background:var(--surface);z-index:21;box-shadow:var(--shadow);display:flex;flex-direction:column}
+.drawer .dh{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--border);font-weight:600}
+.drawer .dh .sp{flex:1}
+.drawer .db{flex:1;overflow-y:auto;padding:16px 20px}
+.drawer .df{border-top:1px solid var(--border);background:var(--bg);padding:12px 16px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.x{border:0;background:none;min-width:44px;min-height:44px;cursor:pointer;font-size:18px;color:var(--muted)}
+.bar{position:absolute;inset-inline:0;inset-block-end:0;padding:10px 10px 20px;display:flex;justify-content:center;background:linear-gradient(transparent,var(--bg) 40%);z-index:10}
+.bar .pill a{padding:0 10px;font-size:13px}
+.ptop{display:flex;align-items:center;gap:8px;padding:14px 16px 4px;min-height:56px}
+.ptop h1{font-size:20px;margin:0}
+.back{border:0;background:none;color:var(--accent-text);min-height:44px;padding:0;cursor:pointer;font-size:15px}
+.queue{max-width:680px;margin:0 auto}
+.qhead{display:flex;align-items:center;gap:12px;margin:8px 0 12px}
+.qhead .sp{flex:1}
+.qcount{font-family:var(--mono);font-size:13px;color:var(--muted)}
+.qprog{height:4px;border-radius:2px;background:var(--surface-2);margin-bottom:14px;overflow:hidden}
+.qprog i{display:block;height:100%;background:var(--accent)}
+.card{border:1px solid var(--border);border-radius:var(--r-card);background:var(--surface);padding:22px 24px;box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.p .card{border-radius:var(--r-lg);padding:16px}
+.slide{animation:slideIn .32s cubic-bezier(.2,.9,.3,1.05)}
+@keyframes slideIn{from{transform:translateX(var(--from,40px));opacity:.2}to{transform:none;opacity:1}}
+[dir="rtl"] .slide{--from:-40px}
+@media (prefers-reduced-motion:reduce){.slide{animation:fade .15s}.toast .drain{display:none}@keyframes fade{from{opacity:0}to{opacity:1}}}
+.sheet{position:absolute;inset-block:0;inset-inline-end:0;width:380px;max-width:100%;background:var(--surface);z-index:21;box-shadow:var(--shadow);padding:16px;overflow-y:auto}
+.p .sheet{inset-block-start:auto;inset-inline:0;width:auto;height:78%;border-radius:20px 20px 0 0}
+.empty{text-align:center;padding:24px 12px;color:var(--muted)}
+.empty b{display:block;color:var(--text);margin-bottom:8px}
+.tbl{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);overflow:hidden;font-size:15px}
+.tbl th{text-align:start;font-size:13px;color:var(--muted);font-weight:500;padding:10px 12px;border-bottom:1px solid var(--border)}
+.tbl td{padding:12px;border-top:1px solid var(--border)}
+.tbl .rl{border:0;background:none;color:var(--accent-text);cursor:pointer;padding:0;text-align:start;min-height:32px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chip{border:1px solid var(--border-strong);border-radius:999px;background:var(--surface);padding:0 12px;min-height:36px;cursor:pointer;font-size:14px}
+.chip[aria-pressed="true"]{background:var(--accent-subtle);color:var(--on-accent-subtle);border-color:transparent;font-weight:600}
+.segp{display:inline-flex;border:1px solid var(--border-strong);border-radius:999px;overflow:hidden}
+.segp button{border:0;background:none;padding:0 16px;min-height:40px;cursor:pointer}
+.segp button[aria-pressed="true"]{background:var(--accent-subtle);color:var(--on-accent-subtle);font-weight:600}
+.facts{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;font-size:14px;margin:10px 0}
+.facts dt{color:var(--muted)}.facts dd{margin:0}
+.ver{font-size:14px;padding:6px 0;border-top:1px solid var(--border)}
+bdi.num,.num{font-family:var(--mono)}
+.opsel{width:100%;min-height:44px;border:1px solid var(--border-strong);border-radius:var(--r-sm);background:var(--surface-2);padding:0 10px}
+.optrow{display:flex;gap:8px;margin-bottom:6px}
+</style>
+</head>
+<body>
+<div class="tb" id="tb">
+  <h1>MUT-2250 Review desk</h1>
+  <div class="grp"><span>Alternative</span><div class="seg" data-grp="alt"><button data-set="alt:A">A Messages tab</button><button data-set="alt:B">B Own place</button><button data-set="alt:C">C One at a time</button></div></div>
+  <div class="grp"><span>Who</span><div class="seg" data-grp="who"><button data-set="who:rev">Reviewer</button><button data-set="who:op">Operator (Basel)</button></div></div>
+  <div class="grp"><span>Language</span><div class="seg" data-grp="lang"><button data-set="lang:he">עברית</button><button data-set="lang:ar">العربية</button><button data-set="lang:en">English</button></div></div>
+  <div class="grp"><span>Theme</span><div class="seg" data-grp="theme"><button data-set="theme:light">Light</button><button data-set="theme:dark">Dark</button></div></div>
+  <div class="grp"><span>State</span><div class="seg" data-grp="scene"><button data-set="scene:normal">After the meeting</button><button data-set="scene:first">First mail</button><button data-set="scene:empty">Empty</button><button data-set="scene:error">Can't load</button><button data-set="scene:offline">Offline</button><button data-set="scene:sendfail">Send fails</button><button data-set="scene:newer">Newer version</button><button data-set="scene:closed">Closed by MTB3A</button><button data-set="scene:noperm">Not a reviewer</button></div></div>
+  <button class="btn2" data-set="reset:1" style="min-height:32px;padding:0 12px;font-size:13px">Reset</button>
+</div>
+<div class="wrap">
+  <div class="thesis" id="thesis"></div>
+  <div class="frames">
+    <div>
+      <p class="flabel" id="dlabel">Desktop portal</p>
+      <div class="dscroll d" id="fd" data-ctx="d"></div>
+    </div>
+    <div class="side">
+      <div>
+        <p class="flabel">Phone browser, 375 px</p>
+        <div class="phone p" id="fp" data-ctx="p"></div>
+      </div>
+      <div>
+        <p class="flabel">The mail that brings him in (at most one a day, 08:00, never Fri 14:00 to Sat night)</p>
+        <div class="mail" id="mail"></div>
+      </div>
+      <div>
+        <p class="flabel">Analytics events fired in this session</p>
+        <div class="ev" id="ev"></div>
+      </div>
+    </div>
+  </div>
+  <p class="note">Placeholders: [icon: …] and [D? still: …] mark where an icon or art from our set (Claude Design) goes. Seed names are invented; no client data appears in any item. Arabic and Hebrew copy is a draft pending arabic-copy-pass and a Hebrew review.</p>
+</div>
+<script>
+(function(){
+'use strict';
+var LANGS=['en','ar','he'];
+var T={
+ reviews:['Reviews','المراجعات','בדיקות'],clientBooks:['Client books','دفاتر العملاء','כרטסות לקוחות'],messages:['Messages','الرسائل','הודעות'],myBooks:['My books','دفاتري','הכרטסות שלי'],
+ conversations:['Conversations','المحادثات','שיחות'],scheduled:['Scheduled','مجدولة','מתוזמנות'],sent:['Sent','مُرسلة','נשלחו'],templates:['Templates','القوالب','תבניות'],sendMessage:['Send a message','أرسل رسالة','שליחת הודעה'],
+ open:['Open','مفتوحة','פתוחים'],history:['History','السجل','היסטוריה'],gConfirm:['To confirm','للتأكيد','לאימות'],gAnswer:['To answer','للإجابة','למענה'],gApprove:['To approve','للاعتماد','לאישור'],
+ question:['Question','سؤال','שאלה'],helpPage:['Help page','صفحة مساعدة','דף עזרה'],version:['Version {n}','النسخة {n}','גרסה {n}'],sentOn:['Sent {d}','أُرسل {d}','נשלח {d}'],
+ other:['Other','غير ذلك','אחר'],yourAnswer:['Your answer','إجابتك','התשובה שלך'],addNote:['Add a note','أضف ملاحظة','הוספת הערה'],sendAnswer:['Send answer','أرسل الإجابة','שליחת התשובה'],
+ fromMeeting:['From the meeting, {d}','من اللقاء، {d}','מהפגישה, {d}'],confirm:['Confirm','تأكيد','אימות'],correct:['Correct','تصحيح','תיקון'],sendCorrection:['Send correction','أرسل التصحيح','שליחת התיקון'],
+ approveV:['Approve version {n}','اعتمد النسخة {n}','אישור גרסה {n}'],askChanges:['Ask for changes','اطلب تعديلًا','בקשת שינויים'],whatChange:['What should change?','ما الذي يجب تعديله؟','מה לשנות?'],send:['Send','أرسل','שליחה'],cancel:['Cancel','إلغاء','ביטול'],
+ changedIn:['Changed in version {n}','ما تغيّر في النسخة {n}','מה השתנה בגרסה {n}'],showV:['Show version {n}','اعرض النسخة {n}','הצגת גרסה {n}'],hideV:['Hide version {n}','أخفِ النسخة {n}','הסתרת גרסה {n}'],yourNoteV:['Your note on version {n}','ملاحظتك على النسخة {n}','ההערה שלך על גרסה {n}'],
+ openPage:['Open the page','افتح الصفحة','פתיחת הדף'],notes:['Notes','ملاحظات','הערות'],writeNote:['Write a note','اكتب ملاحظة','כתיבת הערה'],
+ tAnswered:['Answer sent','أُرسلت الإجابة','התשובה נשלחה'],tConfirmed:['Confirmed','تمّ التأكيد','אומת'],tApproved:['Approved','اعتُمدت','אושר'],tChanges:['Sent','أُرسل','נשלח'],undo:['Undo','تراجع','ביטול'],
+ nameTitle:['Your name on the page','اسمك على الصفحة','השם שלך בדף'],approveName:['Approve and show this name','اعتمد واعرض هذا الاسم','אישור והצגת השם'],byline:['Reviewed by {name}, {d}','راجعه {name}، {d}','נבדק על ידי {name}, {d}'],
+ answeredOn:['Your answer · {d}','إجابتك · {d}','התשובה שלך · {d}'],confirmedOn:['Confirmed · {d}','أكّدتها · {d}','אומת · {d}'],approvedOn:['Approved version {n} · {d}','اعتمدتَ النسخة {n} · {d}','אישרת גרסה {n} · {d}'],locked:['Locked','مقفلة','נעול'],
+ changesOn:['You asked for changes · {d}','طلبتَ تعديلًا · {d}','ביקשת שינויים · {d}'],closedBy:['Closed by MTB3A','أغلقتها متابعة','נסגר על ידי MTB3A'],
+ nothing:['Nothing to review','لا شيء للمراجعة','אין מה לבדוק'],nothingLeft:['Nothing left','لم يبقَ شيء','לא נשאר כלום'],noHistory:['Nothing here yet','لا شيء بعد','אין כאן עדיין כלום'],
+ loadFail:["Couldn't load",'تعذّر التحميل','הטעינה נכשלה'],retry:['Retry','حاول مجددًا','ניסיון חוזר'],offlineTop:['Offline','لا اتصال','אין חיבור'],
+ offline:['Offline. Your answer is kept.','لا اتصال. إجابتك محفوظة.','אין חיבור. התשובה נשמרה.'],sendFail:['Not sent. Your answer is kept.','لم تُرسَل. إجابتك محفوظة.','לא נשלח. התשובה נשמרה.'],tryAgain:['Try again','حاول مجددًا','ניסיון חוזר'],
+ newer:['Version {n} came in','وصلت النسخة {n}','הגיעה גרסה {n}'],show:['Show','اعرضها','הצגה'],nOfM:['{i} of {n}','{i} من {n}','{i} מתוך {n}'],list:['List','القائمة','רשימה'],
+ notFound:['Page not found','الصفحة غير موجودة','הדף לא נמצא'],basel:['Basel · MTB3A','باسل · متابعة','באסל · MTB3A'],you:['You','أنت','את/ה'],
+ opTitle:['Operator console','لوحة التشغيل','מסוף התפעול'],support:['Support','الدعم','תמיכה'],accounts:['Accounts','الحسابات','חשבונות'],usage:['Usage','الاستخدام','שימוש'],partners:['Partners','الشركاء','שותפים'],yourSettings:['Your settings','إعداداتك','ההגדרות שלך'],
+ newReview:['New review','مراجعة جديدة','בדיקה חדשה'],all:['All','الكل','הכל'],
+ st_open:['Open','مفتوح','פתוח'],st_confirm:['To confirm','للتأكيد','לאימות'],st_answered:['Answered','تمّت الإجابة','נענה'],st_approved:['Approved','مُعتمَد','אושר'],st_changes:['Changes asked','مطلوب تعديل','נדרשים שינויים'],st_closed:['Closed','مغلق','סגור'],
+ colTitle:['Title','العنوان','כותרת'],colKind:['Kind','النوع','סוג'],colVersion:['Version','النسخة','גרסה'],colStatus:['Status','الحالة','סטטוס'],colUpdated:['Updated','آخر تحديث','עודכן'],
+ kText:['Text','النص','טקסט'],options:['Options','الخيارات','אפשרויות'],addOption:['Add option','أضف خيارًا','הוספת אפשרות'],pageLink:['Page link','رابط الصفحة','קישור לדף'],linkErr:['Only mtb3a.com links','روابط mtb3a.com فقط','רק קישורים ל-mtb3a.com'],titleErr:['Add a title','أضف عنوانًا','חסרה כותרת'],
+ attach:['Attach','أرفق','צירוף'],reviewer:['Reviewer','المراجِع','בודק'],page:['Page','صفحة','דף'],recordMeeting:['Record meeting answer','سجّل إجابة اللقاء','רישום תשובה מהפגישה'],saidOn:['Said on','قيلت في','נאמר ב'],
+ sendToConfirm:['Send to confirm','أرسل للتأكيد','שליחה לאימות'],newVersion:['New version','نسخة جديدة','גרסה חדשה'],whatChanged:['What changed','ما الذي تغيّر','מה השתנה'],close:['Close','أغلق','סגירה'],
+ answer:['Answer','الإجابة','תשובה'],onPage:['On the page','على الصفحة','בדף'],versions:['Versions','النسخ','גרסאות'],tCreated:['Sent to the reviewer','أُرسلت للمراجِع','נשלח לבודק'],tClosed:['Closed','أُغلقت','נסגר'],
+ mailSubj:['{n} to review from MTB3A','{n} للمراجعة من متابعة','{n} לבדיקה מ-MTB3A'],mailOpen:['Open','افتح','פתיחה'],mailFoot:['Mail settings','إعدادات البريد','הגדרות דואר'],
+ bookRows:['Client books list','قائمة دفاتر العملاء','רשימת כרטסות'],convRow:['Conversation with a client','محادثة مع عميل','שיחה עם לקוח']
+};
+var MONTHS={en:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],ar:['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'],he:['בינואר','בפברואר','במרץ','באפריל','במאי','ביוני','ביולי','באוגוסט','בספטמבר','באוקטובר','בנובמבר','בדצמבר']};
+var REVIEWER={en:'Samer Khoury',ar:'سامر خوري',he:"סאמר ח'ורי"};
+
+function seed(){return [
+ {id:'q2',kind:'q',state:'confirm',v:1,sent:[18,'16:30'],upd:[21,'22:10'],
+  title:{en:'Returned cheque and the bank fee',ar:'الشيك الراجع وعمولة البنك',he:'שיק חוזר ועמלת הבנק'},
+  body:{en:'When a cheque comes back: does the income reverse, which date counts, is the bank fee a deductible expense (Bank fees), and is the Bank of Israel return-reason list (appendix 305) the right one to offer?',ar:'عندما يرجع شيك: هل يُلغى الدخل، وأيّ تاريخ يُعتمد، وهل عمولة البنك مصروف قابل للخصم (عمولات البنك)، وهل قائمة أسباب الإرجاع من بنك إسرائيل (ملحق 305) هي التي نعرضها؟',he:'כששיק חוזר: האם ההכנסה מתבטלת, איזה תאריך קובע, האם עמלת הבנק היא הוצאה מוכרת (עמלות בנק), והאם רשימת סיבות ההחזרה של בנק ישראל (נספח 305) היא הנכונה?'},
+  meeting:{en:'Income reverses on the return date. The bank fee is a deductible expense under Bank fees. Offer the appendix 305 list.',ar:'يُلغى الدخل بتاريخ الإرجاع. عمولة البنك مصروف قابل للخصم تحت عمولات البنك. اعرضوا قائمة ملحق 305.',he:'ההכנסה מתבטלת בתאריך ההחזרה. עמלת הבנק היא הוצאה מוכרת תחת עמלות בנק. להציע את רשימת נספח 305.'},
+  notes:[{who:'basel',d:[21,'22:10'],text:{en:'Recorded from our meeting.',ar:'سجّلتها من لقائنا.',he:'נרשם מהפגישה שלנו.'}}]},
+ {id:'q3',kind:'q',state:'confirm',v:1,sent:[18,'16:30'],upd:[21,'22:12'],
+  title:{en:'Business papers: which ones, valid how long',ar:'أوراق المصلحة: أيّها، وإلى متى صالحة',he:'מסמכי העסק: אילו, ולכמה זמן בתוקף'},
+  body:{en:'Which papers do your clients get asked for (books-management approval, withholding-tax certificate, company certificate, bank-account confirmation)? What are the real validity periods?',ar:'ما الأوراق التي يُطلب من عملائك تقديمها (مصادقة إدارة الدفاتر، شهادة خصم الضريبة من المصدر، شهادة الشركة، تأكيد الحساب البنكي)؟ وما مدة صلاحيتها الفعلية؟',he:'אילו מסמכים מבקשים מהלקוחות שלך (אישור ניהול ספרים, אישור ניכוי מס במקור, תעודת התאגדות, אישור ניהול חשבון)? מה תוקפם בפועל?'},
+  meeting:{en:'Ask for the books-management approval, the withholding certificate and the bank-account confirmation. Both certificates run to 31 March of the next year.',ar:'اطلبوا مصادقة إدارة الدفاتر وشهادة الخصم من المصدر وتأكيد الحساب البنكي. الشهادتان صالحتان حتى 31 آذار من السنة التالية.',he:'לבקש אישור ניהול ספרים, אישור ניכוי במקור ואישור ניהול חשבון. שני האישורים בתוקף עד 31 במרץ בשנה הבאה.'},
+  files:[{n:'papers-list.pdf',s:'120 KB'}],notes:[]},
+ {id:'q5',kind:'q',state:'confirm',v:1,sent:[18,'16:30'],upd:[21,'22:15'],
+  title:{en:'Reminder wording to customers',ar:'صياغة التذكير للزبائن',he:'נוסח התזכורת ללקוחות'},
+  body:{en:'First reminder «תזכורת ידידותית», second «טרם שולם». Is there anything a reminder must not say about a debt? Is a read-only statement link with open items only fine to send?',ar:'التذكير الأول «תזכורת ידידותית»، والثاني «טרם שולם». هل هناك ما يجب ألّا يقوله التذكير عن الدَّين؟ وهل يصحّ إرسال رابط كشف للقراءة فقط فيه البنود المفتوحة فقط؟',he:'תזכורת ראשונה «תזכורת ידידותית», שנייה «טרם שולם». האם יש משהו שאסור לתזכורת לומר על חוב? האם מותר לשלוח קישור לכרטסת לקריאה בלבד עם פריטים פתוחים בלבד?'},
+  meeting:{en:'Both drafts are fine. No interest and no legal steps in a reminder. The statement link is fine.',ar:'الصيغتان مناسبتان. لا فوائد ولا إجراءات قانونية في التذكير. رابط الكشف مناسب.',he:'שני הנוסחים בסדר. בלי ריבית ובלי צעדים משפטיים בתזכורת. הקישור לכרטסת בסדר.'},
+  link:'https://mtb3a.com/help/reminders',notes:[]},
+ {id:'q1',kind:'q',state:'open',v:1,sent:[18,'16:30'],upd:[18,'16:30'],
+  title:{en:'Refundable deposit: how to record it',ar:'العربون المسترد: كيف يُسجَّل؟',he:'פיקדון מוחזר: איך רושמים'},
+  body:{en:'A customer pays a deposit that is later returned or applied to the invoice. Is the receipt a tax document? When is it income? How is the return documented?',ar:'زبون يدفع عربونًا يُعاد إليه لاحقًا أو يُخصم من الفاتورة. هل الإيصال مستند ضريبي؟ متى يصبح دخلًا؟ وكيف تُوثَّق الإعادة؟',he:'לקוח משלם פיקדון שמוחזר לו בהמשך או מקוזז מהחשבונית. האם הקבלה היא מסמך מס? מתי זו הכנסה? איך מתעדים את ההחזרה?'},
+  options:{en:['A receipt now; income only when applied','A tax invoice now; a credit note on return','No document until it is applied'],ar:['إيصال الآن، والدخل عند الخصم فقط','فاتورة ضريبية الآن، وإشعار دائن عند الإعادة','لا مستند حتى الخصم'],he:['קבלה עכשיו; הכנסה רק בקיזוז','חשבונית מס עכשיו; חשבונית מס זיכוי בהחזרה','אין מסמך עד הקיזוז']},notes:[]},
+ {id:'q4',kind:'q',state:'open',v:1,sent:[18,'16:30'],upd:[18,'16:30'],
+  title:{en:'Due-date terms: «جاري» and שוטף+',ar:'شروط الاستحقاق: «جاري» و־שוטף+',he:'תנאי תשלום: «جاري» ושוטף+'},
+  body:{en:'The due-date calculator offers net 30/60/90, end of month, the market’s «جاري» and שוטף+. Which reading of שוטף+30 is right?',ar:'حاسبة الاستحقاق تعرض صافي 30/60/90، ونهاية الشهر، و«جاري» المتداول في السوق، و־שוטף+. ما القراءة الصحيحة لـ־שוטף+30؟',he:'מחשבון מועד התשלום מציע נטו 30/60/90, סוף חודש, «جاري» המקובל בשוק, ושוטף+. מה הקריאה הנכונה של שוטף+30?'},
+  options:{en:['End of the invoice’s month, then 30 days','The invoice date, then 30 days'],ar:['نهاية شهر الفاتورة، ثم 30 يومًا','تاريخ الفاتورة، ثم 30 يومًا'],he:['סוף חודש החשבונית, ועוד 30 יום','תאריך החשבונית, ועוד 30 יום']},
+  link:'https://mtb3a.com/tools/due-date',files:[{n:'due-date-rules.pdf',s:'84 KB'}],notes:[]},
+ {id:'q6',kind:'q',state:'open',v:1,sent:[18,'16:30'],upd:[18,'16:30'],
+  title:{en:'Repeat documents each month',ar:'المستندات المتكرّرة كل شهر',he:'מסמכים חוזרים כל חודש'},
+  body:{en:'A repeated document waits in To issue and is issued by hand, never automatically. Is that enough for retainers and rent? Any rule on allocation numbers or dates?',ar:'المستند المتكرّر ينتظر في «للإصدار» ويُصدَر يدويًا، لا تلقائيًا أبدًا. هل يكفي ذلك للأتعاب الشهرية والإيجار؟ هل من قاعدة لرقم التخصيص أو التواريخ؟',he:'מסמך חוזר ממתין ב«להפקה» ומופק ידנית, אף פעם לא אוטומטית. האם זה מספיק לריטיינר ולשכירות? יש כלל לגבי מספרי הקצאה או תאריכים?'},
+  options:{en:['Enough as it is','It needs a rule (in the note)'],ar:['يكفي كما هو','يحتاج قاعدة (في الملاحظة)'],he:['מספיק כמו שזה','צריך כלל (בהערה)']},notes:[]},
+ {id:'q7',kind:'q',state:'open',v:1,sent:[18,'16:30'],upd:[18,'16:30'],
+  title:{en:'Quote acceptance: what to record',ar:'قبول عرض السعر: ماذا نسجّل',he:'אישור הצעת מחיר: מה לתעד'},
+  body:{en:'A customer accepts a quote from a link, or the owner marks it accepted. What record do you want kept?',ar:'زبون يقبل عرض السعر من رابط، أو يحدّده صاحب المصلحة مقبولًا. ما السجل الذي تريد حفظه؟',he:'לקוח מאשר הצעת מחיר מקישור, או שבעל העסק מסמן אותה כמאושרת. איזה תיעוד לשמור?'},
+  options:{en:['Name and date','Name, date and IP address','A signature'],ar:['الاسم والتاريخ','الاسم والتاريخ وعنوان IP','توقيع'],he:['שם ותאריך','שם, תאריך וכתובת IP','חתימה']},notes:[]},
+ {id:'c1',kind:'c',state:'open',v:2,sent:[20,'09:15'],upd:[20,'09:15'],link:'https://mtb3a.com/help/allocation-number',
+  title:{en:'Allocation number: when it is required',ar:'رقم التخصيص: متى يلزم',he:'מספר הקצאה: מתי הוא נדרש'},
+  body:{en:'A tax invoice to a business needs an allocation number from the Tax Authority when the amount before VAT reaches the threshold: 10,000 ₪ from 1 January 2026, 5,000 ₪ from 1 June 2026.\nWithout the number the buyer cannot deduct the VAT.',ar:'الفاتورة الضريبية لمصلحة تجارية تحتاج رقم تخصيص من سلطة الضرائب إذا بلغ المبلغ قبل ضريبة القيمة المضافة الحدّ: 10,000 ₪ من 1 كانون الثاني 2026، و5,000 ₪ من 1 حزيران 2026.\nبدون الرقم لا يستطيع المشتري خصم ضريبة القيمة المضافة.',he:'חשבונית מס לעוסק צריכה מספר הקצאה מרשות המסים כשהסכום לפני מע״מ מגיע לסף: 10,000 ₪ מ-1 בינואר 2026, 5,000 ₪ מ-1 ביוני 2026.\nבלי המספר הקונה לא יכול לנכות את המע״מ.'},
+  changed:{en:'Added: the buyer cannot deduct the VAT without the number.',ar:'أُضيف: بدون الرقم لا يستطيع المشتري خصم الضريبة.',he:'נוסף: בלי המספר הקונה לא יכול לנכות את המע״מ.'},
+  prev:{d:[19,'11:02'],note:{en:'Say what happens to the buyer without the number.',ar:'اذكروا ماذا يحدث للمشتري بدون الرقم.',he:'לכתוב מה קורה לקונה בלי המספר.'},
+   body:{en:'A tax invoice to a business needs an allocation number from the Tax Authority when the amount before VAT reaches the threshold: 10,000 ₪ from 1 January 2026, 5,000 ₪ from 1 June 2026.',ar:'الفاتورة الضريبية لمصلحة تجارية تحتاج رقم تخصيص من سلطة الضرائب إذا بلغ المبلغ قبل ضريبة القيمة المضافة الحدّ: 10,000 ₪ من 1 كانون الثاني 2026، و5,000 ₪ من 1 حزيران 2026.',he:'חשבונית מס לעוסק צריכה מספר הקצאה מרשות המסים כשהסכום לפני מע״מ מגיע לסף: 10,000 ₪ מ-1 בינואר 2026, 5,000 ₪ מ-1 ביוני 2026.'}},
+  notes:[{who:'rev',d:[19,'11:02'],text:{en:'Say what happens to the buyer without the number.',ar:'اذكروا ماذا يحدث للمشتري بدون الرقم.',he:'לכתוב מה קורה לקונה בלי המספר.'}}]},
+ {id:'q8',kind:'q',state:'answered',v:1,sent:[18,'16:30'],upd:[19,'09:40'],
+  title:{en:'Monthly list files from clients',ar:'ملفات القوائم الشهرية من العملاء',he:'קובצי רשימות חודשיים מלקוחות'},
+  body:{en:'Which list files do you ask clients for each month (income, expenses, customers, documents)? Which columns, Excel or CSV?',ar:'ما ملفات القوائم التي تطلبها من العملاء كل شهر (الدخل، المصاريف، الزبائن، المستندات)؟ أيّ أعمدة، Excel أم CSV؟',he:'אילו קובצי רשימות אתה מבקש מלקוחות כל חודש (הכנסות, הוצאות, לקוחות, מסמכים)? אילו עמודות, Excel או CSV?'},
+  answer:{d:[19,'09:40'],text:{en:'Income and expenses in Excel, each month. Columns as in the חשבשבת export.',ar:'الدخل والمصاريف بصيغة Excel كل شهر. الأعمدة كما في تصدير חשבשבת.',he:'הכנסות והוצאות ב-Excel, כל חודש. העמודות כמו ביצוא לחשבשבת.'}},notes:[]},
+ {id:'q9',kind:'q',state:'answered',v:1,sent:[18,'16:30'],upd:[19,'10:05'],
+  title:{en:'Other document types clients need',ar:'أنواع مستندات أخرى يحتاجها العملاء',he:'סוגי מסמכים נוספים שלקוחות צריכים'},
+  body:{en:'Which other Tax Authority document types do your clients need that MTB3A does not issue yet?',ar:'ما أنواع مستندات سلطة الضرائب الأخرى التي يحتاجها عملاؤك ولا تُصدرها متابعة بعد؟',he:'אילו סוגי מסמכים נוספים של רשות המסים הלקוחות שלך צריכים ו-MTB3A עוד לא מפיקה?'},
+  answer:{d:[19,'10:05'],text:{en:'A donation receipt (section 46) and a delivery note.',ar:'إيصال تبرّع (البند 46) وشهادة إرسال.',he:'קבלה על תרומה (סעיף 46) ותעודת משלוח.'}},notes:[]}
+];}
+
+var DEF={alt:'B',who:'rev',lang:'he',theme:'light',scene:'normal'};
+var S;
+function fresh(){
+  var s={alt:DEF.alt,who:DEF.who,lang:DEF.lang,theme:DEF.theme,scene:'normal',items:seed(),nameOk:false,events:[],drafts:{},seq:0,
+    d:ctxState(),p:ctxState()};
+  return s;
+}
+function ctxState(){return {sel:null,tab:'open',pane:null,screen:'list',sheet:false,banner:null,toast:null,anim:false,showPrev:false,newerSeen:false,note:false,op:{filter:'all',sel:null,drawer:null,pane:null,err:{},kind:'q',opts:2}};}
+try{
+  var saved=JSON.parse(window.localStorage.getItem('mut2250-wf')||'{}');
+  ['alt','lang','theme','who'].forEach(function(k){if(saved[k])DEF[k]=saved[k];});
+}catch(e){}
+if(!DEF.theme||DEF.theme==='light'){try{if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches&&!(saved&&saved.theme))DEF.theme='dark';}catch(e){}}
+S=fresh();
+function persist(){try{window.localStorage.setItem('mut2250-wf',JSON.stringify({alt:S.alt,lang:S.lang,theme:S.theme,who:S.who}));}catch(e){}}
+
+function li(){return LANGS.indexOf(S.lang);}
+function t(k,v){var a=T[k];var s=a?a[li()]:k;if(v){Object.keys(v).forEach(function(x){s=s.split('{'+x+'}').join(v[x]);});}return s;}
+function L(o){return o?(o[S.lang]||o.en):'';}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function dt(p,withTime){var day=p[0],m=11;var s=S.lang==='he'?(day+' '+MONTHS.he[m]):(day+' '+MONTHS[S.lang][m]);return withTime&&p[1]?s+' · '+p[1]:s;}
+function now(){S.seq++;var mm=40+S.seq;return [22,'08:'+(mm>59?59:mm)];}
+function dk(c,id,f){return c+'|'+id+'|'+f;}
+function dget(c,id,f){var v=S.drafts[dk(c,id,f)];return v==null?'':v;}
+function track(name,props,src){S.events.unshift({name:name,props:props||{},src:src||'portal'});if(S.events.length>8)S.events.pop();}
+function byId(id){for(var i=0;i<S.items.length;i++)if(S.items[i].id===id)return S.items[i];return null;}
+function isOpen(i){return i.state==='open'||i.state==='confirm';}
+function grpOf(i){return i.state==='confirm'?'gConfirm':(i.kind==='q'?'gAnswer':'gApprove');}
+var GORDER=['gConfirm','gAnswer','gApprove'];
+function openList(){if(S.scene==='empty')return [];var o=S.items.filter(isOpen);return o.sort(function(a,b){return GORDER.indexOf(grpOf(a))-GORDER.indexOf(grpOf(b));});}
+function doneList(){if(S.scene==='empty')return [];return S.items.filter(function(i){return !isOpen(i);}).sort(function(a,b){return (b.upd[0]*10000+parseInt(b.upd[1].replace(':',''),10))-(a.upd[0]*10000+parseInt(a.upd[1].replace(':',''),10));});}
+function kindLabel(i){return i.kind==='q'?t('question'):t('helpPage');}
+function closedScene(i){return S.scene==='closed'&&i.id==='q1';}
+
+/* ---------- reviewer pieces ---------- */
+function rowMeta(i){
+  if(isOpen(i)){return i.kind==='c'?kindLabel(i)+' · '+t('version',{n:i.v}):(i.state==='confirm'?t('fromMeeting',{d:dt([21])}):kindLabel(i)+' · '+dt(i.sent));}
+  return t('st_'+i.state)+' · '+dt(i.upd);
+}
+function rowHTML(i,s){
+  var cur=s.sel===i.id?' aria-current="true"':'';
+  var unread=(S.scene==='first'&&isOpen(i))?' unread':'';
+  return '<button class="row press'+unread+'" data-act="open" data-arg="'+i.id+'"'+cur+'><span class="rx"><span class="rt" dir="auto">'+esc(L(i.title))+'</span><span class="rm">'+esc(rowMeta(i))+'</span></span><span class="chev">›</span></button>';
+}
+function listHTML(s){
+  if(S.scene==='error')return '<div class="empty"><b>'+t('loadFail')+'</b><button class="btn2 press" data-act="retry">'+t('retry')+'</button></div>';
+  var tabs='<div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="'+(s.tab==='open')+'" data-act="tab" data-arg="open">'+t('open')+(openList().length?' <span class="cnt">'+openList().length+'</span>':'')+'</button><button class="tab" role="tab" aria-selected="'+(s.tab==='done')+'" data-act="tab" data-arg="done">'+t('history')+'</button></div>';
+  var body='';
+  if(s.tab==='open'){
+    var o=openList();
+    if(!o.length){body='<div class="empty"><div class="phs">[D? still: reviews-empty, 160×160]</div><b>'+(S.scene==='empty'?t('nothing'):t('nothingLeft'))+'</b></div>';}
+    else{GORDER.forEach(function(g){var r=o.filter(function(i){return grpOf(i)===g;});if(!r.length)return;body+='<div class="gh">'+t(g)+' · '+r.length+'</div><div class="rows">'+r.map(function(i){return rowHTML(i,s);}).join('')+'</div>';});}
+  }else{
+    var d=doneList();
+    body=d.length?'<div class="rows" style="margin-top:8px">'+d.map(function(i){return rowHTML(i,s);}).join('')+'</div>':'<div class="empty"><b>'+t('noHistory')+'</b></div>';
+  }
+  return tabs+body;
+}
+function bannerHTML(s,i){
+  var h='';
+  if(s.banner==='offline')h+='<div class="banner b-warn" role="alert"><span class="phi">[icon: offline]</span><span class="sp">'+t('offline')+'</span></div>';
+  if(s.banner==='sendfail')h+='<div class="banner b-err" role="alert"><span class="phi">[icon: alert]</span><span class="sp">'+t('sendFail')+'</span><button class="lnk" data-act="retrySend" data-arg="'+i.id+'">'+t('tryAgain')+'</button></div>';
+  if(S.scene==='newer'&&i.kind==='c'&&isOpen(i)&&!s.newerSeen)h+='<div class="banner b-warn" role="status"><span class="sp">'+t('newer',{n:i.v+1})+'</span><button class="lnk" data-act="newerShow">'+t('show')+'</button></div>';
+  if(closedScene(i))h+='<div class="banner b-info" role="note"><span class="phi">[icon: info]</span><span class="sp">'+t('closedBy')+'</span></div>';
+  return h;
+}
+function itemHTML(i,s,c){
+  var h='<div class="it">'+bannerHTML(s,i);
+  h+='<div class="kindl">'+esc(kindLabel(i))+(i.kind==='c'?' · '+t('version',{n:i.v}):'')+' · '+esc(t('sentOn',{d:dt(i.sent)}))+'</div>';
+  h+='<h2 dir="auto">'+esc(L(i.title))+'</h2>';
+  if(i.kind==='q'){h+='<div class="body" dir="auto">'+L(i.body).split('\n').map(function(p){return '<p>'+esc(p)+'</p>';}).join('')+'</div>';}
+  var ctx='';
+  if(i.link)ctx+='<a class="file" href="#" data-act="noop"><span class="phi">[icon: link]</span>'+t('openPage')+' <span dir="ltr" class="note">'+esc(i.link.replace('https://',''))+'</span></a>';
+  (i.files||[]).forEach(function(f){ctx+='<span class="file"><span class="phi">[icon: file]</span><span dir="ltr">'+esc(f.n)+'</span> <span class="note">'+f.s+'</span></span>';});
+  if(ctx)h+='<div class="ctx">'+ctx+'</div>';
+  if(i.kind==='c')h+=contentHTML(i,s);
+  h+='<div class="blk">'+actionHTML(i,s,c)+'</div>';
+  h+=notesHTML(i,c);
+  return h+'</div>';
+}
+function contentHTML(i,s){
+  var h='<div class="doc" dir="auto"><h3>'+esc(L(i.title))+'</h3>'+L(i.body).split('\n').map(function(p){return '<p>'+esc(p)+'</p>';}).join('')+'</div>';
+  if(i.prev){
+    h+='<div class="chg"><b>'+t('changedIn',{n:i.v})+':</b> <span dir="auto">'+esc(L(i.changed))+'</span></div>';
+    h+='<button class="lnk" data-act="togglePrev">'+(s.showPrev?t('hideV',{n:i.v-1}):t('showV',{n:i.v-1}))+'</button>';
+    if(s.showPrev)h+='<div class="doc" dir="auto" style="opacity:.8"><div class="kindl">'+t('version',{n:i.v-1})+'</div><p>'+esc(L(i.prev.body))+'</p><div class="kindl">'+t('yourNoteV',{n:i.v-1})+' · '+dt(i.prev.d)+'</div><p>'+esc(L(i.prev.note))+'</p></div>';
+  }
+  return h;
+}
+function actionHTML(i,s,c){
+  if(closedScene(i))return '';
+  var h='';
+  if(i.state==='confirm'){
+    h+='<div class="kindl">'+t('fromMeeting',{d:dt([21])})+'</div>';
+    if(s.pane==='correct'){
+      var v=dget(c,i.id,'corr')||L(i.meeting);
+      h+='<label class="fl" for="'+c+i.id+'corr">'+t('yourAnswer')+'</label><textarea id="'+c+i.id+'corr" dir="auto" data-draft="'+dk(c,i.id,'corr')+'">'+esc(v)+'</textarea>';
+      h+='<div class="acts pin"><button class="btn press" data-act="sendCorrect" data-arg="'+i.id+'">'+t('sendCorrection')+'</button><button class="btn2 press" data-act="pane" data-arg="">'+t('cancel')+'</button></div>';
+    }else{
+      h+='<div class="quote" dir="auto">'+esc(L(i.meeting))+'</div>';
+      h+='<div class="acts pin"><button class="btn press" data-act="confirm" data-arg="'+i.id+'">'+t('confirm')+'</button><button class="btn2 press" data-act="pane" data-arg="correct">'+t('correct')+'</button></div>';
+    }
+    return h;
+  }
+  if(i.state==='open'&&i.kind==='q'){
+    var pick=dget(c,i.id,'pick');
+    if(i.options){
+      L(i.options).forEach(function(o,ix){h+='<button class="opt press" role="radio" aria-checked="'+(pick===String(ix))+'" data-act="pick" data-arg="'+i.id+':'+ix+'"><span class="dot"></span><span dir="auto">'+esc(o)+'</span></button>';});
+      h+='<button class="opt press" role="radio" aria-checked="'+(pick==='other')+'" data-act="pick" data-arg="'+i.id+':other"><span class="dot"></span><span>'+t('other')+'</span></button>';
+    }
+    if(!i.options||pick==='other'){h+='<label class="fl" for="'+c+i.id+'txt">'+t('yourAnswer')+'</label><textarea id="'+c+i.id+'txt" dir="auto" data-draft="'+dk(c,i.id,'txt')+'">'+esc(dget(c,i.id,'txt'))+'</textarea>';}
+    if(i.options&&pick!=='other'){
+      if(s.note||dget(c,i.id,'note'))h+='<label class="fl" for="'+c+i.id+'note">'+t('addNote')+'</label><textarea id="'+c+i.id+'note" dir="auto" data-draft="'+dk(c,i.id,'note')+'">'+esc(dget(c,i.id,'note'))+'</textarea>';
+      else h+='<button class="lnk" data-act="showNote">'+t('addNote')+'</button>';
+    }
+    h+='<div class="acts pin"><button class="btn press" data-needs="'+i.id+'" data-act="sendAnswer" data-arg="'+i.id+'"'+(canSend(c,i)?'':' disabled')+'>'+t('sendAnswer')+'</button></div>';
+    return h;
+  }
+  if(i.state==='open'&&i.kind==='c'){
+    if(s.pane==='changes'){
+      h+='<label class="fl" for="'+c+i.id+'chg">'+t('whatChange')+'</label><textarea id="'+c+i.id+'chg" dir="auto" data-draft="'+dk(c,i.id,'chg')+'">'+esc(dget(c,i.id,'chg'))+'</textarea>';
+      h+='<div class="acts pin"><button class="btn press" data-act="sendChanges" data-arg="'+i.id+'">'+t('send')+'</button><button class="btn2 press" data-act="pane" data-arg="">'+t('cancel')+'</button></div>';
+    }else if(s.pane==='name'){
+      var nm=dget(c,'me','name')||L(REVIEWER);
+      h+='<label class="fl" for="'+c+'name">'+t('nameTitle')+'</label><input type="text" id="'+c+'name" dir="auto" data-draft="'+dk(c,'me','name')+'" value="'+esc(nm)+'">';
+      h+='<div class="byline" dir="auto">'+esc(t('byline',{name:nm,d:dt([22])+' 2026'}))+'</div>';
+      h+='<div class="acts pin"><button class="btn press" data-act="approveName" data-arg="'+i.id+'">'+t('approveName')+'</button><button class="btn2 press" data-act="pane" data-arg="">'+t('cancel')+'</button></div>';
+    }else{
+      h+='<div class="acts pin"><button class="btn press" data-act="approve" data-arg="'+i.id+'">'+t('approveV',{n:i.v})+'</button><button class="btn2 press" data-act="pane" data-arg="changes">'+t('askChanges')+'</button></div>';
+    }
+    return h;
+  }
+  if(i.state==='answered'){
+    h+='<div class="kindl">'+(i.confirmed?t('confirmedOn',{d:dt(i.answer.d,true)}):t('answeredOn',{d:dt(i.answer.d,true)}))+'</div><div class="quote" dir="auto">'+esc(i.answer.raw||L(i.answer.text))+'</div>';
+  }else if(i.state==='approved'){
+    h+='<div class="kindl"><span class="phi">[icon: lock]</span> '+t('approvedOn',{n:i.v,d:dt(i.upd,true)})+' · '+t('locked')+'</div><div class="byline" dir="auto">'+esc(t('byline',{name:S.name||L(REVIEWER),d:dt(i.upd)+' 2026'}))+'</div>';
+  }else if(i.state==='changes'){
+    h+='<div class="kindl">'+t('changesOn',{d:dt(i.upd,true)})+'</div><div class="quote" dir="auto">'+esc(i.changeNote||'')+'</div>';
+  }else if(i.state==='closed'){h+='<div class="banner b-info" role="note"><span class="sp">'+t('closedBy')+'</span></div>';}
+  return h;
+}
+function canSend(c,i){var p=dget(c,i.id,'pick');if(!i.options)return !!dget(c,i.id,'txt').trim();if(p==='other')return !!dget(c,i.id,'txt').trim();return p!=='';}
+function notesHTML(i,c){
+  var h='<div class="blk notes"><div class="gh" style="margin-top:0">'+t('notes')+'</div>';
+  (i.notes||[]).forEach(function(n){h+='<div class="nt"><div class="nm">'+(n.who==='basel'?t('basel'):t('you'))+' · '+dt(n.d,true)+'</div><div dir="auto">'+esc(n.raw||L(n.text))+'</div></div>';});
+  h+='<div class="compose"><input type="text" dir="auto" aria-label="'+t('writeNote')+'" placeholder="'+t('writeNote')+'" data-draft="'+dk(c,i.id,'nt')+'" value="'+esc(dget(c,i.id,'nt'))+'"><button class="btn2 press" data-act="addNoteSend" data-arg="'+i.id+'">'+t('send')+'</button></div>';
+  return h+'</div>';
+}
+function toastHTML(s){if(!s.toast)return '';return '<div class="toast" role="status"><span>'+esc(s.toast.text)+'</span>'+(s.toast.snap?'<button class="lnk" data-act="undo">'+t('undo')+'</button>':'')+'<i class="drain"></i></div>';}
+function notFoundHTML(){return '<div class="empty" style="padding-top:60px"><b style="font-size:20px">'+t('notFound')+'</b><span class="note">404</span></div>';}
+function offlineTop(){return S.scene==='offline'?'<div class="banner b-warn" role="status" style="margin:0 0 10px"><span class="phi">[icon: offline]</span><span class="sp">'+t('offlineTop')+'</span></div>':'';}
+
+/* ---------- desk chrome ---------- */
+function deskPill(active,c){
+  var n=openList().length,perm=S.scene!=='noperm';
+  var msgCount=S.alt==='A'&&perm?2+n:2;
+  var h='<nav class="pill" aria-label="desk"><a data-act="noop"'+(active==='books'?' aria-current="page"':'')+'>'+t('clientBooks')+'</a><a data-act="navMsg"'+(active==='msg'?' aria-current="page"':'')+'>'+t('messages')+' <span class="cnt">'+msgCount+'</span></a>';
+  if(S.alt==='B'&&perm)h+='<a data-act="navRev"'+(active==='rev'?' aria-current="page"':'')+'>'+t('reviews')+(n?' <span class="cnt">'+n+'</span>':'')+'</a>';
+  return h+'<a data-act="noop">'+t('myBooks')+'</a></nav>';
+}
+function desktopChrome(active){return '<div class="chrome">'+deskPill(active,'d')+'<span class="you">[You]</span></div>';}
+
+/* ---------- Alternative A: Messages subtab + drawer ---------- */
+function altA(s,c){
+  var perm=S.scene!=='noperm',n=openList().length;
+  var sub='<div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="'+(!perm)+'">'+t('conversations')+' <span class="cnt">2</span></button>';
+  if(perm)sub+='<button class="tab" role="tab" aria-selected="true">'+t('reviews')+(n?' <span class="cnt">'+n+'</span>':'')+'</button>';
+  sub+='<button class="tab" role="tab" aria-selected="false">'+t('scheduled')+'</button><button class="tab" role="tab" aria-selected="false">'+t('sent')+'</button><button class="tab" role="tab" aria-selected="false">'+t('templates')+'</button></div>';
+  var content=perm?'<div style="max-width:760px">'+offlineTop()+listHTML(s)+'</div>':'<div class="rows"><div class="row"><span class="rx"><span class="rt">'+t('convRow')+'</span></span></div><div class="row"><span class="rx"><span class="rt">'+t('convRow')+'</span></span></div></div>';
+  var head=c==='d'?'<div class="ph1"><h1>'+t('messages')+'</h1><span class="sp"></span><button class="btn press">'+t('sendMessage')+'</button></div>':'<div class="ptop"><h1>'+t('messages')+'</h1></div>';
+  var h=(c==='d'?desktopChrome('msg'):'')+(c==='p'?'<div class="scroll">'+head+'<div class="page">':'<div class="page">'+head)+sub+content+'</div>'+(c==='p'?'</div>':'');
+  var it=s.sel&&byId(s.sel);
+  if(it&&perm){h+='<div class="scrim" data-act="closeSel"></div><div class="drawer" role="dialog" aria-label="'+esc(L(it.title))+'"><div class="dh"><span class="sp">'+esc(kindLabel(it))+'</span><button class="x press" data-act="closeSel" aria-label="close">✕</button></div><div class="db">'+itemHTML(it,s,c)+'</div></div>';}
+  if(c==='p')h+='<div class="bar">'+deskPill('msg','p')+'</div>';
+  return h;
+}
+/* ---------- Alternative B: own place, list beside item ---------- */
+function altB(s,c){
+  if(S.scene==='noperm'){return (c==='d'?desktopChrome('books')+'<div class="page">':'<div class="scroll">')+notFoundHTML()+'</div>'+(c==='p'?'<div class="bar">'+deskPill('books','p')+'</div>':'');}
+  if(c==='d'){
+    if(!s.sel&&s.tab==='open'&&openList().length&&S.scene!=='error')s.sel=openList()[0].id;
+    var it=s.sel&&byId(s.sel);
+    var pane=it?'<div class="panebox'+(s.anim?' slide':'')+'">'+itemHTML(it,s,c)+'</div>':'<div class="panebox"><div class="empty"><div class="phs">[D? still: reviews-empty, 160×160]</div><b>'+(S.scene==='empty'?t('nothing'):t('nothingLeft'))+'</b></div></div>';
+    if(S.scene==='error')pane='<div class="panebox"></div>';
+    return desktopChrome('rev')+'<div class="page"><div class="ph1"><h1>'+t('reviews')+'</h1></div>'+offlineTop()+'<div class="split"><div>'+listHTML(s)+'</div>'+pane+'</div></div>';
+  }
+  var h;
+  if(s.screen==='item'&&s.sel&&byId(s.sel)){
+    h='<div class="scroll"><div class="ptop"><button class="back press" data-act="back"><span class="chev">‹</span> '+t('reviews')+'</button><span style="flex:1"></span><span class="qcount">'+(openList().length?t('nOfM',{i:Math.max(1,openList().map(function(x){return x.id;}).indexOf(s.sel)+1),n:openList().length}):'')+'</span></div><div class="page'+(s.anim?' slide':'')+'">'+offlineTop()+itemHTML(byId(s.sel),s,c)+'</div></div>';
+  }else{
+    h='<div class="scroll"><div class="ptop"><h1>'+t('reviews')+'</h1></div><div class="page">'+offlineTop()+listHTML(s)+'</div></div>';
+  }
+  return h+'<div class="bar">'+deskPill('rev','p')+'</div>';
+}
+/* ---------- Alternative C: one at a time ---------- */
+function altC(s,c){
+  if(S.scene==='noperm'){return (c==='d'?desktopChrome('books')+'<div class="page">':'<div class="scroll">')+notFoundHTML()+'</div>'+(c==='p'?'<div class="bar">'+deskPill('books','p')+'</div>':'');}
+  var o=openList();
+  if(s.sel&&!byId(s.sel))s.sel=null;
+  if((!s.sel||(!isOpen(byId(s.sel))&&!s.viewDone))&&o.length)s.sel=o[0].id;
+  var it=s.sel&&byId(s.sel);
+  var idx=it?o.map(function(x){return x.id;}).indexOf(it.id):-1;
+  var total=o.length;
+  var head='<div class="qhead"><button class="back press" data-act="noop"><span class="chev">‹</span> '+t('clientBooks')+'</button><span class="sp"></span>'+(total?'<span class="qcount">'+t('nOfM',{i:idx<0?'–':idx+1,n:total})+'</span>':'')+'<button class="btn2 press" data-act="sheet" style="min-height:40px">'+t('list')+'</button></div>';
+  var prog='<div class="qprog"><i style="width:'+(S.items.length?Math.round(100*(S.items.length-total)/S.items.length):0)+'%"></i></div>';
+  var card;
+  if(S.scene==='error')card='<div class="card"><div class="empty"><b>'+t('loadFail')+'</b><button class="btn2 press" data-act="retry">'+t('retry')+'</button></div></div>';
+  else if(!it||(!isOpen(it)&&!s.viewDone))card='<div class="card"><div class="empty"><div class="phs">[D? still: reviews-done, 160×160]</div><b>'+(S.scene==='empty'?t('nothing'):t('nothingLeft'))+'</b><button class="lnk" data-act="sheet">'+t('history')+'</button></div></div>';
+  else card='<div class="card'+(s.anim?' slide':'')+'">'+itemHTML(it,s,c)+'</div>';
+  var sheet='';
+  if(s.sheet)sheet='<div class="scrim" data-act="sheet"></div><div class="sheet" role="dialog" aria-label="'+t('list')+'"><div class="ptop" style="padding:0 0 8px"><h1 style="font-size:16px">'+t('reviews')+'</h1><span style="flex:1"></span><button class="x press" data-act="sheet" aria-label="close">✕</button></div>'+listHTML(s)+'</div>';
+  var main='<div class="queue">'+head+prog+offlineTop()+card+'</div>';
+  if(c==='d')return desktopChrome('books')+'<div class="page">'+main+'</div>'+sheet;
+  return '<div class="scroll"><div class="page">'+main+'</div></div>'+sheet+'<div class="bar">'+deskPill('books','p')+'</div>';
+}
+
+/* ---------- Operator (one design) ---------- */
+function opStatus(i){return i.state;}
+function opPage(s,c){
+  var op=s.op,items=S.items;
+  var counts={};items.forEach(function(i){counts[i.state]=(counts[i.state]||0)+1;});
+  var waiting=(counts.changes||0)+(counts.answered||0);
+  var tabs='<div class="tabs"><button class="tab">'+t('support')+'</button><button class="tab">'+t('accounts')+'</button><button class="tab">'+t('usage')+'</button><button class="tab" aria-selected="true">'+t('reviews')+(counts.changes?' <span class="cnt">'+counts.changes+'</span>':'')+'</button><button class="tab">'+t('partners')+'</button><button class="tab">'+t('yourSettings')+'</button></div>';
+  var keys=['all','open','confirm','answered','approved','changes','closed'];
+  var chips='<div class="chips">'+keys.map(function(k){var n=k==='all'?items.length:(counts[k]||0);if(k!=='all'&&!n)return '';return '<button class="chip press" aria-pressed="'+(op.filter===k)+'" data-act="opFilter" data-arg="'+k+'">'+(k==='all'?t('all'):t('st_'+k))+' · <bdi class="num">'+n+'</bdi></button>';}).join('')+'</div>';
+  var rows=items.filter(function(i){return op.filter==='all'||i.state===op.filter;});
+  var list;
+  function st(i){return i.state==='changes'?'<span class="badge badge-warn">'+t('st_changes')+'</span>':t('st_'+i.state);}
+  if(c==='d'){
+    list='<table class="tbl"><thead><tr><th>'+t('colTitle')+'</th><th>'+t('colKind')+'</th><th>'+t('colVersion')+'</th><th>'+t('colStatus')+'</th><th>'+t('colUpdated')+'</th></tr></thead><tbody>'+rows.map(function(i){return '<tr><td><button class="rl press" data-act="opOpen" data-arg="'+i.id+'" dir="auto">'+esc(L(i.title))+'</button></td><td>'+(i.kind==='q'?t('question'):t('page'))+'</td><td class="num">'+i.v+'</td><td>'+st(i)+'</td><td>'+dt(i.upd,true)+'</td></tr>';}).join('')+'</tbody></table>';
+  }else{
+    list='<div class="rows">'+rows.map(function(i){return '<button class="row press" data-act="opOpen" data-arg="'+i.id+'"><span class="rx"><span class="rt" dir="auto">'+esc(L(i.title))+'</span><span class="rm">'+(i.kind==='q'?t('question'):t('page')+' · '+t('version',{n:i.v}))+' · '+(i.state==='changes'?'':t('st_'+i.state)+' · ')+dt(i.upd)+'</span></span>'+(i.state==='changes'?'<span class="badge badge-warn">'+t('st_changes')+'</span>':'')+'<span class="chev">›</span></button>';}).join('')+'</div>';
+  }
+  var head=c==='d'?'<div class="chrome"><span class="you" style="margin-inline-start:auto">[You]</span></div><div class="page"><div class="ph1"><h1>'+t('opTitle')+'</h1></div>':'<div class="scroll"><div class="ptop"><h1>'+t('opTitle')+'</h1></div><div class="page">';
+  var h=head+tabs+'<div class="ph1" style="margin-top:0"><h1 style="font-size:16px">'+t('reviews')+'</h1><span class="sp"></span><button class="btn press" data-act="opNew">'+t('newReview')+'</button></div>'+chips+list+'</div>'+(c==='p'?'</div>':'');
+  if(op.drawer)h+='<div class="scrim" data-act="opClose"></div>'+(op.drawer==='new'?opNewDrawer(s,c):opItemDrawer(s,c));
+  return h+toastHTML(s);
+}
+function opItemDrawer(s,c){
+  var i=byId(s.op.sel),op=s.op;if(!i)return '';
+  var b='<div class="kindl">'+(i.kind==='q'?t('question'):t('page')+' · '+t('version',{n:i.v}))+'</div><h2 dir="auto" style="font-size:20px;margin:4px 0 8px">'+esc(L(i.title))+'</h2>';
+  b+='<dl class="facts"><dt>'+t('colStatus')+'</dt><dd>'+t('st_'+i.state)+'</dd><dt>'+t('reviewer')+'</dt><dd>'+esc(L(REVIEWER))+'</dd><dt>'+t('colUpdated')+'</dt><dd>'+dt(i.upd,true)+'</dd>'+(i.link?'<dt>'+t('pageLink')+'</dt><dd dir="ltr" style="text-align:start">'+esc(i.link.replace('https://',''))+'</dd>':'')+'</dl>';
+  if(op.pane==='meeting'){
+    b+='<label class="fl" for="'+c+'mt">'+t('answer')+'</label><textarea id="'+c+'mt" dir="auto" data-draft="'+dk(c,i.id,'mt')+'">'+esc(dget(c,i.id,'mt'))+'</textarea><label class="fl">'+t('saidOn')+'</label><input type="text" value="'+esc(dt([21]))+' 2026" readonly>';
+    return drawerFrame(t('recordMeeting'),b,'<button class="btn2 press" data-act="opPane" data-arg="">'+t('cancel')+'</button><button class="btn press" data-act="opSendMeeting" data-arg="'+i.id+'">'+t('sendToConfirm')+'</button>');
+  }
+  if(op.pane==='version'){
+    b+='<label class="fl" for="'+c+'vb">'+t('kText')+' · '+t('version',{n:i.v+1})+'</label><textarea id="'+c+'vb" dir="auto" style="min-height:160px" data-draft="'+dk(c,i.id,'vb')+'">'+esc(dget(c,i.id,'vb')||L(i.body))+'</textarea><label class="fl" for="'+c+'vc">'+t('whatChanged')+'</label><input type="text" id="'+c+'vc" dir="auto" data-draft="'+dk(c,i.id,'vc')+'" value="'+esc(dget(c,i.id,'vc'))+'">';
+    return drawerFrame(t('newVersion'),b,'<button class="btn2 press" data-act="opPane" data-arg="">'+t('cancel')+'</button><button class="btn press" data-act="opSendVersion" data-arg="'+i.id+'">'+t('send')+'</button>');
+  }
+  b+='<div class="body" dir="auto">'+L(i.body).split('\n').map(function(p){return '<p>'+esc(p)+'</p>';}).join('')+'</div>';
+  if(i.options)b+='<div class="gh">'+t('options')+'</div><ol style="margin:0;padding-inline-start:20px">'+L(i.options).map(function(o){return '<li dir="auto">'+esc(o)+'</li>';}).join('')+'</ol>';
+  if(i.state==='confirm')b+='<div class="blk"><div class="kindl">'+t('fromMeeting',{d:dt([21])})+' · '+t('st_confirm')+'</div><div class="quote" dir="auto">'+esc(i.meetingRaw||L(i.meeting))+'</div></div>';
+  if(i.state==='answered')b+='<div class="blk"><div class="kindl">'+t('answer')+' · '+esc(L(REVIEWER))+' · '+dt(i.answer.d,true)+'</div><div class="quote" dir="auto">'+esc(i.answer.raw||L(i.answer.text))+'</div></div>';
+  if(i.kind==='c'){
+    b+='<div class="blk"><div class="gh" style="margin-top:0">'+t('versions')+'</div>';
+    if(i.prev)b+='<div class="ver">'+t('version',{n:i.v-1})+' · '+t('st_changes')+' · '+dt(i.prev.d)+'<div dir="auto" class="note">'+esc(L(i.prev.note))+'</div></div>';
+    b+='<div class="ver">'+t('version',{n:i.v})+' · '+t('st_'+i.state)+' · '+dt(i.upd)+(i.changeNote?'<div dir="auto" class="note">'+esc(i.changeNote)+'</div>':'')+'</div></div>';
+    if(i.state==='approved')b+='<div class="gh">'+t('onPage')+'</div><div class="byline" dir="auto">'+esc(t('byline',{name:S.name||L(REVIEWER),d:dt(i.upd)+' 2026'}))+'</div>';
+  }
+  b+=notesHTML(i,c);
+  var f='';
+  if(i.state==='open'&&i.kind==='q')f+='<button class="btn2 press" data-act="opPane" data-arg="meeting">'+t('recordMeeting')+'</button>';
+  if(i.state==='changes')f+='<button class="btn press" data-act="opPane" data-arg="version">'+t('newVersion')+'</button>';
+  if(i.state!=='closed')f='<button class="lnk press" data-act="opCloseItem" data-arg="'+i.id+'" style="margin-inline-end:auto">'+t('close')+'</button>'+f;
+  return drawerFrame(L(i.title),b,f);
+}
+function opNewDrawer(s,c){
+  var op=s.op,b='';
+  b+='<div class="segp" role="group"><button data-act="opKind" data-arg="q" aria-pressed="'+(op.kind==='q')+'">'+t('question')+'</button><button data-act="opKind" data-arg="c" aria-pressed="'+(op.kind==='c')+'">'+t('page')+'</button></div>';
+  b+='<label class="fl" for="'+c+'nt">'+t('colTitle')+'</label><input type="text" id="'+c+'nt" dir="auto" data-draft="'+dk(c,'new','title')+'" value="'+esc(dget(c,'new','title'))+'">'+(op.err.title?'<div class="ferr">'+t('titleErr')+'</div>':'');
+  b+='<label class="fl" for="'+c+'nb">'+t('kText')+'</label><textarea id="'+c+'nb" dir="auto" data-draft="'+dk(c,'new','body')+'">'+esc(dget(c,'new','body'))+'</textarea>';
+  if(op.kind==='q'){
+    b+='<label class="fl">'+t('options')+'</label>';
+    for(var k=0;k<op.opts;k++)b+='<div class="optrow"><input type="text" dir="auto" aria-label="'+t('options')+' '+(k+1)+'" data-draft="'+dk(c,'new','o'+k)+'" value="'+esc(dget(c,'new','o'+k))+'"></div>';
+    if(op.opts<6)b+='<button class="lnk press" data-act="opAddOpt">'+t('addOption')+'</button>';
+  }
+  b+='<label class="fl" for="'+c+'nl">'+t('pageLink')+'</label><input type="text" id="'+c+'nl" dir="ltr" placeholder="https://mtb3a.com/…" data-draft="'+dk(c,'new','link')+'" value="'+esc(dget(c,'new','link'))+'">'+(op.err.link?'<div class="ferr">'+t('linkErr')+'</div>':'');
+  b+='<div class="acts"><button class="btn2 press" data-act="noop"><span class="phi">[icon: attach]</span> '+t('attach')+'</button></div>';
+  b+='<label class="fl" for="'+c+'nr">'+t('reviewer')+'</label><select id="'+c+'nr" class="opsel"><option>'+esc(L(REVIEWER))+'</option></select>';
+  return drawerFrame(t('newReview'),b,'<button class="btn2 press" data-act="opClose">'+t('cancel')+'</button><button class="btn press" data-act="opSendNew">'+t('send')+'</button>');
+}
+function drawerFrame(title,body,foot){return '<div class="drawer" role="dialog" aria-label="'+esc(title)+'"><div class="dh"><span class="sp" dir="auto">'+esc(title)+'</span><button class="x press" data-act="opClose" aria-label="close">✕</button></div><div class="db">'+body+'</div>'+(foot?'<div class="df">'+foot+'</div>':'')+'</div>';}
+
+/* ---------- render ---------- */
+var THESES={
+ A:{t:'A · Beside his client conversations',s:'Reviews is a subtab of the desk’s Messages page, next to Conversations; each item opens in a drawer over the list.',best:'No new place to learn; drawer-first exactly as written; the Messages count already carries what waits.',cost:'MTB3A’s questions sit among his clients’ conversations; a 480 px drawer is tight for a page version; every answer closes the drawer, so the next item is another tap.',from:'Our desk Messages (MUT-1818) and JSM’s request list.'},
+ B:{t:'B · A place of its own',s:'Reviews joins the desk pill for reviewers only. The list sits beside the open item; the mail opens the first open item, and each answer moves the pane to the next one.',best:'His all-day desktop: he sees what is left while he answers, History is one tab away, and the phone is the same thing as list then item.',cost:'A fourth pill entry (reviewers only); a list-and-pane page, borrowed from the profile settings page (.hp-settings), so not a new pattern but a new page.',from:'Filestage and GitHub review (approve per version), our settings page grid.'},
+ C:{t:'C · One at a time',s:'The mail opens a focused queue: one item, answer, the next slides in. The list is a sheet behind List; nothing new in the desk pill.',best:'The nine-question batch and the one-tap meeting confirms; the phone between meetings.',cost:'No overview while answering; History and skipped items sit behind the sheet; without the mail there is no obvious way in, so the Client books page needs a line pointing here.',from:'Our Epic Inbox and Filestage’s mail-to-item.'}
+};
+function renderThesis(){
+  var x=THESES[S.alt];
+  var el=document.getElementById('thesis');
+  if(S.who==='op'){el.innerHTML='<b>Operator console · Reviews</b> (one design, shared by A, B and C)<dl><dt>What</dt><dd>A Reviews tab in the operator console: filter chips by status, the table, a New review drawer, and the item drawer with Record meeting answer, New version and Close. Agents file and read through the API, no UI.</dd></dl>';return;}
+  el.innerHTML='<b>'+x.t+'</b>'+(S.alt==='B'?'<span class="rec">Recommended</span>':'')+'<dl><dt>Thesis</dt><dd>'+x.s+'</dd><dt>Best at</dt><dd>'+x.best+'</dd><dt>Costs</dt><dd>'+x.cost+'</dd><dt>Learns from</dt><dd>'+x.from+'</dd></dl>';
+}
+function renderFrame(c){
+  var s=S[c];var h;
+  if(S.who==='op')h=opPage(s,c);
+  else{h=S.alt==='A'?altA(s,c):S.alt==='B'?altB(s,c):altC(s,c);h+=toastHTML(s);}
+  var dir=S.lang==='en'?'ltr':'rtl';
+  var el=document.getElementById(c==='d'?'fd':'fp');
+  el.innerHTML='<div class="app" dir="'+dir+'" lang="'+S.lang+'">'+h+'</div>';
+  s.anim=false;
+}
+function renderMail(){
+  var o=openList();var dir=S.lang==='en'?'ltr':'rtl';
+  var all=S.scene==='first'?S.items:o;
+  var n=all.length;
+  var list=all.slice(0,8).concat(n>8?[{more:n-8}]:[]);
+  document.getElementById('mail').innerHTML='<div dir="'+dir+'" lang="'+S.lang+'"><div class="mh"><b>'+esc(t('mailSubj',{n:n}))+'</b>MTB3A &lt;noreply@notify.brmajiyat.com&gt; · '+dt([S.scene==='first'?19:22])+' · 08:00</div><div class="mb">'+(n?'<ul>'+list.map(function(i){return i.more?'<li class="note">+ '+i.more+'</li>':'<li dir="auto">'+esc(L(i.title))+'</li>';}).join('')+'</ul><button class="btn press" data-act="mailOpen">'+t('mailOpen')+'</button>':'<span class="note">—</span>')+'<p class="note" style="margin:14px 0 0">'+t('mailFoot')+'</p></div></div>';
+}
+function renderEvents(){
+  document.getElementById('ev').innerHTML=S.events.length?S.events.map(function(e){return '<div class="'+(e.src==='server'?'srv':'')+'">'+(e.src==='server'?'server ':'')+e.name+' '+esc(JSON.stringify(e.props))+'</div>';}).join(''):'<div class="srv">Click through a flow: events appear here.</div>';
+}
+function renderToolbar(){
+  var tb=document.querySelectorAll('[data-set]');
+  for(var k=0;k<tb.length;k++){var p=tb[k].getAttribute('data-set').split(':');if(p[0]==='reset')continue;tb[k].setAttribute('aria-pressed',String(S[p[0]]===p[1]));}
+  document.getElementById('dlabel').textContent=S.who==='op'?'Desktop portal · /operator/reviews':(S.alt==='A'?'Desktop portal · /client-books?view=messages&tab=reviews':S.alt==='B'?'Desktop portal · /client-books/reviews':'Desktop portal · /client-books/reviews (queue)');
+}
+function render(){
+  document.documentElement.setAttribute('data-theme',S.theme);
+  renderToolbar();renderThesis();renderFrame('d');renderFrame('p');renderMail();renderEvents();
+}
+
+/* ---------- actions ---------- */
+var timers={d:null,p:null};
+function toast(c,text,snap){var s=S[c];s.toast={text:text,snap:snap||null};if(timers[c])clearTimeout(timers[c]);timers[c]=setTimeout(function(){s.toast=null;timers[c]=null;render();},6000);}
+function snapOf(i,s){return {item:JSON.parse(JSON.stringify(i)),sel:s.sel,screen:s.screen};}
+function advance(c,id){
+  var s=S[c];s.pane=null;s.note=false;s.banner=null;s.showPrev=false;s.viewDone=false;s.retried=false;
+  var o=openList();
+  if(S.alt==='A'){s.sel=null;return;}
+  if(o.length){s.sel=o[0].id;s.anim=true;if(c==='p'&&S.alt==='B')s.screen='item';}
+  else{s.sel=S.alt==='C'?null:null;if(c==='p')s.screen='list';}
+}
+function blocked(c,id){
+  if(S.scene==='offline'){S[c].banner='offline';return true;}
+  if(S.scene==='sendfail'&&!S[c].retried){S[c].banner='sendfail';return true;}
+  return false;
+}
+function act(c,a,arg){
+  var s=S[c],i;
+  switch(a){
+  case 'open':s.sel=arg;s.pane=null;s.banner=null;s.showPrev=false;s.note=false;s.screen='item';s.sheet=false;i=byId(arg);s.viewDone=!isOpen(i);
+    track('review_item_opened',{kind:i.kind==='q'?'question':'content',state:i.state});break;
+  case 'back':s.screen='list';s.sel=null;break;
+  case 'closeSel':s.sel=null;s.pane=null;break;
+  case 'tab':s.tab=arg;if(S.alt==='B'&&c==='d'){var l=arg==='open'?openList():doneList();s.sel=l.length?l[0].id:null;}break;
+  case 'pick':var pp=arg.split(':');S.drafts[dk(c,pp[0],'pick')]=pp[1];break;
+  case 'showNote':s.note=true;break;
+  case 'pane':s.pane=arg||null;break;
+  case 'togglePrev':s.showPrev=!s.showPrev;break;
+  case 'newerShow':s.newerSeen=true;break;
+  case 'retry':S.scene='normal';break;
+  case 'retrySend':s.retried=true;s.banner=null;break;
+  case 'sendAnswer':i=byId(arg);if(!canSend(c,i))break;if(blocked(c,arg))break;
+    var snap=snapOf(i,s);var p=dget(c,arg,'pick');var txt=p==='other'||!i.options?dget(c,arg,'txt'):L(i.options)[+p];var nt=dget(c,arg,'note');
+    i.state='answered';i.upd=now();i.answer={d:i.upd,raw:txt+(nt?' — '+nt:'')};
+    track('review_answered',{kind:'question',via:(p===''||p==='other')?'text':'options'});toast(c,t('tAnswered'),snap);advance(c,arg);break;
+  case 'confirm':i=byId(arg);if(blocked(c,arg))break;var sn=snapOf(i,s);i.state='answered';i.confirmed=true;i.upd=now();i.answer={d:i.upd,raw:L(i.meeting)};
+    track('review_confirmed',{corrected:false});toast(c,t('tConfirmed'),sn);advance(c,arg);break;
+  case 'sendCorrect':i=byId(arg);if(blocked(c,arg))break;var sc=snapOf(i,s);var ct=dget(c,arg,'corr')||L(i.meeting);i.state='answered';i.upd=now();i.answer={d:i.upd,raw:ct};
+    track('review_confirmed',{corrected:true});toast(c,t('tAnswered'),sc);advance(c,arg);break;
+  case 'approve':if(!S.nameOk){s.pane='name';break;}
+  /* falls through */
+  case 'approveName':i=byId(arg);if(blocked(c,arg))break;if(a==='approveName'){S.nameOk=true;S.name=dget(c,'me','name')||L(REVIEWER);}
+    var sa=snapOf(i,s);i.state='approved';i.upd=now();track('review_approved',{version:i.v,first:a==='approveName'});toast(c,t('tApproved'),sa);advance(c,arg);break;
+  case 'sendChanges':i=byId(arg);var cn=dget(c,arg,'chg');if(!cn.trim())break;if(blocked(c,arg))break;var sch=snapOf(i,s);i.state='changes';i.upd=now();i.changeNote=cn;
+    i.notes.push({who:'rev',d:i.upd,raw:cn});track('review_changes_asked',{version:i.v});toast(c,t('tChanges'),sch);advance(c,arg);break;
+  case 'addNoteSend':i=byId(arg);var nv=dget(c,arg,'nt');if(!nv.trim())break;i.notes.push({who:S.who==='op'?'basel':'rev',d:now(),raw:nv});S.drafts[dk(c,arg,'nt')]='';break;
+  case 'undo':if(s.toast&&s.toast.snap){var sn2=s.toast.snap;for(var k=0;k<S.items.length;k++)if(S.items[k].id===sn2.item.id)S.items[k]=sn2.item;s.sel=sn2.sel;s.screen=sn2.screen;s.toast=null;}break;
+  case 'sheet':s.sheet=!s.sheet;if(s.sheet)track('review_list_opened',{via:'sheet'});break;
+  case 'navRev':s.sel=null;s.screen='list';track('review_list_opened',{via:'pill'});break;
+  case 'navMsg':track('review_list_opened',{via:'messages_tab'});break;
+  case 'mailOpen':S.who='rev';['d','p'].forEach(function(x){var o=openList();S[x].tab='open';S[x].sel=o.length?o[0].id:null;S[x].screen=S.alt==='B'&&x==='p'?'item':'list';if(S.alt==='A')S[x].sel=o.length?o[0].id:null;});
+    track('review_list_opened',{via:'email'});break;
+  case 'opFilter':s.op.filter=arg;break;
+  case 'opOpen':s.op.sel=arg;s.op.drawer='item';s.op.pane=null;break;
+  case 'opNew':s.op.drawer='new';s.op.err={};break;
+  case 'opClose':s.op.drawer=null;s.op.pane=null;break;
+  case 'opPane':s.op.pane=arg||null;break;
+  case 'opKind':s.op.kind=arg;break;
+  case 'opAddOpt':s.op.opts=Math.min(6,s.op.opts+1);break;
+  case 'opSendMeeting':i=byId(arg);var mt=dget(c,arg,'mt');if(!mt.trim())break;i.state='confirm';i.meetingRaw=mt;i.meeting={en:mt,ar:mt,he:mt};i.upd=now();s.op.pane=null;toast(c,t('tCreated'));track('review_notice_sent',{reason:'meeting_answer'},'server');break;
+  case 'opSendVersion':i=byId(arg);var vb=dget(c,arg,'vb')||L(i.body);var vc=dget(c,arg,'vc');i.prev={d:i.upd,note:{en:i.changeNote||'',ar:i.changeNote||'',he:i.changeNote||''},body:i.body};i.body={en:vb,ar:vb,he:vb};i.changed={en:vc,ar:vc,he:vc};i.v++;i.state='open';i.changeNote=null;i.upd=now();s.op.pane=null;
+    toast(c,t('tCreated'));track('review_item_created',{kind:'content',version:i.v},'server');track('review_notice_sent',{reason:'new_version'},'server');break;
+  case 'opCloseItem':i=byId(arg);var so=snapOf(i,s);i.state='closed';i.upd=now();s.op.drawer=null;toast(c,t('tClosed'),so);break;
+  case 'opSendNew':var ti=dget(c,'new','title').trim(),lk=dget(c,'new','link').trim();s.op.err={title:!ti,link:!!lk&&!/^https:\/\/(www\.)?mtb3a\.com(\/|$)/.test(lk)};
+    if(s.op.err.title||s.op.err.link)break;
+    var opts=null;if(s.op.kind==='q'){var arr=[];for(var q=0;q<s.op.opts;q++){var ov=dget(c,'new','o'+q).trim();if(ov)arr.push(ov);}if(arr.length)opts={en:arr,ar:arr,he:arr};}
+    var bd=dget(c,'new','body');
+    S.items.unshift({id:'n'+(S.seq+1),kind:s.op.kind,state:'open',v:1,sent:now(),upd:[22,'08:'+(40+S.seq)],title:{en:ti,ar:ti,he:ti},body:{en:bd,ar:bd,he:bd},options:opts,link:lk||null,notes:[]});
+    ['title','body','link','o0','o1','o2','o3','o4','o5'].forEach(function(f){S.drafts[dk(c,'new',f)]='';});
+    s.op.drawer=null;s.op.opts=2;toast(c,t('tCreated'));track('review_item_created',{kind:s.op.kind==='q'?'question':'content',version:1},'server');track('review_notice_sent',{reason:'new_item',queued_for:'08:00'},'server');break;
+  }
+}
+function setTop(k,v){
+  if(k==='reset'){var keep={alt:S.alt,lang:S.lang,theme:S.theme,who:S.who};S=fresh();Object.keys(keep).forEach(function(x){S[x]=keep[x];});return;}
+  S[k]=v;
+  if(k==='alt'||k==='scene'||k==='who'){['d','p'].forEach(function(c){var s=S[c];s.sel=null;s.pane=null;s.banner=null;s.screen='list';s.sheet=false;s.toast=null;s.newerSeen=false;s.retried=false;s.viewDone=false;s.op.drawer=null;});}
+  if(k==='scene'&&v==='newer'){['d','p'].forEach(function(c){if(S.alt!=='A'){S[c].sel='c1';S[c].screen='item';}});}
+  if(k==='scene'&&v==='closed'){['d','p'].forEach(function(c){S[c].sel='q1';S[c].screen='item';});}
+  persist();
+}
+document.addEventListener('click',function(e){
+  var tgt=e.target;if(!tgt||!tgt.closest)return;
+  var set=tgt.closest('[data-set]');
+  if(set){var p=set.getAttribute('data-set').split(':');setTop(p[0],p[1]);render();return;}
+  var b=tgt.closest('[data-act]');if(!b)return;
+  if(b.tagName==='A')e.preventDefault();
+  var a=b.getAttribute('data-act');if(a==='noop')return;
+  var frame=b.closest('[data-ctx]');var c=frame?frame.getAttribute('data-ctx'):'d';
+  act(c,a,b.getAttribute('data-arg'));render();
+});
+document.addEventListener('input',function(e){
+  var el=e.target;if(!el||!el.getAttribute)return;var k=el.getAttribute('data-draft');if(!k)return;
+  S.drafts[k]=el.value;
+  var parts=k.split('|');var i=byId(parts[1]);
+  if(i&&(parts[2]==='txt')){var fr=el.closest('[data-ctx]');var btn=fr&&fr.querySelector('[data-needs="'+i.id+'"]');if(btn)btn.disabled=!canSend(parts[0],i);}
+});
+render();
+})();
+</script>
+</body>
+</html>

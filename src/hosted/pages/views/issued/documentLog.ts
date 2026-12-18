@@ -100,6 +100,9 @@ function textOf(t: Translate, e: IssuedDocumentEvent, currency: Currency, langua
       return k('converted', { document: `${t(`hosted.issue.types.${e.docType ?? 'TAX_INVOICE'}`)} ${e.number ?? ''}`, amount });
     case 'FROM_QUOTE':
       return k('fromQuote', { document: `${t('hosted.issue.types.QUOTE')} ${e.number ?? ''}` });
+    // MUT-2010: a quote accepted on its link, or marked accepted (the name given).
+    case 'ACCEPTED':
+      return k('accepted', { name: e.acceptedName ?? '' });
   }
 }
 

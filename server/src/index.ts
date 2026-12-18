@@ -39,6 +39,7 @@ import { posthogReceiptAiEvents } from './receipts/ai/posthog-events.js';
 import { posthogAiLimitEvents } from './receipts/ai/limit-reached.js';
 import { posthogCardTrialMailEvents, posthogTrialEvents } from './billing/trial-events.js';
 import { posthogForm101Events } from './payroll/form101/events.js';
+import { posthogServerEvents } from './analytics/server-events.js';
 import { Form101Sealer } from './payroll/form101/seal.js';
 import { trustAnchorsFrom } from './payroll/form101/signer.js';
 import { limiterFor, useSharedRateLimits } from './rate-limit.js';
@@ -342,6 +343,7 @@ const app = createApp({
   ...(posthogEnabled && posthogKey ? { trialEvents: posthogTrialEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   // MUT-1356: card_trial_mail_sent, behind the same telemetry gate.
   // MUT-1902: the employee's Form 101 events, behind the same gate.
+  ...(posthogEnabled && posthogKey ? { serverEvents: posthogServerEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   ...(posthogEnabled && posthogKey ? { form101Events: posthogForm101Events({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   ...(posthogEnabled && posthogKey ? { cardTrialMailEvents: posthogCardTrialMailEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   rateLimiter,
@@ -479,6 +481,24 @@ const app = createApp({
   linkedPapers: config.LINKED_PAPERS,
   // MUT-2136 (ADR-648): the grouped category picker and the categories review in the clients, dark unless CATEGORY_SETUP.
   categorySetup: config.CATEGORY_SETUP,
+  // MUT-2007 (epic MUT-2005): dark unless SAVED_ITEMS.
+  savedItems: config.SAVED_ITEMS,
+  // MUT-2006 (epic MUT-2005): dark unless CUSTOMER_REMINDERS.
+  customerReminders: config.CUSTOMER_REMINDERS,
+  // MUT-2012: dark unless BUSINESS_PAPERS.
+  businessPapers: config.BUSINESS_PAPERS,
+  // MUT-2010: dark unless QUOTE_ACCEPT.
+  quoteAccept: config.QUOTE_ACCEPT,
+  // MUT-2008: dark unless REPEAT_DOCUMENTS.
+  repeatDocuments: config.REPEAT_DOCUMENTS,
+  // MUT-2009 (epic MUT-2005): importing customers and suppliers from a CSV or Excel file: the /v1/contact-imports routes and `contact_import` in /v1/me features.
+  contactImport: config.CONTACT_IMPORT,
+  // MUT-2211 (epic MUT-2005): exporting a list as CSV or Excel: the /v1/list-exports routes and `list_export` in /v1/me features.
+  listExport: config.LIST_EXPORT,
+  // MUT-2017 (ADR-673): the iQR on newly issued documents, on unless ISSUED_IQR=false.
+  issuedIqr: config.ISSUED_IQR,
+  // MUT-2018: the iQR reader, dark unless IQR_READER (or the profile owner's grant).
+  iqrReader: config.IQR_READER,
   // MUT-1662 (ADR-537): Won't be paid, on unless WRITE_OFF=false.
   writeOff: config.WRITE_OFF,
   // MUT-1481 (ADR-534): payment lines, dark unless PAYMENT_LINES.

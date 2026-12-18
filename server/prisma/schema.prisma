@@ -276,6 +276,7 @@ model Organization {
   chequeIntakes         ChequeIntake[]
   vendors               Vendor[]
   vendorNames           VendorName[]
+  savedItems            SavedItem[]
   expenseReceipts       ExpenseReceipt[]
   conversions           Conversion[]
   /// MUT-267: expense groups (trips) and their keep/leave-out marks.
@@ -307,6 +308,13 @@ model Organization {
   shareLinks                 ShareLink[]
   /// MUT-665: live statement links to this profile's clients.
   statementLinks             StatementLink[]
+  quoteLinks                 QuoteLink[]
+  quoteAcceptances           QuoteAcceptance[]
+  /// MUT-2012: standard business papers and their share links.
+  businessPapers             BusinessPaper[]
+  businessPaperLinks         BusinessPaperLink[]
+  /// MUT-2008: documents repeated on a schedule.
+  repeatSchedules            RepeatSchedule[]
   /// MUT-782 (ADR-343): the accountant's chosen VAT period kind, and each announced period's reminder state.
   vatPeriodSetting           VatPeriodSetting?
   vatPeriodRecords           VatPeriodRecord[]
@@ -327,6 +335,7 @@ model Organization {
   form101Invitations         Form101Invitation[]
   /// MUT-791: statements uploaded to be read into transactions; kept 7 days, then swept with their files.
   bankStatementReads         BankStatementRead[]
+  contactImports             ContactImport[]
   /// MUT-507 (epic MUT-1294): copies of invoices the business issued elsewhere, waiting to become income.
   incomeInvoices             IncomeInvoice[]
   /// MUT-1297: the profile's copies addresses and their emails.
@@ -616,6 +625,7 @@ model User {
   /// MUT-433 (ADR-196): operator-granted feature flags (server/src/features.ts).
   featureGrants          UserFeatureGrant[]
   bankStatementReads     BankStatementRead[]
+  contactImports         ContactImport[]
   /// MUT-507: invoice-inbox items this person uploaded, and those they approved.
   incomeInvoices         IncomeInvoice[]         @relation("IncomeInvoiceUploadedBy")
   approvedIncomeInvoices IncomeInvoice[]         @relation("IncomeInvoiceApprovedBy")
@@ -1323,6 +1333,7 @@ model Customer {
   clientBooks    AccountantClientRecord[] @relation("ClientRecordCustomer")
   /// MUT-2043: when they were last reminded to pay.
   reminder       CustomerReminder?
+  reminderLog    CustomerReminderLog[]
 
   @@index([organizationId, createdAt, id])
   /// MUT-507: the invoice inbox finds the client by the registration number it read.
@@ -1826,6 +1837,8 @@ enum AttachmentKind {
   EMPLOYEE_DOCUMENT
   /// MUT-994 (added with MUT-992's migration): an employee's payslip for a month.
   PAYSLIP
+  /// MUT-2012 (ADR-656): a business paper's file; never listed or served by /v1/attachments.
+  BUSINESS_PAPER
 }
 
 enum AttachmentStatus {
@@ -3285,6 +3298,155 @@ model StatementLink {
   @@map("statement_links")
 }
 
+/// MUT-2010 (epic MUT-2005): a quote's public link (`/q#token`). At most one live link per quote (partial unique index
+/// in the migration); a revoked link stays dead and a new one has a new id, so a new token. The quote is a retained
+/// legal record with no foreign keys (MUT-644), so `quoteId` is a plain id; the link goes with the profile.
+model QuoteLink {
+  id              String       @id @default(uuid()) @db.Uuid
+  organizationId  String       @db.Uuid
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  quoteId         String       @db.Uuid
+  /// HMAC of the link token with the session pepper (auth/sessions.ts sessionDigest).
+  tokenDigest     String       @unique @db.VarChar(64)
+  /// Who made it; a plain id (PURGE_UNKEYED_USER_COLUMNS).
+  createdByUserId String?      @db.Uuid
+  createdAt       DateTime
+  revokedAt       DateTime?
+  openCount       Int          @default(0)
+  lastOpenedAt    DateTime?
+
+  @@index([organizationId, quoteId])
+  @@map("quote_links")
+}
+
+/// MUT-2010 (ADR-655): a quote's acceptance, a recorded fact and never a signature. One per quote. CUSTOMER: a typed
+/// name on the link; OWNER: Mark as accepted. No IP is stored.
+model QuoteAcceptance {
+  quoteId          String       @id @db.Uuid
+  organizationId   String       @db.Uuid
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// CUSTOMER | OWNER
+  source           String       @db.VarChar(8)
+  name             String       @db.VarChar(80)
+  acceptedAt       DateTime
+  /// YYYY-MM-DD: the day the customer said yes (OWNER), or the profile's day of acceptedAt (CUSTOMER).
+  acceptedOn       String       @db.VarChar(10)
+  /// SHA-256 (hex) of the quote's issued content at acceptance.
+  contentHash      String       @db.Char(64)
+  /// The browser family ("safari-ios"); CUSTOMER only.
+  uaFamily         String?      @db.VarChar(32)
+  linkId           String?      @db.Uuid
+  /// Who marked it (OWNER); a plain id (PURGE_UNKEYED_USER_COLUMNS).
+  recordedByUserId String?      @db.Uuid
+
+  @@index([organizationId])
+  @@map("quote_acceptances")
+}
+
+/// MUT-2012 (epic MUT-2005, ADR-656): one version of a standard business paper. The current one per kind has neither
+/// replacedAt nor deletedAt (partial unique index in the migration); older versions stay 30 days, then go with their file.
+model BusinessPaper {
+  id                String       @id @default(uuid()) @db.Uuid
+  organizationId    String       @db.Uuid
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// A kind of the jurisdiction pack (books_approval, withholding_certificate, …).
+  kind              String       @db.VarChar(32)
+  /// Its file (attachments, kind BUSINESS_PAPER); a plain id.
+  attachmentId      String       @unique @db.Uuid
+  /// YYYY-MM-DD
+  issuedOn          String?      @db.VarChar(10)
+  /// YYYY-MM-DD; reminders 30 and 7 days before and on lapse.
+  expiresOn         String?      @db.VarChar(10)
+  replacedAt        DateTime?
+  deletedAt         DateTime?
+  /// The last reminder sent: 30, 7 or 0 (lapsed).
+  reminderThreshold Int?
+  /// Who saved it; a plain id (PURGE_UNKEYED_USER_COLUMNS).
+  createdByUserId   String?      @db.Uuid
+  createdAt         DateTime
+  updatedAt         DateTime
+
+  @@index([organizationId, kind])
+  @@index([expiresOn])
+  @@map("business_papers")
+}
+
+/// MUT-2012: a share link to one version of a paper (`/bp#token`), expiring (1, 7 or 30 days) and revocable.
+model BusinessPaperLink {
+  id              String       @id @default(uuid()) @db.Uuid
+  organizationId  String       @db.Uuid
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// The version shared; a plain id.
+  paperId         String       @db.Uuid
+  kind            String       @db.VarChar(32)
+  tokenDigest     String       @unique @db.VarChar(64)
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  openCount       Int          @default(0)
+  lastOpenedAt    DateTime?
+  /// Who made it; a plain id (PURGE_UNKEYED_USER_COLUMNS).
+  createdByUserId String?      @db.Uuid
+  createdAt       DateTime
+
+  @@index([organizationId, createdAt])
+  @@index([paperId])
+  @@map("business_paper_links")
+}
+
+/// MUT-2008 (epic MUT-2005, ADR-657): a document's lines repeated on a schedule. It only proposes (To issue); a person
+/// issues each date through the normal issue. Occurrences are computed; only their facts are stored (repeat_occurrences).
+model RepeatSchedule {
+  id               String             @id @default(uuid()) @db.Uuid
+  organizationId   String             @db.Uuid
+  organization     Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// A plain id (a customer is archived, never deleted, while it has documents).
+  customerId       String             @db.Uuid
+  docType          String             @db.VarChar(24)
+  currency         String             @db.VarChar(3)
+  language         String             @db.VarChar(2)
+  /// The issue body's repeated part (lines, pricesIncludeVat, discount, notes), checked again at issue-start.
+  body             Json
+  customerOrderRef String?            @db.VarChar(40)
+  interval         Int
+  /// 1–28, or 0 = the month's last day.
+  day              Int
+  firstDate        String             @db.VarChar(10)
+  /// NONE | DATE | COUNT
+  endKind          String             @db.VarChar(5)
+  endDate          String?            @db.VarChar(10)
+  endCount         Int?
+  dueFrom          String?            @db.VarChar(10)
+  pausedAt         DateTime?
+  /// PERSON | CUSTOMER_ARCHIVED | CANNOT_ISSUE
+  pausedReason     String?            @db.VarChar(24)
+  endedAt          DateTime?
+  fromDocumentId   String?            @db.Uuid
+  version          Int                @default(1)
+  /// Who made it; a plain id (PURGE_UNKEYED_USER_COLUMNS).
+  createdByUserId  String?            @db.Uuid
+  createdAt        DateTime
+  updatedAt        DateTime
+  occurrences      RepeatOccurrence[]
+
+  @@index([organizationId, customerId])
+  @@map("repeat_schedules")
+}
+
+/// MUT-2008: an occurrence's fact: issued (its document, a plain id: documents are retained) or skipped.
+model RepeatOccurrence {
+  scheduleId     String         @db.Uuid
+  schedule       RepeatSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  organizationId String         @db.Uuid
+  date           String         @db.VarChar(10)
+  documentId     String?        @db.Uuid
+  skippedAt      DateTime?
+  createdAt      DateTime
+
+  @@id([scheduleId, date])
+  @@index([organizationId])
+  @@map("repeat_occurrences")
+}
+
 /// MUT-560 (ADR-247): one browser that unlocked a share link (at most 3 per link, counted from these rows under the
 /// link's row lock). Its token is rotated on every unlock; its access ends 8 hours after it, never past the link's expiry.
 model ShareLinkViewer {
@@ -3870,6 +4032,10 @@ model IssuedDocument {
   /// MUT-2143 (ADR-639): HH:mm (24-hour), when the goods left (Addendum 12: the carrier's copy). Delivery notes only
   /// (CHECK issued_documents_exit_time_delivery_note_only); optional there.
   exitTime                String?       @db.VarChar(5)
+  /// MUT-2056: the customer's own order (PO) number, 1-40 chars; set on a quote, tax invoice, payment request, invoice-receipt or delivery note (a credit note copies its original's), never on a receipt (CHECK issued_documents_customer_order_ref_types).
+  customerOrderRef        String?       @db.VarChar(40)
+  /// MUT-2017 (ADR-673): the PDF carries an iQR (a QR with the document's own data). Decided at issue, never changed; false on every document before it, so a re-download prints as issued.
+  hasIqr                  Boolean       @default(false)
   /// MUT-725 (ADR-513 d4): the matter (project) the document is for. No FK, like creditId (issued documents outlive nothing they name).
   projectId               String?       @db.Uuid
   /// MUT-667 (ADR-544): a document in a foreign currency carries its shekel equivalent, frozen at issue. All null on a
@@ -4088,6 +4254,30 @@ model CustomerReminder {
 
   @@index([organizationId])
   @@map("customer_reminders")
+}
+
+/// MUT-2006 (epic MUT-2005, amends ADR-630 d7): a dated history of the reminders a person sent a customer, per currency:
+/// who, when, which way and for which documents. Never the message (it goes out from the person's own app). A row can
+/// be undone within seconds (`undoneAt`); `customer_reminders` stays the per-customer latest that Home's hide reads.
+model CustomerReminderLog {
+  id               String    @id @default(uuid()) @db.Uuid
+  organizationId   String    @db.Uuid
+  customerId       String    @db.Uuid
+  customer         Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  currency         String    @db.VarChar(3)
+  /// The receivables the reminder listed (ids, no foreign keys).
+  receivableIds    String[]  @db.Uuid
+  /// WHATSAPP, EMAIL, COPY or DOCUMENT_EMAIL (CHECK).
+  channel          String    @db.VarChar(16)
+  messageLanguage  String    @db.VarChar(2)
+  remindedAt       DateTime
+  /// A plain id, no foreign key: the row outlives the person's account.
+  remindedByUserId String?   @db.Uuid
+  undoneAt         DateTime?
+
+  /// Named: the default name is 71 characters and Postgres keeps 63 (Prisma would report drift).
+  @@index([organizationId, customerId, currency, remindedAt(sort: Desc)], map: "customer_reminder_log_org_customer_currency_at_idx")
+  @@map("customer_reminder_log")
 }
 
 /// MUT-2083 (epic MUT-2041, ADR-631): what the bell lists besides threads and requests: the pushes the server sends
@@ -6122,6 +6312,13 @@ model Cheque {
   /// The photo (an attachment of the profile) and the reading that filled it (MUT-1478).
   imageFileId     String?         @db.Uuid
   readId          String?         @db.Uuid
+  /// MUT-2057: a bounced RECEIVED cheque's return day, the bank's reason code (Israel: Bank of Israel appendix 305 section A, `OTHER` with a note), the bank's fee and the expense it was saved as. Null otherwise (CHECK: only while BOUNCED).
+  returnedOn       String?        @db.VarChar(10)
+  returnReasonCode String?        @db.VarChar(8)
+  returnReasonNote String?        @db.VarChar(120)
+  bankFeeMinor     BigInt?
+  bankFeeCurrency  String?        @db.VarChar(3)
+  feeExpenseId     String?        @db.Uuid
   /// Who recorded it; a plain id (anonymized on account deletion).
   createdByUserId String?         @db.Uuid
   version         Int             @default(1)
@@ -6246,4 +6443,72 @@ model SupplierCreditApplication {
   @@index([organizationId, appliedOn])
   @@index([creditId])
   @@map("supplier_credit_applications")
+}
+
+/// MUT-2007 (epic MUT-2005): a profile's saved items: the service or goods it issues again and again, filling a document
+/// line (name in the document's language, price and currency, kind, unit, VAT setting). A copy, never a reference: an issued
+/// line keeps its own text and prices, so editing or archiving an item changes no issued document. Archived, never deleted.
+/// The VAT rate is not stored: it stays dated and is read on the document's date.
+model SavedItem {
+  id               String       @id @default(uuid()) @db.Uuid
+  organizationId   String       @db.Uuid
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// `{ ar?, en?, he? }`, at least one, each up to 200 characters (the route's zod).
+  names            Json
+  /// The names, normalised (vendors/keys.ts), for the duplicate guard.
+  nameKeys         String[]
+  /// The names and the unit, normalised and joined by a newline, for search.
+  searchText       String
+  /// GOODS or SERVICE (the line kinds).
+  kind             String       @db.VarChar(7)
+  unitPriceMinor   BigInt
+  currency         String       @db.VarChar(3)
+  pricesIncludeVat Boolean
+  vatExempt        Boolean
+  unit             String?      @db.VarChar(20)
+  archivedAt       DateTime?
+  useCount         Int          @default(0)
+  lastUsedAt       DateTime?
+  version          Int          @default(1)
+  createdByUserId  String?      @db.Uuid
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@index([organizationId, archivedAt, lastUsedAt(sort: Desc)])
+  @@map("saved_items")
+}
+
+/// MUT-2009 (epic MUT-2005, ADR-671): one upload of customers or suppliers from a CSV or Excel file. The file sits in the attachments
+/// bucket (`storageKey`); rows are parsed from it again at preview and commit, never copied into another table. `result` holds only
+/// per-row outcomes (index, outcome, reason code, the record id): no name, number or address. The file and the row go at `expiresAt`
+/// (24 hours after the commit, else 7 days after the upload). Never logged, never sent to Sentry or PostHog.
+model ContactImport {
+  id               String       @id @db.Uuid
+  organizationId   String       @db.Uuid
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// SET NULL when the account is deleted.
+  createdByUserId  String?      @db.Uuid
+  createdBy        User?        @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  /// 'CUSTOMERS' | 'SUPPLIERS'
+  kind             String       @db.VarChar(10)
+  /// 'CSV' | 'XLSX'
+  format           String       @db.VarChar(4)
+  storageKey       String?
+  sizeBytes        Int
+  rowCount         Int
+  /// 'UPLOADED' | 'PREVIEWED' | 'COMMITTING' | 'COMMITTED'
+  status           String       @default("UPLOADED") @db.VarChar(10)
+  /// `{ field: columnIndex }` of the commit.
+  mapping          Json?
+  /// The per-row answers of the commit (contact-import/types.ts `ImportResult`).
+  result           Json?
+  committedAt      DateTime?
+  expiresAt        DateTime
+  createdAt        DateTime
+  updatedAt        DateTime
+
+  /// The sweep's read.
+  @@index([expiresAt])
+  @@index([organizationId, createdAt])
+  @@map("contact_imports")
 }

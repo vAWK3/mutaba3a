@@ -116,3 +116,25 @@ test('an unknown address answers a real 404 with a link home', { tag: '@web-buil
     await expect(page.locator('#hero-title')).toBeVisible();
   });
 });
+
+test('llms.txt lists public pages that all answer and are in the sitemap', { tag: '@web-built.seo.llms-txt' }, async ({ request, step }) => {
+  let urls: string[] = [];
+  await step('Open /llms.txt: 200, plain text in UTF-8, the title and three summary lines', async () => {
+    const response = await request.get('/llms.txt');
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toMatch(/^text\/plain;\s*charset=utf-8$/i);
+    const text = await response.text();
+    expect(text).toMatch(/^# MTB3A\n/);
+    expect(text.split('\n').filter((line) => line.startsWith('> '))).toHaveLength(3);
+    urls = [...text.matchAll(/^- \[[^\]]+\]\(([^)\s]+)\):/gm)].map((m) => m[1]!);
+    expect(urls.length).toBeGreaterThan(0);
+  });
+  await step('Every listed address answers 200 and is in the sitemap', async () => {
+    const sitemap = await (await request.get('/sitemap.xml')).text();
+    const locs = new Set([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]));
+    for (const url of urls) {
+      expect(locs.has(url), url).toBe(true);
+      expect((await request.get(new URL(url).pathname)).status(), url).toBe(200);
+    }
+  });
+});

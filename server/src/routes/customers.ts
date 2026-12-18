@@ -1,4 +1,6 @@
 import type { Context } from 'hono';
+import { featureOn } from '../feature-grants.js';
+import { remindedFieldOf } from '../reminders/customer-reminder.js';
 import { isCountryCode } from '../countries.js';
 import { isForeignCustomer } from '../issuing/export.js';
 import { officeWriterField, officeWritersOf } from '../office-writes/writers.js';
@@ -213,7 +215,8 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const ids = page.items.map((i) => i.id);
       // MUT-1725: "Added by ‹office›" on the customers an accountant's office made or changed.
       const [refs, writers, books] = await Promise.all([referencesByEntity(store, organization.id, 'CUSTOMER', ids), officeWritersOf(store, organization.id, 'customer', ids), clientBooksOfCustomers(c, store, organization.id, ids)]);
-      return c.json({ items: page.items.map((i) => ({ ...serializeCustomer(i, refs.get(i.id)), ...officeWriterField(writers, i.id), ...clientBookField(books, i.id) })), nextCursor: encodeNextCursor(page.nextCursor) }, 200);
+      const reminded = await remindedFieldOf(store, organization.id, await featureOn(c, store, 'customer_reminders'), ids);
+      return c.json({ items: page.items.map((i) => ({ ...serializeCustomer(i, refs.get(i.id)), ...officeWriterField(writers, i.id), ...clientBookField(books, i.id), ...reminded(i.id) })), nextCursor: encodeNextCursor(page.nextCursor) }, 200);
     },
   );
 
@@ -232,7 +235,8 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const { organization } = c.get('auth');
       const customer = await mustGet(store, organization.id, c.req.valid('param').customerId);
       const [refs, writers, books] = await Promise.all([referencesByEntity(store, organization.id, 'CUSTOMER', [customer.id]), officeWritersOf(store, organization.id, 'customer', [customer.id]), clientBooksOfCustomers(c, store, organization.id, [customer.id])]);
-      return c.json({ ...serializeCustomer(customer, refs.get(customer.id)), ...officeWriterField(writers, customer.id), ...clientBookField(books, customer.id) }, 200);
+      const reminded = await remindedFieldOf(store, organization.id, await featureOn(c, store, 'customer_reminders'), [customer.id]);
+      return c.json({ ...serializeCustomer(customer, refs.get(customer.id)), ...officeWriterField(writers, customer.id), ...clientBookField(books, customer.id), ...reminded(customer.id) }, 200);
     },
   );
 

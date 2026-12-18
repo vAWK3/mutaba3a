@@ -1,5 +1,4 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
-import { randomUUID } from 'node:crypto';
 import type { Context } from 'hono';
 import { todayFor, validationError } from '../agreements/compose.js';
 import { postDueItems } from '../agreements/posting.js';
@@ -17,6 +16,7 @@ import { CurrencySchema, CustomerIdParamSchema, ErrorEnvelopeSchema, IsoDateSche
 import { buildStatement, type StatementPage, type StatementView } from '../statements/build.js';
 import {
   canRestore,
+  ensureLiveLink,
   isStatementLinkToken,
   LIVE_PAGE_MAX_LINES,
   MAX_STATEMENT_PDF_LINES,
@@ -270,17 +270,7 @@ export function statementRoutes(options: StatementRouteOptions): OpenAPIHono<App
       const now = c.get('now')();
       const budget = await createLimiter.check(`statement-link-create:${user.id}`, now);
       if (!budget.allowed) throw rateLimited(c, budget.retryAfterSeconds, 'Too many links; try again later');
-      const id = randomUUID();
-      const result = await store.statementLinks.create({
-        id,
-        organizationId: organization.id,
-        customerId: customer.id,
-        currency: body.currency,
-        language: body.language,
-        tokenDigest: sessionDigest(settings.pepper, statementLinkToken(settings.pepper, id)),
-        createdByUserId: user.id,
-        at: now,
-      });
+      const result = await ensureLiveLink(store, settings.pepper, { organizationId: organization.id, customerId: customer.id, currency: body.currency, language: body.language, userId: user.id, at: now });
       return c.json(serializeLink(c, result.link), result.kind === 'created' ? 201 : 200);
     },
   );

@@ -145,6 +145,8 @@ export const DOCUMENTS_INDEX_COLUMNS: readonly Column[] = [
   col('amount', 'Amount', 'المبلغ', 'סכום', 0),
   col('status', 'Status', 'الحالة', 'סטטוס', 0),
   col('print', 'Original or copy', 'أصل أو نسخة', 'מקור או העתק', 0),
+  // MUT-2056: the customer's order number on an issued document, blank for a receipt file and a document without one.
+  col('orderRef', 'Customer order no.', 'رقم طلب الزبون', 'מס׳ הזמנת לקוח', 0),
   col('rowId', 'Row id', 'معرّف القيد', 'מזהה רשומה', 0),
 ];
 

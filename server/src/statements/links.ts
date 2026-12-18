@@ -1,6 +1,8 @@
-import { createHmac } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
+import { sessionDigest } from '../auth/sessions.js';
 import { ApiError } from '../errors.js';
-import type { StatementLinkRecord } from '../repositories/ports.js';
+import { isLinkToken, linkToken, linkUrl } from '../links/token.js';
+import type { LedgerStore, StatementLinkRecord } from '../repositories/ports.js';
 
 /**
  * MUT-665: the rules of a live statement link. One live link per client and currency (the partial unique index); the
@@ -24,22 +26,18 @@ export const MAX_STATEMENT_PDF_LINES = 3000;
 /** The live page shows the latest this many lines; the opening balance carries what came before (never re-summed). */
 export const LIVE_PAGE_MAX_LINES = 500;
 
-const TOKEN_LENGTH = 22;
-
-/** The link's token: base64url(HMAC-SHA256(pepper, "statement-link:" + id)), 22 characters (132 bits). */
+/** The link's token: base64url(HMAC-SHA256(pepper, "statement-link:" + id)), 22 characters (links/token.ts). */
 export function statementLinkToken(pepper: string, linkId: string): string {
-  return createHmac('sha256', pepper).update(`statement-link:${linkId}`).digest('base64url').slice(0, TOKEN_LENGTH);
+  return linkToken(pepper, 'statement-link', linkId);
 }
 
 /** The token travels in the fragment, so it never reaches a server log; the page posts it to the API. */
 export function statementLinkUrl(origin: string, token: string): string {
-  return `${origin.replace(/\/+$/, '')}/s#${token}`;
+  return linkUrl(origin, '/s', token);
 }
 
 /** A link's token is 22 base64url characters; anything else is answered as unknown without a lookup. */
-export function isStatementLinkToken(token: string): boolean {
-  return /^[A-Za-z0-9_-]{22}$/.test(token);
-}
+export const isStatementLinkToken = isLinkToken;
 
 /** Unknown token, archived client, closed or closing account: the visitor's one calm page (D23). */
 export function statementLinkUnavailable(): ApiError {
@@ -54,4 +52,26 @@ export function statementLinkOff(): ApiError {
 /** Whether a turned-off link is still within its Undo window at `now`. */
 export function canRestore(link: Pick<StatementLinkRecord, 'revokedAt'>, now: Date): boolean {
   return link.revokedAt !== null && now.getTime() - link.revokedAt.getTime() <= STATEMENT_LINK_RESTORE_MS;
+}
+
+/**
+ * MUT-665 / MUT-2006: the customer's live link in one currency: the one that exists, else a new one (the store keeps one
+ * live link per client and currency). The statement route and the customer reminder both come here, so the rule lives once.
+ */
+export async function ensureLiveLink(
+  store: Pick<LedgerStore, 'statementLinks'>,
+  pepper: string,
+  input: { organizationId: string; customerId: string; currency: string; language: string; userId: string; at: Date },
+): Promise<{ kind: 'created' | 'existing'; link: StatementLinkRecord }> {
+  const id = randomUUID();
+  return store.statementLinks.create({
+    id,
+    organizationId: input.organizationId,
+    customerId: input.customerId,
+    currency: input.currency,
+    language: input.language,
+    tokenDigest: sessionDigest(pepper, statementLinkToken(pepper, id)),
+    createdByUserId: input.userId,
+    at: input.at,
+  });
 }

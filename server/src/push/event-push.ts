@@ -10,7 +10,7 @@ import { DEFAULT_CHECKIN_TIMEZONE, resolveDailyCheckin } from '../reminders/dail
 import { localClock } from '../reminders/local-time.js';
 import { resolveReminderPrefs, type ReminderPrefs } from '../reminders/prefs.js';
 import { isQuietMinutes } from '../reminders/quiet-hours.js';
-import { NOTIFICATION_REMINDER_KINDS, type LedgerStore, type MomentEventRecord, type NotificationReminderKind } from '../repositories/ports.js';
+import { NOTIFICATION_REMINDER_KINDS, type LedgerStore, type MailCategory, type MomentEventRecord, type NotificationReminderKind } from '../repositories/ports.js';
 import type { PushKind } from './ports.js';
 import type { PushService } from './service.js';
 
@@ -34,7 +34,7 @@ import type { PushService } from './service.js';
  * MUT-2083 (ADR-631): before the decision, the four reminder kinds (`NOTIFICATION_REMINDER_KINDS`) are also stored as the
  * person's bell events, whatever the push's outcome: the bell lists what happened, and a skipped or dark push is still news.
  */
-export type EventPushKind = Extract<PushKind, 'receipts_ready' | 'accountant_accepted' | 'accountant_request' | 'accountant_request_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent'>;
+export type EventPushKind = Extract<PushKind, 'receipts_ready' | 'accountant_accepted' | 'accountant_request' | 'accountant_request_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent' | 'quote_accepted' | 'business_paper_expiring'>;
 
 export type EventPushSkip = 'off' | 'moment_off' | 'no_person' | 'switch_off' | 'quiet_hours' | 'day_off' | 'outside_slot' | 'budget' | 'no_device';
 export type EventPushResult = { status: 'sent' } | { status: 'failed' } | { status: 'skipped'; reason: EventPushSkip };
@@ -45,6 +45,8 @@ interface EventSpec {
   replaces: string | null;
   /** A system nudge (follows the person's days off and best time) rather than a person's action they are waiting on. */
   nudge: boolean;
+  /** MUT-2010: the person's switch for this push; absent = the accountant-notices category (the receipts kind has its own). */
+  mail?: MailCategory;
 }
 
 export const EVENT_PUSH: Readonly<Record<EventPushKind, EventSpec>> = {
@@ -55,6 +57,8 @@ export const EVENT_PUSH: Readonly<Record<EventPushKind, EventSpec>> = {
   receipts_asked: { momentId: 'push.receipts_asked', replaces: null, nudge: false },
   period_ready: { momentId: 'push.period_ready', replaces: 'period', nudge: false },
   form101_sent: { momentId: 'push.form101_sent', replaces: null, nudge: false },
+  quote_accepted: { momentId: 'push.quote_accepted', replaces: null, nudge: false, mail: 'documentNotices' },
+  business_paper_expiring: { momentId: 'push.business_paper_expiring', replaces: null, nudge: false, mail: 'documentNotices' },
 };
 
 export interface EventPushInput {
@@ -64,6 +68,10 @@ export interface EventPushInput {
   data?: Readonly<Record<string, string>>;
   /** The names the copy may print (ADR-563: `form101_sent` prints the employee's first name). Never part of `data`. */
   names?: Readonly<Record<string, string>>;
+  /** MUT-2010: numbers the copy prints (`quote_accepted`: the quote's number). Never an amount. */
+  vars?: Readonly<Record<string, number>>;
+  /** MUT-2010: the bell row's subject (a document number), when the kind keeps one; never a name or an amount. */
+  subjectRef?: string;
 }
 
 export interface EventPush {
@@ -105,7 +113,7 @@ export function createEventPush(deps: EventPushDeps): EventPush {
     const [user, storedPrefs] = await Promise.all([store.users.getById(userId), store.reminders.prefsOf(userId)]);
     if (!user || user.status !== 'ACTIVE') return 'no_person';
     const prefs = resolveReminderPrefs(storedPrefs);
-    if (kind === 'receipts_ready' ? !prefs.kinds.receipts : !mailWanted(user.mailPrefs, 'accountantNotices')) return 'switch_off';
+    if (kind === 'receipts_ready' ? !prefs.kinds.receipts : !mailWanted(user.mailPrefs, spec.mail ?? 'accountantNotices')) return 'switch_off';
     const clock = localClock(resolveDailyCheckin(storedPrefs, DEFAULT_CHECKIN_TIMEZONE).timezone, now);
     if (isQuietMinutes(clock.minutes)) return 'quiet_hours';
     const learned = await learnedOf(store, settings, userId, now);
@@ -125,7 +133,7 @@ export function createEventPush(deps: EventPushDeps): EventPush {
     if (!(NOTIFICATION_REMINDER_KINDS as readonly string[]).includes(kind)) return;
     try {
       const profileId = input.data?.profileId ?? null;
-      const subjectRef = input.data?.periodKey ?? null;
+      const subjectRef = input.subjectRef ?? input.data?.periodKey ?? null;
       await store.notifications.record({ userId, profileId, kind: kind as NotificationReminderKind, eventKey: input.eventKey, subjectRef, at: now });
     } catch (err) {
       logger.warn({ err, event: 'notification_event_failed', kind }, 'bell event not stored');
@@ -144,7 +152,7 @@ export function createEventPush(deps: EventPushDeps): EventPush {
         const spec = EVENT_PUSH[kind];
         if (!momentEntry(spec.momentId)) return { status: 'skipped', reason: 'moment_off' };
         const data: Record<string, string> = { ...(input.data ?? {}), ...(spec.replaces ? { replaces: spec.replaces } : {}) };
-        const summary = await push.notifyUser(userId, { kind, vars: {}, data, ...(input.names ? { names: input.names } : {}), momentId: spec.momentId, eventKey: input.eventKey }, now);
+        const summary = await push.notifyUser(userId, { kind, vars: input.vars ?? {}, data, ...(input.names ? { names: input.names } : {}), momentId: spec.momentId, eventKey: input.eventKey }, now);
         if (summary.sent > 0) {
           logger.info({ event: 'event_push_sent', kind }, 'event push sent');
           return { status: 'sent' };

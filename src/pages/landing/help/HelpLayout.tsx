@@ -10,6 +10,8 @@ import { localizedPath } from '../seo/languages';
 import { useLandingDoors } from '../signupDoor';
 import { HELP_COPY, LANGUAGE_NAMES, SUPPORT_EMAIL } from './copy';
 import { useHelpCopy, useHelpLanguage } from './HelpShell';
+import { SITE_COPY } from '../site/siteCopy';
+import { liveFeatures } from '../site/siteContent';
 
 /**
  * MUT-692, layout A (Basel's pick, 2026-12-02): the help centre's frame. Header with the wordmark, Help, Sign in
@@ -103,13 +105,25 @@ interface HelpLayoutProps {
   pathFor: (language: HelpLanguage) => string;
   /** MUT-693: the page type (and its cluster) a Create-an-account click is counted with; enums only, never a slug. */
   analytics: { page: HelpPageKind; cluster?: HelpCluster };
+  /** MUT-2248: set on a tools, features or blog page, so its calls to action count with `from` = that kind. */
+  site?: 'tool' | 'feature' | 'blog';
   children: ReactNode;
 }
 
 /** The `help_page` values of the `landing_cta_clicked` contract. */
 export type HelpPageKind = 'index' | 'explainer' | 'howto' | 'qa' | 'not_found';
 
-export function HelpLayout({ languages, pathFor, analytics, children }: HelpLayoutProps) {
+/** MUT-2020, 2021, 2022: the sections beside Help (W4 final: Help, Tools, Features, Blog); Features only while a page ships. */
+function sectionLinks(language: HelpLanguage): Array<{ path: string; label: string }> {
+  const nav = SITE_COPY[language].nav;
+  return [
+    { path: '/tools', label: nav.tools },
+    ...(liveFeatures().length > 0 ? [{ path: '/features', label: nav.features }] : []),
+    { path: '/blog', label: nav.blog },
+  ];
+}
+
+export function HelpLayout({ languages, pathFor, analytics, site, children }: HelpLayoutProps) {
   const language = useHelpLanguage();
   const copy = HELP_COPY[language];
   const portalUrl = hostedPortalUrl();
@@ -119,7 +133,7 @@ export function HelpLayout({ languages, pathFor, analytics, children }: HelpLayo
   const legal = (path: string) => localizedPath(path, siteLanguage(language));
 
   return (
-    <div className="landing-page help-page" data-language={language} data-help-page={analytics.page} data-help-cluster={analytics.cluster}>
+    <div className="landing-page help-page" data-language={language} data-help-page={analytics.page} data-help-cluster={analytics.cluster} data-site-kind={site}>
       <a href="#main-content" className="landing-skip-link">
         {copy.skip}
       </a>
@@ -132,6 +146,11 @@ export function HelpLayout({ languages, pathFor, analytics, children }: HelpLayo
             <a href={helpHref('/help', language)} className="help-header-link">
               {copy.help}
             </a>
+            {sectionLinks(language).map((section) => (
+              <a key={section.path} href={helpHref(section.path, language)} className="help-header-link help-header-section">
+                {section.label}
+              </a>
+            ))}
             {portalUrl && (
               <a href={portalUrl} target="_blank" rel="noopener noreferrer" className="landing-header-signin help-signin">
                 {copy.signIn} <span className="sr-only">{copy.newTab}</span>
@@ -156,6 +175,11 @@ export function HelpLayout({ languages, pathFor, analytics, children }: HelpLayo
             </a>
             <div className="landing-footer-links">
               <a href={helpHref('/help', language)}>{copy.help}</a>
+              {sectionLinks(language).map((section) => (
+                <a key={section.path} href={helpHref(section.path, language)}>
+                  {section.label}
+                </a>
+              ))}
               <a href={legal('/privacy')}>{copy.footer.privacy}</a>
               <a href={legal('/terms')}>{copy.footer.terms}</a>
             </div>

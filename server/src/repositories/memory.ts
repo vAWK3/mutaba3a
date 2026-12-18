@@ -5,7 +5,8 @@ import { isProofKind } from '../expenses/backing.js';
 import { MemoryOfficeEntries } from './memory-office-entries.js';
 import { MemoryDocumentNotes } from './memory-document-notes.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
-import type { StatementScheduleReadRecord } from './ports.js';
+import type { StatementScheduleReadRecord, ContactImportRepository } from './ports.js';
+import type { ContactImportRecord } from '../contact-import/types.js';
 import type { OfficeEntryRepository } from '../office-writes/entries.js';
 import { MOMENT_EVENT_KINDS } from '../moments/budget.js';
 import { assertOpenPeriod, CLOSE_PENDING_IDS, closeAuditRow, watermarkAfterReopen } from '../close/period.js';
@@ -25,6 +26,11 @@ import { MemoryAccountantMessages } from './memory-accountant-messages.js';
 import { INCOME_INVOICE_LIVE_STATUSES, matchesExpected, MemoryIncomeInvoices } from './memory-income-invoices.js';
 import { CLIENT_NAME_SCAN_MAX, clientByName } from '../income-invoices/match.js';
 import { isPayrollKind, MemoryPayroll } from './memory-payroll.js';
+import { MemoryBusinessPapers } from './memory-business-papers.js';
+
+/** MUT-992, MUT-2012: payroll's files and business papers share the files map and are never an attachment's. */
+const notApiFile = (kind: string) => isPayrollKind(kind) || kind === 'BUSINESS_PAPER';
+import { MemoryRepeatSchedules } from './memory-repeat.js';
 import { MemoryPeople } from './memory-people.js';
 import { MemoryForm101 } from './memory-form101.js';
 import { MemoryInboundEmails } from './memory-inbound-emails.js';
@@ -33,7 +39,7 @@ import { MemoryBillingInvoices } from './memory-billing-invoices.js';
 import { MemoryBooksCheck } from './memory-books-check.js';
 import { MemoryConsents } from './memory-consents.js';
 import { MemoryStepUp } from './memory-step-up.js';
-import type { BrandPackRecord, BrandPackRepository, BusinessBrandRecord, BusinessBrandRepository, CustomerReminderRepository, FixLinkTemplates, NotificationEventRecord, NotificationRepository } from './ports.js';
+import type { BrandPackRecord, BrandPackRepository, BusinessBrandRecord, BusinessBrandRepository, CustomerReminderLogRecord, CustomerReminderRepository, FixLinkTemplates, SavedItemRecord, SavedItemRepository, NotificationEventRecord, NotificationRepository } from './ports.js';
 import type { AccountantClientRequestRecord, AccountantRequestRepository } from './ports.js';
 import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditTarget, SupplierCreditView } from './ports.js';
 import { creditLeft, creditStatusFor, leavesReview, sameVendorName, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
@@ -180,6 +186,9 @@ import type {
   ShareLinkRepository,
   StatementLinkRecord,
   StatementLinkRepository,
+  QuoteAcceptanceRecord,
+  QuoteLinkRecord,
+  QuoteLinkRepository,
   ShareLinkViewerRecord,
   AgreementRecord,
   AgreementRepository,
@@ -553,6 +562,16 @@ function memorySummary(reading: StatementReading) {
   return { periodFrom: s.periodFrom, periodTo: s.periodTo, totalMinor: s.totalMinor, summaryCurrency: s.currency };
 }
 
+/** MUT-2007: whether a live item has the same normalised name (any language), currency and price as another. */
+function sameSavedItem(a: Pick<SavedItemRecord, 'nameKeys' | 'currency' | 'unitPriceMinor'>, b: Pick<SavedItemRecord, 'nameKeys' | 'currency' | 'unitPriceMinor'>): boolean {
+  return a.currency === b.currency && a.unitPriceMinor === b.unitPriceMinor && a.nameKeys.some((k) => b.nameKeys.includes(k));
+}
+
+/** MUT-2006: a history row as the port reads it (without the undo mark). */
+function logRecordOf(r: CustomerReminderLogRecord): CustomerReminderLogRecord {
+  return { id: r.id, organizationId: r.organizationId, customerId: r.customerId, currency: r.currency, receivableIds: [...r.receivableIds], channel: r.channel, messageLanguage: r.messageLanguage, remindedAt: r.remindedAt, remindedByUserId: r.remindedByUserId };
+}
+
 export class MemoryLedgerStore implements LedgerStore {
   /** MUT-731 (ADR-284): `starterPlan` is the server's STARTER_PLAN (BillingRepository.starterPlan). Absent = off. */
   constructor(options: { starterPlan?: boolean; pilotEnd?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean } = {}) {
@@ -678,6 +697,9 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly shareLinkViewerMap = new Map<string, ShareLinkViewerRecord>();
   /** MUT-665. Deliberately not in snapshot()/restore(): the signed-out portal has no statement links. */
   private readonly statementLinkMap = new Map<string, StatementLinkRecord>();
+  /** MUT-2010: quote links by id, and acceptances by quote id. */
+  private readonly quoteLinkMap = new Map<string, QuoteLinkRecord>();
+  private readonly quoteAcceptanceMap = new Map<string, QuoteAcceptanceRecord>();
   /**
    * MUT-568 (ADR-260): the issuing core, outside the snapshot too: the signed-out portal can't issue (its profiles are
    * personal and have no feature grants), and a new snapshot map would change the shipped local format.
@@ -3157,14 +3179,14 @@ export class MemoryLedgerStore implements LedgerStore {
       const state = stateOf(d, owed, creditNotes, request, today);
       const quote = d.docType === 'QUOTE' ? this.quoteRowsOf(d) : null;
       const quoteStatus = quote ? quoteFacts({ grossMinor: d.grossMinor, validUntil: d.validUntil ?? d.documentDate }, quote.conversions, quote.cancellation, today).status : null;
-      out.set(d.id, { settlement: state.settlement, overdue: state.overdue, outstandingMinor: state.outstandingMinor, delivery: deliveryOf(this.deliveryCopiesOf(d.id)).state, quoteStatus });
+      out.set(d.id, { settlement: state.settlement, overdue: state.overdue, outstandingMinor: state.outstandingMinor, delivery: deliveryOf(this.deliveryCopiesOf(d.id)).state, quoteStatus, accepted: quote ? this.quoteAcceptanceMap.has(d.id) : false });
     }
     return out;
   }
 
   /** MUT-1635: what a search reads of a document (its outstanding comes from the status row). */
   private searchable(d: IssuedDocumentRecord, row: StatusRow | undefined): SearchableDocument {
-    return { customerName: String((d.customer as { name?: unknown }).name ?? ''), docType: d.docType, number: d.number, grossMinor: d.grossMinor, outstandingMinor: row?.outstandingMinor ?? null };
+    return { customerName: String((d.customer as { name?: unknown }).name ?? ''), docType: d.docType, number: d.number, grossMinor: d.grossMinor, outstandingMinor: row?.outstandingMinor ?? null, customerOrderRef: d.customerOrderRef ?? null };
   }
 
   private deliveryCopiesOf(documentId: string): DeliveryCopy[] {
@@ -3524,6 +3546,11 @@ export class MemoryLedgerStore implements LedgerStore {
       if ('kind' in share) return share;
       quoteCovers = share.coversMinor;
     }
+    // MUT-2008 (ADR-657): one document per schedule date.
+    if (input.fromRepeat) {
+      const issued = this.repeatSchedules.issuedDocumentOf(input.fromRepeat.scheduleId, input.fromRepeat.date);
+      if (issued) return { kind: 'repeat_issued', documentId: issued };
+    }
     const capped = this.documentCapRefusal(input, at);
     if (capped) return capped;
     // Every check passed: from here on nothing refuses, so the number is never wasted.
@@ -3601,6 +3628,7 @@ export class MemoryLedgerStore implements LedgerStore {
     // MUT-735 (ADR-281): metered after the document, with no await in between (the memory store's transaction).
     this.meterIssued(input, id, document, at);
     if (input.fromQuote && quoteCovers !== null) this.writeQuoteConversion(input, id, quoteCovers, at);
+    if (input.fromRepeat) this.repeatSchedules.markIssued({ organizationId, scheduleId: input.fromRepeat.scheduleId, date: input.fromRepeat.date, documentId: id, at });
     return { kind: 'issued', document, created: true };
   }
 
@@ -3728,6 +3756,8 @@ export class MemoryLedgerStore implements LedgerStore {
       dueDate: input.dueDate,
       validUntil: input.validUntil ?? null,
       exitTime: input.exitTime ?? null,
+      customerOrderRef: input.customerOrderRef ?? null,
+      hasIqr: input.hasIqr === true,
       ...fxColumnsOf(composed, input.vatTreatment),
       lines: composed.lines.map((l, i) => ({
         index: l.index,
@@ -3914,6 +3944,64 @@ export class MemoryLedgerStore implements LedgerStore {
       link.lastOpenedAt = at;
     },
   };
+
+  readonly quoteLinks: QuoteLinkRepository = {
+    create: async (input) => {
+      if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('quote_links.organizationId');
+      const live = this.liveQuoteLink(input.organizationId, input.quoteId);
+      if (live) return { kind: 'existing', link: { ...live } };
+      if ([...this.quoteLinkMap.values()].some((l) => l.tokenDigest === input.tokenDigest)) throw new UniqueViolation('quote_links.tokenDigest');
+      const link: QuoteLinkRecord = { id: input.id, organizationId: input.organizationId, quoteId: input.quoteId, tokenDigest: input.tokenDigest, createdByUserId: input.createdByUserId, createdAt: input.at, revokedAt: null, openCount: 0, lastOpenedAt: null };
+      this.quoteLinkMap.set(link.id, link);
+      return { kind: 'created', link: { ...link } };
+    },
+    findLive: async (organizationId, quoteId) => {
+      const link = this.liveQuoteLink(organizationId, quoteId);
+      return link ? { ...link } : null;
+    },
+    findByTokenDigest: async (tokenDigest) => {
+      const link = [...this.quoteLinkMap.values()].find((l) => l.tokenDigest === tokenDigest);
+      return link ? { ...link } : null;
+    },
+    revokeLive: async ({ organizationId, quoteId, at }) => {
+      const link = this.liveQuoteLink(organizationId, quoteId);
+      if (!link) return null;
+      link.revokedAt = at;
+      return { ...link };
+    },
+    recordOpen: async ({ id, at }) => {
+      const link = this.quoteLinkMap.get(id);
+      if (!link) return;
+      link.openCount += 1;
+      link.lastOpenedAt = at;
+    },
+    acceptancesOf: async (organizationId, quoteIds) => {
+      const out = new Map<string, QuoteAcceptanceRecord>();
+      for (const id of quoteIds) {
+        const a = this.quoteAcceptanceMap.get(id);
+        if (a && a.organizationId === organizationId) out.set(id, { ...a });
+      }
+      return out;
+    },
+    accept: async (input) => {
+      const existing = this.quoteAcceptanceMap.get(input.quoteId);
+      if (existing) return { kind: 'existing', acceptance: { ...existing } };
+      const doc = this.issuedDocMap.get(input.quoteId);
+      if (!doc || doc.organizationId !== input.organizationId) throw new ForeignKeyViolation('quote_acceptances.quoteId');
+      this.quoteAcceptanceMap.set(input.quoteId, { ...input });
+      return { kind: 'created', acceptance: { ...input } };
+    },
+    removeOwnerAcceptance: async (organizationId, quoteId) => {
+      const a = this.quoteAcceptanceMap.get(quoteId);
+      if (!a || a.organizationId !== organizationId || a.source !== 'OWNER') return false;
+      this.quoteAcceptanceMap.delete(quoteId);
+      return true;
+    },
+  };
+
+  private liveQuoteLink(organizationId: string, quoteId: string): QuoteLinkRecord | undefined {
+    return [...this.quoteLinkMap.values()].find((l) => l.organizationId === organizationId && l.quoteId === quoteId && l.revokedAt === null);
+  }
 
   private liveStatementLink(organizationId: string, customerId: string, currency: string): StatementLinkRecord | undefined {
     return [...this.statementLinkMap.values()].find((l) => l.organizationId === organizationId && l.customerId === customerId && l.currency === currency && l.revokedAt === null);
@@ -5045,21 +5133,21 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     setKey: async (organizationId, id, storageKey) => {
       const f = this.files.get(id);
-      if (!f || f.organizationId !== organizationId || isPayrollKind(f.kind)) return null;
+      if (!f || f.organizationId !== organizationId || notApiFile(f.kind)) return null;
       f.storageKey = storageKey;
       return { ...f };
     },
     getById: async (organizationId, id) => {
       const f = this.files.get(id);
       // MUT-992 (ADR-396): payroll's files share the table and are never an attachment's.
-      return f && f.organizationId === organizationId && !f.deletedAt && !isPayrollKind(f.kind) ? { ...f } : null;
+      return f && f.organizationId === organizationId && !f.deletedAt && !notApiFile(f.kind) ? { ...f } : null;
     },
     list: async (organizationId, filter: AttachmentFilter, page) =>
       paginate(
         [...this.files.values()].filter(
           (f) =>
             f.organizationId === organizationId &&
-            !isPayrollKind(f.kind) &&
+            !notApiFile(f.kind) &&
             f.status === 'READY' &&
             !f.deletedAt &&
             !f.paperKind &&
@@ -5072,7 +5160,7 @@ export class MemoryLedgerStore implements LedgerStore {
       ),
     complete: async (organizationId, id, at, generation) => {
       const f = this.files.get(id);
-      if (!f || f.organizationId !== organizationId || f.deletedAt || isPayrollKind(f.kind)) return null;
+      if (!f || f.organizationId !== organizationId || f.deletedAt || notApiFile(f.kind)) return null;
       if (f.status !== 'READY') {
         f.status = 'READY';
         f.completedAt = at;
@@ -5083,7 +5171,7 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     softDelete: async (organizationId, id, at) => {
       const f = this.files.get(id);
-      if (!f || f.organizationId !== organizationId || isPayrollKind(f.kind)) return null;
+      if (!f || f.organizationId !== organizationId || notApiFile(f.kind)) return null;
       if (!f.deletedAt) f.deletedAt = at;
       return { ...f };
     },
@@ -5094,14 +5182,14 @@ export class MemoryLedgerStore implements LedgerStore {
     completePaper: (organizationId, id, at, generation) => this.attachments.complete(organizationId, id, at, generation),
     papersOf: async (organizationId, issuedDocumentId, limit) =>
       [...this.files.values()]
-        .filter((f) => f.organizationId === organizationId && f.issuedDocumentId === issuedDocumentId && !f.deletedAt && !isPayrollKind(f.kind))
+        .filter((f) => f.organizationId === organizationId && f.issuedDocumentId === issuedDocumentId && !f.deletedAt && !notApiFile(f.kind))
         .sort((a, b) => (a.linkedAt?.getTime() ?? 0) - (b.linkedAt?.getTime() ?? 0) || (a.id < b.id ? -1 : 1))
         .slice(0, limit)
         .map((f) => ({ ...f })),
-    countPapers: async (organizationId, issuedDocumentId) => [...this.files.values()].filter((f) => f.organizationId === organizationId && f.issuedDocumentId === issuedDocumentId && !f.deletedAt && !isPayrollKind(f.kind)).length,
+    countPapers: async (organizationId, issuedDocumentId) => [...this.files.values()].filter((f) => f.organizationId === organizationId && f.issuedDocumentId === issuedDocumentId && !f.deletedAt && !notApiFile(f.kind)).length,
     linkPaper: async (organizationId, id, link) => {
       const f = this.files.get(id);
-      if (!f || f.organizationId !== organizationId || f.deletedAt || isPayrollKind(f.kind) || !f.paperKind || f.issuedDocumentId) return { kind: 'not_found' as const };
+      if (!f || f.organizationId !== organizationId || f.deletedAt || notApiFile(f.kind) || !f.paperKind || f.issuedDocumentId) return { kind: 'not_found' as const };
       Object.assign(f, { issuedDocumentId: link.issuedDocumentId, paperKind: link.paperKind, invoiceNumber: link.number, invoiceDate: link.date, linkedAt: link.at, linkedByUserId: link.userId });
       return { kind: 'linked' as const, paper: { ...f } };
     },
@@ -5286,7 +5374,94 @@ export class MemoryLedgerStore implements LedgerStore {
 
   /** MUT-2043: the last reminder per customer (customerId → when, who). */
   private readonly reminded = new Map<string, { organizationId: string; at: Date; userId: string }>();
+  /** MUT-2007: saved items, newest-used first. */
+  private readonly savedItemRows = new Map<string, SavedItemRecord>();
+  readonly savedItems: SavedItemRepository = {
+    create: async (organizationId, item, createdByUserId, cap, at) => {
+      const rows = [...this.savedItemRows.values()].filter((r) => r.organizationId === organizationId && !r.archivedAt);
+      const same = rows.find((r) => sameSavedItem(r, item));
+      if (same) return { kind: 'exists', item: { ...same } };
+      if (cap !== null && rows.length >= cap) return { kind: 'cap', used: rows.length };
+      const row: SavedItemRecord = { id: randomUUID(), organizationId, ...item, archivedAt: null, useCount: 0, lastUsedAt: null, version: 1, createdByUserId, createdAt: at, updatedAt: at };
+      this.savedItemRows.set(row.id, row);
+      return { kind: 'created', item: { ...row } };
+    },
+    getById: async (organizationId, id) => {
+      const row = this.savedItemRows.get(id);
+      return row && row.organizationId === organizationId ? { ...row } : null;
+    },
+    list: async (organizationId, { search, currency, includeArchived }, limit) =>
+      [...this.savedItemRows.values()]
+        .filter((r) => r.organizationId === organizationId && (includeArchived || !r.archivedAt) && (!currency || r.currency === currency) && (!search || r.searchText.includes(search)))
+        .sort((a, b) => (b.lastUsedAt?.getTime() ?? 0) - (a.lastUsedAt?.getTime() ?? 0) || b.useCount - a.useCount || b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id))
+        .slice(0, limit)
+        .map((r) => ({ ...r })),
+    update: async (organizationId, id, expectedVersion, patch, at) => {
+      const row = this.savedItemRows.get(id);
+      if (!row || row.organizationId !== organizationId) return { kind: 'not_found' };
+      if (row.version !== expectedVersion) return { kind: 'conflict', item: { ...row } };
+      const next: SavedItemRecord = { ...row, ...patch, version: row.version + 1, updatedAt: at };
+      const same = [...this.savedItemRows.values()].find((r) => r.id !== id && r.organizationId === organizationId && !r.archivedAt && !row.archivedAt && sameSavedItem(r, next));
+      if (same) return { kind: 'exists', item: { ...same } };
+      this.savedItemRows.set(id, next);
+      return { kind: 'updated', item: { ...next } };
+    },
+    setArchived: async (organizationId, id, archived, at) => {
+      const row = this.savedItemRows.get(id);
+      if (!row || row.organizationId !== organizationId) return null;
+      if (!!row.archivedAt !== archived) {
+        row.archivedAt = archived ? at : null;
+        row.version += 1;
+        row.updatedAt = at;
+      }
+      return { ...row };
+    },
+    countLive: async (organizationId) => [...this.savedItemRows.values()].filter((r) => r.organizationId === organizationId && !r.archivedAt).length,
+    touch: async (organizationId, ids, at) => {
+      for (const id of new Set(ids)) {
+        const row = this.savedItemRows.get(id);
+        if (row && row.organizationId === organizationId) {
+          row.useCount += 1;
+          row.lastUsedAt = at;
+        }
+      }
+    },
+  };
+
+  /** MUT-2006: the reminders' history, with the undone ones kept apart. */
+  private readonly reminderLog: Array<CustomerReminderLogRecord & { undoneAt: Date | null }> = [];
   readonly customerReminders: CustomerReminderRepository = {
+    record: async (input) => {
+      const customer = this.custs.get(input.customerId);
+      if (!customer || customer.organizationId !== input.organizationId || customer.status !== 'ACTIVE') return null;
+      const row = { id: randomUUID(), organizationId: input.organizationId, customerId: input.customerId, currency: input.currency, receivableIds: [...input.receivableIds], channel: input.channel, messageLanguage: input.messageLanguage, remindedAt: input.at, remindedByUserId: input.userId, undoneAt: null };
+      this.reminderLog.push(row);
+      this.reminded.set(input.customerId, { organizationId: input.organizationId, at: input.at, userId: input.userId });
+      return logRecordOf(row);
+    },
+    undo: async ({ organizationId, id, userId, at, windowMs }) => {
+      const row = this.reminderLog.find((r) => r.id === id && r.organizationId === organizationId);
+      if (!row || row.undoneAt || row.remindedByUserId !== userId || at.getTime() - row.remindedAt.getTime() > windowMs) return false;
+      row.undoneAt = at;
+      const left = this.reminderLog.filter((r) => r.customerId === row.customerId && !r.undoneAt).sort((a, b) => b.remindedAt.getTime() - a.remindedAt.getTime())[0];
+      if (left) this.reminded.set(row.customerId, { organizationId, at: left.remindedAt, userId: left.remindedByUserId ?? userId });
+      else this.reminded.delete(row.customerId);
+      return true;
+    },
+    history: async (organizationId, customerId, { currency, limit }) =>
+      this.reminderLog
+        .filter((r) => r.organizationId === organizationId && r.customerId === customerId && !r.undoneAt && (!currency || r.currency === currency))
+        .sort((a, b) => b.remindedAt.getTime() - a.remindedAt.getTime())
+        .slice(0, limit)
+        .map((r) => logRecordOf(r)),
+    lastByCurrency: async (organizationId, customerId) => {
+      const out = new Map<string, CustomerReminderLogRecord>();
+      for (const r of [...this.reminderLog].sort((a, b) => b.remindedAt.getTime() - a.remindedAt.getTime())) {
+        if (r.organizationId !== organizationId || r.customerId !== customerId || r.undoneAt || out.has(r.currency)) continue;
+        out.set(r.currency, logRecordOf(r));
+      }
+      return out;
+    },
     markReminded: async ({ organizationId, customerId, userId, at }) => {
       const customer = this.custs.get(customerId);
       if (!customer || customer.organizationId !== organizationId || customer.status !== 'ACTIVE') return false;
@@ -7484,7 +7659,7 @@ export class MemoryLedgerStore implements LedgerStore {
     }
     const record: ChequeRecord = {
       id: randomUUID(), organizationId: base.organizationId, direction: base.direction, paymentId, billPaymentId, expenseId, ...details, bankName: details.bankName ?? null,
-      amountMinor: base.amountMinor, currency: base.currency, state: initialState(base.direction), previousState: null, stateOn: recordedOn, bundleId,
+      amountMinor: base.amountMinor, currency: base.currency, state: initialState(base.direction), previousState: null, stateOn: recordedOn, bundleId, returnedOn: null, returnReasonCode: null, returnReasonNote: null, bankFeeMinor: null, bankFeeCurrency: null, feeExpenseId: null,
       createdByUserId: base.createdByUserId, version: 1, createdAt: at, updatedAt: at,
     };
     this.chequeMap.set(record.id, record);
@@ -7619,7 +7794,7 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(c, { previousState: to === 'CLEARED' ? c.state : null, state: to, stateOn, version: c.version + 1, updatedAt: at });
       return { kind: 'updated', record: { ...c } };
     },
-    bounce: async (organizationId, id, expectedVersion, stateOn, at, owed) => {
+    bounce: async (organizationId, id, expectedVersion, stateOn, at, owed, returned) => {
       const c = this.ownCheque(organizationId, id);
       if (!c || c.direction !== 'RECEIVED' || !c.paymentId) return { kind: 'not_found' };
       if (c.version !== expectedVersion || (c.state !== 'IN_HAND' && c.state !== 'DEPOSITED')) return { kind: 'stale', record: { ...c } };
@@ -7638,8 +7813,14 @@ export class MemoryLedgerStore implements LedgerStore {
         });
         raised.bouncedChequeId = c.id;
       }
-      Object.assign(c, { previousState: c.state, state: 'BOUNCED', stateOn, version: c.version + 1, updatedAt: at });
+      Object.assign(c, { previousState: c.state, state: 'BOUNCED', stateOn, version: c.version + 1, updatedAt: at, ...(returned ? { returnedOn: returned.returnedOn, returnReasonCode: returned.reasonCode, returnReasonNote: returned.reasonNote, bankFeeMinor: returned.fee?.amountMinor ?? null, bankFeeCurrency: returned.fee?.currency ?? null } : {}) });
       return { kind: 'bounced', record: { ...c }, payment: { ...p }, reopenedIds, owed: raised ? { ...raised } : null };
+    },
+    setFeeExpense: async (organizationId, id, expenseId) => {
+      const c = this.ownCheque(organizationId, id);
+      if (!c || c.state !== 'BOUNCED') return null;
+      c.feeExpenseId = expenseId;
+      return { ...c };
     },
     undoBounce: async (organizationId, id, expectedVersion, stateOn, at) => {
       const c = this.ownCheque(organizationId, id);
@@ -7665,7 +7846,7 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       const allocated = back.reduce((sum, a) => sum + a.amountMinor, 0n);
       Object.assign(p, { status: 'POSTED', reversedAt: null, reversalReason: null, reversalReasonCode: null, allocatedMinor: allocated, version: p.version + 1, updatedAt: at });
-      Object.assign(c, { state: c.previousState ?? 'DEPOSITED', previousState: null, stateOn, version: c.version + 1, updatedAt: at });
+      Object.assign(c, { state: c.previousState ?? 'DEPOSITED', previousState: null, stateOn, version: c.version + 1, updatedAt: at, returnedOn: null, returnReasonCode: null, returnReasonNote: null, bankFeeMinor: null, bankFeeCurrency: null, feeExpenseId: null });
       return { kind: 'restored', record: { ...c }, payment: { ...p }, removedOwedId: raised?.id ?? null };
     },
     markReturned: async (organizationId, id, expectedVersion, stateOn, at, reason) => {
@@ -8364,6 +8545,11 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly directory: MemoryPeople = new MemoryPeople((rows, at) => {
     for (const event of rows) this.events.push({ id: randomUUID(), createdAt: at, ...event });
   });
+  /** MUT-2012: business papers over the same files map. */
+  readonly businessPapers: MemoryBusinessPapers = new MemoryBusinessPapers(this.files, this.orgs);
+  /** MUT-2008: repeat schedules and their occurrence facts. */
+  readonly repeatSchedules: MemoryRepeatSchedules = new MemoryRepeatSchedules();
+
   readonly payroll: MemoryPayroll = new MemoryPayroll(
     this.files,
     (rows, at) => {
@@ -8869,6 +9055,48 @@ export class MemoryLedgerStore implements LedgerStore {
   private statementReadCopy(r: BankStatementReadRecord): BankStatementReadRecord {
     return { ...r, windows: structuredClone(r.windows), result: r.result ? structuredClone(r.result) : null, aiSuggestions: r.aiSuggestions ? structuredClone(r.aiSuggestions) : null };
   }
+
+  private readonly contactImportMap = new Map<string, ContactImportRecord>();
+  readonly contactImports: ContactImportRepository = {
+    create: async (record, at) => {
+      if (!this.orgs.has(record.organizationId)) throw new ForeignKeyViolation('contact_imports.organizationId');
+      const row: ContactImportRecord = { ...record, status: 'UPLOADED', mapping: null, result: null, committedAt: null, updatedAt: at };
+      this.contactImportMap.set(row.id, row);
+      return structuredClone(row);
+    },
+    get: async (organizationId, id) => {
+      const r = this.contactImportMap.get(id);
+      return r && r.organizationId === organizationId ? structuredClone(r) : null;
+    },
+    markPreviewed: async (organizationId, id, at) => {
+      const r = this.contactImportMap.get(id);
+      if (r && r.organizationId === organizationId && r.status === 'UPLOADED') Object.assign(r, { status: 'PREVIEWED', updatedAt: at });
+    },
+    claimCommit: async (organizationId, id, mapping, at, staleAfterMs) => {
+      const r = this.contactImportMap.get(id);
+      if (!r || r.organizationId !== organizationId) return null;
+      const stale = r.status === 'COMMITTING' && at.getTime() - r.updatedAt.getTime() > staleAfterMs;
+      if (r.status !== 'UPLOADED' && r.status !== 'PREVIEWED' && !stale) return null;
+      Object.assign(r, { status: 'COMMITTING', mapping: structuredClone(mapping), updatedAt: at });
+      return structuredClone(r);
+    },
+    finishCommit: async (organizationId, id, result, at, ttlMs) => {
+      const r = this.contactImportMap.get(id);
+      if (!r || r.organizationId !== organizationId) return null;
+      Object.assign(r, { status: 'COMMITTED', result: structuredClone(result), committedAt: at, expiresAt: new Date(at.getTime() + ttlMs), updatedAt: at });
+      return structuredClone(r);
+    },
+    expired: async (at, limit) =>
+      [...this.contactImportMap.values()]
+        .filter((r) => r.expiresAt <= at)
+        .sort((a, b) => a.expiresAt.getTime() - b.expiresAt.getTime())
+        .slice(0, limit)
+        .map((r) => structuredClone(r)),
+    remove: async (organizationId, id) => {
+      const r = this.contactImportMap.get(id);
+      if (r && r.organizationId === organizationId) this.contactImportMap.delete(id);
+    },
+  };
 
   readonly bankStatementReads: BankStatementReadRepository = {
     // MUT-1135: no await between the checks and the writes (the memory store's stand-in for the read's row lock), and
@@ -9492,6 +9720,10 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const [key, viewer] of this.shareLinkViewerMap) if (!this.shareLinkMap.has(viewer.shareLinkId)) this.shareLinkViewerMap.delete(key);
     // MUT-665: ON DELETE CASCADE, the profile's statement links.
     for (const [key, link] of this.statementLinkMap) if (deleted.has(link.organizationId)) this.statementLinkMap.delete(key);
+    for (const [key, link] of this.quoteLinkMap) if (deleted.has(link.organizationId)) this.quoteLinkMap.delete(key);
+    for (const [key, acceptance] of this.quoteAcceptanceMap) if (deleted.has(acceptance.organizationId)) this.quoteAcceptanceMap.delete(key);
+    this.businessPapers.dropOrganizations(deleted);
+    this.repeatSchedules.dropOrganizations(deleted);
     // SET NULL, as in Postgres: a subscription is the payer's, and the payer's own are deleted with their account.
     for (const sub of this.billingSubs.values()) if (sub.organizationId !== null && deleted.has(sub.organizationId)) sub.organizationId = null;
     for (const key of this.counters.keys()) if (deleted.has(key.slice(0, key.indexOf(':')))) this.counters.delete(key);
@@ -9570,6 +9802,10 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const link of this.shareLinkMap.values()) if (link.createdByUserId === id) link.createdByUserId = null;
     // MUT-665: statement links the person made on profiles that survive stay with no creator (SET NULL).
     for (const link of this.statementLinkMap.values()) if (link.createdByUserId === id) link.createdByUserId = null;
+    for (const link of this.quoteLinkMap.values()) if (link.createdByUserId === id) link.createdByUserId = null;
+    for (const acceptance of this.quoteAcceptanceMap.values()) if (acceptance.recordedByUserId === id) acceptance.recordedByUserId = null;
+    this.businessPapers.forgetUser(id);
+    this.repeatSchedules.forgetUser(id);
     // MUT-763: customers this accountant provisioned stay, with no accountant on record (SET NULL).
     for (const origin of this.provisionOrigins.values()) if (origin.accountantUserId === id) origin.accountantUserId = null;
     this.provisionOrigins.delete(id);

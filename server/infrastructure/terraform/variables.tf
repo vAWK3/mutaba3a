@@ -856,6 +856,60 @@ variable "linked_papers" {
   default     = false
 }
 
+variable "customer_reminders" {
+  description = "MUT-2006 (epic MUT-2005): sets CUSTOMER_REMINDERS=true: `customer_reminders` in /v1/me and its routes."
+  type        = bool
+  default     = false
+}
+
+variable "saved_items" {
+  description = "MUT-2007 (epic MUT-2005): sets SAVED_ITEMS=true: `saved_items` in /v1/me and its routes."
+  type        = bool
+  default     = false
+}
+
+variable "quote_accept" {
+  description = "MUT-2010: sets QUOTE_ACCEPT=true: a customer accepts a quote on its public link (the quote link routes, `acceptance` on quotes); needs QUOTES on. false (default) = its routes answer 404 and /v1/me never names `quote_accept`."
+  type        = bool
+  default     = false
+}
+
+variable "business_papers" {
+  description = "MUT-2012: sets BUSINESS_PAPERS=true: standard business papers with expiry reminders and share links (the business paper routes, the daily sweep). Also schedules the daily sweep. false (default) = its routes answer 404 and /v1/me never names `business_papers`."
+  type        = bool
+  default     = false
+}
+
+variable "repeat_documents" {
+  description = "MUT-2008: sets REPEAT_DOCUMENTS=true: documents repeated on a schedule (the repeat routes, REPEAT items in To issue, fromRepeat on the issue). false (default) = its routes answer 404 and /v1/me never names `repeat_documents`."
+  type        = bool
+  default     = false
+}
+
+variable "contact_import" {
+  description = "MUT-2009 (epic MUT-2005): sets CONTACT_IMPORT=true: importing customers and suppliers from a CSV or Excel file: the /v1/contact-imports routes and `contact_import` in /v1/me features. false (default) = off."
+  type        = bool
+  default     = false
+}
+
+variable "list_export" {
+  description = "MUT-2211 (epic MUT-2005): sets LIST_EXPORT=true: exporting a list as CSV or Excel: the /v1/list-exports routes and `list_export` in /v1/me features. false (default) = off."
+  type        = bool
+  default     = false
+}
+
+variable "issued_iqr" {
+  description = "MUT-2017 (epic MUT-2005, ADR-673): true sets ISSUED_IQR=true: a newly issued document's PDF carries an iQR (a QR with its own data). false (default) = dark for the MUT-2005 ship; the operator's `issued_iqr` grant opens it for one person. Documents already issued keep their QR."
+  type        = bool
+  default     = false
+}
+
+variable "iqr_reader" {
+  description = "MUT-2018 (epic MUT-2005): sets IQR_READER=true: a received receipt's iQR (a JSON QR) fills the expense exactly, for everyone. false (default) = dark; the operator's `iqr_reader` grant opens it on one owner's profiles."
+  type        = bool
+  default     = false
+}
+
 variable "category_setup" {
   description = "MUT-2136 (epic MUT-1402, ADR-648): sets CATEGORY_SETUP=true: /v1/me names `category_setup` (the portal and phone show grouped categories, New category and the categories review) and Get started gains the `categories` step on business profiles. Needs the mut2136 migration. The category groups, offers and review routes are additive and on either way. false (default) = the clients keep today's category picker."
   type        = bool

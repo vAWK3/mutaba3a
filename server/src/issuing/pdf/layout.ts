@@ -1,4 +1,5 @@
 import { fontRuns, type PdfFontFamily } from '../../pdf/fonts.js';
+import { withIqr } from './iqr-block.js';
 import type { PdfViewModel } from './model.js';
 
 /**
@@ -111,6 +112,6 @@ export function documentFrame(k: Kit, parts: Array<Node | null>, margins: [numbe
     info: { title: `${k.vm.title} ${k.vm.number}`, creator: 'MTB3A', producer: 'MTB3A' },
     footer: footer(k, footerSize),
     // MUT-662 (D16): a payment request's framed notice sits right under the header, in every style.
-    content: k.vm.notice ? [...content.slice(0, 1), noticeBox(k), ...content.slice(1)] : content,
+    content: withIqr(k.vm.notice ? [...content.slice(0, 1), noticeBox(k), ...content.slice(1)] : content, k.vm),
   };
 }

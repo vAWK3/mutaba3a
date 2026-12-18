@@ -53,7 +53,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 
 describe('the pilot read events at issue (MUT-1695)', () => {
-  it('document_issued carries the type and where the allocation number came from, nothing else', async () => {
+  it('document_issued carries the type, whether an order number was on it, and where the allocation number came from, nothing else', async () => {
     const { user } = portal({
       accounts: [PRINTED],
       routes: { 'POST /v1/issued-documents': (r) => ok({ id: 'doc-1', ...(r.body as object), docType: 'TAX_INVOICE', allocationSource: 'API' }, 201) },
@@ -61,7 +61,7 @@ describe('the pilot read events at issue (MUT-1695)', () => {
     const drawer = await open(user);
     await fill(user, drawer);
     await user.click(drawer.getByTestId('issue-submit'));
-    await waitFor(() => expect(trackPortal).toHaveBeenCalledWith('document_issued', { doc_type: 'tax_invoice', allocation: 'api', allocation_skipped: 'none' }));
+    await waitFor(() => expect(trackPortal).toHaveBeenCalledWith('document_issued', { doc_type: 'tax_invoice', has_order_ref: false, allocation: 'api', allocation_skipped: 'none' }));
     expect(trackPortal.mock.calls.filter((c) => (c as unknown[])[0] === 'document_issue_refused')).toHaveLength(0);
   });
 

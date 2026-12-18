@@ -24,6 +24,8 @@ export interface SeoPage {
   vars?: Readonly<Record<string, string>>;
   /** The title and description written out per language (help pages carry their own, MUT-692). Wins over the keys. */
   text?: Readonly<Partial<Record<SiteLanguage, { title: string; description: string }>>>;
+  /** MUT-2020: the page's own share card per language (a site-root path of a 1200x630 image), in place of the shared card. */
+  image?: Readonly<Partial<Record<SiteLanguage, string>>>;
   /** Structured data per language (MUT-693): the home page's Organization and WebSite, a help page's Article and breadcrumbs. */
   structured?: Readonly<Partial<Record<SiteLanguage, PageStructured>>>;
   /**
@@ -33,16 +35,41 @@ export interface SeoPage {
   noindexLanguages?: readonly SiteLanguage[];
   /** Listed in sitemap.xml. Frozen terms versions are prerendered but not listed. */
   inSitemap: boolean;
+  /**
+   * MUT-2019: listed in llms.txt under `section`. Every sitemap page opts in and no other page does (a test holds the two
+   * files to one registry). The line's title and note come from `text` here, else from the page's own `text`
+   * (title and description). Drafts and flagged-off pages never opt in.
+   */
+  llms?: { section: LlmsSection; text?: Readonly<Partial<Record<SiteLanguage, { title: string; note: string }>>> };
 }
 
+/** The sections of llms.txt, in order; a section with no page is left out. */
+export const LLMS_SECTIONS = ['product', 'help', 'features', 'tools', 'blog'] as const;
+export type LlmsSection = (typeof LLMS_SECTIONS)[number];
+
 /** A path template `src/main.tsx` renders: the registry's paths with any version folded into `:version`. */
-export type PageTemplate = '/' | '/privacy' | '/terms' | '/terms/:version' | '/partner-terms' | '/help' | '/help/:slug';
+export type PageTemplate =
+  | '/'
+  | '/privacy'
+  | '/terms'
+  | '/terms/:version'
+  | '/partner-terms'
+  | '/help'
+  | '/help/:slug'
+  | '/tools'
+  | '/tools/:slug'
+  | '/features'
+  | '/features/:slug'
+  | '/blog'
+  | '/blog/:slug';
 
 /** What the registry is built from: the released terms versions (from the terms manifest) and the help pages. */
 export interface PageSources {
   termsVersions: readonly string[];
   /** The help centre's pages (`helpSeoPages`, MUT-692); none until a page is published. */
   help?: readonly SeoPage[];
+  /** The Tools, Features and Blog pages (`siteSeoPages`, MUT-2020, 2021, 2022). */
+  site?: readonly SeoPage[];
 }
 
 const LANDING = { languages: LANDING_LANGUAGES, inSitemap: true } as const;
@@ -56,9 +83,28 @@ export function landingPages({ termsVersions }: PageSources): SeoPage[] {
       titleKey: 'landing.meta.title',
       descriptionKey: 'landing.hero.subheadline',
       structured: { ar: { kind: 'home' }, en: { kind: 'home' } },
+      llms: {
+        section: 'product',
+        text: {
+          ar: { title: 'متابعة', note: 'من عليه لك مال، وما دخل وما خرج، لكل عملة' },
+          en: { title: 'MTB3A', note: 'who owes you money, what came in and what went out, per currency' },
+        },
+      },
     },
-    { ...LANDING, path: '/privacy', titleKey: 'landing.seo.privacy.title', descriptionKey: 'landing.seo.privacy.description' },
-    { ...LANDING, path: '/terms', titleKey: 'landing.seo.terms.title', descriptionKey: 'landing.seo.terms.description' },
+    {
+      ...LANDING,
+      path: '/privacy',
+      titleKey: 'landing.seo.privacy.title',
+      descriptionKey: 'landing.seo.privacy.description',
+      llms: { section: 'product', text: { ar: { title: 'سياسة الخصوصية', note: 'ما نجمعه وما نحفظه' }, en: { title: 'Privacy policy', note: 'what MTB3A collects and keeps' } } },
+    },
+    {
+      ...LANDING,
+      path: '/terms',
+      titleKey: 'landing.seo.terms.title',
+      descriptionKey: 'landing.seo.terms.description',
+      llms: { section: 'product', text: { ar: { title: 'شروط الاستخدام', note: 'شروط استخدام متابعة' }, en: { title: 'Terms of use', note: 'the terms for using MTB3A' } } },
+    },
     // MUT-585: the partner program's terms, public and prerendered; not a marketing page, so not in the sitemap
     {
       ...LANDING,
@@ -82,7 +128,7 @@ export function landingPages({ termsVersions }: PageSources): SeoPage[] {
 
 /** Every website page, from every source. Throws on a path listed twice or a page with no languages. */
 export function sitePages(sources: PageSources): SeoPage[] {
-  const pages = [...landingPages(sources), ...(sources.help ?? [])];
+  const pages = [...landingPages(sources), ...(sources.help ?? []), ...(sources.site ?? [])];
   const seen = new Set<string>();
   for (const page of pages) {
     if (seen.has(page.path)) throw new Error(`page registry: ${page.path} is listed twice`);
@@ -104,6 +150,8 @@ export function templateOf(path: string): PageTemplate | null {
   if (/^\/terms\/[^/]+$/.test(path)) return '/terms/:version';
   if (path === '/help') return '/help';
   if (/^\/help\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path)) return '/help/:slug';
+  const section = /^\/(tools|features|blog)(?:\/([a-z0-9]+(?:-[a-z0-9]+)*))?$/.exec(path);
+  if (section) return (section[2] ? `/${section[1]}/:slug` : `/${section[1]}`) as PageTemplate;
   return null;
 }
 
@@ -117,4 +165,11 @@ export const TEMPLATE_LANGUAGES: Readonly<Record<PageTemplate, readonly SiteLang
   // A help page that lacks the URL's language renders its "in Arabic and English" page; an unknown slug its 404
   '/help': HELP_LANGUAGES,
   '/help/:slug': HELP_LANGUAGES,
+  // MUT-2020, 2021, 2022: the tools, features and blog pages, each in all three languages
+  '/tools': HELP_LANGUAGES,
+  '/tools/:slug': HELP_LANGUAGES,
+  '/features': HELP_LANGUAGES,
+  '/features/:slug': HELP_LANGUAGES,
+  '/blog': HELP_LANGUAGES,
+  '/blog/:slug': HELP_LANGUAGES,
 };

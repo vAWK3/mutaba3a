@@ -215,6 +215,22 @@ export type AppEnv = {
     linkedPapers: boolean;
     /** MUT-2136 (app-shell.ts, from CATEGORY_SETUP, ADR-648): /v1/me names `category_setup`; Get started has a `categories` step. */
     categorySetup: boolean;
+    /** MUT-2007 (app-shell.ts, from SAVED_ITEMS): `saved_items` in /v1/me; its routes answer 404 while off. */
+    savedItems: boolean;
+    /** MUT-2006 (app-shell.ts, from CUSTOMER_REMINDERS): `customer_reminders` in /v1/me; its routes answer 404 while off. */
+    customerReminders: boolean;
+    /** MUT-2012 (app-shell.ts, from BUSINESS_PAPERS): standard business papers with expiry reminders and share links (the business paper routes, the daily sweep). */
+    businessPapers: boolean;
+    /** MUT-2010 (app-shell.ts, from QUOTE_ACCEPT): a customer accepts a quote on its public link (the quote link routes, `acceptance` on quotes); needs QUOTES on. */
+    quoteAccept: boolean;
+    /** MUT-2008 (app-shell.ts, from REPEAT_DOCUMENTS): documents repeated on a schedule (the repeat routes, REPEAT items in To issue, fromRepeat on the issue). */
+    repeatDocuments: boolean;
+    /** MUT-2009 (epic MUT-2005) (app-shell.ts, from CONTACT_IMPORT): importing customers and suppliers from a CSV or Excel file: the /v1/contact-imports routes and `contact_import` in /v1/me features. */
+    contactImport: boolean;
+    /** MUT-2211 (epic MUT-2005) (app-shell.ts, from LIST_EXPORT): exporting a list as CSV or Excel: the /v1/list-exports routes and `list_export` in /v1/me features. */
+    listExport: boolean;
+    /** MUT-2017 (app-shell.ts, from ISSUED_IQR, ADR-673): a newly issued document's PDF carries an iQR. */
+    issuedIqr: boolean;
     /** MUT-1662 (app-shell.ts, from WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. */
     writeOff: boolean;
     /** MUT-1662: the sink of the server's own analytics events (`serverEvents` in docs/analytics/events.json): a structured log line until the API has a PostHog client. */

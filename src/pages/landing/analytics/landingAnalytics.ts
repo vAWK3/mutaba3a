@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { PostHogConfig } from 'posthog-js';
 import { APP_VERSION } from '../../../lib/appVersion';
 import { POSTHOG_KEY } from '../../../lib/analytics/posthogKey';
@@ -25,6 +25,13 @@ export type LandingCta = 'app_store' | 'play_store' | 'open_web_app' | 'hosted_o
 export function ctaEventProperties(anchor: Element, href: string, origin: string): Record<string, string> | null {
   const cta: LandingCta | null = anchor.getAttribute('data-cta') === 'signup' ? 'signup' : ctaForHref(href, origin);
   if (!cta) return null;
+  // MUT-2248: a tool, feature or blog page says where the call to action was (`from`) and which slot (`placement`)
+  const site = anchor.closest('[data-site-kind]');
+  const siteKind = site?.getAttribute('data-site-kind');
+  if (siteKind === 'tool' || siteKind === 'feature' || siteKind === 'blog') {
+    const placement = anchor.closest('[data-cta-placement]')?.getAttribute('data-cta-placement');
+    return { cta, from: siteKind, ...(placement ? { placement } : {}) };
+  }
   const help = anchor.closest('[data-help-page]');
   if (!help) return { cta, from: 'home' };
   const page = help.getAttribute('data-help-page');
@@ -110,10 +117,22 @@ export function startLandingAnalytics(deps: StartDeps = DEFAULT_DEPS()): Promise
 }
 
 /** MUT-365: the pricing section's events. Counted only once counting has started (after load and idle); never starts it. */
-export type LandingPricingEvent = 'pricing_viewed' | 'pricing_period_switched' | 'pricing_plan_chosen';
+export type LandingPricingEvent =
+  | 'pricing_viewed'
+  | 'pricing_period_switched'
+  | 'pricing_plan_chosen'
+  // MUT-2020, 2021, 2022 (epic MUT-2248): the tools, features and blog pages' lead funnel
+  | 'landing_page_viewed'
+  | 'landing_tool_viewed'
+  | 'landing_tool_input_changed'
+  | 'landing_tool_result_shown'
+  | 'landing_tool_result_copied'
+  | 'landing_tool_result_shared'
+  | 'landing_app_cta_seen'
+  | 'landing_store_tapped';
 
 export function captureLandingEvent(event: LandingPricingEvent, properties: Record<string, string | boolean>) {
-  void started?.then((posthog) => posthog?.capture(event, properties, { send_instantly: event === 'pricing_plan_chosen' }));
+  void started?.then((posthog) => posthog?.capture(event, properties, { send_instantly: event === 'pricing_plan_chosen' || event === 'landing_store_tapped' }));
 }
 
 export function resetLandingAnalyticsForTests() {
@@ -123,9 +142,14 @@ export function resetLandingAnalyticsForTests() {
 }
 
 /** Waits for the page to finish loading (fonts and the hero first), then for idle, then starts counting. */
-export function useLandingAnalytics() {
+export function useLandingAnalytics(onStarted?: () => void) {
+  const callback = useRef(onStarted);
+  useEffect(() => {
+    callback.current = onStarted;
+  });
   useEffect(() => {
     if (!POSTHOG_KEY) return;
-    return afterLoadIdle(() => void startLandingAnalytics());
+    // MUT-2248: a page's own first events (its view) go out once counting has started, never before it
+    return afterLoadIdle(() => void startLandingAnalytics().then((posthog) => posthog && callback.current?.()));
   }, []);
 }

@@ -26,6 +26,9 @@ const loadPartnerTermsPage = () => import("./pages/landing/PartnerTermsPage").th
 const loadHelpIndexPage = () => import("./pages/landing/help/HelpIndexPage").then((m) => ({ default: m.HelpIndexPage }));
 const loadHelpArticlePage = () => import("./pages/landing/help/HelpArticlePage").then((m) => ({ default: m.HelpArticlePage }));
 
+// MUT-2020, 2021, 2022: the tools, features and blog pages share one chunk (their frame is help's)
+const loadSitePages = () => import("./pages/landing/site/SitePages");
+
 // The website's error reports (MUT-150, ADR-091), started before React renders
 // so a crash at start-up is kept (eng O5). Only on the production host (ADR-236): the same
 // build answers on the legacy Netlify host and on localhost previews, which send nothing.
@@ -41,6 +44,12 @@ const LAZY_PAGES: WebsitePages = {
   PartnerTermsPage: lazy(loadPartnerTermsPage),
   HelpIndexPage: lazy(loadHelpIndexPage),
   HelpArticlePage: lazy(loadHelpArticlePage),
+  ToolsIndexPage: lazy(() => loadSitePages().then((m) => ({ default: m.ToolsIndexPage }))),
+  ToolPage: lazy(() => loadSitePages().then((m) => ({ default: m.ToolPage }))),
+  FeaturesIndexPage: lazy(() => loadSitePages().then((m) => ({ default: m.FeaturesIndexPage }))),
+  FeaturePage: lazy(() => loadSitePages().then((m) => ({ default: m.FeaturePage }))),
+  BlogIndexPage: lazy(() => loadSitePages().then((m) => ({ default: m.BlogIndexPage }))),
+  BlogPostPage: lazy(() => loadSitePages().then((m) => ({ default: m.BlogPostPage }))),
 };
 
 /**
@@ -55,6 +64,10 @@ async function pagesFor(address: LandingPageAddress | null, root: HTMLElement): 
     if (address.route === "/partner-terms") return { ...LAZY_PAGES, PartnerTermsPage: (await loadPartnerTermsPage()).default };
     if (address.route === "/help") return { ...LAZY_PAGES, HelpIndexPage: (await loadHelpIndexPage()).default };
     if (address.route === "/help/:slug") return { ...LAZY_PAGES, HelpArticlePage: (await loadHelpArticlePage()).default };
+    if (address.route.startsWith("/tools") || address.route.startsWith("/features") || address.route.startsWith("/blog")) {
+      const site = await loadSitePages();
+      return { ...LAZY_PAGES, ToolsIndexPage: site.ToolsIndexPage, ToolPage: site.ToolPage, FeaturesIndexPage: site.FeaturesIndexPage, FeaturePage: site.FeaturePage, BlogIndexPage: site.BlogIndexPage, BlogPostPage: site.BlogPostPage };
+    }
     return { ...LAZY_PAGES, TermsPage: (await loadTermsPage()).default };
   } catch {
     // The chunk didn't load (a deploy replaced it): the lazy path shows the splash and reloads once

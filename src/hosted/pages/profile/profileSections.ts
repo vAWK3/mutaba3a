@@ -1,7 +1,9 @@
 import type { HostedProfile, Me } from '../../api/client';
 import { ownersSectionVisible } from '../../data/profileRules';
 import { isSubmitter, maySeeTeamPage, maySeeMembers } from '../../data/roleAccess';
+import { papersOn } from '../../data/paperRules';
 import { businessDetailsOpen } from '../../data/taxIdentityRules';
+import { isBusinessProfile } from '../../data/profileKind';
 import { parseSetupStepSearch } from '../../components/setupHint';
 import { parseBrandTabSearch } from '../brand/brandRules';
 import { backOf, type ProfileSection } from '../../shell/youRoutes';
@@ -11,7 +13,7 @@ import { mayAskOnMalafatFirm } from '../../data/malafatFirm';
 
 /**
  * MUT-1657 (You area, ux §1.2 + R1): the rows of one profile's settings page, in order. Who and what it is, who can see
- * it, then what it does: Details · Business details · Owners · Accountant · Invoicing · Employees · Categories · Firm ·
+ * it, then what it does: Details · Business details · Business papers · Owners · Accountant · Invoicing · Employees · Categories · Firm ·
  * Members. Firm is a work page, so its row leaves the settings page (`kind: 'team'`). Pure: every role is a unit test.
  * MUT-1883: Branding follows Business details, on a business profile whose issuing answers, for its owners and a Malafat
  * firm's Partners and Bookkeepers (a Bookkeeper reads it).
@@ -28,6 +30,8 @@ export interface ProfileSectionGates {
   issuing?: boolean;
 }
 
+const featureOn = (me: Me, feature: string): boolean => me.user.features?.includes(feature) === true;
+
 /** Personal (the built-in one or an owned Personal profile): Details and Categories only (AC 2). */
 const isPersonal = (profile: HostedProfile) => profile.isPersonalDefault || profile.type === 'PERSONAL';
 
@@ -38,6 +42,8 @@ export function profilePageRows(me: Me, profile: HostedProfile, gates: ProfileSe
   const owner = profile.owned === true;
   // Basel 2026-12-10: bookkeepers and accountants keep Business details as they had it (the owner-only rule was only the entry row's)
   section('business', !gates.local && !personal && !isSubmitter(profile) && businessDetailsOpen(me, profile));
+  // MUT-2224: the business papers beside Business details, for any role that reads it, on a server with BUSINESS_PAPERS on
+  section('papers', !gates.local && !personal && !isSubmitter(profile) && isBusinessProfile(profile) && papersOn(me.user.features));
   section('brand', !gates.local && !personal && profile.business === true && (owner || mayAskOnMalafatFirm(profile)) && gates.issuing === true);
   section('owners', !gates.local && !personal && ownersSectionVisible(profile));
   section('accountant', !personal && sharingOpen(me, profile, gates.local));
@@ -45,6 +51,9 @@ export function profilePageRows(me: Me, profile: HostedProfile, gates: ProfileSe
   section('invoicing', !gates.local && !personal && (owner || mayAskOnMalafatFirm(profile)) && gates.invoicing);
   section('employees', employeesOpen(me, profile, gates.local));
   section('categories', owner && gates.writable && !isSubmitter(profile));
+  // MUT-2222: Import from file and Export, two sections (final-w3 = B), each only where its server flag is on.
+  section('import', !gates.local && !personal && owner && gates.writable && !isSubmitter(profile) && featureOn(me, 'contact_import'));
+  section('export', !gates.local && !personal && !isSubmitter(profile) && featureOn(me, 'list_export'));
   if (maySeeTeamPage(profile)) rows.push({ kind: 'team' });
   section('members', !gates.local && profile.managedInMalafat === true && maySeeMembers(profile));
   return rows;

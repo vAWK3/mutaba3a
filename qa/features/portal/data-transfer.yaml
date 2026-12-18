@@ -1,0 +1,38 @@
+app: portal
+area: data-transfer
+title: Import customers and suppliers from a file, export a list, as two sections of the profile's settings
+tier: secondary
+# MUT-2222 (epic MUT-2005, final-w3 = B). Needs CONTACT_IMPORT (`contact_import`, MUT-2009) and LIST_EXPORT (`list_export`, MUT-2211) on.
+paths:
+  - src/hosted/components/transfer/ContactImportSection.tsx
+  - src/hosted/components/transfer/ListExportSection.tsx
+  - src/hosted/components/transfer/importRules.ts
+features:
+  - id: import-file
+    title: Import from file matches the columns, previews each row and writes what the person confirmed
+    tier: secondary
+    tickets: [MUT-2222]
+    manual: true
+    paths:
+      - src/hosted/pages/profile/profileSections.ts
+    steps:
+      - Open the profile's settings and choose Import from file
+      - Choose Customers and a CSV file whose first column is the name
+      - Check the matching, press Check, set one duplicate to Create anyway, press Import
+    expect:
+      - The name column is matched for the person and Check waits for it
+      - The preview counts new rows, rows already there and rows not valid
+      - Only a duplicate set to Create anyway is written, and the result counts created, updated, skipped and refused
+  - id: export-list
+    title: Export makes the chosen list as CSV or Excel and saves it
+    tier: secondary
+    tickets: [MUT-2222]
+    manual: true
+    paths:
+      - src/hosted/pages/profile/profileSections.ts
+    steps:
+      - Open the profile's settings and choose Export
+      - Choose Customers and Excel and press Export
+    expect:
+      - A file named after the list downloads and the toast says how many rows
+      - A list over the row limit says to narrow the list

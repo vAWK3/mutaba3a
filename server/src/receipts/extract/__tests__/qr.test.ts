@@ -7,7 +7,7 @@ import { QR_PARSERS, readQrFields, type QrParser } from '../qr.js';
 const allocationQr: QrParser = (payload) => (payload.startsWith('IL:') ? { allocationNumber: payload.slice(3) } : null);
 
 describe('readQrFields', () => {
-  it('only the e-invoice TLV parser is registered (MUT-490); the Israeli allocation parser waits for real samples', () => {
+  it('only the e-invoice TLV parser is registered (MUT-490; the iQR parser MUT-2018 is dark, QR_PARSERS_WITH_IQR); the Israeli allocation parser waits for real samples', () => {
     expect(QR_PARSERS).toHaveLength(1);
     expect(readQrFields(['IL:304512876'])).toEqual({});
   });

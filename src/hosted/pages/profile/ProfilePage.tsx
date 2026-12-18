@@ -12,6 +12,8 @@ import { trackProfileSettingsOpened, type ProfileSettingsEntry } from '../../ana
 import { CategoriesDrawer } from '../../components/CategoriesDrawer';
 import { BusinessDetailsPane } from '../../components/BusinessDetailsDrawer';
 import { HidePersonalRow } from '../../components/HidePersonalRow';
+import { ContactImportSection } from '../../components/transfer/ContactImportSection';
+import { ListExportSection } from '../../components/transfer/ListExportSection';
 import { MalafatMembersSection } from '../../components/MalafatMembersSection';
 import { ProfileBanner } from '../../components/ProfileBanner';
 import type { ProfileBanner as ProfileBannerValue } from '../../components/profileApiErrors';
@@ -39,6 +41,7 @@ import { EmployeesPage } from '../employees/EmployeesPage';
 import type { EmployeesSearch } from '../employees/employeeRules';
 import { InvoicingSetupPage } from '../invoicing/InvoicingSetupPage';
 import { BrandSection } from '../brand/BrandSection';
+import { PapersSection } from '../../components/papers/PapersSection';
 import type { BrandTab } from '../brand/brandRules';
 import type { SetupStep } from '../invoicing/setupSteps';
 import { SharingPage } from '../sharing/SharingPage';
@@ -178,6 +181,8 @@ function Pane({ section, work, edited, search }: { section: ProfileSection; work
       );
     case 'business':
       return <BusinessDetailsPane profileId={edited.id} />;
+    case 'papers':
+      return <PapersSection profile={edited} />;
     case 'brand':
       return <BrandSection work={work} profile={edited} tab={search.tab ?? 'identity'} back={search.back} step={search.step} />;
     case 'owners':
@@ -196,6 +201,10 @@ function Pane({ section, work, edited, search }: { section: ProfileSection; work
       return <EmployeesPage profile={edited} search={{ ...(search.employee ? { employee: search.employee } : {}), ...(search.form101 ? { form101: search.form101 } : {}) }} embedded />;
     case 'categories':
       return <CategoriesPane edited={edited} />;
+    case 'import':
+      return <ContactImportSection profile={edited} />;
+    case 'export':
+      return <ListExportSection profile={edited} />;
     case 'members':
       return <MalafatMembersSection profileId={edited.id} />;
   }

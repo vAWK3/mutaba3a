@@ -613,6 +613,24 @@ const envSchema = z.object({
    * are additive and always on.
    */
   CATEGORY_SETUP: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-2007 (epic MUT-2005): saved items for document lines: the per-profile list, its routes and filling a line. Off (the default): `saved_items` is absent from /v1/me and its routes answer 404. */
+  SAVED_ITEMS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-2006 (epic MUT-2005): customer reminders: a draft with the overdue items and the statement link, and a record of the send. Off (the default): `customer_reminders` is absent from /v1/me and its routes answer 404. */
+  CUSTOMER_REMINDERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-2012: standard business papers with expiry reminders and share links (the business paper routes, the daily sweep). Off (the default): its routes answer 404 and /v1/me never names `business_papers`. */
+  BUSINESS_PAPERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-2010: a customer accepts a quote on its public link (the quote link routes, `acceptance` on quotes); needs QUOTES on. Off (the default): its routes answer 404 and /v1/me never names `quote_accept`. */
+  QUOTE_ACCEPT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-2008: documents repeated on a schedule (the repeat routes, REPEAT items in To issue, fromRepeat on the issue). Off (the default): its routes answer 404 and /v1/me never names `repeat_documents`. */
+  REPEAT_DOCUMENTS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-2009 (epic MUT-2005) (CONTACT_IMPORT): importing customers and suppliers from a CSV or Excel file: the /v1/contact-imports routes and `contact_import` in /v1/me features. */
+  CONTACT_IMPORT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-2211 (epic MUT-2005) (LIST_EXPORT): exporting a list as CSV or Excel: the /v1/list-exports routes and `list_export` in /v1/me features. */
+  LIST_EXPORT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-2017 (ISSUED_IQR, ADR-673): a newly issued document's PDF carries an iQR. Off (the default) for the MUT-2005 ship: dark, `true` turns it on for everyone, the operator's `issued_iqr` grant for one person. */
+  ISSUED_IQR: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-2018 (epic MUT-2005): read an iQR (a JSON QR) on a received receipt to fill the expense. Off (the default): only the TLV QR is read, except on profiles whose owner holds the operator's `iqr_reader` grant. */
+  IQR_READER: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-1662 (epic MUT-1401, ADR-537): Won't be paid (`/v1/receivables/{id}/write-off`, `undo-write-off`, `written-off`, the
    * Books check's R14, `write_off` in /v1/me features). On (the default); `false` makes the routes answer 404 before

@@ -1,5 +1,6 @@
 import type { IsoDate } from '../dates.js';
 import { toIssueListOf } from '../issuing/issuer-pack.js';
+import { repeatDueOf } from '../routes/repeat-schedules.js';
 import type { DueItem } from '../issuing/documents-due.js';
 import type { LedgerStore, MembershipRole, Organization } from '../repositories/ports.js';
 import { NO_VAT_VIEW, periodBlockOf, type PeriodBlock } from '../reminders/period-view.js';
@@ -20,6 +21,8 @@ export interface HomeFlags {
   accountantRequests: boolean;
   /** MUT-2088 (ADR-640): statements are on here (app.ts `statementsOn`): the Home read carries the statement schedule. */
   statements: boolean;
+  /** MUT-2008 (REPEAT_DOCUMENTS, ADR-657): repeat schedules' dates count in To issue. */
+  repeatDocuments?: boolean;
 }
 
 export interface HomeContext {
@@ -41,6 +44,8 @@ export interface HomeContext {
 export interface HomeShared {
   /** To issue (or To attach, while it issues elsewhere); empty where the caller can't issue. */
   toIssue(): Promise<{ items: DueItem[]; action: 'ISSUE' | 'ATTACH' }>;
+  /** MUT-2008: the repeat schedules' dates due (empty where the caller can't issue or the flag is off). */
+  repeatDue(): Promise<Array<{ customerId: string; date: IsoDate; scheduleId: string }>>;
   /** The profile's reporting periods (period-view.ts), with the profile's receipts to review in `toFile`. */
   periods(): Promise<{ kind: VatPeriodKind; block: PeriodBlock | null }>;
 }
@@ -50,9 +55,10 @@ function once<T>(read: () => Promise<T>): () => Promise<T> {
   return () => (value ??= read());
 }
 
-export function homeShared(input: Pick<HomeContext, 'store' | 'organization' | 'canIssue' | 'today'>): HomeShared {
+export function homeShared(input: Pick<HomeContext, 'store' | 'organization' | 'canIssue' | 'today'> & { repeat?: { now: Date } | null }): HomeShared {
   const { store, organization, today } = input;
   return {
+    repeatDue: once(async () => (input.canIssue && input.repeat ? (await repeatDueOf(store, organization, input.repeat.now)).map((r) => ({ customerId: r.schedule.customerId, date: r.date, scheduleId: r.schedule.id })) : [])),
     toIssue: once(async () => (input.canIssue ? toIssueListOf(store, organization) : { items: [], action: 'ISSUE' as const })),
     periods: once(async () => {
       const [views, receipts] = await Promise.all([store.vatPeriods.viewsOf([organization.id]), store.expenseReceipts.countByFilingStatus(organization.id)]);

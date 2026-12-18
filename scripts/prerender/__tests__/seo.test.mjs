@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { LANDING_LANGUAGES, localizedPath, splitLanguage, directionOf } from '../../../src/pages/landing/seo/languages.ts';
 import { sitePages, templateOf, TEMPLATE_LANGUAGES } from '../../../src/pages/landing/seo/pages.ts';
 import { alternatesOf, applyHead, headTags, httpsOrigin, pageHead } from '../../../src/pages/landing/seo/head.ts';
-import { notFoundHtml, robotsTxt, sitemapXml } from '../../../src/pages/landing/seo/seoFiles.ts';
+import { llmsEntries, llmsTxt, notFoundHtml, robotsTxt, sitemapXml } from '../../../src/pages/landing/seo/seoFiles.ts';
 import {
   PRERENDERED_ATTR,
   inBatches,
@@ -65,13 +65,13 @@ test('registry: landing and legal pages in ar and en; terms versions prerendered
   assert.throws(() => sitePages({ termsVersions: ['a', 'a'] }), /listed twice/);
 });
 
-test('templates: what main.tsx routes, and their languages (Hebrew on help pages only, MUT-692)', () => {
+test('templates: what main.tsx routes, and their languages (Hebrew on help, tools, features and blog pages only, MUT-692, MUT-2020)', () => {
   assert.equal(templateOf('/'), '/');
   assert.equal(templateOf('/terms/2026-10-26'), '/terms/:version');
   assert.equal(templateOf('/terms/a/b'), null);
   assert.equal(templateOf('/unknown'), null);
   for (const [template, languages] of Object.entries(TEMPLATE_LANGUAGES)) {
-    assert.equal(languages.includes('he'), template.startsWith('/help'), template);
+    assert.equal(languages.includes('he'), /^\/(help|tools|features|blog)/.test(template), template);
   }
 });
 
@@ -162,7 +162,7 @@ test('404 page: a link home per language, Arabic first, no script, noindex', () 
 test('dictionaries: every landing page has a title and description in each of its languages', () => {
   const dir = join(ROOT, 'src/lib/i18n/translations');
   const dictionaries = { ar: loadDictionary(dir, 'ar'), en: loadDictionary(dir, 'en') };
-  const plan = prerenderPlan({ termsVersions: ['2026-10-26'], origin: ORIGIN, dictionaries });
+  const plan = prerenderPlan({ termsVersions: ['2026-10-26'], origin: ORIGIN, dictionaries, site: [] });
   assert.equal(plan.length, 10);
   const files = plan.map((p) => p.file);
   assert.deepEqual(files, [
@@ -266,4 +266,38 @@ test('serve-dist: resolves like Netlify with no SPA fallback (file, .html, index
   assert.deepEqual(resolveStatic(dist, '/nope', isFile), { file: '/d/404.html', status: 404 });
   assert.deepEqual(resolveStatic(dist, '/../etc/passwd', isFile), { file: '/d/404.html', status: 404 });
   assert.deepEqual(resolveStatic(dist, '/%E0%A4%A', isFile), { file: '/d/404.html', status: 404 });
+});
+
+// MUT-2019: llms.txt and the sitemap are two outputs of one registry.
+const LLMS_PAGES = sitePages({ termsVersions: ['2026-10-26'] });
+const sitemapUrls = (xml) => [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]).sort();
+
+test('llms.txt lists exactly the sitemap pages, in the languages they have', () => {
+  const listed = llmsEntries(LLMS_PAGES, ORIGIN).map((e) => e.url).sort();
+  assert.deepEqual(listed, sitemapUrls(sitemapXml(LLMS_PAGES, ORIGIN)));
+  assert.ok(listed.length > 0);
+});
+
+test('llms.txt: a sitemap page that does not opt in, or an opted-in page outside the sitemap, fails', () => {
+  const missing = [...LLMS_PAGES, { path: '/new', languages: ['ar'], titleKey: 't', descriptionKey: 'd', inSitemap: true }];
+  assert.notDeepEqual(llmsEntries(missing, ORIGIN).map((e) => e.url).sort(), sitemapUrls(sitemapXml(missing, ORIGIN)));
+  const extra = [...LLMS_PAGES, { path: '/draft', languages: ['ar'], text: { ar: { title: 'T', description: 'D' } }, inSitemap: false, llms: { section: 'help' } }];
+  assert.notDeepEqual(llmsEntries(extra, ORIGIN).map((e) => e.url).sort(), sitemapUrls(sitemapXml(extra, ORIGIN)));
+});
+
+test('llms.txt: the title, one summary line per language (ar, he, en), sections with title, url and note, canonical urls only', () => {
+  const text = llmsTxt(LLMS_PAGES, ORIGIN);
+  assert.match(text, /^# MTB3A\n\n> .+\n> .+\n> .+\n\n## Product\n\n- \[/);
+  const summaries = text.split('\n').filter((l) => l.startsWith('> '));
+  assert.equal(summaries.length, 3);
+  assert.match(summaries[0], /[\u0600-\u06FF]/);
+  assert.match(summaries[1], /[\u0590-\u05FF]/);
+  for (const line of text.split('\n').filter((l) => l.startsWith('- '))) assert.match(line, /^- \[[^\]]+\]\(https:\/\/example\.test\/[^)\s]*\): \S/);
+  assert.ok(!text.includes('/terms/2026-10-26'), 'a frozen terms version is not listed');
+  assert.ok(!text.includes('partner-terms'), 'a page outside the sitemap is not listed');
+  assert.ok(text.endsWith('\n'));
+});
+
+test('llms.txt: a page with no title or note in a language it has throws', () => {
+  assert.throws(() => llmsEntries([{ path: '/x', languages: ['ar'], titleKey: 't', descriptionKey: 'd', inSitemap: true, llms: { section: 'help' } }], ORIGIN), /no ar title and note/);
 });
