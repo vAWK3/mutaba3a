@@ -483,6 +483,8 @@ const app = createApp({
   categorySetup: config.CATEGORY_SETUP,
   // MUT-2006 (epic MUT-2005): dark unless CUSTOMER_REMINDERS.
   customerReminders: config.CUSTOMER_REMINDERS,
+  // MUT-2274 (epic MUT-2005): dark unless HOW_TO_PAY, or the owner's `how_to_pay` grant.
+  howToPay: config.HOW_TO_PAY,
   // MUT-1662 (ADR-537): Won't be paid, on unless WRITE_OFF=false.
   writeOff: config.WRITE_OFF,
   // MUT-1481 (ADR-534): payment lines, dark unless PAYMENT_LINES.

@@ -268,6 +268,9 @@ model Organization {
   expenseCategories     ExpenseCategory[]
   /// MUT-1472 (ADR-482): the profile's cards and bank accounts.
   paymentAccounts       PaymentAccount[]
+  /// MUT-2274: the ways the business's customers may pay it, and the set's version.
+  payMethods            PayMethod[]
+  payMethodSet          PayMethodSet?
   /// MUT-1443 (ADR-493): cheques received and paid with.
   cheques               Cheque[]
   chequeIntakes         ChequeIntake[]
@@ -1321,6 +1324,8 @@ model Customer {
   /// MUT-2043: when they were last reminded to pay.
   reminder       CustomerReminder?
   reminderLog    CustomerReminderLog[]
+  /// MUT-2274: the ways to pay chosen for this customer (no row = the business's).
+  payMethods     CustomerPayMethods?
 
   @@index([organizationId, createdAt, id])
   /// MUT-507: the invoice inbox finds the client by the registration number it read.
@@ -3278,6 +3283,11 @@ model StatementLink {
   revokedAt       DateTime?
   openCount       Int          @default(0)
   lastOpenedAt    DateTime?
+  /// MUT-2274: the ways to pay resolved at the link's last send (ids of pay_methods, no foreign keys). Read only while
+  /// `payDetailsUntil` is set; a link never sent with ways to pay shows none.
+  payMethodIds    String[]     @db.Uuid
+  /// MUT-2274: the last send + PAY_DETAILS_WINDOW_DAYS: bank details and the payment link show until then.
+  payDetailsUntil DateTime?
 
   @@index([organizationId, customerId])
   @@map("statement_links")
@@ -4111,6 +4121,65 @@ model CustomerReminderLog {
 
   @@index([organizationId, customerId, currency, remindedAt(sort: Desc)])
   @@map("customer_reminder_log")
+}
+
+/// MUT-2274 (epic MUT-2005): one way a business's customers may pay it, shown on the customer's statement link page. One
+/// live row per kind per profile (partial unique index). PHONE and OFFICE copy nothing: they read Business details live.
+/// BANK_TRANSFER names the account printed on invoices that the owner turned on (the opt-in is the consent); it shows
+/// only while that account is still the printed one. Archived, never deleted: a link's snapshot may name an old id.
+model PayMethod {
+  id                          String       @id @default(uuid()) @db.Uuid
+  organizationId              String       @db.Uuid
+  organization                Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// BANK_TRANSFER | PAY_LINK | PHONE | OFFICE | CHEQUE | CASH (CHECK).
+  kind                        String       @db.VarChar(16)
+  position                    Int
+  /// Offered to every customer unless their own choice or the send's says otherwise.
+  onByDefault                 Boolean
+  /// BANK_TRANSFER only (CHECK): the printed account the owner turned on. A plain id.
+  paymentAccountId            String?      @db.Uuid
+  /// PAY_LINK only (CHECK): https, at most 300 characters.
+  url                         String?      @db.VarChar(300)
+  /// CHEQUE only (CHECK); null reads the legal name.
+  chequePayee                 String?      @db.VarChar(80)
+  /// OFFICE only (CHECK).
+  officeHours                 String?      @db.VarChar(80)
+  /// BANK_TRANSFER only: when and by whom the account was turned on for customers. A plain id.
+  bankSharedConfirmedAt       DateTime?
+  bankSharedConfirmedByUserId String?      @db.Uuid
+  archivedAt                  DateTime?
+  createdAt                   DateTime
+  updatedAt                   DateTime
+
+  @@index([organizationId])
+  @@map("pay_methods")
+}
+
+/// MUT-2274: the version of a profile's ways to pay, replaced as one ordered set (If-Match). No row = version 1, empty.
+model PayMethodSet {
+  organizationId  String       @id @db.Uuid
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  version         Int
+  updatedAt       DateTime
+  /// A plain id.
+  updatedByUserId String?      @db.Uuid
+
+  @@map("pay_method_sets")
+}
+
+/// MUT-2274: the ways to pay chosen for one customer, in place of the business's defaults. No row = follow the business.
+model CustomerPayMethods {
+  customerId      String   @id @db.Uuid
+  customer        Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  organizationId  String   @db.Uuid
+  /// Ids of pay_methods (no foreign keys); archived ones are skipped at read.
+  payMethodIds    String[] @db.Uuid
+  updatedAt       DateTime
+  /// A plain id.
+  updatedByUserId String?  @db.Uuid
+
+  @@index([organizationId])
+  @@map("customer_pay_methods")
 }
 
 /// MUT-2083 (epic MUT-2041, ADR-631): what the bell lists besides threads and requests: the pushes the server sends

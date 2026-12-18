@@ -31,6 +31,13 @@ import type { StatementLineTags } from '../statements/tags.js';
 import { tagsFor } from './customers.js';
 import { chequeRefsFor, type StatementChequeRef } from '../statements/cheque-refs.js';
 import { errorResponses, notFoundResponse, validationResponse } from './shared.js';
+import type { ServerEvents } from '../analytics/server-events.js';
+import { featureOn } from '../features.js';
+import { isBusinessProfile, profileOwnerOf } from '../personal-profile.js';
+import { daysSinceSentBucket, payPageOpenThrottle, type PayPageOpenThrottle } from '../pay-methods/events.js';
+import { payFactsOf, resolvePayMethods, servedPayMethods, type PublicPayMethod } from '../pay-methods/resolve.js';
+import { OLD_LINKS_SHOW_NONE } from '../pay-methods/rules.js';
+import { LiveStatementPaySchema, PayEventRequestSchema } from '../pay-methods/schemas.js';
 
 /**
  * MUT-665: print, save or send a client's statement. The PDF ("for the client" or "for the accountant") is computed
@@ -50,10 +57,14 @@ export interface StatementRouteOptions {
   createLimiter: RateLimiter;
   /** Requests per client address on the public page and its PDF (STATEMENT_LINK_VIEW_IP_POLICY). */
   viewIpLimiter: RateLimiter;
+  /** MUT-2274: the page's beacon events (`pay_page_opened`, `pay_method_used`); none when absent. */
+  events?: ServerEvents;
+  /** MUT-2274: `pay_page_opened` once per link per 30 minutes; a fresh one per app when absent. */
+  payOpenThrottle?: PayPageOpenThrottle;
 }
 
 /** The visitor's routes: public, POST only (the token travels in the body, never in a URL a log keeps). */
-export const STATEMENT_LINK_PUBLIC_ROUTES: ReadonlySet<string> = new Set(['POST /v1/statement-links/view', 'POST /v1/statement-links/pdf']);
+export const STATEMENT_LINK_PUBLIC_ROUTES: ReadonlySet<string> = new Set(['POST /v1/statement-links/view', 'POST /v1/statement-links/pdf', 'POST /v1/statement-links/pay-event']);
 
 const SESSION_ONLY = [{ session: [] }, { deviceSession: [] }];
 const PRINTERS = [{ apiKey: [] }, { session: [] }, { deviceSession: [] }];
@@ -102,6 +113,10 @@ const LiveStatementSchema = z
     inCredit: z.boolean(),
     truncatedBefore: z.boolean().openapi({ description: `Only the latest ${LIVE_PAGE_MAX_LINES} movements are listed; the opening balance carries the earlier ones.` }),
     lines: z.array(z.object({ date: z.string(), movement: z.string(), document: z.string(), debit: z.string(), credit: z.string(), balance: z.string() })),
+    pay: LiveStatementPaySchema.nullable().optional().openapi({
+      description:
+        'MUT-2274: the ways to pay the last send of this link chose, live and complete now. Absent while HOW_TO_PAY is off (and the owner holds no `how_to_pay` grant); null when none resolve. Bank details and the payment link only within 60 days of the last send.',
+    }),
   })
   .openapi('LiveStatement');
 
@@ -110,6 +125,7 @@ const off = errorResponse('STATEMENT_LINK_OFF: the owner turned this link off (t
 
 export function statementRoutes(options: StatementRouteOptions): OpenAPIHono<AppEnv> {
   const { store, baseStore, settings, render, createLimiter, viewIpLimiter } = options;
+  const payOpenThrottle = options.payOpenThrottle ?? payPageOpenThrottle();
   const app = new OpenAPIHono<AppEnv>();
   const linkUrl = (c: Context<AppEnv>, link: StatementLinkRecord) => statementLinkUrl(setupLinkOrigin(settings.portalOrigin, c.req.url), statementLinkToken(settings.pepper, link.id));
   const serializeLink = (c: Context<AppEnv>, link: StatementLinkRecord) => ({
@@ -335,6 +351,8 @@ export function statementRoutes(options: StatementRouteOptions): OpenAPIHono<App
   async function openLink(c: Context<AppEnv>, token: string) {
     c.header('X-Robots-Tag', 'noindex, nofollow');
     c.header('Cache-Control', 'no-store');
+    // MUT-2274: nothing about the page (its token is in the fragment anyway) leaves with a click on a payment link.
+    c.header('Referrer-Policy', 'no-referrer');
     if (!isSamePortalOrigin(c.req, settings)) throw new ApiError('CROSS_SITE_REQUEST', 'Open the link from the MTB3A portal itself');
     const now = c.get('now')();
     const ip = await viewIpLimiter.check(`statement-view-ip:${requestClientIp((name) => c.req.header(name), settings)}`, now);
@@ -348,6 +366,19 @@ export function statementRoutes(options: StatementRouteOptions): OpenAPIHono<App
     const customer = await baseStore.customers.getById(organization.id, link.customerId);
     if (!customer || customer.status !== 'ACTIVE') throw statementLinkUnavailable();
     return { link, organization, customer, now };
+  }
+
+  /**
+   * MUT-2274: the ways to pay the page shows, or undefined while the flag is off for the profile (env or the owner's
+   * grant). Business profiles only. The snapshot of the link's last send, kept to what is live and complete now.
+   */
+  async function payOf(c: Context<AppEnv>, link: StatementLinkRecord, organization: Organization, now: Date): Promise<PublicPayMethod[] | undefined> {
+    if (!(await featureOn(baseStore, profileOwnerOf(organization), 'how_to_pay', c.get('howToPay')))) return undefined;
+    if (!isBusinessProfile(organization)) return [];
+    const [set, facts] = await Promise.all([baseStore.payMethods.get(organization.id), payFactsOf(baseStore, organization)]);
+    if (set.methods.length === 0) return [];
+    const customerChoice = link.payMethodIds == null && !OLD_LINKS_SHOW_NONE ? ((await baseStore.customerPayMethods.get(organization.id, link.customerId))?.payMethodIds ?? null) : null;
+    return servedPayMethods({ link, methods: set.methods, facts, now, fallback: () => resolvePayMethods({ customer: customerChoice, methods: set.methods, facts }) });
   }
 
   /** The whole statement in the link's currency (D13), no period; the latest LIVE_PAGE_MAX_LINES with the opening carried. */
@@ -389,6 +420,7 @@ export function statementRoutes(options: StatementRouteOptions): OpenAPIHono<App
       const { issuer, logo } = await letterheadOf(organization.id);
       const vm = statementViewModel({ layout: 'CLIENT', language, currency, view, page, tags, cheques, customer, organizationName: organization.name, issuer, logo: null, note: null, qrUrl: null, printedAt: now });
       await baseStore.statementLinks.recordOpen({ id: link.id, at: now });
+      const pay = await payOf(c, link, organization, now);
       const png = logo ? logo[0] === 0x89 : false;
       return c.json(
         {
@@ -402,9 +434,49 @@ export function statementRoutes(options: StatementRouteOptions): OpenAPIHono<App
           inCredit: page.closingMinor < 0n,
           truncatedBefore: truncated,
           lines: vm.lines.map((l) => ({ date: l.date, movement: l.movement, document: l.document, debit: l.debit, credit: l.credit, balance: l.balance })),
+          ...(pay === undefined ? {} : { pay: pay.length > 0 ? { methods: pay } : null }),
         },
         200,
       );
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/statement-links/pay-event',
+      tags: ['Statement links'],
+      summary: 'The statement page’s beacon: opened, or a way to pay used (MUT-2274)',
+      description:
+        'Public, no sign-in, through the page’s own guards (same origin, the address’s budget, the token). The page loads no analytics of its own: this records `pay_page_opened` (at most once per link per 30 minutes) or `pay_method_used` as server events, with no person, customer, name or amount. Never counts an open. `used` needs `method` and `action` (422). 404 where the page shows no ways to pay (HOW_TO_PAY off for the profile).',
+      security: [],
+      request: { body: jsonBody(PayEventRequestSchema) },
+      responses: {
+        204: { description: 'Recorded' },
+        403: errorResponse('CROSS_SITE_REQUEST'),
+        404: unavailable,
+        410: off,
+        422: errorResponse('Validation failed'),
+        429: errorResponse('Too many requests from this address'),
+      },
+    }),
+    async (c) => {
+      const body = c.req.valid('json');
+      const { link, organization, now } = await openLink(c, body.token);
+      const pay = await payOf(c, link, organization, now);
+      if (pay === undefined) throw statementLinkUnavailable();
+      if (body.event === 'used') {
+        if (!body.method || !body.action) throw validationError('MISSING_FIELD', 'method and action are required for a used event', { field: body.method ? 'action' : 'method' });
+        options.events?.emit('pay_method_used', { method: body.method, action: body.action });
+      } else if (payOpenThrottle.first(link.id, now)) {
+        options.events?.emit('pay_page_opened', {
+          methods_count: pay.length,
+          has_bank: pay.some((m) => m.kind === 'BANK_TRANSFER'),
+          has_pay_link: pay.some((m) => m.kind === 'PAY_LINK'),
+          days_since_sent_bucket: daysSinceSentBucket(link.payDetailsUntil, now),
+        });
+      }
+      return c.body(null, 204);
     },
   );
 

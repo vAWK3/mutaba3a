@@ -4180,6 +4180,10 @@ export interface LedgerStore {
   shareLinks: ShareLinkRepository;
   /** MUT-665: live statement links. Owner routes from a session; the public page reads on the base store. */
   statementLinks: StatementLinkRepository;
+  /** MUT-2274 (epic MUT-2005): the ways a business's customers may pay it, as one ordered set per profile. */
+  payMethods: PayMethodRepository;
+  /** MUT-2274: the ways to pay chosen for one customer, in place of the business's defaults. */
+  customerPayMethods: CustomerPayMethodsRepository;
   /** MUT-314 (ADR-248): a period download's size estimate and its batched name lookups. Reads only. */
   periodPack: PeriodPackRepository;
   /** MUT-568 (ADR-260): issued documents, INSERT-only legal records, and the details printed on them. Session only. */
@@ -4403,6 +4407,13 @@ export interface StatementLinkRecord {
   revokedAt: Date | null;
   openCount: number;
   lastOpenedAt: Date | null;
+  /**
+   * MUT-2274: the ways to pay resolved at the link's last send, or null when it was never sent with them (links made
+   * before MUT-2274). Absent on older fixtures reads as null.
+   */
+  payMethodIds?: string[] | null;
+  /** MUT-2274: bank details and the payment link show until then (the last send + PAY_DETAILS_WINDOW_DAYS). */
+  payDetailsUntil?: Date | null;
 }
 
 export interface CreateStatementLinkInput {
@@ -4439,6 +4450,85 @@ export interface StatementLinkRepository {
   restore(input: { organizationId: string; id: string }): Promise<{ kind: 'restored'; link: StatementLinkRecord } | { kind: 'conflict' } | { kind: 'gone' }>;
   /** One more open by a visitor (the JSON page, not its PDF). */
   recordOpen(input: { id: string; at: Date }): Promise<void>;
+  /**
+   * MUT-2274: a send's snapshot of the ways to pay (the resolved ids) and the end of the bank details' window; with
+   * `language`, the page's language too (a reminder's). Null when the link is unknown or turned off.
+   */
+  setPay(input: { organizationId: string; id: string; payMethodIds: string[]; payDetailsUntil: Date; language?: string }): Promise<StatementLinkRecord | null>;
+}
+
+// ---- MUT-2274 (epic MUT-2005): ways to pay -------------------------------------------------------------------------
+
+export const PAY_METHOD_KINDS = ['BANK_TRANSFER', 'PAY_LINK', 'PHONE', 'OFFICE', 'CHEQUE', 'CASH'] as const;
+export type PayMethodKind = (typeof PAY_METHOD_KINDS)[number];
+
+/**
+ * One way a business's customers may pay it. One live row per kind per profile. PHONE and OFFICE carry nothing of their
+ * own (they read Business details live). BANK_TRANSFER names the printed account the owner turned on; the opt-in is the
+ * consent (Basel, 2026-12-18), stamped in `bankSharedConfirmedAt`.
+ */
+export interface PayMethodRecord {
+  id: string;
+  organizationId: string;
+  kind: PayMethodKind;
+  position: number;
+  onByDefault: boolean;
+  /** BANK_TRANSFER only. */
+  paymentAccountId: string | null;
+  /** PAY_LINK only: https, at most 300 characters. */
+  url: string | null;
+  /** CHEQUE only; null reads the legal name. */
+  chequePayee: string | null;
+  /** OFFICE only. */
+  officeHours: string | null;
+  bankSharedConfirmedAt: Date | null;
+  bankSharedConfirmedByUserId: string | null;
+  archivedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** A profile's live ways to pay in their order, and the set's version (1 before the first write). */
+export interface PayMethodSet {
+  version: number;
+  methods: PayMethodRecord[];
+}
+
+/** One way in a replacing write; its order in the list is its position. */
+export interface PayMethodInput {
+  kind: PayMethodKind;
+  onByDefault: boolean;
+  paymentAccountId: string | null;
+  url: string | null;
+  chequePayee: string | null;
+  officeHours: string | null;
+}
+
+export interface PayMethodRepository {
+  get(organizationId: string): Promise<PayMethodSet>;
+  /**
+   * Replaces the live set: a kind kept keeps its row and id (customers' choices and links' snapshots keep naming it); a
+   * kind left out is archived; a new kind (or one archived before) gets a new row. A BANK_TRANSFER whose account is new
+   * or changed is stamped as turned on now by `userId`. `stale` when the version moved.
+   */
+  replace(input: { organizationId: string; methods: PayMethodInput[]; expectedVersion: number; userId: string; at: Date }): Promise<UpdateResult<PayMethodSet>>;
+}
+
+export interface CustomerPayMethodsRecord {
+  customerId: string;
+  organizationId: string;
+  payMethodIds: string[];
+  updatedAt: Date;
+  updatedByUserId: string | null;
+}
+
+export interface CustomerPayMethodsRepository {
+  /** Null = the customer follows the business. */
+  get(organizationId: string, customerId: string): Promise<CustomerPayMethodsRecord | null>;
+  /** Null when the customer is not an active customer of the profile. */
+  set(input: { organizationId: string; customerId: string; payMethodIds: string[]; userId: string; at: Date }): Promise<CustomerPayMethodsRecord | null>;
+  /** Back to the business's ways; false when there was no choice to clear. */
+  clear(organizationId: string, customerId: string): Promise<boolean>;
 }
 
 // ---- MUT-559 (ADR-245): accountant grants ------------------------------------

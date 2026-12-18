@@ -217,6 +217,8 @@ export type AppEnv = {
     categorySetup: boolean;
     /** MUT-2006 (app-shell.ts, from CUSTOMER_REMINDERS): `customer_reminders` in /v1/me; its routes answer 404 while off. */
     customerReminders: boolean;
+    /** MUT-2274 (app-shell.ts, from HOW_TO_PAY): ways to pay for everyone; off, only where the profile's owner holds the `how_to_pay` grant. */
+    howToPay: boolean;
     /** MUT-1662 (app-shell.ts, from WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. */
     writeOff: boolean;
     /** MUT-1662: the sink of the server's own analytics events (`serverEvents` in docs/analytics/events.json): a structured log line until the API has a PostHog client. */

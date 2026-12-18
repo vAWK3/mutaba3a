@@ -23,6 +23,9 @@ import type { CustomerRecord, LedgerStore } from '../repositories/ports.js';
 import { CurrencySchema, CustomerIdParamSchema, ErrorEnvelopeSchema, IsoDateSchema } from '../schemas.js';
 import { ensureLiveLink, statementLinkToken, statementLinkUrl } from '../statements/links.js';
 import { errorResponses, notFoundResponse, validationResponse } from './shared.js';
+import { featureOn } from '../features.js';
+import { isBusinessProfile, profileOwnerOf } from '../personal-profile.js';
+import { resolvedForCustomer } from '../pay-methods/resolve.js';
 
 /**
  * MUT-2006 (epic MUT-2005, amends ADR-630 d7): remind a customer about overdue amounts. A draft (the overdue items in one
@@ -193,6 +196,8 @@ export function customerReminderRoutes(options: CustomerReminderRouteOptions): O
         items_bucket: itemsBucket(listed.length),
         days_late_bucket: daysLateBucket(Math.max(0, ...listed.map((i) => i.daysLate))),
         is_repeat: last !== null,
+        // MUT-2274: whether the link this reminder carries shows ways to pay (HOW_TO_PAY or the owner's grant).
+        has_pay_methods: (await featureOn(store, profileOwnerOf(organization), 'how_to_pay', c.get('howToPay'))) && isBusinessProfile(organization) && (await resolvedForCustomer(store, organization, customer.id)).length > 0,
       });
       return c.json({ id: row.id, remindedAt: row.remindedAt.toISOString() }, 201);
     },

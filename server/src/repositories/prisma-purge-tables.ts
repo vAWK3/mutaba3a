@@ -48,6 +48,11 @@ export const PURGE_PROFILE_TABLES = [
   'audit_events',
   'idempotency_keys',
   'external_references',
+  // MUT-2274: a customer's chosen ways to pay name the customer, so they go first (also ON DELETE CASCADE); the profile's
+  // ways to pay and their version go with it.
+  'customer_pay_methods',
+  'pay_methods',
+  'pay_method_sets',
   // MUT-665: a client's statement links go with the profile (before the customers they name; also ON DELETE CASCADE).
   'statement_links',
   // MUT-507: the profile's walk-in-customers marker names a customer, so it goes first (also ON DELETE CASCADE).
@@ -399,6 +404,10 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'customer_reminder_log.remindedByUserId',
   // MUT-1472: who added a card or bank account; a plain id.
   'payment_accounts.createdByUserId',
+  // MUT-2274: who turned the bank account on for customers, who last changed the ways to pay; plain ids.
+  'pay_methods.bankSharedConfirmedByUserId',
+  'pay_method_sets.updatedByUserId',
+  'customer_pay_methods.updatedByUserId',
   // MUT-1443: who recorded a cheque; a plain id.
   'cheques.createdByUserId',
   // MUT-1800: who made a supplier credit, applied it and undid it; plain ids.

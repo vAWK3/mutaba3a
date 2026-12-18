@@ -31,8 +31,11 @@ import type { LedgerStore } from './repositories/ports.js';
  * `issuing_foreign_currency` (MUT-667, ADR-544): the person's profiles may issue documents in the jurisdiction pack's
  *   foreign currencies (Israel: USD, EUR, JOD) with their shekel equivalent, and (MUT-1866) at 0% VAT as export. Checked on
  *   the profile's owner, as `invoicing`. Off, the rules list the base currency only and nothing foreign is accepted.
+ * `how_to_pay` (MUT-2274, epic MUT-2005): ways to pay on the customer's statement link, before HOW_TO_PAY opens them to
+ *   everyone (env flag on OR this grant, `featureOn`). Checked on the profile's owner, so co-owners, staff, accountants and
+ *   the public page see what the owner's grant allows.
  */
-export const FEATURES = ['agent_access', 'agent_access_off', 'accountant_access', 'invoicing', 'partner_program', 'email_receipts', 'invoice_inbox', 'invoice_inbox_off', 'trial_cap_90', 'team_access', 'issuing_foreign_currency'] as const;
+export const FEATURES = ['agent_access', 'agent_access_off', 'accountant_access', 'invoicing', 'partner_program', 'email_receipts', 'invoice_inbox', 'invoice_inbox_off', 'trial_cap_90', 'team_access', 'issuing_foreign_currency', 'how_to_pay'] as const;
 export type Feature = (typeof FEATURES)[number];
 
 export function isFeature(name: string): name is Feature {
@@ -58,4 +61,12 @@ export async function hasAgentAccess(store: Pick<LedgerStore, 'features'>, userI
 /** The same rule over a feature list already read (`/v1/me`, Get started). */
 export function agentAccessOf(features: readonly string[], forAll: boolean): boolean {
   return !features.includes('agent_access_off') && (forAll || features.includes('agent_access'));
+}
+
+/**
+ * MUT-2274 (epic MUT-2005): a feature that ships dark behind an env flag and opens early per person: on for everyone
+ * while the flag is on, else for a profile whose owner holds the operator's grant. Read on every call, never cached.
+ */
+export async function featureOn(store: Pick<LedgerStore, 'features'>, ownerUserId: string | null, feature: Feature, envOn: boolean): Promise<boolean> {
+  return envOn || (ownerUserId !== null && (await hasFeature(store, ownerUserId, feature)));
 }
