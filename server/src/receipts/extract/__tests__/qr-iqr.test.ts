@@ -2,7 +2,7 @@ import pino from 'pino';
 import { describe, expect, it } from 'vitest';
 import { extractReceipt } from '../extract.js';
 import { parseIqr } from '../qr-iqr.js';
-import { QR_PARSERS, readQrFields } from '../qr.js';
+import { QR_PARSERS, QR_PARSERS_WITH_IQR, readQrFields } from '../qr.js';
 import { QR_FIXTURES } from './qr-fixtures.js';
 import { receipt } from './fixtures.js';
 
@@ -14,7 +14,7 @@ const ICOUNT = JSON.stringify({ provider: 'iCount', app_reg_id: '56789012', vat_
 const USD = JSON.stringify({ provider: 'MTB3A', vat_id: '514123454', name: 'Nablus Software', doctype: '320', docnum: 'TR-0007', date: '2026-11-23', cur: 'USD', rate: '3.6123', sum: '250.00', vat: '0.00' });
 const RECEIPT = JSON.stringify({ provider: 'MTB3A', vat_id: '514123454', name: 'Haddad Trading', doctype: '400', docnum: 'R-0031', date: '2026-11-24', cur: 'ILS', rate: '1', sum: '1180.00' });
 const ALLOC = JSON.stringify({ provider: 'MTB3A', vat_id: '514123454', name: 'Haddad Trading', doctype: '305', docnum: '2210', date: '2026-11-25', cur: 'ILS', rate: '1', sum: '20000.00', vat: '3600.00', alloc: '246813579' });
-const read = (payload: string) => readQrFields([payload]) as Record<string, { value: unknown; source: string; confidence: number }>;
+const read = (payload: string) => readQrFields([payload], QR_PARSERS_WITH_IQR) as Record<string, { value: unknown; source: string; confidence: number }>;
 const values = (payload: string) => Object.fromEntries(Object.entries(read(payload)).map(([k, v]) => [k, v.value]));
 
 describe('MUT-2018: fields from an iQR', () => {
@@ -59,6 +59,14 @@ describe('MUT-2018: fields from an iQR', () => {
   });
 });
 
+describe('MUT-2018: dark by default (epic MUT-2005)', () => {
+  it('the default registry and a read without the iQR parsers ignore an iQR: nothing is filled from it', () => {
+    expect(readQrFields([ICOUNT])).toEqual({});
+    const suggestion = extractReceipt({ lines: receipt(['Test Shop', 'TOTAL 15.00']), qr: [ICOUNT] }, { readerVersion: 'test-reader' }) as unknown as Record<string, { source: string } | undefined>;
+    expect(Object.values(suggestion).some((f) => f?.source === 'qr')).toBe(false);
+  });
+});
+
 describe('MUT-2018: what is not an iQR is ignored', () => {
   it.each([
     ['not JSON', '{"docnum": "1", '],
@@ -81,11 +89,11 @@ describe('MUT-2018: what is not an iQR is ignored', () => {
 
   it('with text reading: the printed fields fill where the QR says nothing, and the QR wins where both speak', () => {
     const lines = receipt(['Wrong Vendor Name', 'VAT 111111111', 'Date 01/01/2020', 'TOTAL 99.99']);
-    const suggestion = extractReceipt({ lines, qr: [ICOUNT] }, { readerVersion: 'test-reader' }) as unknown as Record<string, { value: unknown; source: string }>;
+    const suggestion = extractReceipt({ lines, qr: [ICOUNT] }, { readerVersion: 'test-reader', qrParsers: QR_PARSERS_WITH_IQR }) as unknown as Record<string, { value: unknown; source: string }>;
     expect(suggestion['vendorName']).toMatchObject({ value: 'Studio Dana Ltd', source: 'qr' });
     expect(suggestion['totalMinor']).toMatchObject({ value: '118000', source: 'qr' });
     expect(suggestion['date']).toMatchObject({ value: '2026-11-22', source: 'qr' });
-    const malformed = extractReceipt({ lines: receipt(['Test Shop', 'TOTAL 15.000 JOD']), qr: ['{"docnum":'] }, { readerVersion: 'test-reader' });
+    const malformed = extractReceipt({ lines: receipt(['Test Shop', 'TOTAL 15.000 JOD']), qr: ['{"docnum":'] }, { readerVersion: 'test-reader', qrParsers: QR_PARSERS_WITH_IQR });
     expect(malformed.totalMinor?.source).toBe('ocr');
   });
 
@@ -93,7 +101,7 @@ describe('MUT-2018: what is not an iQR is ignored', () => {
     const lines: string[] = [];
     const logger = pino({ level: 'trace' }, { write: (l: string) => void lines.push(l) });
     logger.info('before');
-    readQrFields([ICOUNT, '{bad']);
+    readQrFields([ICOUNT, '{bad'], QR_PARSERS_WITH_IQR);
     expect(lines.join('')).not.toContain('Studio Dana');
   });
 });

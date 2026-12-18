@@ -1,5 +1,6 @@
 import { hasUnreadNotifications } from '../notifications/index.js';
 import { agentAccessOf } from '../features.js';
+import { SERVER_ONLY_GRANTS } from '../feature-grants.js';
 import { owedVatDefaultsOf } from '../income/owed-vat.js';
 import { coverageEndingOf } from '../billing/coverage-ending.js';
 import { unreadFromThreads } from '../accountant-messages/received-from-threads.js';
@@ -483,6 +484,7 @@ export async function buildMe(
   if (quoteAcceptOn && !features.includes('quote_accept')) features.push('quote_accept');
   // Epic MUT-2005: the grants of the epic's features arrive with `features` (feature-grants.ts); a `quote_accept` grant needs QUOTES.
   if (!quotesOn && features.includes('quote_accept')) features.splice(features.indexOf('quote_accept'), 1);
+  for (const serverOnly of SERVER_ONLY_GRANTS) if (features.includes(serverOnly)) features.splice(features.indexOf(serverOnly), 1);
   // MUT-2012: for everyone at once.
   if (businessPapersOn && !features.includes('business_papers')) features.push('business_papers');
   // MUT-2008: for everyone at once.

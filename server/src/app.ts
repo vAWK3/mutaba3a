@@ -733,6 +733,8 @@ export interface AppDependencies {
   listExportMaxRows?: number;
   /** MUT-2017 (ISSUED_IQR, ADR-673): a newly issued document's PDF carries an iQR. Absent = off (dark for the MUT-2005 ship; the `issued_iqr` grant opens it per person). */
   issuedIqr?: boolean;
+  /** MUT-2018 (IQR_READER, epic MUT-2005): read an iQR on received receipts for everyone. Absent = off; the `iqr_reader` grant opens it per profile owner. */
+  iqrReader?: boolean;
   /** MUT-1662 (WRITE_OFF, ADR-537): Won't be paid. Absent = ON (the default); false: its routes answer 404 before authentication and /v1/me never names `write_off`. */
   writeOff?: boolean;
   /**
@@ -1653,6 +1655,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
           logger: deps.logger,
           now,
           ai: receiptAiReader,
+          // MUT-2018: the iQR reader, dark (IQR_READER, or the profile owner's `iqr_reader` grant).
+          iqrReader: deps.iqrReader ?? false,
           // MUT-1483: an emailed cheque is filed by its direction while CHEQUES is on.
           chequeIntake: deps.cheques && chequeStorage ? (receipt, lines, bytes) => fileEmailedCheque({ store: deps.store, storage: chequeStorage, ...(deps.chequeDirectionThresholds ? { thresholds: deps.chequeDirectionThresholds } : {}), now, onFiled: (e) => deps.logger.info({ event: 'cheque_filed', ...e }, 'cheque_filed') }, receipt, lines, bytes) : null,
           onRead: ({ receiptId, uploaderUserId }) => eventPush.send(uploaderUserId, 'receipts_ready', { eventKey: receiptId, data: { screen: 'receipts' } }, now()),

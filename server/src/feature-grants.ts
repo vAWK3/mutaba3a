@@ -24,11 +24,19 @@ export const GRANTABLE_FLAGS = {
   repeat_documents: 'repeatDocuments',
   contact_import: 'contactImport',
   list_export: 'listExport',
+  // MUT-2017: the iQR on newly issued documents (ISSUED_IQR). Server only: never named in /v1/me.
+  issued_iqr: 'issuedIqr',
 } as const satisfies Partial<Record<Feature, keyof AppEnv['Variables']>>;
 
 export type GrantableFeature = keyof typeof GRANTABLE_FLAGS;
 
 export const GRANTABLE_FEATURES = Object.keys(GRANTABLE_FLAGS) as GrantableFeature[];
+
+/** The grants that change only what the server does (no client reads them), kept out of /v1/me's features. */
+export const SERVER_ONLY_GRANTS = ['issued_iqr', 'iqr_reader'] as const;
+
+/** The grants a reader without a request resolves on the profile owner: MUT-2018's iQR reading runs in the read job. */
+export type ProfileGrant = GrantableFeature | 'iqr_reader';
 
 const memo = new WeakMap<object, Promise<readonly string[]>>();
 
@@ -58,7 +66,7 @@ export async function featureOn(c: Context<AppEnv>, store: Pick<LedgerStore, 'fe
  * For readers without a person (a quote's or a paper's public page, the daily jobs): on when the flag is on, else when
  * the profile's owner holds the grant (the person who made the link or the paper). Never on for a profile without an owner.
  */
-export async function grantedOnProfile(store: Pick<LedgerStore, 'features'>, organization: Pick<Organization, 'ownerUserId' | 'personalOwnerUserId'>, flagOn: boolean, feature: GrantableFeature): Promise<boolean> {
+export async function grantedOnProfile(store: Pick<LedgerStore, 'features'>, organization: Pick<Organization, 'ownerUserId' | 'personalOwnerUserId'>, flagOn: boolean, feature: ProfileGrant): Promise<boolean> {
   if (flagOn) return true;
   const owner = profileOwnerOf(organization);
   return owner !== null && hasFeature(store, owner, feature);

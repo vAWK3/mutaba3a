@@ -36,8 +36,10 @@ import type { LedgerStore } from './repositories/ports.js';
  *   (SAVED_ITEMS, CUSTOMER_REMINDERS, ...) is off; with the flag on, everyone has it and the grant changes nothing.
  *   Resolved by feature-grants.ts (`featureOn` on a signed-in request, `grantedOnProfile` on the owner's public links and
  *   the daily jobs). Named in /v1/me's features, so the portal and the phone show the feature to that person only.
+ * `issued_iqr` (MUT-2017, ISSUED_IQR) and `iqr_reader` (MUT-2018, IQR_READER): the same, for what only the server does
+ *   (the iQR on the person's newly issued documents; reading an iQR on their profiles' receipts). Never named in /v1/me.
  */
-export const FEATURES = ['agent_access', 'agent_access_off', 'accountant_access', 'invoicing', 'partner_program', 'email_receipts', 'invoice_inbox', 'invoice_inbox_off', 'trial_cap_90', 'team_access', 'issuing_foreign_currency', 'saved_items', 'customer_reminders', 'quote_accept', 'business_papers', 'repeat_documents', 'contact_import', 'list_export'] as const;
+export const FEATURES = ['agent_access', 'agent_access_off', 'accountant_access', 'invoicing', 'partner_program', 'email_receipts', 'invoice_inbox', 'invoice_inbox_off', 'trial_cap_90', 'team_access', 'issuing_foreign_currency', 'saved_items', 'customer_reminders', 'quote_accept', 'business_papers', 'repeat_documents', 'contact_import', 'list_export', 'issued_iqr', 'iqr_reader'] as const;
 export type Feature = (typeof FEATURES)[number];
 
 export function isFeature(name: string): name is Feature {

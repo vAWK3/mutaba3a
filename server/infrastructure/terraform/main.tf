@@ -1369,6 +1369,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2018 (epic MUT-2005): the iQR reader on received receipts; dark by default.
+        dynamic "env" {
+          for_each = var.iqr_reader ? { IQR_READER = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-2175 (ADR-643): papers linked from outside MTB3A; off = the fields are absent and the routes answer 404.
         dynamic "env" {
           for_each = var.linked_papers ? { LINKED_PAPERS = "true" } : {}
