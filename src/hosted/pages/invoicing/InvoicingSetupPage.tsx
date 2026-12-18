@@ -13,6 +13,7 @@ import { isolate } from '../sharing/sharingRules';
 import { DefaultsStep, DetailsStep, LogoStep, NumberingStep, TaxAuthorityStep } from './InvoicingSteps';
 import { IntroArt, ReadyArt } from './InvoicingArt';
 import { GuideButton } from '../../components/GuideButton';
+import { DocumentTypesSection } from './DocumentTypesSection';
 import { IssuesElsewhereSection } from './IssuesElsewhereSection';
 import { Letterhead } from './Letterhead';
 import { LetterheadPreview } from './LetterheadPreview';
@@ -60,6 +61,8 @@ export function InvoicingSetupPage({ profile, initialStep, embedded = false }: {
         </>
       )}
       {profile.type === 'BUSINESS' && !onMalafatFirm(profile) && (!noIssuing || inbox === 'on') && <IssuesElsewhereSection profile={profile} />}
+      {/* MUT-2171: Document types, right after it: not while the profile issues elsewhere, and only where the server lists a switch. */}
+      {profile.type === 'BUSINESS' && !onMalafatFirm(profile) && !elsewhere && !noIssuing && !(setup.data && isManagedInMalafat(setup.data)) && <DocumentTypesSection profile={profile} />}
       {noIssuing ? (
         inbox === 'checking' && <Skeleton />
       ) : failed ? (

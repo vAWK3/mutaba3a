@@ -4,7 +4,7 @@ import type { IssuedDocument } from '../../api/client';
  * MUT-1589: what the issued document's status line and Delivery fact say, from MUT-1605's fields only. Pure: no
  * arithmetic beyond counting overdue days, so the words stay testable and the phone mirrors the same table.
  */
-export type ChipKey = 'UNPAID' | 'PARTLY_PAID' | 'PAID' | 'OVERDUE' | 'CANCELLED' | 'CANCELLED_BY_CREDIT_NOTE' | 'CREDIT_NOTE' | QuoteChipKey;
+export type ChipKey = 'NOTE' | 'UNPAID' | 'PARTLY_PAID' | 'PAID' | 'OVERDUE' | 'CANCELLED' | 'CANCELLED_BY_CREDIT_NOTE' | 'CREDIT_NOTE' | QuoteChipKey;
 /** MUT-1975: a quote's states (Open, Partly converted, Converted, Expired, Cancelled). */
 export type QuoteChipKey = 'QUOTE_OPEN' | 'QUOTE_PARTLY' | 'QUOTE_CONVERTED' | 'QUOTE_EXPIRED' | 'QUOTE_CANCELLED';
 /** `plain` is no chip at all: muted words (an open quote's "Until …"); `warning` is an expired quote. */
@@ -35,7 +35,7 @@ export function daysOverdue(due: string, today: string): number {
   return Math.max(1, Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${due}T00:00:00Z`)) / DAY_MS));
 }
 
-type StatusDoc = Pick<IssuedDocument, 'docType' | 'settlement' | 'outstanding' | 'gross' | 'dueDate' | 'overdue' | 'paymentRequest' | 'quote'>;
+type StatusDoc = Pick<IssuedDocument, 'docType' | 'settlement' | 'outstanding' | 'gross' | 'dueDate' | 'overdue' | 'paymentRequest' | 'quote'> & Partial<Pick<IssuedDocument, 'deliveryNote'>>;
 
 const minorOf = (amount: string) => BigInt(amount.replace('-', '').replace('.', ''));
 
@@ -68,6 +68,8 @@ function quoteStatusOf(doc: StatusDoc): StatusLine {
 
 export function statusOf(doc: StatusDoc, today: string): StatusLine {
   if (doc.docType === 'QUOTE') return quoteStatusOf(doc);
+  // MUT-2171: a delivery note owes nothing; only a cancelled one has a state to say (the page draws its own line).
+  if (doc.docType === 'DELIVERY_NOTE') return { chip: { key: doc.deliveryNote?.status === 'CANCELLED' ? 'CANCELLED' : 'NOTE', tone: doc.deliveryNote?.status === 'CANCELLED' ? 'neutral' : 'plain', days: null }, owed: null, due: null };
   const { settlement } = doc;
   const owing = (settlement === 'OPEN' || settlement === 'PARTLY_PAID') && doc.outstanding !== null && doc.outstanding !== '0.00';
   const owed = owing ? { amount: doc.outstanding!, of: settlement === 'PARTLY_PAID' ? doc.gross : null } : null;

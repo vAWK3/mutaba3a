@@ -61,6 +61,12 @@
       "signIn": "כניסה",
       "dismiss": "סגירה"
     },
+    "personalVisibility": {
+      "hide": "הסתר אישי",
+      "show": "הצג אישי",
+      "hidden": "אישי הוסתר",
+      "undo": "ביטול"
+    },
     "profilePage": {
       "sections": {
         "details": "פרטים",
@@ -201,6 +207,9 @@
     "settings": {
       "title": "הגדרות",
       "language": "שפה",
+      "landing": {
+        "title": "הרישום מתחיל ב"
+      },
       "group": {
         "security": "כניסה ואבטחה",
         "plan": "מינוי",
@@ -1961,6 +1970,52 @@
         "starterPair": "מסמך נוסף לאותו תשלום"
       }
     },
+    "linkedDocs": {
+      "add": "קישור מסמך",
+      "linkTo": "קישור ל…",
+      "link": "קישור",
+      "unlink": "הסרת הקישור",
+      "unlinked": "הקישור הוסר",
+      "undo": "ביטול פעולה",
+      "linkedTo": "קושר ל{type} {number}",
+      "show": "הצגה",
+      "source": {
+        "upload": "העלאת קובץ",
+        "toReview": "מ«לבדיקה» · {count}",
+        "documents": "ממסמכים"
+      },
+      "matches": "תואם",
+      "already": "מקושר",
+      "kind": "סוג מסמך",
+      "number": "מספר",
+      "date": "תאריך",
+      "payment": "תשלום",
+      "attachAsReceipt": "צירוף כקבלה",
+      "attachToPayment": "צירוף לתשלום מ־{date}",
+      "applyToBill": "קיזוז מהחשבונית הזו",
+      "applyToExpense": "קיזוז מההוצאה הזו",
+      "fileType": {
+        "label": "סוג קובץ",
+        "pdf": "PDF",
+        "photo": "תמונה"
+      },
+      "uploadFailed": "לא הועלה",
+      "linkFailed": "הקישור נכשל. נסו שוב.",
+      "search": "חיפוש לפי שם, מספר או סכום",
+      "noResults": "אין תוצאות",
+      "more": "הצגת עוד",
+      "groups": {
+        "bills": "חשבוניות ספקים",
+        "expenses": "הוצאות",
+        "issued": "מסמכים שהופקו"
+      },
+      "drop": "שחררו לקישור",
+      "dropCount": "{n} מתוך {total}",
+      "untitled": "מסמך",
+      "results": "{count} תוצאות",
+      "billWord": "חשבונית ספק",
+      "expenseWord": "הוצאה"
+    },
     "receipts": {
       "kind": {
           "label": "סוג",
@@ -1970,6 +2025,8 @@
           "TAX_INVOICE_RECEIPT": "חשבונית מס/קבלה",
           "CARD_SLIP": "שובר אשראי",
           "CREDIT_NOTE": "חשבונית מס זיכוי",
+          "DELIVERY_NOTE": "תעודת משלוח",
+          "ORDER": "הזמנה",
           "OTHER": "אחר"
         },
       "listLabel": "מסמכים",
@@ -5049,7 +5106,8 @@
         "TAX_INVOICE_RECEIPT": "חשבונית מס/קבלה",
         "RECEIPT": "קבלה",
         "CREDIT_NOTE": "חשבונית מס זיכוי",
-        "PAYMENT_REQUEST": "חשבונית עסקה"
+        "PAYMENT_REQUEST": "חשבונית עסקה",
+        "DELIVERY_NOTE": "תעודת משלוח"
       },
       "taxAuthority": {
         "status": "לפי הצורך",
@@ -5089,6 +5147,42 @@
         "info": "MTB3A מסתיר את הפקת החשבוניות; כאן רושמים את מה שהתוכנה האחרת מפיקה.",
         "infoLabel": "מה זה אומר?"
       }
+    },
+    "documentTypes": {
+      "section": "סוגי מסמכים",
+      "DELIVERY_NOTE": "תעודות משלוח",
+      "failed": "השמירה נכשלה. נסו שוב."
+    },
+    "deliveryNote": {
+      "moreTypes": "סוגים נוספים",
+      "address": "כתובת",
+      "date": "תאריך",
+      "exitTime": "שעת יציאה",
+      "quantity": "כמות",
+      "quantityInvalid": "הזינו כמות גדולה מאפס.",
+      "timeInvalid": "הזינו שעה בפורמט HH:mm.",
+      "unit": "יחידה",
+      "unitDefault": "יח׳",
+      "unitHead": "ראש",
+      "unitKg": "ק״ג",
+      "addPrices": "הוספת מחירים",
+      "removePrices": "הסרת מחירים",
+      "total": "סה״כ",
+      "fromLast": "מתעודת המשלוח האחרונה",
+      "linesFromLast": "שורות, מתעודת המשלוח האחרונה",
+      "numberMeta": "מס׳ {n}",
+      "firstNumber": "מספר ראשון",
+      "change": "שינוי",
+      "quantities": "כמויות",
+      "cancel": "ביטול תעודת המשלוח",
+      "refused": "תעודת המשלוח לא הופקה. שום דבר לא השתנה.",
+      "monthLine": "החודש: {notes} · {quantities}",
+      "notesCount": {
+        "two": "שתי תעודות",
+        "one": "תעודה אחת",
+        "other": "{count} תעודות"
+      },
+      "typePlural": "תעודות משלוח"
     },
     "issueFirst": {
       "issueDocument": "הפקת מסמך",
@@ -5266,7 +5360,8 @@
         "RECEIPT": "קבלה",
         "CREDIT_NOTE": "חשבונית מס זיכוי",
         "PAYMENT_REQUEST": "חשבונית עסקה",
-        "QUOTE": "הצעת מחיר"
+        "QUOTE": "הצעת מחיר",
+        "DELIVERY_NOTE": "תעודת משלוח"
       },
       "client": "לקוח",
       "clientPlaceholder": "חיפוש לפי שם או מספר",
@@ -5353,6 +5448,11 @@
         "DATE_BEFORE_CREDIT_NOTE": "החזר לא יכול להיות מתוארך לפני חשבונית הזיכוי שלו.",
         "ORIGINAL_CHANGED": "תשלום על מסמך זה השתנה במהלך ההפקה. נסו שוב.",
         "EXCEEDS_OUTSTANDING": "הקבלה גבוהה מהסכום שעדיין נותר לתשלום בחשבונית המס.",
+        "RECEIPT_ALREADY_DOCUMENTED": "חשבונית מס כבר מכסה את הקבלה הזו.",
+        "RECEIPT_PAYS_INVOICE": "הקבלה הזו משלמת חשבונית. החשבונית היא המסמך שלה.",
+        "RECEIPT_REVERSED": "התשלום בקבלה הזו בוטל.",
+        "AMOUNT_MISMATCH": "הסכום חייב להיות סכום הקבלה, או מה שנותר בחשבונית העסקה.",
+        "REQUEST_SETTLED": "חשבונית מס כבר סגרה את חשבונית העסקה הזו. הפיקו את הקבלה על חשבונית המס.",
         "MATTER_REQUIRED": "בחרו תיק.",
         "PROJECT_CUSTOMER_MISMATCH": "התיק שייך ללקוח אחר.",
         "ISSUING_SETUP_INCOMPLETE": "השלימו את הגדרת החשבוניות לפני ההפקה.",
@@ -5663,6 +5763,7 @@
       "needs": { "title": "לטיפולך" },
       "issue": { "why": "הצעת מחיר, חשבונית או קבלה ללקוח" },
       "recent": { "documents": "מסמכים אחרונים", "customers": "לקוחות אחרונים", "fromSupplier": "מספק" },
+      "month": { "title": "החודש הזה", "private": "מוסתר כדי שאנשים לידכם לא יראו" },
       "failed": "לא ניתן לטעון",
       "retry": "נסו שוב",
       "toReview": {

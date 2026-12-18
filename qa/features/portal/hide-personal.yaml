@@ -1,0 +1,50 @@
+app: portal
+area: hide-personal
+title: Hide and show Personal (MUT-2125, epic MUT-2120, ADR-638)
+tier: secondary
+paths:
+  - src/hosted/components/HidePersonalRow.tsx
+  - src/hosted/session/personalVisibility.ts
+  - src/hosted/shell/ProfileSheet.tsx
+  - src/hosted/data/visibleProfiles.ts
+features:
+  - id: hide-and-show-personal
+    title: With one business, hiding Personal removes it from the sheet and the pickers, and Show Personal brings it back
+    tier: secondary
+    tickets: [MUT-2125]
+    steps:
+      - Open Personal's settings page on an account with Personal and one business
+      - Turn on Hide Personal
+      - Open the profile sheet, then Settings, Ways to log
+      - Press Show Personal in the sheet
+    expect:
+      - The toast says Personal hidden with Undo, and the portal opens the business
+      - The sheet lists only the business and ends with Show Personal; Logging starts in lists only the business
+      - Personal is in the sheet again and the Show Personal row is gone
+  - id: hidden-personal-omitted-from-glance
+    title: A hidden Personal is not a row in the Reports Glance
+    tier: secondary
+    tickets: [MUT-2125]
+    steps:
+      - Hide Personal
+      - Open Reports from the More menu
+    expect:
+      - The Glance lists the business only
+  - id: no-hide-with-only-personal
+    title: With only Personal there is no Hide control
+    tier: secondary
+    tickets: [MUT-2125]
+    steps:
+      - Open Personal's settings page on an account whose only profile is Personal
+    expect:
+      - There is no Hide Personal switch
+  - id: hiding-clears-default-on-personal
+    title: Hiding Personal clears a default that points at it
+    tier: secondary
+    tickets: [MUT-2125]
+    steps:
+      - Choose Personal under Logging starts in
+      - Hide Personal, then show it again
+      - Open Logging starts in
+    expect:
+      - No profile is checked under Logging starts in

@@ -42,6 +42,7 @@ import { DEFAULT_DOCUMENTS_PREFERENCE } from '../issuing/documents-due.js';
 import { customerSkipAllowed } from '../issuing/next-step.js';
 import { deriveStates } from '../issuing/derive-states.js';
 import { documentFlowsOf } from '../issuing/document-flow-load.js';
+import { MAX_ISSUED_PAPERS, serializePaper } from '../linked/issued-papers.js';
 import { resolveIssuedFilter } from '../issuing/selection.js';
 import { classifyBatch, inPool, SEND_BATCH_CONCURRENCY, SEND_BATCH_MAX, type BatchSkip } from '../issuing/send-batch.js';
 import { recordSendCopy, sendConsentKey, sendIssuedDocument, type SendActionContext } from '../issuing/send-action.js';
@@ -2084,7 +2085,10 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const organization = await issuingProfile(c, 'read');
       const document = await store.issuing.getById(organization.id, c.req.valid('param').documentId);
       if (!document) throw new ApiError('NOT_FOUND', 'No such document');
-      return c.json((await withState(c, organization, [document], undefined, true))[0]!, 200);
+      const read = (await withState(c, organization, [document], undefined, true))[0]!;
+      // MUT-2176 (ADR-643): the papers linked to it, in link order; never part of the chain.
+      const papers = c.get('linkedPapers') ? { papers: (await store.attachments.papersOf(organization.id, document.id, MAX_ISSUED_PAPERS)).map(serializePaper) } : {};
+      return c.json({ ...read, ...papers }, 200);
     },
   );
 

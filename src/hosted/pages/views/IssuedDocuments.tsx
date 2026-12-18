@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { Input } from '../../../components/ui/Input';
@@ -16,7 +16,7 @@ import { RecordPaymentDrawer } from '../../components/RecordPaymentDrawer';
 import { Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
 import { SectionTabs } from '../../components/SectionTabs';
-import { openPdf, printPdfBlob, useCancelPaymentRequest, viewPdfInTab, useIssuedDocument } from '../../data/issuedQueries';
+import { issuedKey, openPdf, printPdfBlob, useCancelPaymentRequest, viewPdfInTab, useIssuedDocument } from '../../data/issuedQueries';
 import { useIssuer } from '../../data/issuingQueries';
 import { useCustomer } from '../../data/queries';
 import { issuesElsewhere, useIssuingSetup } from '../../data/issuingQueries';
@@ -42,10 +42,16 @@ import { DocIssuedArt, DocTypeIcon } from './docTypeIcons';
 import { documentTabs } from './issuedTabs';
 import { DocumentHistory } from './issued/DocumentHistory';
 import { DocumentNotes } from './issued/DocumentNotes';
+import { DeliveryNoteMonthLine } from './issued/DeliveryNoteMonthLine';
+import { DeliveryNoteCancelledLine, DeliveryNoteCancelPanel, DeliveryNoteQuantities, DeliveryNoteStatusLine } from './issued/DeliveryNoteBlock';
+import { typeOffered } from '../../data/documentTypes';
+import { useIssuingRules } from '../../data/issuingRules';
 import { FromQuoteFact, QuoteCancelledLine, QuoteCancelPanel, QuoteConversions } from './issued/QuoteBlock';
 import { stateLabel } from '../../components/stateLabel';
 import { quotesOn } from '../../data/quotes';
-import { LinkedDocuments } from './issued/LinkedDocuments';
+import { ChainRows, LinkedDocuments } from './issued/LinkedDocuments';
+import { LinkedPapers } from '../../components/linked/LinkedPapers';
+import { useLinkedPapersOn } from '../../data/linkedPapersQueries';
 import { NextStep } from './issued/NextStep';
 import { stepStart, stepText, typeProp, type FlowStep } from './issued/documentFlow';
 import { useWideRail } from './issued/useWideRail';
@@ -133,6 +139,7 @@ export function IssuedDocumentsPage({ profile, customerId, search, setSearch }: 
           </Button>
         )}
       </div>
+      {customerId && <DeliveryNoteMonthLine profile={profile} customerId={customerId} />}
       {customerId && (
         <div className="hp-ledger-controls" data-testid="client-docs-filters">
           <select aria-label={t('hosted.client.documentsTab.type')} value={docType} onChange={(e) => setDocType(e.target.value as IssuedDocType | '')}>
@@ -228,6 +235,11 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
   const [paying, setPaying] = useState(false);
   // MUT-1975: Cancel quote opens in place under the title.
   const [quoteCancelOpen, setQuoteCancelOpen] = useState(false);
+  const papersOn = useLinkedPapersOn();
+  const queryClient = useQueryClient();
+  // MUT-2171: a delivery note's cancel panel, and whether its Document types switch still offers the type (Issue a similar document).
+  const [noteCancelOpen, setNoteCancelOpen] = useState(false);
+  const issuingRules = useIssuingRules(profile.id);
   // MUT-1589: the new page (PDF first, a status line, a Delivery fact) behind the DOCUMENT_ACTIONS switch.
   const statusRef = useRef<HTMLParagraphElement>(null);
   const documentActions = useMeOrNull()?.user.features.includes('document_actions') === true;
@@ -327,7 +339,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
     const status = statusOf(d, todayInZone(profile.timezone));
     const delivery = deliveryOf(d, canSend);
     const label = t('hosted.issue.pdf.label', { document: docTitle(t, d) });
-    const ctx = { canIssue: writable, canSend, canRecordPayment: writable && !issuesElsewhere(profile) && !!d.receivableId, online: typeof navigator === 'undefined' || navigator.onLine !== false, canCredit: canCredit && !!d.settlement, canConvert: writable && !issuesElsewhere(profile), flow: d.nextSteps !== undefined && writable && !issuesElsewhere(profile) };
+    const ctx = { canIssue: writable, canSend, canRecordPayment: writable && !issuesElsewhere(profile) && !!d.receivableId, online: typeof navigator === 'undefined' || navigator.onLine !== false, canCredit: canCredit && !!d.settlement, canConvert: writable && !issuesElsewhere(profile), typeOffered: typeOffered(issuingRules.data, d.docType), flow: d.nextSteps !== undefined && writable && !issuesElsewhere(profile) };
     // MUT-1975: a conversion opens the issue drawer from convert-start; the client and the currency are the quote's.
     const openDocument = (id: string) => void navigate(embedded ? { to: '.', search: ((prev: Record<string, unknown>) => ({ ...prev, doc: id })) as never } : { to: `/p/${profile.id}/documents/issued/${id}` });
     const convertStart = (): IssueStart | null =>
@@ -356,7 +368,23 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
       void trackPortal('document_chain_opened', { from_type: typeProp(d.docType), to_type: typeProp(item.docType), position });
       openDocument(item.id);
     };
-    const linked = ctx.flow ? <LinkedDocuments chain={d.chain} onOpen={openLinked} /> : null;
+    // MUT-2178 (ADR-643): with LINKED_PAPERS on the list also holds outside papers and the Link a document row.
+    const chain = d.chain && d.chain.length >= 2 ? d.chain : [];
+    const linked =
+      papersOn && d.papers !== undefined ? (
+        <LinkedPapers
+          profileId={profile.id}
+          target={{ type: 'issued', id: d.id }}
+          rows={d.papers.map((p) => ({ key: `PAPER:${p.id}`, row: 'paper' as const, kind: p.kind, number: p.number, date: p.date, fileType: p.fileType, fileId: p.id }))}
+          leadRows={chain.length > 0 ? <ChainRows chain={chain} onOpen={openLinked} /> : undefined}
+          leadCount={Math.max(0, chain.length - 1)}
+          context={{ creditsOn: false, billOpen: false, waiting: [], expenseNeedsReceipt: false }}
+          canWrite={ctx.canIssue}
+          onReread={() => void queryClient.invalidateQueries({ queryKey: issuedKey(profile.id) })}
+        />
+      ) : ctx.flow ? (
+        <LinkedDocuments chain={d.chain} onOpen={openLinked} />
+      ) : null;
     const openHistory = (via: 'delivery' | 'row') => {
       if (!historyCounted.current) {
         historyCounted.current = true;
@@ -395,7 +423,11 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
           return void printDoc();
         case 'record_payment':
           return setPaying(true); // MUT-1591: the same Record payment drawer as Income
+        case 'cancel_note':
+          setNoteCancelOpen(true);
+          return void window.requestAnimationFrame(() => document.getElementById('hp-note-cancel-title')?.scrollIntoView?.({ block: 'nearest' }));
         case 'similar':
+          if (d.docType === 'DELIVERY_NOTE') return setDrawer({ docType: 'DELIVERY_NOTE', customerId: d.customerId ?? undefined, note: { pricesShown: d.deliveryNote?.pricesShown === true, lines: d.lines.map((l) => ({ description: l.description, quantity: l.quantity, unit: l.unit ?? '', unitPrice: d.deliveryNote?.pricesShown ? l.unitPrice : '' })) } });
           return setDrawer({ docType: d.docType, customerId: d.customerId ?? undefined, ...(d.currency !== 'ILS' ? { currency: d.currency } : {}), lines, pricesIncludeVat: d.pricesIncludeVat, ...(validDays !== undefined ? { validDays } : {}) });
         case 'convert':
           return setDrawer(convertStart());
@@ -425,6 +457,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
       cancel_request: t('hosted.issue.paymentRequest.cancel'),
       convert: t('hosted.issue.quote.convert'),
       cancel_quote: t('hosted.issue.quote.cancel'),
+      cancel_note: t('hosted.deliveryNote.cancel'),
     };
     const chipLabel = stateLabel(t, language, status.chip);
     return (
@@ -486,11 +519,12 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
                   )}
                 </section>
               )}
+              {noteCancelOpen && d.deliveryNote && <DeliveryNoteCancelPanel profileId={profile.id} doc={d} title={docTitle(t, d)} onClose={() => setNoteCancelOpen(false)} />}
               {quoteCancelOpen && d.quote && <QuoteCancelPanel profileId={profile.id} doc={d} title={docTitle(t, d)} onClose={() => setQuoteCancelOpen(false)} />}
               <h1 id="hp-issued-doc-title" className="hp-sharing-title" data-testid="issued-doc-title">
                 <DocTypeIcon type={d.docType} /> {docTitle(t, d)}
               </h1>
-              <IssuedStatusLine ref={statusRef} key={stateKey} status={status} currency={cur} changed={stateChanged} />
+              {d.docType === 'DELIVERY_NOTE' ? <DeliveryNoteStatusLine doc={d} /> : <IssuedStatusLine ref={statusRef} key={stateKey} status={status} currency={cur} changed={stateChanged} />}
               <dl className="hp-issued-facts">
                 <div>
                   <dt>{t('hosted.issue.colClient')}</dt>
@@ -500,10 +534,22 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
                   <dt>{t('hosted.issue.colDate')}</dt>
                   <dd>{formatDay(d.documentDate, language)}</dd>
                 </div>
-                <div>
-                  <dt>{t('hosted.issue.gross')}</dt>
-                  <dd>{formatDecimal(d.gross, cur, language)}</dd>
-                </div>
+                {d.docType === 'DELIVERY_NOTE' ? (
+                  <>
+                    <DeliveryNoteQuantities doc={d} />
+                    {d.deliveryNote?.pricesShown && (
+                      <div>
+                        <dt>{t('hosted.deliveryNote.total')}</dt>
+                        <dd>{formatDecimal(d.gross, cur, language)}</dd>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div>
+                    <dt>{t('hosted.issue.gross')}</dt>
+                    <dd>{formatDecimal(d.gross, cur, language)}</dd>
+                  </div>
+                )}
                 {status.owed && (
                   <div>
                     <dt>{t('hosted.issue.outstanding')}</dt>
@@ -572,6 +618,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
         </section>
       )}
               {d.quote && <QuoteCancelledLine quote={d.quote} />}
+              {d.docType === 'DELIVERY_NOTE' && <DeliveryNoteCancelledLine doc={d} />}
               {d.quote && <QuoteConversions quote={d.quote} currency={cur} onOpen={openDocument} />}
               <DocumentNotes profile={profile} doc={d} />
               <div ref={historyBox}>
@@ -590,7 +637,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
           main={mainStep ? { label: stepLabelOf(mainStep).label, onSelect: () => takeStep(mainStep, true, 'bar'), busy, disabled: !ctx.online } : { label: actionLabel[mainId], onSelect: () => onAction(mainId, true), busy, disabled: !ctx.online && NEEDS_SERVER.includes(mainId) }}
           actions={[
             ...menuSteps.map((step, i) => ({ label: stepLabelOf(step).label, ...(stepLabelOf(step).meta ? { detail: stepLabelOf(step).meta! } : {}), onSelect: () => takeStep(step, false, 'menu'), disabled: !ctx.online, ...(i === menuSteps.length - 1 && menuOf(d, ctx).length > 0 ? { dividerAfter: true } : {}) })),
-            ...menuOf(d, ctx).map((id) => ({ label: actionLabel[id], onSelect: () => onAction(id, false), ...(id === 'cancel_request' || id === 'cancel_quote' ? { tone: 'danger' as const } : {}), disabled: !ctx.online && NEEDS_SERVER.includes(id) })),
+            ...menuOf(d, ctx).map((id) => ({ label: actionLabel[id], onSelect: () => onAction(id, false), ...(id === 'cancel_request' || id === 'cancel_quote' || id === 'cancel_note' ? { tone: 'danger' as const } : {}), disabled: !ctx.online && NEEDS_SERVER.includes(id) })),
           ]}
           statusRef={statusRef}
           chip={{ label: chipLabel, tone: status.chip.tone }}

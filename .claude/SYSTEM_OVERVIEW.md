@@ -891,3 +891,9 @@ Every business profile has a Branding section (`/p/$id/profiles/$editId/brand?ta
 
 ## MUT-2177 — Linked papers on a bill and an expense (2026-12-17, ADR-643, epic MUT-2175, dark behind `LINKED_PAPERS`)
 Papers from outside MTB3A are files with a kind (`DELIVERY_NOTE`, `ORDER`, `OTHER`) filed on the bill or expense they belong to; they carry no money and never clear Needs receipt. `GET /v1/bills/{id}` and `GET /v1/expenses/{id}` carry a derived `linked[]`; a bill takes and gives back a paper with `POST /v1/bills/{id}/papers` and `DELETE /v1/bills/{id}/papers/{receiptId}`; `link-matches` routes order the picker's Matches. Issued documents get `papers[]` in MUT-2176.
+
+## MUT-2176 — Outside papers on an issued document (2026-12-18, ADR-643, epic MUT-2175, dark behind `LINKED_PAPERS`)
+A paper is an `Attachment` with `issuedDocumentId` and a `paperKind`; it is uploaded onto the document by a session, listed in `papers[]` of `GET /v1/issued-documents/{id}`, unlinked without deleting the file and linked again. It carries no money and is never part of `chain`.
+
+## MUT-2178 — Linked papers in the portal (2026-12-18, ADR-643, epic MUT-2175, dark behind `LINKED_PAPERS`)
+With `linked_papers` in `/v1/me` features, Linked documents on an issued document, a bill and an expense holds outside papers after the money rows, ends with the Link a document row, and takes dropped files. The link pane (file, then kind) names its outcome (Link, Attach as receipt, Attach to the {date} payment, Apply to this bill) from the pure `resolveOutcome`. Link to… on a To-review file searches targets. Server additions: `paper-links.ts` (`from-receipt`, `link-targets`).

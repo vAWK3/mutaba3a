@@ -7,6 +7,8 @@ import { RowButton, RowGroup } from '../components/YouRows';
 import { SettingsIcon } from '../../components/icons/generated';
 import { atProfileCap, canCreateProfile, profileMarkOf } from '../data/profileRules';
 import { useMe } from '../session/me';
+import { isVisibleProfile } from '../data/visibleProfiles';
+import { usePersonalVisibility } from '../session/personalVisibility';
 import { useIsLocalMode } from '../session/mode';
 import { PROFILE_CHIP_ID, PROFILE_SHEET_ID } from './ProfileChip';
 import { useProfileDrawers } from './ProfileDrawers';
@@ -85,6 +87,9 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
     setLeaving(true);
     timer.current = window.setTimeout(go, SHEET_FADE_MS);
   };
+  // MUT-2125: a hidden Personal is not listed (the open one stays, so a direct link still reads), and its last row brings it back.
+  const personalVisibility = usePersonalVisibility();
+  const listedProfiles = me.profiles.filter((profile) => isVisibleProfile(me, profile) || profile.id === active?.id);
   const canCreate = canCreateProfile(me);
   const atCap = atProfileCap(me);
   const newProfileSub = atCap
@@ -142,7 +147,7 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
         onKeyDown={onKeyDown}
       >
         <RowGroup>
-          {me.profiles.map((profile) => {
+          {listedProfiles.map((profile) => {
             const current = profile.id === active?.id;
             const row = (
               <RowButton
@@ -195,6 +200,9 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
                 onClick={() => void navigate({ to: '/firm-invite', search: { id: invitation.id } })}
               />
             ))}
+          {!local && personalVisibility.hidden && (
+            <RowButton tone="action" label={t('hosted.personalVisibility.show')} inert={personalVisibility.show.isPending} onClick={() => personalVisibility.show.mutate()} />
+          )}
         </RowGroup>
         <RowGroup>
           {active && door.kind !== 'none' && (

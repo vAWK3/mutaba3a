@@ -8619,7 +8619,55 @@ export const DocumentChainItemSchema = z
   .openapi('DocumentChainItem');
 
 /** MUT-664 (D22), MUT-1605: every read of a document carries its state (the status line, the client page's Documents tab, the list). */
+const ISSUED_PAPERS_SINCE = 'Since 1.470.0-mut2176.';
+export const ISSUED_PAPER_KINDS = ['DELIVERY_NOTE', 'ORDER', 'TAX_INVOICE', 'RECEIPT', 'CREDIT_NOTE', 'OTHER'] as const;
+export const IssuedPaperKindSchema = z.enum(ISSUED_PAPER_KINDS).openapi('IssuedPaperKind');
+export const IssuedPaperSchema = z
+  .object({
+    id: uuid.openapi({ description: 'The attachment: its file is GET /v1/attachments/{id}/download.' }),
+    kind: IssuedPaperKindSchema,
+    number: z.string().nullable().openapi({ description: 'The number the paper prints, as the person gave it.' }),
+    date: IsoDateSchema.nullable(),
+    filename: z.string(),
+    fileType: z.enum(['PDF', 'IMAGE']),
+    status: z.enum(['UPLOADING', 'READY']),
+    linkedAt: z.string().datetime().nullable(),
+  })
+  .openapi('IssuedPaper', { description: `MUT-2176 (epic MUT-2175, ADR-643): a paper from outside MTB3A linked to an issued document. It carries no money: never counted, never a VAT document, never a next step, never in \`chain\`. ${ISSUED_PAPERS_SINCE}` });
+export const CreateIssuedPaperRequestSchema = z
+  .object({
+    filename: z.string().min(1).max(200),
+    mimeType: AttachmentMimeTypeSchema,
+    sizeBytes: z.number().int().positive(),
+    kind: IssuedPaperKindSchema,
+    number: z.string().trim().min(1).max(80).nullable().optional(),
+    date: IsoDateSchema.nullable().optional(),
+  })
+  .strict()
+  .openapi('CreateIssuedPaperRequest');
+export const CreateIssuedPaperResponseSchema = z.object({ paper: IssuedPaperSchema, upload: CreateUploadResponseSchema.shape.upload }).openapi('CreateIssuedPaperResponse');
+export const IssuedPaperParamSchema = z.object({ documentId: uuid, attachmentId: uuid });
+export const IssuedPapersSchema = z.object({ items: IssuedPaperSchema.array().max(50) }).openapi('IssuedPapers');
+export const IssuedPaperMatchesQuerySchema = z
+  .object({
+    party: z.string().trim().max(200).optional(),
+    number: z.string().trim().max(80).optional(),
+    amount: AmountSchema.optional().openapi({ description: 'The paper\'s amount, when it names one.' }),
+    currency: CurrencySchema.optional(),
+    date: IsoDateSchema.optional(),
+  })
+  .openapi('IssuedPaperMatchesQuery');
+export const IssuedPaperMatchesSchema = z
+  .object({
+    items: z
+      .object({ documentId: uuid, docType: IssuedDocTypeSchema, number: z.number().int(), documentDate: IsoDateSchema, matchedBy: z.enum(['number', 'party_amount', 'recent']) })
+      .array()
+      .max(20),
+  })
+  .openapi('IssuedPaperMatches', { description: `MUT-2176: the profile's issued documents a paper probably belongs to, best first (the shared matcher: number, then party and amount, then recent). Only orders the picker. ${ISSUED_PAPERS_SINCE}` });
+
 export const IssuedDocumentSchema = IssuedDocumentBaseSchema.extend({
+  papers: IssuedPaperSchema.array().max(50).optional().openapi({ description: `MUT-2176 (ADR-643): the papers linked to this document, in link order, at most 50; absent while LINKED_PAPERS is off. Never part of \`chain\`. ${ISSUED_PAPERS_SINCE}` }),
   settled: AmountSchema.nullable().openapi({ description: 'Paid + credited on its Owed, at most its gross; null on a credit note' }),
   settlement: z.enum(['OPEN', 'PARTLY_PAID', 'PAID', 'CANCELLED']).nullable().openapi({ description: 'CANCELLED: credit notes cover its gross. Null on a credit note. Since 1.340.0-mut1605 on the single document too.' }),
   outstanding: AmountSchema.nullable().openapi({ description: 'MUT-1605: what is still owed, in the document’s own currency; 0 when cancelled; null on a credit note, receipt and invoice-receipt. Since 1.340.0-mut1605.' }),
@@ -11108,3 +11156,34 @@ export const ChequeChangeResponseSchema = z
 export const ChequeTransitionQuerySchema = z.object({
   dueDate: IsoDateSchema.optional().openapi({ description: 'Return of a direct expense only: the new bill’s due date (default the return day).' }),
 });
+
+// ---- MUT-2178 (epic MUT-2175, ADR-643): the portal's two server gaps ----
+
+export const PaperFromReceiptRequestSchema = z
+  .object({
+    receiptId: uuid.openapi({ description: 'A READY To-review file of this profile (an expense receipt or an outside paper waiting in the library).' }),
+    kind: IssuedPaperKindSchema,
+    number: z.string().trim().min(1).max(80).nullable().optional(),
+    date: IsoDateSchema.nullable().optional(),
+  })
+  .strict()
+  .openapi('PaperFromReceiptRequest');
+
+export const LinkTargetsQuerySchema = z.object({ q: z.string().trim().max(120).optional().openapi({ description: 'Name, number or amount.' }) }).openapi('LinkTargetsQuery');
+export const LinkTargetSchema = z
+  .object({
+    type: z.enum(['bill', 'expense', 'issued']),
+    id: uuid,
+    title: z.string().nullable().openapi({ description: 'The supplier or customer, or the expense title.' }),
+    number: z.string().nullable().openapi({ description: 'The bill reference or the document number.' }),
+    docType: IssuedDocTypeSchema.nullable(),
+    date: IsoDateSchema,
+    amount: AmountSchema,
+    currency: CurrencySchema,
+  })
+  .openapi('LinkTarget');
+export const LinkTargetsSchema = z
+  .object({ matches: LinkTargetSchema.array().max(20), bills: LinkTargetSchema.array().max(20), expenses: LinkTargetSchema.array().max(20), issued: LinkTargetSchema.array().max(20) })
+  .openapi('LinkTargets', {
+    description: 'MUT-2178: where a To-review file could be linked, for the Link to… picker. `matches` is the shared matcher\'s ranking over the other three (a copy of those rows, best first); nothing links without a person\'s tap. Bills and issued documents are empty on a profile that has none. Since 1.471.0-mut2178.',
+  });

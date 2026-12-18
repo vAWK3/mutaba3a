@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.470.0-mut2090
+  version: 1.472.0-mut2090
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -20492,6 +20492,12 @@ components:
         - $ref: "#/components/schemas/IssuedDocumentBase"
         - type: object
           properties:
+            papers:
+              type: array
+              items:
+                $ref: "#/components/schemas/IssuedPaper"
+              maxItems: 50
+              description: "MUT-2176 (ADR-643): the papers linked to this document, in link order, at most 50; absent while LINKED_PAPERS is off. Never part of `chain`. Since 1.470.0-mut2176."
             settled:
               type: string
               nullable: true
@@ -20844,6 +20850,59 @@ components:
         - status
         - cancellation
       description: "MUT-2143 (ADR-639): a delivery note's facts; null for other types. Since 1.468.0-mut2143."
+    IssuedPaper:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: "The attachment: its file is GET /v1/attachments/{id}/download."
+        kind:
+          $ref: "#/components/schemas/IssuedPaperKind"
+        number:
+          type: string
+          nullable: true
+          description: The number the paper prints, as the person gave it.
+        date:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        filename:
+          type: string
+        fileType:
+          type: string
+          enum:
+            - PDF
+            - IMAGE
+        status:
+          type: string
+          enum:
+            - UPLOADING
+            - READY
+        linkedAt:
+          type: string
+          nullable: true
+          format: date-time
+      required:
+        - id
+        - kind
+        - number
+        - date
+        - filename
+        - fileType
+        - status
+        - linkedAt
+      description: "MUT-2176 (epic MUT-2175, ADR-643): a paper from outside MTB3A linked to an issued document. It carries no money: never counted, never a VAT document, never a next step, never in `chain`. Since 1.470.0-mut2176."
+    IssuedPaperKind:
+      type: string
+      enum:
+        - DELIVERY_NOTE
+        - ORDER
+        - TAX_INVOICE
+        - RECEIPT
+        - CREDIT_NOTE
+        - OTHER
     IssuedDelivery:
       type: object
       properties:
@@ -23210,6 +23269,197 @@ components:
       required:
         - body
       additionalProperties: false
+    CreateIssuedPaperResponse:
+      type: object
+      properties:
+        paper:
+          $ref: "#/components/schemas/IssuedPaper"
+        upload:
+          type: object
+          properties:
+            url:
+              type: string
+              format: uri
+            method:
+              type: string
+              enum:
+                - PUT
+            headers:
+              type: object
+              additionalProperties:
+                type: string
+            expiresAt:
+              type: string
+              format: date-time
+          required:
+            - url
+            - method
+            - headers
+            - expiresAt
+      required:
+        - paper
+        - upload
+    CreateIssuedPaperRequest:
+      type: object
+      properties:
+        filename:
+          type: string
+          minLength: 1
+          maxLength: 200
+        mimeType:
+          $ref: "#/components/schemas/AttachmentMimeType"
+        sizeBytes:
+          type: integer
+          minimum: 0
+          exclusiveMinimum: true
+        kind:
+          $ref: "#/components/schemas/IssuedPaperKind"
+        number:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 80
+        date:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+      required:
+        - filename
+        - mimeType
+        - sizeBytes
+        - kind
+      additionalProperties: false
+    IssuedPaperMatches:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              documentId:
+                type: string
+                format: uuid
+              docType:
+                $ref: "#/components/schemas/IssuedDocType"
+              number:
+                type: integer
+              documentDate:
+                type: string
+                pattern: ^\d{4}-\d{2}-\d{2}$
+                description: Calendar date in the organization timezone, YYYY-MM-DD
+              matchedBy:
+                type: string
+                enum:
+                  - number
+                  - party_amount
+                  - recent
+            required:
+              - documentId
+              - docType
+              - number
+              - documentDate
+              - matchedBy
+          maxItems: 20
+      required:
+        - items
+      description: "MUT-2176: the profile's issued documents a paper probably belongs to, best first (the shared matcher: number, then party and amount, then recent). Only orders the picker. Since 1.470.0-mut2176."
+    PaperFromReceiptRequest:
+      type: object
+      properties:
+        receiptId:
+          type: string
+          format: uuid
+          description: A READY To-review file of this profile (an expense receipt or an outside paper waiting in the library).
+        kind:
+          $ref: "#/components/schemas/IssuedPaperKind"
+        number:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 80
+        date:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+      required:
+        - receiptId
+        - kind
+      additionalProperties: false
+    LinkTargets:
+      type: object
+      properties:
+        matches:
+          type: array
+          items:
+            $ref: "#/components/schemas/LinkTarget"
+          maxItems: 20
+        bills:
+          type: array
+          items:
+            $ref: "#/components/schemas/LinkTarget"
+          maxItems: 20
+        expenses:
+          type: array
+          items:
+            $ref: "#/components/schemas/LinkTarget"
+          maxItems: 20
+        issued:
+          type: array
+          items:
+            $ref: "#/components/schemas/LinkTarget"
+          maxItems: 20
+      required:
+        - matches
+        - bills
+        - expenses
+        - issued
+      description: "MUT-2178: where a To-review file could be linked, for the Link to… picker. `matches` is the shared matcher's ranking over the other three (a copy of those rows, best first); nothing links without a person's tap. Bills and issued documents are empty on a profile that has none. Since 1.471.0-mut2178."
+    LinkTarget:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+            - bill
+            - expense
+            - issued
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          nullable: true
+          description: The supplier or customer, or the expense title.
+        number:
+          type: string
+          nullable: true
+          description: The bill reference or the document number.
+        docType:
+          allOf:
+            - $ref: "#/components/schemas/IssuedDocType"
+            - nullable: true
+        date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        currency:
+          $ref: "#/components/schemas/Currency"
+      required:
+        - type
+        - id
+        - title
+        - number
+        - docType
+        - date
+        - amount
+        - currency
     FxRatesResponse:
       type: object
       properties:
@@ -65040,6 +65290,436 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "403":
           description: "NOT_NOTE_AUTHOR: only the note’s author changes it (also the other 403s every route can answer)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/{documentId}/papers:
+    post:
+      tags:
+        - Issuing
+      summary: Start an upload of a paper onto an issued document (MUT-2176)
+      description: A delivery note, an order or any other file from outside MTB3A, linked to this document when the upload starts. PUT the bytes to upload.url, then POST …/papers/{attachmentId}/complete; the row shows as UPLOADING until then. PDF, JPEG or PNG up to 10 MB, at most 50 papers a document (422 TOO_MANY_PAPERS). It carries no money. Needs the right to issue; 404 while LINKED_PAPERS is off. Audited as issued_document.paper_linked. Since 1.470.0-mut2176.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateIssuedPaperRequest"
+      responses:
+        "201":
+          description: Upload started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateIssuedPaperResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/{documentId}/papers/{attachmentId}/complete:
+    post:
+      tags:
+        - Issuing
+      summary: Finish a paper upload (MUT-2176)
+      description: Verifies the object and marks the paper READY (scanned like every attachment, ADR-381). 422 UPLOAD_INCOMPLETE or UPLOAD_MISMATCH as an attachment's. Idempotent once READY. Since 1.470.0-mut2176.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: attachmentId
+          in: path
+      responses:
+        "200":
+          description: READY
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedPaper"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/{documentId}/papers/{attachmentId}:
+    delete:
+      tags:
+        - Issuing
+      summary: Unlink a paper from an issued document (MUT-2176)
+      description: The file and its row stay, unlinked (nothing is deleted); POST …/link puts it back (Undo). 404 for a paper not linked to this document. Audited as issued_document.paper_unlinked. Since 1.470.0-mut2176.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: attachmentId
+          in: path
+      responses:
+        "200":
+          description: Unlinked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedPaper"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/{documentId}/papers/{attachmentId}/link:
+    post:
+      tags:
+        - Issuing
+      summary: Link an unlinked paper to an issued document again (MUT-2176)
+      description: "Undo of an unlink, or moving a paper to another document: the paper keeps its kind, number and date. 404 for an attachment that is not an unlinked paper of this profile; 422 TOO_MANY_PAPERS. Audited as issued_document.paper_linked. Since 1.470.0-mut2176."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: attachmentId
+          in: path
+      responses:
+        "200":
+          description: Linked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedPaper"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issuing/paper-matches:
+    get:
+      tags:
+        - Issuing
+      summary: The issued documents a paper probably belongs to (MUT-2176)
+      description: "The \"Matches\" group of the Link to… picker: the profile's newest issued documents ranked by the shared matcher against what the paper names (party, number, amount, date within 14 days). It only orders the choices; nothing links without a person's tap. At most 20. 404 while LINKED_PAPERS is off. Since 1.470.0-mut2176."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            maxLength: 200
+          required: false
+          name: party
+          in: query
+        - schema:
+            type: string
+            maxLength: 80
+          required: false
+          name: number
+          in: query
+        - schema:
+            type: string
+            pattern: ^-?\d+(\.\d+)?$
+            description: The paper's amount, when it names one.
+          required: false
+          description: The paper's amount, when it names one.
+          name: amount
+          in: query
+        - schema:
+            $ref: "#/components/schemas/Currency"
+          required: false
+          name: currency
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Calendar date in the organization timezone, YYYY-MM-DD
+          required: false
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+          name: date
+          in: query
+      responses:
+        "200":
+          description: Ranked documents
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedPaperMatches"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/{documentId}/papers/from-receipt:
+    post:
+      tags:
+        - Issuing
+      summary: Link a To-review file to an issued document as a paper (MUT-2178)
+      description: Copies a READY file of this profile's receipts library (waiting in To review, or filed) into a paper of this document (its kind, number and date as given); the original stays where it is, so Unlink and Undo behave as on any paper. 404 RECEIPT_NOT_FOUND for a file that is not this profile's; 422 ATTACHMENT_NOT_READY; 422 TOO_MANY_PAPERS. Needs the right to issue; 404 while LINKED_PAPERS is off. Audited as issued_document.paper_linked. Since 1.471.0-mut2178.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaperFromReceiptRequest"
+      responses:
+        "201":
+          description: Linked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedPaper"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/receipts/{receiptId}/link-targets:
+    get:
+      tags:
+        - Receipts
+      summary: Where a To-review file could be linked (MUT-2178)
+      description: "The Link to… picker: Matches first (the shared matcher against what the reader found on the file, ±14 days), then the profile's newest supplier bills, expenses and issued documents, filtered by `q` (name, number or amount), at most 20 each. Read only; 404 RECEIPT_NOT_FOUND for a file that is not this profile's; 404 while LINKED_PAPERS is off. Since 1.471.0-mut2178."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: receiptId
+          in: path
+        - schema:
+            type: string
+            maxLength: 120
+            description: Name, number or amount.
+          required: false
+          description: Name, number or amount.
+          name: q
+          in: query
+      responses:
+        "200":
+          description: Targets
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LinkTargets"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
           content:
             application/json:
               schema:

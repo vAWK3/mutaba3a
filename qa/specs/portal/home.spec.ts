@@ -539,6 +539,48 @@ test('A section that fails is one row with Try again, and the rest of Home stays
   });
 });
 
+test('A business owner reveals this month on Home, hides it, and finds it hidden when Home opens again', { tag: '@portal.home.figures-reveal' }, async ({ page, step }) => {
+  const api = new FakeApi({
+    ...BUSINESS_WORLD,
+    home: { documents: [{ id: DOC, kind: 'TAX_INVOICE', number: 'INV-1', customerName: 'Northwind Labs', issuedOn: '2026-12-10' }] },
+    reports: {
+      [OFFICE_A]: {
+        payments: [payment(1, { customerId: C1, amount: '1500.00', receivedOn: `${THIS_MONTH}-01` }), payment(2, { customerId: C1, amount: '640.00', currency: 'USD', receivedOn: `${THIS_MONTH}-01` })],
+        expenses: [expense(1, { amount: '400.00', occurredOn: `${THIS_MONTH}-01` })],
+      },
+    },
+  });
+  const block = page.getByRole('region', { name: 'This month' });
+
+  await step('Open Home: This month is covered, with no digit in it', async () => {
+    await api.open(page, HOME);
+    await expect(block).toBeVisible();
+    await expect(block.getByText("Hidden so people near you don't see it")).toBeVisible();
+    await expect(block).not.toContainText(/\d/);
+  });
+
+  await step('Show: income and expenses, per currency, never added', async () => {
+    await block.getByRole('button', { name: /Show/ }).click();
+    await expect(block.getByRole('group', { name: 'Income' }).getByRole('link')).toHaveText([/₪1,500\.00/, /\$640\.00/]);
+    await expect(block.getByRole('group', { name: 'Expenses' }).getByRole('link')).toHaveText([/₪400\.00/]);
+  });
+
+  await step('Hide, then Show and Escape: the figures leave the page each time', async () => {
+    await block.getByRole('button', { name: /Hide/ }).click();
+    await expect(block).not.toContainText(/\d/);
+    await block.getByRole('button', { name: /Show/ }).click();
+    await expect(block.getByRole('group', { name: 'Income' }).getByRole('link').first()).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(block).not.toContainText(/\d/);
+    await expect(block.getByText("Hidden so people near you don't see it")).toBeVisible();
+  });
+
+  await step('Show, leave for Expenses and come back with Home: hidden again', async () => {
+    await block.getByRole('button', { name: /Show/ }).click();
+    await expect(block.getByRole('group', { name: 'Expenses' }).getByRole('link')).toBeVisible();
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Expenses' }).click();
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Home', exact: true }).click();
+    await expect(block).not.toContainText(/\d/);
 // MUT-2090 (epic MUT-2085): the statements card in the Add lane. Written, run once on the dev server (sprint 2026-12-18).
 const DAY_MS = 86_400_000;
 const daysFromToday = (n: number) => new Date(Date.parse(`${todayInJerusalem()}T12:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);

@@ -3,7 +3,7 @@ import { Navigate, Outlet, useLocation, useMatches, useNavigate, useRouter, useR
 import { useQuery } from '@tanstack/react-query';
 import { useT } from '../../lib/i18n/core';
 import { Button } from '../../components/ui/Button';
-import { ApiError } from '../api/client';
+import { ApiError, type Me } from '../api/client';
 import { setPortalSignedIn, useAdoptAccountLocale } from '../i18n/HostedLanguageProvider';
 import { BootUnreachable, CheckingSession, LocalUnavailable, ReloadToContinue } from '../pages/auth/BootScreens';
 import { TermsUpdateDialog, TermsUpdatePage } from '../pages/auth/TermsUpdatePage';
@@ -28,6 +28,7 @@ import { mayOpenPath, roleLandingPath } from '../data/roleAccess';
 import { pickShellOverlay } from '../data/filters';
 import { useSignOut } from './useSignOut';
 import { trackWelcomeStepOpened } from '../analytics/portalAnalytics';
+import { readLastProfile, rememberLastProfile, resolveLandingProfileId } from './landingProfile';
 
 /** `/` under the gate: the route the welcome answers for (router.tsx `homeRoute`). */
 const HOME_ROUTE_ID = '/authed/';
@@ -132,15 +133,21 @@ export function RedirectToSignIn() {
 
 /** The first hosted profile at `to`, or S11 when the account has none. */
 function FirstProfileRedirect({ to }: { to: string }) {
-  const { profiles } = useMe();
+  const me = useMe();
+  const { profiles } = me;
   // MUT-418 (D14): the shell's drawer keys ride along, so `/?billing=true&step=subscribe` (a mail's link, the lapse
   // gate) opens Billing on the profile it lands on.
   const overlay = pickShellOverlay(useSearch({ strict: false }) as Record<string, unknown>);
   if (profiles.length === 0) return <NoProfiles />;
-  return <Navigate to={`/p/${profiles[0].id}${to}`} search={overlay as never} replace />;
+  return <Navigate to={`/p/${landingProfileOf(me)}${to}`} search={overlay as never} replace />;
 }
 
-/** `/`: the first hosted profile, or S11 when the account has none. */
+/** MUT-2124 (ADR-638): the profile `/`, `/capture` and `/start/*` open: the default, else the last opened here, else the first owned business, else Personal. */
+function landingProfileOf(me: Me): string {
+  return resolveLandingProfileId(me, readLastProfile(me.user.id)) ?? me.profiles[0].id;
+}
+
+/** `/`: the person's landing profile (MUT-2124), or S11 when the account has none. */
 export function HomeRedirect() {
   const me = useMe();
   const overlay = pickShellOverlay(useSearch({ strict: false }) as Record<string, unknown>);
@@ -175,7 +182,8 @@ const START_STEPS = {
  * step is `/`.
  */
 export function StartRedirect({ step, fromWelcome }: { step: string; fromWelcome: boolean }) {
-  const { profiles } = useMe();
+  const me = useMe();
+  const { profiles } = me;
   const known = Object.hasOwn(START_STEPS, step) ? (step as keyof typeof START_STEPS) : null;
   const counted = useRef(false);
   useEffect(() => {
@@ -187,7 +195,7 @@ export function StartRedirect({ step, fromWelcome }: { step: string; fromWelcome
   if (!known) return <Navigate to="/" replace />;
   if (profiles.length === 0) return <NoProfiles />;
   const target = START_STEPS[known];
-  return <Navigate to={`/p/${profiles[0].id}${target.to}`} search={target.search as never} replace />;
+  return <Navigate to={`/p/${landingProfileOf(me)}${target.to}`} search={target.search as never} replace />;
 }
 
 /**
@@ -231,6 +239,11 @@ export function ProfileLayout({ profileId }: { profileId: string }) {
   useEffect(() => {
     if (profile) remember(profile.id, profile.name);
   }, [profile, remember]);
+  // MUT-2124: the profile opened last in this browser, the landing's second rule
+  const profileOpenId = profile?.id;
+  useEffect(() => {
+    if (profileOpenId) rememberLastProfile(me.user.id, profileOpenId);
+  }, [profileOpenId, me.user.id]);
   if (!profile) {
     const personal = profiles.find((candidate) => candidate.isPersonalDefault);
     if (open?.id === profileId && personal) return <LostAccessRedirect name={open.name} to={personal.id} />;

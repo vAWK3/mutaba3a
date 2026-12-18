@@ -390,10 +390,14 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.186.0': '9e61f80b162790283e3397014dfe3367148009ae5b2e73c348f8a17226975005',
   // MUT-2175 (epic MUT-2175): paper_linked, paper_unlinked and linked_documents_opened; portal, ios, android.
   '2.187.0': '644e42eeaf3c2e815808a3415b019943eed0bdf5f2497ca039470e994b59c59e',
-  // MUT-2143 (epic MUT-2133): the delivery note; document_types_setting_changed; delivery_note doc_type; prices_shown, lines_prefilled, unit_kind; refusal code document_type_off.
+  // MUT-2143 (epic MUT-2133): document_types_setting_changed; document_issued gains prices_shown, lines_prefilled, unit_kind.
   '2.188.0': '4a2df62daa12c4290e21a10dc814fc0a717d78f05b31545956be4f73f1bd7602',
+  // MUT-2171 (epic MUT-2133): issue_more_types_opened; document_issued gains lines_edited, lines_count, type_offer; issued_document_action gains cancel_note.
+  '2.189.0': 'e2b11233d4ff76517a4bacdd9f906422a68af3701aa0b650be3d69fde852806e',
+  // MUT-2146 (epic MUT-2131, ADR-641): home_figures_revealed and home_figures_hidden {how}, never an amount.
+  '2.190.0': '451aa78ea539063fdf0e4e9303f202db231df4f4fa731d7f5c8fa73c9e69d0fa',
   // MUT-2090 (epic MUT-2085): home_add_action (action, due) and statement_day_set (source_before, to), portal.
-  '2.189.0': 'b1c7bd07788ad8cafc92b08199f7ab2b693152d51d9de8e669f53a274c97fa4d',
+  '2.191.0': '47d09878f9a6303275cd1e9b44e6aa149935b7a27300992a34bc7f95d3c2b2a7',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -612,6 +616,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       personal_hidden: ['portal', 'ios', 'android'],
       personal_shown: ['portal', 'ios', 'android'],
       default_profile_chosen: ['portal', 'ios', 'android'],
+      // MUT-2171 (contract 2.189.0): More types.
+      issue_more_types_opened: ['portal', 'ios', 'android'],
       // MUT-2175 (contract 2.187.0): papers linked from outside MTB3A.
       paper_linked: ['portal', 'ios', 'android'],
       paper_unlinked: ['portal', 'ios', 'android'],
@@ -969,7 +975,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       home_viewed: ['portal', 'ios', 'android'],
       home_document_opened: ['portal', 'ios', 'android'],
       home_customer_opened: ['portal'],
-      // MUT-2090 (contract 2.189.0): the Add lane's two events, the portal's alone.
+      // MUT-2146 (contract 2.190.0): the reveal on This month; the phone sends them from MUT-2166.
+      home_figures_revealed: ['portal', 'ios', 'android'],
+      home_figures_hidden: ['portal', 'ios', 'android'],
+      // MUT-2090 (contract 2.191.0): the Add lane's two events, the portal's alone.
       home_add_action: ['portal'],
       statement_day_set: ['portal'],
       bell_opened: ['portal', 'ios', 'android'],
@@ -1132,10 +1141,13 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
       buyer_step: ['chosen', 'added', 'skipped', 'preset'],
       // MUT-2167/MUT-2168 (2.185.0, ADR-642): a tax invoice for a receipt or for a transaction invoice's open amount.
       applies_to_type: ['receipt', 'transaction_invoice'],
-      // MUT-2143 (2.188.0): a delivery note's prices, prefill and units, as flags and a bucket.
+      // MUT-2143 / MUT-2171 (2.188.0, 2.189.0): a delivery note's facts, as booleans, buckets and a count only.
       prices_shown: 'boolean',
       lines_prefilled: 'boolean',
       unit_kind: ['head', 'weight', 'other', 'mixed', 'none'],
+      lines_edited: 'boolean',
+      lines_count: 'integer',
+      type_offer: ['chip', 'more_types'],
     });
     expect(shape('document_types_setting_changed')).toEqual({ doc_type: ['delivery_note'], on: 'boolean', was_source: ['inferred', 'person'] });
     expect(shape('document_issue_refused').code).toContain('document_type_off');

@@ -1,3 +1,4 @@
+import { storageKey } from '../attachments/rules.js';
 import { copyChanges, type IssuerIdentityCopy } from '../business-identity/compose.js';
 import { isProofKind } from '../expenses/backing.js';
 import { MemoryOfficeEntries } from './memory-office-entries.js';
@@ -5048,6 +5049,7 @@ export class MemoryLedgerStore implements LedgerStore {
             !isPayrollKind(f.kind) &&
             f.status === 'READY' &&
             !f.deletedAt &&
+            !f.paperKind &&
             (!filter.customerId || f.customerId === filter.customerId) &&
             (!filter.projectId || f.projectId === filter.projectId) &&
             (!filter.paymentId || f.paymentId === filter.paymentId) &&
@@ -5071,6 +5073,30 @@ export class MemoryLedgerStore implements LedgerStore {
       if (!f || f.organizationId !== organizationId || isPayrollKind(f.kind)) return null;
       if (!f.deletedAt) f.deletedAt = at;
       return { ...f };
+    },
+    createPaper: async (input, at) => {
+      const created = await this.attachments.create(input, at);
+      return (await this.attachments.setKey(created.organizationId, created.id, storageKey(created.organizationId, created.id))) ?? created;
+    },
+    completePaper: (organizationId, id, at, generation) => this.attachments.complete(organizationId, id, at, generation),
+    papersOf: async (organizationId, issuedDocumentId, limit) =>
+      [...this.files.values()]
+        .filter((f) => f.organizationId === organizationId && f.issuedDocumentId === issuedDocumentId && !f.deletedAt && !isPayrollKind(f.kind))
+        .sort((a, b) => (a.linkedAt?.getTime() ?? 0) - (b.linkedAt?.getTime() ?? 0) || (a.id < b.id ? -1 : 1))
+        .slice(0, limit)
+        .map((f) => ({ ...f })),
+    countPapers: async (organizationId, issuedDocumentId) => [...this.files.values()].filter((f) => f.organizationId === organizationId && f.issuedDocumentId === issuedDocumentId && !f.deletedAt && !isPayrollKind(f.kind)).length,
+    linkPaper: async (organizationId, id, link) => {
+      const f = this.files.get(id);
+      if (!f || f.organizationId !== organizationId || f.deletedAt || isPayrollKind(f.kind) || !f.paperKind || f.issuedDocumentId) return { kind: 'not_found' as const };
+      Object.assign(f, { issuedDocumentId: link.issuedDocumentId, paperKind: link.paperKind, invoiceNumber: link.number, invoiceDate: link.date, linkedAt: link.at, linkedByUserId: link.userId });
+      return { kind: 'linked' as const, paper: { ...f } };
+    },
+    unlinkPaper: async (organizationId, id, issuedDocumentId) => {
+      const f = this.files.get(id);
+      if (!f || f.organizationId !== organizationId || f.deletedAt || f.issuedDocumentId !== issuedDocumentId) return { kind: 'not_found' as const };
+      Object.assign(f, { issuedDocumentId: null, linkedAt: null, linkedByUserId: null });
+      return { kind: 'unlinked' as const, paper: { ...f } };
     },
   };
 

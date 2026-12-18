@@ -32,6 +32,8 @@ import { useMe, useProfile, useWriteGate } from '../../session/me';
 import type { HostedProfile, ReceiptListItem } from '../../api/client';
 import { MoveExpenseDrawer } from '../../components/MoveExpenseDrawer';
 import { MoveReceiptDrawerHost } from '../../components/MoveReceiptDrawer';
+import { LinkToDrawer } from '../../components/linked/LinkToDrawer';
+import { useLinkedPapersOn } from '../../data/linkedPapersQueries';
 import { hasOtherProfiles, useExpenseMovedToast, useMovedToast } from '../../components/useMovedToast';
 import { ExpensesNav } from '../expenses/ExpensesNav';
 import { PageHeader, ShowMore } from './shared';
@@ -129,6 +131,8 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
   const me = useMe();
   const navigate = useNavigate();
   const movedToast = useMovedToast();
+  const papersOn = useLinkedPapersOn();
+  const [linkItem, setLinkItem] = useState<ReceiptListItem | null>(null);
   // MUT-503 (DR2): no Move where there is nowhere to move to, or nothing may be written here.
   // MUT-305: a firm submitter's receipts stay on the firm.
   const canMove = writable && hasOtherProfiles(me, profile.id) && mayMoveReceiptsFrom(profile);
@@ -140,13 +144,17 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
   const canMoveExpense = canMove && mayMoveExpensesFrom(profile);
   const expenseMovedToast = useExpenseMovedToast();
   /** The card's and the row's ⋯ menu: Move a To-review receipt, or a Filed one with its expense. */
+  const linkToAction = (item: ReceiptListItem) => (papersOn && writable && item.filingStatus === 'TO_REVIEW' ? [{ label: t('hosted.linkedDocs.linkTo'), onSelect: () => setLinkItem(item) }] : []);
   const actionsFor = (item: ReceiptListItem) =>
     canMove && item.filingStatus === 'TO_REVIEW'
       ? [
           { label: t('hosted.receipts.move.open'), onSelect: () => void navigate({ to: reviewPath(item.id) }) },
           { label: t('hosted.receipts.move.action'), onSelect: () => setSearch({ ...search, move: item.id }) },
+          ...linkToAction(item),
         ]
-      : canMoveExpense && item.filingStatus === 'FILED' && item.expenseId
+      : papersOn && writable && item.filingStatus === 'TO_REVIEW'
+        ? [{ label: t('hosted.receipts.move.open'), onSelect: () => void navigate({ to: reviewPath(item.id) }) }, ...linkToAction(item)]
+        : canMoveExpense && item.filingStatus === 'FILED' && item.expenseId
         ? [
             { label: t('hosted.receipts.move.open'), onSelect: () => void navigate({ to: reviewPath(item.id) }) },
             { label: t('hosted.expenses.move.withExpense'), onSelect: () => setSearch({ ...search, moveExpense: item.expenseId! }) },
@@ -320,6 +328,7 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
         onDownload={downloadSelected}
         onRetry={() => void zip.retry()}
       />
+      {linkItem && <LinkToDrawer profileId={profile.id} receipt={linkItem} onClose={() => setLinkItem(null)} />}
       {search.move && canMove && <MoveReceiptDrawerHost profile={profile} receiptId={search.move} onClose={closeMove} onMoved={onMoved} />}
       {search.moveExpense && canMoveExpense && <MoveExpenseDrawer profile={profile} expenseId={search.moveExpense} onClose={closeExpenseMove} onMoved={onExpenseMoved} />}
     </>

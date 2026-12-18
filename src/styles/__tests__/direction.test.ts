@@ -119,7 +119,10 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   // MUT-570: the issue drawer. Numbers, dates and the reference (B); line descriptions and notes in any script (D)
   // MUT-643: + the refund reference. MUT-1967: + the picked client's number under the field.
   // MUT-1975: + a quote's difference amount and its share input (B); the outcome note (D)
-  'src/hosted/components/IssueDocumentDrawer.tsx': { ltr: 8, auto: 3 },
+  'src/hosted/components/IssueDocumentDrawer.tsx': { ltr: 9, auto: 4 }, // MUT-2171: the delivery note's footer number (auto) and its First number field (ltr)
+  'src/hosted/components/issuing/DeliveryNoteFields.tsx': { auto: 3, ltr: 3 }, // MUT-2171: address, description and unit are typed in any script (D); quantity, price and the exit time are digits (B)
+  'src/hosted/pages/views/issued/DeliveryNoteBlock.tsx': { auto: 3, ltr: 1 }, // MUT-2171: the address, the quantities with their typed units and the cancel reason (D); the exit time is digits (B)
+  'src/hosted/pages/views/issued/DeliveryNoteMonthLine.tsx': { auto: 1 }, // MUT-2171: the month line mixes a count, digits and typed units (D)
   'src/hosted/pages/views/issued/QuoteBlock.tsx': { auto: 2 }, // MUT-1975: a conversion's note and the cancel reason, typed in any script (D)
   'src/hosted/components/issuing/IssueHelpPane.tsx': { auto: 3 }, // MUT-1952: the accountant's name and the person's own text (D)
   'src/hosted/components/issuing/IssueRefusalBanner.tsx': { auto: 1, ltr: 1 }, // MUT-1952: the Tax Authority's own text (D); the request id is a Latin token
@@ -182,6 +185,9 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/home/ReviewGroup.tsx': { auto: 1 }, // MUT-2092: a review group's profile name
   'src/hosted/pages/home/business/RecentLists.tsx': { ltr: 1 }, // MUT-2131: a document number
   'src/hosted/pages/views/issued/LinkedDocuments.tsx': { ltr: 1 }, // MUT-2142: a linked document's number
+  'src/hosted/components/linked/PaperTitle.tsx': { ltr: 2 }, // MUT-2178: a paper's number
+  'src/hosted/components/linked/LinkToDrawer.tsx': { auto: 1 }, // MUT-2178: a target's name
+  'src/hosted/components/linked/LinkPane.tsx': { auto: 2, ltr: 1 }, // MUT-2178: a file's name, and the number a person types
   'src/hosted/pages/employees/ClientPayroll.tsx': { auto: 1 }, // MUT-996: an employee's name
   'src/hosted/pages/upload-link/UploadLinkPage.tsx': { auto: 2 }, // MUT-998: the employee's name and the file name
   'src/hosted/pages/employees/EmployeeDocuments.tsx': { auto: 1 }, // MUT-995: who uploaded a document
@@ -269,7 +275,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/client-books/ClientDocumentsGallery.tsx': { ltr: 1, auto: 1 }, // release guard: classified as a typed name or number (D)
   'src/hosted/pages/operator/OperatorSupportCalls.tsx': { ltr: 4, auto: 2 }, // release guard: classified as a typed name or number (D)
   'src/hosted/pages/views/ClientDetailPage.tsx': { auto: 1 }, // release guard: classified as a typed name or number (D)
-  'src/hosted/pages/views/IssuedDocumentsTable.tsx': { auto: 1 }, // release guard: classified as a typed name or number (D)
+  'src/hosted/pages/views/IssuedDocumentsTable.tsx': { auto: 2 }, // release guard: classified as a typed name or number (D)
   'src/hosted/support/CallOffer.tsx': { ltr: 1 }, // release guard: classified as a typed name or number (D)
   // MUT-1853 / MUT-1904 / MUT-1905: tax details and the electronic Form 101: ID, tax and passport numbers read left to right (B); names and addresses are text the person typed (D); the declaration and result carry Hebrew form text whichever language the page is in (rtl)
   'src/hosted/components/MissingTaxDetailsCard.tsx': { auto: 1, ltr: 1 },

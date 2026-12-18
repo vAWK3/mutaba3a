@@ -65,8 +65,12 @@ export const USAGE_PLANS = ['starter', 'solo', 'business', 'firm', 'accountant',
 export type UsagePlan = (typeof USAGE_PLANS)[number];
 
 const DOC_TYPES = ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST', 'QUOTE', 'DELIVERY_NOTE'] as const;
-/** MUT-1975 (D-B3), MUT-2143: recorded, never metered (a quote, a delivery note: no money). */
-export const UNMETERED_DOC_DETAILS: readonly string[] = ['QUOTE', 'DELIVERY_NOTE'];
+/**
+ * MUT-1975 (D-B3): recorded, never metered (a quote). MUT-2143 first listed the delivery note here too; Basel
+ * (2026-12-18, "it should count as a document just like any other document") took it out: it is metered and capped
+ * like an invoice or a receipt (ADR-639 amendment).
+ */
+export const UNMETERED_DOC_DETAILS: readonly string[] = ['QUOTE'];
 
 /** Each kind's `detail` codes; null = the kind carries no detail. */
 export const DETAIL_VOCABULARY: Readonly<Record<UsageKind, readonly string[] | null>> = {
@@ -111,7 +115,7 @@ export function assertDetail(kind: UsageKind, detail: string | null): void {
  * The counter a kind moves. Basel (2026-11-25, brief §11a): every issued document type counts toward `DOCUMENTS`;
  * MUT-731's cap check, not the meter, lets a receipt for a payment on an already-issued document through.
  * MUT-1975 (D-B3, ADR-627): a quote is recorded (detail QUOTE) and never metered, so it never counts toward any cap.
- * MUT-2143 (ADR-639): a delivery note the same (no money; a goods business issues one per load).
+ * MUT-2143 (ADR-639, amended 2026-12-18): a delivery note counts like any other document (a goods business issues one per load).
  */
 export function meterOf(kind: UsageKind, detail: string | null = null): UsageMeter | null {
   if (kind === 'DOCUMENT_ISSUED') return detail !== null && UNMETERED_DOC_DETAILS.includes(detail) ? null : 'DOCUMENTS';

@@ -1,5 +1,7 @@
 import type { SealedIdVault } from '../pii/sealed-id.js';
 import { issuedDocumentNoteRoutes } from './issued-document-notes.js';
+import { issuedPaperRoutes } from './issued-papers.js';
+import { paperLinkRoutes } from './paper-links.js';
 import type { OcrClient } from '../receipts/ocr-client.js';
 import type { TaxAuthorityDeps, UniformFileHouse } from '../jurisdictions/index.js';
 import type { OpenAPIHono } from '@hono/zod-openapi';
@@ -122,6 +124,10 @@ export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => Ope
     issuingRoutes(deps.store, deps.issuedPdf ?? null, { deps: deps.taxAuthority ?? null, portalOrigin: deps.portalOrigin ?? null, servesPortal: deps.servesPortal ?? false, manualAllocationUrl: deps.manualAllocationUrl ?? null, canUpgrade: deps.planCheckout ?? false }, { storage: deps.attachments.storage, ocr: deps.ocr ?? null, urlTtlSeconds: deps.attachments.urlTtlSeconds, scanning: deps.attachments.scanning !== false, issuedElsewhereLinks: deps.issuedElsewhereLinks ?? false }, deps.uniformFileSoftware ?? undefined, deps.metering ?? false, deps.documentSend ?? null, deps.logger ? loggedIssuingEvents(deps.logger) : undefined, deps.representativeRates ? { ...deps.representativeRates, ...(deps.logger ? { logger: deps.logger } : {}) } : null, deps.identityVault ?? null),
   // MUT-1599 (epic MUT-1586): internal notes on issued documents, beside them.
   (deps) => issuedDocumentNoteRoutes(deps.store),
+  // MUT-2176 (epic MUT-2175, ADR-643): outside papers on issued documents, behind LINKED_PAPERS.
+  (deps) => issuedPaperRoutes(deps.store, deps.attachments),
+  // MUT-2178: a To-review file onto an issued document, and the Link to… picker's read.
+  (deps) => paperLinkRoutes(deps.store, deps.attachments),
   (deps) => fxRateRoutes(deps.fxRates),
   (deps) => profileRoutes(deps.store),
   // MUT-596: who is on the profile, read-only (a Malafat firm's seats).

@@ -187,6 +187,8 @@ export type LetterheadPreviewRequest = Schemas['LetterheadPreviewRequest'];
 export type SignImageKind = 'signature' | 'stamp';
 export type IssuingNumberingRequest = Schemas['IssuingNumberingRequest'];
 export type IssuingSettings = Schemas['IssuingSettings'];
+export type IssuingSettingsPatch = Schemas['IssuingSettingsPatch'];
+export type DocumentTypeSetting = Schemas['DocumentTypeSetting'];
 export type IssuedDocument = Schemas['IssuedDocument'];
 export type IssuedDocumentPage = Schemas['IssuedDocumentPage'];
 /** MUT-1909 (epic MUT-1586): a document's log and its internal notes. */
@@ -291,6 +293,10 @@ export type Bill = Schemas['Bill'];
 /** MUT-1491: a To review row (MUT-1489). */
 export type ReviewItem = Schemas['ReviewItem'];
 export type ReceiptDocumentKind = NonNullable<Schemas['ReceiptDocumentKind']>;
+/** MUT-2178: Linked papers. */
+export type IssuedPaper = Schemas['IssuedPaper'];
+export type LinkTarget = Schemas['LinkTarget'];
+export type LinkedItem = Schemas['LinkedItem'];
 export type ReviewCounts = Schemas['ReviewCounts'];
 export type ProfileHome = Schemas['HomePayload'];
 export type ReviewConfirmResult = Schemas['ReviewConfirmResult'];
@@ -985,6 +991,8 @@ export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin
 
 export const api = {
   me: (options: { signal?: AbortSignal } = {}) => request<Get<'/v1/me'>>('GET', '/v1/me', { signal: options.signal }),
+  /** MUT-2124 (ADR-638): the person's preferences on /v1/me: the profile logging starts in, and (MUT-2125) hiding Personal. A key left out is unchanged. */
+  updateProfilePreferences: (body: Schemas['UpdateProfilePreferencesRequest']) => request<Schemas['ProfilePreferences']>('PATCH', '/v1/me', { body }),
   signIn: (body: Schemas['SignInRequest']) => request<OkJson<'/v1/sessions', 'post'>>('POST', SIGN_IN_PATH, { body }),
   signOut: () => request<void>('DELETE', '/v1/sessions/current'),
   /** MUT-115: the person's passkeys, oldest first, and the most they may hold. */
@@ -1336,6 +1344,10 @@ export const api = {
   /** MUT-1883: a partial update of the brand's own fields; `version` is the record's (409 VERSION_MISMATCH when stale, BRAND_IMPORT_PENDING while a pack is kept). */
   saveBusinessBrand: (profileId: string, version: number, body: BusinessBrandUpdate) => request<BusinessBrand>('PUT', '/v1/business-brand', { profileId, body, ifMatchVersion: String(version) }),
   issuingSettings: (profileId: string, signal?: AbortSignal) => request<IssuingSettings>('GET', '/v1/issuing/settings', { profileId, signal }),
+  /** MUT-2171 (MUT-2143): the owner's Document types switches (null returns one to what the records say). */
+  patchIssuingSettings: (profileId: string, body: IssuingSettingsPatch) => request<IssuingSettings>('PATCH', '/v1/issuing/settings', { profileId, body }),
+  /** MUT-2171: the first number of a type, before any document of it exists (the footer's Change on a first delivery note). */
+  setStartingNumber: (profileId: string, docType: IssuedDocType, start: number) => request<unknown>('PUT', `/v1/issuing/starting-numbers/${docType}`, { profileId, body: { start } }),
   answerNumbering: (profileId: string, body: IssuingNumberingRequest) => request<IssuingSetup>('PUT', '/v1/issuing/numbering', { profileId, body }),
   /** The current logo's bytes; 404 when there is none. */
   issuerLogo: async (profileId: string, signal?: AbortSignal) => (await send('GET', '/v1/issuer/logo', { profileId, signal, accept: 'image/png, image/jpeg' })).blob(),
@@ -1761,6 +1773,27 @@ export const api = {
   attachChequeToExpense: (profileId: string, body: ChequeInput, expenseId: string, version: number) =>
     request<Cheque>('POST', '/v1/cheques', { profileId, body: { ...body, expenseId }, ifMatchVersion: String(version) }),
   payablesSummary: (profileId: string) => request<PayablesSummary>('GET', '/v1/summaries/payables', { profileId }),
+
+  // Linked papers (MUT-2175, ADR-643): papers from outside MTB3A beside an issued document, a bill or an expense; 404 while LINKED_PAPERS is off.
+  linkBillPaper: (profileId: string, billId: string, receiptId: string) =>
+    request<Schemas['PaperLinked']>('POST', `/v1/bills/${encodeURIComponent(billId)}/papers`, { profileId, body: { receiptId } }),
+  unlinkBillPaper: (profileId: string, billId: string, receiptId: string) =>
+    request<Schemas['PaperLinked']>('DELETE', `/v1/bills/${encodeURIComponent(billId)}/papers/${encodeURIComponent(receiptId)}`, { profileId }),
+  billLinkMatches: (profileId: string, billId: string, signal?: AbortSignal) => request<Schemas['LinkMatches']>('GET', `/v1/bills/${encodeURIComponent(billId)}/link-matches`, { profileId, signal }),
+  expenseLinkMatches: (profileId: string, expenseId: string, signal?: AbortSignal) => request<Schemas['LinkMatches']>('GET', `/v1/expenses/${encodeURIComponent(expenseId)}/link-matches`, { profileId, signal }),
+  startIssuedPaper: (profileId: string, documentId: string, body: Schemas['CreateIssuedPaperRequest']) =>
+    request<Schemas['CreateIssuedPaperResponse']>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/papers`, { profileId, body }),
+  completeIssuedPaper: (profileId: string, documentId: string, attachmentId: string) =>
+    request<Schemas['IssuedPaper']>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/papers/${encodeURIComponent(attachmentId)}/complete`, { profileId }),
+  unlinkIssuedPaper: (profileId: string, documentId: string, attachmentId: string) =>
+    request<Schemas['IssuedPaper']>('DELETE', `/v1/issued-documents/${encodeURIComponent(documentId)}/papers/${encodeURIComponent(attachmentId)}`, { profileId }),
+  relinkIssuedPaper: (profileId: string, documentId: string, attachmentId: string) =>
+    request<Schemas['IssuedPaper']>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/papers/${encodeURIComponent(attachmentId)}/link`, { profileId }),
+  issuedPaperFromReceipt: (profileId: string, documentId: string, body: Schemas['PaperFromReceiptRequest']) =>
+    request<Schemas['IssuedPaper']>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/papers/from-receipt`, { profileId, body }),
+  issuedPaperMatches: (profileId: string, query: Query<'/v1/issuing/paper-matches'> = {}, signal?: AbortSignal) => request<Get<'/v1/issuing/paper-matches'>>('GET', '/v1/issuing/paper-matches', { profileId, query, signal }),
+  receiptLinkTargets: (profileId: string, receiptId: string, q: string, signal?: AbortSignal) =>
+    request<Schemas['LinkTargets']>('GET', `/v1/receipts/${encodeURIComponent(receiptId)}/link-targets`, { profileId, query: q ? { q } : {}, signal }),
 
   // Supplier credits (MUT-1800, MUT-1809): business profiles, session only; 404 while SUPPLIER_CREDITS is off.
   supplierCreditSuggest: (profileId: string, query: { receiptId?: string; creditId?: string; vendor?: string; currency?: Currency; amount?: string; issueDate?: string }) =>

@@ -21,8 +21,8 @@ export function issueUsageEvents(stamp: UsageStamp, input: Pick<IssueDocumentInp
  */
 export function documentCapOf(stamp: UsageStamp, input: Pick<IssueDocumentInput, 'docType' | 'appliesToDocumentId'>): number | null {
   // MUT-1975 (D-B3): a quote is never capped, on any plan (its meter is none, kinds.ts).
-  // MUT-2143: nor a delivery note.
-  if (input.docType === 'QUOTE' || input.docType === 'DELIVERY_NOTE') return null;
+  // MUT-2143 (ADR-639, amended 2026-12-18): a delivery note is capped like an invoice or a receipt.
+  if (input.docType === 'QUOTE') return null;
   if (input.docType === 'RECEIPT' && input.appliesToDocumentId) return null;
   return hardCapOf(stamp.plan, 'DOCUMENTS', stamp.caps, stamp.limits);
 }

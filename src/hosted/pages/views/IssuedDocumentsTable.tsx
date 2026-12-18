@@ -28,6 +28,9 @@ import { countQueryOf, listQueryOf, menuMonths } from '../../data/issuedListQuer
 import { quotesOn } from '../../data/quotes';
 import { useMeOrNull } from '../../session/me';
 import { useIssuedDocumentCounts, useIssuedDocumentList } from '../../data/issuedQueries';
+import { documentTypeSettingsOf } from '../../data/documentTypes';
+import { quantitySummary } from '../../data/deliveryNote';
+import { useIssuingRules } from '../../data/issuingRules';
 import { formatDecimal } from '../../format/DecimalAmount';
 import { formatDay, todayInZone } from '../../format/dates';
 import { useOnline } from '../../data/useOnline';
@@ -89,6 +92,11 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
   const counts = useIssuedDocumentCounts(profile.id, countQueryOf(search, canSend, customerId, base));
   // MUT-1975: the Quotes chip, while /v1/me names quotes (or a link already asks for quotes).
   const quotesShown = quotesOn(useMeOrNull()?.user.features) || search.quotes === true;
+  // MUT-2171: the Delivery notes chip shows once the business has issued a note (a switch turned off later keeps it); asked only while the type is switchable at all.
+  const rules = useIssuingRules(profile.id);
+  const notesSwitchable = documentTypeSettingsOf(rules.data?.rules).length > 0;
+  const anyNote = useIssuedDocumentList(profile.id, { docType: 'DELIVERY_NOTE' }, notesSwitchable);
+  const notesShown = notesSwitchable && ((anyNote.data?.pages[0]?.items.length ?? 0) > 0 || search.notes === true);
   const listRows = useMemo(() => list.data?.pages.flatMap((page) => page.items) ?? [], [list.data]);
   // MUT-1595: "Show them": the documents a bulk send skipped, each with its reason, in place of the list until cleared.
   const [skipped, setSkipped] = useState<Array<{ id: string; reason: string }> | null>(null);
@@ -131,7 +139,7 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
   // The deep-link page's back link returns to this list with its filters.
   const rememberKey = JSON.stringify({ ...search, doc: undefined });
   useEffect(() => rememberDocumentsList(profile.id, JSON.parse(rememberKey) as Record<string, unknown>), [profile.id, rememberKey]);
-  const narrowed = Boolean(search.state || search.quotes || search.notSent || search.q || search.month);
+  const narrowed = Boolean(search.state || search.quotes || search.notes || search.notSent || search.q || search.month);
 
   // MUT-1594 AC7: which controls are on (never a term or a month), once the person stops changing them; never on first load.
   const filteredKey = JSON.stringify({ state: search.state ?? 'all', not_sent: search.notSent === true, search: Boolean(search.q), sort: search.sort ?? DEFAULT_DOC_SORT, month: Boolean(search.month), from: customerId ? 'client' : 'income' });
@@ -236,9 +244,10 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
         notSent={search.notSent === true}
         showNotSent={canSend}
         disabled={!online}
-        onState={(state) => change({ state, quotes: undefined, quoteState: undefined })}
+        onState={(state) => change({ state, quotes: undefined, quoteState: undefined, notes: undefined })}
         onNotSent={(on) => change({ notSent: on ? true : undefined })}
-        quotes={quotesShown ? { on: search.quotes === true, state: search.quoteState, counts: quoteCounts, onToggle: (on) => change({ quotes: on ? true : undefined, quoteState: undefined, state: undefined }), onState: (quoteState) => change({ quoteState }) } : undefined}
+        notes={notesShown ? { on: search.notes === true, onToggle: (on) => change({ notes: on ? true : undefined, quotes: undefined, quoteState: undefined, state: undefined }) } : undefined}
+        quotes={quotesShown ? { on: search.quotes === true, state: search.quoteState, counts: quoteCounts, onToggle: (on) => change({ quotes: on ? true : undefined, quoteState: undefined, state: undefined, notes: undefined }), onState: (quoteState) => change({ quoteState }) } : undefined}
       />
       {list.isError ? (
         <div role="alert" data-testid="issued-error">
@@ -333,16 +342,26 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
                     {!customerId && <td dir="auto">{customerName(doc)}</td>}
                     <td>{formatDay(doc.documentDate, language)}</td>
                     <td>
-                      <StateChip tone={status.chip.tone} testId="issued-status">
-                        {stateLabel(t, language, status.chip)}
-                      </StateChip>
+                      {/* MUT-2171: a delivery note owes nothing: only a cancelled one carries a chip. */}
+                      {(doc.docType !== 'DELIVERY_NOTE' || status.chip.key === 'CANCELLED') && (
+                        <StateChip tone={status.chip.tone} testId="issued-status">
+                          {stateLabel(t, language, status.chip)}
+                        </StateChip>
+                      )}
                     </td>
                     {canSend && (
                       <td className="hp-issued-row-delivery" data-testid="issued-delivery">
                         {delivery ? t(`hosted.issue.list.delivery.${delivery.emailState === 'BOUNCED' ? 'BOUNCED' : delivery.state}`) : ''}
                       </td>
                     )}
-                    <td className="hp-num">{formatDecimal(doc.gross, doc.currency as Currency, language)}</td>
+                    {/* MUT-2171: a note's amount slot is its quantities, muted, never money and never in a total. */}
+                    {doc.docType === 'DELIVERY_NOTE' && !doc.deliveryNote?.pricesShown ? (
+                      <td className="hp-num hp-muted" data-testid="issued-quantities">
+                        <bdi dir="auto">{quantitySummary(doc.lines)}</bdi>
+                      </td>
+                    ) : (
+                      <td className="hp-num">{formatDecimal(doc.gross, doc.currency as Currency, language)}</td>
+                    )}
                   </tr>
                 );
               })}
