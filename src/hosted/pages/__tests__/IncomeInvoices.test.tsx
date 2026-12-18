@@ -99,12 +99,12 @@ describe('the Invoices tab (AC1, 1a)', () => {
 describe('MUT-1296: Invoices first while the profile issues its invoices elsewhere (P11, S5)', () => {
   const names = (nav: HTMLElement) => within(nav).getAllByRole('tab').map((a) => a.textContent);
 
-  it('switch on + inbox: Invoices · N then Owed, and the pill’s Income opens on Invoices', async () => {
+  it('switch on + inbox: Invoices · N then Owed, and the pill’s Income opens on Owed, not the inbox (MUT-2073, ADR-603)', async () => {
     inboxPortal(OWED, { profile: { issuesInvoicesElsewhere: true } });
     const nav = await tabs();
     await waitFor(() => expect(names(nav)).toEqual(['Invoices · 9', 'Owed', 'Received', 'Documents']));
     const sections = screen.getByRole('navigation', { name: 'Sections' });
-    expect(within(sections).getByRole('link', { name: 'Income' })).toHaveAttribute('href', INVOICES);
+    expect(within(sections).getByRole('link', { name: 'Income' })).toHaveAttribute('href', OWED);
   });
 
   it('switch off: Owed then Invoices, and Income opens on Owed', async () => {

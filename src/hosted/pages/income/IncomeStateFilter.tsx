@@ -1,20 +1,16 @@
-import { useNavigate } from '@tanstack/react-router';
 import { MoreActionsMenu, type MoreAction } from '../../components/MoreActionsMenu';
 import { useLanguage } from '../../../lib/i18n/core';
 import { trackIncomeBucketOpened } from '../../analytics/moneyLists';
-import { pickShellOverlay, type IncomePageSearch } from '../../data/filters';
-import { useProfile } from '../../session/me';
+import type { IncomePageSearch } from '../../data/filters';
 import { incomeStatesFor, useIncomeViewFacts, type IncomeStateValue } from '../views/incomeViews';
 
 /**
  * MUT-2073 (ADR-603, wireframe B): Income's one State filter, the single control over Documents. All · To collect · Collected,
- * To issue (To attach while the profile issues elsewhere) and To review (the invoice inbox, its own page) are its entries; a dot
+ * To issue (To attach while the profile issues elsewhere) and To review (the invoice inbox, or To review's income view, shown in place, MUT-2227) are its entries; a dot
  * on the button says invoices wait. It replaces Income's row of view tabs on a business profile.
  */
 export function IncomeStateFilter({ active, setSearch }: { active: IncomeStateValue; setSearch: (next: IncomePageSearch) => void }) {
-  const profile = useProfile();
   const { t } = useLanguage();
-  const navigate = useNavigate();
   const facts = useIncomeViewFacts();
   const options = incomeStatesFor(facts);
   const labelOf = (option: ReturnType<typeof incomeStatesFor>[number]) =>
@@ -28,9 +24,7 @@ export function IncomeStateFilter({ active, setSearch }: { active: IncomeStateVa
 
   const choose = (value: IncomeStateValue) => {
     if (value === 'to-review') {
-      trackIncomeBucketOpened('to_review');
-      const to = facts.review ? `/p/${profile.id}/review` : `/p/${profile.id}/owed/invoices`;
-      void navigate({ to, search: (prev: Record<string, unknown>) => ({ ...pickShellOverlay(prev), ...(facts.review ? { view: 'income' } : {}) }) } as never);
+      setSearch({ view: 'documents', state: 'to-review' } as IncomePageSearch);
     } else if (value === 'to-issue') {
       trackIncomeBucketOpened('to_issue');
       setSearch({ view: 'to-issue' } as IncomePageSearch);
