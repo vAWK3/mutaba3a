@@ -31,6 +31,8 @@ const DESTINATION_OF_SEGMENT: Record<string, Destination> = {
   // MUT-1491: To review is a tab beside Books check, so Expenses stays lit
   review: 'expenses',
   clients: 'customers',
+  // MUT-2217: the price list sits under Income
+  'price-list': 'income',
 };
 
 /**

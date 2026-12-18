@@ -6956,3 +6956,6 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 
 ## MUT-2214 (quote accept, portal)
 - Page: `src/hosted/pages/quote-link/__tests__/QuoteLinkPage.test.tsx` (token stripped, meta, view count, name rule, accept and lock, failed save, expired, 409, Hebrew RTL, gone). Owner: `src/hosted/pages/views/__tests__/QuoteAccept.test.tsx` (Share link, Mark as accepted and Undo, flag off, cancelled). QA: `qa/features/portal/quote-accept.yaml`, `qa/specs/portal/quote-accept.spec.ts`.
+
+## MUT-2217 (price list, portal)
+- Rules: `data/__tests__/priceList.test.ts`. Drawer: `components/__tests__/IssuePriceList.test.tsx` (suggest, Enter, other currency, Add to price list, duplicate, flag off, order number in the preview). Page: `pages/price-list/__tests__/PriceListPage.test.tsx`. QA: `qa/features/portal/issue-faster.yaml`, `qa/specs/portal/issue-faster.spec.ts`.

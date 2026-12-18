@@ -1022,7 +1022,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       bell_opened: ['portal', 'ios', 'android'],
       bell_item_opened: ['portal', 'ios', 'android'],
       // MUT-2005 integration: the epic's events (customer reminders, saved items, quote links, business papers, repeat schedules, phone picks).
-      saved_item_picked: ['ios', 'android'],
+      saved_item_picked: ['portal', 'ios', 'android'],
       cheque_bounce_sheet_opened: ['ios', 'android'],
       customer_reminder_sent: ['portal', 'ios', 'android'],
       saved_item_created: ['portal', 'ios', 'android'],
@@ -1196,6 +1196,9 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
       // MUT-2167/MUT-2168 (2.185.0, ADR-642): a tax invoice for a receipt or for a transaction invoice's open amount.
       applies_to_type: ['receipt', 'transaction_invoice'],
       // MUT-2143 / MUT-2171 (2.188.0, 2.189.0): a delivery note's facts, as booleans, buckets and a count only.
+      // MUT-2056 (2.202.0): an order number was on the document. MUT-2007 (2.204.0): how many lines came from the price list.
+      has_order_ref: 'boolean',
+      lines_from_saved: ['none', 'one', 'two_to_three', 'four_plus'],
       prices_shown: 'boolean',
       lines_prefilled: 'boolean',
       unit_kind: ['head', 'weight', 'other', 'mixed', 'none'],

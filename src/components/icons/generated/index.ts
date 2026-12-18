@@ -83,6 +83,8 @@ export { PeopleIcon } from './PeopleIcon';
 export { PersonIcon } from './PersonIcon';
 export { PhotoIcon } from './PhotoIcon';
 export { PinIcon } from './PinIcon';
+export { PriceListIcon } from './PriceListIcon';
+export { PriceListRtlIcon } from './PriceListRtlIcon';
 export { PrintIcon } from './PrintIcon';
 export { PrivacyIcon } from './PrivacyIcon';
 export { QuoteIcon } from './QuoteIcon';

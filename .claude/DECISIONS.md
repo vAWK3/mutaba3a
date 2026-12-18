@@ -10604,6 +10604,7 @@ The book reuses the income drawers through a synthetic `HostedProfile` (`clientB
 |---|---|---|---|---|
 | ADR-159 §5 ("money records never enter an email"; no amount, currency or date in mail) | No mail names an amount, a currency, a date or a card | The four `card-trial-*` mails only name the plan, price before VAT, the trial's last day and charge day, the card's last 4 digits, the amount charged and the next payment's day (decision 6); `templates.test.ts` allow-lists exactly these | The terms and Visa's trial rules require the person be told what is charged, when, and to which card; Basel, 2026-12-12 | 2026-12-12 |
 | ADR-681 | The quote page carries its own language deck; the owner marks acceptance in place under the title (MUT-2214, epic MUT-2005, 2026-12-18) |  | 2026-12-18 |
+| ADR-682 | The price list is one combobox in the issue form plus one page under Income; "From your documents" is computed on the client (MUT-2217, epic MUT-2005, 2026-12-18) |  | 2026-12-18 |
 | Basel's 2026-11-02 "no card digits" call on the card-failed mails (MUT-533) | Mails never show the card's digits | Kept for `card-failed*`; the `card-trial-*` mails show the last 4 digits | Basel, 2026-12-12 (deck note, decision 1) | 2026-12-12 |
 
 **Consequences**:
@@ -12211,3 +12212,7 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 **Decision.** W3 final (Basel, 2026-12-18) splits import, export and papers into three settings sections, so papers are the `papers` section after Business details, shown on a business profile when `business_papers` is on, to every role that reads the profile; writes are for owners and co-owners (`profile.owned`), the accountant reads and opens. A row is quiet unless the paper is expiring (30 days out) or expired. The share drawer picks 1, 7 (default) or 30 days and then a channel; the link is made at that tap so no unused link takes one of the 10 live slots, and WhatsApp opens its window in the tap. The public `/bp#token` page reuses the statement link's shell and the visitor's browser language (Arabic when unknown), and says one line when the link is gone. Stop has no Undo (the server has no restore for links); removing a paper does (restore, 30 days).
 **Consequences.** `business_paper_shared` gains `channel` (contract 2.209.0, renumber on merge). Number collision: 690 claimed for this stack; renumber on merge.
+## ADR-682: The price list is one combobox in the issue form plus one page under Income (MUT-2217, epic MUT-2005, 2026-12-18)
+
+**Decision.** A line's description searches the price list (the document's currency first, other currencies with the price left out, then lines typed three times or more in the latest 50 documents). "Add to price list" saves a typed line; the Price list page (Active, Archived, suggestions, New item, Archive with Undo) is reached from the profile's Invoicing section. The order number is an add-row in the same form for the five types that carry it.
+**Consequences.** No server list of suggestions exists; the client counts. VAT is Standard or Exempt (the server has no zero-rate item). Number collision: renumber at integration.
