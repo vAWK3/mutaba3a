@@ -162,6 +162,8 @@ export function customer(i: number) {
     status: 'ACTIVE',
     archivedAt: null,
     taxId: null as string | null,
+    // MUT-1899: the server's derived flag; the fake keeps it in step with taxId on PATCH.
+    noTaxId: true as boolean,
     address: null as string | null,
     documentsPreference: null as string | null,
     country: null as string | null,

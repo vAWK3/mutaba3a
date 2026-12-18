@@ -666,3 +666,49 @@ describe('what the portal’s and the phone’s lists read (MUT-509)', () => {
     expect((await list(w)).items.find((x) => x.id === first)!.duplicateOf).toBeNull();
   });
 });
+
+describe('MUT-1899 link or ask on a Malafat-synced profile whose money MTB3A owns', () => {
+  const synced = (w: World) => {
+    const org = (w.store as unknown as { orgs: Map<string, { memberSyncAt: Date | null; moneyOwnerMtb3aAt: Date | null }> }).orgs.get(w.profileId)!;
+    org.memberSyncAt = new Date('2026-11-12T10:00:00Z');
+    org.moneyOwnerMtb3aAt = new Date('2026-12-18T10:00:00Z');
+  };
+
+  it('links an invoice to the client with its registration number', async () => {
+    const w = await world();
+    const customerId = await client(w, 'בית קפה גמא', REG);
+    synced(w);
+    const [id] = await uploaded(w, ['tax']);
+    const body = await approved(w, { items: [{ id, action: 'add' }] });
+    expect(body.results[0]).toMatchObject({ status: 'approved', outcome: { customerId } });
+  });
+
+  it('asks (CUSTOMER_NOT_FOUND) when no client matches, and creates none', async () => {
+    const w = await world();
+    synced(w);
+    const before = (await w.store.customers.list(w.profileId, {}, { limit: 100, cursor: null })).items.length;
+    const [id] = await uploaded(w, ['tax']);
+    const res = await approve(w, { items: [{ id, action: 'add' }] });
+    expect(res.status, await res.clone().text()).toBe(200);
+    expect((await read(res)).results[0]).toMatchObject({ status: 'refused', reason: 'CUSTOMER_NOT_FOUND' });
+    expect((await w.store.customers.list(w.profileId, {}, { limit: 100, cursor: null })).items.length).toBe(before);
+  });
+
+  it('refuses a client typed in to create, and accepts one picked by id', async () => {
+    const w = await world();
+    const picked = await client(w, 'Someone', '123456782');
+    synced(w);
+    const [a, b] = await uploaded(w, ['tax', 'ir']);
+    const created = await read(await approve(w, { items: [{ id: a, action: 'add', customer: { name: 'New Co', taxId: REG } }] }));
+    expect(created.results[0]).toMatchObject({ status: 'refused', reason: 'CUSTOMER_NOT_FOUND' });
+    const body = await approved(w, { items: [{ id: b, action: 'add', method: 'BANK', customer: { id: picked } }] });
+    expect(body.results[0]).toMatchObject({ status: 'approved', outcome: { customerId: picked } });
+  });
+
+  it('a profile Malafat does not sync still creates the client, as before', async () => {
+    const w = await world();
+    const [id] = await uploaded(w, ['tax']);
+    const body = await approved(w, { items: [{ id, action: 'add' }] });
+    expect(body.results[0]).toMatchObject({ status: 'approved' });
+  });
+});

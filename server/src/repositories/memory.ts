@@ -8492,6 +8492,7 @@ export class MemoryLedgerStore implements LedgerStore {
           customerId = (taxId ? active.find((c) => c.taxId === taxId)?.id : undefined) ?? null;
           if (!customerId && !name) return refused('CUSTOMER_REQUIRED_FOR_OWED');
           customerId ??= clientByName(active.slice(0, CLIENT_NAME_SCAN_MAX).map((c) => ({ id: c.id, name: c.name, taxId: c.taxId ?? null })), name, taxId);
+          if (!customerId && write.customer.findOnly) return refused('CUSTOMER_NOT_FOUND');
         }
         if (!this.orgs.has(organizationId)) throw new ForeignKeyViolation('customers.organizationId');
         break;

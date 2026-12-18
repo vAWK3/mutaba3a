@@ -245,13 +245,16 @@ function clientFor(ctx: ApprovalContext, requested: ApproveItemRequest['customer
   };
   const created = (name: string, taxId: string | null): InboxApprovalCustomer => ({ kind: 'new', customer: { name: name.trim(), email: null, phone: null, notes: null, taxId } });
   if (requested && 'id' in requested) return { kind: 'existing', customerId: requested.id };
+  // MUT-1899 (ADR-649 d8): while Malafat's sync still writes this profile's clients, an import links or asks; it never creates one.
+  const holdsClients = ctx.organization.memberSyncAt !== null;
+  if (requested && holdsClients) throw new Refusal('CUSTOMER_NOT_FOUND');
   if (requested) return created(requested.name, normalized(requested.taxId));
 
   // What was read: a registration number that isn't one (a misread) finds nothing and is not stored.
   const registration = f.billedToRegistrationNo ? pack.taxId.normalize(f.billedToRegistrationNo) : null;
   const name = f.billedToName?.trim() ?? '';
   if (!name && !registration) throw new Refusal('CUSTOMER_REQUIRED_FOR_OWED');
-  return { kind: 'find_or_create', taxId: registration, name };
+  return { kind: 'find_or_create', taxId: registration, name, ...(holdsClients ? { findOnly: true } : {}) };
 }
 
 // ---- Duplicates -----------------------------------------------------------------------------------------------------

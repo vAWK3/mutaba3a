@@ -11682,6 +11682,7 @@ async function inboxCustomerTx(tx: Tx, organizationId: string, customer: InboxAp
     const active = await tx.customer.findMany({ where: { organizationId, status: 'ACTIVE' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: CLIENT_NAME_SCAN_MAX, select: { id: true, name: true, taxId: true } });
     const named = clientByName(active, customer.name, customer.taxId);
     if (named) return { customerId: named, created: false };
+    if (customer.findOnly) throw inboxRefusal('CUSTOMER_NOT_FOUND');
     return { customerId: (await createCustomerTx(tx, { organizationId, name: customer.name, email: null, phone: null, notes: null, taxId: customer.taxId }, at)).id, created: true };
   }
   const marker = await tx.walkInCustomer.findUnique({ where: { organizationId } });

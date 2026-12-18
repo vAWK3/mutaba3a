@@ -11990,7 +11990,8 @@ export type InboxApprovalCustomer =
    * `taxId`; else the one active client whose folded name is `name` (`clientByName`); else a new client with both. No
    * name and no client with the number: CUSTOMER_REQUIRED_FOR_OWED.
    */
-  | { kind: 'find_or_create'; taxId: string | null; name: string };
+  /** MUT-1899 (ADR-649 d8): `findOnly` on a Malafat-synced profile: a client that is not found is CUSTOMER_NOT_FOUND (the person picks one), never created. */
+  | { kind: 'find_or_create'; taxId: string | null; name: string; findOnly?: boolean };
 
 /** The Owed an approval records, its client aside (resolved by `InboxApprovalCustomer`). */
 export type InboxReceivableFields = Omit<CreateAdjustmentReceivableInput, 'organizationId' | 'customerId'>;
