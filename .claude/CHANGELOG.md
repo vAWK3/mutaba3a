@@ -3,6 +3,11 @@
 - Changed: migration `20261218200000_mut2057_cheque_return` (six nullable columns, two CHECKs); `GET /v1/cheques/return-reasons` (pack data, `jurisdictions/il/cheque-return-reasons.json`); `POST /v1/cheques/{id}/bounce` takes an optional `BounceChequeRequest` (day, reason code or OTHER with a note, fee with `saveAsExpense`); the fee becomes an expense in Bank fees; undo-bounce clears the return and removes an unedited fee expense; the cheque reads `returnedOn`, `returnReasonCode`, `returnReason {ar,en,he}`, `returnReasonNote`, `bankFee {amount,currency,expenseId}`; server event `cheque_bounced` (analytics 2.210.0, API 1.490.0-mut2057).
 - Files: `server/src/cheques/return.ts`, `server/src/jurisdictions/il/cheque-return-reasons.{ts,json}`, `server/src/routes/cheques.ts`, `server/src/repositories/{ports,memory,prisma,prisma-records-export}.ts`, `server/prisma/`, `server/src/schemas.ts`, `docs/analytics/events.json`, tests in `server/src/__tests__/routes-cheques.test.ts`, `store-contract-cheques.ts`, `jurisdictions/il/__tests__/cheque-return-reasons.test.ts`.
 - Not here: the document log line with the reason; the phone shows the new fields (MUT-2221).
+## 2026-12-18 - Portal (MUT-2139) + QA specs: Suggested shows on an empty Categories drawer; 7 release-QA spec-drift fixes
+
+- Why: Basel decided the 7 drift cases from the after-web-v0.19.1 QA run. Product: a business with no categories saw only "No categories yet" and never the Suggested offers.
+- Changed: `CategoriesDrawer` Empty state renders `CategorySuggested` above it (category_setup only; same component and copy); its New category action stays. Specs: categories picker-groups, match-other-language and new-inline locators scoped to the category listbox and `exact` Add; delivery-note switch-owner Tax invoice chip no longer matches Tax invoice/receipt; get-started card-appears and dismiss-removes expect "Scan your first document" (MUT-2035).
+- Files: `src/hosted/components/CategoriesDrawer.tsx`, `src/hosted/components/__tests__/CategoriesDrawerSuggested.test.tsx`, `qa/specs/portal/{categories,delivery-note,get-started}.spec.ts`.
 
 ## 2026-12-18 - API (MUT-2178, release fix): papers/from-receipt answers 404 while RECEIPTS_LIBRARY is off
 
