@@ -202,3 +202,19 @@ Accepted from the ux-architect (each *pending Basel* where it changes what peopl
 - *Analytics privacy:* category names are never sent; only `place`, counts and template keys.
 - *Flag:* `CATEGORY_SETUP` hides the client UI until both surfaces are ready; the server ships
   unflagged (additive) so the phone can build against it.
+
+## Revision 2: Basel's answers (2026-12-18)
+
+- Picks: form **A**, setup **A**, header **A**. Words approved (Review Desk `text-MUT-2136`). Rules approved:
+  templates switch off what doesn't fit; icons on group headers only; work clothes and worker meals in
+  Employee expenses; farm template for sheep.
+- **Group order (his words: "general first, and specific (construction/animals/legal/accounting services) later"):**
+  Workplace, Workers, Vehicles & transport, Tech, Services & fees, Marketing, then Animals, Farm upkeep,
+  Legal & accounting (new specific group for the six law-firm entries; ar/he name on the Review Desk),
+  then Other. `CATEGORY_GROUPS` carries `kind: general|specific`.
+- Moments pass: brief `$OPS/state/claude-design/MUT-1402-category-groups/` (D1 workplace, D2 truck,
+  D3 devices, D4 services, D5 megaphone, D6 animals, D7 tools, D8 scales; reuse `employees`, `tag`),
+  inbox `mut-2136-1218125135`. Haptics on MUT-2203 (light impact on create/restore) and MUT-2204
+  (selection click on the switch); none on the portal. MUT-2138, MUT-2139, MUT-2203, MUT-2205 build
+  only after D1–D8 are picked (group headers never ship with a mix or placeholders).
+- All eight tickets Planned.
