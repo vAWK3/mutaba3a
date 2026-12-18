@@ -10595,6 +10595,7 @@ The book reuses the income drawers through a synthetic `HostedProfile` (`clientB
 | Overridden | What it said | Replaced by | Why | Date |
 |---|---|---|---|---|
 | ADR-159 §5 ("money records never enter an email"; no amount, currency or date in mail) | No mail names an amount, a currency, a date or a card | The four `card-trial-*` mails only name the plan, price before VAT, the trial's last day and charge day, the card's last 4 digits, the amount charged and the next payment's day (decision 6); `templates.test.ts` allow-lists exactly these | The terms and Visa's trial rules require the person be told what is charged, when, and to which card; Basel, 2026-12-12 | 2026-12-12 |
+| ADR-682 | The price list is one combobox in the issue form plus one page under Income; "From your documents" is computed on the client (MUT-2217, epic MUT-2005, 2026-12-18) |  | 2026-12-18 |
 | Basel's 2026-11-02 "no card digits" call on the card-failed mails (MUT-533) | Mails never show the card's digits | Kept for `card-failed*`; the `card-trial-*` mails show the last 4 digits | Basel, 2026-12-12 (deck note, decision 1) | 2026-12-12 |
 
 **Consequences**:
@@ -12045,3 +12046,8 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 **Decision.** A saved item (`saved_items`) holds names per language, kind, price with its currency, whether VAT is included, an exempt flag and a unit. It fills a document line by copy: the issued line keeps its own text and prices, and the item only counts its use (`useCount`, `lastUsedAt`), so editing or archiving an item can never change an issued document. The VAT rate is never stored on the item: it stays dated and is read on the document's date. Items are archived, never deleted. The same normalised name, currency and price is one item (409 `SAVED_ITEM_EXISTS`). The cap is plan data (`savedItemsMax`, 500 on every plan, MUT-949). Dark behind `SAVED_ITEMS`.
 **Consequences.** One additive table, five routes, a plan-limit field, analytics contract 2.204.0. The records file and signed-out local mode do not carry items yet.
+
+## ADR-682: The price list is one combobox in the issue form plus one page under Income (MUT-2217, epic MUT-2005, 2026-12-18)
+
+**Decision.** A line's description searches the price list (the document's currency first, other currencies with the price left out, then lines typed three times or more in the latest 50 documents). "Add to price list" saves a typed line; the Price list page (Active, Archived, suggestions, New item, Archive with Undo) is reached from the profile's Invoicing section. The order number is an add-row in the same form for the five types that carry it.
+**Consequences.** No server list of suggestions exists; the client counts. VAT is Standard or Exempt (the server has no zero-rate item). Number collision: renumber at integration.

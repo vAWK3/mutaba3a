@@ -1448,6 +1448,14 @@ export const api = {
   /** MUT-662 (D18): cancels a payment request with a record of its own; no Undo. The same key returns the same result. */
   cancelPaymentRequest: (profileId: string, documentId: string, reason: string | null, idempotencyKey: string) =>
     request<IssuedDocument>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/cancel`, { profileId, body: { reason }, idempotencyKey }),
+  /** MUT-2217 (MUT-2007): the profile's price list (saved items). */
+  savedItems: (profileId: string, query: { q?: string; currency?: string; includeArchived?: 'true'; limit?: number } = {}, signal?: AbortSignal) =>
+    request<{ items: Schemas['SavedItem'][] }>('GET', '/v1/saved-items', { profileId, query, signal }),
+  createSavedItem: (profileId: string, body: Schemas['CreateSavedItemRequest']) => request<Schemas['SavedItem']>('POST', '/v1/saved-items', { profileId, body }),
+  updateSavedItem: (profileId: string, itemId: string, version: number, body: Schemas['UpdateSavedItemRequest']) =>
+    request<Schemas['SavedItem']>('PATCH', `/v1/saved-items/${encodeURIComponent(itemId)}`, { profileId, body, ifMatchVersion: String(version) }),
+  archiveSavedItem: (profileId: string, itemId: string) => request<Schemas['SavedItem']>('POST', `/v1/saved-items/${encodeURIComponent(itemId)}/archive`, { profileId, body: {} }),
+  restoreSavedItem: (profileId: string, itemId: string) => request<Schemas['SavedItem']>('POST', `/v1/saved-items/${encodeURIComponent(itemId)}/restore`, { profileId, body: {} }),
   /** The draft PDF (watermarked), as a file. */
   draftPdf: async (profileId: string, body: IssueDocumentRequest) =>
     (await send('POST', '/v1/issued-documents/preview/pdf', { profileId, body, accept: 'application/pdf' })).blob(),

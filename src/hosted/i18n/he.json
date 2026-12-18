@@ -27,6 +27,56 @@
     "loadingSlow": "עדיין נטען…"
   },
   "hosted": {
+      "priceList": {
+        "title": "מחירון",
+        "noName": "אין שם ב{language}",
+        "lang": {
+          "ar": "ערבית",
+          "en": "אנגלית",
+          "he": "עברית"
+        },
+        "saveLine": "הוספה למחירון",
+        "savedToast": "נוסף למחירון",
+        "exists": "כבר קיים במחירון",
+        "failed": "לא נשמר. נסו שוב.",
+        "changedMeanwhile": "השתנה בינתיים. פתחו מחדש.",
+        "newItem": "פריט חדש",
+        "editItem": "עריכת פריט",
+        "save": "שמירה",
+        "suggestedTitle": "הצעות",
+        "suggested": {
+          "one": "כתבת את זה פעם אחת",
+          "two": "כתבת את זה פעמיים",
+          "other": "כתבת את זה {count} פעמים"
+        },
+        "active": "פעילים",
+        "archived": "בארכיון",
+        "search": "חיפוש",
+        "unreachable": "לא ניתן לטעון את המחירון.",
+        "retry": "נסו שוב",
+        "noMatch": "לא נמצא דבר",
+        "empty": "עדיין אין פריטים",
+        "kind": {
+          "SERVICE": "שירות",
+          "GOODS": "טובין"
+        },
+        "vat": "מע״מ",
+        "vatStandard": "מע״מ 18%",
+        "vatExempt": "פטור",
+        "used": {
+          "one": "שימוש פעם אחת",
+          "two": "שימוש פעמיים",
+          "other": "שימוש {count} פעמים"
+        },
+        "archivedToast": "{name} הועבר לארכיון",
+        "undo": "ביטול",
+        "archive": "העברה לארכיון",
+        "restore": "שחזור",
+        "nameIn": "שם ({language})",
+        "nameRequired": "יש להקליד שם",
+        "currency": "מטבע",
+        "unit": "יחידה"
+      },
     "officeBook": {
       "recordIncome": "רישום הכנסה",
       "band": "כרטסת {client}",
@@ -5391,6 +5441,8 @@
       "lines": "שורות",
       "pricesIncludeVat": "המחירים כוללים מע״מ",
       "description": "תיאור",
+      "orderRef": "מס׳ ההזמנה של הלקוח",
+      "orderRefAdd": "+ מס׳ ההזמנה של הלקוח",
       "descriptionRequired": "תארו את השורה הזו.",
       "quantity": "כמות",
       "price": "מחיר",

@@ -27,6 +27,62 @@
     "loadingSlow": "ما زلنا نحمّل…"
   },
   "hosted": {
+      "priceList": {
+        "title": "قائمة الأسعار",
+        "noName": "بلا اسم {language}",
+        "lang": {
+          "ar": "العربية",
+          "en": "الإنجليزية",
+          "he": "العبرية"
+        },
+        "saveLine": "إضافة إلى قائمة الأسعار",
+        "savedToast": "أُضيف إلى قائمة الأسعار",
+        "exists": "موجود في قائمة الأسعار",
+        "failed": "لم يُحفظ. حاول مجددًا.",
+        "changedMeanwhile": "تغيّر في الأثناء. افتحه من جديد.",
+        "newItem": "بند جديد",
+        "editItem": "تعديل البند",
+        "save": "حفظ",
+        "suggestedTitle": "مقترح",
+        "suggested": {
+          "zero": "كتبته {count} مرة",
+          "one": "كتبته مرة واحدة",
+          "two": "كتبته مرتين",
+          "few": "كتبته {count} مرات",
+          "many": "كتبته {count} مرة",
+          "other": "كتبته {count} مرة"
+        },
+        "active": "فعّالة",
+        "archived": "مؤرشفة",
+        "search": "بحث",
+        "unreachable": "تعذّر تحميل قائمة الأسعار.",
+        "retry": "حاول مجددًا",
+        "noMatch": "لا نتائج",
+        "empty": "لا بنود بعد",
+        "kind": {
+          "SERVICE": "خدمة",
+          "GOODS": "بضاعة"
+        },
+        "vat": "ضريبة القيمة المضافة",
+        "vatStandard": "ضريبة 18%",
+        "vatExempt": "معفى",
+        "used": {
+          "zero": "استُعمل {count} مرة",
+          "one": "استُعمل مرة واحدة",
+          "two": "استُعمل مرتين",
+          "few": "استُعمل {count} مرات",
+          "many": "استُعمل {count} مرة",
+          "other": "استُعمل {count} مرة"
+        },
+        "archivedToast": "أُرشف {name}",
+        "undo": "تراجع",
+        "archive": "أرشفة",
+        "restore": "استعادة",
+        "nameIn": "الاسم ({language})",
+        "nameRequired": "اكتب اسمًا",
+        "currency": "العملة",
+        "unit": "الوحدة"
+      },
     "officeBook": {
       "recordIncome": "تسجيل دخل",
       "band": "دفتر {client}",
@@ -5472,6 +5528,8 @@
       "lines": "البنود",
       "pricesIncludeVat": "الأسعار تشمل ضريبة القيمة المضافة",
       "description": "الوصف",
+      "orderRef": "رقم طلبية الزبون",
+      "orderRefAdd": "+ رقم طلبية الزبون",
       "descriptionRequired": "أدخِل وصف هذا البند.",
       "quantity": "الكمية",
       "price": "السعر",

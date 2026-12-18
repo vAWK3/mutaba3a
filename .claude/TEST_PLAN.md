@@ -6944,3 +6944,6 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `IncomeDocuments.test.tsx`: To review sets `state=to-review` and shows the inbox list with no tabs, `money_list_viewed to_review`; `/owed/invoices?filter=` redirects there with the filter; review inbox on: no `/review` navigation, no tabs.
 - `IncomeInvoices.test.tsx`: the pill opens `/owed`.
 - QA (not run, sprint): `portal.income-documents.to-review-in-place`.
+
+## MUT-2217 (price list, portal)
+- Rules: `data/__tests__/priceList.test.ts`. Drawer: `components/__tests__/IssuePriceList.test.tsx` (suggest, Enter, other currency, Add to price list, duplicate, flag off, order number in the preview). Page: `pages/price-list/__tests__/PriceListPage.test.tsx`. QA: `qa/features/portal/issue-faster.yaml`, `qa/specs/portal/issue-faster.spec.ts`.

@@ -27,6 +27,54 @@
     "loadingSlow": "Still loading…"
   },
   "hosted": {
+      "priceList": {
+        "title": "Price list",
+        "noName": "No {language} name",
+        "lang": {
+          "ar": "Arabic",
+          "en": "English",
+          "he": "Hebrew"
+        },
+        "saveLine": "Add to price list",
+        "savedToast": "Added to price list",
+        "exists": "Already in the price list",
+        "failed": "Not saved. Try again.",
+        "changedMeanwhile": "Changed meanwhile. Reopen it.",
+        "newItem": "New item",
+        "editItem": "Edit item",
+        "save": "Save",
+        "suggestedTitle": "Suggested",
+        "suggested": {
+          "one": "You wrote it {count} time",
+          "other": "You wrote it {count} times"
+        },
+        "active": "Active",
+        "archived": "Archived",
+        "search": "Search",
+        "unreachable": "Couldn't load the price list.",
+        "retry": "Try again",
+        "noMatch": "Nothing found",
+        "empty": "No items yet",
+        "kind": {
+          "SERVICE": "Service",
+          "GOODS": "Goods"
+        },
+        "vat": "VAT",
+        "vatStandard": "VAT 18%",
+        "vatExempt": "Exempt",
+        "used": {
+          "one": "Used {count} time",
+          "other": "Used {count} times"
+        },
+        "archivedToast": "{name} archived",
+        "undo": "Undo",
+        "archive": "Archive",
+        "restore": "Restore",
+        "nameIn": "Name ({language})",
+        "nameRequired": "Type a name",
+        "currency": "Currency",
+        "unit": "Unit"
+      },
     "officeBook": {
       "recordIncome": "Record income",
       "band": "{client} · client book",
@@ -5169,6 +5217,8 @@
       "lines": "Lines",
       "pricesIncludeVat": "Prices include VAT",
       "description": "Description",
+      "orderRef": "Customer’s order no.",
+      "orderRefAdd": "+ Customer’s order no.",
       "descriptionRequired": "Describe this line.",
       "quantity": "Quantity",
       "price": "Price",

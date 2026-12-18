@@ -64,6 +64,7 @@ import { VerifySenderPage } from './pages/verify-sender/VerifySenderPage';
 import { DeviceCheckPage } from './pages/device-check/DeviceCheckPage';
 import { ShareLinkPage } from './pages/share-link/ShareLinkPage';
 import { StatementLinkPage } from './pages/statement-link/StatementLinkPage';
+import { PriceListPage } from './pages/price-list/PriceListPage';
 import { ClientBooksPage } from './pages/client-books/ClientBooksPage';
 import { ClientBookPage } from './pages/client-books/ClientBookPage';
 import { ClientDetailsPage } from './pages/client-books/ClientDetailsPage';
@@ -388,6 +389,16 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     validateSearch: parseDocuments,
     component: function Documents() {
       return <DocumentsPage filters={omitShellOverlay(documentsRoute.useSearch())} setFilters={useReplaceSearch()} />;
+    },
+  });
+
+  /** MUT-2217 (W2): the Price list, a page under Income. */
+  const priceListRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/price-list',
+    component: function PriceList() {
+      return <PriceListPage profile={useProfile()} />;
     },
   });
 
@@ -1082,6 +1093,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         needsReceiptRoute,
         approvalRoute,
         conversionsRoute,
+        priceListRoute,
         ...youRoutes.map((route) => route.inProfile),
         ...settingsRoutes.map((route) => route.inProfile),
         ...youProfilesRedirects.map((route) => route.inProfile),
