@@ -527,3 +527,10 @@ Server data (`server/src/expenses/presets.ts`, `category-groups.ts`, `templates.
 | template-farm | Farm & livestock | مزرعة ومواشي | חקלאות ובעלי חיים | Sheep (Basel, 2026-12-18). |
 
 Template entries (wholesale, services, farm) are listed with their three names in `presets.ts` (`WHOLESALE_ENTRIES`, `SERVICES_ENTRIES`, `FARM_ENTRIES`), copied from the Review Desk file `state/review/mut-2136-categories-expense-form-copy.md`.
+
+## Website and saved items (MUT-2005)
+
+| id | en | ar | he | register | ar source | official source | replaces (ships today) | avoid | note |
+|---|---|---|---|---|---|---|---|---|---|
+| price-list | Price list | قائمة الأسعار | מחירון | common | - | none: MUT-2217 | - | - | The page of saved items (name, price, currency, VAT). Draft until Basel approves. |
+| end-of-month | End of month | آخر الشهر (جاري) | סוף החודש (שוטף) | common | - | Commercial term | - | ar: شوطف | A payment term counted from the last day of the invoice month: جاري+60 / End of month + 60 / שוטף+60. The Hebrew loanword never appears in Arabic or English (MUT-2020). Draft until Basel approves. |

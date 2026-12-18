@@ -36,13 +36,28 @@ export interface SeoPage {
 }
 
 /** A path template `src/main.tsx` renders: the registry's paths with any version folded into `:version`. */
-export type PageTemplate = '/' | '/privacy' | '/terms' | '/terms/:version' | '/partner-terms' | '/help' | '/help/:slug';
+export type PageTemplate =
+  | '/'
+  | '/privacy'
+  | '/terms'
+  | '/terms/:version'
+  | '/partner-terms'
+  | '/help'
+  | '/help/:slug'
+  | '/tools'
+  | '/tools/:slug'
+  | '/features'
+  | '/features/:slug'
+  | '/blog'
+  | '/blog/:slug';
 
 /** What the registry is built from: the released terms versions (from the terms manifest) and the help pages. */
 export interface PageSources {
   termsVersions: readonly string[];
   /** The help centre's pages (`helpSeoPages`, MUT-692); none until a page is published. */
   help?: readonly SeoPage[];
+  /** The Tools, Features and Blog pages (`siteSeoPages`, MUT-2020, 2021, 2022). */
+  site?: readonly SeoPage[];
 }
 
 const LANDING = { languages: LANDING_LANGUAGES, inSitemap: true } as const;
@@ -82,7 +97,7 @@ export function landingPages({ termsVersions }: PageSources): SeoPage[] {
 
 /** Every website page, from every source. Throws on a path listed twice or a page with no languages. */
 export function sitePages(sources: PageSources): SeoPage[] {
-  const pages = [...landingPages(sources), ...(sources.help ?? [])];
+  const pages = [...landingPages(sources), ...(sources.help ?? []), ...(sources.site ?? [])];
   const seen = new Set<string>();
   for (const page of pages) {
     if (seen.has(page.path)) throw new Error(`page registry: ${page.path} is listed twice`);
@@ -104,6 +119,8 @@ export function templateOf(path: string): PageTemplate | null {
   if (/^\/terms\/[^/]+$/.test(path)) return '/terms/:version';
   if (path === '/help') return '/help';
   if (/^\/help\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path)) return '/help/:slug';
+  const section = /^\/(tools|features|blog)(?:\/([a-z0-9]+(?:-[a-z0-9]+)*))?$/.exec(path);
+  if (section) return (section[2] ? `/${section[1]}/:slug` : `/${section[1]}`) as PageTemplate;
   return null;
 }
 
@@ -117,4 +134,11 @@ export const TEMPLATE_LANGUAGES: Readonly<Record<PageTemplate, readonly SiteLang
   // A help page that lacks the URL's language renders its "in Arabic and English" page; an unknown slug its 404
   '/help': HELP_LANGUAGES,
   '/help/:slug': HELP_LANGUAGES,
+  // MUT-2020, 2021, 2022: the tools, features and blog pages, each in all three languages
+  '/tools': HELP_LANGUAGES,
+  '/tools/:slug': HELP_LANGUAGES,
+  '/features': HELP_LANGUAGES,
+  '/features/:slug': HELP_LANGUAGES,
+  '/blog': HELP_LANGUAGES,
+  '/blog/:slug': HELP_LANGUAGES,
 };
