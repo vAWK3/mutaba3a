@@ -4,6 +4,11 @@
 - Files: `src/hosted/pages/check/{BooksCheck.tsx,recordSearch.ts,useR17Text.ts}`, `src/hosted/data/{heldExpenseDelete,vatAtRiskQueries}.ts`, `src/hosted/lib/expenseRevert.ts`, `src/hosted/components/{Toast,ExpenseDrawer}.tsx`, `src/hosted/pages/views/ReceiptReview.tsx`, `src/hosted/router.tsx`, `src/hosted/api/client.ts`, `src/hosted/analytics/portalAnalytics.ts`, `docs/analytics/events.json`, `.claude/DECISIONS.md` (ADR-647), `qa/features/portal/books-check.yaml`.
 - Tests: `BooksCheckUndoUrl.test.tsx` (10), `Toast.test.tsx` (onClose, 3), `expenseRevert.test.ts` (4), `BooksCheckRecords.test.tsx` (held delete), `analytics-taxonomy.test.ts`. QA: `portal.books-check.record-address`, `undo-record`, not recorded (sprint).
 
+## 2026-12-18 - QA (MUT-2127, epic MUT-2120): catalog and specs for MUT-2134
+- Changed: four `portal.settings.settings-first-entry-*` features (asks and opens on the pick; once, answer in Ways to log; Not now asks again; one shown profile never asks) with specs in `settings.spec.ts`; phone: four scenarios added to `ios.profiles.default-profile`.
+- QA: not run (Basel, 2026-12-18: specs and scenarios now, QA later). `release-qa lint` clean. Run note: `--attach` needs the portal dev server on :5175 (`vite --config qa/support/qa.vite.ts --mode hosted`, role portal).
+- Files: `qa/features/portal/settings.yaml`, `qa/specs/portal/settings.spec.ts`; phone `qa/features/ios/profiles.yaml`, `integration_test/qa/profiles_default_profile_scenario.dart`.
+
 ## 2026-12-18 - Phone (MUT-2094, epic MUT-2086, pick B): Books check records open from the finding sheet
 - Why: phone parity with MUT-2091. Built in mutaba3a-flutter (6aa38148): records open their sheets (expense Edit/Delete, the receipt viewer), the row re-checks, R2 Remove sends `excludeReceiptIds`, Ignore on every rule, the four 2.195.0 events.
 - Files here: `.claude/designs/mut-2086-books-check-actionable.md` (MUT-2094 decisions, phone QA scenario). No QA (sprint).
