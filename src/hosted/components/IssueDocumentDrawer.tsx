@@ -82,6 +82,8 @@ export interface IssueStart {
   originalId?: string;
   /** A receipt: the open tax invoice it pays; a receipt or invoice-receipt: the payment request it settles (MUT-662). A tax invoice (MUT-2167/2168): the receipt it documents, or the transaction invoice whose open amount it bills. */
   appliesToDocumentId?: string;
+  /** MUT-2167/2168 (contract 2.185.0): what a tax invoice's `appliesToDocumentId` is, for `document_issued.applies_to_type`; counted only, never sent to the API. */
+  appliesToType?: 'receipt' | 'transaction_invoice';
   lines?: Line[];
   /** A receipt paying an invoice: the remaining amount. */
   amount?: string;
@@ -660,6 +662,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             doc_type: doc.docType.toLowerCase(),
             // MUT-2141 (contract 2.181.0): how the type and the customer were set; never the customer.
             ...(issueFirst ? { type_source: chosenType && chosenType !== openedType ? 'chosen' : openedSource, type_kept: !chosenType || chosenType === openedType, suggested_type: suggestedTypeProp, buyer_step: start.customerId ? 'preset' : !customerId ? 'skipped' : buyerHow.current } : {}),
+            ...(doc.docType === 'TAX_INVOICE' && start.appliesToDocumentId && start.appliesToType ? { applies_to_type: start.appliesToType } : {}),
             allocation: doc.allocationSource === 'API' ? 'api' : doc.allocationSource === 'MANUAL' ? 'manual' : 'none',
             // MUT-1966 (contract 2.152.0): why no allocation number was requested, from the preview the person saw.
             allocation_skipped: allocationSkipped === null || doc.allocationSource ? 'none' : allocationSkipped.reason === 'NO_CUSTOMER' ? 'no_customer' : 'customer_no_number',
