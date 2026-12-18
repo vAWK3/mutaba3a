@@ -33027,7 +33027,7 @@ export interface paths {
         };
         /**
          * The issued documents a paper probably belongs to (MUT-2176)
-         * @description The "Matches" group of the Link to… picker: the profile's newest issued documents ranked by the shared matcher against what the paper names (party, number, amount, date within 14 days). It only orders the choices; nothing links without a person's tap. At most 20. 404 while LINKED_PAPERS is off. Since 1.470.0-mut2176.
+         * @description The "Matches" group of the Link to… picker: the profile's newest issued documents ranked by the shared matcher against what the paper names (party, number, amount, date within 14 days). It only orders the choices; nothing links without a person's tap. At most 20. Needs the right to issue (an accountant's read grant is refused). 404 while LINKED_PAPERS is off. Since 1.470.0-mut2176.
          */
         get: {
             parameters: {
@@ -38116,6 +38116,209 @@ export interface paths {
                 };
                 /** @description JOBS_NOT_CONFIGURED, or the intake is not configured */
                 503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/list-exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export a list as CSV or Excel, as filtered on screen
+         * @description The list's own route is read with `filters` (the same query it takes, so 422 and 403 are its own), page by page, so the rows are the list's rows. Up to 20000 rows (422 EXPORT_TOO_LARGE with `count`, at least that many: narrow the filter). CSV: UTF-8 with a BOM and the formula guard; XLSX: right to left for ar and he. Each amount in its own currency with a currency column. Answers a 120-second ticket for the stream. income = the Income list (`/v1/receivables`). Since 1.492.0-mut2211, contract 2.212.0; 404 while LIST_EXPORT is off.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ListExportRequest"];
+                };
+            };
+            responses: {
+                /** @description The file is ready */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ListExportStarted"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/list-exports/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The same, by link: ?ticket=
+         * @description For a browser download. As the POST.
+         */
+        get: {
+            parameters: {
+                query: {
+                    ticket: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The file, as an attachment */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                        "text/csv": string;
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * The file a list export ticket names, once
+         * @description The ticket in the body, within 120 seconds. The file is removed as it is served: a second call, an expired or a forged ticket is one answer, 404 DOWNLOAD_UNAVAILABLE. Since 1.492.0-mut2211.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ListExportStreamRequest"];
+                };
+            };
+            responses: {
+                /** @description The file, as an attachment */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                        "text/csv": string;
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -78029,6 +78232,36 @@ export interface components {
             duplicates: number;
             retried: number;
             rowsDeleted: number;
+        };
+        /** @description MUT-2211: the file is ready for 120 seconds; `rows` are the data rows in it. */
+        ListExportStarted: {
+            ticket: string;
+            /** Format: date-time */
+            expiresAt: string;
+            rows: number;
+            filename: string;
+        };
+        ListExportRequest: {
+            /** @enum {string} */
+            list: "income" | "expenses" | "customers" | "documents" | "suppliers";
+            /** @enum {string} */
+            format: "csv" | "xlsx";
+            /**
+             * @description The headers' language; an Arabic or Hebrew XLSX is right to left.
+             * @default en
+             * @enum {string}
+             */
+            language: "ar" | "en" | "he";
+            /**
+             * @description The query the list route takes, as the screen sends it (repeatable keys as arrays). `limit`, `cursor` and `count` are ignored.
+             * @default {}
+             */
+            filters: {
+                [key: string]: string | number | boolean | string[];
+            };
+        };
+        ListExportStreamRequest: {
+            ticket: string;
         };
         StatementSchedule: {
             accounts: components["schemas"]["StatementScheduleItem"][];

@@ -1,5 +1,5 @@
 {
-  "version": "2.202.0",
+  "version": "2.212.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2982,6 +2982,15 @@
     }
   },
   "serverEvents": {
+    "list_exported": {
+      "description": "MUT-2211 (epic MUT-2005, contract 2.212.0): a person exported a list as CSV or Excel (POST /v1/list-exports), once per export, from the portal or the phone. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never a row, a filter value or an id.",
+      "properties": {
+        "list": { "type": "enum", "values": ["income", "expenses", "customers", "documents", "suppliers"], "description": "Which list." },
+        "format": { "type": "enum", "values": ["csv", "xlsx"], "description": "The file's format." },
+        "rows_bucket": { "type": "enum", "values": ["0", "1-10", "11-50", "51-200", "201-1000", "1001-20000"], "description": "Data rows in the file." },
+        "filtered": { "type": "boolean", "description": "The list was narrowed by at least one filter." }
+      }
+    },
     "agent_access_switched": {
       "description": "MUT-1158 (epic MUT-432, contract 2.136.0): the person turned their own Claude switch on or off (PUT /v1/me/agent-access), once per call from the portal or the phone. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never an agent's name, a client or an id.",
       "properties": {

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.476.0-mut2136
+  version: 1.492.0-mut2211
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -26880,6 +26880,72 @@ components:
         - duplicates
         - retried
         - rowsDeleted
+    ListExportStarted:
+      type: object
+      properties:
+        ticket:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        rows:
+          type: integer
+        filename:
+          type: string
+      required:
+        - ticket
+        - expiresAt
+        - rows
+        - filename
+      description: "MUT-2211: the file is ready for 120 seconds; `rows` are the data rows in it."
+    ListExportRequest:
+      type: object
+      properties:
+        list:
+          type: string
+          enum:
+            - income
+            - expenses
+            - customers
+            - documents
+            - suppliers
+        format:
+          type: string
+          enum:
+            - csv
+            - xlsx
+        language:
+          type: string
+          enum:
+            - ar
+            - en
+            - he
+          default: en
+          description: The headers' language; an Arabic or Hebrew XLSX is right to left.
+        filters:
+          type: object
+          additionalProperties:
+            anyOf:
+              - type: string
+              - type: number
+              - type: boolean
+              - type: array
+                items:
+                  type: string
+          default: {}
+          description: The query the list route takes, as the screen sends it (repeatable keys as arrays). `limit`, `cursor` and `count` are ignored.
+      required:
+        - list
+        - format
+    ListExportStreamRequest:
+      type: object
+      properties:
+        ticket:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      required:
+        - ticket
     StatementSchedule:
       type: object
       properties:
@@ -69134,6 +69200,139 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "503":
           description: JOBS_NOT_CONFIGURED, or the intake is not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/list-exports:
+    post:
+      tags:
+        - Your data
+      summary: Export a list as CSV or Excel, as filtered on screen
+      description: "The list's own route is read with `filters` (the same query it takes, so 422 and 403 are its own), page by page, so the rows are the list's rows. Up to 20000 rows (422 EXPORT_TOO_LARGE with `count`, at least that many: narrow the filter). CSV: UTF-8 with a BOM and the formula guard; XLSX: right to left for ar and he. Each amount in its own currency with a currency column. Answers a 120-second ticket for the stream. income = the Income list (`/v1/receivables`). Since 1.492.0-mut2211, contract 2.212.0; 404 while LIST_EXPORT is off."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ListExportRequest"
+      responses:
+        "200":
+          description: The file is ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListExportStarted"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/list-exports/stream:
+    post:
+      tags:
+        - Your data
+      summary: The file a list export ticket names, once
+      description: "The ticket in the body, within 120 seconds. The file is removed as it is served: a second call, an expired or a forged ticket is one answer, 404 DOWNLOAD_UNAVAILABLE. Since 1.492.0-mut2211."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ListExportStreamRequest"
+      responses:
+        "200":
+          description: The file, as an attachment
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    get:
+      tags:
+        - Your data
+      summary: "The same, by link: ?ticket="
+      description: For a browser download. As the POST.
+      security: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 2000
+          required: true
+          name: ticket
+          in: query
+      responses:
+        "200":
+          description: The file, as an attachment
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
           content:
             application/json:
               schema:

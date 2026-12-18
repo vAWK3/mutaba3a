@@ -1,3 +1,8 @@
+## 2026-12-18 - API (MUT-2211, epic MUT-2005): export the Income, Expenses, Customers, Documents and Suppliers lists as CSV or Excel
+- Why: no list export existed; the file has to be exactly what the screen shows (ADR-672).
+- Changed: `POST /v1/list-exports` (reads the list's own route with the screen's filters, writes the file, answers a 120-second ticket), `POST` and `GET /v1/list-exports/stream` (the file once); CSV with BOM and formula guard, XLSX right to left for ar and he; 20,000-row cap (422 EXPORT_TOO_LARGE); flag `LIST_EXPORT` (`list_export` in /v1/me); bucket lifecycle rule for `list-exports/`; analytics `list_exported` (2.212.0, API 1.492.0-mut2211).
+- Files: `server/src/list-exports/**`, `server/src/routes/list-exports.ts`, `server/src/period-pack/index.ts` (exports), `server/src/schemas.ts`, `server/infrastructure/terraform/main.tf`, `docs/analytics/events.json`, `server/src/__tests__/routes-list-exports.test.ts`.
+
 ## 2026-12-18 - Portal (MUT-2139) + QA specs: Suggested shows on an empty Categories drawer; 7 release-QA spec-drift fixes
 
 - Why: Basel decided the 7 drift cases from the after-web-v0.19.1 QA run. Product: a business with no categories saw only "No categories yet" and never the Suggested offers.

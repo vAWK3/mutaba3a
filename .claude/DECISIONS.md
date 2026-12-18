@@ -12035,3 +12035,16 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 **Consequences.** One small column on `expense_categories`, one on `organizations`, three routes, analytics contract 2.202.0. More templates add entries and a specific group without moving the general order.
 **Consequences.** One small column on `expense_categories`, one on `organizations`, three routes, analytics contract 2.201.0. More templates add entries and a specific group without moving the general order.
+
+## ADR-672: A list export reads the list's own route, so its rows are the list's rows (MUT-2211, epic MUT-2005, 2026-12-18)
+
+**Context.** iCount has an Excel icon on every list; MTB3A had the period report, the records file and the statement CSV, no list export. The filters of Income, Expenses, Customers, Documents and Suppliers live inside five route handlers (store guards, accountant views, externals, states). (Contract 2.212.0, API 1.492.0 and ADR-672 are the next free numbers at build time.)
+
+**Decisions.**
+1. **The export calls the list route, not the store.** `POST /v1/list-exports {list, format, filters, language}` reads `/v1/receivables` (income), `/v1/expenses`, `/v1/customers`, `/v1/issued-documents` or `/v1/suppliers` as the same person (cookie, profile and origin forwarded), page by page with the filters as the screen sends them. The route's own validation, scope, guard and accountant grants apply, so "whoever can read the list can export it" and "same filters, same ids" hold by construction; a filter the list refuses is its 422. The cost is one internal request per page (at most 100 for 20,000 rows).
+2. **The file is written at the POST, read once at the stream.** CSV (UTF-8 with a BOM, the formula guard on text, amounts raw) or XLSX (the period pack's writer: RTL sheet for ar and he, bold frozen header, amounts as numbers) goes to the attachments bucket under `list-exports/<org>/<id>`; a 120-second ticket (`list-exports/ticket.ts`, the period downloads' HMAC shape, its own domain) names it. `POST` or `GET /v1/list-exports/stream` serves it and removes it; an unread file goes by a one-day bucket lifecycle rule on the `list-exports/` prefix. Deviation from the plan: not the period-downloads stream (its claims are period-shaped).
+3. **Columns are trilingual and per list** (`list-exports/sources.ts`); each amount in its own currency beside a currency column, never summed (ADR-004); dates ISO. Income = the Owed list (state words To collect / Collected). Ids become names through one read of the profile's customers and categories.
+4. **Up to 20,000 rows**: more is 422 `EXPORT_TOO_LARGE` with `count` (at least the cap: the walk stops just past it, so the count is not exact) and `max`.
+5. **Analytics**: server event `list_exported {list, format, rows_bucket, filtered}`; no row, filter value or id.
+
+**Consequences.** One flag (`LIST_EXPORT`, `list_export` in /v1/me), one bucket lifecycle rule, no migration. The portal and phone screens are MUT-2216 and MUT-2223.

@@ -613,6 +613,8 @@ const envSchema = z.object({
    * are additive and always on.
    */
   CATEGORY_SETUP: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-2211 (epic MUT-2005) (LIST_EXPORT): exporting a list as CSV or Excel: the /v1/list-exports routes and `list_export` in /v1/me features. */
+  LIST_EXPORT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-1662 (epic MUT-1401, ADR-537): Won't be paid (`/v1/receivables/{id}/write-off`, `undo-write-off`, `written-off`, the
    * Books check's R14, `write_off` in /v1/me features). On (the default); `false` makes the routes answer 404 before
