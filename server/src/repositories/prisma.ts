@@ -11176,6 +11176,8 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
       exitTime: input.exitTime ?? null,
       // MUT-2056: the customer's order number (the CHECK keeps it off receipts).
       customerOrderRef: input.customerOrderRef ?? null,
+      // MUT-2017: the iQR decision, made at issue (the row is INSERT-only).
+      hasIqr: input.hasIqr === true,
       // MUT-667 (ADR-544): the shekel equivalent, now or never (the row is INSERT-only).
       ...fxColumnsOf(composed, input.vatTreatment),
     },

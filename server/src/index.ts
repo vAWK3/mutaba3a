@@ -495,6 +495,8 @@ const app = createApp({
   contactImport: config.CONTACT_IMPORT,
   // MUT-2211 (epic MUT-2005): exporting a list as CSV or Excel: the /v1/list-exports routes and `list_export` in /v1/me features.
   listExport: config.LIST_EXPORT,
+  // MUT-2017 (ADR-673): the iQR on newly issued documents, on unless ISSUED_IQR=false.
+  issuedIqr: config.ISSUED_IQR,
   // MUT-1662 (ADR-537): Won't be paid, on unless WRITE_OFF=false.
   writeOff: config.WRITE_OFF,
   // MUT-1481 (ADR-534): payment lines, dark unless PAYMENT_LINES.

@@ -1290,6 +1290,7 @@ export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentR
     quote: d.docType === 'QUOTE' && quote ? serializeQuoteFacts(quote, d.currency) : null,
     customerOrderRef: d.customerOrderRef ?? null,
     exitTime: d.exitTime ?? null,
+    hasIqr: d.hasIqr === true,
     deliveryNote: d.docType === 'DELIVERY_NOTE' ? serializeDeliveryNote(d, cancellation) : null,
     fromQuote: fromQuote ? serializeFromQuote(fromQuote) : null,
   };

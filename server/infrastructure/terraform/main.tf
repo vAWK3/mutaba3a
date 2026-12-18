@@ -1361,6 +1361,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2017 (ADR-673): the iQR on newly issued documents; dark for the MUT-2005 ship (default false, per-person grant `issued_iqr`).
+        dynamic "env" {
+          for_each = var.issued_iqr ? { ISSUED_IQR = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-2175 (ADR-643): papers linked from outside MTB3A; off = the fields are absent and the routes answer 404.
         dynamic "env" {
           for_each = var.linked_papers ? { LINKED_PAPERS = "true" } : {}

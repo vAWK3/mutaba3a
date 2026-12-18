@@ -898,6 +898,12 @@ variable "list_export" {
   default     = false
 }
 
+variable "issued_iqr" {
+  description = "MUT-2017 (epic MUT-2005, ADR-673): true sets ISSUED_IQR=true: a newly issued document's PDF carries an iQR (a QR with its own data). false (default) = dark for the MUT-2005 ship; the operator's `issued_iqr` grant opens it for one person. Documents already issued keep their QR."
+  type        = bool
+  default     = false
+}
+
 variable "category_setup" {
   description = "MUT-2136 (epic MUT-1402, ADR-648): sets CATEGORY_SETUP=true: /v1/me names `category_setup` (the portal and phone show grouped categories, New category and the categories review) and Get started gains the `categories` step on business profiles. Needs the mut2136 migration. The category groups, offers and review routes are additive and on either way. false (default) = the clients keep today's category picker."
   type        = bool

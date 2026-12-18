@@ -764,6 +764,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         validUntil,
         ...(exitTime ? { exitTime } : {}),
         ...(customerOrderRef ? { customerOrderRef } : {}),
+        // MUT-2017 (ADR-673): the iQR on the PDF, decided now (ISSUED_IQR, or the person's `issued_iqr` grant; dark for this ship, epic MUT-2005).
+        ...((await featureOn(c, store, 'issued_iqr')) ? { hasIqr: true } : {}),
         ...(conversion ? { fromQuote: conversion.input } : {}),
         ...(body.fromRepeat ? { fromRepeat: { scheduleId: body.fromRepeat.scheduleId, date: body.fromRepeat.date } } : {}),
         originalId: body.originalId ?? null,

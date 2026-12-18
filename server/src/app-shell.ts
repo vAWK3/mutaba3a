@@ -100,6 +100,8 @@ export interface ApiShellDependencies {
   contactImport?: boolean;
   /** MUT-2211 (epic MUT-2005) (LIST_EXPORT): exporting a list as CSV or Excel: the /v1/list-exports routes and `list_export` in /v1/me features. */
   listExport?: boolean;
+  /** MUT-2017 (ISSUED_IQR): the iQR on newly issued documents. Absent = off (dark for the MUT-2005 ship; `issued_iqr` grant per person). */
+  issuedIqr?: boolean;
   /** MUT-1662 (WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. Absent = ON. */
   writeOff?: boolean;
   /** MUT-1481 (PAYMENT_LINES, ADR-534): several payment lines on one issued document; off, more than one is 422 PAYMENT_LINES_OFF. Absent = off. */
@@ -222,6 +224,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('repeatDocuments', deps.repeatDocuments ?? false);
     c.set('contactImport', deps.contactImport ?? false);
     c.set('listExport', deps.listExport ?? false);
+    c.set('issuedIqr', deps.issuedIqr ?? false);
     c.set('writeOff', deps.writeOff ?? true);
     c.set('serverEvents', logger);
     c.set('paymentLines', deps.paymentLines ?? false);

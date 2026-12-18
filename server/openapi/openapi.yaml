@@ -21619,6 +21619,9 @@ components:
           type: string
           nullable: true
           description: "MUT-2143: when a delivery note's goods left (HH:mm); null when not given and on every other type. Since 1.468.0-mut2143."
+        hasIqr:
+          type: boolean
+          description: "MUT-2017 (ADR-673): the PDF carries an iQR (a QR with the document's own data for the buyer's expense app). Decided at issue; false on every document issued before it. Since 1.493.0-mut2017, contract 2.213.0."
         deliveryNote:
           $ref: "#/components/schemas/DeliveryNoteFacts"
         fromQuote:
@@ -21708,6 +21711,7 @@ components:
         - quote
         - customerOrderRef
         - exitTime
+        - hasIqr
         - deliveryNote
         - fromQuote
       description: An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue).
