@@ -2,6 +2,7 @@ import { useLanguage } from '../../../lib/i18n/core';
 import type { HostedProfile } from '../../api/client';
 import { OVERDUE_SHOWN, overdueClientCount, overdueClients } from '../../data/homeTodo';
 import { useCustomerDirectory, useOrganizationSummary } from '../../data/queries';
+import { clientsWithoutTaxId } from '../../data/noTaxId';
 import type { ReceiptsAvailability } from '../../data/receiptQueries';
 import { useIsLocalMode } from '../../session/mode';
 import { useInboxWhileElsewhere } from '../../data/incomeInvoiceQueries';
@@ -71,6 +72,11 @@ export function useWaiting(profile: HostedProfile, availability: ReceiptsAvailab
   // MUT-312 (U6): the month waiting to be closed, for the people who close it.
   const notClosed = mayApproveExpenses(profile) && !local ? monthNotClosed(profile.closedThroughMonth, today) : null;
 
+  // MUT-1899 (ADR-649 d6): clients still without a tax ID, one calm line on a Business profile; never a filter.
+  const noTaxId = !local && profile.type === 'BUSINESS' ? clientsWithoutTaxId(names.data?.values()) : [];
+  const noTaxIdCount = noTaxId.length;
+  const noTaxIdFirst = noTaxId[0]?.id ?? null;
+
   const pending = summary.isPending || availability === 'checking';
   const calm =
     reviewing === 0 &&
@@ -84,6 +90,7 @@ export function useWaiting(profile: HostedProfile, availability: ReceiptsAvailab
     !notClosed &&
     !statementsShown &&
     booksCheckCount === 0 &&
+    noTaxIdCount === 0 &&
     invoicesToReview === 0 &&
     reviewCount === 0;
   return {
@@ -112,6 +119,8 @@ export function useWaiting(profile: HostedProfile, availability: ReceiptsAvailab
     needsItems,
     toApprove,
     booksCheckCount,
+    noTaxIdCount,
+    noTaxIdFirst,
     notClosed,
     state: summary.isError ? ('error' as const) : pending ? ('pending' as const) : calm ? ('calm' as const) : ('groups' as const),
   };
@@ -132,6 +141,7 @@ export function otherLines(w: Waiting): number {
     w.billsShown,
     w.toIssue > 0,
     w.invoicesToReview > 0,
+    w.noTaxIdCount > 0,
     w.vatShown && !!w.vat,
     !!w.periodCard && !!w.status,
     w.rhythmAsk,

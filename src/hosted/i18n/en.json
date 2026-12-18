@@ -663,6 +663,8 @@
         "email": "Email",
         "phone": "Phone",
         "noEmail": "No email yet",
+        "noTaxId": "No tax ID",
+        "addTaxId": "Add",
         "kind": "Type",
         "person": "Person",
         "business": "Business",
@@ -5564,6 +5566,14 @@
         "count": {
           "one": "{count} document to review",
           "other": "{count} documents to review"
+        }
+      },
+      "noTaxId": {
+        "title": "Clients without a tax ID",
+        "seeAll": "Show clients without a tax ID",
+        "count": {
+          "one": "{count} client without a tax ID",
+          "other": "{count} clients without a tax ID"
         }
       },
       "overdue": {

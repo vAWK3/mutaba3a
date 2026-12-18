@@ -80,6 +80,9 @@ function OtherLines({ profile, w }: { profile: HostedProfile; w: Waiting }) {
       {w.invoicesToReview > 0 && (
         <NeedsLine to={`/p/${id}/owed/invoices`} title={t('hosted.invoices.home.title')} count={w.invoicesToReview} label={tp('hosted.invoices.home.count', w.invoicesToReview)} />
       )}
+      {w.noTaxIdCount > 0 && w.noTaxIdFirst && (
+        <NeedsLine to={`/p/${id}/clients/${w.noTaxIdFirst}`} title={t('hosted.home.noTaxId.title')} count={w.noTaxIdCount} label={tp('hosted.home.noTaxId.count', w.noTaxIdCount)} />
+      )}
       {w.vatShown && w.vat && <VatPeriodGroup profileId={id} period={w.vat} />}
       {w.periodCard && w.status && <PeriodCard profileId={id} view={w.periodCard} accountant={w.status.accountant.state} firm={profile.managedInMalafat === true} />}
       {w.rhythmAsk && <RhythmCard profileId={id} />}
