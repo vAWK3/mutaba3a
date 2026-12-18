@@ -8514,7 +8514,8 @@
         "receipts_ready": "Receipts read",
         "receipts_asked": "Receipts requested",
         "period_ready": "{client}: period ready for review",
-        "accountant_accepted": "Invite accepted · {accountant}"
+        "accountant_accepted": "Invite accepted · {accountant}",
+        "quote_accepted": "Quote accepted · {quote}"
       }
     },
     "special": {

@@ -9114,7 +9114,8 @@
         "receipts_ready": "قُرئت الإيصالات",
         "receipts_asked": "طُلبت إيصالات",
         "period_ready": "{client}: فترة جاهزة للمراجعة",
-        "accountant_accepted": "قُبلت الدعوة · {accountant}"
+        "accountant_accepted": "قُبلت الدعوة · {accountant}",
+        "quote_accepted": "قُبل عرض السعر · {quote}"
       }
     },
     "special": {

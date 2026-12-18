@@ -14,7 +14,7 @@ export type NotificationDestination =
   | null;
 
 /** The reminders the server pushes, worded as the push (ADR-531); an unknown kind from a newer server has no sentence. */
-const REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted'] as const;
+const REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted'] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 export const isReminderKind = (value: string | null): value is ReminderKind => REMINDER_KINDS.includes(value as ReminderKind);
@@ -36,9 +36,10 @@ export function destinationOf(item: NotificationItem): NotificationDestination {
       return profileId ? { kind: 'page', to: `/p/${profileId}` } : null;
     case 'accountant':
       return profileId ? { kind: 'page', to: `/p/${profileId}` } : null;
-    // MUT-2010: a quote accepted on its link opens the profile's documents.
+    // MUT-2010, MUT-2214: a quote accepted on its link opens that quote.
     case 'document':
-      return profileId ? { kind: 'page', to: `/p/${profileId}/documents` } : null;
+      if (!profileId) return null;
+      return { kind: 'page', to: target.documentId ? `/p/${profileId}/documents/issued/${target.documentId}` : `/p/${profileId}/documents` };
   }
 }
 
