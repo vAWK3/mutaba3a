@@ -18,8 +18,17 @@ const rows = (p: HostedProfile, gates = open, m = me()) => profilePageRows(m, p,
 describe('profilePageRows (MUT-1657, ux §1.2)', () => {
   it('a business owner sees every section that applies, Owners third', () => {
     const list = rows(profile());
-    expect(list).toEqual(['details', 'business', 'owners', 'accountant', 'invoicing', 'employees', 'categories']);
+    expect(list).toEqual(['details', 'business', 'owners', 'accountant', 'invoicing', 'employees', 'categories', 'accounts']);
     expect(list[2]).toBe('owners');
+  });
+
+  it('MUT-2224: Business papers follows Business details only where BUSINESS_PAPERS is on, for a business', () => {
+    const on = me([...ALL, 'business_papers']);
+    expect(rows(profile(), open, on).slice(0, 3)).toEqual(['details', 'business', 'papers']);
+    expect(rows(profile())).not.toContain('papers');
+    expect(rows(profile({ type: 'PERSONAL' }), open, on)).not.toContain('papers');
+    expect(rows(profile(), { ...open, local: true }, on)).not.toContain('papers');
+    expect(rows(profile({ owned: false, role: 'SUBMITTER' }), open, on)).toEqual(['details']);
   });
 
   it('a Personal profile has Details and Categories only', () => {
@@ -46,7 +55,7 @@ describe('profilePageRows (MUT-1657, ux §1.2)', () => {
   });
 
   it('hides what the server does not offer', () => {
-    expect(rows(profile(), open, me([]))).toEqual(['details', 'owners', 'invoicing', 'categories']);
+    expect(rows(profile(), open, me([]))).toEqual(['details', 'owners', 'invoicing', 'categories', 'accounts']);
     expect(rows(profile(), { ...open, invoicing: false })).not.toContain('invoicing');
   });
 
@@ -111,4 +120,14 @@ describe('a firm Malafat syncs has no owner and so no type (null, business: true
     const builtIn = profile({ type: null, business: false, isPersonalDefault: true, owned: true } as Partial<HostedProfile>);
     expect(rows(builtIn, issuing)).not.toContain('business');
   });
+
+  it('MUT-2222: Import from file and Export are two sections, each only with its own server flag', () => {
+    expect(rows(profile())).not.toContain('import');
+    expect(rows(profile())).not.toContain('export');
+    expect(rows(profile(), open, me([...ALL, 'contact_import']))).toContain('import');
+    expect(rows(profile(), open, me([...ALL, 'contact_import']))).not.toContain('export');
+    expect(rows(profile(), open, me([...ALL, 'list_export']))).toContain('export');
+    expect(rows(profile({ type: 'PERSONAL' }), open, me([...ALL, 'contact_import', 'list_export']))).not.toContain('export');
+  });
+
 });

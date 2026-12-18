@@ -1,3 +1,4 @@
+import type { ContactImportRecord, ImportMapping, ImportResult } from '../contact-import/types.js';
 import type { PaidByRef } from '../issuing/billing-documents.js';
 import type { TaxIdentityPlainValues } from '../tax-identity/plan-write.js';
 import type { TaxIdentityRecord } from '../tax-identity/records.js';
@@ -85,6 +86,8 @@ export interface Organization {
   version: number;
   /** MUT-594 (ADR-254 D2): members come from Malafat's sync since this instant; null = managed in MTB3A. */
   memberSyncAt: Date | null;
+  /** MUT-1899 (ADR-662 d7): MTB3A owns this Malafat-synced profile's money since this instant; null = Malafat's ledger. */
+  moneyOwnerMtb3aAt: Date | null;
   /**
    * MUT-307 (firm-books §5.1): a submitter's new expense waits for approval while this is on and team features are on
    * (approval.ts `initialApprovalFor`). Optional: absent reads false (a device's snapshot never carries it).
@@ -356,6 +359,8 @@ export type UpdateOwnedOrganizationResult =
 
 export interface OrganizationRepository {
   create(input: CreateOrganizationInput): Promise<Organization>;
+  /** MUT-1899 (ADR-662 d7): the operator's switch, with its audit rows in the same transaction; null for an unknown organization. */
+  setMoneyOwnerMtb3a(input: { id: string; enabled: boolean; at: Date; audit: AuditEventInput[] }): Promise<Organization | null>;
   getById(id: string): Promise<Organization | null>;
   /** MUT-861: many organizations in one read (a job's batch); ids that match nothing are absent. */
   getByIds(ids: readonly string[]): Promise<Organization[]>;
@@ -1251,6 +1256,8 @@ export interface Page<T> {
 
 export interface CustomerFilter {
   status?: EntityStatus;
+  /** MUT-2222: the name contains this text (case-insensitive); the Customers list's search, so an export matches the screen. */
+  q?: string;
   provider?: IntegrationProvider;
   externalId?: string;
 }
@@ -2192,6 +2199,8 @@ export interface PaymentFilter {
   receiptNumber?: string;
   /** MUT-507: the invoice inbox's candidates: exact amount, and currency. */
   amountMinor?: bigint;
+  /** MUT-2210: the inbox's near matches: amounts within a range (minor units); `amountMinor` wins when both are set. */
+  amountRange?: AmountRange;
   currency?: string;
 }
 
@@ -4188,6 +4197,10 @@ export interface LedgerStore {
   businessPapers: BusinessPaperRepository;
   /** MUT-2008: documents repeated on a schedule (who may issue writes; accountants read). The issue of an occurrence rides `issuing.issue`. */
   repeatSchedules: RepeatScheduleRepository;
+  /** MUT-2274 (epic MUT-2005): the ways a business's customers may pay it, as one ordered set per profile. */
+  payMethods: PayMethodRepository;
+  /** MUT-2274: the ways to pay chosen for one customer, in place of the business's defaults. */
+  customerPayMethods: CustomerPayMethodsRepository;
   /** MUT-314 (ADR-248): a period download's size estimate and its batched name lookups. Reads only. */
   periodPack: PeriodPackRepository;
   /** MUT-568 (ADR-260): issued documents, INSERT-only legal records, and the details printed on them. Session only. */
@@ -4221,6 +4234,8 @@ export interface LedgerStore {
   supplierCredits: SupplierCreditRepository;
   /** MUT-791: bank and card statements read into transactions; the person's own (sessionOnly), the read job unguarded. */
   bankStatementReads: BankStatementReadRepository;
+  /** MUT-2009: uploads of customers or suppliers from a CSV or Excel file (contact-import/). */
+  contactImports: ContactImportRepository;
   /**
    * MUT-507 (epic MUT-1294, ADR-448): the invoice inbox, copies of invoices a business issued elsewhere waiting to become
    * income. Reads `{ read: 'payments' }`, writes `{ write: 'payments' }`; the read job and the cleanup sweep, operator.
@@ -4411,6 +4426,13 @@ export interface StatementLinkRecord {
   revokedAt: Date | null;
   openCount: number;
   lastOpenedAt: Date | null;
+  /**
+   * MUT-2274: the ways to pay resolved at the link's last send, or null when it was never sent with them (links made
+   * before MUT-2274). Absent on older fixtures reads as null.
+   */
+  payMethodIds?: string[] | null;
+  /** MUT-2274: bank details and the payment link show until then (the last send + PAY_DETAILS_WINDOW_DAYS). */
+  payDetailsUntil?: Date | null;
 }
 
 export interface CreateStatementLinkInput {
@@ -4447,6 +4469,85 @@ export interface StatementLinkRepository {
   restore(input: { organizationId: string; id: string }): Promise<{ kind: 'restored'; link: StatementLinkRecord } | { kind: 'conflict' } | { kind: 'gone' }>;
   /** One more open by a visitor (the JSON page, not its PDF). */
   recordOpen(input: { id: string; at: Date }): Promise<void>;
+  /**
+   * MUT-2274: a send's snapshot of the ways to pay (the resolved ids) and the end of the bank details' window; with
+   * `language`, the page's language too (a reminder's). Null when the link is unknown or turned off.
+   */
+  setPay(input: { organizationId: string; id: string; payMethodIds: string[]; payDetailsUntil: Date; language?: string }): Promise<StatementLinkRecord | null>;
+}
+
+// ---- MUT-2274 (epic MUT-2005): ways to pay -------------------------------------------------------------------------
+
+export const PAY_METHOD_KINDS = ['BANK_TRANSFER', 'PAY_LINK', 'PHONE', 'OFFICE', 'CHEQUE', 'CASH'] as const;
+export type PayMethodKind = (typeof PAY_METHOD_KINDS)[number];
+
+/**
+ * One way a business's customers may pay it. One live row per kind per profile. PHONE and OFFICE carry nothing of their
+ * own (they read Business details live). BANK_TRANSFER names the printed account the owner turned on; the opt-in is the
+ * consent (Basel, 2026-12-18), stamped in `bankSharedConfirmedAt`.
+ */
+export interface PayMethodRecord {
+  id: string;
+  organizationId: string;
+  kind: PayMethodKind;
+  position: number;
+  onByDefault: boolean;
+  /** BANK_TRANSFER only. */
+  paymentAccountId: string | null;
+  /** PAY_LINK only: https, at most 300 characters. */
+  url: string | null;
+  /** CHEQUE only; null reads the legal name. */
+  chequePayee: string | null;
+  /** OFFICE only. */
+  officeHours: string | null;
+  bankSharedConfirmedAt: Date | null;
+  bankSharedConfirmedByUserId: string | null;
+  archivedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** A profile's live ways to pay in their order, and the set's version (1 before the first write). */
+export interface PayMethodSet {
+  version: number;
+  methods: PayMethodRecord[];
+}
+
+/** One way in a replacing write; its order in the list is its position. */
+export interface PayMethodInput {
+  kind: PayMethodKind;
+  onByDefault: boolean;
+  paymentAccountId: string | null;
+  url: string | null;
+  chequePayee: string | null;
+  officeHours: string | null;
+}
+
+export interface PayMethodRepository {
+  get(organizationId: string): Promise<PayMethodSet>;
+  /**
+   * Replaces the live set: a kind kept keeps its row and id (customers' choices and links' snapshots keep naming it); a
+   * kind left out is archived; a new kind (or one archived before) gets a new row. A BANK_TRANSFER whose account is new
+   * or changed is stamped as turned on now by `userId`. `stale` when the version moved.
+   */
+  replace(input: { organizationId: string; methods: PayMethodInput[]; expectedVersion: number; userId: string; at: Date }): Promise<UpdateResult<PayMethodSet>>;
+}
+
+export interface CustomerPayMethodsRecord {
+  customerId: string;
+  organizationId: string;
+  payMethodIds: string[];
+  updatedAt: Date;
+  updatedByUserId: string | null;
+}
+
+export interface CustomerPayMethodsRepository {
+  /** Null = the customer follows the business. */
+  get(organizationId: string, customerId: string): Promise<CustomerPayMethodsRecord | null>;
+  /** Null when the customer is not an active customer of the profile. */
+  set(input: { organizationId: string; customerId: string; payMethodIds: string[]; userId: string; at: Date }): Promise<CustomerPayMethodsRecord | null>;
+  /** Back to the business's ways; false when there was no choice to clear. */
+  clear(organizationId: string, customerId: string): Promise<boolean>;
 }
 
 // ---- MUT-2010 (epic MUT-2005): a quote's public link and its acceptance ----------------------------------------
@@ -6417,6 +6518,24 @@ export interface ResolveVendorInput {
  * MUT-254 (ADR-183): vendors per profile, saved automatically from any typed vendor. Session-only (store guard
  * `expenses`); Malafat's API key never reaches them.
  */
+/** MUT-2009 (ADR-671): the rows of `contact_imports`. The file itself is in the attachments bucket under `storageKey`. */
+export interface ContactImportRepository {
+  create(record: Omit<ContactImportRecord, 'status' | 'mapping' | 'result' | 'committedAt' | 'updatedAt'>, at: Date): Promise<ContactImportRecord>;
+  get(organizationId: string, id: string): Promise<ContactImportRecord | null>;
+  /** After a preview: UPLOADED becomes PREVIEWED; any other status is left alone. */
+  markPreviewed(organizationId: string, id: string, at: Date): Promise<void>;
+  /**
+   * Takes the commit: UPLOADED or PREVIEWED (or a COMMITTING one nobody finished within `staleAfterMs`) becomes COMMITTING
+   * with the mapping, and the row comes back; null when it is COMMITTED already, being committed, or not there. One commit at a time.
+   */
+  claimCommit(organizationId: string, id: string, mapping: ImportMapping, at: Date, staleAfterMs: number): Promise<ContactImportRecord | null>;
+  /** The commit's answer: COMMITTED, the result kept, the row expires `ttlMs` later. */
+  finishCommit(organizationId: string, id: string, result: ImportResult, at: Date, ttlMs: number): Promise<ContactImportRecord | null>;
+  /** The expired rows (file key kept so the caller removes the object first), oldest first, at most `limit`. System jobs only. */
+  expired(at: Date, limit: number): Promise<ContactImportRecord[]>;
+  remove(organizationId: string, id: string): Promise<void>;
+}
+
 export interface VendorRepository {
   /**
    * Find the vendor a typed name means, or create it — exactly (decision V1), in one transaction retried whole once
@@ -6499,6 +6618,8 @@ export interface ExpenseFilter {
   paidWith?: readonly PaymentMethod[];
   /** MUT-1988: this supplier's expenses (`vendorId`). */
   vendorId?: string;
+  /** MUT-2252: paid from this card or bank account (the account's own page). */
+  paymentAccountId?: string;
   /** MUT-1988: the amount range in `currency`'s minor units (the route insists on a currency). */
   amountRange?: AmountRange;
 }
@@ -6989,6 +7110,13 @@ export interface ChequeRecord extends ChequeDetails {
   /** The organization's day of the last state change. */
   stateOn: IsoDate;
   bundleId: string | null;
+  /** MUT-2057: a BOUNCED cheque's return day, reason code and note, bank fee and the expense it was saved as; null otherwise. */
+  returnedOn: IsoDate | null;
+  returnReasonCode: string | null;
+  returnReasonNote: string | null;
+  bankFeeMinor: bigint | null;
+  bankFeeCurrency: string | null;
+  feeExpenseId: string | null;
   createdByUserId: string | null;
   version: number;
   createdAt: Date;
@@ -7059,6 +7187,14 @@ export type ReturnResult =
   | { kind: 'returned'; record: ChequeRecord }
   | { kind: 'stale'; record: ChequeRecord }
   | { kind: 'not_found' };
+
+/** MUT-2057: what a bounce records of the return (the route has checked the code against the country's list). */
+export interface BounceReturnInput {
+  returnedOn: IsoDate;
+  reasonCode: string;
+  reasonNote: string | null;
+  fee: { amountMinor: bigint; currency: string } | null;
+}
 
 /** The Owed a bounce raises: its client, matter and day; the store fills the money from the payment. */
 export interface BounceOwedInput {
@@ -7163,7 +7299,9 @@ export interface ChequeRepository {
    * released so those Owed reopen), and, when the payment had money not paying any Owed and `owed` is given, a new
    * Owed for that much (`bouncedChequeId`). Throws StateConflict('payment', 'PAYMENT_NOT_POSTED' | 'PAYMENT_HAS_REFUND').
    */
-  bounce(organizationId: string, id: string, expectedVersion: number, stateOn: IsoDate, at: Date, owed: BounceOwedInput | null): Promise<BounceResult>;
+  bounce(organizationId: string, id: string, expectedVersion: number, stateOn: IsoDate, at: Date, owed: BounceOwedInput | null, returned?: BounceReturnInput | null): Promise<BounceResult>;
+  /** MUT-2057: links the expense a bounce's fee was saved as (no version change: a link, not a edit). Null when the cheque is gone or no longer BOUNCED. */
+  setFeeExpense(organizationId: string, id: string, expenseId: string | null): Promise<ChequeRecord | null>;
   /**
    * The same day's undo, one transaction: the Owed the bounce raised is removed (StateConflict('cheque',
    * 'OWED_ALREADY_PAID') once anything paid or credited it), the payment POSTED again with the allocations it had
@@ -8672,6 +8810,8 @@ export interface IssuedDocumentRecord {
   exitTime?: string | null;
   /** MUT-2056: the customer's own order (PO) number; null (or absent) when none. */
   customerOrderRef?: string | null;
+  /** MUT-2017 (ADR-673): issued with an iQR on its PDF; decided at issue and never changed (false before it and when ISSUED_IQR is off). */
+  hasIqr?: boolean;
   lines: IssuedDocumentLineRecord[];
   /**
    * MUT-667 (ADR-544): a foreign-currency document's shekel (base) equivalent, frozen at issue; null (or absent) on a
@@ -8757,6 +8897,8 @@ export interface IssueDocumentInput {
   exitTime?: string | null;
   /** MUT-2056: the customer's own order (PO) number; null (or absent) when none. */
   customerOrderRef?: string | null;
+  /** MUT-2017 (ADR-673): print an iQR on this document's PDF; absent = no. */
+  hasIqr?: boolean;
   /**
    * MUT-1975 (ADR-627): the quote this document converts, and the share it covers. The store locks the quote, re-derives
    * what remains from its live conversions and refuses as the route would (`quote_refused`), then writes the conversion
@@ -9204,6 +9346,11 @@ export interface IssuingRepository {
    * for one issued before the column, its Owed's due date; `customerId` null = the whole profile. Read-only, for the
    * due-date suggestion.
    */
+  /**
+   * MUT-2217 (epic MUT-2005): the customer order number on this customer's newest document that carries one (credit notes
+   * excluded); null when none ever did. Read-only, for the issue drawer's prefill.
+   */
+  lastOrderRef(organizationId: string, customerId: string): Promise<string | null>;
   dueHistory(organizationId: string, customerId: string | null, limit: number): Promise<Array<{ documentDate: IsoDate; dueDate: IsoDate | null; receivableDueDate: IsoDate | null }>>;
   /**
    * MUT-2151 (epic MUT-2132): the types of the newest opening documents (newest issued first); `customerId` null = the whole
@@ -11616,7 +11763,8 @@ export interface PayrollFileRecord extends ScanState {
 // ---- MUT-1882 (ADR-543, Mthool ADR 0001): the people directory, who works where -----------------------------------
 
 /** MUT-1970 (ADR-557): what the partner outbox carries. Ids and a version, never a value. */
-export type PartnerEventType = 'business_identity.changed';
+/** MUT-1899 (ADR-662 d5): `customer.changed` and `matter.created` go to Malafat only, for a profile whose money MTB3A owns. */
+export type PartnerEventType = 'business_identity.changed' | 'customer.changed' | 'matter.created';
 
 export interface PartnerEventRecord {
   /** Orders the feed, per server; an app keeps the last one it handled. */
@@ -11625,8 +11773,10 @@ export interface PartnerEventRecord {
   integrationId: string;
   organizationId: string;
   type: PartnerEventType;
-  /** The business identity's version the change produced. */
+  /** The business identity's version the change produced; for an entity event, the entity's version. */
   version: number;
+  /** MUT-1899: the customer or project an entity event names; null for `business_identity.changed`. */
+  entityId: string | null;
   createdAt: Date;
   /** When the app read past it (its cursor moved beyond `seq`); null while undelivered. */
   deliveredAt: Date | null;
@@ -11642,6 +11792,12 @@ export interface PartnerEventRepository {
   feed(provider: IntegrationProvider, page: { afterSeq: number; limit: number; at: Date }): Promise<PartnerEventRecord[]>;
   /** Per app, the CONNECTED connections holding an event recorded before `before` and still undelivered (the daily drift count). */
   laggingConnections(before: Date): Promise<Record<IntegrationProvider, number>>;
+  /**
+   * MUT-1899 (ADR-662 d5): records an entity event for the profile's CONNECTED Malafat connection (none: nothing). The
+   * caller decides the profile qualifies (`moneyInMtb3a`). Not in the writer's transaction: a lost event is repaired by
+   * the app's periodic re-read of GET /v1/customers.
+   */
+  entityChanged(organizationId: string, type: Exclude<PartnerEventType, 'business_identity.changed'>, entityId: string, version: number, at: Date): Promise<void>;
 }
 
 export type PeopleEventType = 'EMPLOYEE_CREATED' | 'EMPLOYEE_UPDATED' | 'EMPLOYEE_ENDED';
@@ -11870,7 +12026,7 @@ export interface IncomeInvoiceOutcome {
 }
 
 /** The matcher's suggested action (`match.ts`). */
-export type IncomeInvoiceSuggestedAction = 'attach' | 'settle' | 'add' | 'daily' | 'credit' | 'duplicate' | 'move_to_receipts';
+export type IncomeInvoiceSuggestedAction = 'attach' | 'settle' | 'add' | 'daily' | 'credit' | 'duplicate' | 'move_to_receipts' | 'draft';
 /** Computed once when a read finishes and stored, so the list needs no query per row: the action and up to 5 candidates. */
 export interface IncomeInvoiceSuggestion {
   action: IncomeInvoiceSuggestedAction;
@@ -12205,7 +12361,8 @@ export type InboxApprovalCustomer =
    * `taxId`; else the one active client whose folded name is `name` (`clientByName`); else a new client with both. No
    * name and no client with the number: CUSTOMER_REQUIRED_FOR_OWED.
    */
-  | { kind: 'find_or_create'; taxId: string | null; name: string };
+  /** MUT-1899 (ADR-662 d8): `findOnly` on a Malafat-synced profile: a client that is not found is CUSTOMER_NOT_FOUND (the person picks one), never created. */
+  | { kind: 'find_or_create'; taxId: string | null; name: string; findOnly?: boolean };
 
 /** The Owed an approval records, its client aside (resolved by `InboxApprovalCustomer`). */
 export type InboxReceivableFields = Omit<CreateAdjustmentReceivableInput, 'organizationId' | 'customerId'>;

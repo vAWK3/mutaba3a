@@ -96,6 +96,14 @@ export interface ApiShellDependencies {
   quoteAccept?: boolean;
   /** MUT-2008 (REPEAT_DOCUMENTS): documents repeated on a schedule (the repeat routes, REPEAT items in To issue, fromRepeat on the issue). Absent = off. */
   repeatDocuments?: boolean;
+  /** MUT-2009 (epic MUT-2005) (CONTACT_IMPORT): importing customers and suppliers from a CSV or Excel file: the /v1/contact-imports routes and `contact_import` in /v1/me features. */
+  contactImport?: boolean;
+  /** MUT-2211 (epic MUT-2005) (LIST_EXPORT): exporting a list as CSV or Excel: the /v1/list-exports routes and `list_export` in /v1/me features. */
+  listExport?: boolean;
+  /** MUT-2017 (ISSUED_IQR): the iQR on newly issued documents. Absent = off (dark for the MUT-2005 ship; `issued_iqr` grant per person). */
+  issuedIqr?: boolean;
+  /** MUT-2274 (HOW_TO_PAY): ways to pay for everyone; off, only where the owner holds the `how_to_pay` grant. Absent = off. */
+  howToPay?: boolean;
   /** MUT-1662 (WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. Absent = ON. */
   writeOff?: boolean;
   /** MUT-1481 (PAYMENT_LINES, ADR-534): several payment lines on one issued document; off, more than one is 422 PAYMENT_LINES_OFF. Absent = off. */
@@ -216,6 +224,10 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('businessPapers', deps.businessPapers ?? false);
     c.set('quoteAccept', (deps.quoteAccept ?? false) && (deps.quotes ?? false));
     c.set('repeatDocuments', deps.repeatDocuments ?? false);
+    c.set('contactImport', deps.contactImport ?? false);
+    c.set('listExport', deps.listExport ?? false);
+    c.set('issuedIqr', deps.issuedIqr ?? false);
+    c.set('howToPay', deps.howToPay ?? false);
     c.set('writeOff', deps.writeOff ?? true);
     c.set('serverEvents', logger);
     c.set('paymentLines', deps.paymentLines ?? false);

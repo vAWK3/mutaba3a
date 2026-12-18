@@ -236,7 +236,7 @@ export function partnerBusinessIdentityRoutes(options: PartnerBusinessIdentityOp
       if (!partnerHoldsScope(provider, 'business:read')) throw new ApiError('INSUFFICIENT_SCOPE', 'This operation requires the "business:read" scope', { required: 'business:read' });
       const { after, limit } = c.req.valid('query');
       const rows = await store.partnerEvents.feed(provider, { afterSeq: after, limit, at: c.get('now')() });
-      const items = rows.map((r) => ({ seq: r.seq, type: r.type, profileId: r.organizationId, version: r.version, occurredAt: r.createdAt.toISOString() }));
+      const items = rows.map((r) => ({ seq: r.seq, type: r.type, profileId: r.organizationId, entityId: r.entityId, version: r.version, occurredAt: r.createdAt.toISOString() }));
       return c.json({ items, next: items.at(-1)?.seq ?? after }, 200);
     },
   );

@@ -1,3 +1,6 @@
+## PapersSection, PaperEditDrawer, PaperShareDrawer, BusinessPaperLinkPage (MUT-2224)
+- `src/hosted/components/papers/`: the profile's Business papers section (rows, active links), the add/replace/dates/remove drawer and the share drawer (days, WhatsApp / Mail / Copy). Rules in `data/paperRules.ts`, hooks in `data/paperQueries.ts`, events in `analytics/businessPaperAnalytics.ts`. The public page is `pages/business-paper-link/BusinessPaperLinkPage.tsx` (`/bp#token`), built on the statement link page's shell. Reuse for any papers entry; never compose a paper link elsewhere.
+
 # COMPONENT_REGISTRY.md — Reusable Components
 
 > **Purpose**: Document all reusable components to prevent duplication.
@@ -3167,3 +3170,15 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 
 ## Home Add lane (MUT-2090)
 `src/hosted/pages/home/add/`: `AddLane` (three cards under an sr-only "Add" heading), `ReceiptsAction`, `IncomeAction`, `StatementsAction` (the statements card and its `StatementRow`s), `StatementDay` (Automatic + 1-28 grid, `aria-pressed`, arrows). `src/hosted/components/paymentAccounts/AccountName.tsx` (`<AccountName>`: "Isracard •••• 4821", the name in a `<bdi>`, the digits an LTR run that never shrinks) with `accountNaming.ts` (`useKindWord`, `accountText`). Pure rules in `src/hosted/data/statementRows.ts`; data in `statementScheduleQueries.ts` (`useStatementSchedule`, `useSetStatementDay`). Tests: `StatementsLane.test.tsx`, `statementRows.test.ts`.
+
+
+## RemindDrawer, RemindButton, RemindedMark, CustomerReminders, LateToPayCard (MUT-2212)
+- `src/hosted/components/reminders/`: the one Remind drawer (every entry point), the text button that opens it, the «ذُكّر قبل ٣ أيام» mark, the customer page's late block with collapsed history; `pages/home/LateToPayCard.tsx` is Home's weekly card. Rules and message deck in `data/reminderRules.ts`; Owed grouping in `data/owedGroups.ts`. Reuse these for any reminder entry; never compose a reminder message elsewhere.
+## QuoteLinkPage, QuoteAcceptBlock (MUT-2214)
+- `src/hosted/pages/quote-link/`: the public `/q` page and its own three-language deck (the quote's language, as the statement page). `pages/views/issued/QuoteAcceptBlock.tsx`: the owner's Share link, Mark as accepted, Accepted chip and Undo on a quote's page. Helpers in `data/quoteAccept.ts`.
+## LineDescription, PriceListPage, PriceItemDrawer (MUT-2217)
+- `components/issuing/LineDescription.tsx`: a line's description as a combobox over the price list, with Add to price list. `pages/price-list/`: the Price list page and its item drawer. Rules in `data/priceList.ts`, queries in `data/savedItemQueries.ts`.
+## RepeatBlock, RepeatDrawer, RepeatSummary, RepeatDueRow (MUT-2219)
+- `src/hosted/components/repeat/`: the document page's Repeat block and its schedule rail, the set/edit drawer, the one-line summary, and a repeat date's To issue row. Rules in `data/repeatRules.ts`, queries in `data/repeatQueries.ts`.
+## VendorPage, PaymentAccountsSection, ClientMatters, MatterDrawer (MUT-2251, MUT-2252, MUT-2253)
+- Entity homes. `pages/expenses/VendorPage.tsx`: a supplier's page (Ledger, Documents, Details). `components/paymentAccounts/PaymentAccountsSection.tsx`: the Payment accounts settings section and one account's page (reuses `AccountPane` from `PaymentAccountLine.tsx`). `pages/views/ClientMatters.tsx`: the client's Matters tab and its read-only matter drawer. Pure parts in `data/entityHomes.ts`; `useEntityExpenses` in `data/expenseQueries.ts`.

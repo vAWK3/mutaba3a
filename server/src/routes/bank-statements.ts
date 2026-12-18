@@ -19,7 +19,7 @@ import type { Logger } from '../logger.js';
 import type { StatementReading } from '../bank-statements/types.js';
 import { isIsoDate, type IsoDate } from '../dates.js';
 import { ifMatch } from '../if-match.js';
-import { isMalafatFirm } from '../personal-profile.js';
+import { malafatBlocksMoney } from '../personal-profile.js';
 import { suggestHistoryStart, suggestProfileForVendor, vendorKeyOf } from '../expenses/profile-suggestion.js';
 import { writableExpenseProfiles } from '../expenses/writable-profiles.js';
 import { giftDetail, nextPlanFor, planLimitError } from '../billing/plan-limit.js';
@@ -769,7 +769,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
     if (choice !== 'SKIP' && direction === null) throw invalid('sign', 'SIGN_REQUIRED', 'Money in or out is needed for this row');
     if (choice === 'SKIP' && item.sign !== undefined) throw invalid('sign', 'FIELD_NOT_ALLOWED', 'A skipped row has no sign');
     if (choice === 'INCOME' && direction !== 1) throw invalid('choice', 'CHOICE_NOT_ALLOWED', 'Only money in can be an income');
-    if (choice === 'INCOME' && isMalafatFirm(organization)) throw invalid('choice', 'INCOME_NOT_ALLOWED', 'Income on this profile comes from Malafat');
+    if (choice === 'INCOME' && malafatBlocksMoney(organization)) throw invalid('choice', 'INCOME_NOT_ALLOWED', 'Income on this profile comes from Malafat');
     if (choice === 'LINK' && direction !== -1) throw invalid('choice', 'CHOICE_NOT_ALLOWED', 'Only money out can be linked to an expense');
     if (item.categoryId !== undefined && choice !== 'EXPENSE') throw invalid('categoryId', 'FIELD_NOT_ALLOWED', 'A category goes with an expense');
     if (item.customerId !== undefined && choice !== 'INCOME') throw invalid('customerId', 'FIELD_NOT_ALLOWED', 'A client goes with an income');
@@ -992,8 +992,8 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
           ),
         );
         const planned = planConfirm(reading, results, choices, {
-          malafat: isMalafatFirm(organization), requestId: c.get('requestId'), account: { kind: accountKind, id: accountId },
-          profileId: organization.id, accounts, malafatProfiles: new Set(targets.filter(isMalafatFirm).map((o) => o.id)),
+          malafat: malafatBlocksMoney(organization), requestId: c.get('requestId'), account: { kind: accountKind, id: accountId },
+          profileId: organization.id, accounts, malafatProfiles: new Set(targets.filter(malafatBlocksMoney).map((o) => o.id)),
           receipts: await linkedReceipts(organization.id, reading, results, choices),
         });
         if (planned.kind === 'refused') throw invalid('choices', planned.refusal.reason, 'A row can’t be written as chosen');

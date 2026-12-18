@@ -48,6 +48,8 @@ const ALLOWED_GETS = [
   'GET /v1/customers',
   'GET /v1/customers/{customerId}',
   'GET /v1/customers/{customerId}/statement',
+  // MUT-2274: the ways to pay chosen for a customer (account number masked for the accountant).
+  'GET /v1/customers/{customerId}/pay-methods',
   'GET /v1/expense-categories',
   'GET /v1/expense-groups',
   'GET /v1/expense-groups/{groupId}',
@@ -61,6 +63,10 @@ const ALLOWED_GETS = [
   // MUT-660: documents due, read under the grant when the owner holds `invoicing`.
   'GET /v1/documents-due',
   'GET /v1/documents-due/count',
+  // MUT-2008, MUT-2219: an accountant reads a profile's repeat schedules and a document's repeat.
+  'GET /v1/issued-documents/{documentId}/repeat',
+  'GET /v1/repeat-schedules',
+  'GET /v1/repeat-schedules/{scheduleId}',
   // MUT-1651 (D9): income marked not for invoice; money, never an expense row without a receipt.
   'GET /v1/income/without-document',
   // MUT-568: issued documents, read under the grant when the owner holds `invoicing`.
@@ -97,9 +103,13 @@ const ALLOWED_GETS = [
   // MUT-1472 (ADR-482): the client's cards and bank accounts (tails, to reconcile).
   'GET /v1/payment-accounts',
   'GET /v1/payment-accounts/{paymentAccountId}',
+  // MUT-2274: the business's ways to pay, read under the grant (account number masked).
+  'GET /v1/pay-methods',
   // MUT-1443 (ADR-493): the client's cheques (to clear, bounced); never a write.
   'GET /v1/cheques',
   'GET /v1/cheques/{chequeId}',
+  // MUT-2057: the bank's return reasons (pack data).
+  'GET /v1/cheques/return-reasons',
   'GET /v1/cheques/to-confirm',
   // Supplier credit notes sit beside the bills the accountant reads; never a write.
   'GET /v1/supplier-credits',
@@ -109,6 +119,7 @@ const ALLOWED_GETS = [
   // MUT-1607 (due suggestion), the document-consent read, MUT-1486 (the VAT period that holds today): reads, never a write.
   'GET /v1/issuing/due-suggestion',
   'GET /v1/issuing/type-suggestion',
+  'GET /v1/issuing/order-ref-suggestion',
   'GET /v1/issuing/document-consents',
   'GET /v1/expenses/vat-period',
   // MUT-1795: the VAT at risk on the client's Needs receipt (read, as Needs receipt).
@@ -133,9 +144,7 @@ const ALLOWED_GETS = [
   'GET /v1/receivables/written-off',
   'GET /v1/receivables/{receivableId}',
   'GET /v1/receivables/{receivableId}/credits',
-  // MUT-2008 (REPEAT_DOCUMENTS) and MUT-2007 (SAVED_ITEMS): reads under the grant.
-  'GET /v1/repeat-schedules',
-  'GET /v1/repeat-schedules/{scheduleId}',
+  // MUT-2007 (SAVED_ITEMS): reads under the grant (MUT-2008's repeat reads are listed beside documents due).
   'GET /v1/saved-items',
   'GET /v1/summaries/activity',
   'GET /v1/summaries/customers/{customerId}',
@@ -150,6 +159,7 @@ const ALLOWED_GETS = [
   // MUT-2071: the desk band's balances (summaries:read + bills:read, as the VAT summary).
   'GET /v1/summaries/books',
   'GET /v1/vendors',
+  'GET /v1/vendors/{vendorId}',
   // MUT-1990: the Suppliers list, counts of the expenses the accountant may see.
   'GET /v1/suppliers',
   // MUT-1472: "As last time" reads the client's expenses.
@@ -204,7 +214,7 @@ const call = (op: Operation, query = '') =>
 beforeAll(async () => {
   storage = new MemoryAttachmentStorage();
   // MUT-507: the invoice inbox is mounted (INVOICE_INBOX, on the OCR reader), so its routes are walked too: never an accountant's.
-  h = issuingHarness({ businessPapers: true, repeatDocuments: true, savedItems: true, cheques: true, supplierCredits: true, linkedPapers: true, vatAtRisk: true, reviewInbox: true, booksCheck: { fx: null }, receiptsLibrary: true, attachments: storage, periodDownloads: true, receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } }, invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true }, invoiceCopies: true, taxAuthority: { client: new FakeTaxAuthority(), box: new TokenBox('matrix-secret-with-at-least-32-characters'), stateSecret: 'matrix-state', accountingSoftwareNumber: 987654321 } });
+  h = issuingHarness({ howToPay: true, businessPapers: true, repeatDocuments: true, savedItems: true, cheques: true, supplierCredits: true, linkedPapers: true, vatAtRisk: true, reviewInbox: true, booksCheck: { fx: null }, receiptsLibrary: true, attachments: storage, periodDownloads: true, receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } }, invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true }, invoiceCopies: true, taxAuthority: { client: new FakeTaxAuthority(), box: new TokenBox('matrix-secret-with-at-least-32-characters'), stateSecret: 'matrix-state', accountingSoftwareNumber: 987654321 } });
   owner = await person(h, { displayName: 'Basel Sader' });
   profileId = await businessOf(h, owner, 'Sader Studio');
   const other = await businessOf(h, owner, 'Other Studio');
@@ -278,6 +288,7 @@ beforeAll(async () => {
     { filename: 'invoice-3381.pdf', mimeType: 'application/pdf', sizeBytes: 64, storageKey: externalKey, customerId: customer.id, paymentId: null, requestId: null },
   );
   ids.externalInvoiceId = external.record.id;
+  QUERIES['GET /v1/issuing/order-ref-suggestion'] = `?customerId=${customer.id}`;
   QUERIES['GET /v1/issuing/external-invoices'] = `?entryKind=OWED&entryIds=${ids.receivableId}`;
   accountant = await shared(h, owner, profileId);
   await expenseOn(h, accountant, accountant.personalId, 'My own lunch');
@@ -355,7 +366,7 @@ describe('the accountant route matrix (MUT-559)', () => {
       const res = await h.app.request(`${path}${QUERIES[key] ?? ''}`, { headers: accountant.on(profileId) });
       // The streak is a person's own personal profile's (409 NOT_PERSONAL on a shared business profile).
       // A schedule nobody made (MUT-2008) and a kind with no paper (MUT-2012) are 404 from the handler too. A batch nobody uploaded is 404 from the handler itself (MUT-1061), after the guard let the accountant in; so is the original email of a receipt that was uploaded (MUT-1143).
-      const expected = key === 'GET /v1/expenses/streak' ? 409 : key === 'GET /v1/books-check/batches/{batchId}' || key === 'GET /v1/receipts/{receiptId}/original-email' || key === 'GET /v1/repeat-schedules/{scheduleId}' || key === 'GET /v1/business-papers/{kind}/file' ? 404 : 200;
+      const expected = key === 'GET /v1/expenses/streak' ? 409 : key === 'GET /v1/issued-documents/{documentId}/repeat' ? 200 : key === 'GET /v1/books-check/batches/{batchId}' || key === 'GET /v1/receipts/{receiptId}/original-email' || key === 'GET /v1/repeat-schedules/{scheduleId}' || key === 'GET /v1/business-papers/{kind}/file' ? 404 : 200;
       if (res.status !== expected) wrong.push(`${key} → ${res.status} ${await res.text()}`);
     }
     expect(wrong).toEqual([]);

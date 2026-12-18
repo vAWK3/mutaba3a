@@ -94,6 +94,11 @@ export function useConvertStart(profileId: string, quoteId: string | null, docTy
   });
 }
 
+/** MUT-2217: the order number this customer's newest document carried, for the issue drawer to start from. */
+export function useLastOrderRef(profileId: string, customerId: string | null, enabled = true) {
+  return useQuery({ queryKey: issuedKey(profileId, 'order-ref-suggestion', customerId ?? ''), queryFn: ({ signal }) => api.lastOrderRef(profileId, customerId as string, signal), enabled: enabled && customerId !== null, staleTime: 30_000, retry: false });
+}
+
 /** MUT-1580 (Q4): the due date a new invoice starts with: this customer's last, the profile's last, the legacy terms, or nothing. */
 export function useDueSuggestion(profileId: string, customerId: string | null, enabled = true) {
   return useQuery({ queryKey: issuedKey(profileId, 'due-suggestion', customerId ?? ''), queryFn: ({ signal }) => api.dueSuggestion(profileId, customerId, signal), enabled, staleTime: 30_000, retry: false });

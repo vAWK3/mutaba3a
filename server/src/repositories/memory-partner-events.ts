@@ -20,10 +20,17 @@ export class MemoryPartnerEvents implements PartnerEventRepository {
     this.#versions.set(organizationId, version);
     for (const i of this.integrations()) {
       if (i.organizationId !== organizationId || i.status !== 'CONNECTED') continue;
-      this.#rows.push({ seq: ++this.#seq, provider: i.provider, integrationId: i.id, organizationId, type: 'business_identity.changed', version, createdAt: at, deliveredAt: null });
+      this.#rows.push({ seq: ++this.#seq, provider: i.provider, integrationId: i.id, organizationId, type: 'business_identity.changed', version, entityId: null, createdAt: at, deliveredAt: null });
     }
     return version;
   }
+
+  entityChanged: PartnerEventRepository['entityChanged'] = async (organizationId, type, entityId, version, at) => {
+    for (const i of this.integrations()) {
+      if (i.organizationId !== organizationId || i.status !== 'CONNECTED' || i.provider !== 'MALAFAT') continue;
+      this.#rows.push({ seq: ++this.#seq, provider: i.provider, integrationId: i.id, organizationId, type, version, entityId, createdAt: at, deliveredAt: null });
+    }
+  };
 
   businessIdentityVersion: PartnerEventRepository['businessIdentityVersion'] = async (organizationId) => this.#versions.get(organizationId) ?? 0;
 

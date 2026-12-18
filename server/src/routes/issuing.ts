@@ -1,4 +1,5 @@
 import { grantedAllocator } from '../issuing/allocation-grant.js';
+import { featureOn, requireFeature } from '../feature-grants.js';
 import { requestUsage } from '../usage/request.js';
 import { readShortLinkToken } from '../issuing/sms-text.js';
 import type { SmsTransport } from '../sms/ports.js';
@@ -112,6 +113,8 @@ import {
   IssuingSettingsSchema,
   IssuingSettingsPatchSchema,
   DueSuggestionQuerySchema,
+  OrderRefSuggestionQuerySchema,
+  OrderRefSuggestionSchema,
   TypeSuggestionQuerySchema,
   TypeSuggestionSchema,
   DueSuggestionSchema,
@@ -763,6 +766,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         validUntil,
         ...(exitTime ? { exitTime } : {}),
         ...(customerOrderRef ? { customerOrderRef } : {}),
+        // MUT-2017 (ADR-673): the iQR on the PDF, decided now (ISSUED_IQR, or the person's `issued_iqr` grant; dark for this ship, epic MUT-2005).
+        ...((await featureOn(c, store, 'issued_iqr')) ? { hasIqr: true } : {}),
         ...(conversion ? { fromQuote: conversion.input } : {}),
         ...(body.fromRepeat ? { fromRepeat: { scheduleId: body.fromRepeat.scheduleId, date: body.fromRepeat.date } } : {}),
         originalId: body.originalId ?? null,
@@ -880,7 +885,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           // MUT-1952: the owner's issue after the accountant's approval closes the hold (the decider stays as recorded).
           if (result.created && body.withoutAllocation) await store.issuing.decideAllocationHold({ organizationId: organization.id, requestKey: body.withoutAllocation.heldKey, from: ['CONTINUE_APPROVED'], to: 'ISSUED', at: now }).catch(() => null);
           // MUT-2007: the saved items the lines were filled from count their use (the lines are copies; best effort, never refuses an issue).
-          if (result.created && c.get('savedItems')) await store.savedItems.touch(organization.id, body.lines.flatMap((l) => (l.savedItemId ? [l.savedItemId] : [])), now).catch(() => undefined);
+          if (result.created && (await featureOn(c, store, 'saved_items'))) await store.savedItems.touch(organization.id, body.lines.flatMap((l) => (l.savedItemId ? [l.savedItemId] : [])), now).catch(() => undefined);
           if (result.created) await audit(c, 'issued_document.issued', 'issued_document', result.document.id, { docType: result.document.docType, number: result.document.number, ...versionStamp(pack) });
           if (result.created && body.fromRepeat) await afterRepeatIssue(store, organization, body.fromRepeat.scheduleId, now);
           // MUT-725: the server's own record of an issue on a Malafat firm (Malafat sends no app events).
@@ -1736,6 +1741,27 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   app.openapi(
     createRoute({
       method: 'get',
+      path: '/v1/issuing/order-ref-suggestion',
+      tags: ['Issuing'],
+      summary: 'The order number a new document to this customer starts with (MUT-2217)',
+      description: 'The customer order number on the customer\'s newest document that carries one (credit notes excluded), else null. Read-only; the person may change or clear it. 404 for a customer that is not in the profile.',
+      security: PERSON_OR_MALAFAT,
+      // Epic MUT-2005 (dark): the prefill ships with the price list, behind saved_items (flag or the person's grant), before validation.
+      middleware: [requireScope('issuing:read'), requireFeature(store, 'saved_items')] as const,
+      request: { query: OrderRefSuggestionQuerySchema },
+      responses: { 200: json('The suggestion', OrderRefSuggestionSchema), ...validationResponse, ...notFoundResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const organization = await issuingProfile(c, 'read');
+      const { customerId } = c.req.valid('query');
+      if (!(await store.customers.getById(organization.id, customerId))) throw new ApiError('NOT_FOUND', 'Not found');
+      return c.json({ customerOrderRef: await store.issuing.lastOrderRef(organization.id, customerId) }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
       path: '/v1/issuing/type-suggestion',
       tags: ['Issuing'],
       summary: 'The document type the issue form opens on (MUT-2151)',
@@ -2001,7 +2027,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const organization = await issuingProfile(c, 'read');
       const q = await withResolvedExternals(organization.id, c.req.valid('query'));
       const notSent = q.notSent === 'true' && c.get('documentSend');
-      const accepted = q.accepted === 'true' && c.get('quoteAccept');
+      const accepted = q.accepted === 'true' && (await featureOn(c, store, 'quote_accept'));
       const status = q.state || notSent || q.quoteState || accepted ? { today: todayFor(organization, c.get('now')()), ...(q.state ? { state: q.state } : {}), ...(notSent ? { notSent } : {}), ...(q.quoteState ? { quoteState: q.quoteState } : {}), ...(accepted ? { accepted } : {}) } : null;
       const filter = { ...listFilterOf(q), ...(status ? { status } : {}) };
       // MUT-1988: `count=only`: the chip counts' own definition of each state (the list's filters, the state chip and Not sent), capped.
@@ -2130,7 +2156,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       if (!logged) throw new ApiError('NOT_FOUND', 'No such document');
       const document = (await store.issuing.getById(organization.id, documentId))!;
       // MUT-2010 (ADR-655): a quote's acceptance is one entry of its log (its own row), while QUOTE_ACCEPT is on.
-      const acceptance = document.docType === 'QUOTE' && c.get('quoteAccept') ? ((await store.quoteLinks.acceptancesOf(organization.id, [documentId])).get(documentId) ?? null) : null;
+      const acceptance = document.docType === 'QUOTE' && (await featureOn(c, store, 'quote_accept')) ? ((await store.quoteLinks.acceptancesOf(organization.id, [documentId])).get(documentId) ?? null) : null;
       const events = acceptance ? withAcceptedEvent(logged, acceptance) : logged;
       const hideRecipients = sessionAuth(c).access === 'accountant';
       const viewer = { userId: sessionAuth(c).user.id, names: await actorNamesOf(store, events.map((e) => e.actorUserId)) };
@@ -2217,7 +2243,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     // MUT-2152 (ADR-637): next steps and chains, for the whole page at once, only while DOCUMENT_FLOW is on.
     const flows = flow && c.get('documentFlow') ? await documentFlowsOf(store, organization, derived, { today, quotesOn: c.get('quotes') }) : null;
     // MUT-2010 (ADR-655): each quote's acceptance, for the whole page at once, only while QUOTE_ACCEPT is on.
-    const quoteIds = c.get('quoteAccept') ? docs.filter((d) => d.docType === 'QUOTE').map((d) => d.id) : [];
+    const quoteIds = (await featureOn(c, store, 'quote_accept')) ? docs.filter((d) => d.docType === 'QUOTE').map((d) => d.id) : [];
     const acceptances = quoteIds.length > 0 ? await store.quoteLinks.acceptancesOf(organization.id, quoteIds) : null;
     return derived.map(({ document, request, quote, fromQuote, cancellation, state, delivery, sendCount }) => {
       const base = serializeIssuedDocumentWithState(document, request, state, hideRecipients ? { ...delivery, to: null } : delivery, sendCount, quote, fromQuote, cancellation);

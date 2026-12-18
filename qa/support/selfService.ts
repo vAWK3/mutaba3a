@@ -318,11 +318,14 @@ export const SETUP_CATEGORIES_STEP = {
  * Skip and the agreement with Not now when they come; without them they go on unchanged. Waits until the page either leaves
  * /setup or shows a step, and loops because the agreement follows the categories.
  */
-export async function passSetupAiStep(page: Page, language: 'en' | 'ar' = 'en'): Promise<void> {
-  const ai = SETUP_AI_STEP[language];
-  const categories = SETUP_CATEGORIES_STEP[language];
-  const aiHeading = page.getByRole('heading', { level: 2, name: ai.title });
-  const categoriesHeading = page.getByRole('heading', { level: 1, name: categories.title });
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept so callers that know the language still compile; the step matches either
+export async function passSetupAiStep(page: Page, _language: 'en' | 'ar' = 'en'): Promise<void> {
+  // The page may be in the other language than the caller expects (reachHome knows none), so each step matches both.
+  const either = (en: string, ar: string) => new RegExp(`^(${[en, ar].map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`);
+  const aiHeading = page.getByRole('heading', { level: 2, name: either(SETUP_AI_STEP.en.title, SETUP_AI_STEP.ar.title) });
+  const categoriesHeading = page.getByRole('heading', { level: 1, name: either(SETUP_CATEGORIES_STEP.en.title, SETUP_CATEGORIES_STEP.ar.title) });
+  const notNow = either(SETUP_AI_STEP.en.notNow, SETUP_AI_STEP.ar.notNow);
+  const skip = either(SETUP_CATEGORIES_STEP.en.skip, SETUP_CATEGORIES_STEP.ar.skip);
   for (let step = 0; step < 3; step += 1) {
     const left = page.waitForURL((url) => !url.pathname.startsWith('/setup'), { timeout: 15_000 }).then(() => 'left' as const);
     const aiShown = aiHeading.waitFor({ timeout: 15_000 }).then(() => 'ai' as const);
@@ -330,14 +333,14 @@ export async function passSetupAiStep(page: Page, language: 'en' | 'ar' = 'en'):
     for (const pending of [left, aiShown, categoriesShown]) pending.catch(() => undefined); // the losers time out unobserved
     const outcome = await Promise.race([left, aiShown, categoriesShown]).catch(() => 'left' as const);
     if (outcome === 'left') return;
-    await page.getByRole('button', { name: outcome === 'ai' ? ai.notNow : categories.skip }).click();
+    await page.getByRole('button', { name: outcome === 'ai' ? notNow : skip }).click();
   }
 }
 
 /** MUT-788: the first screen of a signup link's /setup, "What will you track?", and its two tiles. */
 export const SIGNUP_CHOICE = {
   en: { title: 'What will you track?', business: 'For a business', private: 'For my own expenses' },
-  ar: { title: 'ماذا ستتابع؟', business: 'لعمل تجاري', private: 'لمصروفاتي الشخصية' },
+  ar: { title: 'ماذا ستتابع؟', business: 'لعمل تجاري', private: 'لمصاريفي الشخصية' },
 } as const;
 
 /**

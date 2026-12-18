@@ -1,5 +1,5 @@
 {
-  "version": "1.13.0",
+  "version": "1.14.0",
   "classes": ["required", "consent", "service", "accountant", "celebration", "discovery", "commercial"],
   "moments": [
     { "id": "gate.update_forced", "class": "required", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "client", "detector": "update_forced" }, "goal": "moment_accepted", "goalWindowDays": 7 },

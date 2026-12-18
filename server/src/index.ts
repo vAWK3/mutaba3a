@@ -491,6 +491,16 @@ const app = createApp({
   quoteAccept: config.QUOTE_ACCEPT,
   // MUT-2008: dark unless REPEAT_DOCUMENTS.
   repeatDocuments: config.REPEAT_DOCUMENTS,
+  // MUT-2009 (epic MUT-2005): importing customers and suppliers from a CSV or Excel file: the /v1/contact-imports routes and `contact_import` in /v1/me features.
+  contactImport: config.CONTACT_IMPORT,
+  // MUT-2211 (epic MUT-2005): exporting a list as CSV or Excel: the /v1/list-exports routes and `list_export` in /v1/me features.
+  listExport: config.LIST_EXPORT,
+  // MUT-2017 (ADR-673): the iQR on newly issued documents, on unless ISSUED_IQR=false.
+  issuedIqr: config.ISSUED_IQR,
+  // MUT-2018: the iQR reader, dark unless IQR_READER (or the profile owner's grant).
+  iqrReader: config.IQR_READER,
+  // MUT-2274 (epic MUT-2005): dark unless HOW_TO_PAY, or the owner's `how_to_pay` grant.
+  howToPay: config.HOW_TO_PAY,
   // MUT-1662 (ADR-537): Won't be paid, on unless WRITE_OFF=false.
   writeOff: config.WRITE_OFF,
   // MUT-1481 (ADR-534): payment lines, dark unless PAYMENT_LINES.

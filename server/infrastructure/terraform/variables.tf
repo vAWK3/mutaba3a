@@ -856,6 +856,12 @@ variable "linked_papers" {
   default     = false
 }
 
+variable "how_to_pay" {
+  description = "MUT-2274 (epic MUT-2005): sets HOW_TO_PAY=true: ways to pay for everyone (`how_to_pay` in /v1/me, /v1/pay-methods, a customer's choice, `pay` on the public statement page and its beacon). false (default) = only profiles whose owner holds the operator's `how_to_pay` grant."
+  type        = bool
+  default     = false
+}
+
 variable "customer_reminders" {
   description = "MUT-2006 (epic MUT-2005): sets CUSTOMER_REMINDERS=true: `customer_reminders` in /v1/me and its routes."
   type        = bool
@@ -882,6 +888,30 @@ variable "business_papers" {
 
 variable "repeat_documents" {
   description = "MUT-2008: sets REPEAT_DOCUMENTS=true: documents repeated on a schedule (the repeat routes, REPEAT items in To issue, fromRepeat on the issue). false (default) = its routes answer 404 and /v1/me never names `repeat_documents`."
+  type        = bool
+  default     = false
+}
+
+variable "contact_import" {
+  description = "MUT-2009 (epic MUT-2005): sets CONTACT_IMPORT=true: importing customers and suppliers from a CSV or Excel file: the /v1/contact-imports routes and `contact_import` in /v1/me features. false (default) = off."
+  type        = bool
+  default     = false
+}
+
+variable "list_export" {
+  description = "MUT-2211 (epic MUT-2005): sets LIST_EXPORT=true: exporting a list as CSV or Excel: the /v1/list-exports routes and `list_export` in /v1/me features. false (default) = off."
+  type        = bool
+  default     = false
+}
+
+variable "issued_iqr" {
+  description = "MUT-2017 (epic MUT-2005, ADR-673): true sets ISSUED_IQR=true: a newly issued document's PDF carries an iQR (a QR with its own data). false (default) = dark for the MUT-2005 ship; the operator's `issued_iqr` grant opens it for one person. Documents already issued keep their QR."
+  type        = bool
+  default     = false
+}
+
+variable "iqr_reader" {
+  description = "MUT-2018 (epic MUT-2005): sets IQR_READER=true: a received receipt's iQR (a JSON QR) fills the expense exactly, for everyone. false (default) = dark; the operator's `iqr_reader` grant opens it on one owner's profiles."
   type        = bool
   default     = false
 }

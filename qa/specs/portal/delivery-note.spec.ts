@@ -1,6 +1,6 @@
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
-import { FakeApi } from '../../support/portalApi';
+import { FakeApi, customerSummary, uid } from '../../support/portalApi';
 
 /** MUT-2171 (DELIVERY_NOTES, epic MUT-2133). Written with the build, not run yet (sprint 2026-12-17): QA runs it before the release. */
 const C1 = customer(0).id;
@@ -59,7 +59,7 @@ test("The server's offer decides the chip, More types or nothing", { tag: '@port
 });
 
 test('A delivery note is issued from its own body, with no VAT and no payment', { tag: '@portal.delivery-note.issue-note' }, async ({ page, step }) => {
-  const api = new FakeApi({ ...WORLD, documentTypes: { offer: 'CHIP' } });
+  const api = new FakeApi({ ...WORLD, documentTypes: { offer: 'CHIP' }, extraFeatures: ['issue_first', 'document_actions'] });
 
   await step('Open Issue document and choose a client', async () => {
     await api.open(page, `/p/${OFFICE_A}/owed`);
@@ -119,7 +119,7 @@ test("A delivery note's page, its actions and its cancellation", { tag: '@portal
   const api = new FakeApi({ ...WORLD, documentTypes: { offer: 'CHIP' }, issuedDocs: { [OFFICE_A]: [NOTE] }, extraFeatures: ['issue_first', 'document_actions'] });
 
   await step('Open a delivery note', async () => {
-    await api.open(page, `/p/${OFFICE_A}/documents/issued/${'d0000000-0000-4000-8000-000000000500'}`);
+    await api.open(page, `/p/${OFFICE_A}/documents/issued/${uid(0xd0, 500)}`);
     await expect(page.getByTestId('issued-doc-title')).toContainText('Delivery note');
     await expect(page.getByTestId('issued-quantities')).toContainText('12 head');
     await expect(page.getByTestId('issued-address')).toContainText('Wadi Rd 4');
@@ -135,7 +135,7 @@ test("A delivery note's page, its actions and its cancellation", { tag: '@portal
 });
 
 test('Delivery notes in the documents list and on the client page', { tag: '@portal.delivery-note.lists-and-month' }, async ({ page, step }) => {
-  const api = new FakeApi({ ...WORLD, documentTypes: { offer: 'CHIP' }, issuedDocs: { [OFFICE_A]: [NOTE] }, extraFeatures: ['issue_first', 'document_actions'] });
+  const api = new FakeApi({ ...WORLD, documentTypes: { offer: 'CHIP' }, issuedDocs: { [OFFICE_A]: [NOTE] }, extraFeatures: ['issue_first', 'document_actions'], customerSummaries: [customerSummary(C1, { currency: 'ILS', outstanding: '0.00', overdue: '0.00', lastPaymentOn: null, status: 'UP_TO_DATE', matters: [] })] });
 
   await step('Open the documents list of a business that issued delivery notes', async () => {
     await api.open(page, `/p/${OFFICE_A}/owed?view=documents`);
@@ -149,6 +149,7 @@ test('Delivery notes in the documents list and on the client page', { tag: '@por
 
   await step("Open the client's page", async () => {
     await api.open(page, `/p/${OFFICE_A}/clients/${C1}`);
+    await page.getByRole('tab', { name: 'Documents' }).click();
     await expect(page.getByTestId('delivery-note-month')).toContainText('1 note');
     await expect(page.getByTestId('delivery-note-month')).toContainText('12 head');
   });

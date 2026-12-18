@@ -6,6 +6,7 @@ import { ApiError } from '../errors.js';
 import { formatMoney, type Currency } from '../money.js';
 import type { ChequeRecord, ChequeState, IssuedCheque, JsonObject, LedgerStore, NewCheque, PaymentMethod } from '../repositories/ports.js';
 import { checkedChequeFields, isPostDated, type ChequeFieldsInput } from './rules.js';
+import { reasonLabels } from './return.js';
 import { isToClear } from './states.js';
 
 /**
@@ -70,6 +71,11 @@ export function serializeCheque(record: ChequeRecord) {
     bundleId: record.bundleId,
     imageFileId: record.imageFileId,
     readId: record.readId,
+    returnedOn: record.returnedOn,
+    returnReasonCode: record.returnReasonCode,
+    returnReason: reasonLabels(record.returnReasonCode),
+    returnReasonNote: record.returnReasonNote,
+    bankFee: record.bankFeeMinor === null || record.bankFeeCurrency === null ? null : { amount: formatMoney({ minor: record.bankFeeMinor, currency: record.bankFeeCurrency as Currency }), currency: record.bankFeeCurrency as Currency, expenseId: record.feeExpenseId },
     version: record.version,
     createdAt: record.createdAt.toISOString(),
   };

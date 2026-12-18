@@ -31,8 +31,18 @@ import type { LedgerStore } from './repositories/ports.js';
  * `issuing_foreign_currency` (MUT-667, ADR-544): the person's profiles may issue documents in the jurisdiction pack's
  *   foreign currencies (Israel: USD, EUR, JOD) with their shekel equivalent, and (MUT-1866) at 0% VAT as export. Checked on
  *   the profile's owner, as `invoicing`. Off, the rules list the base currency only and nothing foreign is accepted.
+ * `saved_items`, `customer_reminders`, `quote_accept`, `business_papers`, `repeat_documents`, `contact_import`, `list_export`
+ *   (epic MUT-2005, shipped dark 2026-12-18): the feature of the same name opens for the person while its server flag
+ *   (SAVED_ITEMS, CUSTOMER_REMINDERS, ...) is off; with the flag on, everyone has it and the grant changes nothing.
+ *   Resolved by feature-grants.ts (`featureOn` on a signed-in request, `grantedOnProfile` on the owner's public links and
+ *   the daily jobs). Named in /v1/me's features, so the portal and the phone show the feature to that person only.
+ * `issued_iqr` (MUT-2017, ISSUED_IQR) and `iqr_reader` (MUT-2018, IQR_READER): the same, for what only the server does
+ *   (the iQR on the person's newly issued documents; reading an iQR on their profiles' receipts). Never named in /v1/me.
+ * `how_to_pay` (MUT-2274, epic MUT-2005): ways to pay on the customer's statement link, before HOW_TO_PAY opens them to
+ *   everyone (env flag on OR this grant, feature-grants.ts `grantedOnProfile`). Checked on the profile's owner, so co-owners, staff, accountants and
+ *   the public page see what the owner's grant allows.
  */
-export const FEATURES = ['agent_access', 'agent_access_off', 'accountant_access', 'invoicing', 'partner_program', 'email_receipts', 'invoice_inbox', 'invoice_inbox_off', 'trial_cap_90', 'team_access', 'issuing_foreign_currency'] as const;
+export const FEATURES = ['agent_access', 'agent_access_off', 'accountant_access', 'invoicing', 'partner_program', 'email_receipts', 'invoice_inbox', 'invoice_inbox_off', 'trial_cap_90', 'team_access', 'issuing_foreign_currency', 'saved_items', 'customer_reminders', 'quote_accept', 'business_papers', 'repeat_documents', 'contact_import', 'list_export', 'issued_iqr', 'iqr_reader', 'how_to_pay'] as const;
 export type Feature = (typeof FEATURES)[number];
 
 export function isFeature(name: string): name is Feature {
@@ -59,3 +69,4 @@ export async function hasAgentAccess(store: Pick<LedgerStore, 'features'>, userI
 export function agentAccessOf(features: readonly string[], forAll: boolean): boolean {
   return !features.includes('agent_access_off') && (forAll || features.includes('agent_access'));
 }
+

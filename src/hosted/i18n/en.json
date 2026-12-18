@@ -27,6 +27,239 @@
     "loadingSlow": "Still loading…"
   },
   "hosted": {
+      "remind": {
+        "action": "Remind",
+        "title": "Remind {name}",
+        "message": "Message",
+        "statementLink": "Statement link",
+        "whatsapp": "WhatsApp",
+        "mail": "Mail",
+        "copy": "Copy",
+        "mobile": "Mobile number",
+        "email": "Email",
+        "addMobile": "Add mobile number",
+        "addEmail": "Add email",
+        "remindedToday": "Reminded today",
+        "remindedAgo": {
+          "one": "Reminded {count} day ago",
+          "other": "Reminded {count} days ago"
+        },
+        "askAgain": {
+          "one": "You reminded them {count} day ago on {channel}. Remind again?",
+          "other": "You reminded them {count} days ago on {channel}. Remind again?"
+        },
+        "askAgainToday": "You reminded them today on {channel}. Remind again?",
+        "remindAgain": "Remind again",
+        "toastReminded": "{name} reminded",
+        "toastCopied": "Message copied",
+        "undo": "Undo",
+        "noLate": "Nothing overdue",
+        "linkErr": "Couldn't get the statement link.",
+        "retry": "Try again",
+        "offline": "You're offline",
+        "history": "Reminders",
+        "noHistory": "No reminders yet",
+        "channel": {
+          "whatsapp": "WhatsApp",
+          "email": "Mail",
+          "copy": "Copy",
+          "document_email": "Mail"
+        },
+        "byCustomer": "By customer",
+        "documentsView": "Documents",
+        "viewSwitch": "View",
+        "lateDocs": {
+          "one": "{count} late",
+          "other": "{count} late"
+        },
+        "lateBy": {
+          "one": "{count} day late",
+          "other": "{count} days late"
+        },
+        "lateGroup": "Late to pay",
+        "oneByOne": "Remind them one by one",
+        "hideWeek": "Hide until next week",
+        "hiddenToast": "Hidden until next week",
+        "skip": "Skip",
+        "queueDone": "All caught up",
+        "ofN": "{i} of {n}",
+        "messageLanguage": "Message language",
+        "currencyChoice": "Currency",
+        "documentsTicked": "Documents"
+      },
+      "quote": {
+        "accepted": "Accepted",
+        "shareLink": "Share link",
+        "markAccepted": "Mark as accepted",
+        "undoMark": "Undo",
+        "copy": "Copy",
+        "copied": "Link copied",
+        "whatsapp": "WhatsApp",
+        "mail": "Mail",
+        "mailSubject": "{number}",
+        "shareMessage": "{number}: {url}",
+        "markName": "Name",
+        "markDay": "Date",
+        "failed": "Not saved. Try again."
+      },
+      "papers": {
+        "whatsapp": "WhatsApp",
+        "mail": "Mail",
+        "copyLink": "Copy link",
+        "until": "Until {date}",
+        "expiresIn": {
+          "one": "Expires in {count} day",
+          "other": "Expires in {count} days"
+        },
+        "expiresToday": "Expires today",
+        "expired": "Expired {date}",
+        "add": "Add",
+        "edit": "Edit",
+        "share": "Share",
+        "open": "Open",
+        "remove": "Remove",
+        "removed": "{paper} removed",
+        "undo": "Undo",
+        "checking": "Checking the file",
+        "loadErr": "The papers did not load",
+        "retry": "Try again",
+        "offline": "Offline",
+        "editTitle": "{paper}",
+        "file": "File",
+        "drop": "Drop a file here or choose one",
+        "fileTypes": "PDF, JPG or PNG · up to 15 MB",
+        "replaceFile": "Choose another file",
+        "issuedOn": "Issued on · Optional",
+        "expiresOn": "Expiry date · Optional",
+        "errType": "This file type is not supported",
+        "errSize": "The file is empty or over 15 MB",
+        "saveErr": "The paper was not saved",
+        "shareTitle": "Share {paper}",
+        "linkFor": "Link works for",
+        "days": {
+          "one": "{count} day",
+          "other": "{count} days"
+        },
+        "linkCopied": "Link copied",
+        "linkErr": "The link was not made",
+        "linkCap": "10 links are active. Stop one first.",
+        "notReady": "The file is still being checked",
+        "active": "Active links",
+        "opened": "Opened: {count}",
+        "ends": "Ends {date}",
+        "stop": "Stop",
+        "stopped": "Link stopped",
+        "channelGroup": "Share by",
+        "readOnly": "Read only",
+        "openErr": "The file did not open"
+      },
+      "priceList": {
+        "title": "Price list",
+        "noName": "No {language} name",
+        "lang": {
+          "ar": "Arabic",
+          "en": "English",
+          "he": "Hebrew"
+        },
+        "saveLine": "Add to price list",
+        "saveForNext": "Save for next time?",
+        "notNow": "Not now",
+        "savedToast": "Added to price list",
+        "exists": "Already in the price list",
+        "failed": "Not saved. Try again.",
+        "changedMeanwhile": "Changed meanwhile. Reopen it.",
+        "newItem": "New item",
+        "editItem": "Edit item",
+        "save": "Save",
+        "suggestedTitle": "Suggested",
+        "suggested": {
+          "one": "You wrote it {count} time",
+          "other": "You wrote it {count} times"
+        },
+        "active": "Active",
+        "archived": "Archived",
+        "search": "Search",
+        "unreachable": "Couldn't load the price list.",
+        "retry": "Try again",
+        "noMatch": "Nothing found",
+        "empty": "No items yet",
+        "kind": {
+          "SERVICE": "Service",
+          "GOODS": "Goods"
+        },
+        "vat": "VAT",
+        "vatStandard": "VAT 18%",
+        "vatExempt": "Exempt",
+        "used": {
+          "one": "Used {count} time",
+          "other": "Used {count} times"
+        },
+        "archivedToast": "{name} archived",
+        "undo": "Undo",
+        "archive": "Archive",
+        "restore": "Restore",
+        "nameIn": "Name ({language})",
+        "nameRequired": "Type a name",
+        "currency": "Currency",
+        "unit": "Unit"
+      },
+      "repeat": {
+        "title": "Repeat",
+        "action": "Repeat…",
+        "newRepeat": "New repeat",
+        "edit": "Edit",
+        "save": "Save repeat",
+        "everyLabel": "Every",
+        "every": {
+          "1": "month",
+          "2": "2 months",
+          "3": "3 months",
+          "12": "year"
+        },
+        "everyLine": {
+          "1": "Every month",
+          "2": "Every 2 months",
+          "3": "Every 3 months",
+          "12": "Every year"
+        },
+        "onDay": "On day",
+        "lastDay": "Last day",
+        "dayN": "day {day}",
+        "first": "First",
+        "firstInvalid": "Pick a date after today",
+        "ends": "Ends",
+        "never": "Never",
+        "afterN": "After a number of times",
+        "onDate": "On a date",
+        "times": "Times",
+        "endInvalid": "Check the end",
+        "afterCount": {
+          "one": "after {count} time",
+          "other": "after {count} times"
+        },
+        "until": "until {date}",
+        "toastSet": "Repeats every {every} · next {next}",
+        "notSaved": "Not saved. Try again.",
+        "changedMeanwhile": "Changed meanwhile. Reopen it.",
+        "paused": "Paused",
+        "repeatsEvery": "Repeats every {every} · next {next}",
+        "resume": "Resume",
+        "pause": "Pause",
+        "skipNext": "Skip next",
+        "skippedToast": "{date} skipped",
+        "undo": "Undo",
+        "endRepeat": "End repeat",
+        "endAsk": "End this repeat? {count} in To issue stay.",
+        "endAskNone": "End this repeat?",
+        "repeating": "Repeating",
+        "late": "Overdue",
+        "skip": "Skip",
+        "noRepeat": "Doesn’t repeat",
+        "offer": "Issue this to {customer} every month?",
+        "offerYes": "Every month on the 1st",
+        "notNow": "Not now",
+        "cancel": "Cancel"
+      },
     "officeBook": {
       "recordIncome": "Record income",
       "band": "{client} · client book",
@@ -67,16 +300,102 @@
       "hidden": "Personal expenses hidden",
       "undo": "Undo"
     },
+    "transfer": {
+      "errors": {
+        "network": "No connection. Try again."
+      },
+      "import": {
+        "title": "Import from file",
+        "kind": "What to import",
+        "customers": "Customers",
+        "suppliers": "Suppliers",
+        "fileTypes": "CSV or Excel · up to 5 MB · up to 2,000 rows",
+        "choose": "Choose a file",
+        "tooLarge": "The file is over 5 MB",
+        "failed": "The file could not be imported",
+        "rows": "{count} rows",
+        "columns": "Columns",
+        "column": "Column in the file",
+        "fills": "Goes to",
+        "skipColumn": "Not imported",
+        "nameNeeded": "Choose the column with the name",
+        "check": "Check",
+        "back": "Back",
+        "cancel": "Cancel",
+        "field": {
+          "name": "Name",
+          "taxId": "Tax ID",
+          "email": "Email",
+          "phone": "Phone",
+          "address": "Address",
+          "contactName": "Contact",
+          "kind": "Type",
+          "country": "Country",
+          "registrationNo": "Registration no."
+        },
+        "counts": "{create} new · {duplicate} already there · {invalid} not valid",
+        "rowN": "Row {n}",
+        "outcome": {
+          "duplicate": "Already there",
+          "duplicate_in_file": "Repeats row {n}",
+          "invalid": "Not valid"
+        },
+        "decision": {
+          "skip": "Skip",
+          "create": "Create anyway",
+          "merge": "Fill empty fields"
+        },
+        "run": {
+          "one": "Import {count}",
+          "other": "Import {count}"
+        },
+        "imported": {
+          "one": "{count} imported",
+          "other": "{count} imported"
+        },
+        "result": "{created} created · {merged} updated · {skipped} skipped · {refused} refused",
+        "another": "Import another file",
+        "downloadNotAdded": "Download the rows not added",
+        "reason": "Reason"
+      },
+      "export": {
+        "title": "Export",
+        "list": "List",
+        "format": "File type",
+        "run": "Export",
+        "done": {
+          "one": "{count} row exported",
+          "other": "{count} rows exported"
+        },
+        "failed": "The export failed",
+        "tooLarge": "Too many rows. Narrow the list first.",
+        "lists": {
+          "income": "Income",
+          "expenses": "Expenses",
+          "customers": "Customers",
+          "documents": "Documents",
+          "suppliers": "Suppliers"
+        },
+        "formats": {
+          "csv": "CSV",
+          "xlsx": "Excel"
+        }
+      }
+    },
     "profilePage": {
       "sections": {
         "details": "Details",
         "business": "Business details",
+        "papers": "Business papers",
         "brand": "Branding",
         "owners": "Owners",
         "accountant": "Accountant",
         "invoicing": "Invoicing",
         "employees": "Employees",
         "categories": "Categories",
+        "accounts": "Payment accounts",
+        "import": "Import from file",
+        "export": "Export",
         "members": "Members",
         "firm": "Team"
       },
@@ -612,6 +931,24 @@
       "nameTooLong": "The name is over 200 characters.",
       "settled": "Settled"
     },
+    "vendorPage": {
+      "open": "{name} ›",
+      "back": "Expenses",
+      "tabs": {
+        "ledger": "Ledger",
+        "documents": "Documents",
+        "details": "Details"
+      },
+      "thisYear": "This year",
+      "noExpenses": "No expenses with this supplier yet",
+      "noDocuments": "No receipts or supplier bills yet",
+      "more": "Show more",
+      "taxId": "VAT file or company number",
+      "noTaxId": "No tax ID",
+      "phone": "Phone",
+      "email": "Email",
+      "category": "Default category"
+    },
     "client": {
       "back": "All clients",
       "clientBook": "Client book",
@@ -621,6 +958,7 @@
       "tabs": {
         "ledger": "Ledger card",
         "documents": "Documents",
+        "matters": "Matters",
         "details": "Details"
       },
       "lastPayment": "Last payment: {date}",
@@ -630,6 +968,9 @@
       "dueToday": "Due today",
       "notYetDue": "Not yet due",
       "unallocated": "Not yet applied",
+      "matterDrawer": {
+        "managed": "Managed in Malafat"
+      },
       "matters": "Matters",
       "matterColumns": {
         "matter": "Matter",
@@ -665,6 +1006,8 @@
         "email": "Email",
         "phone": "Phone",
         "noEmail": "No email yet",
+        "noTaxId": "No tax ID",
+        "addTaxId": "Add",
         "kind": "Type",
         "person": "Person",
         "business": "Business",
@@ -856,6 +1199,31 @@
       },
       "dueToday": "Due today",
       "pastDue": "Past due",
+      "bounce": {
+        "title": "Bounced cheque",
+        "mark": "Mark as bounced",
+        "reason": "Bank’s return reason",
+        "more": "More reasons",
+        "searchReasons": "Search reasons",
+        "noReason": "No reason found",
+        "feeShown": "Fee {amount}",
+        "other": "Other reason",
+        "otherPlaceholder": "As the bank wrote it",
+        "date": "Returned on",
+        "fee": "Bank fee",
+        "optional": "optional",
+        "saveFee": "Save the fee as an expense",
+        "saveFeeSub": "Bank fees · {bank}",
+        "errors": {
+          "reason": "Pick the bank’s reason",
+          "note": "Write the reason as the bank wrote it",
+          "fee": "Enter the fee as an amount"
+        },
+        "toast": {
+          "bounced": "Marked as bounced",
+          "bouncedFee": "Marked as bounced · fee in expenses"
+        }
+      },
       "action": {
         "deposit": "Deposited",
         "clear": "Cleared",
@@ -1196,6 +1564,8 @@
       "method": "Method",
       "matter": "Matter (optional)",
       "matterPlaceholder": "Choose a matter",
+      "matterQuiet": "Matter: {name}",
+      "matterChange": "Change",
       "notes": "Notes (optional)",
       "notesPlaceholder": "Anything worth remembering",
       "saved": {
@@ -5035,7 +5405,8 @@
           "partly": "Partly issued",
           "converted": "Issued",
           "expired": "Expired",
-          "cancelled": "Cancelled"
+          "cancelled": "Cancelled",
+          "accepted": "Accepted"
         },
         "chip": {
           "quotes": "Quotes",
@@ -5169,6 +5540,9 @@
       "lines": "Lines",
       "pricesIncludeVat": "Prices include VAT",
       "description": "Description",
+      "orderRef": "Customer’s order no.",
+      "orderRefAdd": "+ Customer’s order no.",
+      "orderRefFromLast": "From this customer’s last document",
       "descriptionRequired": "Describe this line.",
       "quantity": "Quantity",
       "price": "Price",
@@ -5233,6 +5607,7 @@
         "VALID_UNTIL_INVALID": "Choose a date within a year of the quote's date.",
         "NOT_A_QUOTE": "This is not a quote.",
         "QUOTE_FULLY_CONVERTED": "Fully issued.",
+        "REPEAT_ALREADY_ISSUED": "Already issued for that date.",
         "QUOTE_CANCELLED": "This quote is cancelled.",
         "QUOTE_TARGET_NOT_ALLOWED": "This type can't be issued from a quote.",
         "QUOTE_MISMATCH": "The quote changed. Open it again.",
@@ -5572,6 +5947,14 @@
         "count": {
           "one": "{count} document to review",
           "other": "{count} documents to review"
+        }
+      },
+      "noTaxId": {
+        "title": "Clients without a tax ID",
+        "seeAll": "Show clients without a tax ID",
+        "count": {
+          "one": "{count} client without a tax ID",
+          "other": "{count} clients without a tax ID"
         }
       },
       "overdue": {
@@ -8346,7 +8729,8 @@
       "banner": {
         "duplicate": "Invoice {number} is already here",
         "bill": "A bill to you from {issuer}",
-        "billNoIssuer": "A bill to you"
+        "billNoIssuer": "A bill to you",
+        "draft": "Marked as a draft"
       },
       "refusal": {
         "FIELD_MISSING": "Fill this in.",
@@ -8498,7 +8882,9 @@
         "receipts_ready": "Receipts read",
         "receipts_asked": "Receipts requested",
         "period_ready": "{client}: period ready for review",
-        "accountant_accepted": "Invite accepted · {accountant}"
+        "accountant_accepted": "Invite accepted · {accountant}",
+        "quote_accepted": "Quote accepted · {quote}",
+        "business_paper_expiring": "Business paper expiring"
       }
     },
     "special": {
@@ -8745,6 +9131,10 @@
     "paymentAccounts": {
       "card": "Card",
       "account": "Account",
+      "removed": "Removed ({n})",
+      "removedOne": "Removed",
+      "thisMonth": "This month",
+      "noActivity": "No expenses paid from this account yet",
       "addCard": "Add card",
       "addBank": "Add bank account",
       "add": "Add",

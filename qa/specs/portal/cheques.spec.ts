@@ -153,8 +153,9 @@ test('Bounced says the amount is owed again, and Undo takes it back', { tag: '@p
     await api.open(page, `/p/${OFFICE_A}/payments`);
     await page.getByRole('tab', { name: /To clear/ }).click();
     await page.getByTestId(`cheque-bounce-${id}`).click();
-    await expect(page.getByTestId('toast-live')).toContainText('Cheque bounced');
-    await expect(page.getByTestId('toast-live')).toContainText('owed again');
+    await page.getByTestId('bounce-reason-2').click();
+    await page.getByTestId('bounce-save').click();
+    await expect(page.getByTestId('toast-live')).toContainText('Marked as bounced');
     expect(api.last('POST', new RegExp(`/v1/cheques/${id}/bounce$`))?.headers['if-match']).toBe('1');
   });
 
@@ -162,6 +163,35 @@ test('Bounced says the amount is owed again, and Undo takes it back', { tag: '@p
     await page.getByTestId('toast-live').getByRole('button', { name: 'Undo' }).click();
     await expect(page.getByTestId(`cheque-bounce-${id}`)).toBeVisible();
     expect(api.last('POST', new RegExp(`/v1/cheques/${id}/undo-bounce$`))?.headers['if-match']).toBe('2');
+  });
+});
+
+test('Bounced asks for the bank’s reason first: a reason is required, then the day and fee go with the bounce', { tag: '@portal.cheques.bounce-reason' }, async ({ page, step }) => {
+  const id = 'c0000000-0000-4000-8000-000000000001';
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 2, cheques: { rows: [row({ id, number: '004811', maturityOn: daysAfter(TODAY, 5), state: 'DEPOSITED' })] } });
+
+  await step('Open Received › To clear and press Bounced', async () => {
+    await api.open(page, `/p/${OFFICE_A}/payments`);
+    await page.getByRole('tab', { name: /To clear/ }).click();
+    await page.getByTestId(`cheque-bounce-${id}`).click();
+    await expect(page.getByRole('dialog', { name: 'Bounced cheque' })).toBeVisible();
+  });
+
+  await step('Mark as bounced stays on the drawer until a reason is picked', async () => {
+    // aria-disabled, not disabled: the press is answered with the hint, so it is forced past Playwright's enabled check
+    await expect(page.getByTestId('bounce-reason-2')).toBeVisible();
+    await page.getByTestId('bounce-save').dispatchEvent('click');
+    await expect(page.getByRole('dialog', { name: 'Bounced cheque' })).toBeVisible();
+    await expect(page.getByText('Pick the bank’s reason')).toBeVisible();
+  });
+
+  await step('Pick a reason, type a fee and Mark as bounced', async () => {
+    await page.getByTestId('bounce-reason-2').click();
+    await page.getByTestId('bounce-fee').fill('25');
+    await page.getByTestId('bounce-save').click();
+    await expect(page.getByTestId('toast-live')).toContainText('Marked as bounced');
+    const sent = api.last('POST', new RegExp(`/v1/cheques/${id}/bounce$`));
+    expect(sent?.body).toMatchObject({ returnReasonCode: '2', bankFee: { amount: '25', currency: 'ILS', saveAsExpense: true } });
   });
 });
 

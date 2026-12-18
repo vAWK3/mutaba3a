@@ -324,3 +324,95 @@ describe('MUT-1825: what MUT-1415 left unbuilt, on the server', () => {
     expect((await get(`/v1/receivables/${ordinary.id}`)).bouncedChequeId).toBeNull();
   });
 });
+
+describe('MUT-2057: why a cheque bounced, when, and the bank fee', () => {
+  const received = async (w: Awaited<ReturnType<typeof setup>>) => (await read(await w.post('/v1/income', { kind: 'received', amount: '400.00', currency: 'ILS', occurredOn: '2026-12-01', method: 'CHEQUE', cheque: cheque({ maturityOn: '2026-12-01' }) }))).cheque;
+
+  it('GET /v1/cheques/return-reasons serves the Bank of Israel list as data, common first, hidden codes left out', async () => {
+    const { get } = await setup();
+    const list = await get('/v1/cheques/return-reasons');
+    expect(list.source).toContain('Bank of Israel');
+    expect(list.versionDate).toBe('2026-12-18');
+    const codes = list.items.map((r: Loose) => r.code);
+    expect(codes).toContain('2');
+    expect(codes).not.toContain('63');
+    expect(codes).not.toContain('66');
+    expect(list.items.find((r: Loose) => r.code === '2')).toMatchObject({ common: true, labels: { he: 'אין כיסוי מספיק', en: 'Insufficient funds' } });
+  });
+
+  it('the statement’s bounced-cheque line carries the recorded reason, day and fee (MUT-2216)', async () => {
+    const w = await setup();
+    const paid = await read(await w.post('/v1/income', { kind: 'received', amount: '250.00', currency: 'ILS', occurredOn: '2026-12-01', method: 'CHEQUE', customerId: w.client.id, cheque: cheque() }));
+    await read(await w.act(paid.cheque, 'bounce', { returnedOn: '2026-12-05', returnReasonCode: '2', bankFee: { amount: '28.50', currency: 'ILS', saveAsExpense: false } }));
+    const statement = await w.get(`/v1/customers/${w.client.id}/statement?currency=ILS`);
+    expect(statement.lines.find((l: Loose) => l.kind === 'PAYMENT_REVERSAL').cheque).toMatchObject({ returnedOn: '2026-12-05', returnReason: { en: 'Insufficient funds' }, returnReasonNote: null, bankFee: { amount: '28.50', currency: 'ILS' } });
+  });
+
+  it('a bounce with its return keeps the reason, the day and the fee; the fee becomes an expense in Bank fees', async () => {
+    const w = await setup();
+    const category = await read(await w.post('/v1/expense-categories', { name: 'Bank Fees' }));
+    const c = await received(w);
+    const res = await read(await w.act(c, 'bounce', { returnedOn: '2026-12-05', returnReasonCode: '2', bankFee: { amount: '28.50', currency: 'ILS' } }));
+    expect(res.cheque).toMatchObject({ state: 'BOUNCED', returnedOn: '2026-12-05', returnReasonCode: '2', returnReason: { en: 'Insufficient funds' }, bankFee: { amount: '28.50', currency: 'ILS' } });
+    const expense = await w.get(`/v1/expenses/${res.cheque.bankFee.expenseId}`);
+    expect(expense).toMatchObject({ amount: '28.50', currency: 'ILS', occurredOn: '2026-12-05' });
+    expect(expense.categoryId).toBe(category.id);
+    // The cheque reads the same afterwards.
+    expect((await w.get(`/v1/cheques/${c.id}`)).returnReasonCode).toBe('2');
+  });
+
+  it('saveAsExpense false keeps the fee on the cheque and writes no expense', async () => {
+    const w = await setup();
+    const c = await received(w);
+    const res = await read(await w.act(c, 'bounce', { returnedOn: '2026-12-05', returnReasonCode: '6', bankFee: { amount: '10.00', currency: 'ILS', saveAsExpense: false } }));
+    expect(res.cheque.bankFee).toEqual({ amount: '10.00', currency: 'ILS', expenseId: null });
+  });
+
+  it('the body stays optional: a bounce without it moves the state only', async () => {
+    const w = await setup();
+    const res = await read(await w.act(await received(w), 'bounce'));
+    expect(res.cheque).toMatchObject({ state: 'BOUNCED', returnedOn: null, returnReasonCode: null, returnReason: null, bankFee: null });
+  });
+
+  it('refuses a wrong code, a future or too-early day, Other without a note, a long note, a zero fee', async () => {
+    const w = await setup();
+    const why = async (body: Record<string, unknown>) => {
+      const c = await received(w);
+      return (await read(await w.act(c, 'bounce', { returnedOn: '2026-12-05', returnReasonCode: '2', ...body }))).error.details.reason;
+    };
+    expect(await why({ returnReasonCode: '999' })).toBe('RETURN_REASON_INVALID');
+    expect(await why({ returnedOn: '2026-12-09' })).toBe('RETURN_DATE_INVALID');
+    expect(await why({ returnedOn: '2026-11-30' })).toBe('RETURN_DATE_INVALID');
+    expect(await why({ returnReasonCode: 'OTHER' })).toBe('RETURN_NOTE_REQUIRED');
+    expect((await w.act(await received(w), 'bounce', { returnedOn: '2026-12-05', returnReasonCode: 'OTHER', returnReasonNote: 'x'.repeat(121) })).status).toBe(422);
+    expect(await why({ bankFee: { amount: '0.00', currency: 'ILS' } })).toBe('AMOUNT_INVALID');
+    const ok = await read(await w.act(await received(w), 'bounce', { returnedOn: '2026-12-05', returnReasonCode: 'OTHER', returnReasonNote: 'Drawer disputes it' }));
+    expect(ok.cheque).toMatchObject({ returnReasonCode: 'OTHER', returnReason: null, returnReasonNote: 'Drawer disputes it' });
+  });
+
+  it('undo-bounce clears the return and removes the fee expense it made, unless it was edited', async () => {
+    const w = await setup();
+    const c = await received(w);
+    const bounced = await read(await w.act(c, 'bounce', { returnedOn: '2026-12-05', returnReasonCode: '2', bankFee: { amount: '28.50', currency: 'ILS' } }));
+    const feeId = bounced.cheque.bankFee.expenseId as string;
+    const undone = await read(await w.act(bounced.cheque, 'undo-bounce'));
+    expect(undone.cheque).toMatchObject({ state: 'IN_HAND', returnedOn: null, returnReasonCode: null, bankFee: null });
+    expect((await w.app.request(`/v1/expenses/${feeId}`, { headers: w.as })).status).toBe(404);
+
+    const c2 = await received(w);
+    const b2 = await read(await w.act(c2, 'bounce', { returnedOn: '2026-12-05', returnReasonCode: '2', bankFee: { amount: '12.00', currency: 'ILS' } }));
+    const fee2 = b2.cheque.bankFee.expenseId as string;
+    expect((await w.app.request(`/v1/expenses/${fee2}`, json({ notes: 'checked with the bank' }, { ...w.as, 'if-match': '1' }, 'PATCH'))).status).toBe(200);
+    await w.act(b2.cheque, 'undo-bounce');
+    expect((await w.app.request(`/v1/expenses/${fee2}`, { headers: w.as })).status).toBe(200);
+  });
+
+  it('the return text never reaches the audit row or the logs', async () => {
+    const w = await setup();
+    const c = await received(w);
+    await w.act(c, 'bounce', { returnedOn: '2026-12-05', returnReasonCode: 'OTHER', returnReasonNote: 'SECRET-NOTE-9' });
+    const audits = await w.store.audit.listByOrganization(w.firm.id, 500);
+    expect(JSON.stringify(audits)).not.toContain('SECRET-NOTE-9');
+    expect(w.logs.join('\n')).not.toContain('SECRET-NOTE-9');
+  });
+});

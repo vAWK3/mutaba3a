@@ -14,6 +14,7 @@ import { formatBalance, formatMonth } from '../../format/ledger';
 import { QueryView, Skeleton } from '../QueryView';
 import { Scene } from '../Scene';
 import { bankNameOfCode } from '../cheques/chequeForm';
+import { returnFactsText } from '../cheques/returnFacts';
 import { isolate } from '../../../lib/utils';
 
 /**
@@ -208,7 +209,8 @@ function movement(t: (key: string, vars?: Record<string, string>) => string, lin
     const { cheque } = line;
     if (!cheque) return `${t('hosted.cheques.bounced')}${number}`;
     const bank = cheque.bankName ?? bankNameOfCode(cheque.bankCode, language) ?? cheque.bankCode;
-    return `${t('hosted.cheques.bounced')} ${isolate(cheque.number)} · ${bank}`;
+    const facts = returnFactsText(cheque, language, (amount) => t('hosted.cheques.bounce.feeShown', { amount }));
+    return `${t('hosted.cheques.bounced')} ${isolate(cheque.number)} · ${bank}${facts ? ` · ${facts}` : ''}`;
   }
   return `${t(`hosted.ledger.kinds.${line.kind}`)}${number}`;
 }

@@ -44,6 +44,8 @@ export type StoreAccess = { readonly [R in keyof Repositories]: { readonly [M in
 
 export const STORE_ACCESS: StoreAccess = {
   organizations: {
+    // MUT-1899 (ADR-662 d7): the operator's per-profile switch (operator console, on the raw store).
+    setMoneyOwnerMtb3a: 'operator',
     create: 'operator',
     getById: 'read',
     getByIds: 'read',
@@ -386,7 +388,8 @@ export const STORE_ACCESS: StoreAccess = {
   businessBrand: { get: { read: 'issuing' }, save: { write: 'issuing' }, changed: { write: 'issuing' } },
   // MUT-1970 (ADR-557): the partner outbox. Written only inside the identity writers' own transactions; read by the
   // partner door and the drift job, both on the store beneath the guard (no person).
-  partnerEvents: { businessIdentityVersion: 'operator', feed: 'operator', laggingConnections: 'operator' },
+  // MUT-1899: an entity event is bookkeeping of a write the route already allowed.
+  partnerEvents: { businessIdentityVersion: 'operator', feed: 'operator', laggingConnections: 'operator', entityChanged: 'control' },
   audit: { append: 'control', listByOrganization: 'read', list: 'read' },
   idempotency: { claim: 'control', get: 'read', complete: 'control', fail: 'control' },
   // MUT-131: partitioned by user, not organization — an API key has no person behind it (MUT-66's rationale for inboxEntries, below).
@@ -590,6 +593,7 @@ export const STORE_ACCESS: StoreAccess = {
     update: { write: 'capture' },
     setState: { write: 'capture' },
     bounce: { write: 'capture' },
+    setFeeExpense: { write: 'capture' },
     undoBounce: { write: 'capture' },
     markReturned: { write: 'bills' },
     undoReturn: { write: 'bills' },
@@ -758,6 +762,8 @@ export const STORE_ACCESS: StoreAccess = {
     documentEvents: { read: 'issuing' },
     // MUT-1607: the due-date suggestion reads the newest invoices' offsets.
     dueHistory: { read: 'issuing' },
+    // MUT-2217: the issue drawer's order-number prefill.
+    lastOrderRef: { read: 'issuing' },
     // MUT-2151: the type suggestion reads the newest opening documents' types.
     openingTypeHistory: { read: 'issuing' },
     // MUT-571: the Tax Authority connection (owner writes; the issue path refreshes under the lock).
@@ -1390,6 +1396,8 @@ export const STORE_ACCESS: StoreAccess = {
     restore: 'sessionOnly',
     findByTokenDigest: 'operator',
     recordOpen: 'operator',
+    // MUT-2274: a send's snapshot of the ways to pay, from the owner's or bookkeeper's session (MUT-2275 wires it).
+    setPay: 'sessionOnly',
   },
   /** MUT-2008: repeat schedules are issuing data: who may issue writes them (the route checks the role); accountants read. */
   repeatSchedules: {
@@ -1443,6 +1451,12 @@ export const STORE_ACCESS: StoreAccess = {
     recordOpen: 'operator',
   },
   /**
+   * MUT-2274 (epic MUT-2005): the business's ways to pay sit with its Business details (issuing); a customer's choice is
+   * customer data. Owners and co-owners write both (the routes check); accountants read. The public page reads beneath the guard.
+   */
+  payMethods: { get: { read: 'issuing' }, replace: { write: 'issuing' } },
+  customerPayMethods: { get: { read: 'customers' }, set: { write: 'customers' }, clear: { write: 'customers' } },
+  /**
    * MUT-314 (ADR-248): a period download's estimate and name lookups. Expense data (vendors, receipts), so an API key
    * never reaches them; every read-only guard (accountant, share link, the download stream) lets them through.
    */
@@ -1492,6 +1506,16 @@ export const STORE_ACCESS: StoreAccess = {
   pushDevices: { register: 'sessionOnly', removeForSession: 'sessionOnly', listLive: 'operator', countLive: 'sessionOnly', removeByIds: 'operator' },
   // MUT-791: a statement is the profile's expense data (an API key never reaches it); the read job, its sweep and the
   // expiry run on the store beneath the guard.
+  // MUT-2009 (ADR-671): imports of customers or suppliers are the profile's own records; the sweep reads and removes as a system job.
+  contactImports: {
+    create: { write: 'customers' },
+    get: { read: 'customers' },
+    markPreviewed: { write: 'customers' },
+    claimCommit: { write: 'customers' },
+    finishCommit: { write: 'customers' },
+    expired: 'control',
+    remove: { write: 'customers' },
+  },
   bankStatementReads: {
     create: { write: 'expenses' },
     get: { read: 'expenses' },

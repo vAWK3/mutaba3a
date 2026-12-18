@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>mut-2251-vendor-home wireframes</title><style>
+:root{--ink:#1d1b26;--mute:#5d5a6b;--line:#d9d6e3;--soft:#f6f4fb;--canvas:#fbfaf7;--acc:#4b3fa6;--lav:#ece9fb;--mint:#e3f5ea;--mintInk:#1c6b3c;--butter:#fff4cf;--butterInk:#7a5a00;--rose:#fde7ea;--roseInk:#a1253a}
+*{box-sizing:border-box}body{font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);margin:0;padding:24px;background:#fff}
+h1{font-size:20px;margin:0 0 4px}.lede{color:var(--mute);margin:0 0 22px;max-width:980px}
+.alt{border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:28px}.alt>h2{margin:0 0 4px;font-size:17px}.why{margin:0 0 14px;color:var(--mute);max-width:980px}
+.row{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}.cap{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:0 0 6px}
+.frame{border:1px solid var(--line);border-radius:10px;background:var(--canvas);position:relative;overflow:hidden}.desk{width:820px;min-height:360px;padding:16px}.phone{width:330px;min-height:560px;padding:12px;border-radius:26px}
+.pill{display:flex;gap:6px;justify-content:center;margin:-4px 0 12px}.pill span{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:#fff}.pill .on{background:var(--lav);border-color:var(--lav)}
+.title{font-family:Georgia,serif;font-weight:700;font-size:21px}.sub{color:var(--mute);font-size:12px}
+.tabs{display:flex;gap:16px;border-bottom:1px solid var(--line);margin:12px 0}.tabs span{padding:6px 0;font-size:13px;color:var(--mute)}.tabs .on{color:var(--acc);border-bottom:2px solid var(--acc);font-weight:600}
+.strip{display:flex;gap:18px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0;flex-wrap:wrap}.stat .k{font-size:11px;color:var(--mute)}.stat .v{font-family:ui-monospace,monospace;font-weight:600}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:8px;font-size:13px}th,td{text-align:start;padding:7px 9px;border-bottom:1px solid var(--line)}th{font-size:11px;color:var(--mute);font-weight:600}td.n,th.n{text-align:end;font-family:ui-monospace,monospace}
+.rows{background:#fff;border:1px solid var(--line);border-radius:8px}.r{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;border-bottom:1px solid var(--line);min-height:44px}.r:last-child{border-bottom:0}.r .m{font-size:12px;color:var(--mute)}.n{font-family:ui-monospace,monospace}
+.chip{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:600}.warn{background:var(--butter);color:var(--butterInk)}.err{background:var(--rose);color:var(--roseInk)}.ok{background:var(--mint);color:var(--mintInk)}.sel{background:var(--lav);color:var(--acc)}
+.link{color:var(--acc);font-weight:600}.btn{display:inline-block;border:1px solid var(--line);border-radius:8px;padding:5px 11px;font-size:13px;background:#fff}.btn.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:340px;background:#fff;border-inline-start:1px solid var(--line);box-shadow:-8px 0 24px rgba(0,0,0,.08);padding:14px}
+.sheet{position:absolute;inset-inline:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(0,0,0,.1);padding:12px;min-height:330px}
+.dim{opacity:.35}.cols{display:grid;grid-template-columns:260px 1fr;gap:14px}.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.kv .k{font-size:11px;color:var(--mute)}.kv .v{font-weight:600}
+.bar{position:absolute;inset-inline:10px;bottom:10px;display:flex;justify-content:space-around;background:#fff;border:1px solid var(--line);border-radius:16px;padding:7px;font-size:11px}.bar .on{color:var(--acc);font-weight:700}
+.pick{font-size:12px;background:var(--soft);border-radius:8px;padding:8px 10px;margin-top:12px}.note{font-size:12px;color:var(--mute);margin-top:6px}
+.copy td{font-size:12px}.rtl{direction:rtl}
+</style></head><body>
+<h1>MUT-2251 · Vendor home</h1>
+<p class="lede">A vendor gets one place: what you spent with it (per currency), its documents, and its details (name, tax ID, contact, default category, merge, archive). Opened from a vendor name anywhere (an expense row, a bill, a suggestion). "No tax ID" shows here only, never in a flow.</p>
+
+<div class="alt"><h2>A · A page, like a client's</h2>
+<p class="why">Expenses › a vendor opens <code>/p/…/vendors/$vendorId</code> with the client page's three tabs: Ledger · Documents · Details. Same shape people already know from Customers.</p>
+<div class="row"><div><p class="cap">Desktop · Ledger tab</p><div class="frame desk">
+<div class="pill"><span>Home</span><span>Income</span><span class="on">Expenses</span><span>Customers</span></div>
+<div class="sub">‹ Expenses</div><div class="title">Bezeq</div><div class="sub">Telecom · default category Phone & internet</div>
+<div class="tabs"><span class="on">Ledger</span><span>Documents</span><span>Details</span></div>
+<div class="strip"><div class="stat"><div class="k">This year</div><div class="v">₪ 4,812.00</div></div><div class="stat"><div class="k">Unpaid bills</div><div class="v">₪ 389.00</div></div><div class="stat"><div class="k">Last payment</div><div class="v">3 Dec</div></div></div>
+<table><tr><th>Date</th><th>What</th><th>Document</th><th class="n">Amount</th></tr>
+<tr><td>3 Dec</td><td>Monthly bill</td><td>Tax invoice 88231</td><td class="n">₪ 389.00</td></tr>
+<tr><td>3 Nov</td><td>Monthly bill</td><td><span class="chip warn">Without receipt</span></td><td class="n">₪ 389.00</td></tr>
+<tr><td>12 Oct</td><td>Router</td><td>Receipt 1204</td><td class="n">₪ 650.00</td></tr></table>
+</div></div>
+<div><p class="cap">Phone</p><div class="frame phone">
+<div class="sub">‹ Expenses</div><div class="title">Bezeq</div>
+<div class="tabs"><span class="on">Ledger</span><span>Documents</span><span>Details</span></div>
+<div class="strip"><div class="stat"><div class="k">This year</div><div class="v">₪ 4,812</div></div><div class="stat"><div class="k">Unpaid</div><div class="v">₪ 389</div></div></div>
+<div class="rows"><div class="r"><div>Monthly bill<div class="m">3 Dec · Tax invoice</div></div><span class="n">₪ 389</span></div><div class="r"><div>Monthly bill<div class="m">3 Nov · <span class="chip warn">Without receipt</span></div></div><span class="n">₪ 389</span></div><div class="r"><div>Router<div class="m">12 Oct · Receipt</div></div><span class="n">₪ 650</span></div></div>
+<div class="bar"><span>Home</span><span>Income</span><span class="on">Expenses</span><span>Customers</span></div></div></div></div>
+<p class="note">Details tab: a RowGroup (Name, Tax ID or "No tax ID · Add", Phone, Email, Default category) + Merge into another vendor… + Archive.</p>
+<div class="pick"><b>Trade-off:</b> most room and consistent with Customers; a new route and three tabs to build.</div></div>
+
+<div class="alt"><h2>B · A drawer over Expenses</h2>
+<p class="why">A vendor name opens a drawer (<code>?vendor=id</code>), drawer-first like every add/edit. Top: totals. Then the last 5 expenses with "See all" (Expenses filtered to the vendor), then details inline with Edit.</p>
+<div class="row"><div><p class="cap">Desktop</p><div class="frame desk">
+<div class="dim"><div class="pill"><span>Home</span><span>Income</span><span class="on">Expenses</span><span>Customers</span></div><div class="title">Expenses</div><table><tr><th>Date</th><th>Vendor</th><th class="n">Amount</th></tr><tr><td>3 Dec</td><td>Bezeq</td><td class="n">₪ 389.00</td></tr><tr><td>2 Dec</td><td>Paz</td><td class="n">₪ 240.00</td></tr><tr><td>1 Dec</td><td>Office Depot</td><td class="n">₪ 118.90</td></tr></table></div>
+<div class="drawer"><div class="title" style="font-size:18px">Bezeq</div><div class="sub">Phone & internet</div>
+<div class="strip"><div class="stat"><div class="k">This year</div><div class="v">₪ 4,812</div></div><div class="stat"><div class="k">Unpaid</div><div class="v">₪ 389</div></div></div>
+<div class="rows"><div class="r"><span>3 Dec · Monthly bill</span><span class="n">₪ 389</span></div><div class="r"><span>3 Nov · Monthly bill</span><span class="n">₪ 389</span></div><div class="r"><span class="link">See all 14 ›</span></div></div>
+<div style="margin-top:10px" class="grid2 kv"><div><div class="k">Tax ID</div><div class="v">520031931</div></div><div><div class="k">Phone</div><div class="v">*199</div></div></div>
+<div style="margin-top:10px"><span class="link">Edit</span> · <span class="link">Merge…</span> · <span class="link" style="color:var(--roseInk)">Archive</span></div></div>
+</div></div>
+<div><p class="cap">Phone · sheet</p><div class="frame phone"><div class="dim"><div class="title">Expenses</div><div class="rows"><div class="r"><span>Bezeq</span><span class="n">₪ 389</span></div><div class="r"><span>Paz</span><span class="n">₪ 240</span></div></div></div>
+<div class="sheet"><div class="title" style="font-size:18px">Bezeq</div><div class="strip"><div class="stat"><div class="k">This year</div><div class="v">₪ 4,812</div></div><div class="stat"><div class="k">Unpaid</div><div class="v">₪ 389</div></div></div><div class="rows"><div class="r"><span>3 Dec · Monthly bill</span><span class="n">₪ 389</span></div><div class="r"><span class="link">See all 14 ›</span></div></div><div style="margin-top:8px"><span class="link">Edit</span> · <span class="link">Merge…</span> · <span class="link">Archive</span></div></div></div></div></div>
+<div class="pick"><b>Trade-off:</b> lightest, never leaves Expenses; documents live behind "See all", so less of a "home".</div></div>
+
+<div class="alt"><h2>C · A Vendors view in Expenses, list and detail side by side</h2>
+<p class="why">Expenses gets a Vendors view (next to Expenses · Groups · Receipts): vendors with this year's total. Choosing one fills the side with its ledger and details; on a phone the list opens the vendor full screen.</p>
+<div class="row"><div><p class="cap">Desktop</p><div class="frame desk">
+<div class="pill"><span>Home</span><span>Income</span><span class="on">Expenses</span><span>Customers</span></div>
+<div class="tabs"><span>Expenses</span><span>Groups</span><span>Receipts</span><span class="on">Vendors</span></div>
+<div class="cols"><div class="rows"><div class="r" style="background:var(--lav)"><span>Bezeq</span><span class="n">₪ 4,812</span></div><div class="r"><span>Paz <span class="chip warn">No tax ID</span></span><span class="n">₪ 2,960</span></div><div class="r"><span>Office Depot</span><span class="n">₪ 1,104</span></div><div class="r"><span>Wolt</span><span class="n">₪ 640</span></div></div>
+<div class="card"><div class="title" style="font-size:18px">Bezeq <span class="link" style="font-size:13px">Edit</span></div><div class="sub">520031931 · Phone & internet</div>
+<div class="strip"><div class="stat"><div class="k">This year</div><div class="v">₪ 4,812</div></div><div class="stat"><div class="k">Unpaid</div><div class="v">₪ 389</div></div></div>
+<div class="rows"><div class="r"><span>3 Dec · Monthly bill · Tax invoice</span><span class="n">₪ 389</span></div><div class="r"><span>3 Nov · Monthly bill · <span class="chip warn">Without receipt</span></span><span class="n">₪ 389</span></div><div class="r"><span>12 Oct · Router · Receipt</span><span class="n">₪ 650</span></div></div></div></div>
+</div></div>
+<div><p class="cap">Phone · Vendors list</p><div class="frame phone"><div class="tabs"><span>Expenses</span><span>Groups</span><span class="on">Vendors</span></div><div class="rows"><div class="r"><span>Bezeq</span><span class="n">₪ 4,812</span></div><div class="r"><span>Paz <span class="chip warn">No tax ID</span></span><span class="n">₪ 2,960</span></div><div class="r"><span>Office Depot</span><span class="n">₪ 1,104</span></div></div><div class="note">Tap → the vendor full screen (as A's phone).</div><div class="bar"><span>Home</span><span>Income</span><span class="on">Expenses</span><span>Customers</span></div></div></div></div>
+<div class="pick"><b>Trade-off:</b> also gives a list of all vendors (handy for merging duplicates and spotting "No tax ID"); a new view in Expenses and a chip on rows, which the no-clutter rule frowns on unless it stays rare.</div></div>
+<p class="note">Copy is English for review; ar/he go through the copy pass after the pick. Phone frames stand for the Flutter app.</p>
+</body></html>

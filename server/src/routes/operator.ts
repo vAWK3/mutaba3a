@@ -10,6 +10,7 @@ import { accountActions, type AccountStatusVerb } from '../operator/actions/acco
 import { assertFutureExpiry, billingGrantActions } from '../operator/actions/billingGrants.js';
 import { featureActions, type FeatureActionOptions } from '../operator/actions/features.js';
 import { malafatDelegationActions } from '../operator/actions/malafatDelegation.js';
+import { moneyOwnerActions } from '../operator/actions/moneyOwner.js';
 import { partnerConnectionActions } from '../operator/actions/partnerConnection.js';
 import { signupReviewActions, type SignupReviewActionOptions } from '../operator/actions/signupReviews.js';
 import {
@@ -24,6 +25,8 @@ import {
   OperatorConnectPartnerRequestSchema,
   OperatorConnectPartnerResponseSchema,
   OperatorMalafatDelegationRequestSchema,
+  OperatorMoneyOwnerRequestSchema,
+  OperatorMoneyOwnerSchema,
   OperatorMalafatDelegationSchema,
   RevokeEntitlementGrantResponseSchema,
   IssueSetupLinkResponseSchema,
@@ -104,6 +107,8 @@ export const OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new
   'PUT /v1/operator/accounts/:userId/features/:feature',
   'DELETE /v1/operator/accounts/:userId/features/:feature',
   'POST /v1/operator/organizations/:organizationId/malafat-delegation',
+  // MUT-1899: the per-profile "MTB3A owns the money" switch.
+  'POST /v1/operator/organizations/:organizationId/money-owner',
   // MUT-1881: the operator's partner connect and its delegation switch, for any partner app.
   'PUT /v1/operator/organizations/:organizationId/integrations/:provider',
   'POST /v1/operator/organizations/:organizationId/integrations/:provider/delegation',
@@ -134,6 +139,7 @@ export function operatorRoutes(options: OperatorRouteOptions): OpenAPIHono<AppEn
   const grants = billingGrantActions({ store, ...(options.partnerProgram ? { partners: { config: options.partnerProgram, pepper: settings.pepper } } : {}) });
   const features = featureActions({ ...accountOptions, ...(options.onGranted ? { onGranted: options.onGranted } : {}) });
   const delegation = malafatDelegationActions({ store });
+  const moneyOwner = moneyOwnerActions({ store });
   const partners = partnerConnectionActions({ store });
   const app = new OpenAPIHono<AppEnv>();
 
@@ -503,6 +509,24 @@ export function operatorRoutes(options: OperatorRouteOptions): OpenAPIHono<AppEn
       },
     }),
     async (c) => c.json(await delegation.set(c.req.valid('param').organizationId, c.req.valid('json').enabled, contextOf(c), c.req.valid('json').returnHosts), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/operator/organizations/{organizationId}/money-owner',
+      tags: ['Operator'],
+      summary: 'Let MTB3A own the money of a Malafat-synced profile, or give it back (MUT-1899, ADR-662)',
+      description: 'On, the profile’s money (income, expenses, statements, the invoice inbox) is written here as on any Business; its members stay Malafat’s. Off returns it to Malafat’s ledger rules. Audited.',
+      security: SESSION,
+      request: { params: OrganizationIdParam, body: { required: true, content: { 'application/json': { schema: OperatorMoneyOwnerRequestSchema } } } },
+      responses: {
+        200: { description: 'The switch as it now stands', content: { 'application/json': { schema: OperatorMoneyOwnerSchema } } },
+        409: errorResponse('CONFLICT with details.reason NOT_MALAFAT_FED: no CONNECTED Malafat integration on this profile'),
+        ...operatorErrors,
+      },
+    }),
+    async (c) => c.json(await moneyOwner.set(c.req.valid('param').organizationId, c.req.valid('json').enabled, contextOf(c)), 200),
   );
 
   app.openapi(

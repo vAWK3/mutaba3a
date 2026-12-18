@@ -26,11 +26,15 @@ const DESTINATION_OF_SEGMENT: Record<string, Destination> = {
   payments: 'income',
   documents: 'income',
   expenses: 'expenses',
+  // MUT-2251: a supplier's page lights Expenses.
+  vendors: 'expenses',
   // MUT-1062: Books check is a tab after Receipts, so Expenses stays lit
   check: 'expenses',
   // MUT-1491: To review is a tab beside Books check, so Expenses stays lit
   review: 'expenses',
   clients: 'customers',
+  // MUT-2217: the price list sits under Income
+  'price-list': 'income',
 };
 
 /**

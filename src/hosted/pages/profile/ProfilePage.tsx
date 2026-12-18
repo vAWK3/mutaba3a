@@ -12,6 +12,8 @@ import { trackProfileSettingsOpened, type ProfileSettingsEntry } from '../../ana
 import { CategoriesDrawer } from '../../components/CategoriesDrawer';
 import { BusinessDetailsPane } from '../../components/BusinessDetailsDrawer';
 import { HidePersonalRow } from '../../components/HidePersonalRow';
+import { ContactImportSection } from '../../components/transfer/ContactImportSection';
+import { ListExportSection } from '../../components/transfer/ListExportSection';
 import { MalafatMembersSection } from '../../components/MalafatMembersSection';
 import { ProfileBanner } from '../../components/ProfileBanner';
 import type { ProfileBanner as ProfileBannerValue } from '../../components/profileApiErrors';
@@ -20,6 +22,7 @@ import { ProfileLogo } from '../../components/ProfileLogo';
 import { ProfileOwnersSection } from '../../components/ProfileOwnersSection';
 import { ScheduleBody } from '../../components/ScheduleDrawer';
 import { RowGroup, RowNavLink } from '../../components/YouRows';
+import { PaymentAccountsSection } from '../../components/paymentAccounts/PaymentAccountsSection';
 import { useToast } from '../../components/Toast';
 import { CATEGORIES_LIST, CATEGORIES_NEW } from '../../data/filters';
 import { useInvoiceInboxAvailability } from '../../data/incomeInvoiceQueries';
@@ -39,6 +42,7 @@ import { EmployeesPage } from '../employees/EmployeesPage';
 import type { EmployeesSearch } from '../employees/employeeRules';
 import { InvoicingSetupPage } from '../invoicing/InvoicingSetupPage';
 import { BrandSection } from '../brand/BrandSection';
+import { PapersSection } from '../../components/papers/PapersSection';
 import type { BrandTab } from '../brand/brandRules';
 import type { SetupStep } from '../invoicing/setupSteps';
 import { SharingPage } from '../sharing/SharingPage';
@@ -54,6 +58,8 @@ export interface ProfilePageSearch extends SharingSearch, EmployeesSearch {
   tab?: BrandTab;
   /** How the page was reached (the chip's row, a gear); read once for the event, never kept. */
   entry?: Exclude<ProfileSettingsEntry, 'deeplink'>;
+  /** MUT-2252: the card or bank account whose page is open. */
+  account?: string;
 }
 
 /**
@@ -178,6 +184,8 @@ function Pane({ section, work, edited, search }: { section: ProfileSection; work
       );
     case 'business':
       return <BusinessDetailsPane profileId={edited.id} />;
+    case 'papers':
+      return <PapersSection profile={edited} />;
     case 'brand':
       return <BrandSection work={work} profile={edited} tab={search.tab ?? 'identity'} back={search.back} step={search.step} />;
     case 'owners':
@@ -196,6 +204,12 @@ function Pane({ section, work, edited, search }: { section: ProfileSection; work
       return <EmployeesPage profile={edited} search={{ ...(search.employee ? { employee: search.employee } : {}), ...(search.form101 ? { form101: search.form101 } : {}) }} embedded />;
     case 'categories':
       return <CategoriesPane edited={edited} />;
+    case 'accounts':
+      return <PaymentAccountsSection profile={edited} work={work} accountId={search.account} />;
+    case 'import':
+      return <ContactImportSection profile={edited} />;
+    case 'export':
+      return <ListExportSection profile={edited} />;
     case 'members':
       return <MalafatMembersSection profileId={edited.id} />;
   }

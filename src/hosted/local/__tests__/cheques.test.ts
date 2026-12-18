@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MemoryLedgerStore } from '../../../../server/src/repositories/memory.js';
 import { createLocalApp } from '../createLocalApp.js';
 import { mintLocalSession } from '../mintLocalSession.js';
-import { addChequeBankName, addCheques, LOCAL_FORMAT_VERSION, migrate } from '../migrations/index.js';
+import { addChequeBankName, addChequeReturn, addCheques, LOCAL_FORMAT_VERSION, migrate } from '../migrations/index.js';
 import { decodeRecordsFile, encodeRecordsFile } from '../recordsFile.js';
 
 /**
@@ -26,7 +26,7 @@ async function signedOut(cheques = true) {
     app.fetch(
       new Request(`http://local${path}`, {
         method: init.method ?? 'GET',
-        headers: { ...auth, ...profile, 'Content-Type': 'application/json', ...(init.method === 'POST' ? { 'Idempotency-Key': `cheques-${++key}` } : {}), ...init.headers },
+        headers: { ...auth, ...profile, ...(init.body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(init.method === 'POST' ? { 'Idempotency-Key': `cheques-${++key}` } : {}), ...init.headers },
         ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
       }),
     );
@@ -79,7 +79,7 @@ describe('MUT-1443 signed out (local mode)', () => {
     await call(`/v1/cheques/${paid.cheque.id}/deposit`, { method: 'POST', headers: { 'If-Match': '1' } });
     const saved = structuredClone(store.snapshot());
     expect(saved.formatVersion).toBe(LOCAL_FORMAT_VERSION);
-    expect(LOCAL_FORMAT_VERSION).toBe(43);
+    expect(LOCAL_FORMAT_VERSION).toBe(45);
     const restored = new MemoryLedgerStore();
     restored.restore(saved);
     expect(await restored.cheques.getById(personal, paid.cheque.id)).toMatchObject({ state: 'DEPOSITED', account: '987654', amountMinor: 4_000n });
@@ -98,7 +98,7 @@ describe('MUT-1443 signed out (local mode)', () => {
     const v33 = { formatVersion: 33, maps: older as unknown as typeof current.maps };
     expect(addCheques(v33).maps.cheques.size).toBe(0);
     const migrated = migrate(v33);
-    expect(migrated.formatVersion).toBe(43);
+    expect(migrated.formatVersion).toBe(45);
     expect(migrated.maps.cheques).toBeInstanceOf(Map);
   });
   it('MUT-1825: a format 39 snapshot migrates to 40 with a null bank name on every cheque', async () => {
@@ -109,6 +109,17 @@ describe('MUT-1443 signed out (local mode)', () => {
     const v39 = { formatVersion: 39, maps: { ...current.maps, cheques: cheques as unknown as typeof current.maps.cheques } };
     const migrated = addChequeBankName(v39);
     expect([...migrated.maps.cheques.values()].map((c) => c.bankName)).toEqual([null]);
+  });
+
+  it('MUT-2057: a format 44 snapshot migrates to 45 with no return recorded on any cheque', async () => {
+    const { store, call } = await signedOut();
+    await call('/v1/income', { method: 'POST', body: { kind: 'received', amount: '40.00', currency: 'ILS', occurredOn: '2026-12-08', method: 'CHEQUE', cheque: CHEQUE } });
+    const current = store.snapshot();
+    const fields = ['returnedOn', 'returnReasonCode', 'returnReasonNote', 'bankFeeMinor', 'bankFeeCurrency', 'feeExpenseId'];
+    const cheques = new Map([...current.maps.cheques].map(([id, c]) => [id, Object.fromEntries(Object.entries(c).filter(([k]) => !fields.includes(k)))]));
+    const v44 = { formatVersion: 44, maps: { ...current.maps, cheques: cheques as unknown as typeof current.maps.cheques } };
+    const migrated = addChequeReturn(v44);
+    expect([...migrated.maps.cheques.values()].map((c) => fields.map((k) => (c as unknown as Record<string, unknown>)[k]))).toEqual([[null, null, null, null, null, null]]);
   });
 
   it('MUT-1483: To confirm answers an empty list signed out (no email there); the item routes find nothing', async () => {

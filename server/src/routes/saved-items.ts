@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import { featureOn } from '../feature-grants.js';
 import type { Context } from 'hono';
 import { parseAmount } from '../agreements/compose.js';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
@@ -105,7 +106,7 @@ export function savedItemRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   const exists = (item: SavedItemRecord) => new ApiError('CONFLICT', 'This item is already saved', { reason: 'SAVED_ITEM_EXISTS', id: item.id });
 
   async function gate(c: Context<AppEnv>, access: 'read' | 'issue') {
-    if (!c.get('savedItems')) throw new ApiError('NOT_FOUND', 'Not found');
+    if (!(await featureOn(c, store, 'saved_items'))) throw new ApiError('NOT_FOUND', 'Not found');
     return issuingProfileOf(store, c, access);
   }
 

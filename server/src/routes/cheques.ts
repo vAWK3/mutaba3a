@@ -6,6 +6,9 @@ import { parseAmount, todayFor, validationError } from '../agreements/compose.js
 import { makeBillRefusal, makeBillRefused, prepareBillFromExpense } from '../bills/from-expense.js';
 import { auditCheque, chequeFromBody, serializeCheque } from '../cheques/service.js';
 import { checkedChequeBankCode, checkedBranch, checkedChequeFields, checkedChequeNumber } from '../cheques/rules.js';
+import { checkedBounceReturn, offeredReasons, saveFeeExpense } from '../cheques/return.js';
+import { issuerPackOf } from '../issuing/issuer-pack.js';
+import type { z as zod } from '@hono/zod-openapi';
 import { CHEQUE_ACTIONS, isEditable, nextState, type ChequeAction } from '../cheques/states.js';
 import { isIsoDate, type IsoDate } from '../dates.js';
 import { ApiError } from '../errors.js';
@@ -23,7 +26,9 @@ import {
   ChequeIdParamSchema,
   ChequePageSchema,
   ChequeSchema,
+  ChequeReturnReasonsSchema,
   ChequeTransitionQuerySchema,
+  BounceChequeRequestSchema,
   IfMatchHeaderSchema,
   ListChequesQuerySchema,
   UpdateChequeRequestSchema,
@@ -50,6 +55,7 @@ import { PERSON } from './security.js';
  */
 export const CHEQUE_ENDPOINTS: ReadonlySet<string> = new Set([
   'GET /v1/cheques',
+  'GET /v1/cheques/return-reasons',
   'GET /v1/cheques/:chequeId',
   'POST /v1/cheques',
   'PATCH /v1/cheques/:chequeId',
@@ -81,6 +87,8 @@ function sameChequeOf(q: { bankCode?: string | undefined; branch?: string | unde
 function serializeChequeRow(row: ChequeRow) {
   return { ...serializeCheque(row), counterparty: row.counterparty, opens: row.opens };
 }
+
+type BounceChequeBody = zod.infer<typeof BounceChequeRequestSchema>;
 
 const ActionParamSchema = ChequeIdParamSchema.extend({ action: z.enum(CHEQUE_ACTIONS).openapi({ param: { name: 'action', in: 'path' } }) });
 
@@ -126,6 +134,25 @@ export function chequeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         { limit: q.limit, cursor: q.cursor ? decodeCursor(q.cursor) : null },
       );
       return c.json({ items: page.items.map(serializeChequeRow), nextCursor: page.nextCursor ? encodeCursor(page.nextCursor) : null }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/cheques/return-reasons',
+      tags: ['Cheques'],
+      summary: 'The bank’s reasons for returning a cheque, as data',
+      description: `MUT-2057: the list of the profile’s country (Israel: Bank of Israel appendix 305 section A) with its source and version date; empty \`items\` where a country has none (a reason is then \`OTHER\` with a note). Since 1.477.0-mut2005, contract 2.204.0; 404 while CHEQUES is off.`,
+      security: PERSON,
+      middleware: [requireScope('payments:read')] as const,
+      responses: { 200: json('The list', ChequeReturnReasonsSchema), ...errorResponses },
+    }),
+    async (c) => {
+      assertOn(c);
+      const { organization } = sessionAuth(c);
+      const list = (await issuerPackOf(store, organization.id)).chequeReturnReasons;
+      return c.json({ source: list?.source ?? '', versionDate: list?.versionDate ?? '', items: offeredReasons(list).map((r) => ({ code: r.code, labels: { ar: r.ar, en: r.en, he: r.he }, common: r.common, hidden: r.hidden })) }, 200);
     },
   );
 
@@ -247,7 +274,7 @@ export function chequeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         SINCE,
       security: PERSON,
       middleware: [requireScope('capture:write'), ifMatch()] as const,
-      request: { params: ActionParamSchema, headers: IfMatchHeaderSchema, query: ChequeTransitionQuerySchema },
+      request: { params: ActionParamSchema, headers: IfMatchHeaderSchema, query: ChequeTransitionQuerySchema, body: { required: false, content: { 'application/json': { schema: BounceChequeRequestSchema } } } },
       responses: { 200: json('Changed', ChequeChangeResponseSchema), ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
@@ -259,10 +286,13 @@ export function chequeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (existing.version !== expected) throw versionMismatch(existing.version);
       const to = nextState(existing.direction, existing.state, action, existing.previousState);
       if (to === null) throw stateConflict(existing, action);
+      const returnBody = action === 'bounce' ? await readBounceBody(c) : null;
       if ((action === 'undo-bounce' || action === 'undo-return') && existing.stateOn !== todayFor(organization, c.get('now')())) throw new ApiError('CONFLICT', 'Only the same day', { reason: 'CHEQUE_STATE', state: existing.state, action });
       try {
-        const change = await transition(c, existing, action, expected, c.req.valid('query').dueDate);
+        const change = await transition(c, existing, action, expected, c.req.valid('query').dueDate, returnBody);
         await auditCheque(store, c, organization.id, user.id, 'cheque.state_changed', change.cheque, { from: existing.state, owedId: change.owedId });
+        // docs/analytics/events.json `serverEvents.cheque_bounced` (contract 2.204.0): the code and whether a fee came, nothing else.
+        if (action === 'bounce') c.get('serverEvents').info({ event: 'cheque_bounced', ...(change.cheque.returnReasonCode ? { reason_code: /^\d+$/.test(change.cheque.returnReasonCode) ? Number(change.cheque.returnReasonCode) : 0 } : {}), bank_charged: change.cheque.bankFeeMinor !== null, charge_saved: change.cheque.feeExpenseId !== null }, 'cheque_bounced');
         return c.json({ ...change, cheque: serializeCheque(change.cheque) }, 200);
       } catch (err) {
         if (err instanceof StateConflict) throw new ApiError('CONFLICT', 'The payment changed meanwhile; re-read it', { reason: err.reason });
@@ -280,7 +310,22 @@ export function chequeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     billId: string | null;
   }
 
-  async function transition(c: Context<AppEnv>, cheque: ChequeRecord, action: ChequeAction, expected: number, dueDate: string | undefined): Promise<Change> {
+  /** MUT-2057: the optional return body of a bounce; no body (or an empty one) is the old bounce. */
+  async function readBounceBody(c: Context<AppEnv>): Promise<BounceChequeBody | null> {
+    const text = await c.req.text();
+    if (text.trim() === '') return null;
+    let raw: unknown;
+    try {
+      raw = JSON.parse(text);
+    } catch {
+      throw validationError('BODY_INVALID', 'The body is not JSON');
+    }
+    const parsed = BounceChequeRequestSchema.safeParse(raw);
+    if (!parsed.success) throw validationError('BODY_INVALID', 'The return details are not valid', { field: String(parsed.error.issues[0]?.path.join('.') ?? '') });
+    return parsed.data;
+  }
+
+  async function transition(c: Context<AppEnv>, cheque: ChequeRecord, action: ChequeAction, expected: number, dueDate: string | undefined, returnBody: BounceChequeBody | null = null): Promise<Change> {
     const { organization, user } = sessionAuth(c);
     const now = c.get('now')();
     const today = todayFor(organization, now);
@@ -302,9 +347,15 @@ export function chequeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const payment = await store.payments.getById(organization.id, cheque.paymentId!);
       // The amount is owed again: what the payment had not paid becomes an Owed of its client (none without a client).
       const owed = payment?.customerId ? { customerId: payment.customerId, projectId: payment.projectId, postingDate: today, dueDate: today, postedAt: now, createdByUserId: user.id, requestId: c.get('requestId') } : null;
-      const result = await store.cheques.bounce(organization.id, cheque.id, expected, today, now, owed);
+      const returned = returnBody ? checkedBounceReturn(returnBody, { today, handedOn: cheque.handedOn, list: (await issuerPackOf(store, organization.id)).chequeReturnReasons }) : null;
+      const result = await store.cheques.bounce(organization.id, cheque.id, expected, today, now, owed, returned?.input ?? null);
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such cheque');
       if (result.kind === 'stale') throw staleOf(expected, result.record, action);
+      if (returned?.saveFeeAsExpense) {
+        // The bounce stands whatever happens to the fee: the person can add the expense by hand.
+        const expenseId = await saveFeeExpense(store, organization.id, user.id, today, returned.input).catch(() => null);
+        if (expenseId) result.record = (await store.cheques.setFeeExpense(organization.id, cheque.id, expenseId)) ?? result.record;
+      }
       return { cheque: result.record, paymentStatus: result.payment.status, reopenedReceivableIds: result.reopenedIds, owedId: result.owed?.id ?? null, billId: null };
     }
 
@@ -312,6 +363,11 @@ export function chequeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const result = await store.cheques.undoBounce(organization.id, cheque.id, expected, today, now);
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such cheque');
       if (result.kind === 'stale') throw staleOf(expected, result.record, action);
+      // MUT-2057: the fee expense goes with the bounce unless the person has changed it since.
+      if (cheque.feeExpenseId) {
+        const fee = await store.expenses.getById(organization.id, cheque.feeExpenseId);
+        if (fee && fee.version === 1) await store.expenses.softDelete(organization.id, fee.id, now, 'remove').catch(() => null);
+      }
       return { cheque: result.record, paymentStatus: result.payment.status, ...none };
     }
 

@@ -48,6 +48,8 @@ import { ApprovalQueuePage } from './pages/views/ApprovalQueue';
 import { ReceiptReviewPage } from './pages/views/ReceiptReview';
 import { SettingsPage } from './pages/settings/SettingsPage';
 import { ProfilePage } from './pages/profile/ProfilePage';
+import { VendorPage } from './pages/expenses/VendorPage';
+import type { VendorTab } from './data/entityHomes';
 import { parseProfilePageSearch } from './pages/profile/profileSections';
 import { IssuedDocumentPage } from './pages/views/IssuedDocuments';
 import { ConsentPage } from './pages/connect/ConsentPage';
@@ -64,6 +66,10 @@ import { VerifySenderPage } from './pages/verify-sender/VerifySenderPage';
 import { DeviceCheckPage } from './pages/device-check/DeviceCheckPage';
 import { ShareLinkPage } from './pages/share-link/ShareLinkPage';
 import { StatementLinkPage } from './pages/statement-link/StatementLinkPage';
+import { QuoteLinkPage } from './pages/quote-link/QuoteLinkPage';
+import { BusinessPaperLinkPage } from './pages/business-paper-link/BusinessPaperLinkPage';
+import { PriceListPage } from './pages/price-list/PriceListPage';
+import { priceListOn } from './data/priceList';
 import { ClientBooksPage } from './pages/client-books/ClientBooksPage';
 import { ClientBookPage } from './pages/client-books/ClientBookPage';
 import { ClientDetailsPage } from './pages/client-books/ClientDetailsPage';
@@ -74,7 +80,7 @@ import { ConversationsRedirect } from './conversations/ConversationsRedirect';
 import { HostedShell } from './shell/HostedShell';
 import { supportsViewTransitionTypes, viewTransitionOption } from './shell/pageMotion';
 import { LEGACY_PROFILES_SEGMENT, YOU_PARTS, isProfileSection, isSettingsGroup, legacyYouPath, legacyYouRedirect, parseYouSearch, profilePagePath, profileSheetPath, youPath, type ProfileSection, type SettingsGroup } from './shell/youRoutes';
-import { useMe, useProfile } from './session/me';
+import { useMe, useMeOrNull, useProfile } from './session/me';
 import { useReviewInbox } from './data/reviewQueries';
 import { useIsOperator } from './session/features';
 import { OperatorLayout } from './pages/operator/OperatorLayout';
@@ -226,6 +232,10 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
   const shareLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/share', component: ShareLinkPage });
   /** MUT-665: a live statement link's page; public, the token in the fragment. */
   const statementLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/s', component: StatementLinkPage });
+  /** MUT-2214 (MUT-2010): a quote's public page; the token in the fragment. */
+  const quoteLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/q', component: QuoteLinkPage });
+  // MUT-2224 (server MUT-2012): a business paper's public page, `/bp#<token>`.
+  const businessPaperLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/bp', component: BusinessPaperLinkPage });
   /** MUT-535 (D8): the monthly summary mail's turn-it-off page; its signed token names the person. */
   const mailOffRoute = createRoute({ getParentRoute: () => rootRoute, path: '/mail-off', component: MailOffPage });
   /** MUT-998 (epic MUT-989): an employee's upload link; public, the token in the fragment, opens in Arabic. */
@@ -391,6 +401,21 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
+  /** MUT-2217 (W2): the Price list, a page under Income. */
+  const priceListRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/price-list',
+    component: function PriceList() {
+      const profile = useProfile();
+      const me = useMeOrNull();
+      // Epic MUT-2005 (dark): only for a person whose /v1/me names saved_items (flag or grant); a direct URL goes Home.
+      if (!me) return null;
+      if (!priceListOn(me.user.features)) return <Navigate to={`/p/${profile.id}`} replace />;
+      return <PriceListPage profile={profile} />;
+    },
+  });
+
   /** MUT-570: issued documents, now Income's Documents view (MUT-1413). */
   const issuedRoute = incomeViewRedirect('/documents/issued', 'documents');
 
@@ -412,6 +437,17 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
    * MUT-1418: Expenses, one page. To review · Bills · Receipts · Needs receipt are its views, `?view=`; the old Receipts,
    * Bills and Needs receipt addresses below redirect to them with their search kept (ADR-192 E1).
    */
+  // MUT-2251 (pick A): a vendor's own page, like a client's: Ledger, Documents, Details.
+  const vendorRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/vendors/$vendorId',
+    validateSearch: (raw: Raw) => (raw.tab === 'documents' || raw.tab === 'details' ? { tab: raw.tab as VendorTab } : {}),
+    component: function Vendor() {
+      const { vendorId } = vendorRoute.useParams();
+      return <VendorPage key={vendorId} vendorId={vendorId} tab={vendorRoute.useSearch().tab ?? 'ledger'} setTab={useReplaceSearch()} />;
+    },
+  });
   const expensesRoute = createRoute({
     getParentRoute: () => profileRoute,
     ...PAGE_CRASH,
@@ -1023,6 +1059,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     firmInviteRoute,
     shareLinkRoute,
     statementLinkRoute,
+    quoteLinkRoute,
+    businessPaperLinkRoute,
     mailOffRoute,
     uploadLinkRoute,
     form101Route,
@@ -1063,6 +1101,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         reportsRoute,
         clientsRoute,
         clientRoute,
+        vendorRoute,
         receivablesRoute,
         paymentsRoute,
         documentsRoute,
@@ -1082,6 +1121,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         needsReceiptRoute,
         approvalRoute,
         conversionsRoute,
+        priceListRoute,
         ...youRoutes.map((route) => route.inProfile),
         ...settingsRoutes.map((route) => route.inProfile),
         ...youProfilesRedirects.map((route) => route.inProfile),

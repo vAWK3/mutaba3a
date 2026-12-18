@@ -1,0 +1,35 @@
+app: portal
+area: client-tax-id
+title: A client without a tax ID is flagged in its own details and counted once on Home (MUT-1899, ADR-662 d6)
+tier: secondary
+# An optional gap: never a filter, never a chip on a list row, never a popup in a flow. The flag and its Add button live
+# in the client's Details; Home carries one calm line that opens the first such client.
+paths:
+  - src/hosted/components/ClientBusinessDetails.tsx
+  - src/hosted/data/noTaxId.ts
+  - src/hosted/pages/home/NoTaxIdGroup.tsx
+  - src/hosted/pages/home/useWaiting.ts
+  - src/hosted/pages/home/HomeTodo.tsx
+  - src/hosted/pages/home/business/NeedsYou.tsx
+features:
+  - id: details-flag
+    title: A client with no tax ID shows "No tax ID" and Add in its details; saving a number clears the flag
+    tier: secondary
+    tickets: [MUT-1899]
+    steps:
+      - Open Client 1's page, Details
+      - Choose Add beside "No tax ID"
+      - Type a company number and Save
+    expect:
+      - Details read "No tax ID" with an Add button before
+      - Save sends PATCH /v1/customers with the number, and the card shows the number with no flag
+  - id: home-line
+    title: Home counts the clients without a tax ID once and opens the first one
+    tier: secondary
+    tickets: [MUT-1899]
+    steps:
+      - Open Home with two clients that have no tax ID and one that has
+      - Choose the Clients without a tax ID line
+    expect:
+      - The line shows 2
+      - It opens the first of them by name, where "No tax ID" is shown

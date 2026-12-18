@@ -31,11 +31,12 @@ interface EventRow {
   organizationId: string;
   type: string;
   version: number;
+  entityId: string | null;
   createdAt: Date;
   deliveredAt: Date | null;
 }
 
-const toRecord = (r: EventRow): PartnerEventRecord => ({ seq: Number(r.seq), provider: r.provider, integrationId: r.integrationId, organizationId: r.organizationId, type: TYPE, version: Number(r.version), createdAt: r.createdAt, deliveredAt: r.deliveredAt });
+const toRecord = (r: EventRow): PartnerEventRecord => ({ seq: Number(r.seq), provider: r.provider, integrationId: r.integrationId, organizationId: r.organizationId, type: r.type as PartnerEventRecord['type'], version: Number(r.version), entityId: r.entityId ?? null, createdAt: r.createdAt, deliveredAt: r.deliveredAt });
 
 export function prismaPartnerEvents(db: () => PrismaClient): PartnerEventRepository {
   return {
@@ -63,6 +64,13 @@ export function prismaPartnerEvents(db: () => PrismaClient): PartnerEventReposit
       const out = Object.fromEntries(PROVIDERS.map((p) => [p, 0])) as Record<IntegrationProvider, number>;
       for (const r of rows) out[r.provider] = Number(r.n);
       return out;
+    },
+
+    entityChanged: async (organizationId, type, entityId, version, at) => {
+      await db().$executeRaw`
+        INSERT INTO "partner_events" ("provider", "integrationId", "organizationId", "type", "version", "entityId", "createdAt")
+        SELECT "provider", "id", "organizationId", ${type}, ${version}, ${entityId}::uuid, ${at}
+        FROM "integrations" WHERE "organizationId" = ${organizationId}::uuid AND "status" = 'CONNECTED' AND "provider" = 'MALAFAT'`;
     },
   };
 }

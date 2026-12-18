@@ -2271,6 +2271,9 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 
 .hp-business { padding: var(--space-4); margin-bottom: var(--space-4); max-width: 560px; }
 .hp-business-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
+/* MUT-1899: an optional gap in a client's own details: the words and the one action, calm. */
+.hp-business-gap { display: inline-flex; align-items: center; gap: var(--space-2, 8px); color: var(--color-text-muted, inherit); }
+
 .hp-business-title { font-size: var(--text-label); font-weight: var(--weight-medium); margin: 0; }
 .hp-business-list { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1-5) var(--space-4); margin: 0; font-size: var(--text-label); }
 .hp-business-list dt { color: var(--muted); }
@@ -4227,3 +4230,31 @@ button.hp-conv-file-open { cursor: pointer; }
 .hp-category-review-row[data-struck] .hp-passkey-name { text-decoration: line-through; color: var(--muted); }
 .hp-category-review-actions { display: flex; justify-content: flex-end; gap: var(--space-2); position: sticky; inset-block-end: 0; padding-block: var(--space-3); background: var(--surface); }
 .hp-category-suggested { margin-block: var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); align-items: flex-start; }
+
+/* MUT-2214: a quote's public page (/q) and the owner's accept block. */
+.hp-quote-link-lines { margin-block: var(--space-3); }
+.hp-quote-link-totals { margin: 0 0 var(--space-4); display: flex; flex-direction: column; gap: var(--space-1); max-inline-size: 320px; margin-inline-start: auto; }
+.hp-quote-link-totals > div { display: flex; justify-content: space-between; gap: var(--space-3); }
+.hp-quote-link-totals dt { color: var(--muted); }
+.hp-quote-link-totals dd { margin: 0; }
+.hp-quote-link-total { font-weight: 600; border-block-start: 1px solid var(--border); padding-block-start: var(--space-1); }
+.hp-quote-link-accept { display: flex; flex-direction: column; gap: var(--space-3); max-inline-size: 420px; margin-block: var(--space-4); }
+.hp-quote-link-accepted, .hp-quote-link-closed { margin-block: var(--space-4); font-weight: 600; }
+.hp-quote-link-off { display: flex; flex-direction: column; gap: var(--space-3); align-items: flex-start; }
+@media (max-width: 640px) { .hp-quote-link-totals { max-inline-size: none; } }
+.hp-quote-accept { display: flex; flex-direction: column; gap: var(--space-2); margin-block: var(--space-2); }
+.hp-quote-accepted { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.hp-quote-share, .hp-quote-mark { display: flex; flex-direction: column; gap: var(--space-2); max-inline-size: 420px; }
+.hp-quote-share-url { margin: 0; overflow-wrap: anywhere; color: var(--muted); font-size: var(--text-label); }
+
+/* MUT-2253: a matter's entries in its read-only drawer. */
+.hp-matter-entries { list-style: none; margin: var(--space-3, 12px) 0 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-md, 8px); }
+.hp-matter-entries > li { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; border-bottom: 1px solid var(--divider); }
+.hp-matter-entries > li:last-child { border-bottom: 0; }
+
+/* MUT-2252: Payment accounts in the profile's settings, and one account's page. */
+.hp-accounts-section { display: flex; flex-direction: column; gap: 12px; }
+.hp-accounts-add { display: flex; flex-wrap: wrap; gap: 8px; }
+.hp-account-page { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.hp-account-page > .hp-strip, .hp-account-page > ul, .hp-account-page > .hp-account-pane { align-self: stretch; }
+.hp-account-page-title { margin: 0; font-family: var(--font-heading); font-size: var(--text-title, 1.25rem); }

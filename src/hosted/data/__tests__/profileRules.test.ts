@@ -176,3 +176,18 @@ describe('changedFields: the Owed VAT default (MUT-2028)', () => {
     expect(changedFields(exempt, { ...base, owedVatIncluded: true })).toEqual({});
   });
 });
+
+describe('MUT-1899: a Malafat-synced profile whose money MTB3A owns', () => {
+  const synced = { managedInMalafat: true, writerOfRecord: null, owned: true, access: { payments: 'read-write', expenses: 'read-write', capture: 'read-write' }, income: { received: true, owed: true, customer: 'optional', owedNeedsMatter: false } } as const;
+  it('its owner writes income and adds clients; matters stay Malafat’s (the picker offers no Add there)', () => {
+    expect(incomeAffordancesFor(profile({ ...synced, moneyInMtb3a: true })).kinds).toEqual(['received', 'owed']);
+    expect(canAddClient(profile({ ...synced, moneyInMtb3a: true }))).toBe(true);
+  });
+  it('not switched: nothing to write, as before', () => {
+    expect(incomeAffordancesFor(profile({ ...synced, moneyInMtb3a: false })).kinds).toEqual([]);
+    expect(canAddClient(profile({ ...synced, moneyInMtb3a: false }))).toBe(false);
+  });
+  it('a member who does not own it writes nothing', () => {
+    expect(incomeAffordancesFor(profile({ ...synced, owned: false, moneyInMtb3a: true })).kinds).toEqual([]);
+  });
+});

@@ -1,0 +1,58 @@
+app: portal
+area: issue-faster
+title: Fill a line from the price list, keep the price list, and carry the customer's order number
+tier: secondary
+# MUT-2217 (epic MUT-2005, servers MUT-2007 and MUT-2056, W2 final). Needs SAVED_ITEMS on (the `saved_items` feature).
+paths:
+  - src/hosted/components/issuing/LineDescription.tsx
+  - src/hosted/data/priceList.ts
+  - src/hosted/data/savedItemQueries.ts
+  - src/hosted/analytics/priceListAnalytics.ts
+  - src/hosted/pages/price-list/PriceListPage.tsx
+  - src/hosted/pages/price-list/PriceItemDrawer.tsx
+  - src/hosted/pages/price-list/priceList.css
+features:
+  - id: saved-items
+    title: A typed line is added to the price list, then another document picks it
+    tier: secondary
+    tickets: [MUT-2217]
+    steps:
+      - Open the issue form, type a description and a price, press Add to price list
+      - Start another document and type the first letters of that description
+      - Pick the suggestion
+    expect:
+      - The toast reads Added to price list
+      - The suggestion shows under the field and Enter or a click fills the description and the price
+      - The Price list page, from Invoicing, lists the item with its price
+  - id: price-list-page
+    title: The Price list page shows items, suggests lines typed three times, archives with Undo
+    tier: secondary
+    tickets: [MUT-2217]
+    steps:
+      - Open Invoicing and the Price list row
+      - Press Archive on an item
+    expect:
+      - The page lists Active and Archived items with a search
+      - Archive gives an Undo toast
+  - id: order-number
+    title: The customer's order number is added on a quote and sent with it
+    tier: secondary
+    tickets: [MUT-2217]
+    steps:
+      - Open the issue form on a quote and press the order number add-row
+      - Type 4500-1182 and issue the quote
+    expect:
+      - The issue request carries the order number, trimmed
+      - Issue from quote opens with the quote's order number filled in (conversion start)
+  - id: save-after-issue
+    title: The next document starts with the customer's last order number, and issuing offers Save for next time
+    tier: secondary
+    tickets: [MUT-2217]
+    steps:
+      - Open the issue form and pick a customer with an earlier order number
+      - Type a line and press Issue
+      - Press Save on the Save for next time sheet
+    expect:
+      - The order number is filled from the customer's last document, with its hint
+      - The sheet lists the typed line, ticked
+      - Save adds the line to the price list and says Added to price list

@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import { featureOn } from '../feature-grants.js';
 import type { Context } from 'hono';
 import type { AppEnv } from '../auth/middleware.js';
 import { todayIn } from '../dates.js';
@@ -139,6 +140,7 @@ export function profileHomeRoutes(options: { store: LedgerStore }): OpenAPIHono<
     const today = todayIn(organization.timezone, now);
     const canIssue = canIssueOn(organization, user.id, membership.role) && (await invoicingOn(store, organization, c.get('invoicingForAll'), c.get('malafatFirmIssuing')));
     const base = { store, organization, canIssue, today };
+    const repeatOn = await featureOn(c, store, 'repeat_documents');
     return {
       ...base,
       userId: user.id,
@@ -152,9 +154,9 @@ export function profileHomeRoutes(options: { store: LedgerStore }): OpenAPIHono<
         taxIdentity: (c.get('taxDetailsRequired') || c.get('oneBusinessIdentity')) && c.get('clientIdentity'),
         accountantRequests: c.get('accountantRequests'),
         statements: c.get('statements'),
-        repeatDocuments: c.get('repeatDocuments'),
+        repeatDocuments: repeatOn,
       },
-      shared: homeShared({ ...base, repeat: c.get('repeatDocuments') ? { now } : null }),
+      shared: homeShared({ ...base, repeat: repeatOn ? { now } : null }),
     };
   }
 

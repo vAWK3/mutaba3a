@@ -416,8 +416,14 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.201.0': '012b69539863cddbf75cd96a273c52f6132b4677d4cbde69dbe2c2bf178aed4a',
   // MUT-2138: category_created place gains bill.
   '2.202.0': 'f179c76bd4d2e1fe56620adea0b05316dae5566fad22858b1df82fa530342aa0',
-  // Integration of epic MUT-2005 (one bump): MUT-2056 has_order_ref; MUT-2006 customer_reminder_sent (place) and server customer_reminded; MUT-2007 saved items; MUT-2010 quote_link_created, quote_marked_accepted; MUT-2012 business_paper_*; MUT-2008 document_repeat_*, from_repeat; phone MUT-2215/2218/2221 saved_item_picked, cheque_bounce_sheet_opened. MUT-2020, 2021, 2022 (epic MUT-2248): landing_page_viewed, landing_tool_* and landing_app_cta_seen / landing_store_tapped; landing_cta_clicked gains from tool|feature|blog and placement.
-  '2.203.0': 'd2a931199b10a182ead958942c150b2bc079a429b100ed9a6633d0804bf964a4',
+  // MUT-2020, 2021, 2022 (epic MUT-2248): landing_page_viewed, landing_tool_* and landing_app_cta_seen / landing_store_tapped; landing_cta_clicked gains from tool|feature|blog and placement.
+  '2.203.0': 'f93edf9324b138008416fc1fc9fe0f18bbcd67f7d3873495e1b7f2beb2ac284f',
+  // Integration of epic MUT-2005 (one bump over the site tools' 2.203.0): MUT-2056 has_order_ref; MUT-2006/2212 customer_reminder_sent (place) and server customer_reminded; MUT-2007/2217 saved_item_created|archived|picked (from, source suggestion); MUT-2010/2214 quote_link_created, quote_marked_accepted, quote_page_viewed, quote_accept_clicked, server quote_accepted|quote_link_viewed; MUT-2012/2224 business_paper_* (shared gains channel); MUT-2008/2219 document_repeat_*, from_repeat, interval an integer, refusal code repeat_already_issued; MUT-2057 server cheque_bounced, phone cheque_bounce_sheet_opened; MUT-2009 server contacts_import_started|finished; MUT-2211 server list_exported; MUT-2017 document_history_opened.has_iqr; bucket values snake_case.
+  '2.204.0': '95f8aadc121da72c1b66e9021d33bcbb9eef0052064715fa28174525ceb6174b',
+  // Integration of epic MUT-2005, pass three (one bump): MUT-2274 pay_methods_changed {scope, count, has_bank}, has_pay_methods on customer_reminder_sent and serverEvents.customer_reminded, serverEvents pay_page_opened and pay_method_used; the gaps: saved_item_created.source after_issue, document_repeat_set.interval 3 and from issue|offer, document_repeat_offer_declined.
+  '2.205.0': 'ea63cfdea6094cb87ff61724a44b2aa8d98f4c9f803b8d77ecee0e4129bdc462',
+  // Release blockers 2026-12-18: moment_shown and moment_answered list push_business_paper_expiring and push_quote_accepted (catalog 1.14.0). The phone's fixture must carry the same bytes.
+  '2.206.0': 'c88b0736f1d095d754232c86343825d5fa4836afeecdeebdbc79f2a82b882f9f',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -987,6 +993,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-582: the partner funnel (the link page is the portal's; the rest follow on the phone with MUT-584).
       partner_link_opened: ['portal'],
       partner_signup_attributed: ['portal', 'ios', 'android'],
+      // MUT-2006, MUT-2274 (epic MUT-2005): reminders and the ways to pay they carry.
+      customer_reminder_sent: ['portal', 'ios', 'android'],
+      pay_methods_changed: ['portal', 'ios', 'android'],
       partner_page_viewed: ['portal', 'ios', 'android'],
       partner_link_copied: ['portal', 'ios', 'android'],
       // MUT-982/983/984/985 (epic MUT-977): accountant messages; the client's two also come from the phone.
@@ -1022,7 +1031,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       bell_opened: ['portal', 'ios', 'android'],
       bell_item_opened: ['portal', 'ios', 'android'],
       // MUT-2005 integration: the epic's events (customer reminders, saved items, quote links, business papers, repeat schedules, phone picks).
-      saved_item_picked: ['ios', 'android'],
+      saved_item_picked: ['portal', 'ios', 'android'],
       cheque_bounce_sheet_opened: ['ios', 'android'],
       customer_reminder_sent: ['portal', 'ios', 'android'],
       saved_item_created: ['portal', 'ios', 'android'],
@@ -1034,6 +1043,11 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       document_repeat_set: ['portal', 'ios', 'android'],
       document_repeat_changed: ['portal', 'ios', 'android'],
       document_repeat_skipped: ['portal', 'ios', 'android'],
+      // MUT-2219 gaps: Not now on the offer after issuing.
+      document_repeat_offer_declined: ['portal', 'ios', 'android'],
+      // MUT-2214: the quote page's two cookieless counts.
+      quote_page_viewed: ['portal'],
+      quote_accept_clicked: ['portal'],
     });
   });
 
@@ -1113,7 +1127,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
   it('2.145.0: the document history and notes events carry buckets and kinds, never text, names or amounts (MUT-1598)', () => {
     const shape = (event: string) => Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, (p as { values?: string[] }).values ?? null]));
     const types = ['tax_invoice', 'tax_invoice_receipt', 'receipt', 'credit_note', 'payment_request', 'quote', 'delivery_note'];
-    expect(shape('document_history_opened')).toEqual({ doc_type: types, from: ['page', 'panel'], via: ['delivery', 'row'] });
+    expect(shape('document_history_opened')).toEqual({ doc_type: types, from: ['page', 'panel'], via: ['delivery', 'row'], has_iqr: null });
     expect(shape('document_note_added')).toEqual({ doc_type: types, length_bucket: ['up_to_50', 'from_51_to_200', 'over_200'], by: ['owner', 'member', 'accountant'] });
     expect(shape('document_note_edited')).toEqual({});
     expect(shape('document_note_deleted')).toEqual({});
@@ -1193,13 +1207,18 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
       // MUT-2167/MUT-2168 (2.185.0, ADR-642): a tax invoice for a receipt or for a transaction invoice's open amount.
       applies_to_type: ['receipt', 'transaction_invoice'],
       // MUT-2143 / MUT-2171 (2.188.0, 2.189.0): a delivery note's facts, as booleans, buckets and a count only.
+      // MUT-2056 (2.202.0): an order number was on the document. MUT-2007 (2.204.0): how many lines came from the price list.
+      has_order_ref: 'boolean',
+      lines_from_saved: ['none', 'one', 'two_to_three', 'four_plus'],
+      // MUT-2008 (2.204.0): the document answers a repeat schedule's date.
+      from_repeat: 'boolean',
       prices_shown: 'boolean',
       lines_prefilled: 'boolean',
       unit_kind: ['head', 'weight', 'other', 'mixed', 'none'],
       lines_edited: 'boolean',
       lines_count: 'integer',
       type_offer: ['chip', 'more_types'],
-      // MUT-2056 / MUT-2007 / MUT-2008 (2.203.0, epic MUT-2005): the customer's order number was given, lines filled from saved items (a bucket), issued for a repeat date.
+      // MUT-2056 / MUT-2007 / MUT-2008 (2.204.0, epic MUT-2005): the customer's order number was given, lines filled from saved items (a bucket), issued for a repeat date.
       has_order_ref: 'boolean',
       lines_from_saved: ['none', 'one', 'two_to_three', 'four_plus'],
       from_repeat: 'boolean',

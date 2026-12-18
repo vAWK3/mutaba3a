@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono, type z } from '@hono/zod-openapi';
+import { featureOn } from '../feature-grants.js';
 import { remindedFieldOf } from '../reminders/customer-reminder.js';
 import { incomeBackingFor, principalOf } from '../income/amount-backing-load.js';
 import type { Context } from 'hono';
@@ -468,7 +469,7 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const writers = await officeWritersOf(store, organization.id, 'receivable', page.items.map((r) => r.id));
       // MUT-2027: each row's backing document and state (business profiles only).
       const backing = await incomeBackingFor(store, organization, today, { receivables: page.items }, principalOf(c));
-      const reminded = await remindedFieldOf(store, organization.id, c.get('customerReminders'), page.items.map((r) => r.customerId));
+      const reminded = await remindedFieldOf(store, organization.id, await featureOn(c, store, 'customer_reminders'), page.items.map((r) => r.customerId));
       return c.json({ items: page.items.map((r) => ({ ...serializeReceivable(r, today), ...backing.receivable(r), ...officeWriterField(writers, r.id), ...reminded(r.customerId) })), nextCursor: encodeNextCursor(page.nextCursor) }, 200);
     },
   );
@@ -539,7 +540,7 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       // MUT-1662: Won't be paid names the tax invoice the write-off leaves standing, before it is confirmed.
       const taxInvoice = await store.issuing.invoiceDocumentOn(organization.id, receivable.id);
       const backing = await incomeBackingFor(store, organization, today, { receivables: [receivable] }, principalOf(c));
-      const reminded = await remindedFieldOf(store, organization.id, c.get('customerReminders'), [receivable.customerId]);
+      const reminded = await remindedFieldOf(store, organization.id, await featureOn(c, store, 'customer_reminders'), [receivable.customerId]);
       return c.json({ ...serializeReceivable(receivable, today), taxInvoiceNumber: taxInvoice?.number ?? null, ...backing.receivable(receivable), ...officeWriterField(writers, receivable.id), ...reminded(receivable.customerId) }, 200);
     },
   );

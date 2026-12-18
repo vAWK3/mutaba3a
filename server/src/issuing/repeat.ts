@@ -1,5 +1,4 @@
 import { addMonths, clampDay, endOfMonth, isIsoDate, monthOf, type IsoDate } from '../dates.js';
-import { INTERVAL_MONTHS } from '../retainers/schedule.js';
 
 /**
  * MUT-2008 (epic MUT-2005, ADR-657): a document repeated on a schedule. A schedule only proposes: each date it makes a
@@ -8,8 +7,8 @@ import { INTERVAL_MONTHS } from '../retainers/schedule.js';
  * ahead of time and no job runs. Pure.
  */
 
-/** Monthly, every two months, yearly (the retainers' intervals, MUT-1727). */
-export const REPEAT_INTERVALS = INTERVAL_MONTHS;
+/** Monthly, every two months, every three months (MUT-2219), yearly. Not the retainers' list (MUT-1727): a fee is never quarterly here. */
+export const REPEAT_INTERVALS = [1, 2, 3, 12] as const;
 export type RepeatInterval = (typeof REPEAT_INTERVALS)[number];
 /** The types a schedule may repeat; quotes and receipts are not repeated. */
 export const REPEAT_DOC_TYPES = ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT'] as const;

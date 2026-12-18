@@ -17,11 +17,14 @@ import { IssueRefusalBanner, type BannerAction } from './issuing/IssueRefusalBan
 import { IssueHelpPane } from './issuing/IssueHelpPane';
 import { formatMonth } from '../format/ledger';
 import { canAddClient } from '../data/incomeAffordances';
-import { issuedKey, openPdf, useConvertStart, useDocumentPreview, useDueSuggestion, useIssueDocument } from '../data/issuedQueries';
+import { issuedKey, openPdf, useConvertStart, useDocumentPreview, useDueSuggestion, useIssueDocument, useLastOrderRef } from '../data/issuedQueries';
 import { setupKey, useIssuer, useIssuingCounters, useIssuingSetup, useTypeSuggestion } from '../data/issuingQueries';
 import { splitByOffer } from '../data/documentTypes';
 import { EXIT_TIME, clockIn, linesFromPrefill, notesTotal, positiveNoteQuantity, unitKind, validNotePrice, type NoteLine } from '../data/deliveryNote';
 import { DeliveryNoteFields } from './issuing/DeliveryNoteFields';
+import { LineDescription } from './issuing/LineDescription';
+import { SaveForNextSheet } from './issuing/SaveForNextSheet';
+import { linesFromSavedBucket, ORDER_REF_MAX, priceListOn, saveCandidates, takesOrderRef, type SaveCandidate } from '../data/priceList';
 import { formatDecimal } from '../format/DecimalAmount';
 import { todayInZone } from '../format/dates';
 import { profileKey, useMeOrNull, useWritableFor } from '../session/me';
@@ -58,6 +61,9 @@ import { ManualAllocationPanel } from './ManualAllocationPanel';
 import { Drawer } from './Drawer';
 import { Skeleton } from './QueryView';
 import { useToast } from './Toast';
+import { IssueRepeatRow } from './repeat/IssueRepeatRow';
+import { endOf, REPEATABLE, repeatOn, type RepeatForm } from '../data/repeatRules';
+import { trackRepeat } from '../analytics/repeatAnalytics';
 import { TwoFactorIssuingPrompt } from '../twoFactor/TwoFactorIssuingPrompt';
 import { documentRefusedNow, limitFromUsage, meterWarns, nextPlanOf, planLimitOf, sellablePlanOf, upgradeOffered, type PlanUsage, type StarterMeter } from '../data/planUsage';
 import { useStarterUsage } from '../data/useStarterUsage';
@@ -84,6 +90,9 @@ export interface IssueStart {
   appliesToDocumentId?: string;
   /** MUT-2167/2168 (contract 2.185.0): what a tax invoice's `appliesToDocumentId` is, for `document_issued.applies_to_type`; counted only, never sent to the API. */
   appliesToType?: 'receipt' | 'transaction_invoice';
+  /** MUT-2219 (MUT-2008): the date of a repeat schedule this issue answers (sent as `fromRepeat`), and the schedule's order number. */
+  fromRepeat?: { scheduleId: string; date: string };
+  customerOrderRef?: string;
   lines?: Line[];
   /** A receipt paying an invoice: the remaining amount. */
   amount?: string;
@@ -178,6 +187,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const today = todayInZone(profile.timezone);
   const exempt = issuer.data?.dealerType === 'EXEMPT';
   const me = useMeOrNull();
+  const priceList = priceListOn(me?.user.features);
   // MUT-1868 (ADR-544): the document's currency is the entry's (or the original's); the pack's rules say whether foreign ones are on.
   const rules = useIssuingRules(profile.id);
   const foreignOn = foreignCurrenciesOf(rules.data).length > 0;
@@ -249,6 +259,18 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   };
   const [lines, setLines] = useState<Line[]>(start.lines ?? [{ ...EMPTY_LINE, unitPrice: start.amount ?? '' }]);
   const [openLine, setOpenLine] = useState<number | null>(null);
+  // MUT-2217: the customer's own order number (open when a quote carries one) and how many lines came from the price list.
+  // Integration (MUT-2217 + MUT-2219): a repeat date's start carries its schedule's order number into the same field.
+  const [orderRef, setOrderRef] = useState(start.customerOrderRef ?? '');
+  const [orderOpen, setOrderOpen] = useState(Boolean(start.customerOrderRef));
+  // MUT-2217: until the person types, the order number is this customer's last one (the server's read, behind saved_items); a start's own (a repeat, a quote) wins.
+  const [orderEdited, setOrderEdited] = useState(false);
+  const lastOrderRef = useLastOrderRef(profile.id, customerId || null, priceList && takesOrderRef(docType) && !quote && !start.customerOrderRef);
+  const orderSuggested = !orderEdited && !orderRef ? (lastOrderRef.data?.customerOrderRef ?? '') : '';
+  const orderValue = orderRef || orderSuggested;
+  const [fromList, setFromList] = useState<ReadonlySet<number>>(new Set());
+  // MUT-2217: after Issue, the typed lines offered for the price list; the document is already issued, so closing finishes it.
+  const [saveOffer, setSaveOffer] = useState<{ doc: IssuedDocument; candidates: SaveCandidate[] } | null>(null);
   const [vatIncluded, setVatIncluded] = useState<boolean | null>(start.pricesIncludeVat ?? null);
   const [documentDate, setDocumentDate] = useState(today);
   // MUT-1580: the due date is suggested (this customer's last, the profile's last, the legacy terms) until the person types one.
@@ -257,6 +279,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const [reference, setReference] = useState('');
   const [receivedOn, setReceivedOn] = useState(today);
   const [notes, setNotes] = useState('');
+  // MUT-2219 (W2 A): a repeat set while issuing; the schedule is made from the new document once it is issued.
+  const [repeat, setRepeat] = useState<RepeatForm | null>(null);
   const [tried, setTried] = useState(false);
   // MUT-1975: the share converted, why the lines differ (when they do), and a quote's valid-until (+30 days until typed).
   const [shareInput, setShareInput] = useState<ShareInput>({ mode: 'FULL', percent: '', amount: '' });
@@ -324,6 +348,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     setLines(next);
     setOpenLine(null);
     setVatIncluded(convertStart.data.start.pricesIncludeVat);
+    setOrderRef(convertStart.data.start.customerOrderRef ?? '');
+    setOrderOpen(Boolean(convertStart.data.start.customerOrderRef));
     setDocDiscount(/[1-9]/.test(convertStart.data.start.discount) ? convertStart.data.start.discount : null);
   }
   const startReady = !quote || (share !== null && startKey !== null && startKey === appliedStart && !convertStart.isFetching);
@@ -390,6 +416,9 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           ...(takesPayment && start.fromEntry?.kind !== 'received' && start.fromEntry?.kind !== 'bundle' ? { payment: { method, reference: reference.trim() || null, receivedOn } } : {}),
           ...(start.fromEntry ? { fromEntry: start.fromEntry } : {}),
           ...(isQuote ? { validUntil } : {}),
+          ...(start.fromRepeat ? { fromRepeat: start.fromRepeat } : {}),
+          // The field shows with the price list (saved_items); without it, a start's own order number (a repeat, a quote) still goes through.
+          ...(takesOrderRef(docType) && (priceList ? orderValue.trim() : start.customerOrderRef) ? { customerOrderRef: priceList ? orderValue.trim() : start.customerOrderRef } : {}),
           // The outcome and its note join at Issue (submit), so typing the note never asks for a new preview.
           ...(quote && share ? { fromQuote: { id: quote.id, share } } : {}),
           ...(quote && docDiscount ? { discount: docDiscount } : {}),
@@ -649,6 +678,28 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     }
   };
 
+  // The Repeat row: only where repeating is on, for a type that can repeat, with a customer, and not for a date a schedule asked for.
+  const repeatRowShown = repeatOn(me?.user.features) && (REPEATABLE as readonly string[]).includes(docType) && customerId !== '' && !start.fromRepeat;
+  // MUT-2217: the typed lines offered for the price list once the document is issued (and its repeat saved); none → done.
+  const finishIssue = (doc: IssuedDocument) => {
+    const offer = priceList && writable && !linked ? saveCandidates(lines, fromList, pricesIncludeVat) : [];
+    if (offer.length > 0) setSaveOffer({ doc, candidates: offer });
+    else onIssued(doc);
+  };
+  const afterIssue = (doc: IssuedDocument) => {
+    const end = repeatRowShown && repeat ? endOf(repeat) : null;
+    if (!repeat || !end) return finishIssue(doc);
+    api
+      .createRepeatSchedule(profile.id, { fromDocumentId: doc.id, interval: repeat.interval, day: repeat.day, firstDate: repeat.firstDate, end })
+      .then(() => {
+        trackRepeat('document_repeat_set', { interval: repeat.interval, from: 'issue', end: end.kind });
+        void queryClient.invalidateQueries({ queryKey: profileKey(profile.id, 'repeat-schedules') });
+        void queryClient.invalidateQueries({ queryKey: profileKey(profile.id, 'documents-due') });
+      })
+      .catch(() => toast(t('hosted.repeat.notSaved')))
+      .finally(() => finishIssue(doc));
+  };
+
   const send = (sent: IssueDocumentRequest, via?: 'continue') => {
     held.current = sent;
     setIssuedFor(serialized);
@@ -663,6 +714,10 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             // MUT-2141 (contract 2.181.0): how the type and the customer were set; never the customer.
             ...(issueFirst ? { type_source: chosenType && chosenType !== openedType ? 'chosen' : openedSource, type_kept: !chosenType || chosenType === openedType, suggested_type: suggestedTypeProp, buyer_step: start.customerId ? 'preset' : !customerId ? 'skipped' : buyerHow.current } : {}),
             ...(doc.docType === 'TAX_INVOICE' && start.appliesToDocumentId && start.appliesToType ? { applies_to_type: start.appliesToType } : {}),
+            // MUT-2056, MUT-2007 (contract 2.202.0, 2.204.0): whether an order number was on it, and how many lines came from the price list; never a value.
+            ...(takesOrderRef(doc.docType) ? { has_order_ref: sent.customerOrderRef !== undefined } : {}),
+            ...(priceList ? { lines_from_saved: linesFromSavedBucket([...fromList].filter((i) => i < lines.length).length) } : {}),
+            ...(start.fromRepeat ? { from_repeat: true } : {}),
             allocation: doc.allocationSource === 'API' ? 'api' : doc.allocationSource === 'MANUAL' ? 'manual' : 'none',
             // MUT-1966 (contract 2.152.0): why no allocation number was requested, from the preview the person saw.
             allocation_skipped: allocationSkipped === null || doc.allocationSource ? 'none' : allocationSkipped.reason === 'NO_CUSTOMER' ? 'no_customer' : 'customer_no_number',
@@ -699,7 +754,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             });
           }
           if (via) void trackPortal('issue_allocation_decision', { choice: via, by: 'owner', result: 'done', where: 'drawer' });
-          onIssued(doc);
+          afterIssue(doc);
         },
         onError: (error) => {
           if (via) void trackPortal('issue_allocation_decision', { choice: via, by: 'owner', result: 'failed', where: 'drawer' });
@@ -851,6 +906,14 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     shown.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
   }, [issue.error, clientView, formId, refusalText]);
 
+  if (saveOffer) {
+    const finish = () => onIssued(saveOffer.doc);
+    return (
+      <Drawer title={t('hosted.issue.title')} onClose={finish} closeLabel={t('common.close')}>
+        <SaveForNextSheet profileId={profile.id} language={(language_ ?? 'he') as 'ar' | 'en' | 'he'} currency={currency} candidates={saveOffer.candidates} onDone={finish} />
+      </Drawer>
+    );
+  }
   return (
     <Drawer
       help="issue-document"
@@ -1185,13 +1248,29 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             </div>
             {lines.map((line, i) => (
               <div key={i} className="hp-issue-line" data-testid={`issue-line-${i}`}>
-                <Input
-                  label={t('hosted.issue.description')}
+                <LineDescription
+                  profileId={profile.id}
+                  on={priceList && !linked}
                   id={`${formId}-desc-${i}`}
+                  label={t('hosted.issue.description')}
                   value={line.description}
-                  dir="auto"
                   maxLength={DESCRIPTION_MAX}
-                  onChange={(e) => setLine(i, { description: e.target.value })}
+                  currency={currency}
+                  language={(language_ ?? 'he') as 'ar' | 'en' | 'he'}
+                  pricesIncludeVat={pricesIncludeVat}
+                  linePrice={line.unitPrice}
+                  lineKind={line.kind}
+                  lineIncludesVat={line.pricesIncludeVat ?? pricesIncludeVat}
+                  lineExempt={line.vatExempt ?? false}
+                  canSave={writable}
+                  onChange={(description) => {
+                    setLine(i, { description });
+                    if (fromList.has(i)) setFromList(new Set([...fromList].filter((j) => j !== i)));
+                  }}
+                  onPick={(picked) => {
+                    setLine(i, picked);
+                    setFromList(new Set([...fromList, i]));
+                  }}
                   error={tried && !line.description.trim() ? t('hosted.issue.descriptionRequired') : undefined}
                 />
                 <div className="hp-issue-line-numbers">
@@ -1297,6 +1376,31 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             )}
           </div>
           )}
+          {/* Epic MUT-2005 (dark): the order number ships with the price list (MUT-2217), behind saved_items. */}
+          {priceList && takesOrderRef(docType) && (
+            <div className="hp-issue-order-ref">
+              {orderOpen || orderValue ? (
+                <Input
+                  label={t('hosted.issue.orderRef')}
+                  id={`${formId}-order-ref`}
+                  value={orderValue}
+                  hint={orderSuggested ? t('hosted.issue.orderRefFromLast') : undefined}
+                  dir="ltr"
+                  maxLength={ORDER_REF_MAX}
+                  autoFocus={orderOpen && !orderValue}
+                  onChange={(e) => {
+                    setOrderEdited(true);
+                    setOrderRef(e.target.value);
+                  }}
+                  data-testid="issue-order-ref"
+                />
+              ) : (
+                <Button type="button" variant="ghost" size="sm" onClick={() => setOrderOpen(true)} data-testid="issue-order-ref-add">
+                  {t('hosted.issue.orderRefAdd')}
+                </Button>
+              )}
+            </div>
+          )}
 
           {lineShown && <TransferLine profile={profile} docType={docType} choice={transferChoice} onChoice={(next) => { setChoice(next); setTransferWriteFailed(false); }} showErrors={tried} disabled={issue.isPending} writeFailed={transferWriteFailed} />}
 
@@ -1349,6 +1453,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           )}
 
           <Input label={t('hosted.issue.printedNotes')} id={`${formId}-notes`} value={notes} dir="auto" maxLength={500} onChange={(e) => setNotes(e.target.value)} />
+
+          {repeatRowShown && <IssueRepeatRow value={repeat} today={today} onChange={setRepeat} />}
 
           {manual && (
             <ManualAllocationPanel

@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import { featureOn, grantedOnProfile } from '../feature-grants.js';
 import { randomUUID } from 'node:crypto';
 import type { Context } from 'hono';
 import { todayFor, validationError } from '../agreements/compose.js';
@@ -59,7 +60,7 @@ export const QUOTE_LINK_PUBLIC_ROUTES: ReadonlySet<string> = new Set(['POST /v1/
 const PURPOSE = 'quote-link';
 const PAGE_PATH = '/q';
 const SESSION_OR_DEVICE = [{ session: [] }, { deviceSession: [] }];
-const SINCE = 'Since 1.479.0-mut2010.';
+const SINCE = 'Since 1.477.0-mut2005.';
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 const json = <T>(description: string, schema: T) => ({ description, content: { 'application/json': { schema } } });
@@ -93,7 +94,7 @@ const PublicQuoteSchema = z
     currency: z.string(),
     lines: z.array(z.object({ description: z.string(), quantity: z.string(), unitPrice: z.string(), discount: z.string(), net: z.string() })),
     totals: z.object({ net: z.string(), vat: z.string(), gross: z.string(), discount: z.string() }).openapi({ description: 'In the quote\'s one currency (ADR-4).' }),
-    acceptance: z.object({ name: z.string(), on: IsoDateSchema }).nullable(),
+    acceptance: z.object({ name: z.string(), on: IsoDateSchema, source: z.enum(['CUSTOMER', 'OWNER']).openapi({ description: 'OWNER: the business marked it (`on` is the day it gave, `at` when it recorded it).' }), at: z.string().datetime().openapi({ description: 'When it was recorded (server time, UTC), so the page shows the time as well as the day.' }) }).nullable(),
     pdf: z.boolean().openapi({ description: 'POST /v1/quote-links/pdf with the same token gives the PDF (false on a server that renders none).' }),
   })
   .openapi('PublicQuote', { description: `MUT-2010: what a quote's link shows. Nothing else of the profile. ${SINCE}` });
@@ -121,7 +122,7 @@ export function quoteLinkRoutes(options: QuoteLinkRouteOptions): OpenAPIHono<App
 
   /** The owner's quote: QUOTE_ACCEPT on, who may issue, a quote of this profile. */
   async function ownQuote(c: Context<AppEnv>, documentId: string) {
-    if (!c.get('quoteAccept')) throw off();
+    if (!(await featureOn(c, store, 'quote_accept'))) throw off();
     const organization = await issuingProfileOf(store, c, 'issue');
     const doc = await store.issuing.getById(organization.id, documentId);
     if (!doc) throw new ApiError('NOT_FOUND', 'No such document');
@@ -241,7 +242,9 @@ export function quoteLinkRoutes(options: QuoteLinkRouteOptions): OpenAPIHono<App
   async function openLink(c: Context<AppEnv>, token: string) {
     c.header('X-Robots-Tag', 'noindex, nofollow');
     c.header('Cache-Control', 'no-store');
-    if (!c.get('quoteAccept')) throw unavailableError();
+    // Epic MUT-2005 grants: off by the flag, the link still opens when its profile's owner holds `quote_accept` (QUOTES on).
+    const flagOn = c.get('quoteAccept');
+    if (!flagOn && !c.get('quotes')) throw unavailableError();
     if (!isSamePortalOrigin(c.req, settings)) throw new ApiError('CROSS_SITE_REQUEST', 'Open the link from the MTB3A portal itself');
     if (!isLinkToken(token)) throw unavailableError();
     const now = c.get('now')();
@@ -252,6 +255,7 @@ export function quoteLinkRoutes(options: QuoteLinkRouteOptions): OpenAPIHono<App
     if (!link || link.revokedAt !== null) throw unavailableError();
     const organization = await baseStore.organizations.getById(link.organizationId);
     if (!organization || (await ownerIsClosing(baseStore, organization))) throw unavailableError();
+    if (!(await grantedOnProfile(baseStore, organization, flagOn, 'quote_accept'))) throw unavailableError();
     const doc = await baseStore.issuing.getById(organization.id, link.quoteId);
     if (!doc || doc.docType !== 'QUOTE') throw unavailableError();
     const today = todayFor(organization, now);
@@ -289,7 +293,7 @@ export function quoteLinkRoutes(options: QuoteLinkRouteOptions): OpenAPIHono<App
       currency: doc.currency,
       lines: doc.lines.map((l) => ({ description: l.description, quantity: quantity(l.quantityMilli), unitPrice: money(l.unitPriceMinor), discount: money(l.discountMinor), net: money(l.netMinor) })),
       totals: { net: money(doc.netMinor), vat: money(doc.vatMinor), gross: money(doc.grossMinor), discount: money(doc.discountMinor) },
-      acceptance: acceptance ? { name: acceptance.name, on: acceptance.acceptedOn } : null,
+      acceptance: acceptance ? { name: acceptance.name, on: acceptance.acceptedOn, source: acceptance.source, at: acceptance.acceptedAt.toISOString() } : null,
       pdf: issuedPdf !== null,
     };
   }

@@ -1,4 +1,5 @@
 import type { Schemas } from '../api/client';
+import { profilePagePath } from '../shell/youRoutes';
 
 /**
  * MUT-2084 (epic MUT-2041): the bell's list, as `GET /v1/me/notifications` sends it (MUT-2083). Pure rules: which kind
@@ -14,7 +15,7 @@ export type NotificationDestination =
   | null;
 
 /** The reminders the server pushes, worded as the push (ADR-531); an unknown kind from a newer server has no sentence. */
-const REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted'] as const;
+const REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'business_paper_expiring'] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 export const isReminderKind = (value: string | null): value is ReminderKind => REMINDER_KINDS.includes(value as ReminderKind);
@@ -36,12 +37,13 @@ export function destinationOf(item: NotificationItem): NotificationDestination {
       return profileId ? { kind: 'page', to: `/p/${profileId}` } : null;
     case 'accountant':
       return profileId ? { kind: 'page', to: `/p/${profileId}` } : null;
-    // MUT-2010: a quote accepted on its link opens the profile's documents.
+    // MUT-2010, MUT-2214: a quote accepted on its link opens that quote.
     case 'document':
-      return profileId ? { kind: 'page', to: `/p/${profileId}/documents` } : null;
-    // MUT-2012: a business paper about to expire opens the profile's settings (the papers UI ticket places it).
+      if (!profileId) return null;
+      return { kind: 'page', to: target.documentId ? `/p/${profileId}/documents/issued/${target.documentId}` : `/p/${profileId}/documents` };
+    // MUT-2012: a business paper about to expire opens the profile's Business papers section (MUT-2224).
     case 'business_papers':
-      return profileId ? { kind: 'page', to: `/p/${profileId}` } : null;
+      return profileId ? { kind: 'page', to: profilePagePath(profileId, profileId, 'papers') } : null;
   }
 }
 

@@ -456,6 +456,8 @@ export interface DocumentsListSearch {
   /** MUT-1975: the Quotes chip (quotes only; the payment chips don't apply), and a quote state within it. */
   quotes?: true;
   quoteState?: QuoteState;
+  /** MUT-2214: with the Quotes chip, only the accepted ones (QUOTE_ACCEPT). */
+  accepted?: true;
   /** MUT-2171: the Delivery notes chip (only the type DELIVERY_NOTE; the payment chips don't apply to a note). */
   notes?: true;
   notSent?: true;
@@ -472,6 +474,7 @@ export const parseDocumentsList = (raw: Raw): DocumentsListSearch =>
     state: oneOf(raw.state, DOC_STATES) ?? oneOf(raw.state, ['to-collect', 'collected'] as const),
     quotes: flag(raw.quotes),
     quoteState: flag(raw.quotes) ? oneOf(raw.quoteState, QUOTE_STATES) : undefined,
+    accepted: flag(raw.quotes) ? flag(raw.accepted) : undefined,
     notes: flag(raw.quotes) ? undefined : flag(raw.notes),
     notSent: flag(raw.notSent),
     q: typeof raw.q === 'string' && raw.q.trim() ? raw.q.trim().slice(0, 100) : undefined,
@@ -530,8 +533,8 @@ export interface DocumentFilters {
 }
 export const parseDocuments = (raw: Raw): DocumentFilters => compact({ customerId: id(raw.customerId), kind: oneOf(raw.kind, DOCUMENT_KINDS) });
 
-/** MUT-664: Ledger card (the default) | Documents | Details, as on the approved board. */
-export const CLIENT_TABS = ['ledger', 'documents', 'details'] as const;
+/** MUT-664: Ledger card (the default) | Documents | Details, as on the approved board. MUT-2253 (pick A): Matters, read-only. */
+export const CLIENT_TABS = ['ledger', 'documents', 'matters', 'details'] as const;
 export type ClientTab = (typeof CLIENT_TABS)[number];
 /** Links from before MUT-664 keep working: the receivables and payments tabs folded into the ledger card, summary is Details. */
 const LEGACY_CLIENT_TABS: Record<string, ClientTab> = { summary: 'details', receivables: 'ledger', payments: 'ledger' };
@@ -542,7 +545,7 @@ export type LedgerPeriod = (typeof LEDGER_PERIODS)[number];
 
 /** Client detail: the tab, plus the filters of whichever list it shows (the client itself is fixed). */
 /** MUT-9: `statement` is the statement drawer's key (`?statement=true`), beside the filters, never in them. */
-export type ClientDetailSearch = { tab?: ClientTab; period?: LedgerPeriod; statement?: true } & Omit<ReceivableFilters, 'customerId'> & Omit<PaymentFilters, 'customerId' | 'status'> & {
+export type ClientDetailSearch = { tab?: ClientTab; period?: LedgerPeriod; statement?: true; matter?: string } & Omit<ReceivableFilters, 'customerId'> & Omit<PaymentFilters, 'customerId' | 'status'> & {
     paymentStatus?: PaymentStatusFilter;
     kind?: DocumentFilters['kind'];
   } & DocumentsListSearch & IncomeDrawerSearch;
@@ -551,6 +554,7 @@ export const parseClientDetail = (raw: Raw): ClientDetailSearch =>
     tab: clientTab(raw.tab),
     period: oneOf(raw.period, LEDGER_PERIODS),
     statement: flag(raw.statement),
+    matter: id(raw.matter),
     projectId: id(raw.projectId),
     currency: oneOf(raw.currency, CURRENCIES),
     status: oneOf(raw.status, RECEIVABLE_STATUSES),

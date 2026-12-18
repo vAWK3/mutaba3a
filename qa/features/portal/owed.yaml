@@ -1,0 +1,64 @@
+app: portal
+area: owed
+title: Remind a customer who is late to pay, from Owed rows, the customer page and Home's weekly card
+tier: secondary
+# MUT-2212 (epic MUT-2005, server MUT-2006, W1 final). Needs CUSTOMER_REMINDERS on (the `customer_reminders` feature).
+paths:
+  - src/hosted/components/reminders/RemindDrawer.tsx
+  - src/hosted/components/reminders/RemindButton.tsx
+  - src/hosted/components/reminders/RemindedMark.tsx
+  - src/hosted/components/reminders/CustomerReminders.tsx
+  - src/hosted/components/reminders/remind.css
+  - src/hosted/data/reminderRules.ts
+  - src/hosted/data/reminderQueries.ts
+  - src/hosted/data/owedGroups.ts
+  - src/hosted/analytics/reminderAnalytics.ts
+  - src/hosted/pages/home/LateToPayCard.tsx
+  - src/hosted/pages/views/ReceivablesByCustomer.tsx
+features:
+  - id: remind
+    title: Remind from a late Owed row opens one drawer, Copy records the reminder and the row shows when
+    tier: secondary
+    tickets: [MUT-2212]
+    paths:
+      - src/hosted/pages/views/ReceivablesList.tsx
+    steps:
+      - Open Owed and press Remind on a late row
+      - Read the message in the customer's language with the statement link and press Copy
+    expect:
+      - The drawer lists the late documents of that currency, the message and the channels WhatsApp, Mail and Copy
+      - The toast reads that the customer was reminded, with Undo, and the row shows Reminded today
+  - id: remind-again
+    title: A customer reminded in the last 7 days is asked once, in place, before another reminder
+    tier: secondary
+    tickets: [MUT-2212]
+    paths:
+      - src/hosted/pages/views/ReceivablesList.tsx
+    steps:
+      - Open Owed and press Remind on the row of a customer reminded 3 days ago
+      - Press Copy
+    expect:
+      - The footer asks to remind again, naming the days and the channel, with Cancel and Remind again, and no reminder is recorded until Remind again
+  - id: by-customer
+    title: The Owed list can be grouped by customer and the choice is remembered
+    tier: secondary
+    tickets: [MUT-2212]
+    paths:
+      - src/hosted/pages/views/ReceivablesList.tsx
+    steps:
+      - Open Owed and choose By customer
+    expect:
+      - Each customer and currency is one row with how many are late and Remind where late
+      - Opening Owed again shows By customer
+  - id: late-card
+    title: Home's weekly Late to pay card names who is late, starts the queue and hides until next week with Undo
+    tier: secondary
+    tickets: [MUT-2212]
+    paths:
+      - src/hosted/pages/home/HomeTodo.tsx
+    steps:
+      - Open Home on a Sunday with a customer late to pay
+      - Press the hide mark, then Undo in the toast
+    expect:
+      - The card shows names, how late and the reminded mark, never an amount
+      - Hidden, it stays gone until next Sunday; Undo brings it back

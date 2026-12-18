@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { ExportListButton } from '../../components/transfer/ExportListButton';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { useLanguage } from '../../../lib/i18n/core';
 import type { HostedProfile } from '../../api/client';
@@ -62,6 +63,9 @@ export function IncomeDocumentsList({ profile, state, search, onChange, customer
 
   return (
     <>
+      <div className="hp-issued-toolbar">
+        <ExportListButton profile={profile} list="documents" filters={{ billing: 'true', state: serverState, customerId }} />
+      </div>
       {!stateMenu && (
         <SegmentedTabs<IncomeDocState>
           label={t('hosted.incomeDocuments.filter.label')}

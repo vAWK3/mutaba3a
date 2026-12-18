@@ -175,6 +175,7 @@ export function hostedProfileFor(
     // MUT-960: the books-grade fields follow the profile's type, as `expenseContextOf` does on the server.
     business: isBusinessProfile(organization),
     managedInMalafat: organization.memberSyncAt !== null,
+    moneyInMtb3a: organization.memberSyncAt !== null && organization.moneyOwnerMtb3aAt !== null,
     // MUT-305 (R1): wherever roles apply, a Malafat-synced firm included (MUT-300 published it on firms only).
     role,
     // MUT-307: whether a submitter's expense waits for approval here.
@@ -267,6 +268,8 @@ export function serializeCustomer(c: CustomerRecord, reference?: ExternalReferen
     notes: c.notes,
     vatTreatment: c.vatTreatment,
     taxId: c.taxId,
+    // MUT-1899 (ADR-662 d6): derived, never blocking: the client has no tax ID yet.
+    noTaxId: !c.taxId,
     address: c.address,
     country: c.country ?? null,
     taxIdScheme: isForeignCustomer(c) ? ('FOREIGN' as const) : ('IL_TAX_ID' as const),
@@ -1290,6 +1293,7 @@ export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentR
     quote: d.docType === 'QUOTE' && quote ? serializeQuoteFacts(quote, d.currency) : null,
     customerOrderRef: d.customerOrderRef ?? null,
     exitTime: d.exitTime ?? null,
+    hasIqr: d.hasIqr === true,
     deliveryNote: d.docType === 'DELIVERY_NOTE' ? serializeDeliveryNote(d, cancellation) : null,
     fromQuote: fromQuote ? serializeFromQuote(fromQuote) : null,
   };

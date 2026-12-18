@@ -144,7 +144,8 @@ describe('business papers (MUT-2012)', () => {
     const off = harness(false);
     const w = await world(off.h, off.storage);
     expect((await off.h.app.request('/v1/business-papers', { headers: w.on })).status).toBe(404);
-    expect((await off.h.app.request('/jobs/v1/business-papers/sweep', { method: 'POST', headers: JOB })).status).toBe(404);
+    // Epic MUT-2005: the sweep runs with the flag off (a grant may hold papers) and reminds nobody without one.
+    expect(await read(await off.h.app.request('/jobs/v1/business-papers/sweep', { method: 'POST', headers: JOB }))).toMatchObject({ reminded: 0 });
     expect((await read(await off.h.app.request('/v1/me', { headers: w.owner.auth }))).user.features).not.toContain('business_papers');
     const on = harness(true);
     const w2 = await world(on.h, on.storage);
