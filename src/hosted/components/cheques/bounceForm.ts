@@ -29,7 +29,7 @@ export function bounceErrors(draft: BounceDraft, today: string): BounceErrors {
   if (!draft.returnedOn) errors.date = 'hosted.income.errors.dateRequired';
   else if (draft.returnedOn > today) errors.date = 'hosted.income.errors.dateFuture';
   const fee = draft.fee.trim();
-  if (fee !== '' && (!FEE_PATTERN.test(fee) || Number(fee.replace(',', '.')) <= 0)) errors.fee = 'hosted.cheques.bounce.errors.fee';
+  if (fee !== '' && (!FEE_PATTERN.test(fee) || !/[1-9]/.test(fee))) errors.fee = 'hosted.cheques.bounce.errors.fee';
   return errors;
 }
 

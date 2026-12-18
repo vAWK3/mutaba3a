@@ -12049,3 +12049,6 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 6. **Analytics**: server event `cheque_bounced { reason_code, has_fee, fee_saved }` (2.210.0), never the note, number or account.
 
 **Consequences.** One additive migration, one route, one pack field. Not done here: the document log's PAYMENT_REVERSED line carrying the reason (its facts do not read cheques yet).
+
+## ADR-691 - Portal bounce drawer (MUT-2216)
+**Decision.** Bounced on a received cheque opens a drawer instead of acting at once: reason required (bank's common codes as chips, rest under More reasons, Other with the bank's words), day (default today, not future), optional fee in the cheque's currency with Save as expense on. Issued cheques keep the one-tap actions. No portal analytics event: the API's `cheque_bounced` covers it (no contract change; the 2.210.0 slot in the brief went unused).
