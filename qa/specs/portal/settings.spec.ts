@@ -116,3 +116,65 @@ test('Logging starts in makes / open the chosen profile', { tag: '@portal.settin
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}`));
   });
 });
+
+/** MUT-2134 (epic MUT-2120): the first entry asks where logging starts. Written for QA to record; it has never been run (sprint 2026-12-18, no QA). */
+const twoBusinesses = () => new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), office(OFFICE_B, 'Atelier Noor')] });
+const firstEntry = `/p/${OFFICE_A}/expenses?newExpense=1`;
+const question = (page: import('@playwright/test').Page) => page.getByRole('radiogroup', { name: 'Logging starts in' });
+
+test('The first expense asks where logging starts and opens on the pick', { tag: '@portal.settings.settings-first-entry-asks' }, async ({ page, step }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await twoBusinesses().open(page, firstEntry);
+  await step('Open a new expense on an account with two businesses and no Logging starts in answer', async () => {
+    await expect(question(page).getByRole('radio')).toHaveCount(2);
+    await expect(page.getByRole('button', { name: 'Not now' })).toBeVisible();
+  });
+  await step('Choose the second business', async () => {
+    await question(page).getByRole('radio', { name: 'Atelier Noor' }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}/expenses\\?newExpense=1`));
+    await expect(question(page)).toHaveCount(0);
+  });
+});
+
+test('After a pick the next entry never asks and the answer shows under Ways to log', { tag: '@portal.settings.settings-first-entry-asks-once' }, async ({ page, step }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await twoBusinesses().open(page, firstEntry);
+  await step("Answer the first entry's question with the second business", async () => {
+    await question(page).getByRole('radio', { name: 'Atelier Noor' }).click();
+    await expect(question(page)).toHaveCount(0);
+  });
+  await step('Open a new expense again', async () => {
+    await page.goto(`/p/${OFFICE_B}/expenses?newExpense=1`);
+    await expect(page).toHaveURL(/newExpense=1/);
+    await expect(question(page)).toHaveCount(0);
+  });
+  await step('Open Settings, Ways to log', async () => {
+    await page.goto(`/p/${OFFICE_B}/settings/ways`);
+    await expect(question(page).getByRole('radio', { name: 'Atelier Noor' })).toBeChecked();
+  });
+});
+
+test('Not now leaves the entry where it is and the next entry asks again', { tag: '@portal.settings.settings-first-entry-not-now' }, async ({ page, step }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await twoBusinesses().open(page, firstEntry);
+  await step('Open a new expense and press Not now', async () => {
+    await expect(question(page)).toBeVisible();
+    await page.getByRole('button', { name: 'Not now' }).click();
+    await expect(question(page)).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/expenses`));
+  });
+  await step('Open a new expense again', async () => {
+    await page.goto(firstEntry);
+    await expect(question(page)).toBeVisible();
+  });
+});
+
+test('With one shown profile a new expense never asks', { tag: '@portal.settings.settings-first-entry-one-profile' }, async ({ page, step }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await api().open(page, firstEntry);
+  await step('Open a new expense on an account with one profile', async () => {
+    await expect(page).toHaveURL(/newExpense=1/);
+    await page.waitForLoadState('networkidle');
+    await expect(question(page)).toHaveCount(0);
+  });
+});
