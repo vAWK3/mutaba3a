@@ -92,7 +92,7 @@ describe('home, Receipts & to-dos (MUT-657)', () => {
     const add = await screen.findByRole('region', { name: 'Add' });
     const waiting = await waitingLane();
     expect(add.compareDocumentPosition(waiting) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(await within(add).findByRole('button', { name: 'Add document' })).toBeInTheDocument();
+    expect(await within(add).findByRole('button', { name: 'Choose file' })).toBeInTheDocument();
     expect(within(add).getByRole('button', { name: 'Add income' })).toBeInTheDocument();
     expect(within(add).getByText('Drop documents here')).toBeInTheDocument();
   });
@@ -143,7 +143,7 @@ describe('home, Receipts & to-dos (MUT-657)', () => {
   it('when the library is off, the receipt parts give way to the unavailable copy and overdue still shows', async () => {
     portal(HOME, { counts: () => fail(404, 'NOT_FOUND'), summary: BUSY });
     expect(await screen.findByText("Documents aren't available here")).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add document' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Choose file' })).toBeNull();
     expect(screen.queryByText('Drop documents here')).toBeNull();
     expect(await screen.findByRole('region', { name: 'Customers overdue' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'To review' })).toBeNull();
@@ -182,7 +182,7 @@ describe('home, Receipts & to-dos (MUT-657)', () => {
   it('a read-only profile adds nothing', async () => {
     portal(HOME, { account: { ...me([{ ...OWN, billing: { state: 'READ_ONLY', source: 'TRIAL', until: '2099-01-01T00:00:00Z' } as never }]), billingStanding: 'read-only' } as never, summary: BUSY });
     await screen.findByRole('region', { name: 'Customers overdue' });
-    expect(screen.queryByRole('button', { name: 'Add document' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Choose file' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add income' })).toBeNull();
   });
 });

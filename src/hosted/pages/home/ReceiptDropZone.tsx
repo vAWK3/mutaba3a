@@ -4,6 +4,7 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { RECEIPT_MIME_TYPES } from '../../data/receiptFileRules';
 import { useReceiptFiles } from '../../data/useReceiptFiles';
 import { PlanLimitNotice } from '../../components/PlanLimitNotice';
+import { trackPortal } from '../../analytics/portalAnalytics';
 
 /** The camera's own pick: a photo is a JPEG or a PNG (MUT-657). */
 const PHOTO_TYPES = 'image/jpeg,image/png';
@@ -51,8 +52,16 @@ export function ReceiptDropZone({ profileId }: { profileId: string }) {
       <input ref={pick} type="file" multiple accept={RECEIPT_MIME_TYPES.join(',')} hidden data-testid="home-receipt-input" onChange={(e) => take(e.target)} />
       <input ref={camera} type="file" accept={PHOTO_TYPES} capture="environment" hidden data-testid="home-photo-input" onChange={(e) => take(e.target)} />
       <div className="hp-home-add-row">
-        <Button variant="primary" size="sm" onClick={() => pick.current?.click()} disabled={uploading}>
-          {t(uploading ? 'hosted.receipts.uploading' : 'hosted.home.add.receipt')}
+        <Button
+          variant="tonal"
+          size="sm"
+          onClick={() => {
+            void trackPortal('home_add_action', { action: 'receipt', due: false });
+            pick.current?.click();
+          }}
+          disabled={uploading}
+        >
+          {t(uploading ? 'hosted.receipts.uploading' : 'hosted.home.add.choose')}
         </Button>
         <Button variant="secondary" size="sm" className="hp-home-photo" onClick={() => camera.current?.click()} disabled={uploading}>
           {t('hosted.home.add.photo')}

@@ -1,4 +1,4 @@
-import type { BankStatementReadRecord } from '../../repositories/ports.js';
+import type { BankStatementReadRecord, PaymentAccountRecord } from '../../repositories/ports.js';
 import { isAfter, newestFirst } from '../cursor.js';
 import { NO_COUNTS, type ReviewCounts, type ReviewItem, type ReviewReadState, type ReviewScope, type ReviewSource } from '../types.js';
 
@@ -13,8 +13,17 @@ function readStateOf(r: BankStatementReadRecord): ReviewReadState {
   return r.status === 'PENDING' ? 'READING' : 'READ';
 }
 
-/** A statement read is one row (its rows are inside its own review); both directions, so its direction is none. */
-export function statementItem(r: BankStatementReadRecord): ReviewItem {
+type AccountOf = ReadonlyMap<string, Pick<PaymentAccountRecord, 'kind' | 'label' | 'tail'>>;
+
+/** MUT-2090: the profile's accounts by id (archived ones too: a statement that names one still reads it), read once per request. */
+async function accountsOf(scope: ReviewScope): Promise<AccountOf> {
+  const accounts = await scope.store.paymentAccounts.list(scope.organization.id, { includeArchived: true });
+  return new Map(accounts.map((a) => [a.id, a]));
+}
+
+/** A statement read is one row (its rows are inside its own review); both directions, so its direction is none. Its linked account, when it has one, is named. */
+export function statementItem(r: BankStatementReadRecord, accounts: AccountOf = new Map()): ReviewItem {
+  const linked = r.paymentAccountId ? accounts.get(r.paymentAccountId) : undefined;
   return {
     id: `${STATEMENT_PREFIX}:${r.id}`,
     source: 'STATEMENT',
@@ -30,6 +39,7 @@ export function statementItem(r: BankStatementReadRecord): ReviewItem {
     arrivedAt: r.createdAt.toISOString(),
     opens: { kind: 'STATEMENT', id: r.id },
     documentKind: null,
+    account: linked ? { kind: linked.kind, label: linked.label, tail: linked.tail } : null,
     version: r.version,
   };
 }
@@ -50,8 +60,10 @@ export const statementSource: ReviewSource = {
   async list(scope, cursor, limit, filter) {
     // A statement has both directions: it answers no direction filter, only its own kind.
     if (filter.direction || (filter.kind && filter.kind !== 'STATEMENT')) return [];
-    return (await waiting(scope))
-      .map(statementItem)
+    const reads = await waiting(scope);
+    const accounts = reads.some((r) => r.paymentAccountId) ? await accountsOf(scope) : new Map();
+    return reads
+      .map((r) => statementItem(r, accounts))
       .filter((item) => isAfter(cursor, new Date(item.arrivedAt), item.id))
       .sort(newestFirst)
       .slice(0, limit);

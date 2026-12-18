@@ -397,6 +397,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   // MUT-2146 (epic MUT-2131, ADR-641): home_figures_revealed and home_figures_hidden {how}, never an amount.
   '2.190.0': '451aa78ea539063fdf0e4e9303f202db231df4f4fa731d7f5c8fa73c9e69d0fa',
   '2.191.0': '4a6c2e667ea2035e25070f40c8cb7a2e7a5adcae5af2399f9f787d21f66a2c06',
+  // MUT-2090 (epic MUT-2085): home_add_action (action, due) and statement_day_set (source_before, to), portal.
+  '2.192.0': '8ddbca10e2dd11905c92a810fa04b4bdb7d34420df06024e42cf576d42a156fd',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -978,6 +980,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-2200 (contract 2.191.0): supplier_credit_suggested, supplier_credit_applied and supplier_credit_refused gain place expense.
       home_figures_revealed: ['portal', 'ios', 'android'],
       home_figures_hidden: ['portal', 'ios', 'android'],
+      // MUT-2090 (contract 2.192.0): the Add lane's two events, the portal's alone.
+      home_add_action: ['portal'],
+      statement_day_set: ['portal'],
       bell_opened: ['portal', 'ios', 'android'],
       bell_item_opened: ['portal', 'ios', 'android'],
     });

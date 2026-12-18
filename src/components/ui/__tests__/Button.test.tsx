@@ -26,6 +26,11 @@ describe('Button', () => {
       expect(screen.getByRole('button')).toHaveClass('btn-secondary');
     });
 
+    it('should apply tonal variant (MUT-2090)', () => {
+      render(<Button variant="tonal">Tonal</Button>);
+      expect(screen.getByRole('button')).toHaveClass('btn-tonal');
+    });
+
     it('should apply ghost variant', () => {
       render(<Button variant="ghost">Ghost</Button>);
       expect(screen.getByRole('button')).toHaveClass('btn-ghost');

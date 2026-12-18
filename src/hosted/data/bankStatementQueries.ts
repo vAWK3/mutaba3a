@@ -8,6 +8,7 @@ import { uploadExpenseReceipt } from './receiptUpload';
 import { fetchAllNeedsReceipt } from './needsReceiptPages';
 import { applyOptimistic } from './statementReview';
 import { useSignedFile } from './signedFile';
+import { invalidateStatementSchedule } from './statementScheduleQueries';
 
 /**
  * MUT-793/794 (epic MUT-790): the portal's bank-statement hooks. Everything keys under `['p', profileId, 'bank-statements', …]`
@@ -73,6 +74,7 @@ export function useLinkStatementAccount(profileId: string, readId: string) {
     onSuccess: (read) => {
       queryClient.setQueryData(statementsKey(profileId, 'one', readId), read);
       void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'payment-accounts') });
+      invalidateStatementSchedule(queryClient, profileId);
     },
   });
 }
@@ -80,10 +82,11 @@ export function useLinkStatementAccount(profileId: string, readId: string) {
 export function useUploadStatement(profileId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (file: File) => api.uploadStatement(profileId, file),
+    mutationFn: ({ file, accountId }: { file: File; accountId?: string | undefined }) => api.uploadStatement(profileId, file, accountId),
     onSuccess: (read) => {
       queryClient.setQueryData(statementsKey(profileId, 'one', read.id), read);
       void queryClient.invalidateQueries({ queryKey: statementsKey(profileId, 'list') });
+      invalidateStatementSchedule(queryClient, profileId);
     },
   });
 }
@@ -142,6 +145,7 @@ function invalidateAfterBooksChange(queryClient: ReturnType<typeof useQueryClien
   invalidateExpenses(queryClient, profileId);
   void queryClient.invalidateQueries({ queryKey: statementsKey(profileId, 'list') });
   void queryClient.invalidateQueries({ queryKey: needsReceiptKey(profileId) });
+  invalidateStatementSchedule(queryClient, profileId);
   // Income made here shows in To issue and Received.
   void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'documents-due') });
   void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'payments') });
@@ -175,7 +179,10 @@ export function useDeleteStatement(profileId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (readId: string) => api.deleteStatement(profileId, readId),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: statementsKey(profileId) }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: statementsKey(profileId) });
+      invalidateStatementSchedule(queryClient, profileId);
+    },
   });
 }
 

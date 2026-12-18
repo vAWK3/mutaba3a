@@ -369,6 +369,8 @@ export type ReceiptVariant = 'original' | 'thumbnail';
 /** MUT-793 (epic MUT-790): a bank or card statement read into rows, reviewed here, confirmed once. */
 export type StatementRead = Schemas['StatementRead'];
 export type StatementList = Schemas['StatementList'];
+export type StatementScheduleItem = Schemas['StatementScheduleItem'];
+export type StatementSchedule = Schemas['StatementSchedule'];
 export type StatementListItem = Schemas['StatementListItem'];
 /** MUT-1495/1496: a short-lived signed link to a statement's file or its first-page thumbnail. */
 export type StatementFileLink = Schemas['StatementFileLink'];
@@ -1703,7 +1705,10 @@ export const api = {
   /** MUT-1472: link the statement's card or bank account, or add it from the suggestion and link it. */
   updateStatementRead: (profileId: string, readId: string, body: UpdateStatementReadRequest) =>
     request<StatementRead>('PATCH', `/v1/bank-statements/reads/${encodeURIComponent(readId)}`, { profileId, body }),
-  uploadStatement: (profileId: string, file: File) => request<StatementRead>('POST', '/v1/bank-statements/reads', { profileId, file }),
+  /** MUT-2180: `paymentAccountId` is the card or bank account the person pressed Add on; the server uses it only when the statement prints no digits. */
+  uploadStatement: (profileId: string, file: File, paymentAccountId?: string) =>
+    request<StatementRead>('POST', '/v1/bank-statements/reads', { profileId, file, ...(paymentAccountId ? { query: { paymentAccountId } } : {}) }),
+  statementSchedule: (profileId: string, signal?: AbortSignal) => request<StatementSchedule>('GET', '/v1/bank-statements/schedule', { profileId, signal }),
   saveStatementChoices: (profileId: string, readId: string, body: StatementChoicesRequest, version: number) =>
     request<StatementRead>('PUT', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/choices`, { profileId, body, ifMatchVersion: String(version) }),
   confirmStatement: (profileId: string, readId: string, idempotencyKey: string) =>

@@ -5509,9 +5509,29 @@
         "title": "Add",
         "dropTitle": "Drop documents here",
         "dropHint": "PDF, JPEG or PNG, up to 10 MB",
-        "receipt": "Add document",
+        "receipt": "Add receipt",
+        "receiptWhy": "A receipt or invoice from a supplier",
+        "choose": "Choose file",
         "photo": "Take a photo",
-        "income": "Add income"
+        "income": "Add income",
+        "incomeWhy": "Cash or a bank transfer from a customer"
+      },
+      "statements": {
+        "why": "From your bank or card company",
+        "add": "Add",
+        "addFor": "Add statement, {account}",
+        "late": "Late",
+        "due": "Due {d}",
+        "dueToday": "Due today",
+        "next": "Next {d}",
+        "toReview": "To review",
+        "added": "Added {a} · Next {d}",
+        "day": "Statement day of the month",
+        "auto": "Automatic · {n}",
+        "autoBare": "Automatic",
+        "row": "{account}, {line}",
+        "rowLate": "{account}, Late, {line}",
+        "dayFailed": "Couldn't save. Try again."
       },
       "waiting": {
         "title": "Waiting for you"

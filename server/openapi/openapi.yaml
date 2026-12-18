@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.472.0-mut2200
+  version: 1.473.0-mut2090
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -23980,6 +23980,22 @@ components:
             - amountMinor
             - currency
           description: "MUT-1826: a credit note applied in part stays here with what is left on its credit (minor units of `currency`); absent for every other row. Since 1.407.0-mut1826."
+        account:
+          type: object
+          nullable: true
+          properties:
+            kind:
+              $ref: "#/components/schemas/PaymentAccountKind"
+            label:
+              type: string
+              nullable: true
+            tail:
+              type: string
+          required:
+            - kind
+            - label
+            - tail
+          description: "MUT-2090: a statement's linked card or bank account (kind, its name, last four digits); null while none is linked; absent for every other row. Since 1.470.0-mut2090."
         version:
           type: integer
           minimum: 0

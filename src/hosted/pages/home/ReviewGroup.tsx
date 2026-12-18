@@ -6,6 +6,7 @@ import type { ReviewCounts, ReviewItem } from '../../api/client';
 import { chipLabel, chipOf, groupCounts, REVIEW_GROUPS, type ReviewGroupKey } from '../../data/reviewRows';
 import { useReviewNewest } from '../../data/reviewQueries';
 import { formatDay } from '../../format/dates';
+import { AccountName } from '../../components/paymentAccounts/AccountName';
 import { HomeGroup } from './HomeGroup';
 
 /**
@@ -58,12 +59,14 @@ function ReviewRow({ profileId, group, item }: { profileId: string; group: Revie
   const chip = chipOf(item);
   const day = item.read.date ?? item.arrivedAt.slice(0, 10);
   const statement = item.kind === 'STATEMENT';
+  // MUT-2090: a statement names its account ("Isracard •••• 4821"); with none linked it stays "Statement".
+  const account = statement ? item.account : null;
   const name = item.read.party ?? (statement ? t('hosted.review.kind.STATEMENT') : t('hosted.review.unnamed'));
   const detail = [statement && item.rows !== null ? tp('hosted.review.rows', item.rows) : chip ? chipLabel(t, item, chip) : null, formatDay(day, language)].filter(Boolean).join(' · ');
   return (
     <li>
-      <Link to={`/p/${profileId}/review`} search={{ view: group, item: item.id }} dir="auto" onClick={opened(group)}>
-        {name}
+      <Link to={`/p/${profileId}/review`} search={{ view: group, item: item.id }} {...(account ? {} : { dir: 'auto' as const })} onClick={opened(group)}>
+        {account ? <AccountName account={account} /> : name}
       </Link>
       <span className="hp-home-sub">{detail}</span>
     </li>

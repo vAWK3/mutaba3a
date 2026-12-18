@@ -2481,8 +2481,41 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 /* ---------- Home (MUT-657, "Two lanes"): an Add lane beside a Waiting lane of groups; one column at 760px ---------- */
 .hp-home-lanes { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: var(--space-5); align-items: start; }
 .hp-home-lanes > * { min-width: 0; }
-.hp-home-add, .hp-home-group, .hp-home-calm { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); padding: var(--space-4); }
-.hp-home-add { display: flex; flex-direction: column; gap: var(--space-2-5); }
+.hp-home-action, .hp-home-group, .hp-home-calm { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); padding: var(--space-4); }
+/* MUT-2090: the Add lane. Each thing to add is its own card (icon, title, one line of purpose, then the action). */
+.hp-home-add { display: flex; flex-direction: column; gap: var(--space-3); }
+.hp-home-action { display: flex; flex-direction: column; gap: var(--space-2-5); }
+.hp-home-action-head { display: flex; align-items: center; gap: var(--space-2); }
+.hp-home-action-icon { flex: none; color: var(--muted); }
+.hp-home-action-title { margin: 0; font-family: inherit; font-size: var(--text-body); font-weight: var(--weight-bold); }
+.hp-home-action-more { margin-inline-start: auto; min-height: 44px; }
+.hp-home-action-why { margin: 0; color: var(--muted); font-size: var(--text-label); }
+.hp-stmt-list { list-style: none; margin: 0; padding: 0; }
+.hp-stmt + .hp-stmt { border-top: 1px solid var(--divider); }
+.hp-stmt-row { display: flex; align-items: center; gap: var(--space-2); min-height: 52px; }
+.hp-stmt-open { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--space-2-5); min-height: 44px; padding: var(--space-1) var(--space-3); border: 0; border-radius: var(--radius-md); background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.hp-stmt-open:hover { background: var(--surface-hover); }
+.hp-stmt-open:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-stmt-icon { flex: none; color: var(--muted); }
+.hp-stmt-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.hp-stmt-sub { color: var(--muted); font-size: var(--text-label); display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.hp-stmt-add { flex: none; }
+@media (pointer: coarse) { .hp-stmt-add { min-height: 44px; } }
+/* An account's name: the name shortens, the last four digits never do. */
+.hp-account-name { display: inline-flex; min-width: 0; max-width: 100%; gap: 0.3em; font-weight: var(--weight-medium); }
+.hp-account-label { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hp-account-name .hp-account-tail { flex: none; }
+.hp-home-people a .hp-account-name { display: flex; }
+/* The statement day: Automatic, then 1 to 28. Opening it doesn't animate. */
+.hp-day { padding: var(--space-1) var(--space-3) var(--space-3); }
+.hp-day-title { margin: var(--space-1) 0 var(--space-2); font-size: var(--text-label); font-weight: var(--weight-semibold); }
+.hp-day button { border: 1px solid transparent; border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); font: inherit; font-size: var(--text-label); min-height: 36px; padding: 0 var(--space-2); cursor: pointer; }
+.hp-day button[aria-pressed='true'] { background: var(--accent-subtle); color: var(--on-accent-subtle); font-weight: var(--weight-bold); }
+.hp-day button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-day button:disabled { opacity: 0.6; cursor: default; }
+.hp-day-auto { width: 100%; margin-bottom: var(--space-2); }
+.hp-day-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); }
+@media (pointer: coarse) { .hp-day button { min-height: 44px; } }
 .hp-home-drop { display: flex; flex-direction: column; gap: var(--space-0-5); align-items: center; text-align: center; padding: var(--space-4) var(--space-3); border: 1.5px dashed var(--border-strong); border-radius: var(--radius-md); color: var(--muted); font-size: var(--text-label); }
 .hp-home-drop strong { color: var(--text); font-size: var(--text-body); font-weight: var(--weight-medium); }
 .hp-home-drop-over { border-color: var(--accent); background: var(--accent-subtle); }

@@ -58,9 +58,9 @@ test('signed in, the portal opens on home: an Add lane beside what is waiting, a
     await expect(nav.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
   });
 
-  await step('The Add lane: drop zone, Add receipt and Add income', async () => {
+  await step('The Add lane: drop zone, Choose file and Add income', async () => {
     await expect(addLane(page).getByText('Drop documents here')).toBeVisible();
-    await expect(addLane(page).getByRole('button', { name: 'Add document' })).toBeVisible();
+    await expect(addLane(page).getByRole('button', { name: 'Choose file' })).toBeVisible();
     await expect(addLane(page).getByRole('button', { name: 'Add income' })).toBeVisible();
     // A desktop has a fine pointer: no camera button
     await expect(addLane(page).getByRole('button', { name: 'Take a photo' })).toBeHidden();
@@ -70,7 +70,7 @@ test('signed in, the portal opens on home: an Add lane beside what is waiting, a
     const desktop = page.viewportSize();
     await page.setViewportSize({ width: 375, height: 812 });
     await expect(addLane(page).getByText('Drop documents here')).toBeHidden();
-    await expect(addLane(page).getByRole('button', { name: 'Add document' })).toBeVisible();
+    await expect(addLane(page).getByRole('button', { name: 'Choose file' })).toBeVisible();
     if (desktop) await page.setViewportSize(desktop);
     await expect(addLane(page).getByText('Drop documents here')).toBeVisible();
   });
@@ -438,7 +438,7 @@ test('Home\'s To review is four groups by what the row is, each with its newest 
   });
   await step('A statement row opens To review on Statements to review', async () => {
     await page.goto(HOME);
-    await page.getByRole('region', { name: 'Statements to review' }).getByRole('link', { name: 'Isracard 4821' }).click();
+    await page.getByRole('region', { name: 'Statements to review' }).getByRole('link', { name: 'Isracard •••• 4821' }).click();
     await expect(page).toHaveURL(/view=statements/);
     await expect(page.getByRole('tab', { name: /Statements to review/, selected: true })).toBeVisible();
   });
@@ -581,5 +581,57 @@ test('A business owner reveals this month on Home, hides it, and finds it hidden
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Expenses' }).click();
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Home', exact: true }).click();
     await expect(block).not.toContainText(/\d/);
+  });
+});
+
+// MUT-2090 (epic MUT-2085): the statements card in the Add lane. Written, run once on the dev server (sprint 2026-12-18).
+const DAY_MS = 86_400_000;
+const daysFromToday = (n: number) => new Date(Date.parse(`${todayInJerusalem()}T12:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+const A_LATE = 'f0000001-0000-4000-8000-000000000001';
+const A_DUE = 'f0000001-0000-4000-8000-000000000002';
+const A_NEXT = 'f0000001-0000-4000-8000-000000000003';
+
+test('Home asks for a statement the day it is due, marks it Late only when the server says so, and takes it with the account already chosen', { tag: '@portal.home.statements-due' }, async ({ page, step }) => {
+  const api = new FakeApi({
+    ...BUSINESS_WORLD,
+    receipts: [libraryReceipt(1, { filename: 'shufersal.pdf', mimeType: 'application/pdf' })],
+    home: {
+      statements: [
+        { id: A_LATE, kind: 'CARD', label: 'Isracard', tail: '4821', state: 'LATE', dueOn: daysFromToday(-6), expectedDay: 1, source: 'LEARNED' },
+        { id: A_DUE, kind: 'BANK', label: 'Hapoalim', tail: '1290', state: 'DUE', dueOn: daysFromToday(-5), expectedDay: 2, source: 'DEFAULT' },
+        { id: A_NEXT, kind: 'CARD', label: 'Max', tail: '7733', state: 'ADDED', dueOn: daysFromToday(20), expectedDay: 12, source: 'DEFAULT', lastAddedOn: daysFromToday(-9) },
+      ],
+    },
+  });
+  const card = () => page.getByTestId('home-add-statement');
+  const row = (name: RegExp) => card().getByTestId('home-statement-row').filter({ has: page.getByRole('button', { name }) });
+
+  await step('Open Home on a business with statements due', async () => {
+    await api.open(page, HOME);
+    await expect(card().getByRole('heading', { name: 'Add statement' })).toBeVisible();
+    await expect(card().getByTestId('home-statement-row')).toHaveCount(3);
+  });
+
+  await step('The sixth day after is Late, the fifth is only Due, and an account added last week has no button', async () => {
+    await expect(row(/Isracard •••• 4821/).getByText('Late', { exact: true })).toBeVisible();
+    await expect(row(/Hapoalim •••• 1290/).getByText('Late', { exact: true })).toHaveCount(0);
+    await expect(row(/Hapoalim •••• 1290/).getByRole('button', { name: /^Add statement, Hapoalim/ })).toBeVisible();
+    await expect(row(/Max •••• 7733/).getByRole('button', { name: /^Add statement, Max/ })).toHaveCount(0);
+    await expect(row(/Max •••• 7733/)).toContainText('Added');
+  });
+
+  await step('Choose the day a statement comes: one press saves it', async () => {
+    await row(/Max •••• 7733/).getByRole('button', { name: /^Max •••• 7733/ }).click();
+    await card().getByRole('group', { name: 'Statement day of the month' }).getByRole('button', { name: '15', exact: true }).click();
+    await expect.poll(() => api.calls('PATCH', /^\/v1\/payment-accounts\//).length).toBe(1);
+    expect(api.last('PATCH', /^\/v1\/payment-accounts\//)?.body).toMatchObject({ statementDay: 15 });
+  });
+
+  await step('Add a statement for the late account: it is sent for that account', async () => {
+    const chooser = page.waitForEvent('filechooser');
+    await row(/Isracard •••• 4821/).getByRole('button', { name: /^Add statement, Isracard/ }).click();
+    await (await chooser).setFiles({ name: 'isracard.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+    await expect.poll(() => api.calls('POST', /^\/v1\/bank-statements\/reads$/).length).toBe(1);
+    expect(api.last('POST', /^\/v1\/bank-statements\/reads$/)?.query.get('paymentAccountId')).toBe(A_LATE);
   });
 });

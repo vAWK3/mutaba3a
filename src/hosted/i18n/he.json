@@ -5731,9 +5731,29 @@
         "title": "הוספה",
         "dropTitle": "גררו מסמכים לכאן",
         "dropHint": "PDF, JPEG או PNG, עד 10 MB",
-        "receipt": "הוספת מסמך",
+        "receipt": "הוספת קבלה",
+        "receiptWhy": "קבלה או חשבונית מספק",
+        "choose": "בחירת קובץ",
         "photo": "צילום תמונה",
-        "income": "הוספת הכנסה"
+        "income": "הוספת הכנסה",
+        "incomeWhy": "מזומן או העברה בנקאית מלקוח"
+      },
+      "statements": {
+        "why": "מהבנק או מחברת האשראי",
+        "add": "הוספה",
+        "addFor": "הוספת דף חשבון, {account}",
+        "late": "באיחור",
+        "due": "מועד: {d}",
+        "dueToday": "מועד: היום",
+        "next": "הבא: {d}",
+        "toReview": "לבדיקה",
+        "added": "נוסף ב-{a} · הבא: {d}",
+        "day": "יום דף החשבון בחודש",
+        "auto": "אוטומטי · {n}",
+        "autoBare": "אוטומטי",
+        "row": "{account}, {line}",
+        "rowLate": "{account}, באיחור, {line}",
+        "dayFailed": "השמירה נכשלה. נסו שוב."
       },
       "waiting": {
         "title": "ממתין לטיפול"

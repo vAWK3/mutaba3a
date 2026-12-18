@@ -1,19 +1,13 @@
-import { useId, type ReactNode, type RefObject } from 'react';
-import { Link } from '@tanstack/react-router';
-import { Button } from '../../../components/ui/Button';
+import { useId, type RefObject } from 'react';
 import { useLanguage } from '../../../lib/i18n/core';
 import type { HostedProfile } from '../../api/client';
 import { Skeleton, Unreachable } from '../../components/QueryView';
 import { useReceiptsAvailability, type ReceiptsAvailability } from '../../data/receiptQueries';
-import { useWriteGate } from '../../session/me';
-import { canWriteStatements } from '../statements/rules';
-import { useIsLocalMode } from '../../session/mode';
-import { ReceiptsUnavailable } from '../views/ReceiptsGallery';
+import { AddLane } from './add/AddLane';
 import { AccountantRequestCards } from './AccountantRequestCards';
 import { CheckinOfferCard } from './CheckinOfferCard';
 import { GetStartedCard } from './GetStartedCard';
 import { OverdueGroup } from './OverdueGroup';
-import { ReceiptDropZone } from './ReceiptDropZone';
 import { ToReviewGroup } from './ToReviewGroup';
 import { ToIssueGroup } from './ToIssueGroup';
 import { InvoicesToReviewGroup } from './InvoicesToReviewGroup';
@@ -57,68 +51,6 @@ export function HomeNotices({ heading }: { heading?: RefObject<HTMLHeadingElemen
       <GetStartedCard onHidden={() => heading?.current?.focus()} />
       {/* MUT-1004: the daily check-in's one calm offer, when the server says it is due */}
       <CheckinOfferCard />
-    </>
-  );
-}
-
-/**
- * The Add lane. `lead` (MUT-2145) is the business Home's Issue document card: it comes first and, where it is drawn,
- * Record without document stands in for Add income (so Add income is not drawn). Elsewhere the lane is as it was.
- */
-export function AddLane({
-  profile,
-  availability,
-  onAddIncome,
-  statements,
-  lead,
-}: {
-  profile: HostedProfile;
-  availability: ReceiptsAvailability;
-  onAddIncome: (() => void) | undefined;
-  statements: boolean;
-  lead?: ReactNode;
-}) {
-  const { t } = useLanguage();
-  const id = useId();
-  const { writable } = useWriteGate();
-  const local = useIsLocalMode();
-  const receipts = writable && availability === 'on';
-  // The lead stands as its own card above the lane's card; the card itself is left out when it would be empty.
-  if (!receipts && availability !== 'off' && (lead || !onAddIncome)) return <>{lead}</>;
-  return (
-    <>
-      {lead}
-      <section className="hp-home-add" aria-labelledby={id}>
-        <h2 id={id} className="sr-only">
-          {t('hosted.home.add.title')}
-        </h2>
-        {receipts && <ReceiptDropZone profileId={profile.id} />}
-        {/* MUT-793: Add statement under Add receipt, where the server has statements on */}
-        {receipts && statements && canWriteStatements(profile, writable) && (
-          <div className="hp-home-add-row">
-            <Link to={`/p/${profile.id}/expenses/statements`} className="hp-link-button" data-testid="home-add-statement">
-              {t('hosted.statements.add')}
-            </Link>
-          </div>
-        )}
-        {availability === 'off' && (
-          <>
-            <ReceiptsUnavailable />
-            {local && (
-              <Link to="/sign-in" className="hp-link-button">
-                {t('hosted.local.signIn')}
-              </Link>
-            )}
-          </>
-        )}
-        {onAddIncome && !lead && (
-          <div className="hp-home-add-row">
-            <Button variant="secondary" size="sm" onClick={onAddIncome}>
-              {t('hosted.home.add.income')}
-            </Button>
-          </div>
-        )}
-      </section>
     </>
   );
 }

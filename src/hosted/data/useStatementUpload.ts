@@ -19,6 +19,8 @@ export function checkStatementFile(file: Pick<File, 'type' | 'name' | 'size'>): 
 /**
  * Files picked or dropped for reading (MUT-793 F1): a non-PDF is refused by name before any request, Starter at its
  * scans cap shows the plan notice and sends nothing, each other PDF becomes its own statement and the first opens.
+ * MUT-2090 (MUT-2180): `onFiles(files, { accountId })` names the card or bank account Add was pressed on; the server links it
+ * only when the statement prints no digits of its own. A file held for a gift keeps its account.
  */
 export function useStatementUpload(profileId: string) {
   const { t } = useLanguage();
@@ -29,18 +31,18 @@ export function useStatementUpload(profileId: string) {
   const paid = usePlanUsage();
   const acceptGift = useAcceptGift(profileId);
   const [planLimit, setPlanLimit] = useState<PlanLimit | null>(null);
-  const [held, setHeld] = useState<File[]>([]);
+  const [held, setHeld] = useState<{ files: File[]; accountId: string | undefined }>({ files: [], accountId: undefined });
 
   const open = (readId: string) => void navigate({ to: `/p/${profileId}/expenses/statements/${readId}` } as never);
 
-  const onFiles = async (files: File[], giftTaken = false) => {
+  const onFiles = async (files: File[], { giftTaken = false, accountId }: { giftTaken?: boolean; accountId?: string | undefined } = {}) => {
     if (starter.usage && starter.billing && starter.usage.scans.level === 'at_cap') {
       setPlanLimit(limitFromUsage(starter.usage, 'scans', starter.billing));
       return;
     }
     const gift = giftTaken ? null : giftBeforeTyping(paid.usage, 'scans');
     if (gift) {
-      setHeld(files);
+      setHeld({ files, accountId });
       setPlanLimit(gift);
       return;
     }
@@ -53,14 +55,14 @@ export function useStatementUpload(profileId: string) {
     let first: string | null = null;
     for (const file of accepted) {
       try {
-        const read = await upload.mutateAsync(file);
+        const read = await upload.mutateAsync({ file, accountId });
         markQuickEntrySaved();
         first ??= read.id;
       } catch (error) {
         const limit = planLimitOf(error);
         if (limit) {
           setPlanLimit(limit);
-          if (limit.gift) setHeld([file]);
+          if (limit.gift) setHeld({ files: [file], accountId });
           break;
         }
         showToast(t('hosted.statements.errors.upload', { name: file.name }));
@@ -73,9 +75,9 @@ export function useStatementUpload(profileId: string) {
     acceptGift.mutate('scans', {
       onSuccess: () => {
         const again = held;
-        setHeld([]);
+        setHeld({ files: [], accountId: undefined });
         setPlanLimit(null);
-        if (again.length > 0) void onFiles(again, true);
+        if (again.files.length > 0) void onFiles(again.files, { giftTaken: true, accountId: again.accountId });
       },
     });
 
