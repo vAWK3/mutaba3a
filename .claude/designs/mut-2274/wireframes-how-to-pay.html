@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ways to pay</title>
+<meta name="description" content="MUT-2274 wireframes: where a business sets its ways to pay, per-customer exceptions and per-send choices, and the customer's statement page with Ways to pay. Three alternatives, portal and phone, ar/en/he.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=IBM+Plex+Sans+Hebrew:wght@400;500;700&display=swap">
+<style>
+:root{
+  --bg:#FCF6ED;--surface:#FFFCF7;--surface-2:#F4F2FB;--line:#E6E2ED;--line-strong:#CFC9DA;
+  --text:#392F4B;--muted:#564E68;--accent:#795DBA;--accent-solid:#5E439E;--on-accent:#FDF8F0;
+  --lav:#E0D7FF;--lav-ink:#4D387E;--mint:#BAEBD4;--mint-ink:#00513E;--rose:#FFCED5;--rose-ink:#742B35;
+  --butter:#F6E8B3;--butter-ink:#67450A;--overlay:rgba(34,27,45,.38);--shadow:0 12px 40px rgba(57,47,75,.16);
+  --glass:rgba(255,252,247,.78);--page:#EFE8DC;
+  --font:'Thmanyah Sans','IBM Plex Sans Arabic','IBM Plex Sans Hebrew',system-ui,sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,monospace;
+  --spring:cubic-bezier(.32,.72,0,1);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#221B2D;--surface:#2E273C;--surface-2:#3B334C;--line:#4B435A;--line-strong:#5E5570;--text:#F4EEE4;--muted:#BAB3C8;
+  --accent:#BCA9F7;--accent-solid:#BCA9F7;--on-accent:#2B1F3F;--lav:#453A64;--lav-ink:#DBCEFF;--mint:#134E39;--mint-ink:#A5E9CA;
+  --rose:#62313A;--rose-ink:#FFC2CB;--butter:#57451E;--butter-ink:#F0DE99;--overlay:rgba(0,0,0,.5);--shadow:0 12px 40px rgba(0,0,0,.45);
+  --glass:rgba(46,39,60,.8);--page:#17121F;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#221B2D;--surface:#2E273C;--surface-2:#3B334C;--line:#4B435A;--line-strong:#5E5570;--text:#F4EEE4;--muted:#BAB3C8;
+  --accent:#BCA9F7;--accent-solid:#BCA9F7;--on-accent:#2B1F3F;--lav:#453A64;--lav-ink:#DBCEFF;--mint:#134E39;--mint-ink:#A5E9CA;
+  --rose:#62313A;--rose-ink:#FFC2CB;--butter:#57451E;--butter-ink:#F0DE99;--overlay:rgba(0,0,0,.5);--shadow:0 12px 40px rgba(0,0,0,.45);
+  --glass:rgba(46,39,60,.8);--page:#17121F;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--page);color:var(--text);font:16px/1.5 var(--font);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+input,textarea,select{font:inherit;color:var(--text)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;unicode-bidi:isolate;direction:ltr;display:inline-block}
+/* ---------- wireframe chrome ---------- */
+.wf-top{position:sticky;top:0;z-index:50;background:var(--surface);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.wf-title{font-weight:700;font-size:15px;margin-inline-end:auto}
+.wf-title small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.wf-group{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.wf-group>span{font-size:12px;color:var(--muted);margin-inline-end:4px}
+.seg{border:1px solid var(--line-strong);background:var(--bg);border-radius:999px;padding:4px 11px;font-size:13px;min-height:32px}
+.seg[aria-pressed="true"]{background:var(--lav);color:var(--lav-ink);border-color:transparent;font-weight:600}
+.wf-main{padding:16px;max-width:1520px;margin:0 auto}
+.alt-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 18px;margin-bottom:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 22px}
+.alt-card h2{grid-column:1/-1;margin:0;font-size:18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.alt-card p{margin:0;font-size:14px}
+.alt-card b{display:block;font-size:12px;color:var(--muted);font-weight:500}
+.rec{background:var(--mint);color:var(--mint-ink);font-size:12px;border-radius:999px;padding:2px 10px;font-weight:600}
+.notrec{background:var(--surface-2);color:var(--muted);font-size:12px;border-radius:999px;padding:2px 10px}
+.wf-note{font-size:12px;color:var(--muted);margin:6px 2px 14px}
+.stage{display:flex;flex-direction:column;gap:22px}
+.frame-label{font-size:12px;color:var(--muted);margin:0 0 6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.frame-label .seg{min-height:26px;padding:2px 9px;font-size:12px}
+.desk-wrap{overflow-x:auto;padding-bottom:6px}
+.desk{width:1180px;height:720px;border-radius:14px;border:1px solid var(--line-strong);background:var(--bg);box-shadow:var(--shadow);position:relative;overflow:hidden;display:flex;flex-direction:column}
+.desk-bar{height:34px;background:var(--surface-2);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 12px;font-size:12px;color:var(--muted);direction:ltr}
+.desk-bar i{width:10px;height:10px;border-radius:50%;background:var(--line-strong);display:inline-block}
+.desk-bar .url{margin-inline-start:12px;background:var(--bg);border-radius:8px;padding:2px 10px;flex:1;max-width:520px}
+.desk-body{flex:1;position:relative;overflow:auto}
+.phones{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+.phone{width:390px;height:844px;border-radius:48px;border:10px solid #1d1726;background:var(--bg);position:relative;overflow:hidden;box-shadow:var(--shadow);flex:none}
+.phone-status{height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font-size:14px;font-weight:600;direction:ltr}
+.phone-body{position:absolute;top:44px;bottom:0;left:0;right:0;overflow-y:auto;padding-bottom:96px}
+.phone-body.nobar{padding-bottom:24px}
+/* ---------- app chrome (portal) ---------- */
+.pill-row{display:flex;justify-content:center;align-items:center;gap:10px;padding:14px 20px 6px}
+.chip-profile{display:flex;align-items:center;gap:8px;background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:0 14px;height:44px;font-size:15px;font-weight:500}
+.dot{width:10px;height:10px;border-radius:50%;background:#795DBA;display:inline-block}
+.pill{display:flex;background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:4px;gap:2px}
+.pill button{border:0;background:none;border-radius:999px;padding:0 16px;height:36px;font-size:15px}
+.pill button[aria-current="page"]{background:var(--lav);color:var(--lav-ink);font-weight:600}
+.bell{position:relative;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--glass);display:grid;place-items:center}
+.bell .badge-dot{position:absolute;top:8px;inset-inline-end:9px;width:9px;height:9px;border-radius:50%;background:var(--rose-ink)}
+.page{padding:8px 32px 40px}
+.page h1{font-size:20px;margin:10px 0 4px;font-weight:700}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:8px 0 16px;flex-wrap:wrap}
+.tabs button{border:0;background:none;padding:10px 14px;font-size:15px;color:var(--muted);border-bottom:2px solid transparent;min-height:44px}
+.tabs button[aria-current="page"]{color:var(--accent-solid);border-bottom-color:var(--accent-solid);font-weight:600}
+:root[data-theme="dark"] .tabs button[aria-current="page"]{color:var(--accent)}
+.tbl{width:100%;border-collapse:separate;border-spacing:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:15px}
+.tbl th{font-weight:500;font-size:13px;color:var(--muted);text-align:start;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--surface)}
+.tbl td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tr.flash td{background:var(--lav)}
+.tbl .amt{text-align:end;white-space:nowrap}
+.sub{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.link{border:0;background:none;color:var(--accent-solid);padding:0 6px;min-height:44px;font-size:14px;font-weight:500}
+:root[data-theme="dark"] .link{color:var(--accent)}
+.link.danger{color:var(--rose-ink)}
+.chipx{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+.chip-over{background:var(--rose);color:var(--rose-ink)}
+.chip-warn{background:var(--butter);color:var(--butter-ink)}
+.chip-ok{background:var(--mint);color:var(--mint-ink)}
+.chip-neu{background:var(--surface-2);color:var(--muted)}
+.chip-lav{background:var(--lav);color:var(--lav-ink)}
+.btn{border:0;border-radius:12px;min-height:44px;padding:0 18px;font-weight:600;font-size:15px;background:var(--accent-solid);color:var(--on-accent);transition:transform .12s}
+.btn:active{transform:scale(.96)}
+.btn.sec{background:var(--surface-2);color:var(--text);border:1px solid var(--line-strong)}
+.btn.danger{background:var(--rose-ink);color:var(--bg)}
+.btn.wide{width:100%}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn.big{min-height:52px;border-radius:14px;font-size:16px}
+.row-actions{display:flex;gap:2px;justify-content:flex-end;flex-wrap:wrap}
+/* drawer */
+.scrim{position:absolute;inset:0;background:var(--overlay);z-index:20;animation:fade .2s}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:480px;background:var(--surface);z-index:21;display:flex;flex-direction:column;box-shadow:var(--shadow);animation:slideIn .42s var(--spring)}
+.drawer.doc{width:760px}.drawer.wide{width:1040px}
+[dir="rtl"] .drawer{animation-name:slideInR}
+.drawer-head{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.drawer-head h2{font-size:17px;margin:0;flex:1;font-weight:600}
+.xbtn{width:44px;height:44px;border-radius:50%;border:0;background:var(--surface-2);font-size:18px}
+.drawer-body{flex:1;overflow-y:auto;padding:18px 20px}
+.drawer-foot{border-top:1px solid var(--line);background:var(--bg);padding:12px 20px;display:flex;gap:10px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
+.drawer-foot .grow{flex:1}
+@keyframes slideIn{from{transform:translateX(100%)}to{transform:none}}
+@keyframes slideInR{from{transform:translateX(-100%)}to{transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes rise{from{transform:translateY(100%)}to{transform:none}}
+/* fields */
+.field{margin-bottom:14px}
+.field>label,.lbl{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+.input{width:100%;min-height:44px;border:1px solid var(--line-strong);background:var(--surface-2);border-radius:12px;padding:8px 12px;font-size:15px}
+textarea.input{min-height:150px;line-height:1.55;resize:vertical}
+.addrow{border:0;background:none;color:var(--accent-solid);font-weight:500;min-height:44px;padding:0;font-size:15px}
+:root[data-theme="dark"] .addrow{color:var(--accent)}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.rg{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.rg>.r{display:flex;align-items:center;gap:12px;padding:10px 14px;min-height:52px;border-bottom:1px solid var(--line)}
+.rg>.r:last-child{border-bottom:0}
+.r .grow{flex:1;min-width:0}
+.r .t{font-weight:500}
+button.r{width:100%;border:0;background:none;text-align:start}
+.check{width:22px;height:22px;border-radius:6px;border:2px solid var(--line-strong);display:grid;place-items:center;font-size:13px;flex:none}
+.check.on{background:var(--accent-solid);border-color:var(--accent-solid);color:var(--on-accent)}
+.radio{width:22px;height:22px;border-radius:50%;border:2px solid var(--line-strong);flex:none;position:relative}
+.radio.on{border-color:var(--accent-solid)}
+.radio.on::after{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--accent-solid)}
+.switch{width:46px;height:28px;border-radius:999px;background:var(--line-strong);position:relative;border:0;flex:none}
+.switch::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:inset-inline-start .2s}
+.switch.on{background:var(--accent-solid)}
+.switch.on::after{inset-inline-start:21px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.ch{border:1px solid var(--line-strong);background:var(--surface);border-radius:999px;min-height:40px;padding:0 14px;font-size:14px}
+.ch.on{background:var(--lav);color:var(--lav-ink);border-color:transparent;font-weight:600}
+.segbar{display:inline-flex;background:var(--surface-2);border-radius:12px;padding:3px;gap:2px}
+.segbar button{border:0;background:none;border-radius:10px;min-height:36px;padding:0 14px;font-size:14px}
+.segbar button[aria-pressed="true"]{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600}
+/* banners & toast */
+.banner{display:flex;gap:10px;align-items:flex-start;border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:14px}
+.banner.err{background:var(--rose);color:var(--rose-ink)}
+.banner.info{background:var(--lav);color:var(--lav-ink)}
+.banner.warn{background:var(--butter);color:var(--butter-ink)}
+.banner.ok{background:var(--mint);color:var(--mint-ink)}
+.toast{position:absolute;bottom:22px;inset-inline-start:22px;z-index:40;background:var(--text);color:var(--bg);border-radius:14px;padding:10px 12px 10px 16px;display:flex;gap:14px;align-items:center;font-size:14px;box-shadow:var(--shadow);animation:fade .2s;max-width:calc(100% - 44px)}
+.toast button{border:0;background:none;color:var(--lav);font-weight:600;min-height:36px}
+.phone .toast{bottom:104px;inset-inline-start:14px;inset-inline-end:14px}
+/* icons: names from the custom set; placeholders where the set has none */
+.ic{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:5px;border:1.5px solid currentColor;font-size:8px;font-weight:700;line-height:1;opacity:.75;padding:0 2px;font-family:var(--mono);flex:none;direction:ltr}
+.ph{display:inline-flex;align-items:center;gap:4px;border:1.5px dashed var(--accent);color:var(--accent-solid);border-radius:8px;padding:2px 6px;font-size:11px;font-family:var(--mono);direction:ltr;background:transparent}
+:root[data-theme="dark"] .ph{color:var(--accent)}
+.ph.blk{display:flex;justify-content:center;min-height:56px;border-radius:14px;margin:8px 0}
+/* phone app */
+.p-head{display:flex;align-items:center;gap:10px;padding:6px 16px 8px}
+.p-head h1{font-size:24px;margin:0;font-weight:700;flex:1}
+.p-back{border:0;background:none;min-width:44px;min-height:44px;font-size:22px;color:var(--accent-solid)}
+.p-sec{padding:0 16px}
+.p-bar{position:absolute;bottom:0;left:0;right:0;height:84px;background:var(--glass);backdrop-filter:blur(20px);border-top:1px solid var(--line);display:flex;align-items:flex-start;justify-content:space-around;padding-top:8px;z-index:5}
+.p-bar button{border:0;background:none;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:56px;min-height:44px;color:var(--muted)}
+.p-bar button[aria-current="page"]{color:var(--accent-solid);font-weight:600}
+.p-bar .pchip{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;flex-direction:row;color:var(--text);min-height:32px;margin-top:6px}
+.p-tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 16px 10px}
+.p-tabs button{border:1px solid var(--line);background:var(--surface);border-radius:999px;min-height:36px;padding:0 13px;font-size:14px;white-space:nowrap}
+.p-tabs button[aria-current="page"]{background:var(--lav);color:var(--lav-ink);border-color:transparent;font-weight:600}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.p-row{display:flex;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);min-height:60px}
+.p-row:last-child{border-bottom:0}
+.sheet-scrim{position:absolute;inset:0;background:var(--overlay);z-index:20;animation:fade .2s}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:92%;background:var(--surface);border-radius:22px 22px 0 0;z-index:21;display:flex;flex-direction:column;animation:rise .42s var(--spring)}
+.sheet.full{top:12px;max-height:none}
+.sheet-head{display:flex;align-items:center;gap:8px;padding:14px 16px 10px}
+.sheet-head h2{flex:1;margin:0;font-size:18px;font-weight:700}
+.sheet-body{overflow-y:auto;padding:4px 16px 16px;flex:1}
+.sheet-foot{padding:10px 16px 28px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.push{position:absolute;top:50px;left:10px;right:10px;z-index:30;background:var(--glass);backdrop-filter:blur(20px);border-radius:20px;padding:10px 14px;box-shadow:var(--shadow);font-size:14px;animation:fade .3s;border:1px solid var(--line);text-align:start;width:calc(100% - 20px)}
+.push b{display:block}
+.handoff{position:absolute;inset:0;z-index:35;background:#0b141a;color:#e9edef;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;text-align:center;font-size:14px}
+.handoff .bubble{background:#005c4b;color:#e9edef;border-radius:12px;padding:10px 12px;max-width:300px;text-align:start;white-space:pre-wrap;font-size:13px;line-height:1.5}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.big-num{font-family:var(--mono);font-size:28px;font-weight:500}
+.sp{height:12px}
+.flex{display:flex;gap:10px;align-items:center}
+.between{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.confirm{background:var(--butter);color:var(--butter-ink);border-radius:12px;padding:12px 14px;font-size:14px;width:100%}
+.confirm .flex{margin-top:8px;justify-content:flex-end}
+.paper{background:#fff;color:#222;border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.15);padding:18px;font-size:11px;line-height:1.5}
+.paper .hl{outline:2px dashed #C0475A;outline-offset:2px;border-radius:3px;background:#fff3f4}
+.legend{font-size:12px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:640px){.wf-main{padding:10px}.alt-card{padding:12px}}
+/* ---------- MUT-2274 additions ---------- */
+.settings{display:grid;grid-template-columns:280px 1fr;gap:28px;padding:8px 32px 40px}
+.settings .side .r{min-height:46px}
+.settings .side .r[aria-current="page"]{background:var(--lav);color:var(--lav-ink);font-weight:600}
+.pane h2{font-size:19px;margin:8px 0 12px;display:flex;align-items:center;gap:8px}
+.handle{color:var(--muted);font-size:16px;cursor:grab;min-width:20px;text-align:center;user-select:none}
+.mrow{display:flex;align-items:center;gap:12px;padding:10px 14px;min-height:56px}
+.mitem{border-bottom:1px solid var(--line)}
+.mitem:last-child{border-bottom:0}
+.mfield{padding:0 14px 12px calc(14px + 20px + 12px)}
+[dir="rtl"] .mfield{padding:0 calc(14px + 20px + 12px) 12px 14px}
+.ibtn{width:28px;height:28px;border-radius:50%;border:1px solid var(--line-strong);background:var(--surface);font-size:12px;font-weight:700;color:var(--muted);display:inline-grid;place-items:center}
+.tip{background:var(--surface-2);border-radius:10px;padding:8px 12px;font-size:13px;margin:-4px 0 12px}
+.consent{background:var(--butter);color:var(--butter-ink);border-radius:12px;padding:12px 14px;margin:6px 10px 10px}
+.consent .flex{justify-content:flex-end;margin-top:10px}
+.prevcard{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:12px;margin-top:8px}
+.kv{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);min-height:48px}
+.kv:last-child{border-bottom:0}
+.kv .k{font-size:12px;color:var(--muted)}
+.kv .v{font-weight:500}
+.kv .grow{flex:1;min-width:0}
+.copybtn{border:1px solid var(--line-strong);background:var(--surface);border-radius:10px;min-height:44px;min-width:44px;padding:0 10px;font-size:13px;display:inline-flex;gap:6px;align-items:center}
+.cols3{display:grid;grid-template-columns:1.05fr 410px .9fr;gap:22px;padding:8px 28px 40px;align-items:start}
+.mini-phone{width:390px;height:600px;border-radius:30px;border:8px solid #1d1726;background:var(--bg);overflow:hidden;position:relative}
+.mini-phone .phone-body{top:0}
+/* public statement page (customer) */
+.pub{padding:14px 16px 30px}
+.pub-head{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+.pub-logo{width:48px;height:48px;border-radius:12px;background:var(--lav);display:grid;place-items:center;font-size:10px;color:var(--lav-ink);text-align:center;flex:none}
+.pub-biz{font-weight:700}
+.pub-sum{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.due-val{font-family:var(--mono);font-size:30px;font-weight:500}
+.ways-jump{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;background:var(--lav);color:var(--lav-ink);font-weight:600;min-height:44px;padding:0 16px;font-size:15px}
+.ways h2{font-size:18px;margin:18px 0 10px}
+.way{background:var(--surface);border:1px solid var(--line);border-radius:16px;margin-bottom:10px;overflow:hidden}
+.way-h{display:flex;align-items:center;gap:10px;padding:12px 14px;min-height:56px}
+.way-h .t{font-weight:600;flex:1}
+.way .kv{padding-inline:14px}
+.stmt-rows .r{font-size:14px}
+.bubble-wrap{position:absolute;inset:44px 0 0 0;background:#0b141a;padding:16px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.wa-bubble{background:#1f2c34;color:#e9edef;border-radius:12px;padding:10px 12px;max-width:310px;white-space:pre-wrap;font-size:13.5px;line-height:1.55}
+.wa-bubble a{color:#53bdeb;text-decoration:underline;cursor:pointer}
+.wa-top{width:100%;color:#e9edef;font-weight:600;padding:4px 0 8px;border-bottom:1px solid #233138;margin-bottom:6px}
+.readonly-note{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--muted);margin-bottom:10px}
+@media (max-width:640px){.settings{grid-template-columns:1fr}.cols3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+(function () {
+'use strict';
+var PAGE_ID = 'mut2274-ways-to-pay';
+var STORE_KEY = PAGE_ID + ':prefs';
+var S = { alt: 'B', lang: 'ar', theme: 'light', state: 'normal', part: 'remind', viewer: 'owner', toast: null };
+try { var mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)'); if (mq && mq.matches) S.theme = 'dark'; } catch (e) {}
+try { var saved = JSON.parse(window.localStorage.getItem(STORE_KEY) || 'null'); if (saved) { ['alt', 'lang', 'theme', 'part'].forEach(function (k) { if (saved[k]) S[k] = saved[k]; }); } } catch (e) {}
+function savePrefs() { try { window.localStorage.setItem(STORE_KEY, JSON.stringify({ alt: S.alt, lang: S.lang, theme: S.theme, part: S.part })); } catch (e) {} }
+
+/* ---------- copy: [ar, en, he] ---------- */
+var T = {};
+function addT(o) { Object.keys(o).forEach(function (k) { T[k] = o[k]; }); }
+var LI = { ar: 0, en: 1, he: 2 };
+function tl(k, lang) { var e = T[k]; if (!e) return k; var s = e[LI[lang]]; return s == null ? e[1] : s; }
+function t(k) { var s = tl(k, S.lang); for (var i = 1; i < arguments.length; i++) s = s.split('{' + (i - 1) + '}').join(arguments[i]); return s; }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+var MONTHS = {
+  ar: ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'],
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  he: ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר']
+};
+function fmtDate(iso, lang, withYear) {
+  lang = lang || S.lang; var p = iso.split('-'); var d = +p[2], m = +p[1] - 1, y = p[0];
+  var yr = withYear === false ? '' : ' ' + y;
+  if (lang === 'he') return d + ' ב' + MONTHS.he[m] + yr;
+  return d + ' ' + MONTHS[lang][m] + yr;
+}
+var CUR = { ILS: '₪', USD: '$' };
+function plainAmt(minor, cur, lang) { var v = (minor / 100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); var sym = CUR[cur] || cur; return (lang || S.lang) === 'en' ? sym + v : v + ' ' + sym; }
+function fmtAmt(minor, cur, lang) { return '<span class="num">' + plainAmt(minor, cur, lang) + '</span>'; }
+function daysBetween(a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 864e5); }
+function daysWord(n, lang) {
+  lang = lang || S.lang;
+  if (lang === 'en') return n === 1 ? '1 day' : n + ' days';
+  if (lang === 'he') return n === 1 ? 'יום' : n === 2 ? 'יומיים' : n + ' ימים';
+  if (n === 1) return 'يوم'; if (n === 2) return 'يومين'; if (n <= 10) return n + ' أيام'; return n + ' يومًا';
+}
+function ic(name) { return '<span class="ic" title="icon: ' + name + '" aria-hidden="true">' + name.slice(0, 3) + '</span>'; }
+function ph(label, block) { return '<span class="ph' + (block ? ' blk' : '') + '" title="Claude Design placeholder">[D? ' + esc(label) + ']</span>'; }
+function seg(act, val, cur, label) { return '<button class="seg" data-a="' + act + '" data-v="' + val + '" aria-pressed="' + (cur === val) + '">' + label + '</button>'; }
+function showToast(frame, text, undoAct) { S.toast = { frame: frame, text: text, undo: undoAct || null }; }
+function toastHtml(frame) {
+  if (!S.toast || S.toast.frame !== frame) return '';
+  return '<div class="toast" role="status"><span>' + S.toast.text + '</span>' + (S.toast.undo ? '<button data-a="' + S.toast.undo + '">' + t('undo') + '</button>' : '') + '<button data-a="toastClose" aria-label="close">✕</button></div>';
+}
+function frameOf(el) { var f = el.closest('[data-frame]'); return f ? f.getAttribute('data-frame') : 'd'; }
+
+addT({
+  /* wireframe chrome */
+  wfTitle: ['MUT-2274 · طرق الدفع', 'MUT-2274 · Ways to pay', 'MUT-2274 · דרכי תשלום'],
+  wfSub: ['ثلاثة بدائل لمكان ضبط الطرق · البوابة 1180px · الهاتف 390×844 · صفحة الزبون', 'Three alternatives for where the ways are set · portal 1180px · phone 390×844 · the customer’s page', 'שלוש חלופות למקום ההגדרה · פורטל 1180px · טלפון 390×844 · דף הלקוח'],
+  wfAlt: ['البديل', 'Alternative', 'חלופה'], wfPart: ['الجزء', 'Part', 'חלק'], wfLang: ['اللغة', 'Language', 'שפה'], wfTheme: ['المظهر', 'Theme', 'ערכת צבע'], wfState: ['الحالة', 'State', 'מצב'],
+  light: ['فاتح', 'Light', 'בהיר'], dark: ['داكن', 'Dark', 'כהה'], reset: ['من البداية', 'Restart flow', 'מההתחלה'],
+  partSetup: ['الطرق الافتراضية', 'Business default', 'ברירת המחדל'], partCust: ['استثناء لزبون', 'Customer exception', 'חריג ללקוח'], partRemind: ['التذكير (هذا الإرسال)', 'Remind (this send)', 'תזכורת (השליחה הזו)'], partPublic: ['ما يراه الزبون', 'What the customer sees', 'מה הלקוח רואה'],
+  stNormal: ['عادي', 'Normal', 'רגיל'], stNone: ['لا شيء مُعدّ', 'Nothing set up', 'לא הוגדר כלום'], stPhone: ['هاتف فقط', 'Only phone', 'טלפון בלבד'], stLinkOff: ['الرابط موقوف', 'Link off', 'קישור כבוי'], stOffline: ['بلا اتصال', 'Offline', 'לא מקוון'],
+  thesis: ['الفكرة', 'Thesis', 'הרעיון'], bestAt: ['أفضل في', 'Best at', 'הכי טוב ב'], costs: ['الثمن', 'Costs', 'המחיר'], learns: ['تتعلّم من', 'Learns from', 'לומד מ'], recommended: ['موصى به', 'Recommended', 'מומלץ'],
+  deskLabel: ['البوابة (سطح المكتب)', 'Portal (desktop)', 'פורטל (מחשב)'], phoneLabel: ['تطبيق الهاتف', 'Phone app', 'אפליקציה'],
+  custPhone: ['هاتف الزبون: الصفحة', 'Customer’s phone: the page', 'הטלפון של הלקוח: הדף'], waPhone: ['هاتف الزبون: رسالة واتساب', 'Customer’s phone: the WhatsApp message', 'הטלפון של הלקוח: הודעת וואטסאפ'], custDesk: ['الصفحة نفسها على حاسوب', 'The same page on a computer', 'אותו דף במחשב'],
+  wfViewer: ['يفتحها', 'Viewer', 'צופה'], vOwner: ['المالك', 'Owner', 'בעלים'], vAcct: ['المحاسب', 'Accountant', 'רואה חשבון'],
+  wfSent: ['آخر إرسال للرابط', 'Link last sent', 'הקישור נשלח לאחרונה'], wfBankHidden: ['بعد 60 يومًا: لا بنك ولا رابط دفع، بلا أي ذكر', 'After 60 days: no bank or pay link rows, nothing said', 'אחרי 60 יום: בלי בנק וקישור, בלי הודעה'],
+  wfTapWa: ['اضغط الرابط في الرسالة لفتح الصفحة', 'Tap the link in the message to open the page', 'הקישו על הקישור כדי לפתוח את הדף'],
+  wfOpened: ['[يفتح {0}]', '[opens {0}]', '[נפתח {0}]'], wfDialer: ['الهاتف', 'the dialer', 'החייגן'], wfMaps: ['الخرائط', 'Maps', 'המפות'], wfProvider: ['صفحة الدفع', 'the pay page', 'דף התשלום'],
+  wfGoSetup: ['[ينتقل إلى الإعدادات › طرق الدفع]', '[goes to Settings › Ways to pay]', '[עובר להגדרות › דרכי תשלום]'],
+  /* app chrome */
+  home: ['الرئيسية', 'Home', 'ראשי'], income: ['الدخل', 'Income', 'הכנסות'], expenses: ['المصاريف', 'Expenses', 'הוצאות'], customers: ['الزبائن', 'Customers', 'לקוחות'],
+  profileName: ['استوديو رنا', 'Rana Studio', 'סטודיו ראנה'], back: ['رجوع', 'Back', 'חזרה'], settings: ['الإعدادات', 'Settings', 'הגדרות'],
+  sDetails: ['التفاصيل', 'Details', 'פרטים'], sBusiness: ['تفاصيل المصلحة', 'Business details', 'פרטי העסק'], sBrand: ['الهوية التجارية', 'Branding', 'מיתוג'], sOwners: ['المالكون', 'Owners', 'בעלים'], sAccountant: ['المحاسب', 'Accountant', 'רואה החשבון'], sInvoicing: ['الفوترة', 'Invoicing', 'הפקת מסמכים'], sEmployees: ['الموظفون', 'Employees', 'עובדים'], sCategories: ['التصنيفات', 'Categories', 'קטגוריות'],
+  undo: ['تراجع', 'Undo', 'ביטול'], cancel: ['إلغاء', 'Cancel', 'ביטול'], done: ['تم', 'Done', 'סיום'], close: ['إغلاق', 'Close', 'סגירה'], edit: ['تعديل', 'Edit', 'עריכה'],
+  offline: ['لا يوجد اتصال', 'Offline', 'אין חיבור'], readOnly: ['للاطلاع فقط', 'Read only', 'לצפייה בלבד'],
+  /* the feature */
+  ways: ['طرق الدفع', 'Ways to pay', 'דרכי תשלום'], addWays: ['+ طرق الدفع', '+ Ways to pay', '+ דרכי תשלום'],
+  waysInfo: ['تظهر في صفحة كشف الحساب التي ترسلها.', 'Shown on the statement page you send.', 'מוצגות בדף החשבון שאתם שולחים.'],
+  m_link: ['رابط الدفع', 'Payment link', 'קישור לתשלום'], m_bank: ['تحويل بنكي', 'Bank transfer', 'העברה בנקאית'], m_cheque: ['شيك', 'Cheque', 'שיק'], m_cash: ['نقدًا', 'Cash', 'מזומן'], m_phone: ['الهاتف', 'Phone', 'טלפון'], m_office: ['المكتب', 'Office', 'משרד'],
+  pay: ['ادفع', 'Pay', 'לתשלום'], copy: ['نسخ', 'Copy', 'העתקה'], copyAll: ['نسخ الكل', 'Copy all', 'העתקת הכל'], copied: ['نُسخ', 'Copied', 'הועתק'], call: ['اتصال', 'Call', 'חיוג'], maps: ['فتح في الخرائط', 'Open in Maps', 'פתיחה במפות'],
+  payableTo: ['لأمر', 'Payable to', 'לפקודת'], atOffice: ['في المكتب', 'At the office', 'במשרד'], hours: ['ساعات العمل', 'Opening hours', 'שעות פתיחה'],
+  fBank: ['البنك', 'Bank', 'בנק'], fBranch: ['الفرع', 'Branch', 'סניף'], fAcc: ['رقم الحساب', 'Account number', 'מספר חשבון'], fHolder: ['اسم صاحب الحساب', 'Account holder', 'שם המוטב'], fIban: ['IBAN', 'IBAN', 'IBAN'],
+  bankName: ['بنك لئومي (10)', 'Bank Leumi (10)', 'בנק לאומי (10)'], bankShort: ['لئومي 10 · فرع 902 · 12-345678', 'Leumi 10 · branch 902 · 12-345678', 'לאומי 10 · סניף 902 · 12-345678'],
+  holder: ['رنا خوري', 'Rana Khoury', 'ראנה ח׳ורי'], address: ['شارع الكرمل 12، حيفا', '12 HaCarmel St, Haifa', 'רחוב הכרמל 12, חיפה'],
+  hoursVal: ['الأحد–الخميس 09:00–17:00', 'Sun–Thu 09:00–17:00', 'א׳–ה׳ 09:00–17:00'],
+  fromBiz: ['من تفاصيل المصلحة', 'From Business details', 'מפרטי העסק'], addBank: ['+ حساب بنكي', '+ Bank account', '+ חשבון בנק'],
+  needsLink: ['ينقصه الرابط', 'Needs the link', 'חסר קישור'], urlErr: ['رابط يبدأ بـ https://', 'A link starting with https://', 'קישור שמתחיל ב־https://'],
+  bankAsk: ['سيرى الزبائن:', 'Customers will see:', 'הלקוחות יראו:'], show: ['إظهار', 'Show', 'להציג'],
+  tOn: ['{0}: تظهر', '{0} on', '{0}: מוצג'], tOff: ['{0}: لا تظهر', '{0} off', '{0}: לא מוצג'],
+  dflt: ['الافتراضية', 'Default', 'ברירת מחדל'], diff: ['مختلفة لهذا الزبون', 'Different for this customer', 'שונות ללקוח הזה'],
+  makeDefault: ['اجعلها الافتراضية', 'Make default', 'לקבוע כברירת מחדל'], keepFor: ['احفظها لـ{0}', 'Keep for {0}', 'לשמור עבור {0}'],
+  tDefault: ['صارت الافتراضية', 'Now the default', 'נקבע כברירת מחדל'], tKept: ['حُفظت لـ{0}', 'Kept for {0}', 'נשמר עבור {0}'],
+  noneOn: ['لا شيء', 'None', 'אין'], noneForSend: ['بلا طرق دفع في هذا الإرسال', 'No ways to pay in this send', 'בלי דרכי תשלום בשליחה הזו'],
+  excTitle: ['زبائن بطرق مختلفة', 'Customers with different ways', 'לקוחות עם דרכים אחרות'], addExc: ['+ زبون', '+ Customer', '+ לקוח'], noExc: ['لا أحد', 'None', 'אין'],
+  preview: ['ما يراه الزبون', 'What the customer sees', 'מה הלקוח רואה'], tabMethods: ['الطرق', 'Ways', 'דרכים'], tabPreview: ['المعاينة', 'Preview', 'תצוגה'], tabCusts: ['الزبائن', 'Customers', 'לקוחות'],
+  remove: ['إزالة', 'Remove', 'הסרה'],
+  /* remind */
+  remind: ['تذكير', 'Remind', 'תזכורת'], remindTitle: ['تذكير {0}', 'Remind {0}', 'תזכורת ל{0}'], message: ['الرسالة', 'Message', 'הודעה'],
+  whatsapp: ['واتساب', 'WhatsApp', 'וואטסאפ'], mail: ['بريد', 'Mail', 'מייל'], toastReminded: ['ذُكّر {0}', '{0} reminded', 'נשלחה תזכורת ל{0}'],
+  lateBy: ['متأخر {0}', '{0} late', 'באיחור של {0}'], taxInv: ['فاتورة ضريبية', 'Tax invoice', 'חשבונית מס'],
+  stmtLink: ['رابط كشف الحساب', 'Statement link', 'קישור לדף החשבון'], newLink: ['جديد', 'New', 'חדש'], linkOn: ['فعّال', 'On', 'פעיל'], linkOffW: ['موقوف', 'Off', 'כבוי'],
+  toCollect: ['للتحصيل', 'To collect', 'לגבייה'], tabCollect: ['للتحصيل', 'To collect', 'לגבייה'], tabCollected: ['محصَّل', 'Collected', 'התקבל'], tabDocs: ['المستندات', 'Documents', 'מסמכים'],
+  saveOnline: ['تُحفظ عند الاتصال', 'Saves when online', 'יישמר כשיהיה חיבור'],
+  /* public page (statementLinkCopy + new) */
+  stTitle: ['كشف حساب', 'Statement', 'דף חשבון'], balanceOwed: ['الرصيد المستحق', 'Balance owed', 'יתרה לתשלום'],
+  asOf: ['محدّث حتى {0}', 'Up to date as of {0}', 'מעודכן ל-{0}'], download: ['تحميل PDF', 'Download PDF', 'הורדת PDF'],
+  notTax: ['كشف حساب للاطلاع · ليس مستنداً ضريبياً', 'Statement for information · not a tax document', 'דף חשבון לעיון · אינו מסמך מס'],
+  made: ['أُعدّ عبر MTB3A', 'Prepared with MTB3A', 'הופק באמצעות MTB3A'],
+  offTitle: ['هذا الرابط لم يعد فعّالاً', 'This statement link is no longer active', 'הקישור הזה כבר לא פעיל'], offBody: ['تواصل مع {0}.', 'Contact {0}.', 'פנו אל {0}.'],
+  failed: ['تعذّر فتح الكشف.', 'The statement couldn’t be opened.', 'לא ניתן לפתוח את דף החשבון.'], retry: ['حاول مجدداً', 'Try again', 'נסו שוב'],
+  mvInv: ['فاتورة ضريبية', 'Tax invoice', 'חשבונית מס'], mvPay: ['دفعة', 'Payment', 'תשלום'],
+  viewPay: ['للاطلاع والدفع: ', 'View and pay: ', 'לצפייה ולתשלום: '], stmtLine: ['كشف الحساب: ', 'Statement: ', 'דף החשבון: ']
+});
+
+/* ---------- seed ---------- */
+var TODAY = '2026-12-18';
+var ORDER0 = ['link', 'bank', 'cheque', 'cash', 'phone', 'office'];
+var CUSTS = {
+  rami: { name: 'رامي حداد', first: 'رامي', lang: 'ar', phone: '052-731-4418', email: 'rami.haddad@gmail.com', cur: 'ILS' },
+  noor: { name: 'Al-Noor Trading Ltd', first: 'Al-Noor', lang: 'en', phone: '054-220-1187', email: 'accounts@alnoor-trading.co.il', cur: 'USD' },
+  yossi: { name: 'יוסי לוי', first: 'יוסי', lang: 'he', phone: '', email: 'yossi.levi@walla.co.il', cur: 'ILS' }
+};
+var DOCS = [
+  { id: '1043', cust: 'rami', amt: 468000, cur: 'ILS', due: '2026-11-18' },
+  { id: '1051', cust: 'rami', amt: 117000, cur: 'ILS', due: '2026-12-02' },
+  { id: '1047', cust: 'noor', amt: 240000, cur: 'USD', due: '2026-11-25' },
+  { id: '1049', cust: 'yossi', amt: 234000, cur: 'ILS', due: '2026-11-30' }
+];
+var LINKS = { rami: 'mtb3a.com/s#R7kqA2…', noor: 'mtb3a.com/s#N0rU4m…', yossi: 'mtb3a.com/s#Y5sV1c…' };
+var BIZ_PHONE = '04-855-1234';
+var IBAN = 'IL62 0109 0200 0001 2345 678';
+var URL0 = 'https://pay.ranastudio.co.il';
+var ALTS = {
+  A: { name: ['A · قسم في الإعدادات', 'A · A section in settings', 'A · מקטע בהגדרות'],
+    thesis: ['«طرق الدفع» قسم في إعدادات المصلحة بجانب تفاصيلها. صفحة الزبون تحمل الاستثناء، ودرج التذكير يحمل اختيار هذا الإرسال.', 'Ways to pay is a section in the profile’s settings, beside Business details. The customer page holds the exception; the Remind drawer holds this send’s ticks.', '«דרכי תשלום» הוא מקטע בהגדרות הפרופיל ליד פרטי העסק. דף הלקוח מחזיק את החריג, ומגירת התזכורת את הבחירה לשליחה הזו.'],
+    best: ['مكان واحد متوقّع؛ الطرق بجانب البيانات التي تستعملها (البنك، الهاتف، العنوان)؛ سهل الشرح للمحاسب.', 'One predictable place; methods sit beside the data they use (bank, phone, address); easy for an accountant to find.', 'מקום אחד צפוי; הדרכים ליד הנתונים שהן משתמשות בהם; קל לרואה החשבון למצוא.'],
+    costs: ['يحتاج إعدادًا قبل أول تذكير؛ في أول تذكير بلا طرق يكون «+ طرق الدفع» انتقالًا خارج الدرج؛ قليلون يزورون الإعدادات.', 'Something to set up before the first send; with nothing set, “+ Ways to pay” in Remind leaves the drawer; few people visit settings.', 'צריך הגדרה לפני השליחה הראשונה; “+ דרכי תשלום” בתזכורת יוצא מהמגירה; מעטים מבקרים בהגדרות.'],
+    learns: ['إعدادات خيارات الدفع في Zoho Invoice وStripe', 'Zoho Invoice and Stripe payment-option settings', 'הגדרות אמצעי התשלום ב־Zoho Invoice וב־Stripe'], rec: false },
+  B: { name: ['B · عند الإرسال', 'B · Set up when sending', 'B · מגדירים בשליחה'],
+    thesis: ['لا شيء يُعدّ مسبقًا. أول تذكير يعرض «+ طرق الدفع» فيفتح لوحة في الدرج نفسه، مملوءة من تفاصيل المصلحة. إلغاء طريقة لإرسال واحد يعرض «احفظها لرامي» أو «اجعلها الافتراضية». تفاصيل المصلحة فيها سطر واحد للوحة نفسها.', 'Nothing to set up ahead. The first Remind shows “+ Ways to pay”, which opens a pane in the same drawer, filled from Business details. Unticking a way for one send offers “Keep for Rami” or “Make default”. Business details keeps one row to the same pane.', 'אין מה להגדיר מראש. התזכורת הראשונה מציגה “+ דרכי תשלום” שפותח חלונית באותה מגירה, ממולאת מפרטי העסק. ביטול דרך לשליחה אחת מציע “לשמור עבור ראמי” או “לקבוע כברירת מחדל”.'],
+    best: ['يبدأ حيث هم (لحظة التذكير)؛ لا إعداد؛ الاستثناءات تولد من لحظات حقيقية؛ لوحة واحدة في كل المداخل.', 'Starts where they already are (the reminder); nothing to set up; exceptions come from real moments; one pane for every entry point.', 'מתחיל איפה שהם כבר נמצאים; בלי הגדרה; חריגים נולדים מרגעים אמיתיים; חלונית אחת לכל הכניסות.'],
+    costs: ['أول إرسال فيه قرار إضافي وتأكيد البنك؛ الافتراضي يتغيّر من درج إرسال (أقل ظهورًا)؛ زرّان نصيّان بعد أي إلغاء.', 'The first send carries one extra decision and the bank confirm; the default changes from a send drawer (less visible); two text buttons after any untick.', 'בשליחה הראשונה יש החלטה נוספת ואישור הבנק; ברירת המחדל משתנה ממגירת שליחה; שני כפתורי טקסט אחרי ביטול.'],
+    learns: ['Morning (زر الدفع يظهر من المستند حين يوجد مزوّد)، خيارات الدفع عند الفاتورة في Square', 'Morning (the pay button appears from the document once a provider exists), Square’s per-invoice payment options', 'Morning (כפתור תשלום מהמסמך), אפשרויות תשלום לכל חשבונית ב־Square'], rec: true },
+  C: { name: ['C · صفحة «طرق الدفع»', 'C · One Ways to pay page', 'C · דף דרכי תשלום'],
+    thesis: ['صفحة مخصّصة: الطرق في جهة، صفحة الزبون حيّة في الوسط، والزبائن بطرق مختلفة في الجهة الأخرى. التذكير يكتفي بالاختيار ورابط إلى الصفحة.', 'A dedicated page: the methods on one side, the customer’s page live in the middle, the customers with different ways on the other. Remind only ticks and links there.', 'דף ייעודי: הדרכים בצד אחד, דף הלקוח חי באמצע, והלקוחות עם דרכים אחרות בצד השני. התזכורת רק מסמנת ומקשרת.'],
+    best: ['يرى بالضبط ما يراه الزبون؛ كل الاستثناءات في قائمة واحدة؛ نظرة كاملة للمحاسب.', 'Seeing exactly what the customer sees; every exception in one list; a full overview for an accountant.', 'רואים בדיוק מה הלקוח רואה; כל החריגים ברשימה אחת; תמונה מלאה לרואה החשבון.'],
+    costs: ['صفحة جديدة في التنقّل؛ ثلاثة أعمدة؛ الهاتف يحتاج ثلاث تبويبات؛ بناء أكثر.', 'A new page in navigation; three columns to learn; the phone needs three tabs; more to build.', 'דף חדש בניווט; שלוש עמודות; בטלפון שלוש לשוניות; יותר בנייה.'],
+    learns: ['معاينة صفحة الفاتورة في Stripe، محرّر صفحات الدفع على طريقة Linktree', 'Stripe’s hosted-invoice preview, Linktree-style payment page editors', 'תצוגה מקדימה של Stripe, עורכי דפי תשלום בסגנון Linktree'], rec: false }
+};
+
+function resetFlow() {
+  S.toast = null; S.bankAsk = null; S.tip = false; S.undoSnap = null;
+  var st = S.state;
+  S.M = { order: ORDER0.slice(), on: { link: true, bank: true, cheque: true, cash: false, phone: true, office: true }, bankOk: true, url: URL0, hours: tl('hoursVal', S.lang), payee: tl('holder', S.lang) };
+  if (st === 'none') { S.M.on = { link: false, bank: false, cheque: false, cash: false, phone: false, office: false }; S.M.bankOk = false; S.M.url = ''; S.M.hours = ''; }
+  if (st === 'phone') { S.M.on = { link: false, bank: false, cheque: false, cash: false, phone: true, office: false }; S.M.bankOk = false; S.M.url = ''; }
+  S.CO = st === 'none' || st === 'phone' ? {} : { noor: ['bank', 'link'] };
+  S.r = { d: { open: false }, p: { open: false } };
+  S.linkOff = st === 'linkoff';
+  S.sent = { rami: null };
+  S.pubAge = 12; S.pubOpen = false;
+  S.dScreen = 'main'; S.pScreen = 'main'; S.paneOpen = { d: false, p: false }; S.custPane = { d: false, p: false };
+  S.cTab = 'methods'; S.cCust = 'rami';
+}
+/* ---------- rules ---------- */
+function validUrl(u) { return /^https:\/\/[^\s.]+\.[^\s]+$/.test(u || ''); }
+function complete(m) { if (m === 'link') return validUrl(S.M.url); if (m === 'cheque') return !!(S.M.payee || '').trim(); return true; }
+function active(m) { return S.M.on[m] && complete(m) && (m !== 'bank' || S.M.bankOk); }
+function bizSet() { return S.M.order.filter(active); }
+function custSet(c) { var co = S.CO[c]; return co ? S.M.order.filter(function (m) { return co.indexOf(m) >= 0 && active(m); }) : bizSet(); }
+function sameSet(a, b) { return a.length === b.length && a.every(function (x) { return b.indexOf(x) >= 0; }); }
+function pubSet(c) {
+  var base = S.sent[c] || custSet(c);
+  var set = S.M.order.filter(function (m) { return base.indexOf(m) >= 0 && active(m); });
+  if (S.pubAge > 60) set = set.filter(function (m) { return m !== 'bank' && m !== 'link'; });
+  return set;
+}
+function mIcon(m) { if (m === 'link') return ic('link'); if (m === 'bank') return ic('bank'); if (m === 'cheque') return ic('cheque'); if (m === 'cash') return ph('icon: cash'); if (m === 'phone') return ph('icon: phone'); return ph('icon: map-pin'); }
+function ro() { return S.viewer === 'acct'; }
+function offl() { return S.state === 'offline'; }
+
+/* ---------- the methods editor (shared by every alternative) ---------- */
+function summary(m) {
+  if (m === 'link') return S.M.on.link && !validUrl(S.M.url) ? '<span class="chipx chip-warn">' + t('needsLink') + '</span>' : (S.M.url ? '<span class="num">' + esc(S.M.url.replace('https://', '')) + '</span>' : '');
+  if (m === 'bank') return (ro() ? t('bankShort').replace('12-345678', '••5678') : t('bankShort')) + ' · ' + t('fromBiz');
+  if (m === 'cheque') return t('payableTo') + ' ' + esc(S.M.payee || '—');
+  if (m === 'cash') return t('atOffice');
+  if (m === 'phone') return '<span class="num">' + BIZ_PHONE + '</span> · ' + t('fromBiz');
+  return t('address') + (S.M.hours ? ' · ' + esc(S.M.hours) : '');
+}
+function sw(m, f) {
+  var on = S.M.on[m] && (m !== 'bank' || S.M.bankOk);
+  if (ro()) return on ? '<span class="chipx chip-lav">' + t('linkOn') + '</span>' : '';
+  return '<button class="switch' + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '" aria-label="' + t('m_' + m) + '" data-a="tog" data-v="' + m + '"' + (offl() ? ' disabled' : '') + '></button>';
+}
+function bankPreview() {
+  return '<div class="prevcard">' + [['fBank', t('bankName')], ['fBranch', '902'], ['fAcc', '12-345678'], ['fHolder', t('holder')], ['fIban', IBAN]].map(function (x) { return '<div class="kv"><div class="grow"><div class="k">' + t(x[0]) + '</div><div class="v" dir="auto">' + esc(x[1]) + '</div></div><span class="copybtn" aria-hidden="true">' + ic('copy') + '</span></div>'; }).join('') + '</div>';
+}
+function editor(f, phone) {
+  var h = '';
+  if (offl()) h += '<div class="banner warn">' + ic('offline') + '<span>' + t('offline') + '</span></div>';
+  if (ro()) h += '<div class="readonly-note">' + ic('lock') + t('readOnly') + '</div>';
+  h += '<div class="rg">' + S.M.order.map(function (m) {
+    var on = S.M.on[m] && (m !== 'bank' || S.M.bankOk);
+    var r = '<div class="mitem"><div class="mrow">' + (ro() ? '' : '<span class="handle" title="drag to reorder" aria-hidden="true">⠿</span>') + mIcon(m) + '<div class="grow" style="flex:1;min-width:0"><div class="t">' + t('m_' + m) + '</div><div class="sub">' + summary(m) + '</div></div>' + sw(m, f) + '</div>';
+    if (S.bankAsk === f && m === 'bank') r += '<div class="consent" role="group" aria-label="' + t('bankAsk') + '"><b>' + t('bankAsk') + '</b>' + bankPreview() + '<div class="flex"><button class="btn sec" data-a="bankNo">' + t('cancel') + '</button><button class="btn" data-a="bankYes">' + t('show') + '</button></div></div>';
+    if (on && !ro()) {
+      if (m === 'link') r += '<div class="mfield"><input class="input" dir="ltr" inputmode="url" placeholder="https://" data-in="url" value="' + esc(S.M.url) + '" aria-label="' + t('m_link') + '"' + (offl() ? ' disabled' : '') + '>' + (S.M.url && !validUrl(S.M.url) ? '<div class="small" style="color:var(--rose-ink);margin-top:4px">' + t('urlErr') + '</div>' : '') + '</div>';
+      if (m === 'office') r += '<div class="mfield"><label class="lbl">' + t('hours') + '</label><input class="input" data-in="hours" value="' + esc(S.M.hours) + '"' + (offl() ? ' disabled' : '') + '></div>';
+      if (m === 'cheque') r += '<div class="mfield"><label class="lbl">' + t('payableTo') + '</label><input class="input" dir="auto" data-in="payee" value="' + esc(S.M.payee) + '"' + (offl() ? ' disabled' : '') + '></div>';
+    }
+    return r + '</div>';
+  }).join('') + '</div>';
+  return h;
+}
+function waysTitle(level) {
+  var tag = level || 'h2';
+  return '<' + tag + ' style="display:flex;align-items:center;gap:8px;margin:6px 0 10px;font-size:' + (tag === 'h2' ? 19 : 16) + 'px">' + t('ways') + ' <button class="ibtn" data-a="tip" aria-expanded="' + !!S.tip + '" aria-label="info">i</button></' + tag + '>' + (S.tip ? '<div class="tip" role="note">' + t('waysInfo') + '</div>' : '');
+}
+
+/* ---------- frames ---------- */
+function deskFrame(url, inner, chips) {
+  return '<div><p class="frame-label">' + t('deskLabel') + (chips || '') + '</p><div class="desk-wrap"><div class="desk" data-frame="d"><div class="desk-bar"><i></i><i></i><i></i><span class="url">' + esc(url) + '</span></div><div class="desk-body">' + inner + toastHtml('d') + '</div></div></div></div>';
+}
+function phoneFrame(id, label, inner, opts) {
+  opts = opts || {};
+  return '<div><p class="frame-label">' + label + (opts.chips || '') + '</p><div class="phone" data-frame="' + id + '"><div class="phone-status"><span>09:41</span><span>5G ▮▮▮</span></div><div class="phone-body' + (opts.nobar ? ' nobar' : '') + '"' + (opts.bodyId ? ' id="' + opts.bodyId + '"' : '') + '>' + inner + '</div>' + (opts.nobar ? '' : phoneBar(opts.tab || 'income')) + (opts.overlay || '') + toastHtml(id) + '</div></div>';
+}
+function phoneBar(cur) {
+  return '<nav class="p-bar"><button class="pchip"><span class="dot"></span>' + t('profileName') + '</button>' + ['home', 'income', 'expenses', 'customers'].map(function (k) { return '<button ' + (cur === k ? 'aria-current="page"' : '') + '>' + ic(k === 'customers' ? 'people' : k === 'expenses' ? 'expense' : k) + t(k) + '</button>'; }).join('') + '</nav>';
+}
+function portalChrome(cur) {
+  return '<div class="pill-row"><div class="chip-profile"><span class="dot"></span>' + t('profileName') + ' ▾</div><nav class="pill">' + ['home', 'income', 'expenses', 'customers'].map(function (k) { return '<button ' + (cur === k ? 'aria-current="page"' : '') + '>' + t(k) + '</button>'; }).join('') + '</nav><button class="bell" aria-label="bell">' + ic('bell') + '</button></div>';
+}
+function drawer(title, body, foot, wide) {
+  return '<div class="scrim" data-a="closeAll"></div><aside class="drawer' + (wide ? ' doc' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(title) + '"><div class="drawer-head"><h2>' + title + '</h2><button class="xbtn" data-a="closeAll" aria-label="' + t('close') + '">✕</button></div><div class="drawer-body">' + body + '</div>' + (foot ? '<div class="drawer-foot">' + foot + '</div>' : '') + '</aside>';
+}
+function sheet(title, body, foot, full) {
+  return '<div class="sheet-scrim" data-a="closeAll"></div><div class="sheet' + (full ? ' full' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(title) + '"><div class="sheet-head"><h2>' + title + '</h2><button class="xbtn" data-a="closeAll" aria-label="' + t('close') + '">✕</button></div><div class="sheet-body">' + body + '</div>' + (foot ? '<div class="sheet-foot">' + foot + '</div>' : '') + '</div>';
+}
+
+/* ---------- part 1: business default ---------- */
+var SECTIONS = ['sDetails', 'sBusiness', 'sBrand', 'sOwners', 'sAccountant', 'sInvoicing', 'WAYS', 'sEmployees', 'sCategories'];
+function settingsSide(cur, withWays) {
+  return '<div class="side"><button class="link" style="padding:0">‹ ' + t('settings') + '</button><div class="flex" style="margin:10px 0 14px"><span class="pub-logo" style="width:40px;height:40px">' + ph('logo') + '</span><b style="font-size:18px">' + t('profileName') + '</b></div><div class="rg">' + SECTIONS.filter(function (s) { return s !== 'WAYS' || withWays; }).map(function (s) { var k = s === 'WAYS' ? 'ways' : s; return '<div class="r"' + (cur === s ? ' aria-current="page"' : '') + '><div class="grow">' + t(k) + '</div><span class="muted">›</span></div>'; }).join('') + '</div></div>';
+}
+function bizRowB(f) {
+  var set = bizSet();
+  return '<button class="r" data-a="openPane" style="width:100%;border:0;background:none;text-align:start"><div class="grow"><div class="t">' + t('ways') + '</div><div class="sub">' + (set.length ? set.map(function (m) { return t('m_' + m); }).join(' · ') : t('noneOn')) + '</div></div><span class="muted">›</span></button>';
+}
+function bizDetailsBlock() {
+  return '<div class="rg" style="margin-bottom:14px"><div class="r"><div class="grow"><div class="k small muted">' + t('m_bank') + '</div><div>' + t('bankShort') + '</div></div></div><div class="r"><div class="grow"><div class="small muted">' + t('m_phone') + '</div><div class="num">' + BIZ_PHONE + '</div></div></div><div class="r"><div class="grow"><div class="small muted">' + t('m_office') + '</div><div>' + t('address') + '</div></div></div></div>';
+}
+function deskSetup() {
+  var h = portalChrome('');
+  if (S.alt === 'A') {
+    h += '<div class="settings">' + settingsSide('WAYS', true) + '<div class="pane" style="max-width:640px">' + waysTitle() + editor('d', false) + '</div></div>';
+    return h;
+  }
+  if (S.alt === 'B') {
+    h += '<div class="settings">' + settingsSide('sBusiness', false) + '<div class="pane" style="max-width:640px"><h2>' + t('sBusiness') + '</h2>' + ph('still: Business details as built (MUT-1580) — unchanged fields omitted', true) + bizDetailsBlock() + '<div class="rg">' + bizRowB('d') + '</div></div></div>';
+    if (S.paneOpen.d) h += drawer(t('ways'), waysTitle('h3') + editor('d', false), '<button class="btn" data-a="closeAll">' + t('done') + '</button>');
+    return h;
+  }
+  return h + cPage('d');
+}
+function excList(f) {
+  var ids = Object.keys(S.CO);
+  var h = '<h3 style="font-size:16px;margin:6px 0 10px">' + t('excTitle') + '</h3><div class="rg">';
+  h += ids.length ? ids.map(function (c) { return '<div class="r"><div class="grow"><div class="t" dir="auto">' + esc(CUSTS[c].name) + '</div><div class="sub">' + custSet(c).map(function (m) { return t('m_' + m); }).join(' · ') + '</div></div>' + (ro() ? '' : '<button class="link danger" data-a="excRemove" data-v="' + c + '">' + t('remove') + '</button>') + '</div>'; }).join('') : '<div class="r muted">' + t('noExc') + '</div>';
+  h += '</div>';
+  if (!ro()) h += '<button class="addrow" data-a="excAdd">' + t('addExc') + '</button>';
+  return h;
+}
+function cPage(f) {
+  if (f === 'd') {
+    return '<div class="page" style="padding-bottom:0"><h1>' + t('ways') + '</h1></div><div class="cols3"><div>' + waysTitle('h3') + editor('d', false) + '</div><div><h3 style="font-size:16px;margin:6px 0 10px">' + t('preview') + ' · <span dir="auto">' + esc(CUSTS[S.cCust].name) + '</span></h3><div class="mini-phone"><div class="phone-body nobar" style="top:0">' + publicPage(S.cCust, 'cprev') + '</div></div></div><div>' + excList(f) + '</div></div>';
+  }
+  var body = '<div class="p-head"><h1>' + t('ways') + '</h1></div><div class="p-sec"><div class="segbar" style="margin-bottom:12px">' + seg('cTab', 'methods', S.cTab, t('tabMethods')) + seg('cTab', 'preview', S.cTab, t('tabPreview')) + seg('cTab', 'custs', S.cTab, t('tabCusts')) + '</div>';
+  if (S.cTab === 'methods') body += waysTitle('h3') + editor('p', true);
+  else if (S.cTab === 'preview') body += '<div class="box" style="overflow:hidden">' + publicPage(S.cCust, 'cprevp') + '</div>';
+  else body += excList('p');
+  return body + '</div>';
+}
+function phoneSetup() {
+  var h;
+  if (S.alt === 'A') h = '<div class="p-head"><button class="p-back" aria-label="' + t('back') + '">‹</button><h1 style="font-size:20px">' + t('ways') + '</h1></div><div class="p-sec">' + (S.tip ? '<div class="tip">' + t('waysInfo') + '</div>' : '') + editor('p', true) + '</div>';
+  else if (S.alt === 'B') h = '<div class="p-head"><button class="p-back" aria-label="' + t('back') + '">‹</button><h1 style="font-size:20px">' + t('sBusiness') + '</h1></div><div class="p-sec">' + bizDetailsBlock() + '<div class="rg">' + bizRowB('p') + '</div></div>';
+  else h = cPage('p');
+  var overlay = S.alt === 'B' && S.paneOpen.p ? sheet(t('ways'), editor('p', true), '<button class="btn big wide" data-a="closeAll">' + t('done') + '</button>', true) : '';
+  return phoneFrame('p', t('phoneLabel') + ' · ' + (S.alt === 'C' ? t('ways') : t('settings')), h, { tab: 'home', overlay: overlay });
+}
+
+/* ---------- part 2: customer exception ---------- */
+function custChoice(c, f) {
+  var co = S.CO[c]; var h = '';
+  if (!bizSet().length) return '<p class="muted small">' + t('noneOn') + '</p>' + addWaysBtn(f);
+  h += '<div class="segbar" style="margin-bottom:10px">' + '<button data-a="coMode" data-v="' + c + '|dflt" aria-pressed="' + !co + '"' + (ro() || offl() ? ' disabled' : '') + '>' + t('dflt') + '</button><button data-a="coMode" data-v="' + c + '|diff" aria-pressed="' + !!co + '"' + (ro() || offl() ? ' disabled' : '') + '>' + t('diff') + '</button></div>';
+  var list = bizSet();
+  if (!co) h += '<div class="sub">' + list.map(function (m) { return t('m_' + m); }).join(' · ') + '</div>';
+  else h += '<div class="rg">' + list.map(function (m) { var on = co.indexOf(m) >= 0; return '<button class="r" data-a="coTick" data-v="' + c + '|' + m + '" role="checkbox" aria-checked="' + on + '"' + (ro() || offl() ? ' disabled' : '') + '><span class="check ' + (on ? 'on' : '') + '">' + (on ? '✓' : '') + '</span>' + mIcon(m) + '<div class="grow">' + t('m_' + m) + '</div></button>'; }).join('') + '</div>';
+  return h;
+}
+function addWaysBtn(f) { return ro() ? '' : '<button class="addrow" data-a="addWays">' + t('addWays') + '</button>'; }
+function collectBlock(c) {
+  var docs = DOCS.filter(function (d) { return d.cust === c; });
+  return '<div class="rg" style="margin-bottom:10px">' + docs.map(function (d) { return '<div class="r"><div class="grow"><div>' + t('taxInv') + ' <span class="num">' + d.id + '</span></div><div class="sub"><span class="chipx chip-over">' + t('lateBy', daysWord(daysBetween(d.due, TODAY))) + '</span></div></div>' + fmtAmt(d.amt, d.cur) + '</div>'; }).join('') + (ro() ? '' : '<div class="r"><div class="grow"></div><button class="link" data-a="openR" data-v="' + c + '">' + ic('bell') + ' ' + t('remind') + '</button></div>') + '</div>';
+}
+function linkRow(c) {
+  return '<div class="r">' + ic('statement') + '<div class="grow"><div>' + t('stmtLink') + '</div><div class="sub"><span class="num">' + LINKS[c] + '</span></div></div><span class="chipx ' + (S.linkOff && c === 'rami' ? 'chip-neu">' + t('linkOffW') : 'chip-lav">' + t('linkOn')) + '</span></div>';
+}
+function custWaysSummaryRow(c, act) {
+  var co = S.CO[c]; var set = custSet(c);
+  return '<button class="r" data-a="' + act + '" data-v="' + c + '" style="width:100%;border:0;background:none;text-align:start">' + ic('bank') + '<div class="grow"><div class="t">' + t('ways') + ' · ' + (co ? t('diff') : t('dflt')) + '</div><div class="sub">' + (set.length ? set.map(function (m) { return t('m_' + m); }).join(' · ') : t('noneOn')) + '</div></div><span class="muted">›</span></button>';
+}
+function deskCust() {
+  var c = S.cCust;
+  var h = portalChrome('customers') + '<div class="page"><div class="flex" style="gap:8px">' + ['rami', 'noor'].map(function (k) { return seg('cCust', k, c, esc(CUSTS[k].name)); }).join('') + '</div><h1 dir="auto">' + esc(CUSTS[c].name) + '</h1><p class="sub"><span class="num">' + (CUSTS[c].phone || '—') + '</span> · <span class="num">' + CUSTS[c].email + '</span></p><div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:12px;align-items:start">';
+  h += '<section class="box" style="padding:16px"><h2 style="font-size:17px;margin:0 0 10px">' + t('toCollect') + '</h2>' + collectBlock(c) + '</section>';
+  h += '<section class="box" style="padding:16px">';
+  if (S.alt === 'A') h += waysTitle('h3') + (offl() ? '<div class="banner warn">' + ic('offline') + t('offline') + '</div>' : '') + custChoice(c, 'd') + '<div class="sp"></div><div class="rg">' + linkRow(c) + '</div>';
+  else if (S.alt === 'B') h += '<div class="rg">' + custWaysSummaryRow(c, 'custPane') + linkRow(c) + '</div>';
+  else h += '<div class="rg">' + custWaysSummaryRow(c, 'goC') + linkRow(c) + '</div>';
+  h += '</section></div></div>';
+  if (S.alt === 'B' && S.custPane.d) h += drawer(t('ways') + ' · <span dir="auto">' + esc(CUSTS[c].name) + '</span>', (offl() ? '<div class="banner warn">' + ic('offline') + t('offline') + '</div>' : '') + custChoice(c, 'd'), '<button class="btn" data-a="closeAll">' + t('done') + '</button>');
+  return h;
+}
+function phoneCust() {
+  var c = S.cCust;
+  var h = '<div class="p-head"><button class="p-back" aria-label="' + t('back') + '">‹</button><h1 style="font-size:20px" dir="auto">' + esc(CUSTS[c].name) + '</h1></div><div class="p-sec"><p class="lbl">' + t('toCollect') + '</p>' + collectBlock(c);
+  if (S.alt === 'A') h += '<div class="card">' + waysTitle('h3') + custChoice(c, 'p') + '</div><div class="rg">' + linkRow(c) + '</div>';
+  else h += '<div class="rg">' + custWaysSummaryRow(c, S.alt === 'B' ? 'custPane' : 'goC') + linkRow(c) + '</div>';
+  h += '</div>';
+  var overlay = S.alt === 'B' && S.custPane.p ? sheet(t('ways'), (offl() ? '<div class="banner warn">' + ic('offline') + t('offline') + '</div>' : '') + custChoice(c, 'p'), '<button class="btn big wide" data-a="closeAll">' + t('done') + '</button>') : '';
+  return phoneFrame('p', t('phoneLabel'), h, { tab: 'customers', overlay: overlay });
+}
+
+/* ---------- part 3: remind (this send) ---------- */
+function openRemind(f, c) { S.r[f] = { open: true, cust: c, set: custSet(c), pane: false, touched: false }; }
+function message(c, set, lang) {
+  var cu = CUSTS[c]; var docs = DOCS.filter(function (d) { return d.cust === c; }); var biz = tl('profileName', lang);
+  var link = LINKS[c];
+  var lines = docs.map(function (d) { return '• ' + tl('taxInv', lang) + ' ' + d.id + ' · ' + plainAmt(d.amt, d.cur, lang); }).join('\n');
+  var line = (set.length ? tl('viewPay', lang) : tl('stmtLine', lang)) + link;
+  if (lang === 'ar') return 'مرحبًا ' + cu.first + '،\nتذكير ودّي من ' + biz + ' بما لم يُدفع بعد:\n' + lines + '\n' + line + '\nإذا دفعتم، تجاهلوا هذه الرسالة. شكرًا لكم.';
+  if (lang === 'he') return 'שלום ' + cu.first + ',\nתזכורת ידידותית מ' + biz + ' על מה שטרם שולם:\n' + lines + '\n' + line + '\nאם כבר שילמתם, אפשר להתעלם מההודעה. תודה!';
+  return 'Hello ' + cu.first + ',\nA friendly reminder from ' + biz + ' about what is still open:\n' + lines + '\n' + line + "\nIf you've already paid, please ignore this message. Thank you.";
+}
+function waysChips(f) {
+  var r = S.r[f]; var avail = custSet(r.cust); var h = '';
+  if (!bizSet().length) {
+    if (S.alt === 'B') return '<div style="margin:12px 0"><button class="addrow" data-a="rPane">' + t('addWays') + '</button></div>';
+    return '<div style="margin:12px 0"><button class="addrow" data-a="goSetup">' + t('addWays') + '</button></div>';
+  }
+  h += '<div class="between" style="margin-top:12px"><span class="lbl" style="margin:0">' + t('ways') + '</span>' + (S.alt === 'C' ? '<button class="link" data-a="goSetup">' + t('edit') + ' ›</button>' : S.alt === 'B' ? '<button class="link" data-a="rPane">' + t('edit') + '</button>' : '') + '</div>';
+  var pool = bizSet();
+  h += '<div class="chips" role="group" aria-label="' + t('ways') + '">' + pool.map(function (m) { var on = r.set.indexOf(m) >= 0; return '<button class="ch' + (on ? ' on' : '') + '" data-a="rTick" data-v="' + m + '" role="checkbox" aria-checked="' + on + '"' + (offl() ? ' disabled' : '') + '>' + (on ? '✓ ' : '') + t('m_' + m) + '</button>'; }).join('') + '</div>';
+  if (offl()) h += '<div class="sub" style="margin-top:6px">' + ic('pending') + ' ' + t('saveOnline') + '</div>';
+  if (!r.set.length) h += '<div class="sub" style="margin-top:6px">' + t('noneForSend') + '</div>';
+  if (S.alt === 'B' && r.touched && !sameSet(r.set, avail)) h += '<div class="flex" style="flex-wrap:wrap;margin-top:4px"><button class="link" data-a="rKeep">' + t('keepFor', esc(CUSTS[r.cust].first)) + '</button><button class="link" data-a="rDefault">' + t('makeDefault') + '</button></div>';
+  return h;
+}
+function remindBody(f, phone) {
+  var r = S.r[f]; var c = r.cust; var h = '';
+  if (r.pane) return waysTitle('h3') + editor(f, phone);
+  if (offl()) h += '<div class="banner warn">' + ic('offline') + '<span>' + t('offline') + '</span></div>';
+  h += '<div class="rg">' + DOCS.filter(function (d) { return d.cust === c; }).map(function (d) { return '<div class="r"><span class="check on">✓</span><div class="grow"><div class="t">' + t('taxInv') + ' ' + d.id + '</div><div class="sub">' + t('lateBy', daysWord(daysBetween(d.due, TODAY))) + '</div></div>' + fmtAmt(d.amt, d.cur) + '</div>'; }).join('') + '</div>';
+  h += waysChips(f);
+  var lang = CUSTS[c].lang; var text = message(c, r.set, lang);
+  h += '<div class="between" style="margin-top:14px"><span class="lbl" style="margin:0">' + t('message') + '</span><span class="flex">' + ['ar', 'en', 'he'].map(function (l) { return '<span class="seg" style="min-height:28px;padding:2px 9px" aria-pressed="' + (lang === l) + '">' + (l === 'ar' ? 'ع' : l === 'en' ? 'EN' : 'עב') + '</span>'; }).join('') + '</span></div>';
+  h += phone ? '<div class="card" dir="' + (lang === 'en' ? 'ltr' : 'rtl') + '" style="white-space:pre-wrap;font-size:14px;background:var(--surface-2)">' + esc(text) + '</div>' : '<textarea class="input" dir="' + (lang === 'en' ? 'ltr' : 'rtl') + '" aria-label="' + t('message') + '" readonly>' + esc(text) + '</textarea>';
+  h += '<div class="sub" style="margin:8px 2px 4px">' + ic('link') + ' ' + t('stmtLink') + ' · <span class="num">' + LINKS[c] + '</span>' + (S.linkOff && c === 'rami' ? ' <span class="chipx chip-lav">' + t('newLink') + '</span>' : '') + '</div>';
+  return h;
+}
+function remindFoot(f, phone) {
+  var r = S.r[f];
+  if (r.pane) return '<button class="btn' + (phone ? ' big wide' : '') + '" data-a="rPaneDone">' + t('done') + '</button>';
+  var c = CUSTS[r.cust]; var w = phone ? ' wide' : '';
+  return '<button class="btn' + (phone ? ' big wide' : '') + '" data-a="rSend" data-v="whatsapp"' + (c.phone ? '' : ' disabled') + '>' + ph('icon: WhatsApp mark') + ' ' + t('whatsapp') + ' <span class="num small">' + (c.phone || '') + '</span></button><button class="btn sec' + w + '" data-a="rSend" data-v="mail">' + ic('email') + ' ' + t('mail') + '</button><button class="btn sec' + w + '" data-a="rSend" data-v="copy">' + ic('copy') + ' ' + t('copy') + '</button>';
+}
+function owedTable() {
+  var h = '<div class="tabs"><button aria-current="page">' + t('tabCollect') + '</button><button>' + t('tabCollected') + '</button><button>' + t('tabDocs') + '</button></div>';
+  if (S.alt === 'C') h += '<div style="display:flex;justify-content:flex-end;margin:-8px 0 8px"><button class="link" data-a="goSetup">' + ic('bank') + ' ' + t('ways') + '</button></div>';
+  h += '<table class="tbl"><thead><tr><th></th><th></th><th class="amt"></th><th></th></tr></thead><tbody>' + DOCS.map(function (d) { return '<tr><td><b dir="auto">' + esc(CUSTS[d.cust].name) + '</b></td><td>' + t('taxInv') + ' <span class="num">' + d.id + '</span> <span class="chipx chip-over">' + t('lateBy', daysWord(daysBetween(d.due, TODAY))) + '</span></td><td class="amt">' + fmtAmt(d.amt, d.cur) + '</td><td><div class="row-actions"><button class="link" data-a="openR" data-v="' + d.cust + '">' + t('remind') + '</button></div></td></tr>'; }).join('') + '</tbody></table>';
+  return h;
+}
+function deskRemind() {
+  var h = portalChrome('income') + '<div class="page"><h1>' + t('income') + '</h1>' + owedTable() + '</div>';
+  var r = S.r.d;
+  if (r.open) h += drawer(r.pane ? t('ways') : t('remindTitle', '<span dir="auto">' + esc(CUSTS[r.cust].name) + '</span>'), remindBody('d', false), remindFoot('d', false));
+  return h;
+}
+function phoneRemind() {
+  var h = '<div class="p-head"><h1>' + t('income') + '</h1></div><div class="p-tabs"><button aria-current="page">' + t('tabCollect') + '</button><button>' + t('tabCollected') + '</button></div><div class="p-sec"><div class="rg">' + DOCS.map(function (d) { return '<div class="p-row"><div style="flex:1;min-width:0"><b dir="auto">' + esc(CUSTS[d.cust].name) + '</b><div class="sub">' + t('taxInv') + ' <span class="num">' + d.id + '</span> <span class="chipx chip-over">' + t('lateBy', daysWord(daysBetween(d.due, TODAY))) + '</span></div></div><div style="text-align:end">' + fmtAmt(d.amt, d.cur) + '<div><button class="link" data-a="openR" data-v="' + d.cust + '">' + t('remind') + '</button></div></div></div>'; }).join('') + '</div></div>';
+  var r = S.r.p;
+  var overlay = r.open ? sheet(r.pane ? t('ways') : t('remindTitle', '<span dir="auto">' + esc(CUSTS[r.cust].name) + '</span>'), remindBody('p', true), remindFoot('p', true), r.pane) : '';
+  return phoneFrame('p', t('phoneLabel'), h, { tab: 'income', overlay: overlay });
+}
+
+/* ---------- part 4: the customer's page (shared by A/B/C) ---------- */
+function kvCopy(label, value, key) { return '<div class="kv"><div class="grow"><div class="k">' + label + '</div><div class="v" dir="' + (/^[\d\s\-A-Z]+$/.test(value) ? 'ltr' : 'auto') + '" style="text-align:start">' + esc(value) + '</div></div><button class="copybtn" data-a="pubCopy" data-v="' + key + '" aria-label="' + t('copy') + ' ' + label + '">' + ic('copy') + '</button></div>'; }
+function wayBlock(m) {
+  var h = '<div class="way">';
+  if (m === 'link') return h + '<div class="way-h">' + ic('link') + '<div class="t">' + t('m_link') + '</div><button class="btn" data-a="pubOpen" data-v="provider">' + t('pay') + ' ' + ic('external-link') + '</button></div></div>';
+  if (m === 'bank') return h + '<div class="way-h">' + ic('bank') + '<div class="t">' + t('m_bank') + '</div><button class="link" data-a="pubCopy" data-v="all">' + ic('copy') + ' ' + t('copyAll') + '</button></div>' + kvCopy(t('fBank'), t('bankName'), 'bank') + kvCopy(t('fBranch'), '902', 'branch') + kvCopy(t('fAcc'), '12-345678', 'acc') + kvCopy(t('fHolder'), t('holder'), 'holder') + kvCopy(t('fIban'), IBAN, 'iban') + '</div>';
+  if (m === 'cheque') return h + '<div class="way-h">' + ic('cheque') + '<div class="t">' + t('m_cheque') + '</div></div>' + kvCopy(t('payableTo'), S.M.payee, 'payee') + '</div>';
+  if (m === 'cash') return h + '<div class="way-h">' + ph('icon: cash') + '<div class="t">' + t('m_cash') + '<div class="sub" style="font-weight:400">' + t('atOffice') + '</div></div></div></div>';
+  if (m === 'phone') return h + '<div class="way-h">' + ph('icon: phone') + '<div class="t">' + t('m_phone') + '<div class="sub num" style="font-weight:400">' + BIZ_PHONE + '</div></div><button class="btn sec" data-a="pubOpen" data-v="dialer">' + t('call') + '</button></div></div>';
+  return h + '<div class="way-h">' + ph('icon: map-pin') + '<div class="t">' + t('m_office') + '<div class="sub" style="font-weight:400">' + t('address') + '</div>' + (S.M.hours ? '<div class="sub" style="font-weight:400">' + t('hours') + ': ' + esc(S.M.hours) + '</div>' : '') + '</div><button class="btn sec" data-a="pubOpen" data-v="maps">' + t('maps') + ' ' + ic('external-link') + '</button></div></div>';
+}
+function publicPage(c, anchor) {
+  var biz = t('profileName');
+  if (S.state === 'linkoff' && c === 'rami') return '<div class="pub" style="text-align:center;padding-top:80px">' + ph('scene: link-closed (exists)', true) + '<h2>' + t('offTitle') + '</h2><p>' + t('offBody', biz) + '</p><p class="small muted">' + t('made') + '</p></div>';
+  if (offl() && anchor === 'pub') return '<div class="pub"><div class="banner err" role="alert">' + t('failed') + ' <button class="link" data-a="state" data-v="normal">' + t('retry') + '</button></div></div>';
+  var set = pubSet(c); var docs = DOCS.filter(function (d) { return d.cust === c; }); var tot = docs.reduce(function (a, d) { return a + d.amt; }, 0); var cur = docs[0].cur;
+  var h = '<div class="pub"><div class="pub-head"><span class="pub-logo">' + ph('logo') + '</span><div style="flex:1"><div class="pub-biz">' + biz + '</div><div class="small muted">' + t('address') + '</div></div><button class="btn sec" style="min-height:40px;font-size:13px">' + t('download') + '</button></div>';
+  if (set.length) h += '<button class="ways-jump" data-a="jump" data-v="' + anchor + '">' + t('ways') + ' ↓</button><div class="sp"></div>';
+  h += '<div class="pub-sum"><div class="between"><div><b style="font-size:18px">' + t('stTitle') + '</b><div class="small" dir="auto">' + esc(CUSTS[c].name) + ' · ' + cur + '</div><div class="small muted">' + t('asOf', fmtDate(TODAY)) + '</div></div></div><div class="sp"></div><div class="small muted">' + t('balanceOwed') + '</div><div class="due-val"><bdi>' + plainAmt(tot, cur) + '</bdi></div></div>';
+  if (set.length) h += '<section class="ways" id="' + anchor + '-ways"><h2>' + t('ways') + '</h2>' + set.map(wayBlock).join('') + '</section>';
+  h += '<div class="rg stmt-rows" style="margin-top:14px">' + docs.map(function (d) { return '<div class="r"><span class="num small muted">' + d.due.slice(8, 10) + '/' + d.due.slice(5, 7) + '</span><div class="grow">' + t('mvInv') + ' <span class="num small muted">' + d.id + '</span></div><span class="num">+' + plainAmt(d.amt, d.cur) + '</span></div>'; }).join('') + '</div>';
+  h += '<p class="small muted" style="margin-top:14px">' + t('notTax') + '</p><p class="small muted">' + t('made') + '</p></div>';
+  return h;
+}
+function publicPart() {
+  var chips = ' · ' + t('wfSent') + ' ' + seg('pubAge', '12', String(S.pubAge), daysWord(12)) + seg('pubAge', '61', String(S.pubAge), daysWord(61)) + (S.pubAge > 60 ? ' <span class="small">' + t('wfBankHidden') + '</span>' : '');
+  var c = 'rami'; var set = S.sent[c] || custSet(c);
+  var wa = '<div class="bubble-wrap"><div class="wa-top" dir="auto">' + t('profileName') + '</div><div class="wa-bubble" dir="rtl">' + esc(message(c, set, 'ar')).replace(LINKS[c], '<a data-a="openPub">' + LINKS[c] + '</a>') + '</div><p class="small" style="color:#8696a0">' + t('wfTapWa') + '</p></div>';
+  var h = '<div class="phones">' + phoneFrame('w', t('waPhone'), '', { nobar: true, overlay: wa }) + phoneFrame('c', t('custPhone') + chips, publicPage(c, 'pub'), { nobar: true, bodyId: 'pubBody' }) + '</div>';
+  h += '<div><p class="frame-label">' + t('custDesk') + '</p><div class="desk-wrap"><div class="desk" data-frame="cd" style="height:auto;min-height:560px"><div class="desk-bar"><i></i><i></i><i></i><span class="url">mtb3a.com/s#R7kqA2…</span></div><div class="desk-body"><div style="max-width:640px;margin:0 auto">' + publicPage(c, 'pubd') + '</div>' + toastHtml('cd') + '</div></div></div></div>';
+  return h;
+}
+
+/* ---------- actions ---------- */
+function snap() { return JSON.stringify({ M: S.M, CO: S.CO }); }
+var ACT = {
+  tip: function () { S.tip = !S.tip; },
+  tog: function (m, el) {
+    var f = frameOf(el); if (offl() || ro()) return;
+    var on = S.M.on[m] && (m !== 'bank' || S.M.bankOk);
+    if (!on && m === 'bank' && !S.M.bankOk) { S.bankAsk = f; return; }
+    S.undoSnap = snap(); S.M.on[m] = !on; if (m === 'bank' && !on) S.M.bankOk = true;
+    if (S.r[f] && S.r[f].open) S.r[f].set = custSet(S.r[f].cust);
+    showToast(f === 'cprev' ? 'd' : f, t(on ? 'tOff' : 'tOn', t('m_' + m)), 'undoM');
+  },
+  bankYes: function (v, el) { var f = frameOf(el); S.undoSnap = snap(); S.M.on.bank = true; S.M.bankOk = true; S.bankAsk = null; if (S.r[f] && S.r[f].open) S.r[f].set = custSet(S.r[f].cust); showToast(f, t('tOn', t('m_bank')), 'undoM'); },
+  bankNo: function () { S.bankAsk = null; },
+  undoM: function () { if (S.undoSnap) { var o = JSON.parse(S.undoSnap); S.M = o.M; S.CO = o.CO; ['d', 'p'].forEach(function (f) { if (S.r[f].open) S.r[f].set = custSet(S.r[f].cust); }); } S.toast = null; },
+  openPane: function (v, el) { S.paneOpen[frameOf(el)] = true; },
+  closeAll: function (v, el) { var f = frameOf(el); S.paneOpen[f] = false; S.custPane[f] = false; if (S.r[f]) S.r[f] = { open: false }; S.bankAsk = null; },
+  cTab: function (v) { S.cTab = v; },
+  cCust: function (v) { S.cCust = v; },
+  excRemove: function (c, el) { S.undoSnap = snap(); delete S.CO[c]; showToast(frameOf(el), t('dflt') + ' · ' + esc(CUSTS[c].name), 'undoM'); },
+  excAdd: function () { if (!S.CO.yossi && bizSet().length) S.CO.yossi = bizSet().filter(function (m) { return m !== 'link'; }); },
+  coMode: function (v) { var p = v.split('|'); if (p[1] === 'dflt') delete S.CO[p[0]]; else if (!S.CO[p[0]]) S.CO[p[0]] = bizSet().slice(); },
+  coTick: function (v) { var p = v.split('|'); var co = S.CO[p[0]]; var i = co.indexOf(p[1]); if (i >= 0) co.splice(i, 1); else co.push(p[1]); },
+  custPane: function (c, el) { S.cCust = c; S.custPane[frameOf(el)] = true; },
+  goC: function (c) { S.part = 'setup'; S.cCust = c; S.cTab = 'custs'; },
+  goSetup: function (v, el) { var f = frameOf(el); S.r[f] = { open: false }; S.part = 'setup'; },
+  addWays: function (v, el) { if (S.alt === 'B') { S.paneOpen[frameOf(el)] = true; S.part = 'setup'; } else S.part = 'setup'; },
+  openR: function (c, el) { if (ro()) return; openRemind(frameOf(el), c); },
+  rTick: function (m, el) { var r = S.r[frameOf(el)]; var i = r.set.indexOf(m); if (i >= 0) r.set.splice(i, 1); else r.set.push(m); r.set = S.M.order.filter(function (x) { return r.set.indexOf(x) >= 0; }); r.touched = true; },
+  rKeep: function (v, el) { var f = frameOf(el); var r = S.r[f]; S.undoSnap = snap(); S.CO[r.cust] = r.set.slice(); r.touched = false; showToast(f, t('tKept', esc(CUSTS[r.cust].first)), 'undoM'); },
+  rDefault: function (v, el) { var f = frameOf(el); var r = S.r[f]; S.undoSnap = snap(); S.M.order.forEach(function (m) { if (r.set.indexOf(m) < 0 && active(m)) S.M.on[m] = false; }); r.touched = false; showToast(f, t('tDefault'), 'undoM'); },
+  rPane: function (v, el) { S.r[frameOf(el)].pane = true; },
+  rPaneDone: function (v, el) { var r = S.r[frameOf(el)]; r.pane = false; r.set = custSet(r.cust); },
+  rSend: function (ch, el) { var f = frameOf(el); var r = S.r[f]; S.sent[r.cust] = r.set.slice(); S.r[f] = { open: false }; showToast(f, t('toastReminded', esc(CUSTS[r.cust].name)) + (offl() ? ' · ' + t('saveOnline') : '')); },
+  pubAge: function (v) { S.pubAge = +v; },
+  pubCopy: function (v, el) { showToast(frameOf(el), t('copied')); },
+  pubOpen: function (v, el) { showToast(frameOf(el), t('wfOpened', t(v === 'dialer' ? 'wfDialer' : v === 'maps' ? 'wfMaps' : 'wfProvider'))); },
+  openPub: function () { var b = document.getElementById('pubBody'); if (b) b.scrollTop = 0; },
+  jump: function (v) { S.jumpTo = v + '-ways'; }
+};
+var INP = {
+  url: function (v) { S.M.url = v.trim(); },
+  hours: function (v) { S.M.hours = v; },
+  payee: function (v) { S.M.payee = v; }
+};
+
+/* ---------- page ---------- */
+function topBar() {
+  var h = '<header class="wf-top"><div class="wf-title">' + t('wfTitle') + '<small>' + t('wfSub') + '</small></div>';
+  h += '<div class="wf-group" role="group" aria-label="alternative"><span>' + t('wfAlt') + '</span>' + seg('alt', 'A', S.alt, 'A') + seg('alt', 'B', S.alt, 'B') + seg('alt', 'C', S.alt, 'C') + '</div>';
+  h += '<div class="wf-group" role="group" aria-label="part"><span>' + t('wfPart') + '</span>' + seg('part', 'setup', S.part, t('partSetup')) + seg('part', 'customer', S.part, t('partCust')) + seg('part', 'remind', S.part, t('partRemind')) + seg('part', 'public', S.part, t('partPublic')) + '</div>';
+  h += '<div class="wf-group" role="group" aria-label="language"><span>' + t('wfLang') + '</span>' + seg('lang', 'ar', S.lang, 'عربي') + seg('lang', 'en', S.lang, 'EN') + seg('lang', 'he', S.lang, 'עברית') + '</div>';
+  h += '<div class="wf-group" role="group" aria-label="theme"><span>' + t('wfTheme') + '</span>' + seg('theme', 'light', S.theme, t('light')) + seg('theme', 'dark', S.theme, t('dark')) + '</div>';
+  h += '<div class="wf-group" role="group" aria-label="state"><span>' + t('wfState') + '</span>' + seg('state', 'normal', S.state, t('stNormal')) + seg('state', 'none', S.state, t('stNone')) + seg('state', 'phone', S.state, t('stPhone')) + seg('state', 'linkoff', S.state, t('stLinkOff')) + seg('state', 'offline', S.state, t('stOffline')) + '</div>';
+  return h + '<button class="seg" data-a="reset">' + t('reset') + '</button></header>';
+}
+function altCard() {
+  var a = ALTS[S.alt];
+  return '<section class="alt-card" aria-label="alternative"><h2>' + t2(a.name) + (a.rec ? ' <span class="rec">' + t('recommended') + '</span>' : ' <span class="notrec">' + t('recommended') + ': B</span>') + '</h2><p><b>' + t('thesis') + '</b>' + t2(a.thesis) + '</p><p><b>' + t('bestAt') + '</b>' + t2(a.best) + '</p><p><b>' + t('costs') + '</b>' + t2(a.costs) + '</p><p><b>' + t('learns') + '</b>' + t2(a.learns) + '</p></section>';
+}
+function t2(arr) { return arr[LI[S.lang]] || arr[1]; }
+function viewerChips() { return S.part === 'setup' || S.part === 'customer' ? ' · ' + t('wfViewer') + ' ' + seg('viewer', 'owner', S.viewer, t('vOwner')) + seg('viewer', 'acct', S.viewer, t('vAcct')) : ''; }
+function renderPage() {
+  var h = topBar() + '<main class="wf-main">' + altCard() + '<div class="stage">';
+  if (S.part === 'setup') h += deskFrame('app.mtb3a.com/p/rana-studio/' + (S.alt === 'A' ? 'profiles/rana-studio/ways-to-pay' : S.alt === 'B' ? 'profiles/rana-studio/business' : 'ways-to-pay'), deskSetup(), viewerChips()) + '<div class="phones">' + phoneSetup() + '</div>';
+  else if (S.part === 'customer') h += deskFrame('app.mtb3a.com/p/rana-studio/clients/' + S.cCust, deskCust(), viewerChips()) + '<div class="phones">' + phoneCust() + '</div>';
+  else if (S.part === 'remind') h += deskFrame('app.mtb3a.com/p/rana-studio/receivables', deskRemind()) + '<div class="phones">' + phoneRemind() + '</div>';
+  else h += publicPart();
+  return h + '</div></main>';
+}
+function render() {
+  document.documentElement.setAttribute('dir', S.lang === 'en' ? 'ltr' : 'rtl');
+  document.documentElement.setAttribute('lang', S.lang);
+  document.documentElement.setAttribute('data-theme', S.theme);
+  document.getElementById('app').innerHTML = renderPage();
+  if (S.jumpTo) { var el = document.getElementById(S.jumpTo); S.jumpTo = null; if (el && el.scrollIntoView) { try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} } }
+}
+function boot() {
+  document.addEventListener('click', function (ev) {
+    var el = ev.target.closest('[data-a]'); if (!el || el.disabled) return;
+    var a = el.getAttribute('data-a'), v = el.getAttribute('data-v');
+    if (a === 'alt') { S.alt = v; resetFlow(); }
+    else if (a === 'lang') { S.lang = v; resetFlow(); }
+    else if (a === 'theme') S.theme = v;
+    else if (a === 'state') { S.state = v; resetFlow(); }
+    else if (a === 'part') { S.part = v; S.viewer = 'owner'; resetFlow(); }
+    else if (a === 'viewer') { S.viewer = v; S.bankAsk = null; }
+    else if (a === 'reset') resetFlow();
+    else if (a === 'toastClose') S.toast = null;
+    else if (ACT[a]) ACT[a](v, el);
+    else return;
+    savePrefs(); render();
+  });
+  document.addEventListener('input', function (ev) {
+    var el = ev.target; var k = el.getAttribute && el.getAttribute('data-in'); if (!k || !INP[k]) return;
+    INP[k](el.value, el);
+  });
+  document.addEventListener('change', function (ev) {
+    var el = ev.target; var k = el.getAttribute && el.getAttribute('data-in'); if (!k || !INP[k]) return;
+    INP[k](el.value, el); render();
+  });
+  resetFlow(); render();
+}
+boot();
+})();
+</script>
+</body>
+</html>
