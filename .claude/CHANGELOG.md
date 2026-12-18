@@ -126,6 +126,10 @@
 - Why: pen-test hardening (LLM01); the receipt prompts had no data-not-instructions rule and a literal closing tag in OCR text could end the `<receipt>` block.
 - Changed: both system prompts carry the rule; `escapeReceiptText` turns any `</receipt` (any case or spacing) into a lookalike before the text is placed in the block; a suggested vendor name loses control and bidi characters and collapses whitespace. AI_PROMPT_GENERATION not bumped (no re-read of stored reads). Invisible hardening, no flag.
 - Files: `server/src/receipts/ai/{prompt,schema}.ts`, test `receipts/ai/__tests__/injection.test.ts` (instruction, fake closing tag, fake tool call, bidi vendor).
+## 2026-12-18 - Server (MUT-2239, epic MUT-2232): uploads checked by magic bytes on complete
+- Why: pen-test hardening; a file declared PNG or PDF was trusted on the uploader's word (only size and declared type were compared).
+- Changed: `verifyUploadedObject` (the one `complete` check every signed-URL upload goes through: attachments, receipts, MCP `start_receipt_upload`, papers, payslips, Form 101, support files) reads the first 16 bytes and compares them with the declared type (pdf, jpeg, png, heic for payroll); a mismatch is quarantined (remove when no quarantine bucket) and answers the existing 422 UPLOAD_MISMATCH. A declared type outside that table is not sniffed. No new message, flag or route: invisible hardening. ClamAV gate unchanged.
+- Files: `server/src/attachments/{magic-bytes,verify,storage}.ts` (the memory double returns a well-formed header for objects put without bytes), test `attachments/__tests__/verify.test.ts`.
 ## 2026-12-18 - Website QA (MUT-2020, 2021, 2022, epic MUT-2005): release-QA specs for the tools, feature pages, blog and app call to action; copy approval recorded
 
 - Why: the website tools had no QA feature or spec (sprint, no QA); Basel approved the ar/en/he copy on 2026-12-18.
