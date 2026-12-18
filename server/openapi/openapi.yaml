@@ -54607,6 +54607,15 @@ paths:
           required: false
           name: externalId
           in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+            description: "MUT-2222: the name contains this text, case-insensitive (the Customers page's search; a list export passes it)."
+          required: false
+          description: "MUT-2222: the name contains this text, case-insensitive (the Customers page's search; a list export passes it)."
+          name: q
+          in: query
       responses:
         "200":
           description: A page

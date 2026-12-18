@@ -17607,6 +17607,8 @@ export interface paths {
                     status?: components["schemas"]["EntityStatus"];
                     provider?: components["schemas"]["Provider"];
                     externalId?: string;
+                    /** @description MUT-2222: the name contains this text, case-insensitive (the Customers page's search; a list export passes it). */
+                    q?: string;
                 };
                 header?: never;
                 path?: never;
