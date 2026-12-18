@@ -53,7 +53,6 @@ features:
   - id: late-card
     title: Home's weekly Late to pay card names who is late, starts the queue and hides until next week with Undo
     tier: secondary
-    manual: true
     tickets: [MUT-2212]
     paths:
       - src/hosted/pages/home/HomeTodo.tsx

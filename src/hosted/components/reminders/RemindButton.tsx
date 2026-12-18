@@ -28,7 +28,12 @@ export function RemindButton({ profile, customerId, customerName, currency, plac
       >
         {t('hosted.remind.action')}
       </Button>
-      {open && <RemindDrawer profile={profile} customerId={customerId} customerName={customerName} currency={currency} place={place} onClose={() => setOpen(false)} />}
+      {open && (
+        // The drawer renders inside the row's cell, and a click in it bubbles (React tree) to the row: it would open the row's own drawer over this one (release QA found two stacked overlays).
+        <div onClick={(event) => event.stopPropagation()}>
+          <RemindDrawer profile={profile} customerId={customerId} customerName={customerName} currency={currency} place={place} onClose={() => setOpen(false)} />
+        </div>
+      )}
     </>
   );
 }

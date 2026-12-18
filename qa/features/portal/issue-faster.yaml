@@ -44,3 +44,15 @@ features:
     expect:
       - The issue request carries the order number, trimmed
       - Issue from quote opens with the quote's order number filled in (conversion start)
+  - id: save-after-issue
+    title: The next document starts with the customer's last order number, and issuing offers Save for next time
+    tier: secondary
+    tickets: [MUT-2217]
+    steps:
+      - Open the issue form and pick a customer with an earlier order number
+      - Type a line and press Issue
+      - Press Save on the Save for next time sheet
+    expect:
+      - The order number is filled from the customer's last document, with its hint
+      - The sheet lists the typed line, ticked
+      - Save adds the line to the price list and says Added to price list
