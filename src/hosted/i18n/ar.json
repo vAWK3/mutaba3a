@@ -132,6 +132,11 @@
         "label": "المستندات المعروضة",
         "all": "الكل"
       },
+      "state": {
+        "label": "الحالة",
+        "toReview": "للمراجعة",
+        "toReviewCount": "للمراجعة · {count}"
+      },
       "columns": {
         "state": "الحالة"
       },

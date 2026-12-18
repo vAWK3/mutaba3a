@@ -406,8 +406,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   // MUT-2091 (epic MUT-2086): books_check_record_opened, _edited, _deleted, _removed; portal, ios, android.
   '2.195.0': 'eb02d9ddb66d05790fd0e59f0daaf35e4f314065a9cd08625a1cecc9feb8680f',
   '2.196.0': 'de5585d78b58df131eabdc329f0b2d2fdea2ee3879a0832bcedaac64eeddb8ce',
+  // MUT-2073 (epic MUT-1404): money_bucket_opened gains bucket to_review (Income's State filter).
+  '2.197.0': 'a70ece2a598f8d20d41ae6db6b54a9d7a8c1b6d212c5354c073125fc220b85d8',
   // MUT-2136 (epic MUT-1402): category_created {place, group}, category_offer_applied, categories_review_shown|completed|skipped, expense_client_switch_toggled; portal, ios, android.
-  '2.197.0': 'c4cc353eebd0baa3d9fb8ec2637fc7ec5aa01718614e0f19622f56259b814b84',
+  '2.198.0': '24fdad530e8292ed0a4c56857afcfc4c866e4277f744151a4068402d3a3c4725',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

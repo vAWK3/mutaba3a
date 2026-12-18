@@ -444,7 +444,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-600 | Starter gets 3 AI reads a week; the AI-reading nudge has no permanent never-ask, at most 3 asks per person per year (MUT-1647; amends ADR-371 plan gate and ADR-386 d5 for this nudge only), 2026-12-15 | Accepted (Basel, 2026-12-14, MUT-1647 planning answers; written into the log 2026-12-15). Ask design approved 2026-12-14 (wireframe option A + C). | 2026-12-15 |
 | ADR-601 | Business and firm phone bar: Home, Income, Log, Expenses, More; Messages moves into More; a notification bell with an unread dot (MUT-2041, MUT-2061; amends ADR-532 and ADR-487 point 5), 2026-12-15 | Accepted (Basel, 2026-12-15: epic MUT-2041 intake; the bell and Messages-in-More approved the same day, filed as MUT-2061). Not built (epic Backlog; flag `busi… | 2026-12-15 |
 | ADR-602 | The weekly guide mail and the monthly summary are sent without the advertisement label; every owner gets the summary, Starter and Solo with a reason to upgrade (MUT-2048; amends ADR-259; relates to ADR-540, ADR-446), 2026-12-15 | Accepted (Basel, 2026-12-15, MUT-2048 intake and the ADR review). Not built (epic MUT-2048, tickets 2049 to 2055). Basel checked with a lawyer. The risk (Commu… | 2026-12-15 |
-| ADR-603 | Income always opens on Documents, then split or filtered (overrides ADR-457 d7 and ADR-486 d2), 2026-12-15 | Accepted (Basel, 2026-12-15, ADR review D6). Not built (ticket to file). | 2026-12-15 |
+| ADR-603 | Income always opens on Documents, then split or filtered (overrides ADR-457 d7 and ADR-486 d2), 2026-12-15 | Accepted (Basel, 2026-12-15, ADR review D6). Portal built (MUT-2073, wireframe B, 2026-12-18; no QA); phone not built. | 2026-12-15 |
 | ADR-604 | One checkout for the suite: one Stripe account, Barmajiyat Ltd sells, MTB3A's billing is the suite checkout (overrides ADR-547 d12; confirms ADR-514 d6 and ADR-543 d2), 2026-12-15 | Accepted (Basel, 2026-12-15, ADR review D7). Not built. | 2026-12-15 |
 | ADR-605 | Basel personally is the Tax Authority software house and the PDF signer; Barmajiyat Ltd is the seller; Narabnd Studio Ltd has no role (supersedes ADR-286 d1, d4, d5 in part and the Narabnd mentions in ADR-265 d6, ADR-275, ADR-279, ADR-422, ADR-446 d2), 2026-12-15 | Accepted (Basel, 2026-12-08: no company split; restated 2026-12-13 on MUT-1885 and confirmed 2026-12-15, ADR review D15). | 2026-12-15 |
 | ADR-606 | Barmajiyat Identity MFA: Identity Platform is upgraded; Firebase MFA is on for Mthool; MTB3A (MUT-2063) and Malafat (MAL-1708) follow (closes the open note of ADR-541 Identity), 2026-12-15 | Accepted (Basel, 2026-12-15, ADR review D17g). Mthool done; MTB3A and Malafat not built. | 2026-12-15 |
@@ -11376,7 +11376,7 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 
 ## ADR-603: Income always opens on Documents, then split or filtered (overrides ADR-457 d7 and ADR-486 d2), 2026-12-15
 
-**Status:** Accepted (Basel, 2026-12-15, ADR review D6). Not built (ticket to file).
+**Status:** Accepted (Basel, 2026-12-15, ADR review D6). Portal built (MUT-2073, 2026-12-18, no QA); phone not built.
 
 **Override log.**
 - *What changes:* ADR-457 d7 (while the profile issues elsewhere and the invoice inbox answers, Income's tabs read Invoices · N, Owed and the pill's Income opens `/owed/invoices`) and ADR-486 d2 (Income's tabs Owed · Invoices · Received · To issue · Documents, with the pill's Income at `/owed`). *What replaces it:* d1 to d2. *Why:* Basel, 2026-12-15: where the business issues does not change what Income is. *Who/when:* Basel, 2026-12-15.
@@ -11385,6 +11385,7 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 **Decisions.**
 1. The Income destination always opens on Documents, whether the business issues here or elsewhere.
 2. From Documents the person splits or filters (owed, received, to issue, and the rest). The exact tab or filter layout is open and needs a wireframe.
+3. (MUT-2073, Basel picked wireframe B, 2026-12-18) One State filter, no row of tabs: a button beside the list opens All · To collect · Collected · To issue (To attach while the profile issues elsewhere) · To review. To review opens the invoice inbox's own page (not a filter in place); a dot on the button says invoices wait. Scope: business profiles with `business_terms` and issuing set up; the others keep Owed/Received. `?view=owed` stays in an address so an old Receivables link opens To collect, a bare `/owed` is All.
 
 ## ADR-604: One checkout for the suite: one Stripe account, Barmajiyat Ltd sells, MTB3A's billing is the suite checkout (overrides ADR-547 d12; confirms ADR-514 d6 and ADR-543 d2), 2026-12-15
 
@@ -12032,4 +12033,4 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 7. **Every category answers with `otherNames` (MUT-2138)**: a seeded category's names in the other languages (ar, en, he), so the portal's picker (and the phone's) search all three without a copy of the preset table; empty for a name a person typed. Additive on `ExpenseCategory`.
 8. **Server unflagged and additive; clients behind `CATEGORY_SETUP`** (`category_setup` in /v1/me), so portal and phone turn on together. Local mode runs the same routes (format 43 adds the category's `groupKey`).
 
-**Consequences.** One small column on `expense_categories`, one on `organizations`, three routes, analytics contract 2.197.0. More templates add entries and a specific group without moving the general order.
+**Consequences.** One small column on `expense_categories`, one on `organizations`, three routes, analytics contract 2.198.0. More templates add entries and a specific group without moving the general order.

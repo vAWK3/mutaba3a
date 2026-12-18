@@ -48,11 +48,9 @@ describe('destinationOf', () => {
   });
 });
 
-describe('MUT-1296 (Q8): Income opens on Invoices while the profile issues elsewhere and the inbox serves it (P12)', () => {
-  it('incomeFirst sends Income to /owed/invoices; the other destinations and Income without it are unchanged', () => {
-    expect(destinationPath(P, 'income', { incomeFirst: true })).toBe(`/p/${P}/owed/invoices`);
-    expect(destinationPath(P, 'income', { incomeFirst: false })).toBe(`/p/${P}/owed`);
-    expect(destinationPath(P, 'expenses', { incomeFirst: true })).toBe(`/p/${P}/expenses`);
+describe('MUT-2073 (ADR-603): Income always opens on Documents, wherever the business issues (overrides MUT-1296 Q8)', () => {
+  it('the pill sends Income to /owed, never to the invoice inbox', () => {
+    expect(destinationPath(P, 'income')).toBe(`/p/${P}/owed`);
   });
 
   it('both Income paths light Income', () => {

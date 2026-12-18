@@ -19,6 +19,8 @@ export interface MoreAction {
   detail?: string;
   /** MUT-2142: a divider follows this item (the end of the next steps group). */
   dividerAfter?: boolean;
+  /** MUT-2073: the chosen entry of a filter menu (Income's State); marked for the eye and for `aria-current`. */
+  current?: boolean;
 }
 
 export interface MoreActionsMenuProps {
@@ -59,7 +61,8 @@ export function MoreActionsMenu({ label, actions, buttonClassName, panelClassNam
             <button
               type="button"
               role="menuitem"
-              className={`hp-menu-item press${action.tone === 'danger' ? ' hp-menu-item-danger' : ''}`}
+              className={`hp-menu-item press${action.tone === 'danger' ? ' hp-menu-item-danger' : ''}${action.current ? ' hp-menu-item-current' : ''}`}
+              aria-current={action.current ? 'true' : undefined}
               disabled={action.disabled}
               onClick={() => {
                 close(false);

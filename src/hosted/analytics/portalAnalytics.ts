@@ -829,7 +829,7 @@ export function trackTipsLevelChanged(from: TipsLevelName, to: TipsLevelName): v
   void trackPortal('tips_level_changed', { from, to, source: 'settings' });
 }
 
-/** MUT-2138 (contract 2.197.0): a person added a category from a picker. Where, and the group: never the name. */
+/** MUT-2138 (contract 2.198.0): a person added a category from a picker. Where, and the group: never the name. */
 export type CategoryCreatedPlace = 'expense_form' | 'receipt_review' | 'bill' | 'statement' | 'settings';
 export function trackCategoryCreated(place: CategoryCreatedPlace, group: string): void {
   void trackPortal('category_created', { place, group });

@@ -126,6 +126,11 @@
         "label": "המסמכים המוצגים",
         "all": "הכל"
       },
+      "state": {
+        "label": "מצב",
+        "toReview": "לבדיקה",
+        "toReviewCount": "לבדיקה · {count}"
+      },
       "columns": {
         "state": "מצב"
       },
