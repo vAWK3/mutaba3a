@@ -35,7 +35,7 @@ describe('ContactImportSection', () => {
       const url = String(input);
       if (url.endsWith('/v1/contact-imports')) return Promise.resolve(json({ importId: 'i1', rowCount: 2, columns: [{ index: 0, header: 'Name', sample: ['Rami'], suggested: 'name' }, { index: 1, header: 'Tel', sample: ['050'], suggested: 'phone' }] }, 201));
       if (url.endsWith('/preview')) return Promise.resolve(json({ rows: [{ rowIndex: 0, outcome: 'create', name: 'Rami' }, { rowIndex: 1, outcome: 'duplicate', name: 'Olive', why: 'name' }], counts: { create: 1, duplicate: 1, duplicate_in_file: 0, invalid: 0 } }));
-      return Promise.resolve(json({ importId: 'i1', counts: { created: 2, skipped: 0, merged: 0, refused: 0 }, rows: [] }));
+      return Promise.resolve(json({ importId: 'i1', counts: { created: 2, skipped: 1, merged: 0, refused: 0 }, rows: [], notAdded: { header: ['Name', 'Tel'], rows: [{ rowIndex: 2, result: 'skipped', reason: 'DUPLICATE', cells: ['Olive', '051'] }] } }));
     });
     const user = userEvent.setup();
     wrap(<ContactImportSection profile={profile} />);
@@ -48,6 +48,7 @@ describe('ContactImportSection', () => {
     await user.selectOptions(screen.getByTestId('import-decision-1'), 'create');
     expect(screen.getByTestId('import-commit')).toHaveTextContent('Import 2');
     await user.click(screen.getByTestId('import-commit'));
+    expect(await screen.findByTestId('import-download-not-added')).toHaveTextContent('Download the rows not added');
     expect(await screen.findByTestId('import-result')).toHaveTextContent('2 created');
     const body = JSON.parse(String((calls('/commit')[0]![1] as RequestInit).body));
     expect(body).toEqual({ mapping: { name: 0, phone: 1 }, decisions: { '1': 'create' } });

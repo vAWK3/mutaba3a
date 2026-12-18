@@ -1,4 +1,4 @@
-import type { ContactImportCreated, ContactImportDecision, ContactImportField, ContactImportKind, ContactImportMapping, ContactImportPreview } from '../../api/client';
+import type { ContactImportCreated, ContactImportDecision, ContactImportField, ContactImportKind, ContactImportMapping, ContactImportPreview, ContactImportResult } from '../../api/client';
 
 /** MUT-2222 (MUT-2009): the fields a file's column can fill, by kind, in the order the select offers them. */
 export const IMPORT_FIELDS: Record<ContactImportKind, readonly ContactImportField[]> = {
@@ -43,3 +43,16 @@ export function willWrite(preview: ContactImportPreview, chosen: Readonly<Record
 }
 
 export const IMPORT_MAX_BYTES = 5 * 1024 * 1024;
+
+const csvCell = (value: string): string => {
+  // A cell the spreadsheet would read as a formula is written as text.
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+};
+
+/** MUT-2222: the rows not added as a CSV the person can fix and import again: the file's own header and cells, then why. */
+export function notAddedCsv(notAdded: NonNullable<ContactImportResult['notAdded']>, reasonHeader: string): string {
+  const line = (cells: readonly string[]) => cells.map(csvCell).join(',');
+  const body = notAdded.rows.map((r) => line([...r.cells, r.reason ?? r.result]));
+  return `\uFEFF${[line([...notAdded.header, reasonHeader]), ...body].join('\r\n')}\r\n`;
+}

@@ -55,6 +55,8 @@ export interface ContactImportResult {
   importId: string;
   counts: { created: number; skipped: number; merged: number; refused: number };
   rows: { rowIndex: number; result: 'created' | 'skipped' | 'merged' | 'refused'; reason?: string; recordId?: string }[];
+  /** The rows not added with the file's own cells (the commit answer, while the file is kept); absent when every row was added. */
+  notAdded?: { header: string[]; rows: { rowIndex: number; result: 'skipped' | 'refused'; reason?: string; cells: string[] }[] };
 }
 /** MUT-2211 (MUT-2222): a list exported as CSV or Excel. */
 export type ListExportRequest = Schemas['ListExportRequest'];
