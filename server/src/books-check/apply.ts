@@ -307,6 +307,20 @@ async function applyOne(ctx: ApplyContext, finding: BooksCheckFindingRecord, fix
 export interface ApplyChoice {
   expenseId?: string;
   keepIn?: 'here' | 'other';
+  /** MUT-2091: receipts taken out of a same-number group (R2) before it is filed; they are left as they are. */
+  excludeReceiptIds?: readonly string[];
+}
+
+const groupRefusal = (reason: 'NOT_A_GROUP' | 'NOT_IN_GROUP' | 'NOTHING_LEFT') => new ApiError('VALIDATION_FAILED', 'Take out only receipts of this group, and leave one', { field: 'excludeReceiptIds', reason });
+
+/** MUT-2091: the group without the receipts the person took out; at least one must be left to file. */
+function withoutExcluded(finding: BooksCheckFindingRecord, excluded: readonly string[]): BooksCheckFindingRecord {
+  if (finding.action !== 'FILE_TOGETHER') throw groupRefusal('NOT_A_GROUP');
+  const ids = Array.isArray(finding.actionArgs.receiptIds) ? (finding.actionArgs.receiptIds as string[]) : [];
+  if (excluded.some((id) => !ids.includes(id))) throw groupRefusal('NOT_IN_GROUP');
+  const left = ids.filter((id) => !excluded.includes(id));
+  if (left.length === 0) throw groupRefusal('NOTHING_LEFT');
+  return { ...finding, actionArgs: { ...finding.actionArgs, receiptIds: left } };
 }
 
 const notACandidate = (expenseId: string) => new ApiError('VALIDATION_FAILED', 'File onto one of this finding’s matches', { field: 'expenseId', reason: 'NOT_A_CANDIDATE', expenseId });
@@ -317,6 +331,10 @@ const notACandidate = (expenseId: string) => new ApiError('VALIDATION_FAILED', '
  * the unfile step names the expense the receipt went onto.
  */
 function withChoice(finding: BooksCheckFindingRecord, choice: ApplyChoice | undefined): BooksCheckFindingRecord {
+  if (choice?.excludeReceiptIds !== undefined) {
+    if (choice.expenseId !== undefined || choice.keepIn !== undefined) throw groupRefusal('NOT_A_GROUP');
+    return withoutExcluded(finding, choice.excludeReceiptIds);
+  }
   // MUT-1364: R8 never has a default side; any other finding takes none.
   if (finding.action === 'KEEP_ONE_OF_PAIR') {
     if (choice?.expenseId !== undefined) throw notACandidate(choice.expenseId);

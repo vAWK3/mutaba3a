@@ -37,6 +37,8 @@ export interface Side {
   date: string | null;
   /** The receipt's file can be shown now. */
   hasPreview?: boolean;
+  /** MUT-2091: the report's `subjects` name it, so it can open in its drawer (a deleted one is not there). */
+  found: boolean;
 }
 
 /** The cause label (a label, not a sentence; ux §1) with its variables. */
@@ -118,6 +120,7 @@ const receiptSide = (subject: BooksCheckReceiptSubject | undefined, id: string, 
   currency: subject?.currency ?? null,
   date: subject?.date ?? null,
   hasPreview: subject?.hasPreview,
+  found: subject !== undefined,
 });
 
 const expenseSide = (subject: BooksCheckExpenseSubject | undefined, id: string): Side => ({
@@ -128,6 +131,7 @@ const expenseSide = (subject: BooksCheckExpenseSubject | undefined, id: string):
   amountMinor: subject?.amountMinor ?? null,
   currency: subject?.currency ?? null,
   date: subject?.occurredOn ?? null,
+  found: subject !== undefined,
 });
 
 const str = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null);
@@ -232,7 +236,7 @@ export function rowOf(finding: BooksCheckFinding, subjects: BooksCheckSubjects =
     case 'R12': {
       // MUT-1422: a bill past due, or a paid bill with no קבלה: the finding carries what the row draws.
       const id = str(args.billId) ?? '';
-      const side: Side = { role: 'invoice', of: 'expense', id, vendor: str(args.vendor), amountMinor: str(args.amountMinor), currency: str(args.currency), date: finding.rule === 'R11' ? str(args.dueOn) : str(args.paidOn) };
+      const side: Side = { role: 'invoice', of: 'expense', id, vendor: str(args.vendor), amountMinor: str(args.amountMinor), currency: str(args.currency), date: finding.rule === 'R11' ? str(args.dueOn) : str(args.paidOn), found: false };
       const vars = { date: side.date ?? '' };
       return done(side, [side], { key: finding.rule, vars }, { type: 'bill', labelKey: `act.${finding.rule}`, billId: id, pane: finding.rule === 'R11' ? 'pay' : null });
     }
@@ -275,7 +279,7 @@ export function rowOf(finding: BooksCheckFinding, subjects: BooksCheckSubjects =
     case 'R14': {
       // MUT-1662: an owed item written off while its tax invoice stands: the finding carries what the row draws.
       const id = str(args.receivableId) ?? '';
-      const side: Side = { role: 'invoice', of: 'expense', id, vendor: str(args.customerName), amountMinor: str(args.amountMinor), currency: str(args.currency), date: str(args.writtenOffOn) };
+      const side: Side = { role: 'invoice', of: 'expense', id, vendor: str(args.customerName), amountMinor: str(args.amountMinor), currency: str(args.currency), date: str(args.writtenOffOn), found: false };
       return done(side, [side], { key: 'R14', vars: { number: String(args.taxInvoiceNumber ?? '') } }, { type: 'writtenOff', labelKey: 'act.R14' });
     }
     default: {

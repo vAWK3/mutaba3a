@@ -80,7 +80,7 @@ function questionOf(check: ReceiptCheck, receiptId: string): ReviewQuestion | nu
     const original = row.sides.find((s) => s.role === 'original') ?? null;
     const expenseId = original ? subjects.receipts[original.id]?.expenseId : null;
     const expense = expenseId ? subjects.expenses[expenseId] : undefined;
-    const originalExpense: Side | null = expense ? { role: 'expense', of: 'expense', id: expense.id, vendor: expense.vendorName, amountMinor: expense.amountMinor, currency: expense.currency, date: expense.occurredOn } : null;
+    const originalExpense: Side | null = expense ? { role: 'expense', of: 'expense', id: expense.id, vendor: expense.vendorName, amountMinor: expense.amountMinor, currency: expense.currency, date: expense.occurredOn, found: true } : null;
     return { ...base, kind: 'copy', original, originalExpense };
   }
   const others = row.sides.filter((s) => s.of === 'receipt' && s.id !== receiptId);

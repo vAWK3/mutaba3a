@@ -121,6 +121,19 @@ export interface ExpenseDrawerProps {
   onBilled?: () => void;
   /** MUT-1942 (`?paidBy=cheque`): a new expense opens on Cheque, where the profile asks how it was paid and CHEQUES is on. */
   startPaidBy?: 'cheque';
+  /** MUT-2091: an edit was saved; the body's field names say what changed (the Books check re-checks its row). */
+  onSaved?: (expenseId: string, changed: readonly string[]) => void;
+}
+
+/**
+ * MUT-2091: the fields an edit changed. Money, VAT and how it was paid are in the body only when they changed; the rest
+ * are always sent, so they count when they differ from the saved expense (null and missing are the same).
+ */
+function changedKeys(saved: object, body: object): string[] {
+  const before = saved as Record<string, unknown>;
+  return Object.entries(body)
+    .filter(([key, value]) => !(key in before) || (before[key] ?? null) !== (value ?? null))
+    .map(([key]) => key);
 }
 
 /** A new expense's currency (MUT-319): the profile's, when the drawer offers it, else USD (as the income drawer's). */
@@ -128,7 +141,7 @@ function newExpenseCurrency(profileCurrency: Currency | undefined): Currency {
   return profileCurrency && (HOSTED_CURRENCIES as readonly string[]).includes(profileCurrency) ? profileCurrency : 'USD';
 }
 
-export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, onDeleted, canAddClient = false, readOnly = false, onCreated, firm = false, startTyping = false, defaultCurrency, onMove, submitter = false, approvalOn = false, officeReopen = false, startUnpaid = false, onBilled, startPaidBy }: ExpenseDrawerProps) {
+export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, onDeleted, canAddClient = false, readOnly = false, onCreated, firm = false, startTyping = false, defaultCurrency, onMove, submitter = false, approvalOn = false, officeReopen = false, startUnpaid = false, onBilled, startPaidBy, onSaved }: ExpenseDrawerProps) {
   // After-save feedback (R1 via HP1, MUT-91): always from the drawer, the one
   // place that knows a save happened (ADR-057 §4). Delete marks nothing.
   const markSaved = (id: string, confirmed = false) => useSavedFlashStore.getState().markSaved({ kind: 'expense', ids: [id], profileId, ...(confirmed ? { confirmed } : {}) });
@@ -316,6 +329,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
         };
         const updated = await updateMutation.mutateAsync({ expenseId: existingExpense.id, body, version: String(existingExpense.version) });
         checkAfterSave(updated, 'expense', 'typed');
+        if (onSaved) onSaved(updated.id, changedKeys(existingExpense, body));
         if (unpaid.on) {
           if (!(await toBill(updated, values))) return;
           close();

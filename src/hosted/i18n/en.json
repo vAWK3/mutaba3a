@@ -258,7 +258,6 @@
         "lead": "No account?",
         "link": "Request one"
       },
-      "checking": "Checking your session",
       "connectingSlow": "Still connecting…",
       "boot": {
         "title": "Can't reach MTB3A right now",
@@ -367,7 +366,6 @@
       "blocked": "{profiles} has other people working in it and no co-owner. Make one of them a co-owner, or remove them, before you close your account."
     },
     "setup": {
-      "checking": "Checking your link",
       "title": {
         "setup": "Set your password",
         "reset": "Choose a new password",
@@ -1362,7 +1360,6 @@
       "timezoneHint": "It can't be changed later.",
       "create": "Create profile",
       "creating": "Creating…",
-      "checking": "Checking…",
       "created": "{name} is ready",
       "saved": "Profile saved",
       "openNow": "Open now",
@@ -1858,8 +1855,7 @@
         "toastKept": "Copy in {p} deleted",
         "stale": "No longer applies"
       },
-      "dismiss": "Dismiss",
-      "notMatch": "Not a match",
+      "dismiss": "Ignore",
       "undo": "Undo",
       "toast": {
         "R1": "Copy deleted",
@@ -1871,9 +1867,13 @@
         "R7": "Updated",
         "all": "{n} fixed",
         "undone": "Undone",
-        "dismissed": "Dismissed",
+        "dismissed": "Ignored",
         "undoPart": "Undid {a} of {b} · {c} changed since the check",
-        "R20": "Updated"
+        "R20": "Updated",
+        "saved": "Saved",
+        "expenseDeleted": "Expense deleted",
+        "receiptDeleted": "Receipt deleted",
+        "removed": "Removed from the group"
       },
       "changed": "Changed since the check",
       "running": "Checking…",
@@ -1881,7 +1881,7 @@
       "retry": "Try again",
       "offline": "You’re offline.",
       "nothing": "Nothing to fix",
-      "dismissedH": "Dismissed · {n}",
+      "dismissedH": "Ignored · {n}",
       "restore": "Restore",
       "more": "{n} more",
       "toFix": "{n} to fix",
@@ -1922,7 +1922,13 @@
         "starterMatch": "Matching expense found",
         "starterCopy": "Duplicate file",
         "starterPair": "Another document for this payment"
-      }
+      },
+      "remove": "Remove",
+      "removeLabel": "Remove {vendor} from the group",
+      "deleted": "Deleted",
+      "deleteReceipt": "Delete this receipt?",
+      "openRecord": "Open {kind}: {vendor}, {amount}, {date}",
+      "ask": { "copy": "Keep one", "match": "File each receipt onto its expense", "unfiled": "Record or attach", "noreceipt": "Add what's missing", "profiles": "Keep it in one profile", "paywith": "Say how it was paid", "detail": "Fix the details" }
     },
     "linkedDocs": {
       "add": "Link a document",
@@ -2660,7 +2666,6 @@
       }
     },
     "selfService": {
-      "checking": "Checking that you're a person…",
       "sending": "Sending…",
       "check": {
         "failed": "The check that you're a person couldn't run.",
@@ -4295,7 +4300,6 @@
       "forAddress": "For {email} · ends {date}",
       "signIn": "Sign in to accept",
       "create": "Create an account",
-      "checking": "Checking the invite…",
       "signup": {
         "title": "Create an account to accept",
         "email": "Email",
@@ -4364,7 +4368,6 @@
       "name": "Name",
       "password": "Password",
       "continue": "Continue",
-      "checking": "Checking the invitation…",
       "wrongEmail": "This invitation is for {masked}.",
       "signOut": "Sign out and continue",
       "gone": {
@@ -7858,7 +7861,6 @@
       }
     },
     "ownerInvite": {
-      "checking": "Opening the invitation…",
       "invited": "{inviter} invited you to {profile}",
       "handoverInvited": "{inviter} asks you to take over {profile}",
       "forAddress": "For {masked} · ends {date}",

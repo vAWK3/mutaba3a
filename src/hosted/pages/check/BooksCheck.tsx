@@ -11,7 +11,7 @@ import { Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
 import { ErrorIcon } from '../../../components/icons/generated';
 import { useWriteOffOn } from '../../data/writeOffQueries';
-import { countBucket, daysBucket, groupsOf, kindCountsOf, pageStateOf, rowOf, ruleEvent, summaryOf, type Kind, type Row } from '../../data/booksCheckRules';
+import { countBucket, daysBucket, groupsOf, kindCountsOf, pageStateOf, rowOf, ruleEvent, summaryOf, type Kind, type Row, type Side } from '../../data/booksCheckRules';
 import {
   isBooksCheckOff,
   staleReasonOf,
@@ -33,7 +33,10 @@ import { checkReceiptFile } from '../../data/receiptFileRules';
 import { useOnline } from '../../data/useOnline';
 import { useQueryClient } from '@tanstack/react-query';
 import { formatRunTime } from './booksCheckFormat';
-import { Amount, CandidateList, Chip, ReportGroup, SideCard, Spinner, StateScene } from './BooksCheckParts';
+import { Amount, CandidateList, Chip, GroupTitle, RecordLine, ReportGroup, Spinner, StateScene } from './BooksCheckParts';
+import { ExpenseDrawer } from '../../components/ExpenseDrawer';
+import { ReceiptReviewDrawer } from '../views/ReceiptReview';
+import { changedFieldsEvent, removedRow, removedLeftBucket } from './recordChanges';
 import { PairCard, type PairState } from './PairCard';
 import { useMe, useProfile } from '../../session/me';
 import { useAccountWord } from '../../data/useAccountWord';
@@ -145,6 +148,11 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
   }, [allGroups, changedIds]);
   const [chosenExpense, setChosenExpense] = useState<Record<string, string>>({});
   const [dismissedOpen, setDismissedOpen] = useState(false);
+  // MUT-2091 (pick B): the record open in its drawer over the page, R2 receipts taken out of their group, rows re-checking.
+  const [record, setRecord] = useState<{ of: Side['of']; id: string; row: Row } | null>(null);
+  const [removed, setRemoved] = useState<Readonly<Record<string, readonly string[]>>>({});
+  const [checkingIds, setCheckingIds] = useState<ReadonlySet<string>>(new Set());
+  const profile = useProfile();
 
   const shownPairs = useMemo(() => {
     const rows = pairRows.filter((r) => !leavingPairs.has(r.id));
@@ -153,7 +161,9 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
   }, [pairRows, leavingPairs]);
   const allRows = groups.flatMap((g) => g.rows);
   // The detail pane shows the picked row, else the first one that needs the person, else the first.
-  const selected = allRows.find((r) => r.id === pickedId) ?? allRows.find((r) => !r.exact) ?? allRows[0] ?? null;
+  const listed = allRows.find((r) => r.id === pickedId) ?? allRows.find((r) => !r.exact) ?? allRows[0] ?? null;
+  // MUT-2091: an R2 group with receipts taken out is drawn (and applied) without them.
+  const selected = listed && removed[listed.id] ? removedRow(listed, removed[listed.id]!, data.subjects) : listed;
   const running = data.running || run.isPending;
   const idle = online && !running;
   const canAct = !readOnly && idle;
@@ -190,8 +200,9 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
   const onApply = (row: Row) => {
     const expenseId = chosenExpense[row.id];
     const picked = expenseId && expenseId !== row.finding.actionArgs.expenseId ? expenseId : undefined;
+    const excluded = removed[row.id];
     apply.mutate(
-      { finding: row.finding, expenseId: picked },
+      { finding: row.finding, expenseId: picked, ...(excluded && excluded.length > 0 ? { excludeReceiptIds: [...excluded] } : {}) },
       {
         onSuccess: () => {
           trackBooksCheck('books_check_finding_applied', { rule: ruleEvent(row.finding.rule), confidence: row.exact ? 'exact' : 'suggested' });
@@ -294,8 +305,9 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
 
   const onOpen = (row: Row) => {
     const action = row.action;
-    if (action.type === 'review') void navigate({ to: `/p/${profileId}/expenses/receipts/${action.receiptId}` } as never);
-    else if (action.type === 'expense') void navigate({ to: `/p/${profileId}/expenses`, search: { expense: action.expenseId } } as never);
+    // MUT-2091: a next step that is the record itself opens it over the page.
+    if (action.type === 'review') setRecord({ of: 'receipt', id: action.receiptId, row });
+    else if (action.type === 'expense') setRecord({ of: 'expense', id: action.expenseId, row });
     else if (action.type === 'bill') void navigate({ to: `/p/${profileId}/expenses`, search: { view: 'bills', bill: action.billId, ...(action.pane ? { billPane: action.pane } : {}) } } as never);
     else if (action.type === 'statement') void navigate({ to: `/p/${profileId}/expenses/statements${action.readId ? `/${action.readId}` : ''}` } as never);
     else if (action.type === 'cheque') void navigate({ to: `/p/${profileId}/expenses`, search: { view: 'clear' } } as never);
@@ -311,6 +323,62 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
       addFor.current = row;
       fileInput.current?.click();
     }
+  };
+
+  const openRecord = (row: Row, side: Pick<Side, 'of' | 'id'>) => {
+    trackBooksCheck('books_check_record_opened', { rule: ruleEvent(row.finding.rule), record_kind: side.of, read_only: String(readOnly) });
+    setRecord({ of: side.of, id: side.id, row });
+  };
+
+  /** MUT-2091: a record changed in its drawer: its row re-checks itself (a new run); offline or a failed run, it reads Changed since the check. */
+  const recheck = (row: Row) => {
+    const mark = (set: ReadonlySet<string>, on: boolean) => {
+      const next = new Set(set);
+      if (on) next.add(row.id);
+      else next.delete(row.id);
+      return next;
+    };
+    if (!online || run.isPending) return setChangedIds((current) => mark(current, true));
+    setCheckingIds((current) => mark(current, true));
+    run.mutate(undefined, {
+      onSuccess: () => setChangedIds((current) => mark(current, false)),
+      onError: () => setChangedIds((current) => mark(current, true)),
+      onSettled: () => setCheckingIds((current) => mark(current, false)),
+    });
+  };
+
+  const onRecordSaved = (row: Row, changed: readonly string[]) => {
+    trackBooksCheck('books_check_record_edited', { rule: ruleEvent(row.finding.rule), record_kind: 'expense', changed: changedFieldsEvent(changed) });
+    showToast(t('hosted.booksCheck.toast.saved'), { tone: 'info' });
+    recheck(row);
+  };
+
+  const onRecordDeleted = (row: Row, of: Side['of']) => {
+    setRecord(null);
+    trackBooksCheck('books_check_record_deleted', { rule: ruleEvent(row.finding.rule), record_kind: of });
+    showToast(t(of === 'expense' ? 'hosted.booksCheck.toast.expenseDeleted' : 'hosted.booksCheck.toast.receiptDeleted'), { tone: 'info' });
+    recheck(row);
+  };
+
+  /** MUT-2091 (R2): a receipt out of the group, at once; Undo puts it back. Down to one receipt and no expense, nothing is left to group: the row is ignored. */
+  const onRemove = (row: Row, receiptId: string) => {
+    const ids = row.sides.filter((side) => side.of === 'receipt').map((side) => side.id);
+    const left = ids.filter((id) => id !== receiptId).length;
+    trackBooksCheck('books_check_record_removed', { rule: ruleEvent(row.finding.rule), left: removedLeftBucket(left) });
+    const put = (next: readonly string[]) => setRemoved((current) => ({ ...current, [row.id]: next }));
+    const before = removed[row.id] ?? [];
+    if (left < 2 && row.action.type !== 'apply') {
+      dismiss.mutate(row.finding, {
+        onSuccess: () => {
+          setPickedId(null);
+          undoToast(t('hosted.booksCheck.toast.removed'), () => restore.mutate(row.finding));
+        },
+        onError: (error) => onRefused(row, error),
+      });
+      return;
+    }
+    put([...before, receiptId]);
+    undoToast(t('hosted.booksCheck.toast.removed'), () => put(before));
   };
 
   const onFilePicked = (file: File | undefined) => {
@@ -478,6 +546,7 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
               group={group}
               selectedId={selected?.id ?? null}
               changedIds={shownChanged}
+              checkingIds={checkingIds}
               onSelect={setPickedId}
               onExpand={() => setExpanded((current) => new Set(current).add(group.kind))}
             />
@@ -488,6 +557,10 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
             key={selected.id}
             row={selected}
             changed={shownChanged.has(selected.id)}
+            checking={checkingIds.has(selected.id)}
+            openedId={record?.id ?? null}
+            onOpenRecord={(side) => openRecord(selected, side)}
+            onRemove={(receiptId) => onRemove(selected, receiptId)}
             chosen={chosenExpense[selected.id] ?? selected.candidates[0]?.expenseId ?? ''}
             onChoose={(expenseId) => setChosenExpense((current) => ({ ...current, [selected.id]: expenseId }))}
             readOnly={readOnly}
@@ -503,10 +576,7 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
       )}
       {shownPairs.length > 0 && (
         <section className="hp-bc-group" aria-labelledby="hp-bc-pairs-title" data-kind="profiles">
-          <h3 id="hp-bc-pairs-title" className="hp-bc-group-title">
-            {t('hosted.booksCheck.g.profiles')}
-            <span className="hp-bc-group-count"> · {pairRows.length}</span>
-          </h3>
+          <GroupTitle id="hp-bc-pairs-title" kind="profiles" count={pairRows.length} />
           <ul className="hp-bc-pairs">
             {shownPairs.map((row) => {
               const gone = leavingPairs.has(row.id);
@@ -523,6 +593,7 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
                   onKeep={(side) => onKeepIn(row, side)}
                   onBoth={() => onBothRight(row)}
                   onRefresh={startCheck}
+                  {...(row.headline?.found ? { onOpenHere: () => openRecord(row, row.headline!) } : {})}
                 />
               );
             })}
@@ -530,6 +601,34 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
         </section>
       )}
       {dismissedList}
+      {record?.of === 'expense' && (
+        <ExpenseDrawer
+          key={record.id}
+          profileId={profileId}
+          mode="edit"
+          expenseId={record.id}
+          timezone={profile.timezone}
+          firm={profile.business}
+          defaultCurrency={profile.defaultCurrency}
+          readOnly={readOnly}
+          onClose={() => setRecord(null)}
+          onSaved={(_id, changed) => onRecordSaved(record.row, changed)}
+          onDeleted={() => onRecordDeleted(record.row, 'expense')}
+        />
+      )}
+      {record?.of === 'receipt' && (
+        <ReceiptReviewDrawer
+          key={record.id}
+          receiptId={record.id}
+          readOnly={readOnly}
+          onClose={() => setRecord(null)}
+          onDone={() => {
+            setRecord(null);
+            recheck(record.row);
+          }}
+          onDeleted={() => onRecordDeleted(record.row, 'receipt')}
+        />
+      )}
       <input ref={fileInput} type="file" hidden data-testid="books-check-add-receipt" accept="image/jpeg,image/png,application/pdf" onChange={(e) => {
         const file = e.target.files?.[0];
         e.target.value = '';
@@ -542,6 +641,10 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
 function Pane({
   row,
   changed,
+  checking,
+  openedId,
+  onOpenRecord,
+  onRemove,
   chosen,
   onChoose,
   readOnly,
@@ -554,6 +657,10 @@ function Pane({
 }: {
   row: Row;
   changed: boolean;
+  checking: boolean;
+  openedId: string | null;
+  onOpenRecord: (side: Side) => void;
+  onRemove: (receiptId: string) => void;
   chosen: string;
   onChoose: (expenseId: string) => void;
   readOnly: boolean;
@@ -574,17 +681,26 @@ function Pane({
   const accountWord = useAccountWord(useProfile().id);
   const actionVars = 'vars' in action && action.vars ? { ...action.vars, ...(action.vars.accountId !== undefined ? { account: accountWord(action.vars.accountId) ?? '' } : {}) } : {};
   const label = action.type === 'none' ? '' : t(`hosted.booksCheck.${action.labelKey}`, actionVars);
-  const pairLike = row.finding.rule === 'R1' || row.finding.rule === 'R2' || row.finding.rule === 'R5' || row.finding.rule === 'R6';
+  // MUT-2091 (R2): a receipt comes out of the group while two or more are left (one left with no expense ends the group).
+  const receipts = sides.filter((side) => side.of === 'receipt').length;
+  const removable = (side: Side) => row.finding.rule === 'R2' && side.of === 'receipt' && canAct && !changed && receipts >= 2 && (action.type === 'apply' || receipts === 2);
   return (
     <aside className="hp-bc-pane" aria-label={t('hosted.booksCheck.title')} data-rule={row.finding.rule}>
       <div className="hp-bc-sides">
         {sides.map((side) => (
-          <SideCard key={`${side.of}:${side.id}`} side={side} />
+          <RecordLine
+            key={`${side.of}:${side.id}`}
+            side={side}
+            deleted={row.gone && !side.found}
+            opened={openedId === side.id}
+            {...(side.found ? { onOpen: () => onOpenRecord(side) } : {})}
+            {...(removable(side) ? { onRemove: () => onRemove(side.id) } : {})}
+          />
         ))}
       </div>
-      {choosing && <CandidateList candidates={row.candidates} chosen={chosen} onChoose={onChoose} disabled={!canAct} />}
+      {choosing && <CandidateList candidates={row.candidates} chosen={chosen} onChoose={onChoose} disabled={!canAct} onOpen={onOpenRecord} />}
       <p className="hp-bc-pane-meta">
-        <Chip exact={row.exact} changed={changed} />
+        <Chip exact={row.exact} changed={changed} checking={checking} />
         <span className="hp-bc-cause">{r17 ? [r17.headline, r17.meta].filter(Boolean).join(' · ') : cause(row.cause)}</span>
       </p>
       {!readOnly && (
@@ -602,8 +718,9 @@ function Pane({
               {label}
             </Button>
           )}
+          {/* MUT-2091 (Q1): Ignore on every rule (R8 keeps Both are right on its card). */}
           <Button variant="secondary" onClick={onDismiss} disabled={!canAct || changed}>
-            {t(pairLike ? 'hosted.booksCheck.notMatch' : 'hosted.booksCheck.dismiss')}
+            {t('hosted.booksCheck.dismiss')}
           </Button>
         </div>
       )}

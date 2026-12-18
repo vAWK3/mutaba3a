@@ -156,3 +156,31 @@
   .hp-bc-pair[data-leaving='true'] { grid-template-rows: 1fr; }
   .hp-bc-pair[data-leaving='true'] .hp-bc-pair-in { padding-block: var(--space-4); border-width: 1px; }
 }
+
+/* MUT-2091 (pick B): a record the pane names is one button that opens its drawer over the page. Press shows on
+   pointer-down; the record whose drawer is open stays lavender. */
+.hp-bc-record { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.hp-bc-record-open,
+.hp-bc-pair-open { position: relative; width: 100%; text-align: start; font: inherit; color: inherit; border: 1px solid transparent; cursor: pointer; padding-inline-end: var(--space-6); transition: background-color 120ms linear, border-color 120ms linear; }
+.hp-bc-pair-open { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2); padding-inline-end: var(--space-6); background: transparent; border-radius: var(--radius-lg); }
+.hp-bc-record-open:hover,
+.hp-bc-pair-open:hover { border-color: var(--divider); }
+.hp-bc-record-open:active,
+.hp-bc-pair-open:active,
+.hp-bc-record-open[data-open='true'] { background: var(--m-lavender); color: var(--m-lavender-ink); }
+.hp-bc-record-open:focus-visible,
+.hp-bc-pair-open:focus-visible,
+.hp-bc-candidate-open:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.hp-bc-record-chevron { position: absolute; inset-inline-end: var(--space-2); inset-block-start: var(--space-3); color: var(--muted); }
+[dir='rtl'] .hp-bc-record-chevron { transform: scaleX(-1); }
+.hp-bc-record[data-deleted='true'] .hp-bc-side { opacity: 0.6; }
+.hp-bc-record-remove { align-self: flex-start; font-size: var(--text-label); }
+.hp-bc-candidate-line { display: flex; align-items: center; gap: var(--space-2); }
+.hp-bc-candidate-line .hp-bc-candidate { flex: 1; min-width: 0; }
+.hp-bc-candidate-open { position: relative; flex: none; inline-size: 32px; block-size: 32px; border: 0; border-radius: var(--radius-lg); background: transparent; color: var(--muted); cursor: pointer; }
+.hp-bc-candidate-open .hp-bc-record-chevron { inset-inline-end: 8px; inset-block-start: 8px; }
+.hp-bc-group-ask { margin-inline-start: var(--space-2); font-size: var(--text-label); font-weight: var(--weight-normal); color: var(--muted); }
+.hp-bc-chip-checking { display: inline-flex; align-items: center; gap: var(--space-1); }
+@media (prefers-reduced-motion: reduce) {
+  .hp-bc-record-open, .hp-bc-pair-open { transition: none; }
+}

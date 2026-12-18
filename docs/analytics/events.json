@@ -1,5 +1,5 @@
 {
-  "version": "2.194.0",
+  "version": "2.195.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1790,6 +1790,40 @@
       "description": "MUT-1062/MUT-1063: See plans was tapped on the books-check teaser.",
       "properties": {
         "place": { "type": "enum", "values": ["review"], "description": "MUT-1053/1054 (2.41.0): where on the portal it happened when not in the report: review = the receipt review's question. Absent from the report. Named place because surface is a shared property." }
+      }
+    },
+    "books_check_record_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2091/MUT-2094 (epic MUT-2086): a record a Books check row names (an expense or a receipt) was opened in its drawer or sheet over the page.",
+      "properties": {
+        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "r16", "r17", "r18", "r19", "r20", "r21"], "description": "The finding's rule." },
+        "record_kind": { "type": "enum", "values": ["expense", "receipt"], "description": "Which record opened." },
+        "read_only": { "type": "enum", "values": ["true", "false"], "description": "It opened to be read only (a lapsed profile or an accountant)." }
+      }
+    },
+    "books_check_record_edited": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2091/MUT-2094: Save in an expense drawer or sheet opened from the Books check (the server answered 200); the row then re-checks itself.",
+      "properties": {
+        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "r16", "r17", "r18", "r19", "r20", "r21"], "description": "The finding's rule." },
+        "record_kind": { "type": "enum", "values": ["expense"], "description": "The record that was saved." },
+        "changed": { "type": "enum", "values": ["amount", "currency", "date", "supplier", "category", "paid_how", "other", "several", "none"], "description": "What the save changed: one kind of field, several, or none (currency covers a currency changed with its amount)." }
+      }
+    },
+    "books_check_record_deleted": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2091/MUT-2094: a record opened from the Books check was deleted after its confirm (the server answered 204).",
+      "properties": {
+        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "r16", "r17", "r18", "r19", "r20", "r21"], "description": "The finding's rule." },
+        "record_kind": { "type": "enum", "values": ["expense", "receipt"], "description": "Which record was deleted." }
+      }
+    },
+    "books_check_record_removed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2091/MUT-2094: Remove took a receipt out of a same-number group (R2); the receipt itself stays.",
+      "properties": {
+        "rule": { "type": "enum", "values": ["r2"], "description": "The finding's rule." },
+        "left": { "type": "enum", "values": ["one", "two", "three_plus"], "description": "How many receipts the group kept." }
       }
     },
     "books_check_returned": {
