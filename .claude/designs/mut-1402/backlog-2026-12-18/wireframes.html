@@ -1,0 +1,837 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Categories and Expenses Header</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* MUT-1402 backlog wave 2026-12-18: MUT-2136..2139 + MUT-2150. Tokens mirror MColors (Brand v2). */
+:root {
+  --canvas: #FCF6ED; --surface: #FFFCF7; --line: #E6E2ED; --field: #F4F2FB;
+  --ink: #392F4B; --ink2: #564E68; --primary: #795DBA; --primary-solid: #5E439E; --on-primary: #FDF8F0;
+  --lav: #E0D7FF; --lav-ink: #4D387E; --mint: #BAEBD4; --mint-ink: #00513E;
+  --rose: #FFCED5; --rose-ink: #742B35; --butter: #F6E8B3; --butter-ink: #67450A;
+  --shadow: 0 6px 24px rgba(57,47,75,.12); --page: #EFE9F4; --frame: #1c1726; --scrim: rgba(20,14,30,.35);
+  --sans: "IBM Plex Sans Arabic", "Noto Sans Arabic", system-ui, -apple-system, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace; color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --canvas: #221B2D; --surface: #2E273C; --line: #4B435A; --field: #3B334C;
+  --ink: #F4EEE4; --ink2: #BAB3C8; --primary: #BCA9F7; --primary-solid: #C8B7FF; --on-primary: #2B1F3F;
+  --lav: #453A64; --lav-ink: #DBCEFF; --mint: #134E39; --mint-ink: #A5E9CA;
+  --rose: #62313A; --rose-ink: #FFC2CB; --butter: #57451E; --butter-ink: #F0DE99;
+  --shadow: 0 6px 24px rgba(0,0,0,.4); --page: #1A1422; --frame: #0d0a12; --scrim: rgba(0,0,0,.5); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --canvas: #221B2D; --surface: #2E273C; --line: #4B435A; --field: #3B334C;
+  --ink: #F4EEE4; --ink2: #BAB3C8; --primary: #BCA9F7; --primary-solid: #C8B7FF; --on-primary: #2B1F3F;
+  --lav: #453A64; --lav-ink: #DBCEFF; --mint: #134E39; --mint-ink: #A5E9CA;
+  --rose: #62313A; --rose-ink: #FFC2CB; --butter: #57451E; --butter-ink: #F0DE99;
+  --shadow: 0 6px 24px rgba(0,0,0,.4); --page: #1A1422; --frame: #0d0a12; --scrim: rgba(0,0,0,.5); color-scheme: dark }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--page); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.5; padding: 0 16px 48px; }
+.wrap { max-width: 1600px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+h1 { font-size: 22px; margin: 18px 0 0; font-weight: 700; letter-spacing: -0.01em; }
+.sub { color: var(--ink2); margin: 0; max-width: 100ch; font-size: 13px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; min-width: 0; }
+.bar { position: sticky; top: 0; z-index: 50; background: var(--page); padding-block: 10px; display: flex; flex-wrap: wrap; gap: 8px 16px; border-bottom: 1px solid var(--line); }
+.grp { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.grp > span { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink2); }
+.seg { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 2px; flex-wrap: wrap; }
+.seg button { font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--ink2); padding: 4px 10px; border-radius: 999px; cursor: pointer; min-height: 30px; }
+.seg button[aria-pressed="true"] { background: var(--lav); color: var(--lav-ink); font-weight: 600; }
+button { -webkit-tap-highlight-color: transparent; }
+button:active { transform: scale(.97); transition: transform 100ms ease-out; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.rec { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--mint); color: var(--mint-ink); margin-inline-start: 6px; vertical-align: 2px; font-weight: 600; }
+.thesis { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 18px; font-size: 13px; color: var(--ink2); }
+.thesis b { color: var(--ink); font-weight: 600; }
+.thesis h2 { grid-column: 1 / -1; margin: 0; font-size: 17px; color: var(--ink); }
+.stage { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+.scroller { overflow-x: auto; max-width: 100%; min-width: 0; border-radius: 16px; }
+.cap { font-size: 12px; color: var(--ink2); margin: 0 0 6px; }
+.notes { font-size: 13px; color: var(--ink2); }
+.notes ul { margin: 6px 0 0; padding-inline-start: 18px; }
+.notes b { color: var(--ink); }
+
+/* frames */
+.desk { width: 1120px; height: 720px; background: var(--canvas); border: 1px solid var(--line); border-radius: 16px; position: relative; overflow: hidden; }
+.desk.short { height: 600px; }
+.phone { width: 375px; height: 780px; background: var(--canvas); border: 10px solid var(--frame); border-radius: 44px; position: relative; overflow: hidden; flex: none; }
+.mweb { width: 360px; height: 720px; background: var(--canvas); border: 8px solid var(--frame); border-radius: 28px; position: relative; overflow: hidden; flex: none; }
+.notch { position: absolute; top: 0; inset-inline: 0; margin: auto; width: 120px; height: 26px; background: var(--frame); border-radius: 0 0 16px 16px; z-index: 40; }
+.topnav { height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 24px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.topnav .logo { font-weight: 700; }
+.pchip { border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 13px; background: var(--canvas); }
+.grow { flex: 1; }
+.pg { position: absolute; inset: 56px 0 0; overflow: auto; padding: 18px 32px 40px; }
+.head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.head h4 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+.btn { font: inherit; font-size: 14px; border-radius: 12px; padding: 0 14px; min-height: 40px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.btn.pri { background: var(--primary-solid); color: var(--on-primary); border-color: var(--primary-solid); font-weight: 600; }
+.btn.sm { min-height: 32px; font-size: 13px; padding: 0 10px; border-radius: 10px; }
+.btn.block { width: 100%; min-height: 48px; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.lnk { font: inherit; background: none; border: 0; color: var(--primary-solid); font-weight: 600; font-size: 13px; cursor: pointer; padding: 0 4px; min-height: 32px; }
+.muted { color: var(--ink2); font-size: 12px; }
+.amt { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ph { border: 1px dashed var(--ink2); border-radius: 8px; display: inline-grid; place-items: center; font-size: 9px; color: var(--ink2); text-align: center; padding: 2px 4px; line-height: 1.1; background: var(--field); flex: none; }
+.ph.i20 { width: 26px; height: 26px; }
+.ph.i32 { width: 40px; height: 40px; font-size: 9px; }
+.anno { border: 1.5px dashed var(--primary); border-radius: 12px; padding: 8px 12px; color: var(--lav-ink); background: var(--lav); font-size: 12px; margin: 8px 0; }
+
+/* list in pages */
+.tbl { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.tbl th { text-align: start; font-size: 12px; font-weight: 500; color: var(--ink2); padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.tbl td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tbl tr:last-child td { border-bottom: 0; }
+.dim { opacity: .35; pointer-events: none; }
+
+/* drawer */
+.scrim { position: absolute; inset: 56px 0 0; background: var(--scrim); }
+.drawer { position: absolute; top: 56px; bottom: 0; inset-inline-end: 0; width: 460px; background: var(--surface); border-inline-start: 1px solid var(--line); box-shadow: var(--shadow); display: flex; flex-direction: column; }
+.drawer .dh { display: flex; align-items: center; gap: 8px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+.drawer .dh h5 { margin: 0; font-size: 18px; flex: 1; }
+.drawer .db { flex: 1; overflow: auto; padding: 16px 20px; }
+.drawer .df { padding: 12px 20px; border-top: 1px solid var(--line); display: flex; gap: 8px; justify-content: flex-end; }
+
+/* form */
+.f { margin-bottom: 12px; position: relative; }
+.f > .lab { display: block; font-size: 13px; color: var(--ink2); margin-bottom: 4px; }
+.inp { width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: 12px; background: var(--field); padding: 8px 12px; color: var(--ink); font: inherit; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: start; cursor: pointer; }
+.inp.big { font-size: 22px; font-family: var(--mono); min-height: 52px; }
+.inp.ro { background: transparent; cursor: default; }
+.inp .ph { margin-inline-end: 4px; }
+input.inp { cursor: text; }
+.row2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; }
+.sugg { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.sugg span { font-size: 12px; border: 1px dashed var(--line); border-radius: 999px; padding: 2px 10px; color: var(--ink2); }
+.mark { font-size: 11px; color: var(--lav-ink); background: var(--lav); border-radius: 999px; padding: 1px 8px; }
+.ans { display: flex; flex-wrap: wrap; gap: 6px; }
+.ans span { font-size: 13px; border: 1px solid var(--line); background: var(--canvas); border-radius: 12px; min-height: 36px; padding: 0 12px; display: inline-flex; align-items: center; }
+.ans span.on { background: var(--lav); color: var(--lav-ink); border-color: var(--lav-ink); font-weight: 600; }
+.swrow { display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 4px 0 12px; cursor: pointer; background: none; border-inline: 0; width: 100%; font: inherit; color: var(--ink); padding: 0; text-align: start; }
+.swrow .grow { font-size: 14px; }
+.sw { width: 44px; height: 26px; border-radius: 13px; background: var(--line); position: relative; flex: none; transition: background 150ms; }
+.sw::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: inset-inline-start 200ms cubic-bezier(.2,.8,.2,1); }
+.sw.on { background: var(--primary); }
+.sw.on::after { inset-inline-start: 21px; }
+.gone { opacity: .55; }
+.gone .inp { text-decoration: line-through; }
+.rm { font-size: 12px; color: var(--rose-ink); background: var(--rose); border-radius: 999px; padding: 1px 8px; margin-top: 4px; display: inline-block; }
+
+/* picker */
+.pop { position: absolute; inset-inline: 0; top: 70px; z-index: 10; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); max-height: 380px; overflow: auto; padding: 6px; }
+.srch { width: 100%; min-height: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); padding: 6px 10px; font: inherit; color: var(--ink); }
+.gh { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--ink2); padding: 10px 8px 4px; }
+.gh .ph { width: 22px; height: 22px; font-size: 7px; }
+.crow { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 10px; border: 0; background: none; font: inherit; color: var(--ink); border-radius: 8px; cursor: pointer; text-align: start; }
+.crow:hover { background: var(--field); }
+.crow.sel { background: var(--lav); color: var(--lav-ink); font-weight: 600; }
+.crow .alt { color: var(--ink2); font-size: 12px; font-weight: 400; }
+.crow.new { color: var(--primary-solid); font-weight: 600; border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; margin-top: 4px; }
+.newf { border: 1px solid var(--primary); border-radius: 12px; padding: 10px; margin: 6px 4px; background: var(--canvas); }
+.unders { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; align-items: center; }
+.uch { font: inherit; font-size: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink2); border-radius: 999px; min-height: 30px; padding: 0 10px; cursor: pointer; }
+.uch[aria-pressed="true"] { background: var(--lav); color: var(--lav-ink); border-color: transparent; font-weight: 600; }
+.offl { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink2); padding: 10px; }
+
+/* tiles (B) */
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tile { font: inherit; text-align: start; border: 1px solid var(--line); background: var(--canvas); border-radius: 12px; min-height: 48px; padding: 6px 10px; cursor: pointer; color: var(--ink); }
+.tile.sel { background: var(--lav); color: var(--lav-ink); border-color: var(--lav-ink); font-weight: 600; }
+.gcard { border: 1px solid var(--line); border-radius: 14px; padding: 10px; margin-bottom: 10px; background: var(--surface); }
+.gcard .gh { padding: 0 0 6px; font-size: 14px; color: var(--ink); }
+.suppcard { display: flex; gap: 12px; align-items: center; border: 1px solid var(--line); border-radius: 16px; padding: 12px; background: var(--canvas); margin-bottom: 12px; }
+.suppcard .nm { font-size: 17px; font-weight: 600; }
+.more { width: 100%; font: inherit; color: var(--ink2); background: none; border: 0; border-top: 1px solid var(--line); min-height: 44px; text-align: start; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+
+/* sentence (C) */
+.sent { font-size: 20px; line-height: 2.1; margin: 6px 0 14px; }
+.sch { font: inherit; font-size: 17px; border: 0; border-radius: 12px; background: var(--lav); color: var(--lav-ink); padding: 2px 10px; cursor: pointer; font-weight: 600; }
+.sch.empty { background: var(--field); color: var(--ink2); font-weight: 400; border: 1px dashed var(--line); }
+.gtabs { display: flex; gap: 4px; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: none; }
+.gtabs button { font: inherit; font-size: 12px; white-space: nowrap; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink2); min-height: 32px; padding: 0 10px; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; }
+.gtabs button[aria-pressed="true"] { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+.addchips { display: flex; gap: 8px; flex-wrap: wrap; }
+.addchips button { font: inherit; font-size: 13px; border: 1px dashed var(--line); background: none; color: var(--ink2); border-radius: 999px; min-height: 36px; padding: 0 12px; cursor: pointer; }
+
+/* phone */
+.pbody { position: absolute; inset: 0; padding: 44px 16px 16px; }
+.keypad { position: absolute; inset: 44px 0 0; padding: 0 16px; opacity: .35; }
+.keypad .amtbig { font-family: var(--mono); font-size: 44px; text-align: center; margin: 30px 0; }
+.keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.keys span { height: 54px; border-radius: 14px; background: var(--surface); display: grid; place-items: center; font-family: var(--mono); font-size: 20px; }
+.pscrim { position: absolute; inset: 0; background: var(--scrim); }
+.sheet { position: absolute; inset-inline: 0; bottom: 0; background: var(--surface); border-radius: 22px 22px 0 0; box-shadow: var(--shadow); display: flex; flex-direction: column; max-height: 92%; }
+.sheet.full { top: 36px; max-height: none; }
+.grab { width: 36px; height: 5px; border-radius: 3px; background: var(--line); margin: 8px auto 4px; flex: none; }
+.sh { display: flex; align-items: center; gap: 8px; padding: 4px 16px 8px; }
+.sh h5 { margin: 0; font-size: 17px; flex: 1; text-align: center; }
+.sb { flex: 1; overflow: auto; padding: 0 16px 12px; }
+.sf { padding: 10px 16px 18px; border-top: 1px solid var(--line); }
+.prow { display: flex; align-items: center; gap: 10px; min-height: 48px; border-bottom: 1px solid var(--line); width: 100%; background: none; border-inline: 0; border-top: 0; font: inherit; color: var(--ink); padding: 0; text-align: start; cursor: pointer; }
+.prow .k { color: var(--ink2); font-size: 13px; width: 96px; flex: none; }
+.prow .v { flex: 1; }
+.prow .v.empty { color: var(--ink2); }
+.pamt { font-family: var(--mono); font-size: 30px; text-align: center; padding: 6px 0 2px; }
+.chev { color: var(--ink2); }
+[dir="rtl"] .chev { display: inline-block; transform: scaleX(-1); }
+
+/* setup */
+.steps { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--ink2); margin-bottom: 10px; }
+.steps b { color: var(--ink); }
+.cols { columns: 3 260px; column-gap: 12px; }
+.cols .gcard { break-inside: avoid; }
+.rrow { display: flex; align-items: center; gap: 6px; min-height: 36px; border-bottom: 1px dashed var(--line); font-size: 13px; }
+.rrow:last-of-type { border-bottom: 0; }
+.rrow .grow { min-width: 0; }
+.rrow.off .grow { text-decoration: line-through; color: var(--ink2); }
+.x { font: inherit; width: 32px; height: 32px; border-radius: 8px; border: 0; background: none; color: var(--ink2); cursor: pointer; font-size: 16px; }
+.addrow { font: inherit; font-size: 13px; color: var(--primary-solid); background: none; border: 0; min-height: 36px; cursor: pointer; padding: 0; font-weight: 600; }
+.tcard { border: 1px solid var(--line); border-radius: 16px; padding: 16px; background: var(--surface); cursor: pointer; font: inherit; color: var(--ink); text-align: start; display: flex; gap: 12px; align-items: center; width: 100%; margin-bottom: 10px; min-height: 72px; }
+.tcard[aria-pressed="true"] { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary) inset; }
+.chk { width: 22px; height: 22px; border-radius: 6px; border: 2px solid var(--line); display: grid; place-items: center; font-size: 13px; flex: none; }
+.chk.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.gs { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: 14px; max-width: 520px; }
+.gs h6 { margin: 0 0 8px; font-size: 16px; }
+.gsr { display: flex; align-items: center; gap: 10px; min-height: 44px; border-top: 1px solid var(--line); font: inherit; color: var(--ink); background: none; border-inline: 0; border-bottom: 0; width: 100%; text-align: start; cursor: pointer; padding: 0; }
+.tick { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); flex: none; display: grid; place-items: center; font-size: 12px; }
+.tick.on { background: var(--mint); border-color: var(--mint-ink); color: var(--mint-ink); }
+.sugbox { border: 1px solid var(--primary); border-radius: 14px; padding: 8px 12px; margin-bottom: 12px; background: var(--canvas); }
+.sugbox .t { font-size: 12px; color: var(--ink2); font-weight: 600; display: flex; align-items: center; }
+
+/* header (area 3) */
+.trow { display: flex; gap: 2px; align-items: center; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; white-space: nowrap; -webkit-mask-image: linear-gradient(to var(--fadeTo), #000 88%, transparent); mask-image: linear-gradient(to var(--fadeTo), #000 88%, transparent); }
+[dir="ltr"] { --fadeTo: right; } [dir="rtl"] { --fadeTo: left; }
+.desk .trow { -webkit-mask-image: none; mask-image: none; }
+.tab { font: inherit; font-size: 14px; border: 0; background: none; color: var(--ink2); padding: 0 12px; min-height: 44px; cursor: pointer; border-bottom: 2px solid transparent; display: inline-flex; gap: 6px; align-items: center; flex: none; }
+.tab[aria-current="true"] { color: var(--ink); border-bottom-color: var(--primary-solid); font-weight: 600; }
+.cnt { font-family: var(--mono); font-size: 12px; background: var(--field); border-radius: 999px; padding: 0 7px; color: var(--ink2); }
+.tab .sepv { width: 1px; height: 18px; background: var(--line); }
+.vsep { width: 1px; align-self: center; height: 22px; background: var(--line); margin: 0 6px; flex: none; }
+.rline { display: inline-flex; font-size: 13px; color: var(--primary-solid); font-weight: 600; margin: 8px 0 4px; background: none; border: 0; padding: 0; min-height: 32px; cursor: pointer; font-family: inherit; }
+.vchip { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--ink2); border-radius: 999px; padding: 0 12px; min-height: 32px; display: inline-flex; gap: 6px; align-items: center; flex: none; }
+.vchip.on { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.stabs { display: flex; gap: 14px; border-bottom: 1px solid var(--line); margin-bottom: 8px; font-size: 13px; color: var(--ink2); flex-wrap: wrap; }
+.stabs span { padding: 6px 0; }
+.dup { outline: 2px solid var(--rose-ink); outline-offset: 2px; border-radius: 999px; }
+.seg2 { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; padding: 2px; background: var(--surface); }
+.seg2 button { font: inherit; font-size: 12px; border: 0; background: none; color: var(--ink2); padding: 0 10px; min-height: 30px; border-radius: 8px; cursor: pointer; }
+.seg2 button[aria-pressed="true"] { background: var(--lav); color: var(--lav-ink); font-weight: 600; }
+.menu { position: absolute; z-index: 10; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 4px; min-width: 200px; }
+.menu button { display: flex; width: 100%; font: inherit; border: 0; background: none; min-height: 40px; padding: 0 10px; color: var(--ink); cursor: pointer; justify-content: space-between; gap: 10px; border-radius: 8px; }
+.menu button:hover { background: var(--field); }
+.pills { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 4px 0; }
+.pill { font: inherit; font-size: 13px; border: 0; border-radius: 999px; padding: 0 12px; min-height: 36px; background: var(--butter); color: var(--butter-ink); white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; cursor: pointer; flex: none; }
+.gridv { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.rc { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 8px; font-size: 12px; }
+.rc .thumb { height: 90px; border-radius: 8px; margin-bottom: 6px; }
+.mlist .mi { display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rose-ink); display: inline-block; }
+@media (prefers-reduced-motion: reduce) { .sw::after, button:active { transition: none; transform: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>MUT-1402 backlog wave: categories, supplier-first form, Expenses header</h1>
+  <p class="sub">Wireframes for MUT-2136/2137/2138/2139/2150. Three whole alternatives per area. Frames are clickable (switch, picker, New category, remove/undo, tabs). Icons and art are labelled placeholders only. Every string needs Basel's approval; see ux.md §5.</p>
+  <div class="bar" id="bar"></div>
+  <div class="card" id="info"></div>
+  <div class="stage" id="stage"></div>
+  <div class="card notes" id="notes"></div>
+</div>
+<script>
+(function () {
+  'use strict';
+  var LANGS = ['en', 'ar', 'he'];
+  var T = {
+    expenses: ['Expenses', 'المصاريف', 'הוצאות'], addExpense: ['Add expense', 'إضافة مصروف', 'הוספת הוצאה'],
+    amount: ['Amount', 'المبلغ', 'סכום'], date: ['Date', 'التاريخ', 'תאריך'], supplier: ['Supplier', 'المورّد', 'ספק'],
+    category: ['Category', 'التصنيف', 'קטגוריה'], choose: ['Choose a category', 'اختر تصنيفًا', 'בחירת קטגוריה'],
+    search: ['Search or add', 'ابحث أو أضف', 'חיפוש או הוספה'], newCat: ['New category', 'تصنيف جديد', 'קטגוריה חדשה'],
+    under: ['Under', 'ضمن', 'תחת'], add: ['Add', 'إضافة', 'הוספה'], matches: ['Matches', 'يطابق', 'תואם'],
+    offline: ['Offline', 'بلا اتصال', 'אין חיבור'], paidHow: ['How was it paid?', 'كيف دفعت؟', 'איך שולם?'],
+    cash: ['Cash', 'نقداً', 'מזומן'], card: ['Card', 'بطاقة', 'כרטיס אשראי'], cheque: ['Cheque', 'شيك', "צ'ק"],
+    bank: ['Bank transfer', 'تحويل بنكي', 'העברה בנקאית'], unpaid: ['Not paid yet', 'لم تُدفع بعد', 'טרם שולם'],
+    assign: ['Assign to a customer', 'ربط بزبون', 'שיוך ללקוח'], customer: ['Customer', 'الزبون', 'לקוח'],
+    matter: ['Matter', 'الملف', 'תיק'], removed: ['Removed when saved', 'يُزال عند الحفظ', 'יוסר בשמירה'],
+    notes: ['Notes', 'ملاحظات', 'הערות'], save: ['Save', 'حفظ', 'שמירה'], cancel: ['Cancel', 'إلغاء', 'ביטול'],
+    vat: ['VAT', 'الضريبة', 'מע״מ'], more: ['More', 'المزيد', 'עוד'], note: ['Note', 'ملاحظة', 'הערה'],
+    plusCustomer: ['+ Customer', '+ زبون', '+ לקוח'], plusNote: ['+ Note', '+ ملاحظة', '+ הערה'],
+    to: ['to', 'إلى', 'ל'], for: ['for', 'لـ', 'עבור'], all: ['All', 'الكل', 'הכל'],
+    reviewTitle: ['Your categories', 'تصنيفاتك', 'הקטגוריות שלך'], startFrom: ['Start from', 'ابدأ من', 'להתחיל מ'],
+    tplGeneral: ['General', 'عام', 'כללי'], tplFarm: ['Livestock farm', 'مزرعة مواشي', 'משק בעלי חיים'],
+    undo: ['Undo', 'تراجع', 'ביטול'], cont: ['Next', 'التالي', 'הבא'], skip: ['Skip', 'تخطي', 'דילוג'],
+    done: ['Done', 'تم', 'סיום'], gsRow: ['Review categories', 'مراجعة التصنيفات', 'בדיקת הקטגוריות'],
+    getStarted: ['Get started', 'ابدأ', 'התחלה'], suggested: ['Suggested', 'مقترحة', 'מוצעות'],
+    categories: ['Categories', 'التصنيفات', 'קטגוריות'], bizDetails: ['Business details', 'تفاصيل العمل', 'פרטי העסק'],
+    gsCustomer: ['Add a customer', 'إضافة زبون', 'הוספת לקוח'], gsExpense: ['Log an expense', 'تسجيل مصروف', 'רישום הוצאה'],
+    gsInvoice: ['Issue a document', 'إصدار مستند', 'הפקת מסמך'], home: ['Home', 'الرئيسية', 'בית'],
+    oneSuggested: ['1 suggested', 'واحد مقترح', 'אחת מוצעת'],
+    documents: ['Documents', 'مستندات', 'מסמכים'], needs: ['Needs receipt', 'ينقصها إيصال', 'חסרה קבלה'],
+    toClear: ['To clear', 'بانتظار الصرف', 'ממתין לפירעון'], statements: ['Statements', 'كشوفات الحساب', 'דפי חשבון'],
+    booksCheck: ['Books check', 'فحص الدفاتر', 'בדיקת הספרים'], toApprove: ['To approve', 'للموافقة', 'לאישור'],
+    toReview: ['To review', 'للمراجعة', 'לבדיקה'], list: ['List', 'قائمة', 'רשימה'], grid: ['Grid', 'شبكة', 'רשת'],
+    sAll: ['All', 'الكل', 'הכל'], sToPay: ['To pay', 'للدفع', 'לתשלום'], sPaid: ['Paid', 'مدفوع', 'שולם'],
+    upload: ['Upload', 'رفع', 'העלאה'], capture: ['Capture', 'التسجيل', 'רישום']
+  };
+  var G = [
+    { k: 'animals', n: ['Animals', 'المواشي', 'בעלי חיים'], ic: 'animals', nw: true, farm: true },
+    { k: 'workers', n: ['Workers', 'الموظفون', 'עובדים'], ic: 'employees', nw: false },
+    { k: 'vehicles', n: ['Vehicles & transport', 'المركبات والنقل', 'רכב והובלה'], ic: 'truck', nw: true },
+    { k: 'upkeep', n: ['Farm upkeep', 'صيانة المزرعة', 'אחזקת המשק'], ic: 'tools', nw: true, farm: true },
+    { k: 'workplace', n: ['Workplace', 'مكان العمل', 'מקום העבודה'], ic: 'workplace', nw: true },
+    { k: 'tech', n: ['Tech', 'أجهزة وبرامج', 'טכנולוגיה'], ic: 'devices', nw: true },
+    { k: 'services', n: ['Services & fees', 'خدمات ورسوم', 'שירותים ועמלות'], ic: 'services', nw: true },
+    { k: 'marketing', n: ['Marketing', 'التسويق', 'שיווק'], ic: 'megaphone', nw: true },
+    { k: 'other', n: ['Other', 'أخرى', 'אחר'], ic: 'tag', nw: false }
+  ];
+  // f: farm template entry; off: general entry the farm template starts unticked (X2); emp: Employee expenses
+  var C = [
+    { id: 'livestock', g: 'animals', f: 1, n: ['Livestock purchases', 'شراء مواشي', 'קניית בעלי חיים'] },
+    { id: 'feed', g: 'animals', f: 1, n: ['Feed', 'أعلاف', 'מספוא'] },
+    { id: 'vet', g: 'animals', f: 1, n: ['Vet & medicine', 'بيطري وأدوية', 'וטרינר ותרופות'] },
+    { id: 'breeding', g: 'animals', f: 1, n: ['Breeding', 'تلقيح وتربية', 'הרבעה'] },
+    { id: 'barn', g: 'animals', f: 1, n: ['Barn supplies', 'مستلزمات الحظيرة', 'ציוד לדיר'] },
+    { id: 'salaries', g: 'workers', n: ['Salaries', 'رواتب وأجور', 'שכר'] },
+    { id: 'empexp', g: 'workers', emp: 1, n: ['Employee expenses', 'مصاريف الموظفين', 'הוצאות עובדים'] },
+    { id: 'labour', g: 'workers', f: 1, n: ['Day labour & contractors', 'عمّال يوميّون ومقاولون', 'עבודות חוץ וקבלנים'] },
+    { id: 'trucking', g: 'vehicles', f: 1, n: ['Trucking', 'نقل وشحن', 'הובלות'] },
+    { id: 'fuel', g: 'vehicles', f: 1, n: ['Fuel', 'وقود', 'דלק'] },
+    { id: 'vehicle', g: 'vehicles', f: 1, n: ['Vehicle upkeep', 'صيانة المركبات', 'אחזקת רכב'] },
+    { id: 'travel', g: 'vehicles', n: ['Travel & transport', 'السفر والمواصلات', 'נסיעות ותחבורה'] },
+    { id: 'repairs', g: 'upkeep', f: 1, n: ['Repairs & maintenance', 'صيانة وتصليحات', 'אחזקה ותיקונים'] },
+    { id: 'landrent', g: 'upkeep', f: 1, n: ['Land & barn rent', 'إيجار أرض وحظيرة', 'שכירות קרקע ומבנים'] },
+    { id: 'rent', g: 'workplace', off: 1, n: ['Office rent', 'إيجار المكتب', 'שכירות משרד'] },
+    { id: 'utilities', g: 'workplace', n: ['Utilities', 'المرافق', 'שירותי תשתית'] },
+    { id: 'supplies', g: 'workplace', n: ['Office supplies', 'مستلزمات المكتب', 'ציוד משרדי'] },
+    { id: 'equipment', g: 'workplace', n: ['Equipment & hardware', 'المعدات والأجهزة', 'ציוד וחומרה'] },
+    { id: 'software', g: 'tech', n: ['Software & subscriptions', 'البرمجيات والاشتراكات', 'תוכנות ומנויים'] },
+    { id: 'ai', g: 'tech', off: 1, n: ['AI services', 'خدمات الذكاء الاصطناعي', 'שירותי בינה מלאכותית'] },
+    { id: 'cloud', g: 'tech', off: 1, n: ['Cloud & hosting', 'الاستضافة والسحابة', 'ענן ואחסון'] },
+    { id: 'comms', g: 'tech', n: ['Communication', 'الاتصالات', 'תקשורת'] },
+    { id: 'pro', g: 'services', n: ['Professional services', 'الخدمات المهنية', 'שירותים מקצועיים'] },
+    { id: 'insurance', g: 'services', n: ['Insurance', 'التأمين', 'ביטוח'] },
+    { id: 'bankfees', g: 'services', n: ['Bank fees', 'رسوم بنكية', 'עמלות בנק'] },
+    { id: 'taxes', g: 'services', n: ['Taxes & licences', 'الضرائب والتراخيص', 'מסים ורישיונות'] },
+    { id: 'ads', g: 'marketing', n: ['Marketing & ads', 'التسويق والإعلانات', 'שיווק ופרסום'] },
+    { id: 'hosp', g: 'other', f: 1, n: ['Hospitality', 'ضيافة', 'כיבודים'] },
+    { id: 'other', g: 'other', fixed: 1, n: ['Other', 'أخرى', 'אחר'] }
+  ];
+  var SUP = {
+    feed: ['Abu Saleh Feed', 'أعلاف أبو صالح', 'מספוא אבו סאלח'],
+    vet: ['Dr. Nasser Vet Clinic', 'عيادة د. ناصر البيطرية', 'מרפאה וטרינרית ד״ר נאסר'],
+    truck: ['Haddad Trucking', 'نقليات حداد', 'הובלות חדאד'],
+    fuel: ['Delek Shefa-Amr', 'دلك شفاعمرو', 'דלק שפרעם'],
+    bezeq: ['Bezeq', 'بيزك', 'בזק']
+  };
+  var CUST = ['Al-Amal Butchery', 'ملحمة الأمل', 'אטליז אל-אמל'];
+  var FARM = ['Al-Marj Sheep Farm', 'مزرعة المرج', 'משק אל-מרג׳'];
+  var LAW = ['Khoury Law Office', 'مكتب خوري للمحاماة', 'משרד עו״ד חורי'];
+  var MATTER = ['Lease dispute 2026/14', 'نزاع إيجار 2026/14', 'סכסוך שכירות 2026/14'];
+  var DATES = { d12: ['12 Dec', '12 كانون الأول', '12 בדצמ׳'], d15: ['15 Dec', '15 كانون الأول', '15 בדצמ׳'], d16: ['16 Dec', '16 كانون الأول', '16 בדצמ׳'], d17: ['17 Dec', '17 كانون الأول', '17 בדצמ׳'], d18: ['18 Dec', '18 كانون الأول', '18 בדצמ׳'] };
+
+  var AREAS = {
+    1: { name: 'Expense form', states: [['new', 'New expense'], ['picker', 'Picker open'], ['newcat', 'New category'], ['twin', 'Name in another language'], ['customer', 'Has a customer'], ['turnoff', 'Switch turned off'], ['offline', 'Offline phone'], ['malafat', 'Malafat profile'], ['accountant', 'Accountant']] },
+    2: { name: 'Categories in setup', states: [['setup', 'Setup step'], ['general', 'Template: General'], ['getstarted', 'Get started row'], ['offer', 'Existing profile: Employee expenses'], ['offline', 'Offline phone']] },
+    3: { name: 'Expenses header', states: [['after', 'After'], ['before', 'Before (today)'], ['grid', 'Documents · Grid'], ['quiet', 'Nothing waiting'], ['local', 'Signed out / no review_inbox']] }
+  };
+  var ALTS = {
+    1: {
+      A: { t: 'Quiet switch, picker in place', rec: true, best: 'Fewest decisions; smallest change from today; one picker for drawer, review, bill and statement.', costs: 'A long farm list scrolls inside the dropdown on desktop.', learns: 'QuickBooks (payee first, customer last), FreshBooks (inline + Create, Assign to client).' },
+      B: { t: 'Supplier card, category panel', best: 'Browsing a long list; big targets in the barn; the supplier visibly brings its category.', costs: 'An extra pane for every category change; More hides Notes too.', learns: 'Wafeq / Xero contact default account, Expensify category screen.' },
+      C: { t: 'Sentence and chips', best: 'Repeat entries in seconds; the shortest form.', costs: 'No switch (departs from the pilot\'s ask); group tabs hide other groups\' hits; sentence order is fragile in three languages.', learns: 'Morning\'s minimal form (no client), chip-based quick entry.' }
+    },
+    2: {
+      A: { t: 'One step with a template switch', rec: true, best: 'Meets every AC on one screen; the same content in setup, Get started and Categories.', costs: 'One more step in signup.', learns: 'Qoyod per-industry charts, Wave / QBO seeding by business type, done openly.' },
+      B: { t: 'Pick a template, then tick', best: 'An explicit template choice; the offer meets people where they log.', costs: 'Two screens in signup; a row in the picker nobody asked for.', learns: 'Morning\'s "add from the index", QBO industry pick.' },
+      C: { t: 'No signup step; Get started owns it', best: 'Shortest signup; one door for new and existing profiles.', costs: 'Misses the AC "shows once during setup"; people who ignore Get started never see it.', learns: 'Wave / QBO silent seeding plus our Get started.' }
+    },
+    3: {
+      A: { t: 'One row, To review as a line', rec: true, best: 'One row, each place once, same pattern as Income (MUT-1491).', costs: 'Six items scroll inside the row at 360 px.', learns: 'Income ReviewLine, tab rows in Gmail / GitHub.' },
+      B: { t: 'Views row + More', best: 'Fits 360 px without scrolling; views and pages grouped apart.', costs: 'Three places one tap deeper; a count hides behind More.', learns: 'Linear / Notion overflow menus.' },
+      C: { t: 'Documents page, problem pills', best: 'Status only when wrong; calmest when nothing waits.', costs: 'Places appear and vanish; Statements moves to the header; To review becomes a pill.', learns: 'Dext inbox counts, Ramp "Missing items".' }
+    }
+  };
+
+  var S = { area: 1, alt: 'A', lang: 'en', theme: 'light', st: 'new' };
+  var U = {};
+  function store(k, v) { try { if (v === undefined) return window.localStorage.getItem(k); window.localStorage.setItem(k, v); } catch (e) { return null; } return null; }
+  function li() { return LANGS.indexOf(S.lang); }
+  function t(k) { var r = T[k]; return r ? r[li()] : k; }
+  function nm(a) { return a[li()]; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function ph(label, cls) { return '<span class="ph ' + (cls || 'i20') + '">[D? icon: ' + esc(label) + ']</span>'; }
+  function gIcon(g) { var gg = gBy(g); return gg.nw ? ph(gg.ic) : '<span class="ph i20" style="border-style:solid">' + gg.ic + '.svg</span>'; }
+  function gBy(k) { for (var i = 0; i < G.length; i++) if (G[i].k === k) return G[i]; return G[G.length - 1]; }
+  function cBy(id) { var all = C.concat(U.created || []); for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i]; return null; }
+  function money(n) { return '<bdi class="amt" dir="ltr">₪ ' + n + '</bdi>'; }
+
+  function resetUI() {
+    var st = S.st;
+    U = { created: [], cat: 'feed', supp: 'feed', amount: '4,860', sw: false, cust: false, pick: false, q: '', creating: false, under: 'animals', more: false, removed: {}, tpl: 'farm', added: {}, step: 1, offer: true, gsOpen: false, gsDone: false, menu: false, layout: 'list', view: 'documents' };
+    if (S.area === 1) {
+      if (st === 'picker') { U.pick = true; U.cat = null; U.supp = 'vet'; U.amount = '620'; }
+      if (st === 'newcat') { U.pick = true; U.q = S.lang === 'ar' ? 'تغطيس' : S.lang === 'he' ? 'טבילה' : 'Dipping'; U.creating = true; U.under = 'animals'; U.supp = 'vet'; U.amount = '620'; U.cat = null; }
+      if (st === 'twin') { U.pick = true; U.q = S.lang === 'ar' ? 'Feed' : 'أعلاف'; U.cat = null; }
+      if (st === 'customer') { U.sw = true; U.cust = true; U.supp = 'truck'; U.cat = 'trucking'; U.amount = '1,150'; }
+      if (st === 'turnoff') { U.sw = false; U.cust = true; U.supp = 'truck'; U.cat = 'trucking'; U.amount = '1,150'; }
+      if (st === 'offline') { U.pick = true; U.cat = null; U.q = ''; }
+      if (st === 'malafat') { U.sw = true; U.supp = 'bezeq'; U.cat = 'comms'; U.amount = '129'; }
+      if (st === 'accountant') { U.supp = 'truck'; U.cat = 'trucking'; U.amount = '1,150'; }
+    }
+    if (S.area === 2) {
+      if (st === 'general') U.tpl = 'general';
+      if (st === 'setup' || st === 'offline') { U.removed = {}; }
+      U.step = (S.alt === 'B' && st === 'setup') ? 1 : 2;
+    }
+    if (S.area === 3) { if (st === 'grid') U.layout = 'grid'; }
+  }
+
+  // ---------- top bar ----------
+  function segHtml(label, act, opts, cur) {
+    return '<div class="grp"><span>' + label + '</span><div class="seg" role="group" aria-label="' + label + '">' + opts.map(function (o) {
+      return '<button type="button" data-act="' + act + '" data-v="' + o[0] + '" aria-pressed="' + (String(o[0]) === String(cur)) + '">' + esc(o[1]) + '</button>';
+    }).join('') + '</div></div>';
+  }
+  function renderBar() {
+    var a = AREAS[S.area];
+    document.getElementById('bar').innerHTML =
+      segHtml('Area', 'area', [[1, '1 Expense form'], [2, '2 Categories in setup'], [3, '3 Expenses header']], S.area) +
+      segHtml('Alternative', 'alt', [['A', 'A' + (ALTS[S.area].A.rec ? ' ★' : '')], ['B', 'B'], ['C', 'C']], S.alt) +
+      segHtml('Language', 'lang', [['en', 'English'], ['ar', 'العربية'], ['he', 'עברית']], S.lang) +
+      segHtml('Theme', 'theme', [['light', 'Light'], ['dark', 'Dark']], S.theme) +
+      segHtml('State', 'st', a.states, S.st);
+  }
+  function renderInfo() {
+    var a = ALTS[S.area][S.alt];
+    document.getElementById('info').innerHTML = '<div class="thesis"><h2>' + S.area + S.alt + ' · ' + esc(a.t) + (a.rec ? '<span class="rec">Recommended</span>' : '') + '</h2>' +
+      '<div><b>Best at:</b> ' + esc(a.best) + '</div><div><b>Costs:</b> ' + esc(a.costs) + '</div><div><b>Learns from:</b> ' + esc(a.learns) + '</div></div>';
+  }
+
+  // ---------- category list (shared) ----------
+  function matchAny(c, q) { var s = q.toLowerCase(); return c.n.some(function (x) { return x.toLowerCase().indexOf(s) >= 0; }); }
+  function exactAny(c, q) { var s = q.trim().toLowerCase(); return c.n.some(function (x) { return x.toLowerCase() === s; }); }
+  function visibleCats() { return C.filter(function (c) { return !c.off; }).concat(U.created); }
+  function catListHtml(mode, onlyGroup) {
+    var q = U.q.trim(); var offline = S.st === 'offline' && mode !== 'dropdown';
+    var cats = visibleCats(); var h = '';
+    var exact = q ? cats.filter(function (c) { return exactAny(c, q); }) : [];
+    if (exact.length) {
+      h += '<div class="gh">' + t('matches') + '</div>';
+      exact.forEach(function (c) { h += catRow(c, true); });
+    } else {
+      G.forEach(function (g) {
+        if (onlyGroup && onlyGroup !== 'all' && g.k !== onlyGroup) return;
+        var rows = cats.filter(function (c) { return c.g === g.k && (!q || matchAny(c, q)); });
+        if (!rows.length) return;
+        if (mode === 'tiles') {
+          h += '<div class="gcard"><div class="gh">' + gIcon(g.k) + esc(nm(g.n)) + '</div><div class="tiles">' + rows.map(function (c) {
+            return '<button type="button" class="tile' + (U.cat === c.id ? ' sel' : '') + '" data-act="pickcat" data-v="' + c.id + '">' + esc(nm(c.n)) + '</button>'; }).join('') + '</div></div>';
+        } else {
+          h += '<div class="gh">' + gIcon(g.k) + esc(nm(g.n)) + '</div>' + rows.map(function (c) { return catRow(c, false); }).join('');
+        }
+      });
+    }
+    if (offline) {
+      h += '<div class="offl"><span class="ph i20" style="border-style:solid">offline.svg</span>' + t('offline') + '</div>';
+    } else if (!exact.length && S.st !== 'accountant') {
+      if (U.creating) h += newForm();
+      else h += '<button type="button" class="crow new" data-act="startnew"><span class="ph i20" style="border-style:solid">add.svg</span>' + (q ? esc(t('newCat')) + ' «' + esc(q) + '»' : esc(t('newCat'))) + '</button>';
+    }
+    return h;
+  }
+  function catRow(c, showAlt) {
+    var alt = '';
+    if (showAlt) { var mine = nm(c.n); var other = c.n.filter(function (x) { return x !== mine && x.toLowerCase() === U.q.trim().toLowerCase(); })[0]; if (other) alt = ' <span class="alt">· ' + esc(other) + '</span>'; }
+    return '<button type="button" class="crow' + (U.cat === c.id ? ' sel' : '') + '" data-act="pickcat" data-v="' + c.id + '"><span class="grow">' + esc(nm(c.n)) + alt + '</span>' + (U.cat === c.id ? '<span class="ph i20" style="border-style:solid">check.svg</span>' : '') + '</button>';
+  }
+  function newForm() {
+    return '<div class="newf"><input class="srch" id="newname" aria-label="' + esc(t('newCat')) + '" value="' + esc(U.q) + '">' +
+      '<div class="unders"><span class="muted">' + t('under') + '</span>' + G.map(function (g) {
+        return '<button type="button" class="uch" data-act="under" data-v="' + g.k + '" aria-pressed="' + (U.under === g.k) + '">' + esc(nm(g.n)) + '</button>'; }).join('') + '</div>' +
+      '<div style="display:flex;gap:6px;justify-content:flex-end"><button type="button" class="btn sm" data-act="cancelnew">' + t('cancel') + '</button><button type="button" class="btn sm pri" data-act="addnew">' + t('add') + '</button></div></div>';
+  }
+  function catLabel() { var c = U.cat && cBy(U.cat); return c ? esc(nm(c.n)) : '<span class="muted">' + t('choose') + '</span>'; }
+  function catLabelWithIcon() { var c = U.cat && cBy(U.cat); return c ? gIcon(c.g) + '<span class="grow">' + esc(nm(c.n)) + '</span>' : '<span class="grow muted">' + t('choose') + '</span>'; }
+
+  // ---------- area 1 ----------
+  function profileName() { return S.st === 'malafat' ? nm(LAW) : nm(FARM); }
+  function topnav() { return '<div class="topnav"><span class="logo">MTB3A</span><span class="pchip">' + esc(profileName()) + '</span><span class="grow"></span><span class="muted">' + t('expenses') + '</span></div>'; }
+  function bgList() {
+    return '<div class="pg dim"><div class="head"><h4>' + t('expenses') + '</h4></div><table class="tbl"><tbody>' +
+      [['feed', 'feed', '4,860'], ['vet', 'vet', '620'], ['truck', 'trucking', '1,150'], ['fuel', 'fuel', '380']].map(function (r) {
+        return '<tr><td>' + esc(nm(SUP[r[0]])) + '</td><td>' + esc(nm(cBy(r[1]).n)) + '</td><td>' + money(r[2]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  }
+  function custBlock(phone) {
+    if (!U.sw && !U.cust) return '';
+    var gone = !U.sw && U.cust;
+    var h = '<div class="' + (gone ? 'gone' : '') + '">';
+    if (S.st === 'malafat') {
+      h += field(t('customer'), '<span class="grow">' + esc(nm(CUST)) + '</span>', 'cust') + field(t('matter'), '<span class="grow">' + esc(nm(MATTER)) + '</span>', 'matter');
+    } else {
+      h += field(t('customer'), U.cust ? '<span class="grow">' + esc(nm(CUST)) + '</span>' : '<span class="grow muted">' + esc(t('customer')) + '…</span>', 'cust');
+    }
+    if (gone) h += '<span class="rm">' + t('removed') + '</span>';
+    return h + '</div>';
+  }
+  function field(label, inner, id, cls) { return '<div class="f"><span class="lab">' + esc(label) + '</span><div class="inp ' + (cls || '') + '" id="' + (id || '') + '">' + inner + '</div></div>'; }
+  function swRow() {
+    var ro = S.st === 'accountant';
+    return '<button type="button" class="swrow" ' + (ro ? 'disabled' : 'data-act="sw"') + ' role="switch" aria-checked="' + U.sw + '"><span class="grow">' + t('assign') + '</span><span class="sw' + (U.sw ? ' on' : '') + '"></span></button>';
+  }
+  function paidRow() { return '<div class="f"><span class="lab">' + t('paidHow') + '</span><div class="ans"><span>' + t('cash') + '</span><span>' + t('card') + '</span><span>' + t('cheque') + '</span><span class="on">' + t('bank') + '</span><span>' + t('unpaid') + '</span></div></div>'; }
+  function suppVal() { return esc(nm(SUP[U.supp])); }
+
+  function portalA() {
+    var ro = S.st === 'accountant';
+    var catField = '<div class="f"><span class="lab">' + t('category') + '</span><button type="button" class="inp" ' + (ro ? 'disabled' : 'data-act="pick"') + ' aria-expanded="' + U.pick + '"><span class="grow" style="display:flex;gap:8px;align-items:center">' + catLabel() + '</span><span class="chev">▾</span></button>' +
+      (U.pick ? '<div class="pop"><input class="srch" id="q" placeholder="' + esc(t('search')) + '" value="' + esc(U.q) + '" aria-label="' + esc(t('search')) + '">' + catListHtml('dropdown') + '</div>' : '') + '</div>';
+    return '<div class="row2">' + field(t('amount'), money(U.amount), 'amt', 'big') + field(t('date'), esc(nm(DATES.d16))) + '</div>' +
+      field(t('supplier'), '<span class="grow">' + suppVal() + '</span>' + (U.supp === 'feed' && S.st === 'new' ? '' : '')) +
+      catField + (S.st === 'new' && U.cat === 'feed' ? '<div class="sugg" style="margin-top:-8px;margin-bottom:10px"><span class="mark">MUT-1027 suggestion</span></div>' : '') +
+      paidRow() + swRow() + custBlock(false) + field(t('notes'), '<span class="muted">—</span>');
+  }
+  function portalB() {
+    if (U.pick) {
+      return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><button type="button" class="lnk" data-act="pick">‹ ' + t('expenses') + '</button><b class="grow" style="text-align:center">' + t('category') + '</b>' +
+        (S.st === 'accountant' ? '' : '<button type="button" class="lnk" data-act="startnew">+ ' + t('newCat') + '</button>') + '</div>' +
+        '<input class="srch" id="q" placeholder="' + esc(t('search')) + '" value="' + esc(U.q) + '" aria-label="' + esc(t('search')) + '" style="margin-bottom:8px">' +
+        (U.creating ? newForm() : '') + catListHtmlB();
+    }
+    return '<div class="suppcard"><span class="ph i32">[D? still: supplier monogram]</span><div class="grow"><div class="muted">' + t('supplier') + '</div><div class="nm">' + suppVal() + '</div></div><span class="chev">›</span></div>' +
+      '<div class="row2">' + field(t('amount'), money(U.amount), 'amt', 'big') + field(t('date'), esc(nm(DATES.d16))) + '</div>' +
+      '<div class="f"><span class="lab">' + t('category') + '</span><button type="button" class="inp" data-act="pick" style="display:flex;gap:8px">' + catLabelWithIcon() + '<span class="chev">›</span></button></div>' +
+      paidRow() +
+      '<button type="button" class="more" data-act="more" aria-expanded="' + U.more + '">' + (U.more ? '▾' : '▸') + ' ' + t('more') + (U.sw || U.cust ? ' · ' + esc(t('customer')) : '') + '</button>' +
+      (U.more || U.cust ? swRow() + custBlock(false) + field(t('notes'), '<span class="muted">—</span>') : '');
+  }
+  function catListHtmlB() { var saveCreating = U.creating; U.creating = false; var h = catListHtml('tiles'); U.creating = saveCreating; return h.replace(/<button type="button" class="crow new"[\s\S]*?<\/button>/, ''); }
+  function portalC() {
+    var catTxt = U.cat ? esc(nm(cBy(U.cat).n)) : t('choose');
+    var h = '<div class="pamt" style="text-align:start;font-size:34px">' + money(U.amount) + '</div><div class="muted">' + esc(nm(DATES.d16)) + '</div>' +
+      '<div class="sent">' + t('to') + ' <button type="button" class="sch">' + suppVal() + '</button> ' + t('for') + ' <button type="button" class="sch' + (U.cat ? '' : ' empty') + '" data-act="pick">' + catTxt + '</button></div>';
+    if (U.pick) {
+      if (!U.tab) U.tab = 'all';
+      h += '<div class="card" style="padding:8px;margin-bottom:12px"><input class="srch" id="q" placeholder="' + esc(t('search')) + '" value="' + esc(U.q) + '" aria-label="' + esc(t('search')) + '">' +
+        '<div class="gtabs">' + [['all', t('all')]].concat(G.map(function (g) { return [g.k, nm(g.n)]; })).map(function (x) {
+          return '<button type="button" data-act="tab" data-v="' + x[0] + '" aria-pressed="' + (U.tab === x[0]) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>' +
+        catListHtml('dropdown', U.q ? 'all' : U.tab) + '</div>';
+    }
+    h += paidRow();
+    h += (U.sw || U.cust) ? custBlockC() : '';
+    h += '<div class="addchips">' + (U.sw ? '' : '<button type="button" data-act="sw">' + t('plusCustomer') + '</button>') + '<button type="button">' + t('plusNote') + '</button></div>';
+    return h;
+  }
+  function custBlockC() {
+    var gone = !U.sw && U.cust;
+    return '<div class="f ' + (gone ? 'gone' : '') + '"><span class="lab">' + t('customer') + '</span><div class="inp"><span class="grow">' + (U.cust ? esc(nm(CUST)) : '<span class="muted">' + t('customer') + '…</span>') + '</span>' + (gone ? '' : '<button type="button" class="x" data-act="sw" aria-label="' + t('cancel') + '">✕</button>') + '</div>' + (gone ? '<span class="rm">' + t('removed') + '</span>' : '') + '</div>';
+  }
+  function deskArea1() {
+    var body = S.alt === 'A' ? portalA() : S.alt === 'B' ? portalB() : portalC();
+    return '<div class="desk">' + topnav() + bgList() + '<div class="scrim"></div><div class="drawer"><div class="dh"><h5>' + t('addExpense') + '</h5><button type="button" class="x" aria-label="close">✕</button></div><div class="db">' + body + '</div><div class="df"><button type="button" class="btn">' + t('cancel') + '</button><button type="button" class="btn pri" ' + (S.st === 'accountant' ? 'disabled' : '') + '>' + t('save') + '</button></div></div></div>';
+  }
+  function prow(k, v, act, empty) { return '<button type="button" class="prow" ' + (act ? 'data-act="' + act + '"' : '') + '><span class="k">' + esc(k) + '</span><span class="v' + (empty ? ' empty' : '') + '">' + v + '</span><span class="chev">›</span></button>'; }
+  function phoneArea1() {
+    var sheet, inner = '';
+    var keypad = '<div class="keypad"><div class="amtbig">' + money(U.amount) + '</div><div class="keys">' + '123456789.0⌫'.split('').map(function (k) { return '<span>' + k + '</span>'; }).join('') + '</div></div>';
+    var pickerOpen = U.pick;
+    if (S.alt === 'A') {
+      inner = '<div class="pamt">' + money(U.amount) + '</div>' +
+        prow(t('supplier'), suppVal()) + prow(t('category'), catLabel(), 'pick', !U.cat) +
+        '<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="muted" style="margin-bottom:6px">' + t('paidHow') + '</div><div class="ans"><span>' + t('cash') + '</span><span>' + t('card') + '</span><span class="on">' + t('bank') + '</span><span>' + t('unpaid') + '</span></div></div>' +
+        prow(t('date'), esc(nm(DATES.d16))) + prow(t('vat'), '17%') + swRow() + phoneCust() + prow(t('note'), '—', null, true);
+    } else if (S.alt === 'B') {
+      inner = '<div class="suppcard" style="margin-top:4px"><span class="ph i32">[D? still: supplier monogram]</span><div class="grow"><div class="muted">' + t('supplier') + '</div><div class="nm">' + suppVal() + '</div></div></div>' +
+        '<div class="pamt">' + money(U.amount) + '</div>' +
+        '<button type="button" class="prow" data-act="pick"><span class="k">' + t('category') + '</span><span class="v" style="display:flex;gap:8px;align-items:center">' + catLabelWithIcon() + '</span><span class="chev">›</span></button>' +
+        prow(t('date'), esc(nm(DATES.d16))) +
+        '<button type="button" class="more" data-act="more">' + (U.more ? '▾' : '▸') + ' ' + t('more') + '</button>' + (U.more || U.cust ? swRow() + phoneCust() + prow(t('note'), '—', null, true) : '');
+    } else {
+      inner = '<div class="pamt">' + money(U.amount) + '</div><div class="sent" style="font-size:17px;text-align:center">' + t('to') + ' <button type="button" class="sch">' + suppVal() + '</button><br>' + t('for') + ' <button type="button" class="sch' + (U.cat ? '' : ' empty') + '" data-act="pick">' + (U.cat ? esc(nm(cBy(U.cat).n)) : t('choose')) + '</button></div>' +
+        '<div class="ans" style="justify-content:center;margin-bottom:12px"><span>' + t('cash') + '</span><span>' + t('card') + '</span><span class="on">' + t('bank') + '</span></div>' +
+        ((U.sw || U.cust) ? custBlockC() : '') + '<div class="addchips" style="justify-content:center">' + (U.sw ? '' : '<button type="button" data-act="sw">' + t('plusCustomer') + '</button>') + '<button type="button">' + t('plusNote') + '</button></div>';
+    }
+    sheet = '<div class="pscrim"></div><div class="sheet"><div class="grab"></div><div class="sb">' + inner + '</div><div class="sf"><button type="button" class="btn pri block" ' + (S.st === 'accountant' ? 'disabled' : '') + '>' + t('add') + '</button></div></div>';
+    var catSheet = '';
+    if (pickerOpen) {
+      var list;
+      if (S.alt === 'B') { list = (U.creating ? newForm() : '') + catListHtmlB() + (S.st === 'offline' ? '' : '<button type="button" class="btn block" data-act="startnew" style="margin-top:8px">+ ' + t('newCat') + '</button>'); }
+      else if (S.alt === 'C') { if (!U.tab) U.tab = 'all'; list = '<div class="gtabs">' + [['all', t('all')]].concat(G.map(function (g) { return [g.k, nm(g.n)]; })).map(function (x) { return '<button type="button" data-act="tab" data-v="' + x[0] + '" aria-pressed="' + (U.tab === x[0]) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>' + catListHtml('sheet', U.q ? 'all' : U.tab); }
+      else list = catListHtml('sheet');
+      catSheet = '<div class="pscrim"></div><div class="sheet full"><div class="grab"></div><div class="sh"><button type="button" class="lnk" data-act="pick">' + t('cancel') + '</button><h5>' + t('category') + '</h5><span style="width:50px"></span></div>' +
+        '<div style="padding:0 16px 8px"><input class="srch" id="pq" placeholder="' + esc(t('search')) + '" value="' + esc(U.q) + '" aria-label="' + esc(t('search')) + '"></div><div class="sb">' + list + '</div></div>';
+    }
+    return '<div class="phone"><div class="notch"></div>' + keypad + sheet + catSheet + '</div>';
+  }
+  function phoneCust() {
+    if (!U.sw && !U.cust) return '';
+    var gone = !U.sw && U.cust;
+    var rows = S.st === 'malafat' ? prow(t('customer'), esc(nm(CUST))) + prow(t('matter'), esc(nm(MATTER))) : prow(t('customer'), U.cust ? esc(nm(CUST)) : t('customer') + '…', null, !U.cust);
+    return '<div class="' + (gone ? 'gone' : '') + '">' + rows + (gone ? '<span class="rm">' + t('removed') + '</span>' : '') + '</div>';
+  }
+
+  // ---------- area 2 ----------
+  function reviewCats() {
+    var list = C.filter(function (c) { return U.tpl === 'farm' ? true : !c.f; }).concat(U.created);
+    return list;
+  }
+  function isOff(c) { if (U.removed[c.id] !== undefined) return U.removed[c.id]; return U.tpl === 'farm' && !!c.off; }
+  function rrow(c, withX) {
+    var off = isOff(c);
+    return '<div class="rrow' + (off ? ' off' : '') + '"><span class="grow">' + esc(nm(c.n)) + '</span>' +
+      (c.fixed ? '' : off ? '<button type="button" class="lnk" data-act="unrm" data-v="' + c.id + '">' + t('undo') + '</button>' : '<button type="button" class="x" data-act="rm" data-v="' + c.id + '" aria-label="Remove ' + esc(nm(c.n)) + '">✕</button>') + '</div>';
+  }
+  function crow2(c) {
+    var off = isOff(c);
+    return '<button type="button" class="rrow" style="width:100%;background:none;border-inline:0;border-top:0;font:inherit;color:inherit;cursor:pointer" data-act="' + (c.fixed ? '' : off ? 'unrm' : 'rm') + '" data-v="' + c.id + '"><span class="chk' + (off ? '' : ' on') + '">' + (off ? '' : '✓') + '</span><span class="grow" style="text-align:start">' + esc(nm(c.n)) + '</span></button>';
+  }
+  function groupsHtml(rowFn, addRows) {
+    var cats = reviewCats();
+    return G.filter(function (g) { return U.tpl === 'farm' || !g.farm; }).map(function (g) {
+      var rows = cats.filter(function (c) { return c.g === g.k; });
+      if (!rows.length) return '';
+      return '<div class="gcard"><div class="gh">' + gIcon(g.k) + esc(nm(g.n)) + '</div>' + rows.map(rowFn).join('') +
+        (addRows ? (U.adding === g.k ? '<div style="display:flex;gap:6px;margin-top:6px"><input class="srch" id="addin" aria-label="' + esc(t('newCat')) + '" value="' + (g.k === 'animals' ? (S.lang === 'ar' ? 'جزّ الصوف' : S.lang === 'he' ? 'גז צמר' : 'Shearing') : '') + '"><button type="button" class="btn sm pri" data-act="addin" data-v="' + g.k + '">' + t('add') + '</button></div>' : '<button type="button" class="addrow" data-act="adding" data-v="' + g.k + '">+ ' + t('add') + '</button>') : '') + '</div>';
+    }).join('');
+  }
+  function tplSeg() {
+    return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap"><span class="muted">' + t('startFrom') + '</span><div class="seg2">' +
+      '<button type="button" data-act="tpl" data-v="general" aria-pressed="' + (U.tpl === 'general') + '">' + t('tplGeneral') + '</button><button type="button" data-act="tpl" data-v="farm" aria-pressed="' + (U.tpl === 'farm') + '">' + t('tplFarm') + '</button></div></div>';
+  }
+  function offerBox() {
+    if (!U.offer) return '';
+    var c = cBy('empexp');
+    return '<div class="sugbox"><div class="t"><span class="grow">' + t('suggested') + '</span><button type="button" class="x" data-act="nooffer" aria-label="close">✕</button></div>' +
+      '<div class="rrow">' + gIcon('workers') + '<span class="grow">' + esc(nm(c.n)) + '</span><button type="button" class="btn sm pri" data-act="takeoffer">' + t('add') + '</button></div></div>';
+  }
+  function simpleCatList() {
+    var cats = C.filter(function (c) { return !c.f && !c.emp; }).concat(U.added.empexp ? [cBy('empexp')] : []);
+    return G.filter(function (g) { return !g.farm; }).map(function (g) {
+      var rows = cats.filter(function (c) { return c.g === g.k; }); if (!rows.length) return '';
+      return '<div class="gh">' + gIcon(g.k) + esc(nm(g.n)) + '</div>' + rows.map(function (c) { return '<div class="rrow" style="padding-inline:8px"><span class="grow">' + esc(nm(c.n)) + '</span></div>'; }).join('');
+    }).join('');
+  }
+  function contBtn(phone) {
+    var off = S.st === 'offline' && phone;
+    return '<button type="button" class="btn pri' + (phone ? ' block' : '') + '" ' + (off ? 'disabled' : 'data-act="cont"') + '>' + (off ? t('offline') : t('cont')) + '</button>';
+  }
+  function setupContent(phone, inDrawer) {
+    if (S.alt === 'B' && U.step === 1 && !inDrawer) {
+      return '<h4 style="margin:0 0 12px;font-size:' + (phone ? 22 : 26) + 'px">' + t('reviewTitle') + '</h4>' +
+        [['general', 'tplGeneral', 'workplace'], ['farm', 'tplFarm', 'animals']].map(function (x) {
+          return '<button type="button" class="tcard" data-act="tplpick" data-v="' + x[0] + '" aria-pressed="' + (U.tpl === x[0]) + '">' + ph('template: ' + x[0], 'i32') + '<b style="font-size:16px">' + t(x[1]) + '</b></button>'; }).join('');
+    }
+    var rowFn = S.alt === 'B' ? crow2 : function (c) { return rrow(c); };
+    return (inDrawer ? '' : '<h4 style="margin:0 0 10px;font-size:' + (phone ? 22 : 26) + 'px">' + t('reviewTitle') + '</h4>') +
+      (S.alt === 'B' ? '' : tplSeg()) + (S.alt === 'C' && U.offer ? offerBox() : '') +
+      '<div class="' + (phone ? '' : 'cols') + '">' + groupsHtml(rowFn, true) + '</div>';
+  }
+  function getStartedCard(phone) {
+    var sugg = S.alt === 'C' && S.st === 'offer' && !U.added.empexp;
+    return '<div class="gs"' + (phone ? ' style="max-width:none"' : '') + '><h6>' + t('getStarted') + '</h6>' +
+      '<div class="gsr"><span class="tick on">✓</span><span class="grow">' + t('gsCustomer') + '</span></div>' +
+      '<div class="gsr"><span class="tick on">✓</span><span class="grow">' + t('gsExpense') + '</span></div>' +
+      '<button type="button" class="gsr" data-act="gsopen"><span class="tick' + (U.gsDone ? ' on' : '') + '">' + (U.gsDone ? '✓' : '') + '</span>' + ph('get-started row: categories') + '<span class="grow">' + t('gsRow') + (sugg ? ' <span class="muted">· ' + t('oneSuggested') + '</span>' : '') + '</span><span class="chev">›</span></button>' +
+      '<div class="gsr"><span class="tick"></span><span class="grow">' + t('gsInvoice') + '</span><span class="chev">›</span></div></div>';
+  }
+  function deskArea2() {
+    var st = S.st; var body;
+    if (st === 'getstarted' || (st === 'offer' && S.alt === 'C')) {
+      body = '<div class="pg"><div class="head"><h4>' + t('home') + '</h4></div>' + getStartedCard(false) + '</div>';
+      if (U.gsOpen) body += '<div class="scrim"></div><div class="drawer" style="width:560px"><div class="dh"><h5>' + t('reviewTitle') + '</h5><button type="button" class="x" data-act="gsopen" aria-label="close">✕</button></div><div class="db">' + setupContentDrawer() + '</div><div class="df"><button type="button" class="btn pri" data-act="gsdone">' + t('done') + '</button></div></div>';
+      return '<div class="desk">' + topnav() + body + '</div>';
+    }
+    if (st === 'offer') {
+      body = '<div class="pg dim"><div class="head"><h4>' + t('expenses') + '</h4></div></div><div class="scrim"></div><div class="drawer"><div class="dh"><h5>' + t('categories') + '</h5><button type="button" class="lnk">+ ' + t('newCat') + '</button></div><div class="db">' +
+        (S.alt === 'A' ? offerBox() : '') + (S.alt === 'B' ? '<div class="anno">B: the offer is not here; it shows once at the top of the category picker (phone frame).</div>' : '') + simpleCatList() + '</div></div>';
+      return '<div class="desk">' + topnav().replace(esc(nm(FARM)), esc(nm(['Lina Design Studio', 'استوديو لينا للتصميم', 'סטודיו לינה לעיצוב']))) + body + '</div>';
+    }
+    if (S.alt === 'C') {
+      return '<div class="desk"><div class="topnav"><span class="logo">MTB3A</span></div><div class="pg"><div class="steps"><b>' + t('bizDetails') + '</b> › <span>' + t('home') + '</span></div><div class="anno">C: signup has no categories step. Business details goes straight to Home, where Get started holds "' + esc(t('gsRow')) + '". Switch State to "Get started row".</div><div class="gs" style="opacity:.6">' + getStartedCard(false).slice(16) + '</div></div>';
+    }
+    return '<div class="desk"><div class="topnav"><span class="logo">MTB3A</span><span class="grow"></span><button type="button" class="lnk" data-act="skip">' + t('skip') + '</button></div><div class="pg"><div class="steps"><span>' + t('bizDetails') + ' ✓</span> › <b>' + t('reviewTitle') + '</b></div>' + setupContent(false) +
+      '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px">' + (S.alt === 'B' && U.step === 1 ? '<button type="button" class="btn pri" data-act="step2">' + t('cont') + '</button>' : contBtn(false)) + '</div></div></div>';
+  }
+  function setupContentDrawer() { var save = U.step; U.step = 2; var h = setupContent(false, true).replace('class="cols"', 'class=""'); U.step = save; return h; }
+  function phoneArea2() {
+    var st = S.st; var inner;
+    if (st === 'getstarted' || (st === 'offer' && S.alt === 'C')) {
+      inner = '<div class="pbody" style="overflow:auto"><h4 style="margin:8px 0 12px;font-size:22px">' + t('home') + '</h4>' + getStartedCard(true) + '</div>';
+      if (U.gsOpen) inner += '<div class="pscrim"></div><div class="sheet full"><div class="grab"></div><div class="sh"><button type="button" class="lnk" data-act="gsopen">' + t('cancel') + '</button><h5>' + t('reviewTitle') + '</h5><button type="button" class="lnk" data-act="gsdone">' + t('done') + '</button></div><div class="sb">' + setupContentDrawer() + '</div></div>';
+      return '<div class="phone"><div class="notch"></div>' + inner + '</div>';
+    }
+    if (st === 'offer') {
+      if (S.alt === 'B') {
+        var c = cBy('empexp');
+        inner = '<div class="keypad"><div class="amtbig">' + money('85') + '</div></div><div class="pscrim"></div><div class="sheet full"><div class="grab"></div><div class="sh"><span style="width:50px"></span><h5>' + t('category') + '</h5><span style="width:50px"></span></div><div class="sb">' +
+          (U.offer ? '<div class="sugbox"><div class="t"><span class="grow">' + t('suggested') + '</span><button type="button" class="x" data-act="nooffer" aria-label="close">✕</button></div><div class="rrow">' + gIcon('workers') + '<span class="grow">' + esc(nm(c.n)) + '</span><button type="button" class="btn sm pri" data-act="takeoffer">' + t('add') + '</button></div></div>' : '') + simpleCatList() + '</div></div>';
+      } else {
+        inner = '<div class="pbody" style="overflow:auto"><h4 style="margin:8px 0 12px;font-size:22px">' + t('categories') + '</h4>' + offerBox() + simpleCatList() + '</div>';
+      }
+      return '<div class="phone"><div class="notch"></div>' + inner + '</div>';
+    }
+    if (S.alt === 'C') return '<div class="phone"><div class="notch"></div><div class="pbody"><div class="anno">C: no step in business setup; Business details → Home.</div>' + getStartedCard(true) + '</div></div>';
+    inner = '<div class="pbody" style="display:flex;flex-direction:column;padding-bottom:0"><div style="display:flex;justify-content:flex-end"><button type="button" class="lnk" data-act="skip">' + t('skip') + '</button></div><div style="flex:1;overflow:auto">' + setupContent(true) + '</div><div style="padding:10px 0 18px">' +
+      (S.alt === 'B' && U.step === 1 ? '<button type="button" class="btn pri block" data-act="step2">' + t('cont') + '</button>' : contBtn(true)) + '</div></div>';
+    return '<div class="phone"><div class="notch"></div>' + inner + '</div>';
+  }
+
+  // ---------- area 3 ----------
+  var ROWS = [['feed', 'feed', '4,860', 'd17'], ['vet', 'vet', '620', 'd16'], ['truck', 'trucking', '1,150', 'd15'], ['fuel', 'fuel', '380', 'd15'], ['bezeq', 'comms', '129', 'd12']];
+  function counts() { var q = S.st === 'quiet'; return { needs: q ? 0 : 72, clear: q ? 0 : 2, books: q ? 0 : 5, approve: q ? 0 : 1, review: q ? 0 : 9 }; }
+  function tabBtn(key, labelKey, n, cur) { return '<button type="button" class="tab" data-act="view" data-v="' + key + '" aria-current="' + (U.view === key) + '">' + t(labelKey) + (n ? ' <span class="cnt">' + n + '</span>' : '') + '</button>'; }
+  function docBody(narrow) {
+    var seg = '<div style="display:flex;gap:8px;align-items:center;margin:10px 0;flex-wrap:wrap"><div class="seg2"><button type="button" aria-pressed="true">' + t('sAll') + '</button><button type="button" aria-pressed="false">' + t('sToPay') + '</button><button type="button" aria-pressed="false">' + t('sPaid') + '</button></div></div>';
+    if (U.view !== 'documents') return '<div class="anno" style="margin-top:12px">' + esc(t(viewLabel(U.view))) + ' — unchanged page body.</div>';
+    if (U.layout === 'grid') {
+      return seg + '<div class="gridv">' + ROWS.map(function (r) { return '<div class="rc"><div class="thumb ph" style="display:grid;width:100%">[receipt thumbnail]</div><b>' + esc(nm(SUP[r[0]])) + '</b><div>' + money(r[2]) + ' · <span class="muted">' + esc(nm(DATES[r[3]])) + '</span></div></div>'; }).join('') + '</div>';
+    }
+    if (narrow) return seg + '<div class="mlist">' + ROWS.map(function (r) { return '<div class="mi"><div><b>' + esc(nm(SUP[r[0]])) + '</b><div class="muted">' + esc(nm(cBy(r[1]).n)) + ' · ' + esc(nm(DATES[r[3]])) + '</div></div>' + money(r[2]) + '</div>'; }).join('') + '</div>';
+    return seg + '<table class="tbl"><thead><tr><th>' + t('supplier') + '</th><th>' + t('date') + '</th><th>' + t('category') + '</th><th>' + t('amount') + '</th></tr></thead><tbody>' +
+      ROWS.map(function (r) { return '<tr><td>' + esc(nm(SUP[r[0]])) + '</td><td>' + esc(nm(DATES[r[3]])) + '</td><td>' + esc(nm(cBy(r[1]).n)) + '</td><td>' + money(r[2]) + '</td></tr>'; }).join('') + '</tbody></table>';
+  }
+  function viewLabel(v) { return { documents: 'documents', needs: 'needs', clear: 'toClear', statements: 'statements', books: 'booksCheck', approve: 'toApprove', review: 'toReview' }[v]; }
+  function layoutSeg() { return U.view === 'documents' ? '<span class="vsep"></span><div class="seg2" style="flex:none"><button type="button" data-act="layout" data-v="list" aria-pressed="' + (U.layout === 'list') + '">' + t('list') + '</button><button type="button" data-act="layout" data-v="grid" aria-pressed="' + (U.layout === 'grid') + '">' + t('grid') + '</button></div>' : ''; }
+  function headerBefore() {
+    return '<div class="chips"><span class="vchip dup">' + t('toReview') + ' <span class="cnt">4</span></span><span class="vchip on">' + t('documents') + '</span><span class="vchip dup">' + t('needs') + ' <bdi dir="ltr">70 ₪ · 2 US$</bdi></span><span class="vchip">' + t('toClear') + ' 2</span></div>' +
+      '<div class="stabs"><span class="dup">' + t('toReview') + ' · 9</span><span>' + t('booksCheck') + ' · 5</span><span>' + t('statements') + '</span><span>' + t('toApprove') + ' · 1</span></div>' +
+      '<div class="anno">Before (MUT-2150 screenshot): To review twice with two counts (4 vs 9), Needs receipt reads as money, three rows of tabs on Documents; Needs receipt shows again as a row under the list.</div>';
+  }
+  function headerA(narrow) {
+    var c = counts(); var local = S.st === 'local';
+    return '<div class="trow" role="tablist">' + (local ? tabBtn('review', 'toReview', 4) : '') + tabBtn('documents', 'documents') + (c.needs ? tabBtn('needs', 'needs', c.needs) : '') + (c.clear ? tabBtn('clear', 'toClear', c.clear) : '') +
+      tabBtn('statements', 'statements') + tabBtn('books', 'booksCheck', c.books) + (c.approve ? tabBtn('approve', 'toApprove', c.approve) : '') + (narrow ? '' : layoutSeg()) + '</div>' +
+      (narrow && U.view === 'documents' ? '<div style="margin-top:8px">' + layoutSeg().replace('<span class="vsep"></span>', '') + '</div>' : '') +
+      (!local && c.review ? '<button type="button" class="rline" data-act="view" data-v="review">' + t('toReview') + ' · ' + c.review + ' ›</button>' : '');
+  }
+  function headerB(narrow) {
+    var c = counts(); var local = S.st === 'local'; var moreN = c.books + c.approve;
+    return (!local && c.review ? '<button type="button" class="rline" data-act="view" data-v="review">' + t('toReview') + ' · ' + c.review + ' ›</button>' : '') +
+      '<div style="position:relative"><div class="trow" style="-webkit-mask-image:none;mask-image:none">' + (local ? tabBtn('review', 'toReview', 4) : '') + tabBtn('documents', 'documents') + (c.needs ? tabBtn('needs', 'needs', c.needs) : '') + (c.clear ? tabBtn('clear', 'toClear', c.clear) : '') +
+      '<button type="button" class="tab" data-act="menu" aria-expanded="' + U.menu + '">' + t('more') + (moreN ? ' <span class="dot"></span>' : '') + ' ▾</button>' + (narrow ? '' : layoutSeg()) + '</div>' +
+      (U.menu ? '<div class="menu" style="top:46px;inset-inline-end:' + (narrow ? '0' : 'auto') + '"><button type="button" data-act="view" data-v="statements"><span>' + t('statements') + '</span></button><button type="button" data-act="view" data-v="books"><span>' + t('booksCheck') + '</span><span class="cnt">' + c.books + '</span></button>' + (c.approve ? '<button type="button" data-act="view" data-v="approve"><span>' + t('toApprove') + '</span><span class="cnt">' + c.approve + '</span></button>' : '') + '</div>' : '') + '</div>' +
+      (narrow && U.view === 'documents' ? '<div style="margin-top:8px">' + layoutSeg().replace('<span class="vsep"></span>', '') + '</div>' : '');
+  }
+  function headerC(narrow) {
+    var c = counts(); var local = S.st === 'local';
+    var pills = [];
+    if (c.review) pills.push(['review', 'toReview', local ? 4 : c.review]);
+    if (c.needs) pills.push(['needs', 'needs', c.needs]); if (c.clear) pills.push(['clear', 'toClear', c.clear]);
+    if (c.books) pills.push(['books', 'booksCheck', c.books]); if (c.approve) pills.push(['approve', 'toApprove', c.approve]);
+    return '<div class="pills">' + pills.map(function (p) { return '<button type="button" class="pill" data-act="view" data-v="' + p[0] + '">' + t(p[1]) + ' <span class="amt">' + p[2] + '</span></button>'; }).join('') + '</div>' +
+      (U.view !== 'documents' ? '<button type="button" class="lnk" data-act="view" data-v="documents">‹ ' + t('documents') + '</button>' : '') +
+      (U.view === 'documents' ? '<div style="margin-top:6px">' + layoutSeg().replace('<span class="vsep"></span>', '') + '</div>' : '');
+  }
+  function pageArea3(narrow) {
+    var hdr = S.st === 'before' ? headerBefore() : S.alt === 'A' ? headerA(narrow) : S.alt === 'B' ? headerB(narrow) : headerC(narrow);
+    var actions = S.alt === 'C' && S.st !== 'before' ? '<button type="button" class="btn sm" data-act="view" data-v="statements">' + t('statements') + '</button>' : '';
+    var title = '<div class="head"><h4 style="' + (narrow ? 'font-size:22px' : '') + '">' + t('expenses') + '</h4><span class="grow"></span>' + actions + '<button type="button" class="btn sm pri">' + (narrow ? '+' : t('addExpense')) + '</button></div>';
+    var below = S.st === 'before' ? docBody(narrow) + '<div class="chips" style="margin-top:10px"><span class="vchip dup">' + t('needs') + ' · 72 ›</span></div>' : docBody(narrow);
+    return title + hdr + below;
+  }
+  function stageArea3() {
+    return '<div class="scroller"><p class="cap">Portal, desktop width</p><div class="desk">' + topnav() + '<div class="pg">' + pageArea3(false) + '</div></div></div>' +
+      '<div><p class="cap">Phone browser, 360 px</p><div class="mweb"><div style="height:48px;display:flex;align-items:center;padding:0 12px;border-bottom:1px solid var(--line);background:var(--surface)"><b>MTB3A</b><span class="grow"></span><span class="pchip">' + esc(nm(FARM)) + '</span></div><div style="position:absolute;inset:48px 0 0;overflow:auto;padding:12px 16px">' + pageArea3(true) + '</div></div></div>';
+  }
+
+  // ---------- notes ----------
+  var NOTES = {
+    1: '<b>Field order (D13, all three):</b> Amount · Date → Supplier → Category → How was it paid? → VAT / allocation → Assign to a customer → Notes. <b>Receipt review order (portal and phone):</b> Amount · Supplier · Date · Category · How was it paid? · VAT · Allocation · Assign to a customer · Note.<ul>' +
+      '<li>Picker: groups in D2 order, the icon on the group header only (X1), rows bare; search matches all three languages; an exact match in another language shows under Matches and hides New (X3).</li>' +
+      '<li>New category: inline name + Under chips (default: the group in view, else Other) + Add; selected at once; the form keeps every typed value. Firm submitters see it; accountants never; offline phone hides it.</li>' +
+      '<li>Switch off by default (MUT-384). Turning it off with a customer set keeps the row dimmed with "Removed when saved" until Save; on again restores it. Malafat: Client + Matter.</li>' +
+      '<li>Closed month: the form is read-only as today, so the picker never opens; creating a category changes no money.</li>' +
+      '<li>Same picker replaces the bill form, statement row and statement bulk selects (D10).</li></ul>',
+    2: '<ul><li>Step shows once after Business details, business profiles only; Skip in one tap leaves the standard list (Get started row stays).</li>' +
+      '<li>Livestock farm starts with Office rent, AI services, Cloud &amp; hosting struck through (X2, needs Basel); ✕ removes with Undo in place; Other cannot be removed; + Add per group.</li>' +
+      '<li>Continue = one call (create, archive). Remove = archive; expenses keep their category.</li>' +
+      '<li>Get started row "Review categories" opens the same content; Done ticks it. Profile-type change resets it.</li>' +
+      '<li>Existing profiles: Employee expenses offered under Suggested (A: Categories drawer/page; B: top of the category picker once; C: inside the Get started review). Never added without a tap; an archived twin is offered as Restore.</li>' +
+      '<li>Offline phone: Continue shows Offline and waits; Skip works.</li></ul>',
+    3: '<ul><li>One row: Documents · Needs receipt · To clear · Statements · Books check · To approve, each under its current visibility (Needs receipt and To clear hide at 0).</li>' +
+      '<li>Counts are plain numbers summed across currencies (72, never "70 ₪ · 2 US$").</li>' +
+      '<li>To review · n › (expenses only, includes unknown direction) opens /review?view=expenses and sends review_opened {place: expenses}.</li>' +
+      '<li>The old receipts page is Documents › Grid; /expenses/receipts and ?view=review redirect.</li>' +
+      '<li>Signed out or no review_inbox: the old To review chip stays first and no line shows (state "Signed out").</li>' +
+      '<li>360 px: the row scrolls inside itself with a trailing fade (A), never wraps.</li></ul>'
+  };
+
+  // ---------- render ----------
+  function render() {
+    var root = document.documentElement;
+    root.setAttribute('lang', S.lang); root.setAttribute('data-theme', S.theme);
+    renderBar(); renderInfo();
+    var stage = document.getElementById('stage');
+    var dir = S.lang === 'en' ? 'ltr' : 'rtl';
+    var h;
+    if (S.area === 1) h = '<div class="scroller"><p class="cap">Portal · Add expense drawer (desktop)</p>' + deskArea1() + '</div><div><p class="cap">Phone · Details sheet' + (U.pick ? ' + category sheet' : '') + ' (375 pt)</p>' + phoneArea1() + '</div>';
+    else if (S.area === 2) h = '<div class="scroller"><p class="cap">Portal</p>' + deskArea2() + '</div><div><p class="cap">Phone (375 pt)</p>' + phoneArea2() + '</div>';
+    else h = stageArea3();
+    stage.innerHTML = '<div dir="' + dir + '" style="display:contents">' + h + '</div>';
+    Array.prototype.forEach.call(stage.querySelectorAll('.desk,.phone,.mweb'), function (el) { el.setAttribute('dir', dir); });
+    document.getElementById('notes').innerHTML = NOTES[S.area];
+    store('mut1402-wf', JSON.stringify(S));
+  }
+
+  function onClick(e) {
+    var b = e.target.closest ? e.target.closest('[data-act]') : null;
+    if (!b) return;
+    var act = b.getAttribute('data-act'), v = b.getAttribute('data-v');
+    if (!act) return;
+    if (act === 'area') { S.area = +v; S.st = AREAS[S.area].states[0][0]; resetUI(); }
+    else if (act === 'alt') { S.alt = v; resetUI(); }
+    else if (act === 'lang') { S.lang = v; resetUI(); }
+    else if (act === 'theme') { S.theme = v; }
+    else if (act === 'st') { S.st = v; resetUI(); }
+    else if (act === 'sw') { U.sw = !U.sw; }
+    else if (act === 'pick') { U.pick = !U.pick; U.creating = false; U.q = U.pick ? U.q : ''; }
+    else if (act === 'pickcat') { U.cat = v; U.pick = false; U.q = ''; U.creating = false; }
+    else if (act === 'startnew') { U.creating = true; }
+    else if (act === 'cancelnew') { U.creating = false; }
+    else if (act === 'under') { U.under = v; }
+    else if (act === 'addnew') { var inp = document.getElementById('newname'); var name = (inp && inp.value.trim()) || U.q || t('newCat'); var id = 'new' + U.created.length; U.created.push({ id: id, g: U.under, n: [name, name, name] }); U.cat = id; U.pick = false; U.creating = false; U.q = ''; }
+    else if (act === 'more') { U.more = !U.more; }
+    else if (act === 'tab') { U.tab = v; }
+    else if (act === 'rm') { U.removed[v] = true; }
+    else if (act === 'unrm') { U.removed[v] = false; }
+    else if (act === 'tpl' || act === 'tplpick') { U.tpl = v; U.removed = {}; }
+    else if (act === 'step2') { U.step = 2; }
+    else if (act === 'adding') { U.adding = v; }
+    else if (act === 'addin') { var ai = document.getElementById('addin'); var nn = ai && ai.value.trim(); if (nn) U.created.push({ id: 'add' + U.created.length, g: v, n: [nn, nn, nn] }); U.adding = null; }
+    else if (act === 'cont' || act === 'skip') { S.st = 'getstarted'; resetUI(); U.gsDone = act === 'cont'; }
+    else if (act === 'gsopen') { U.gsOpen = !U.gsOpen; }
+    else if (act === 'gsdone') { U.gsOpen = false; U.gsDone = true; }
+    else if (act === 'nooffer') { U.offer = false; }
+    else if (act === 'takeoffer') { U.added.empexp = true; U.offer = false; }
+    else if (act === 'view') { U.view = v; U.menu = false; }
+    else if (act === 'layout') { U.layout = v; }
+    else if (act === 'menu') { U.menu = !U.menu; }
+    render();
+  }
+  function onInput(e) {
+    var id = e.target && e.target.id;
+    if (id === 'q' || id === 'pq') {
+      U.q = e.target.value; render();
+      var el = document.getElementById(id); if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch (x) { /* ignore */ } }
+    }
+  }
+  function onKey(e) {
+    if (e.key === 'Enter' && e.target && e.target.id === 'newname') { e.preventDefault(); var btn = document.querySelector('[data-act="addnew"]'); if (btn) btn.click(); }
+  }
+
+  try { var saved = JSON.parse(store('mut1402-wf') || 'null'); if (saved && AREAS[saved.area]) { S.area = saved.area; S.alt = saved.alt || 'A'; S.lang = saved.lang || 'en'; S.theme = saved.theme || 'light'; S.st = saved.st || AREAS[S.area].states[0][0]; } } catch (e) { /* storage unavailable */ }
+  if (window.matchMedia && !store('mut1402-wf')) { try { if (window.matchMedia('(prefers-color-scheme: dark)').matches) S.theme = 'dark'; } catch (e) { /* ignore */ } }
+  resetUI();
+  document.addEventListener('click', onClick);
+  document.addEventListener('input', onInput);
+  document.addEventListener('keydown', onKey);
+  render();
+})();
+</script>
+</body>
+</html>
