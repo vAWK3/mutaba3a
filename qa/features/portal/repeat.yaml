@@ -1,6 +1,6 @@
 app: portal
 area: repeat
-title: Repeat a document: set it, see each date in To issue, issue it or skip it
+title: Repeat a document, see each date in To issue, issue it or skip it
 tier: secondary
 # MUT-2219 (epic MUT-2005, server MUT-2008, W2 final). Needs REPEAT_DOCUMENTS on (the `repeat_documents` feature).
 paths:
