@@ -86,6 +86,8 @@ export interface ApiShellDependencies {
   linkedPapers?: boolean;
   /** MUT-2136 (CATEGORY_SETUP, ADR-648): `category_setup` in /v1/me and the Get started `categories` step. Absent = off. */
   categorySetup?: boolean;
+  /** MUT-2009 (epic MUT-2005) (CONTACT_IMPORT): importing customers and suppliers from a CSV or Excel file: the /v1/contact-imports routes and `contact_import` in /v1/me features. */
+  contactImport?: boolean;
   /** MUT-1662 (WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. Absent = ON. */
   writeOff?: boolean;
   /** MUT-1481 (PAYMENT_LINES, ADR-534): several payment lines on one issued document; off, more than one is 422 PAYMENT_LINES_OFF. Absent = off. */
@@ -201,6 +203,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('deliveryNotes', deps.deliveryNotes ?? false);
     c.set('linkedPapers', deps.linkedPapers ?? false);
     c.set('categorySetup', deps.categorySetup ?? false);
+    c.set('contactImport', deps.contactImport ?? false);
     c.set('writeOff', deps.writeOff ?? true);
     c.set('serverEvents', logger);
     c.set('paymentLines', deps.paymentLines ?? false);

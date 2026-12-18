@@ -479,6 +479,8 @@ const app = createApp({
   linkedPapers: config.LINKED_PAPERS,
   // MUT-2136 (ADR-648): the grouped category picker and the categories review in the clients, dark unless CATEGORY_SETUP.
   categorySetup: config.CATEGORY_SETUP,
+  // MUT-2009 (epic MUT-2005): importing customers and suppliers from a CSV or Excel file: the /v1/contact-imports routes and `contact_import` in /v1/me features.
+  contactImport: config.CONTACT_IMPORT,
   // MUT-1662 (ADR-537): Won't be paid, on unless WRITE_OFF=false.
   writeOff: config.WRITE_OFF,
   // MUT-1481 (ADR-534): payment lines, dark unless PAYMENT_LINES.

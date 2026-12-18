@@ -273,6 +273,8 @@ export const ERROR_CODES = {
   /** MUT-571/572: the Tax Authority's Open API did not answer, or failed; nothing was issued. */
   TAX_AUTHORITY_UNAVAILABLE: 502,
   ATTACHMENTS_NOT_CONFIGURED: 503,
+  /** MUT-2009: the malware scanner did not answer, so an uploaded file could not be checked; nothing was stored. `details.reason` SCAN_UNAVAILABLE. */
+  SCAN_UNAVAILABLE: 503,
   /** MUT-360: no Stripe keys on this server, so neither the webhook nor reconcile can run. */
   BILLING_NOT_CONFIGURED: 503,
   /** MUT-359: the Resend webhook has no signing secret on this server. */

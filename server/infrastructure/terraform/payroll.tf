@@ -74,3 +74,34 @@ resource "google_cloud_scheduler_job" "payroll_retention_sweep" {
 
   depends_on = [google_project_service.apis]
 }
+
+# MUT-2009 (epic MUT-2005, ADR-671): the daily sweep of contact imports: deletes the file and row of an import 24 hours
+# after its commit, or 7 days after its upload. Idempotent. Only while contact_import is on; the API answers 404 after the
+# job token while CONTACT_IMPORT is off.
+resource "google_cloud_scheduler_job" "contact_import_sweep" {
+  count = var.contact_import ? 1 : 0
+
+  project          = var.project_id
+  name             = "mutaba3a-contact-import-sweep${local.suffix}"
+  region           = var.region
+  description      = "Contact imports: deletes expired import files and rows (MUT-2009)."
+  schedule         = "50 1 * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "280s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 2
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/contact-imports/sweep"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}

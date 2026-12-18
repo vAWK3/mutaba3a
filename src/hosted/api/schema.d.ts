@@ -33027,7 +33027,7 @@ export interface paths {
         };
         /**
          * The issued documents a paper probably belongs to (MUT-2176)
-         * @description The "Matches" group of the Link to… picker: the profile's newest issued documents ranked by the shared matcher against what the paper names (party, number, amount, date within 14 days). It only orders the choices; nothing links without a person's tap. At most 20. 404 while LINKED_PAPERS is off. Since 1.470.0-mut2176.
+         * @description The "Matches" group of the Link to… picker: the profile's newest issued documents ranked by the shared matcher against what the paper names (party, number, amount, date within 14 days). It only orders the choices; nothing links without a person's tap. At most 20. Needs the right to issue (an accountant's read grant is refused). 404 while LINKED_PAPERS is off. Since 1.470.0-mut2176.
          */
         get: {
             parameters: {
@@ -38116,6 +38116,274 @@ export interface paths {
                 };
                 /** @description JOBS_NOT_CONFIGURED, or the intake is not configured */
                 503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contact-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a CSV or Excel file of customers or suppliers
+         * @description The file is scanned (INFECTED or a scanner outage: 422 FILE_REJECTED, 503 SCAN_UNAVAILABLE) and stored; only a clean one is read. CSV: UTF-8 with or without a BOM, UTF-16, Windows-1255 or 1256; comma, semicolon or tab. XLSX: the first sheet, or `sheet`. Up to 5 MB (413) and 2,000 rows (422 TOO_MANY_ROWS). Answers the columns with the suggested matching. The file is deleted 7 days after the upload. Since 1.491.0-mut2009, contract 2.211.0; 404 while CONTACT_IMPORT is off.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": components["schemas"]["ContactImportUpload"];
+                };
+            };
+            responses: {
+                /** @description Read */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContactImportCreated"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contact-imports/{importId}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What each row would do, with the column matching chosen; nothing is written
+         * @description Per row: `create`, `duplicate` (the record and why: the same tax or registration number, or the same normalised name), `duplicate_in_file` or `invalid` (the field and a fixed reason). 422 MAPPING_NAME_REQUIRED, MAPPING_FIELD_INVALID, MAPPING_COLUMN_INVALID. Since 1.491.0-mut2009, contract 2.211.0; 404 while CONTACT_IMPORT is off.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    importId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ContactImportPreviewRequest"];
+                };
+            };
+            responses: {
+                /** @description The preview */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContactImportPreview"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contact-imports/{importId}/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write what the person confirmed
+         * @description Rows are written 200 at a time. A duplicate is never created without `create` in `decisions` (by rowIndex); `skip` leaves a row out; `merge_empty_fields` fills a customer's empty fields from the file. Once per import: a second commit answers the first result. 409 IMPORT_IN_PROGRESS while another commit of it runs. Since 1.491.0-mut2009, contract 2.211.0; 404 while CONTACT_IMPORT is off.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    importId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ContactImportCommitRequest"];
+                };
+            };
+            responses: {
+                /** @description The result */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContactImportResult"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -51447,6 +51715,56 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/v1/contact-imports/sweep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete the files and rows of expired imports (Cloud Scheduler, daily)
+         * @description MUT-2009. An import is kept 24 hours after its commit, or 7 days after its upload. Safe to repeat. Counts only. Since 1.491.0-mut2009.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The run’s counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContactImportSweepSummary"];
+                    };
+                };
+                /** @description CONTACT_IMPORT is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            [key: string]: unknown;
+                        };
                     };
                 };
             };
@@ -78030,6 +78348,104 @@ export interface components {
             retried: number;
             rowsDeleted: number;
         };
+        /** @description MUT-2009: the file was scanned, stored and read; the columns come with the server's suggested matching (ar, he and en header synonyms). Since 1.491.0-mut2009, contract 2.211.0; 404 while CONTACT_IMPORT is off. */
+        ContactImportCreated: {
+            /** Format: uuid */
+            importId: string;
+            /** @description Data rows (the header is not one). */
+            rowCount: number;
+            columns: {
+                index: number;
+                header: string;
+                sample: string[];
+                suggested: components["schemas"]["ContactImportField"];
+            }[];
+        };
+        /** @enum {string|null} */
+        ContactImportField: "name" | "taxId" | "email" | "phone" | "address" | "contactName" | "kind" | "country" | "registrationNo" | null;
+        ContactImportUpload: {
+            /**
+             * Format: binary
+             * @description A .csv or .xlsx, at most 5 MB and 2,000 rows.
+             */
+            file?: string;
+            kind: components["schemas"]["ContactImportKind"];
+            /** @description An .xlsx only: the sheet's name or its 1-based number. Default the first. */
+            sheet?: string;
+        };
+        /** @enum {string} */
+        ContactImportKind: "customers" | "suppliers";
+        /** @description MUT-2009: what each row would do. Nothing is written. Since 1.491.0-mut2009, contract 2.211.0; 404 while CONTACT_IMPORT is off. */
+        ContactImportPreview: {
+            rows: {
+                rowIndex: number;
+                /** @enum {string} */
+                outcome: "create" | "duplicate" | "duplicate_in_file" | "invalid";
+                name?: string;
+                /**
+                 * Format: uuid
+                 * @description duplicate: the record it matched.
+                 */
+                existingId?: string;
+                /**
+                 * @description duplicate: the same tax or registration number, or the same normalised name (Arabic-aware).
+                 * @enum {string}
+                 */
+                why?: "tax_id" | "name";
+                /** @description duplicate_in_file: the earlier row it repeats. */
+                ofRow?: number;
+                field?: components["schemas"]["ContactImportField"] & unknown;
+                /** @description invalid: NAME_EMPTY, NAME_TOO_LONG, TAX_ID_INVALID, EMAIL_INVALID, COUNTRY_INVALID, KIND_INVALID, FIELD_NOT_FOR_KIND or REGISTRATION_INVALID. */
+                reason?: string;
+            }[];
+            counts: {
+                create: number;
+                duplicate: number;
+                duplicate_in_file: number;
+                invalid: number;
+            };
+        };
+        ContactImportPreviewRequest: {
+            mapping: components["schemas"]["ContactImportMapping"];
+        };
+        /** @description `{ field: columnIndex }`. customers: name (required), taxId, email, phone, address, contactName, kind, country. suppliers: name (required), registrationNo, email, phone. */
+        ContactImportMapping: {
+            name?: number;
+            taxId?: number;
+            email?: number;
+            phone?: number;
+            address?: number;
+            contactName?: number;
+            kind?: number;
+            country?: number;
+            registrationNo?: number;
+        };
+        /** @description MUT-2009: the answer per row. A second commit of the same import answers this one again. Since 1.491.0-mut2009, contract 2.211.0; 404 while CONTACT_IMPORT is off. */
+        ContactImportResult: {
+            /** Format: uuid */
+            importId: string;
+            counts: {
+                created: number;
+                skipped: number;
+                merged: number;
+                refused: number;
+            };
+            rows: {
+                rowIndex: number;
+                /** @enum {string} */
+                result: "created" | "skipped" | "merged" | "refused";
+                reason?: string;
+                /** Format: uuid */
+                recordId?: string;
+            }[];
+        };
+        ContactImportCommitRequest: {
+            mapping: components["schemas"]["ContactImportMapping"];
+            /** @description By rowIndex. A duplicate is created only with an explicit `create` (a supplier's `create` on a duplicate merges: one supplier per name). */
+            decisions?: {
+                [key: string]: "create" | "skip" | "merge_empty_fields";
+            };
+        };
         StatementSchedule: {
             accounts: components["schemas"]["StatementScheduleItem"][];
         };
@@ -81205,6 +81621,10 @@ export interface components {
             retried: number;
             failed: number;
             budgetSpent: boolean;
+        };
+        ContactImportSweepSummary: {
+            removed: number;
+            failed: number;
         };
         PayrollRetentionSweepSummary: {
             /** @description Employees whose records were deleted this run. */

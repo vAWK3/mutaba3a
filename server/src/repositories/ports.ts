@@ -1,3 +1,4 @@
+import type { ContactImportRecord, ImportMapping, ImportResult } from '../contact-import/types.js';
 import type { PaidByRef } from '../issuing/billing-documents.js';
 import type { TaxIdentityPlainValues } from '../tax-identity/plan-write.js';
 import type { TaxIdentityRecord } from '../tax-identity/records.js';
@@ -4213,6 +4214,8 @@ export interface LedgerStore {
   supplierCredits: SupplierCreditRepository;
   /** MUT-791: bank and card statements read into transactions; the person's own (sessionOnly), the read job unguarded. */
   bankStatementReads: BankStatementReadRepository;
+  /** MUT-2009: uploads of customers or suppliers from a CSV or Excel file (contact-import/). */
+  contactImports: ContactImportRepository;
   /**
    * MUT-507 (epic MUT-1294, ADR-448): the invoice inbox, copies of invoices a business issued elsewhere waiting to become
    * income. Reads `{ read: 'payments' }`, writes `{ write: 'payments' }`; the read job and the cleanup sweep, operator.
@@ -6209,6 +6212,24 @@ export interface ResolveVendorInput {
  * MUT-254 (ADR-183): vendors per profile, saved automatically from any typed vendor. Session-only (store guard
  * `expenses`); Malafat's API key never reaches them.
  */
+/** MUT-2009 (ADR-671): the rows of `contact_imports`. The file itself is in the attachments bucket under `storageKey`. */
+export interface ContactImportRepository {
+  create(record: Omit<ContactImportRecord, 'status' | 'mapping' | 'result' | 'committedAt' | 'updatedAt'>, at: Date): Promise<ContactImportRecord>;
+  get(organizationId: string, id: string): Promise<ContactImportRecord | null>;
+  /** After a preview: UPLOADED becomes PREVIEWED; any other status is left alone. */
+  markPreviewed(organizationId: string, id: string, at: Date): Promise<void>;
+  /**
+   * Takes the commit: UPLOADED or PREVIEWED (or a COMMITTING one nobody finished within `staleAfterMs`) becomes COMMITTING
+   * with the mapping, and the row comes back; null when it is COMMITTED already, being committed, or not there. One commit at a time.
+   */
+  claimCommit(organizationId: string, id: string, mapping: ImportMapping, at: Date, staleAfterMs: number): Promise<ContactImportRecord | null>;
+  /** The commit's answer: COMMITTED, the result kept, the row expires `ttlMs` later. */
+  finishCommit(organizationId: string, id: string, result: ImportResult, at: Date, ttlMs: number): Promise<ContactImportRecord | null>;
+  /** The expired rows (file key kept so the caller removes the object first), oldest first, at most `limit`. System jobs only. */
+  expired(at: Date, limit: number): Promise<ContactImportRecord[]>;
+  remove(organizationId: string, id: string): Promise<void>;
+}
+
 export interface VendorRepository {
   /**
    * Find the vendor a typed name means, or create it — exactly (decision V1), in one transaction retried whole once
