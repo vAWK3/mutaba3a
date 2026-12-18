@@ -70015,6 +70015,7 @@ export interface components {
             optionalScopes: components["schemas"]["Scope"][];
             missingOptionalScopes: components["schemas"]["Scope"][];
             integration: components["schemas"]["Integration"];
+            moneyInMtb3a: boolean;
             server: {
                 version: string;
                 /** @enum {string} */

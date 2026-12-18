@@ -6688,6 +6688,8 @@ components:
             $ref: "#/components/schemas/Scope"
         integration:
           $ref: "#/components/schemas/Integration"
+        moneyInMtb3a:
+          type: boolean
         server:
           type: object
           properties:
@@ -6712,6 +6714,7 @@ components:
         - optionalScopes
         - missingOptionalScopes
         - integration
+        - moneyInMtb3a
         - server
     Organization:
       type: object

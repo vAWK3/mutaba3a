@@ -154,6 +154,8 @@ export const IntegrationStatusResponseSchema = z
     optionalScopes: z.array(ScopeSchema),
     missingOptionalScopes: z.array(ScopeSchema),
     integration: IntegrationSchema.nullable(),
+    /** MUT-1899 (ADR-649 d7): MTB3A owns this firm's money (the operator's switch): read and write the client's financial fields here, follow `customer.changed` / `matter.created`. Since 1.480.0-mut1899. */
+    moneyInMtb3a: z.boolean(),
     server: z.object({ version: z.string(), apiVersion: z.literal('v1'), time: z.string().datetime() }),
   })
   .openapi('IntegrationStatusResponse');

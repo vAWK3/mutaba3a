@@ -1,6 +1,7 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { keyAuth, requireScope, type AppEnv } from '../auth/middleware.js';
 import { canConnectToMalafat } from '../personal-profile.js';
+import { moneyInMtb3a } from '../malafat/two-way.js';
 import { missingScopes, partnerScopeSet } from '../auth/scopes.js';
 import { ApiError } from '../errors.js';
 import { publicStepUpJwk, STEP_UP_KEY_OVERLAP_MS } from '../auth/malafat-step-up.js';
@@ -67,6 +68,7 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
           optionalScopes: [...scopes.optional],
           missingOptionalScopes: missingScopes(apiKey.scopes, scopes.optional),
           integration: integration ? serializeIntegration(integration) : null,
+          moneyInMtb3a: provider === 'MALAFAT' && moneyInMtb3a(organization),
           server: { version, apiVersion: 'v1' as const, time: c.get('now')().toISOString() },
         },
         200,

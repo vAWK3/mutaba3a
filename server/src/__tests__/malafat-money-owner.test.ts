@@ -214,6 +214,13 @@ describe('MUT-1899 (ADR-649 d3, d5): the two-way link on a switched profile', ()
     expect((await read(second)).error.details).toMatchObject({ reason: 'ALREADY_LINKED' });
   });
 
+  it('GET /v1/integration tells Malafat whether MTB3A owns the money', async () => {
+    const { h, firm } = await firmWithInbox();
+    expect((await read(await h.app.request('/v1/integration', { headers: keyOf(firm) }))).moneyInMtb3a).toBe(false);
+    await switchOn(h, firm);
+    expect((await read(await h.app.request('/v1/integration', { headers: keyOf(firm) }))).moneyInMtb3a).toBe(true);
+  });
+
   it('linkTo is refused on a profile whose money Malafat still owns', async () => {
     const { h, firm } = await firmWithInbox();
     const made = await read(await h.app.request('/v1/customers', json({ name: 'Levi', externalReference: ref() }, { ...keyOf(firm), ...idem() })));
