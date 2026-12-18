@@ -289,7 +289,7 @@ describe('a send carries the request’s ways to pay and language (MUT-2275)', (
     expect((await remind(h, w, { payMethodIds: [ids.CHEQUE, ids.BANK_TRANSFER, '00000000-0000-4000-8000-000000000009'] })).status).toBe(201);
     expect(kinds(await read(await view(h, link.token)))).toEqual(['BANK_TRANSFER', 'CHEQUE']);
     expect((await remind(h, w, { payMethodIds: [] })).status).toBe(201);
-    expect((await read(await view(h, link.token))).pay.methods).toEqual([]);
+    expect((await read(await view(h, link.token))).pay).toBeNull();
     const sent = h.events.events.filter((e) => e.name === 'customer_reminded').map((e) => e.properties.has_pay_methods);
     expect(sent).toEqual([true, true, false]);
   });
@@ -306,6 +306,8 @@ describe('a send carries the request’s ways to pay and language (MUT-2275)', (
     expect(page.language).toBe('ar');
     expect(kinds(page)).toEqual(['PHONE', 'CASH']);
     expect((await send({})).status).toBe(200);
+    expect(kinds(await read(await view(h, link.token)))).toEqual(['PHONE', 'CASH']);
+    expect((await send({ payMethodIds: null })).status).toBe(200);
     expect(kinds(await read(await view(h, link.token)))).toHaveLength(5);
   });
 
