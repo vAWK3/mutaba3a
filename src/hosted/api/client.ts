@@ -1514,6 +1514,7 @@ export const api = {
   /** MUT-1443: deposit, clear, bounce, return or their undo; If-Match is the cheque's version. */
   changeCheque: (profileId: string, chequeId: string, action: ChequeAction, version: number, dueDate?: string, body?: BounceChequeRequest) =>
     request<ChequeChange>('POST', `/v1/cheques/${encodeURIComponent(chequeId)}/${action}`, { profileId, ifMatchVersion: String(version), ...(dueDate ? { query: { dueDate } } : {}), ...(body ? { body } : {}) }),
+  cheque: (profileId: string, chequeId: string, signal?: AbortSignal) => request<Get<'/v1/cheques/{chequeId}'>>('GET', `/v1/cheques/${encodeURIComponent(chequeId)}`, { profileId, signal }),
   /** MUT-2057: the bank's reasons for returning a cheque in the profile's country, as data (404 while CHEQUES is off). */
   chequeReturnReasons: (profileId: string, signal?: AbortSignal) => request<ChequeReturnReasons>('GET', '/v1/cheques/return-reasons', { profileId, signal }),
   /** MUT-1443: several cheques from one client, one payment each, one write, under one Idempotency-Key. */

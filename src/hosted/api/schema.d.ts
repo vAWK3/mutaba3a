@@ -72485,6 +72485,22 @@ export interface components {
                 number: string;
                 bankCode: string;
                 bankName: string | null;
+                /** @description MUT-2216: the day the bank returned it, as recorded; null when none was. */
+                returnedOn: string | null;
+                /** @description MUT-2216: the bank's reason in each language; null for OTHER or none. */
+                returnReason: {
+                    ar: string;
+                    en: string;
+                    he: string;
+                } | null;
+                /** @description MUT-2216: the person's words for OTHER. */
+                returnReasonNote: string | null;
+                /** @description MUT-2216: what the bank charged for the return. */
+                bankFee: {
+                    /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                    amount: string;
+                    currency: components["schemas"]["Currency"];
+                } | null;
             } | null;
         } | {
             id: string;

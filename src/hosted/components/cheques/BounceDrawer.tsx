@@ -38,12 +38,15 @@ export function BounceDrawer({ profileId, row, today, onClose, onOpenAfter }: Bo
   const reasons = useChequeReturnReasons(profileId);
   const [draft, setDraft] = useState<BounceDraft>({ code: '', note: '', returnedOn: today, fee: '', saveFee: true });
   const [more, setMore] = useState(false);
+  const [find, setFind] = useState('');
   const [tried, setTried] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
   const items = (reasons.data?.items ?? []).filter((r) => !r.hidden);
   const common = items.filter((r) => r.common);
   const rest = items.filter((r) => !r.common);
+  const needle = find.trim().toLocaleLowerCase();
+  const shownRest = needle ? rest.filter((r) => `${r.code} ${r.labels.ar} ${r.labels.en} ${r.labels.he}`.toLocaleLowerCase().includes(needle)) : rest;
   const errors = tried ? bounceErrors(draft, today) : {};
   const label = (r: Reason) => `${r.code} · ${r.labels[language === 'ar' || language === 'he' ? language : 'en']}`;
   const set = (patch: Partial<BounceDraft>) => setDraft((d) => ({ ...d, ...patch }));
@@ -122,7 +125,13 @@ export function BounceDrawer({ profileId, row, today, onClose, onOpenAfter }: Bo
               {t('hosted.cheques.bounce.other')}
             </button>
           </div>
-          {more && <div className="hp-cheque-actions">{rest.map(chip)}</div>}
+          {more && (
+            <>
+              <input type="search" className="input" autoComplete="off" aria-label={t('hosted.cheques.bounce.searchReasons')} placeholder={t('hosted.cheques.bounce.searchReasons')} value={find} onChange={(event) => setFind(event.target.value)} data-testid="bounce-search" />
+              <div className="hp-cheque-actions">{shownRest.map(chip)}</div>
+              {shownRest.length === 0 && <p className="hp-cheque-detail">{t('hosted.cheques.bounce.noReason')}</p>}
+            </>
+          )}
           {draft.code === 'OTHER' && <input type="text" className="input" maxLength={120} autoComplete="off" placeholder={t('hosted.cheques.bounce.otherPlaceholder')} aria-label={t('hosted.cheques.bounce.other')} value={draft.note} onChange={(event) => set({ note: event.target.value })} data-testid="bounce-note" />}
           {errors.code && <p className="form-error">{t(errors.code)}</p>}
           {errors.note && <p className="form-error">{t(errors.note)}</p>}

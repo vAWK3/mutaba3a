@@ -1,4 +1,5 @@
 import { MadeInCaption } from '../../components/MadeInCaption';
+import { BouncedChequeFacts } from '../../components/cheques/BouncedChequeFacts';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { NotForInvoiceAction } from '../../components/NotForInvoiceAction';
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -63,6 +64,8 @@ interface ReceivableRow {
   title: string | null;
   /** MUT-1825: the day this Owed was raised for a bounced cheque (its tag "Cheque bounced · date"); null on every other. */
   bouncedOn: string | null;
+  /** MUT-2216: that cheque, for the reason, day and fee recorded when it bounced. */
+  bouncedChequeId: string | null;
   /** MUT-660: marked not for invoice, and the version a mark sends (If-Match). */
   notForInvoice: boolean;
   version: number;
@@ -95,6 +98,7 @@ function shape(items: Receivable[], customers: Map<string, Customer>, projects: 
     customerId: r.customerId,
     title: r.title,
     bouncedOn: r.bouncedChequeId ? formatDay(r.postingDate, language) : null,
+    bouncedChequeId: r.bouncedChequeId ?? null,
     notForInvoice: r.notForInvoice,
     version: r.version,
     madeIn: r.madeIn,
@@ -232,6 +236,7 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
                 </Badge>
               </>
             )}
+            {r.bouncedChequeId && <BouncedChequeFacts profileId={profile.id} chequeId={r.bouncedChequeId} />}
             {r.writer && (
               <>
                 {' '}
@@ -276,7 +281,7 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
           ]
         : []),
     ],
-    [t, fixedCustomerId, onRecordPayment, language, external.column, nextOf],
+    [t, fixedCustomerId, onRecordPayment, language, external.column, nextOf, profile.id],
   );
 
   const status = filters.status ?? DEFAULT_RECEIVABLE_STATUS;
