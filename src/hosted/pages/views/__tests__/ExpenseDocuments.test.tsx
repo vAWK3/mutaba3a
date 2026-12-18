@@ -83,11 +83,14 @@ describe('Expenses on layout C (MUT-2070)', () => {
     expect((await screen.findAllByTestId('expense-document-row'))[0]).toHaveTextContent(/^Document/);
   });
 
-  it('asks for bills only on To pay and expenses only on Paid, and has no bucket rows on To pay', async () => {
+  it('asks for bills only on To pay and expenses only on Paid, and has no Without receipt row on To pay', async () => {
+    // MUT-2150: Needs receipt is a count on the header's row; the row under the list is Without receipt.
     const needs = { groups: [{ statementMonth: '2026-11', items: [paidExpense(X2, { backing: { state: 'PAID', documents: [doc('TAX_INVOICE')], proof: false, vatDeductible: true, awaiting: 'NEEDS_RECEIPT' } })] }], needsInvoice: null, nextCursor: null, counts: { receipts: 1, invoices: 0, byCurrency: [{ currency: 'ILS', count: 1 }] } };
-    const { stub, user } = setup(['business_terms'], { 'GET /v1/expenses/needs-receipt': () => ok(needs) });
+    const without = { currencies: [{ currency: 'ILS', totalMinor: '18000', total: '180.00', count: 1, categories: [{ categoryId: null, totalMinor: '18000', count: 1, share: 100 }] }], items: [paidExpense(X2)], nextCursor: null };
+    const { stub, user } = setup(['business_terms'], { 'GET /v1/expenses/needs-receipt': () => ok(needs), 'GET /v1/expenses/without-receipt': () => ok(without) });
     await screen.findAllByTestId('expense-document-row');
-    expect(await screen.findByTestId('bucket-row-expense')).toHaveTextContent('Needs receipt');
+    expect(await screen.findByTestId('bucket-row-expense')).toHaveTextContent('Without receipt');
+    expect(await screen.findByRole('link', { name: /^Needs receipt/ })).toHaveTextContent('1');
     await user.click(screen.getByRole('tab', { name: 'To pay' }));
     await waitFor(() => expect(screen.getAllByTestId('expense-document-row')).toHaveLength(1));
     expect(screen.queryByTestId('bucket-row-expense')).toBeNull();
@@ -121,7 +124,8 @@ describe('Expenses on layout C (MUT-2070)', () => {
 
   it('leaves Expenses unchanged on a business profile while the flag is off', async () => {
     setup([]);
-    expect(await screen.findByRole('tab', { name: /^Bills/ })).toBeInTheDocument();
+    // MUT-2150: the views are links in one header row.
+    expect(await screen.findByRole('link', { name: /^Bills/ })).toBeInTheDocument();
     expect(screen.queryByTestId('expense-document-row')).toBeNull();
   });
 
