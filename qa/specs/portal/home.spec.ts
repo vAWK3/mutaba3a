@@ -581,6 +581,9 @@ test('A business owner reveals this month on Home, hides it, and finds it hidden
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Expenses' }).click();
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Home', exact: true }).click();
     await expect(block).not.toContainText(/\d/);
+  });
+});
+
 // MUT-2090 (epic MUT-2085): the statements card in the Add lane. Written, run once on the dev server (sprint 2026-12-18).
 const DAY_MS = 86_400_000;
 const daysFromToday = (n: number) => new Date(Date.parse(`${todayInJerusalem()}T12:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
