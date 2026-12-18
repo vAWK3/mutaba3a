@@ -441,6 +441,7 @@
         "invoicing": "الفوترة",
         "employees": "الموظفون",
         "categories": "التصنيفات",
+        "accounts": "حسابات الدفع",
         "import": "استيراد من ملف",
         "export": "تصدير",
         "members": "الأعضاء",
@@ -1002,6 +1003,24 @@
       "nameTooLong": "الاسم أطول من 200 حرف.",
       "settled": "مسدّد"
     },
+    "vendorPage": {
+      "open": "{name} ›",
+      "back": "المصاريف",
+      "tabs": {
+        "ledger": "الحركات",
+        "documents": "المستندات",
+        "details": "التفاصيل"
+      },
+      "thisYear": "هذه السنة",
+      "noExpenses": "لا مصاريف مع هذا المورّد بعد",
+      "noDocuments": "لا إيصالات أو فواتير مورّد بعد",
+      "more": "عرض المزيد",
+      "taxId": "رقم المشتغل أو رقم الشركة",
+      "noTaxId": "لا يوجد رقم مشتغل أو شركة",
+      "phone": "الهاتف",
+      "email": "البريد الإلكتروني",
+      "category": "التصنيف الافتراضي"
+    },
     "client": {
       "back": "كل الزبائن",
       "clientBook": "دفتر العميل",
@@ -1011,6 +1030,7 @@
       "tabs": {
         "ledger": "بطاقة الحساب",
         "documents": "المستندات",
+        "matters": "الملفات",
         "details": "التفاصيل"
       },
       "lastPayment": "آخر دفعة: {date}",
@@ -1020,6 +1040,9 @@
       "dueToday": "مستحق اليوم",
       "notYetDue": "لم يستحق بعد",
       "unallocated": "غير مخصّص بعد",
+      "matterDrawer": {
+        "managed": "يُدار في Malafat"
+      },
       "matters": "الملفات",
       "matterColumns": {
         "matter": "الملف",
@@ -9780,6 +9803,10 @@
     "paymentAccounts": {
       "card": "بطاقة",
       "account": "حساب",
+      "removed": "المحذوفة ({n})",
+      "removedOne": "محذوف",
+      "thisMonth": "هذا الشهر",
+      "noActivity": "لا مصاريف مدفوعة من هذا الحساب بعد",
       "addCard": "إضافة بطاقة",
       "addBank": "إضافة حساب",
       "add": "إضافة",

@@ -1637,6 +1637,8 @@ export const api = {
     request<PaymentAccount>('POST', '/v1/payment-accounts', { profileId, body, idempotencyKey }),
   updatePaymentAccount: (profileId: string, accountId: string, body: UpdatePaymentAccountRequest, version: number) =>
     request<PaymentAccount>('PATCH', `/v1/payment-accounts/${encodeURIComponent(accountId)}`, { profileId, body, ifMatchVersion: String(version) }),
+  /** MUT-2251: the vendor page's details. */
+  vendor: (profileId: string, vendorId: string) => request<Schemas['VendorDetail']>('GET', `/v1/vendors/${encodeURIComponent(vendorId)}`, { profileId }),
   vendorLastPayment: (profileId: string, vendorId: string) => request<VendorLastPayment>('GET', `/v1/vendors/${encodeURIComponent(vendorId)}/last-payment`, { profileId }),
   /** MUT-1468: an expense that was not paid yet becomes a bill, atomically (the expense is deleted, its receipts move). */
   makeBill: (profileId: string, expenseId: string, body: MakeBillFromExpenseRequest, version: string, idempotencyKey: string) =>

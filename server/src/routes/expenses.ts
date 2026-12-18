@@ -189,6 +189,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
         ...(listSearchOf(q.q) ? { search: listSearchOf(q.q)! } : {}),
         ...(q.paidWith?.length ? { paidWith: q.paidWith } : {}),
         ...(q.vendorId ? { vendorId: q.vendorId } : {}),
+        ...(q.paymentAccountId ? { paymentAccountId: q.paymentAccountId } : {}),
         ...(q.amountMin !== undefined || q.amountMax !== undefined ? { amountRange: amountRangeOf(q) } : {}),
       };
       // MUT-267: a group's members (or its left-out expenses inside its window); 404 for a group this profile does not have.
