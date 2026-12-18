@@ -6907,5 +6907,49 @@
     "section": "Actions (buttons)",
     "personal": "shared",
     "note": "A buyer's order (purchase order). Avoid «أمر شراء» (formal, rare) and «طلب» (also request)."
+  },
+  {
+    "id": "price-list",
+    "en": "Price list",
+    "ar": "قائمة الأسعار",
+    "he": "מחירון",
+    "register": "common",
+    "official": "none: MUT-2217",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Website and saved items (MUT-2005)",
+    "personal": "shared",
+    "note": "The page of saved items (name, price, currency, VAT). Draft until Basel approves."
+  },
+  {
+    "id": "end-of-month",
+    "en": "End of month",
+    "ar": "آخر الشهر (جاري)",
+    "he": "סוף החודש (שוטף)",
+    "register": "common",
+    "official": "Commercial term, Israeli payment terms",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [
+        "شوطف"
+      ],
+      "he": []
+    },
+    "section": "Website and saved items (MUT-2005)",
+    "personal": "shared",
+    "note": "Payment term counted from the last day of the invoice month: جاري+60 / End of month + 60 / שוטף+60. The Hebrew loanword never appears in Arabic or English. Draft until Basel approves (MUT-2020)."
   }
 ]

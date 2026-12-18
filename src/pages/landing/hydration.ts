@@ -18,6 +18,8 @@ const LEGAL_ROUTES = new Set(['/privacy', '/terms', '/terms/:version', '/partner
  */
 export function hydratesCleanly(address: LandingPageAddress, search: string, chosenLanguage: typeof startingLanguage = startingLanguage): boolean {
   if (address.route === '/help' || address.route === '/help/:slug') return true;
+  // MUT-2020, 2021, 2022: the tools, features and blog pages take their language from the URL alone too
+  if (/^\/(tools|features|blog)(\/:slug)?$/.test(address.route)) return true;
   if (LEGAL_ROUTES.has(address.route) && legalLanguageOf(search) !== null) return false;
   if (address.language !== ROOT_LANGUAGE) return true;
   return chosenLanguage(LANDING_DEFAULT_LANGUAGE, undefined) === LANDING_DEFAULT_LANGUAGE;

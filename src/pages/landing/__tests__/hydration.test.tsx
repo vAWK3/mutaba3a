@@ -15,7 +15,12 @@ import { PartnerTermsPage } from '../PartnerTermsPage';
 import { HelpIndexPage } from '../help/HelpIndexPage';
 import { HelpArticlePage } from '../help/HelpArticlePage';
 
-const PAGES: WebsitePages = { LandingPage, PrivacyPolicyPage, TermsPage, PartnerTermsPage, HelpIndexPage, HelpArticlePage };
+import { BlogIndexPage, BlogPostPage, FeaturePage, FeaturesIndexPage, ToolPage, ToolsIndexPage } from '../site/SitePages';
+
+const PAGES: WebsitePages = {
+  LandingPage, PrivacyPolicyPage, TermsPage, PartnerTermsPage, HelpIndexPage, HelpArticlePage,
+  ToolsIndexPage, ToolPage, FeaturesIndexPage, FeaturePage, BlogIndexPage, BlogPostPage,
+};
 
 function address(pathname: string): LandingPageAddress {
   const page = landingPage(pathname);
@@ -85,7 +90,7 @@ describe('the website hydrates its server render', () => {
     vi.restoreAllMocks();
   });
 
-  it.each(['/', '/en/', '/privacy', '/en/terms', '/partner-terms', '/help'])('%s hydrates without a mismatch', async (pathname) => {
+  it.each(['/', '/en/', '/privacy', '/en/terms', '/partner-terms', '/help', '/tools', '/tools/vat-calculator', '/en/tools/payment-due-date', '/he/blog', '/he/features'])('%s hydrates without a mismatch', async (pathname) => {
     container.innerHTML = renderWebsitePage(pathname);
     expect(container.querySelectorAll('h1')).toHaveLength(1);
     const prerendered = container.firstElementChild;

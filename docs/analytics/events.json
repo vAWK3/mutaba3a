@@ -1,5 +1,5 @@
 {
-  "version": "2.202.0",
+  "version": "2.203.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -76,8 +76,8 @@
         },
         "from": {
           "type": "enum",
-          "values": ["home", "help"],
-          "description": "Where the call to action was: a landing page (home) or a help page (help). Landing only."
+          "values": ["home", "help", "tool", "feature", "blog"],
+          "description": "Where the call to action was: a landing page (home), a help page (help), or (MUT-2248, contract 2.203.0) a calculator, feature or blog page (tool, feature, blog). Landing only."
         },
         "help_page": {
           "type": "enum",
@@ -88,7 +88,75 @@
           "type": "enum",
           "values": ["allocation", "documents", "receipts"],
           "description": "The help topic the click was on; only with from=help on an explainer or Q and A page."
+        },
+        "placement": {
+          "type": "enum",
+          "values": ["tool_result", "page_end"],
+          "description": "MUT-2248 (contract 2.203.0): the slot of the call to action, only with from=tool, feature or blog: right under a calculator's result, or at the end of the page."
         }
+      }
+    },
+    "landing_page_viewed": {
+      "emitters": ["landing"],
+      "description": "MUT-2020, 2021, 2022 (epic MUT-2248, contract 2.203.0): a tools, features or blog page was viewed. The page kind only, never a slug.",
+      "properties": {
+        "page_kind": {
+          "type": "enum",
+          "values": ["tools_index", "tool", "features_index", "feature", "blog_index", "post"],
+          "description": "Which kind of page."
+        }
+      }
+    },
+    "landing_tool_viewed": {
+      "emitters": ["landing"],
+      "description": "MUT-2020 (contract 2.203.0): a calculator page was opened, the start of the tool's funnel.",
+      "properties": {
+        "tool": { "type": "enum", "values": ["vat", "due_date"], "description": "Which calculator." }
+      }
+    },
+    "landing_tool_input_changed": {
+      "emitters": ["landing"],
+      "description": "MUT-2020 (contract 2.203.0): a calculator input was changed, debounced. Which input, never its value.",
+      "properties": {
+        "tool": { "type": "enum", "values": ["vat", "due_date"], "description": "Which calculator." },
+        "input": { "type": "enum", "values": ["amount", "mode", "date", "days", "base"], "description": "Which input." }
+      }
+    },
+    "landing_tool_result_shown": {
+      "emitters": ["landing"],
+      "description": "MUT-2020 (contract 2.203.0): a calculator showed a result, once per page view. Never the figures.",
+      "properties": {
+        "tool": { "type": "enum", "values": ["vat", "due_date"], "description": "Which calculator." }
+      }
+    },
+    "landing_tool_result_copied": {
+      "emitters": ["landing"],
+      "description": "MUT-2020 (contract 2.203.0): Copy result was used.",
+      "properties": {
+        "tool": { "type": "enum", "values": ["vat", "due_date"], "description": "Which calculator." }
+      }
+    },
+    "landing_tool_result_shared": {
+      "emitters": ["landing"],
+      "description": "MUT-2020 (contract 2.203.0): Link to this result was used.",
+      "properties": {
+        "tool": { "type": "enum", "values": ["vat", "due_date"], "description": "Which calculator." }
+      }
+    },
+    "landing_app_cta_seen": {
+      "emitters": ["landing"],
+      "description": "MUT-2248 (contract 2.203.0): the app call to action scrolled into view on a tool, feature or blog page, once per page view.",
+      "properties": {
+        "from": { "type": "enum", "values": ["tool", "feature", "blog"], "description": "The kind of page." },
+        "placement": { "type": "enum", "values": ["tool_result", "page_end"], "description": "The slot of the call to action." }
+      }
+    },
+    "landing_store_tapped": {
+      "emitters": ["landing"],
+      "description": "MUT-2248 (contract 2.203.0): a store link was tapped on a tool, feature or blog page (also counted as landing_cta_clicked).",
+      "properties": {
+        "store": { "type": "enum", "values": ["app_store", "play_store"], "description": "Which store." },
+        "from": { "type": "enum", "values": ["tool", "feature", "blog"], "description": "The kind of page." }
       }
     },
     "app_first_opened": {

@@ -65,13 +65,13 @@ test('registry: landing and legal pages in ar and en; terms versions prerendered
   assert.throws(() => sitePages({ termsVersions: ['a', 'a'] }), /listed twice/);
 });
 
-test('templates: what main.tsx routes, and their languages (Hebrew on help pages only, MUT-692)', () => {
+test('templates: what main.tsx routes, and their languages (Hebrew on help, tools, features and blog pages only, MUT-692, MUT-2020)', () => {
   assert.equal(templateOf('/'), '/');
   assert.equal(templateOf('/terms/2026-10-26'), '/terms/:version');
   assert.equal(templateOf('/terms/a/b'), null);
   assert.equal(templateOf('/unknown'), null);
   for (const [template, languages] of Object.entries(TEMPLATE_LANGUAGES)) {
-    assert.equal(languages.includes('he'), template.startsWith('/help'), template);
+    assert.equal(languages.includes('he'), /^\/(help|tools|features|blog)/.test(template), template);
   }
 });
 
@@ -162,7 +162,7 @@ test('404 page: a link home per language, Arabic first, no script, noindex', () 
 test('dictionaries: every landing page has a title and description in each of its languages', () => {
   const dir = join(ROOT, 'src/lib/i18n/translations');
   const dictionaries = { ar: loadDictionary(dir, 'ar'), en: loadDictionary(dir, 'en') };
-  const plan = prerenderPlan({ termsVersions: ['2026-10-26'], origin: ORIGIN, dictionaries });
+  const plan = prerenderPlan({ termsVersions: ['2026-10-26'], origin: ORIGIN, dictionaries, site: [] });
   assert.equal(plan.length, 10);
   const files = plan.map((p) => p.file);
   assert.deepEqual(files, [
