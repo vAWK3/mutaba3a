@@ -480,7 +480,7 @@ import { pickOffice } from '../accountants/office.js';
  * 39 (MUT-1825): `cheques` gained `bankName` (null on every cheque a device holds).
  * 41 (MUT-1866): `custs` gained `country` (null on every customer a device holds: the issuer's country).
  * 42 (MUT-2088, ADR-640): `paymentAccounts` gained `statementDay` (null on every account a device holds: learning).
- * 43 (MUT-2136, ADR-647): `expCats` gained `groupKey` and `iconKey` (null on every category a device holds: resolved
+ * 43 (MUT-2136, ADR-647): `expCats` gained `groupKey` (null on every category a device holds: resolved
  *    from the preset entry). (`orgs` gained an optional `categoriesReviewedAt`, written only once set.)
  */
 export const CURRENT_STORE_SNAPSHOT_VERSION = 43;
@@ -952,7 +952,7 @@ export class MemoryLedgerStore implements LedgerStore {
   private insertPreset(organizationId: string, preset: readonly ExpenseCategoryInput[], at: Date): void {
     // Same instant for the whole preset; the 1 ms steps keep creation order equal to preset order.
     preset.forEach((p, i) => {
-      const record: ExpenseCategoryRecord = { id: randomUUID(), organizationId, name: p.name, color: p.color, archivedAt: null, groupKey: null, iconKey: null, version: 1, createdAt: new Date(at.getTime() + i), updatedAt: at };
+      const record: ExpenseCategoryRecord = { id: randomUUID(), organizationId, name: p.name, color: p.color, archivedAt: null, groupKey: null, version: 1, createdAt: new Date(at.getTime() + i), updatedAt: at };
       this.expCats.set(record.id, record);
     });
   }
@@ -7372,7 +7372,7 @@ export class MemoryLedgerStore implements LedgerStore {
   };
 
   private newCategory(organizationId: string, input: ExpenseCategoryInput, at: Date): ExpenseCategoryRecord {
-    const record: ExpenseCategoryRecord = { id: randomUUID(), organizationId, name: input.name, color: input.color, archivedAt: null, groupKey: input.groupKey ?? null, iconKey: null, version: 1, createdAt: at, updatedAt: at };
+    const record: ExpenseCategoryRecord = { id: randomUUID(), organizationId, name: input.name, color: input.color, archivedAt: null, groupKey: input.groupKey ?? null, version: 1, createdAt: at, updatedAt: at };
     this.expCats.set(record.id, record);
     return { ...record };
   }

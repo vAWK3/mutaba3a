@@ -177,7 +177,7 @@ describe('POST /v1/expense-categories/review (AC7, AC9)', () => {
     expect(await step()).toEqual({ id: 'categories', done: false });
     await review(h, owner, profileId, { outcome: 'done' });
     expect(await step()).toEqual({ id: 'categories', done: true });
-    expect((await read(await h.app.request('/v1/me', { headers: owner.auth }))).features).toContain('category_setup');
+    expect((await read(await h.app.request('/v1/me', { headers: owner.auth }))).user.features).toContain('category_setup');
     const profile = (await read(await h.app.request('/v1/me', { headers: owner.auth }))).profiles.find((p: Loose) => p.id === profileId);
     expect((await h.app.request(`/v1/profiles/${profileId}`, json({ type: 'PERSONAL' }, { ...owner.auth, 'if-match': String(profile.version) }, 'PATCH'))).status).toBe(200);
     expect((await h.store.organizations.getById(profileId))!.categoriesReviewedAt ?? null).toBeNull();
@@ -187,7 +187,7 @@ describe('POST /v1/expense-categories/review (AC7, AC9)', () => {
   it('has no categories step with CATEGORY_SETUP off, and an accountant never sees one', async () => {
     const off = await business();
     expect(((await read(await off.h.app.request('/v1/me/get-started', { headers: off.owner.auth }))).steps as Loose[]).map((s) => s.id)).not.toContain('categories');
-    expect((await read(await off.h.app.request('/v1/me', { headers: off.owner.auth }))).features).not.toContain('category_setup');
+    expect((await read(await off.h.app.request('/v1/me', { headers: off.owner.auth }))).user.features).not.toContain('category_setup');
     const on = await business({ categorySetup: true });
     const accountant = await shared(on.h, on.owner, on.profileId);
     expect(((await read(await on.h.app.request('/v1/me/get-started', { headers: accountant.auth }))).steps as Loose[]).map((s) => s.id)).not.toContain('categories');

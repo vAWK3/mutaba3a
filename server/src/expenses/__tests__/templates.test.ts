@@ -37,10 +37,10 @@ describe('category groups', () => {
     ]);
   });
 
-  it('resolve a stored group, else the preset entry’s, else Other; the icon is the group’s unless one is stored', () => {
-    expect(resolveGroupAndIcon({ name: 'أعلاف', groupKey: null, iconKey: null }, 'en')).toEqual({ group: { key: 'animals', order: 9, name: 'Animals' }, icon: 'animals' });
-    expect(resolveGroupAndIcon({ name: 'Coffee', groupKey: null, iconKey: null }, 'ar')).toEqual({ group: { key: 'other', order: 11, name: 'أخرى' }, icon: 'tag' });
-    expect(resolveGroupAndIcon({ name: 'Coffee', groupKey: 'workers', iconKey: 'cup' }, 'he')).toEqual({ group: { key: 'workers', order: 2, name: 'עובדים' }, icon: 'cup' });
-    expect(resolveGroupAndIcon({ name: 'Feed', groupKey: 'retired-key', iconKey: null }, 'en').group.key).toBe('animals');
+  it('resolve a stored group, else the preset entry’s, else Other; the icon is the group’s', () => {
+    expect(resolveGroupAndIcon({ name: 'أعلاف', groupKey: null }, 'en')).toEqual({ group: { key: 'animals', order: 9, name: 'Animals' }, icon: 'animals' });
+    expect(resolveGroupAndIcon({ name: 'Coffee', groupKey: null }, 'ar')).toEqual({ group: { key: 'other', order: 11, name: 'أخرى' }, icon: 'tag' });
+    expect(resolveGroupAndIcon({ name: 'Coffee', groupKey: 'workers' }, 'he')).toEqual({ group: { key: 'workers', order: 2, name: 'עובדים' }, icon: 'employees' });
+    expect(resolveGroupAndIcon({ name: 'Feed', groupKey: 'retired-key' }, 'en').group.key).toBe('animals');
   });
 });

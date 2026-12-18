@@ -151,7 +151,7 @@ export function expenseCategoryRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       await seedIfEmpty(c);
       const lang = requestLanguage(c);
       const [categories, counts] = await Promise.all([store.expenseCategories.list(organization.id, { includeArchived: true }), store.expenses.countsByCategory(organization.id, {})]);
-      const entry = (presetKey: string, categoryId: string | null) => ({ presetKey, name: categoryNameIn(presetKey, lang), categoryId, group: resolveGroupAndIcon({ name: presetEntry(presetKey)!.name, groupKey: null, iconKey: null }, lang).group });
+      const entry = (presetKey: string, categoryId: string | null) => ({ presetKey, name: categoryNameIn(presetKey, lang), categoryId, group: resolveGroupAndIcon({ name: presetEntry(presetKey)!.name, groupKey: null }, lang).group });
       const templates = offersFor(categories, counts).map((offer) => ({
         key: offer.key,
         name: TEMPLATES.find((t) => t.key === offer.key)!.name[lang],

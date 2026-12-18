@@ -7,6 +7,7 @@ import { getStartedSteps, type GetStartedFacts, type IssuingProfileFacts } from 
  */
 
 const none: GetStartedFacts = {
+  categoriesReviewed: null,
   accountantWithGrant: false,
   agentAccess: false,
   accountantAccess: false,

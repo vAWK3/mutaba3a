@@ -43,6 +43,7 @@ import { VERDICT_PROFILE_KINDS, VERDICT_TOTAL_LABELS } from './summaries/verdict
 import { OPERATOR_LIST_DEFAULT_LIMIT, OPERATOR_LIST_MAX_LIMIT } from './operator/account-list.js';
 import { CATEGORY_GROUP_KEYS } from './expenses/category-groups.js';
 import { TEMPLATE_KEYS } from './expenses/templates.js';
+import { GET_STARTED_STEP_IDS } from './get-started/steps.js';
 
 /**
  * Wire schemas. These are the OpenAPI components; every route references
@@ -1384,7 +1385,7 @@ export const MonthlySummaryMailChangeSchema = z.object({ on: z.boolean() }).stri
 export const MailOffRequestSchema = z.object({ token: z.string().min(1).max(200), on: z.boolean() }).strict().openapi('MailOffRequest');
 /** MUT-675 (ADR-344): the Get started card's state. Additive since 1.217.0-mut675. Steps in display order; `done` follows real facts. */
 export const GetStartedStepSchema = z
-  .object({ id: z.enum(['client', 'expense', 'invoicing', 'tax_authority', 'scan', 'accountant', 'claude']), done: z.boolean() })
+  .object({ id: z.enum(GET_STARTED_STEP_IDS).openapi({ description: 'MUT-2136: `categories` (the categories review on a business profile) only while CATEGORY_SETUP is on; since 1.475.0-mut2136.' }), done: z.boolean() })
   .openapi('GetStartedStep');
 export const GetStartedSchema = z.object({ steps: z.array(GetStartedStepSchema), dismissed: z.boolean() }).openapi('GetStarted');
 /** ADR-279: whether promotional mail (the come-back offer) reaches the person. */
@@ -6798,7 +6799,7 @@ export const ExpenseCategorySchema = z
     color: z.string().nullable(),
     archived: z.boolean(),
     group: CategoryGroupRefSchema,
-    icon: z.string().openapi({ description: `MUT-2136: an icon key from the custom icon set: the category's own, else its group's. Clients show icons on group headers only. ${CATEGORY_SETUP_SINCE}` }),
+    icon: z.string().openapi({ description: `MUT-2136: its group's icon key in the custom icon set. Clients show icons on group headers only. ${CATEGORY_SETUP_SINCE}` }),
     expenseCount: z.number().int().optional().openapi({ description: 'MUT-964: live expenses with this category (a submitter counts their own). Only on GET /v1/expense-categories. Since 1.230.0-mut964.' }),
     version: z.number().int(),
     createdAt: z.string().datetime(),

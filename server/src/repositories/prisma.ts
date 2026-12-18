@@ -9309,7 +9309,7 @@ function toPaymentAccount(row: Prisma.PaymentAccountGetPayload<object>): Payment
 }
 
 function toExpenseCategory(row: Prisma.ExpenseCategoryGetPayload<object>): ExpenseCategoryRecord {
-  return { id: row.id, organizationId: row.organizationId, name: row.name, color: row.color, archivedAt: row.archivedAt, groupKey: row.groupKey, iconKey: row.iconKey, version: row.version, createdAt: row.createdAt, updatedAt: row.updatedAt };
+  return { id: row.id, organizationId: row.organizationId, name: row.name, color: row.color, archivedAt: row.archivedAt, groupKey: row.groupKey, version: row.version, createdAt: row.createdAt, updatedAt: row.updatedAt };
 }
 
 /** `action` equals the filter's and is none of the excluded ones (MUT-223); the same shape as entityTypeWhere. */

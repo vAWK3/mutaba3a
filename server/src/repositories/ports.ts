@@ -6676,8 +6676,6 @@ export interface ExpenseCategoryRecord {
   archivedAt: Date | null;
   /** MUT-2136: the group a person chose (`CATEGORY_GROUP_KEYS`); null = the preset entry's, else Other. */
   groupKey: string | null;
-  /** MUT-2136: an icon key from the custom set; null = the group's. */
-  iconKey: string | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;

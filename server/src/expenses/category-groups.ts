@@ -42,10 +42,10 @@ export function isCategoryGroupKey(value: string | null | undefined): value is C
   return value != null && (CATEGORY_GROUP_KEYS as readonly string[]).includes(value);
 }
 
-/** A category's group and icon as every response shows them: what is stored, else its preset entry's, else Other's. */
-export function resolveGroupAndIcon(category: { name: string; groupKey: string | null; iconKey: string | null }, lang: UserLocale): { group: { key: CategoryGroupKey; order: number; name: string }; icon: string } {
+/** A category's group as every response shows it (what is stored, else its preset entry's, else Other), and its group's icon. */
+export function resolveGroupAndIcon(category: { name: string; groupKey: string | null }, lang: UserLocale): { group: { key: CategoryGroupKey; order: number; name: string }; icon: string } {
   const presetKey = presetKeyForName(category.name);
-  const key: CategoryGroupKey = isCategoryGroupKey(category.groupKey) ? category.groupKey : ((presetKey && presetEntry(presetKey)?.group) ?? 'other');
+  const key: CategoryGroupKey = isCategoryGroupKey(category.groupKey) ? category.groupKey : ((presetKey === null ? undefined : presetEntry(presetKey)?.group) ?? 'other');
   const group = CATEGORY_GROUPS.find((g) => g.key === key)!;
-  return { group: { key, order: group.order, name: group.name[lang] }, icon: category.iconKey ?? group.icon };
+  return { group: { key, order: group.order, name: group.name[lang] }, icon: group.icon };
 }

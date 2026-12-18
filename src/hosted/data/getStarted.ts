@@ -78,5 +78,8 @@ export function targetOf(step: GetStartedStepView, context: TargetContext): GetS
       return routeIn(profileFor(context, (profile) => sharingOpen(context.me, profile, false)), '/you/sharing');
     case 'claude':
       return { kind: 'overlay', key: 'connectClaude' };
+    // MUT-2136: sent only while CATEGORY_SETUP is on; MUT-2139 opens the categories review here.
+    case 'categories':
+      return null;
   }
 }

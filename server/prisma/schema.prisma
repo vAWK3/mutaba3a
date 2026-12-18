@@ -2066,8 +2066,6 @@ model ExpenseCategory {
   archivedAt     DateTime?
   /// MUT-2136 (ADR-647): the group a person chose; null = the preset entry's, else Other. Keys in category-groups.ts.
   groupKey       String?      @db.VarChar(20)
-  /// MUT-2136: an icon key from the custom set; null = the group's.
-  iconKey        String?      @db.VarChar(40)
   version        Int          @default(1)
   createdAt      DateTime
   updatedAt      DateTime

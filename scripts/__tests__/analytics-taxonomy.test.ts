@@ -697,6 +697,13 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       tax_details_owner_reminded: ['portal', 'ios', 'android'],
       tax_details_reminder_opened: ['portal', 'ios', 'android'],
       expense_view_opened: ['portal'],
+      // MUT-2136: the category picker's New category, template offers, the categories review and the customer switch.
+      category_created: ['portal', 'ios', 'android'],
+      category_offer_applied: ['portal', 'ios', 'android'],
+      categories_review_shown: ['portal', 'ios', 'android'],
+      categories_review_completed: ['portal', 'ios', 'android'],
+      categories_review_skipped: ['portal', 'ios', 'android'],
+      expense_client_switch_toggled: ['portal', 'ios', 'android'],
       expense_paid_answered: ['portal', 'ios', 'android'],
       bill_term_days_changed: ['portal', 'ios', 'android'],
       payment_account_added: ['portal', 'ios', 'android'],
