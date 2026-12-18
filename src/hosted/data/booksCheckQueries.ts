@@ -160,6 +160,8 @@ export interface ApplyInput {
   expenseId?: string;
   /** MUT-1365 (R8): the side of the pair to keep; the copy on the other side is deleted. */
   keepIn?: 'here' | 'other';
+  /** MUT-2091 (R2): receipts the person took out of the group before filing it. */
+  excludeReceiptIds?: string[];
 }
 
 /** What an R8 delete changed in the other profile too: its report (the pair is gone there as well), receipts and expenses. */
@@ -171,13 +173,23 @@ function refreshOtherProfile(queryClient: QueryClient, finding: FindingRef) {
   invalidateExpenses(queryClient, other);
 }
 
+const applyKey = ({ finding, expenseId, keepIn, excludeReceiptIds }: ApplyInput) => `apply:${finding.id}:${expenseId ?? keepIn ?? excludeReceiptIds?.join(',') ?? ''}`;
+
+function applyBody({ expenseId, keepIn, excludeReceiptIds }: ApplyInput) {
+  if (keepIn) return { keepIn };
+  if (expenseId) return { expenseId };
+  if (excludeReceiptIds && excludeReceiptIds.length > 0) return { excludeReceiptIds };
+  return undefined;
+}
+
 export function useApplyFinding(profileId: string) {
   const queryClient = useQueryClient();
   const attempts = useAttemptKeys();
   return useMutation({
-    mutationFn: ({ finding, expenseId, keepIn }: ApplyInput) => api.booksCheckApply(profileId, finding.id, attempts.keyFor(`apply:${finding.id}:${expenseId ?? keepIn ?? ''}`), keepIn ? { keepIn } : expenseId ? { expenseId } : undefined),
-    onSuccess: (_applied, { finding, expenseId, keepIn }) => {
-      attempts.done(`apply:${finding.id}:${expenseId ?? keepIn ?? ''}`);
+    mutationFn: (input: ApplyInput) => api.booksCheckApply(profileId, input.finding.id, attempts.keyFor(applyKey(input)), applyBody(input)),
+    onSuccess: (_applied, input) => {
+      const { finding } = input;
+      attempts.done(applyKey(input));
       dropFromReport(queryClient, profileId, [finding.id]);
       refreshAfterFix(queryClient, profileId);
       refreshOtherProfile(queryClient, finding);

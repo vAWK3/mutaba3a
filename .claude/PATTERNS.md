@@ -3236,3 +3236,6 @@ Every list, pick, total and count that spans a person's profiles asks `isVisible
 
 ## A profile's kind is asked once, through one helper (MUT-2031, ADR-644)
 Server `isBusinessProfile(organization)` (`personal-profile.ts`), portal `isBusinessProfile(profile)` (`data/profileKind.ts`), phone `isBusinessBooks`: one meaning, no second definition. A business-only rule or word asks it and a personal profile gets today's shape (no `backing`, no document state, no VAT mode); a new test for such a rule adds the personal case beside it, and `personal-unchanged.test.ts` / `PersonalUnchanged.test.tsx` pin what a personal profile reads. Old ad-hoc `type === 'BUSINESS'` checks move to the helper when their file is touched for another reason, after checking what a Malafat firm (type null, `business: true`) should see.
+
+## A page opened as a drawer elsewhere asks a host where to go next (MUT-2091, ADR-646)
+When a full page's body is reused in a drawer over another page (the receipt review over Books check), its "move on" navigations go through a small context hook (`useReviewOnward()` in `pages/views/receiptReviewHost.ts`): without a host it navigates as before; inside `ReceiptReviewHost.Provider` it calls the host's `onDone` and the drawer closes. `useReviewEmbedded()` drops the page's own title (the drawer has it). Never copy the page body into a second component.

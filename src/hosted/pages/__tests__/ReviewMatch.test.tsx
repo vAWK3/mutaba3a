@@ -187,7 +187,7 @@ describe('R1 and R2', () => {
       checks: { [rid(1)]: [copyCheck] },
       routes: { [`POST /v1/books-check/findings/${FINDING}/dismiss`]: () => ok({ finding: { id: FINDING, status: 'DISMISSED' } }), [`POST /v1/books-check/findings/${FINDING}/restore`]: () => ok({ finding: { id: FINDING, status: 'OPEN' } }) },
     });
-    await user.click(await screen.findByRole('button', { name: 'Dismiss' }));
+    await user.click(await screen.findByRole('button', { name: 'Ignore' }));
     expect(await screen.findByLabelText(/Amount/)).toBeInTheDocument();
     expect(screen.queryByTestId('review-match-recall')).toBeNull();
     await user.click(await screen.findByRole('button', { name: 'Undo' }));

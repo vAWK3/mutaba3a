@@ -4,7 +4,7 @@ cluster: receipts
 type: explainer
 lang: ar
 languages: [ar, en]
-title: ضريبة القيمة المضافة على المصروفات: ما الذي يلزم لإثباتها؟
+title: ضريبة القيمة المضافة على المصاريف: ما الذي يلزم لإثباتها؟
 description: ما تسجله «متابعة» عن ضريبة القيمة المضافة في المصروف، وأي مستند يُحفظ معه، ومتى يلزم رقم التخصيص.
 related: [keep-receipts-for-your-accountant, allocation-number-when-required]
 last_reviewed: null

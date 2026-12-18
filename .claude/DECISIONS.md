@@ -11987,3 +11987,17 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 5. **No Postgres CHECK** for now: it would have to allow the statement refunds and validate live rows; the store guard is the backstop.
 
 **Consequences.** An accountant (who sees only expenses with a receipt) no longer gets rows about expenses they cannot see. A finding about a deleted record disappears at once instead of at the next run.
+
+## ADR-646: Books check pane B: records open their drawers over the page, a change re-checks by a new run, R2 Remove is an apply argument (MUT-2091, epic MUT-2086, 2026-12-18)
+
+**Context.** The pane named records but could not open them; next steps navigated away; a wrong amount, currency or expense could not be fixed or deleted from the page. Basel picked wireframe B (side pane) on 2026-12-18.
+
+**Decisions.**
+1. **Drawers over the page, not new pages.** An expense opens the existing `ExpenseDrawer`; a receipt opens the receipt review's own body in a wide drawer (`ReceiptReviewDrawer`). Inside that drawer, what would move to the next receipt closes the drawer (`receiptReviewHost`, a React context the review reads; the review page is unchanged).
+2. **A change re-checks by a new run**, not by a per-finding endpoint: after a save, delete or approve from the Check page the page starts a run; offline or on failure the row reads Changed since the check. One code path; a per-finding re-check stays possible later.
+3. **R2 Remove is an apply argument** (`excludeReceiptIds` on `POST …/findings/{id}/apply`, FILE_TOGETHER only, at least one left), not a stored exclusion: the next run regroups only receipts that still agree (MUT-2093).
+4. **Delete keeps its confirm** for expenses and receipts (no server restore for a drawer delete). Read-only profiles and accountants open records to read; no edit, delete, Remove, next step or Ignore.
+5. **Ignore is the one word** for setting a finding aside on every rule (R8 keeps Both are right).
+
+**Consequences.** Four events (contract 2.195.0) shared with the phone (MUT-2094). The phone follows the same rules with its sheets.
+

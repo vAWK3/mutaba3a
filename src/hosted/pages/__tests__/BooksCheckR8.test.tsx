@@ -75,9 +75,10 @@ describe('the pair card (layout A)', () => {
     expect(within(card).getByText(THIS)).toBeInTheDocument();
     expect(within(card).getByText('Shufersal')).toBeInTheDocument();
     expect(within(card).getByText('Personal')).toBeInTheDocument();
-    // Focus order: this panel's button, the other's, Both are right.
-    const order = within(card).getAllByRole('button').map((b) => b.textContent);
-    expect(order).toEqual([`Keep in ${THIS}`, 'Keep in Personal', 'Both are right']);
+    // Focus order: this profile's record (MUT-2091: it opens over the page), this panel's button, the other's, Both are right.
+    const order = within(card).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent);
+    expect(order[0]).toMatch(/^Open Receipt: Shufersal/);
+    expect(order.slice(1)).toEqual([`Keep in ${THIS}`, 'Keep in Personal', 'Both are right']);
   });
 
   it('an expense pair is Possible with the amount-and-dates cause', async () => {
@@ -135,7 +136,7 @@ describe('the pair card (layout A)', () => {
     const { user, api } = portal([pair], { [`POST /v1/books-check/findings/${uuid(301)}/dismiss`]: () => ok({ finding: { ...pair, status: 'DISMISSED' } }) });
     await user.click(await screen.findByRole('button', { name: 'Both are right' }));
     await waitFor(() => expect(api.count(`POST /v1/books-check/findings/${uuid(301)}/dismiss`)).toBe(1));
-    expect(await screen.findByText('Dismissed')).toBeInTheDocument();
+    expect(await screen.findByText('Ignored')).toBeInTheDocument();
     expect(trackBooksCheck).toHaveBeenCalledWith('books_check_finding_dismissed', { rule: 'r8' });
   });
 

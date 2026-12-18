@@ -264,7 +264,6 @@
         "lead": "אין חשבון?",
         "link": "בקשת חשבון"
       },
-      "checking": "בודקים את ההתחברות",
       "connectingSlow": "עדיין מתחברים…",
       "boot": {
         "title": "אין חיבור ל-MTB3A כרגע",
@@ -373,7 +372,6 @@
       "blocked": "ב-{profiles} עובדים אנשים אחרים ואין שותף בעלים. הפכו אחד מהם לשותף בעלים או הסירו אותם לפני סגירת החשבון."
     },
     "setup": {
-      "checking": "בודקים את הקישור",
       "title": {
         "setup": "קביעת סיסמה",
         "reset": "בחירת סיסמה חדשה",
@@ -1378,7 +1376,6 @@
       "timezoneHint": "לא ניתן לשנות אותו מאוחר יותר.",
       "create": "יצירת פרופיל",
       "creating": "יוצר…",
-      "checking": "בודק…",
       "created": "{name} מוכן",
       "saved": "הפרופיל נשמר",
       "openNow": "פתיחה כעת",
@@ -1906,7 +1903,6 @@
         "stale": "כבר לא רלוונטי"
       },
       "dismiss": "התעלמות",
-      "notMatch": "אין התאמה",
       "undo": "ביטול פעולה",
       "toast": {
         "R1": "העותק נמחק",
@@ -1920,7 +1916,11 @@
         "undone": "הפעולה בוטלה",
         "dismissed": "הוסתר",
         "undoPart": "בוטלו {a} מתוך {b} · {c} השתנו מאז הבדיקה",
-        "R20": "עודכן"
+        "R20": "עודכן",
+        "saved": "נשמר",
+        "expenseDeleted": "ההוצאה נמחקה",
+        "receiptDeleted": "הקבלה נמחקה",
+        "removed": "הוסר מהקבוצה"
       },
       "changed": "השתנה מאז הבדיקה",
       "running": "הבדיקה מתבצעת…",
@@ -1969,7 +1969,13 @@
         "starterMatch": "נמצאה הוצאה תואמת",
         "starterCopy": "קובץ כפול",
         "starterPair": "מסמך נוסף לאותו תשלום"
-      }
+      },
+      "remove": "הסרה",
+      "removeLabel": "הסרת {vendor} מהקבוצה",
+      "deleted": "נמחק",
+      "deleteReceipt": "למחוק את הקבלה?",
+      "openRecord": "פתיחת {kind}: {vendor}, {amount}, {date}",
+      "ask": { "copy": "להשאיר אחת", "match": "צירוף כל קבלה להוצאה שלה", "unfiled": "רישום או צירוף", "noreceipt": "הוספת מה שחסר", "profiles": "להשאיר בפרופיל אחד", "paywith": "לציין איך שולם", "detail": "תיקון הפרטים" }
     },
     "linkedDocs": {
       "add": "קישור מסמך",
@@ -2731,7 +2737,6 @@
       }
     },
     "selfService": {
-      "checking": "בודקים שמדובר באדם…",
       "sending": "נשלח…",
       "check": {
         "failed": "הבדיקה לאימות שמדובר באדם לא הצליחה.",
@@ -4391,7 +4396,6 @@
       "forAddress": "עבור {email} · בתוקף עד {date}",
       "signIn": "התחברות לאישור",
       "create": "יצירת חשבון",
-      "checking": "בודקים את ההזמנה…",
       "signup": {
         "title": "יצירת חשבון לאישור",
         "email": "אימייל",
@@ -4460,7 +4464,6 @@
       "name": "שם",
       "password": "סיסמה",
       "continue": "הבא",
-      "checking": "בודקים את ההזמנה…",
       "wrongEmail": "ההזמנה הזו מיועדת ל-{masked}.",
       "signOut": "התנתקות ומעבר להזמנה",
       "gone": {
@@ -8081,7 +8084,6 @@
       }
     },
     "ownerInvite": {
-      "checking": "ההזמנה נפתחת…",
       "invited": "{inviter} הזמינו אותך אל {profile}",
       "handoverInvited": "{inviter} מבקשים להעביר אליך את הבעלות על {profile}",
       "forAddress": "עבור {masked} · מסתיים {date}",

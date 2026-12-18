@@ -131,16 +131,16 @@ describe('the report (AC2)', () => {
     expect(within(pane).getByText('Expense')).toBeInTheDocument();
     expect(within(pane).getByText('By recorded exchange')).toBeInTheDocument();
     expect(within(pane).getByRole('button', { name: 'File onto expense' })).toBeEnabled();
-    expect(within(pane).getByRole('button', { name: 'Not a match' })).toBeEnabled();
+    expect(within(pane).getByRole('button', { name: 'Ignore' })).toBeEnabled();
   });
 
   it('exact rows fold after three behind «{n} more»', async () => {
     const many = [1, 2, 3, 4, 5].map((n) => exactMatch(n, 1, 1));
     const { user } = portal(CHECK, { latest: latest({ findings: many }) });
     const more = await screen.findByRole('button', { name: '2 more' });
-    expect(screen.getAllByRole('button', { name: /AWS/ })).toHaveLength(3);
+    expect(screen.getAllByRole('button', { name: /^AWS/ })).toHaveLength(3);
     await user.click(more);
-    expect(screen.getAllByRole('button', { name: /AWS/ })).toHaveLength(5);
+    expect(screen.getAllByRole('button', { name: /^AWS/ })).toHaveLength(5);
   });
 });
 
@@ -286,7 +286,7 @@ describe('Fix all (AC3)', () => {
 });
 
 describe('dismiss and restore (AC2, AC3)', () => {
-  it('Not a match moves the row to Dismissed with Undo; Restore there brings it back', async () => {
+  it('Ignore moves the row to Ignored with Undo; Restore there brings it back', async () => {
     let state: { open: BooksCheckFinding[]; dismissed: BooksCheckFinding[] } = { open: [exactMatch(1, 1, 1), possible], dismissed: [] };
     const { user, api } = portal(CHECK, {
       latest: () => latest({ findings: state.open, dismissed: state.dismissed }),
@@ -302,9 +302,9 @@ describe('dismiss and restore (AC2, AC3)', () => {
       },
     });
     await screen.findByRole('complementary');
-    await user.click(screen.getByRole('button', { name: 'Not a match' }));
-    expect(await screen.findByText('Dismissed', { selector: '[role="status"] *, [role="status"]' }).catch(() => screen.findByText('Dismissed'))).toBeInTheDocument();
-    const heading = await screen.findByRole('button', { name: 'Dismissed · 1' });
+    await user.click(screen.getByRole('button', { name: 'Ignore' }));
+    expect(await screen.findByText('Ignored', { selector: '[role="status"] *, [role="status"]' }).catch(() => screen.findByText('Ignored'))).toBeInTheDocument();
+    const heading = await screen.findByRole('button', { name: 'Ignored · 1' });
     await user.click(heading);
     await user.click(await screen.findByRole('button', { name: 'Restore' }));
     await waitFor(() => expect(api.count(`POST /v1/books-check/findings/${uuid(399)}/restore`)).toBe(1));

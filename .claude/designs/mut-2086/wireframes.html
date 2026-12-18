@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-2086 Books check: act on every finding (wireframes A/B/C)</title>
+<meta name="claude:search" content="Three wireframe alternatives for a books-check page in a bookkeeping app, each shown on a desktop web portal and a phone. Switch between A, B and C, Arabic or English, light or dark, and owner or read-only views. Rows of findings open the expense or receipt they name in a drawer or bottom sheet to edit or delete.">
+<style>
+:root{
+  --canvas:#FCF6ED;--surface:#FFFCF7;--line:#E6E2ED;--field:#F4F2FB;--ink:#392F4B;--ink2:#564E68;
+  --primary:#795DBA;--primaryHover:#5E439E;--onPrimary:#FDF8F0;--lav:#E0D7FF;--lavInk:#4D387E;
+  --mint:#BAEBD4;--mintInk:#00513E;--rose:#FFCED5;--roseInk:#742B35;--butter:#F6E8B3;--butterInk:#67450A;
+  --ph:#E9E6EE;--phInk:#6B6478;--shadow:0 12px 40px rgba(57,47,75,.18);
+}
+html[data-theme=dark]{
+  --canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;
+  --primary:#BCA9F7;--primaryHover:#C8B7FF;--onPrimary:#2B1F3F;--lav:#453A64;--lavInk:#DBCEFF;
+  --mint:#134E39;--mintInk:#A5E9CA;--rose:#62313A;--roseInk:#FFC2CB;--butter:#57451E;--butterInk:#F6E8B3;
+  --ph:#3B334C;--phInk:#BAB3C8;--shadow:0 12px 40px rgba(0,0,0,.5);
+}
+*{box-sizing:border-box}
+body{margin:0;background:#d9d4e0;color:#222;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+html[data-theme=dark] body{background:#15111c;color:#ddd}
+.bar{position:sticky;top:0;z-index:50;background:#fff;border-bottom:1px solid #ccc;padding:8px 14px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;direction:ltr}
+html[data-theme=dark] .bar{background:#1d1826;border-color:#333;color:#ddd}
+.bar .grp{display:flex;gap:4px;align-items:center}
+.bar .lbl{font-size:12px;color:#777;margin-right:2px}
+.bar button{border:1px solid #bbb;background:#f6f6f6;border-radius:999px;padding:4px 11px;cursor:pointer;font:inherit;font-size:13px;color:#222}
+.bar button.on{background:#392F4B;color:#fff;border-color:#392F4B}
+.meta{direction:ltr;max-width:1400px;margin:12px auto;padding:0 14px}
+.meta .card{background:#fff;border-radius:12px;padding:12px 16px;border:1px solid #ddd}
+html[data-theme=dark] .meta .card{background:#1d1826;border-color:#333}
+.meta h1{font-size:17px;margin:0 0 6px}
+.meta p{margin:4px 0}
+.meta .rec{background:#E0D7FF;color:#4D387E;border-radius:8px;padding:6px 10px;display:inline-block;margin-top:6px}
+.meta .note{font-size:12px;color:#777}
+.stage{max-width:1400px;margin:0 auto 40px;padding:0 14px;display:flex;flex-direction:column;gap:18px}
+.caption{direction:ltr;font-size:12px;color:#666;margin:0 0 4px;text-transform:uppercase;letter-spacing:.05em}
+.deskwrap{width:100%;overflow:hidden}
+.phonewrap{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+.flow{direction:ltr;font-size:13px;max-width:520px;background:#fff;border:1px solid #ddd;border-radius:12px;padding:12px 16px}
+html[data-theme=dark] .flow{background:#1d1826;border-color:#333}
+.flow ol{margin:6px 0;padding-left:18px}
+.flow code{background:#eee;padding:0 4px;border-radius:4px}
+html[data-theme=dark] .flow code{background:#333}
+
+/* ======= product frames ======= */
+.frame{background:var(--canvas);color:var(--ink);position:relative;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+.desk{width:1280px;height:860px;border-radius:14px;box-shadow:0 4px 24px rgba(0,0,0,.15);transform-origin:top left}
+html[dir=rtl] .desk{transform-origin:top right}
+.phone{width:390px;height:844px;border-radius:44px;border:10px solid #111;box-shadow:0 4px 24px rgba(0,0,0,.25)}
+.num{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+.ph{display:inline-flex;align-items:center;justify-content:center;background:var(--ph);color:var(--phInk);border-radius:6px;font-size:10px;line-height:1.1;text-align:center;padding:2px 4px;flex:none;font-family:ui-monospace,Menlo,monospace}
+button{font:inherit;color:inherit}
+.btn{border:0;border-radius:12px;padding:9px 16px;font-weight:600;cursor:pointer;background:var(--primaryHover);color:var(--onPrimary);min-height:40px}
+.btn:active{transform:scale(.97)}
+.btn.sec{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:var(--roseInk);color:var(--canvas)}
+html[data-theme=dark] .btn.danger{color:#2B1F3F}
+.btn.sm{padding:6px 12px;min-height:32px;font-size:13px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.link{border:0;background:none;color:var(--primaryHover);cursor:pointer;padding:6px 4px;font-weight:500}
+html[data-theme=dark] .link{color:var(--primary)}
+.link[disabled]{opacity:.45;cursor:not-allowed}
+.link.quiet{color:var(--ink2)}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;white-space:nowrap}
+.chip.changed{background:var(--butter);color:var(--butterInk)}
+.chip.gone{background:var(--rose);color:var(--roseInk)}
+.chip.checking{background:var(--field);color:var(--ink2)}
+.spin{width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--primary);border-radius:50%;animation:sp 0.8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.muted{color:var(--ink2)}
+.small{font-size:12px}
+
+/* shell */
+.shell{height:64px;display:flex;align-items:center;justify-content:center;gap:10px}
+.pill{display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px}
+.pill span{padding:6px 14px;border-radius:999px;font-size:14px}
+.pill span.on{background:var(--lav);color:var(--lavInk);font-weight:600}
+.pchip{display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-weight:500}
+.dot{width:10px;height:10px;border-radius:50%;background:#2E8A6A}
+.page{padding:0 48px}
+.ph-head{display:flex;align-items:baseline;gap:18px;margin:8px 0 6px}
+.ph-head h1{font-family:Georgia,"Times New Roman",serif;font-size:30px;margin:0}
+.tabs{display:flex;gap:20px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.tabs span{padding:8px 0;color:var(--ink2)}
+.tabs span.on{color:var(--lavInk);border-bottom:2px solid var(--primary);font-weight:600}
+.bchead{display:flex;align-items:center;gap:14px;margin-bottom:10px}
+.bchead h2{font-size:20px;margin:0;font-weight:600}
+.seg{display:flex;background:var(--field);border-radius:10px;padding:3px}
+.seg span{padding:4px 10px;border-radius:8px;font-size:13px}
+.seg span.on{background:var(--surface);font-weight:600}
+.grow{flex:1}
+.strip{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+.strip .offline{background:var(--rose);color:var(--roseInk);border-radius:10px;padding:6px 12px;font-size:13px}
+.cnt{background:var(--lav);color:var(--lavInk);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600}
+
+/* groups and rows */
+.group{margin-bottom:16px}
+.gh{display:flex;align-items:baseline;gap:8px;margin:0 0 6px;font-size:15px;font-weight:600}
+.gh .ask{font-weight:400;color:var(--ink2);font-size:13px}
+.rows{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.rows>li+li{border-top:1px solid var(--line)}
+.row{display:flex;align-items:center;gap:12px;width:100%;text-align:start;background:none;border:0;padding:11px 14px;cursor:pointer;min-height:48px}
+.row:active{background:var(--field)}
+.row.on{background:var(--lav);color:var(--lavInk)}
+.row .sup{font-weight:600;min-width:150px}
+.row .cause{color:var(--ink2);font-size:13px;flex:1}
+.row.on .cause{color:var(--lavInk)}
+.row .day{color:var(--ink2);font-size:13px;min-width:110px}
+.leaving{animation:leave .35s ease forwards}
+@keyframes leave{to{opacity:0;transform:scaleY(.6)}}
+@media (prefers-reduced-motion:reduce){.leaving{animation:fade .15s forwards}@keyframes fade{to{opacity:0}}}
+
+/* pane parts */
+.pane{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px}
+.recs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.rec{display:flex;align-items:center;gap:10px;background:var(--field);border-radius:12px;padding:8px 10px;cursor:pointer;border:1px solid transparent;width:100%;text-align:start;min-height:44px}
+.rec:active{transform:scale(.99)}
+.rec.opened{border-color:var(--primary);background:var(--lav);color:var(--lavInk)}
+.rec.dead{opacity:.6;cursor:default}
+.rec .role{font-size:11px;color:var(--ink2);min-width:58px}
+.rec .sup{font-weight:600;flex:1}
+.rec .day{font-size:12px;color:var(--ink2);min-width:96px}
+.rec .chev{color:var(--ink2)}
+.recline{display:flex;align-items:center;gap:6px}
+.recline .rec{flex:1}
+.parts{display:flex;flex-direction:column;gap:12px}
+.next{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.foot{display:flex;justify-content:flex-start}
+.other{display:flex;align-items:center;gap:10px;border:1px dashed var(--line);border-radius:12px;padding:8px 10px}
+.pcause{font-size:13px;color:var(--ink2);display:flex;gap:8px;align-items:center}
+
+/* alt A */
+.colA{max-width:900px;margin:0 auto}
+.expand{padding:4px 14px 14px;background:var(--surface)}
+/* alt B */
+.split{display:grid;grid-template-columns:1fr 440px;gap:20px;align-items:start}
+/* alt C */
+.crow{display:grid;grid-template-columns:200px 1fr auto;gap:14px;align-items:center;padding:12px 14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.rchip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--field);border-radius:999px;padding:5px 10px;cursor:pointer;font-size:13px;min-height:32px}
+.rchip.opened{border-color:var(--primary);background:var(--lav);color:var(--lavInk)}
+.rchip .x{border:0;background:none;color:var(--ink2);cursor:pointer;padding:0 0 0 4px;font-size:12px;text-decoration:underline}
+.cact{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+html[dir=rtl] .cact{align-items:flex-start}
+
+/* drawer */
+.overlay{position:absolute;inset:0;background:rgba(34,27,45,.28)}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:480px;background:var(--surface);box-shadow:var(--shadow);display:flex;flex-direction:column;animation:din .32s cubic-bezier(.2,.9,.3,1)}
+.drawer.wide{width:760px}
+@keyframes din{from{transform:translateX(100%)}}
+html[dir=rtl] .drawer{animation-name:dinr}
+@keyframes dinr{from{transform:translateX(-100%)}}
+@media (prefers-reduced-motion:reduce){.drawer,.sheet{animation:none}}
+.dh{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.dh h3{margin:0;font-size:16px;flex:1}
+.db{flex:1;overflow:auto;padding:16px 20px;display:flex;flex-direction:column;gap:12px}
+.df{border-top:1px solid var(--line);background:var(--canvas);padding:12px 20px;display:flex;gap:8px;align-items:center}
+.df .sp{flex:1}
+.fld{display:flex;flex-direction:column;gap:4px}
+.fld label{font-size:12px;color:var(--ink2)}
+.fld input,.fld select{background:var(--field);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:inherit;color:var(--ink);min-height:40px}
+.fld input:disabled,.fld select:disabled{opacity:.7}
+.fld.focus input,.fld.focus select{outline:2px solid var(--primary)}
+.two{display:grid;grid-template-columns:1fr 120px;gap:8px}
+.confirm{display:flex;align-items:center;gap:10px;width:100%}
+.confirm p{margin:0;flex:1;font-weight:500}
+.orig{height:420px;border-radius:12px;display:flex}
+.rgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.uploader{border:1px dashed var(--line);border-radius:12px;padding:10px;display:flex;gap:10px;align-items:center}
+
+/* toast */
+.toast{position:absolute;bottom:22px;inset-inline-end:24px;background:var(--ink);color:var(--canvas);border-radius:12px;padding:10px 14px;display:flex;gap:14px;align-items:center;box-shadow:var(--shadow);z-index:20;font-size:14px}
+.toast.start{inset-inline-end:auto;inset-inline-start:24px}
+.toast button{border:0;background:none;color:var(--lav);font-weight:700;cursor:pointer}
+html[data-theme=dark] .toast button{color:var(--lavInk)}
+.phone .toast{bottom:90px;inset-inline-start:14px;inset-inline-end:14px;justify-content:space-between}
+
+/* empty */
+.empty{display:flex;flex-direction:column;align-items:center;gap:10px;padding:60px 0}
+
+/* ignored fold */
+.ignored{margin-top:8px}
+.ignored ul{list-style:none;padding:0;margin:6px 0 0;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.ignored li{display:flex;gap:10px;align-items:center;padding:8px 12px}
+
+/* phone */
+.pscreen{position:absolute;inset:0;display:flex;flex-direction:column}
+.pstatus{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:13px;font-weight:600}
+.ptop{display:flex;align-items:center;gap:10px;padding:4px 16px 8px}
+.ptop h2{margin:0;font-size:22px;font-family:Georgia,serif;flex:1}
+.pbody{flex:1;overflow:auto;padding:0 14px 100px}
+.pbar{position:absolute;bottom:0;left:0;right:0;height:78px;background:var(--surface);border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:flex-start;padding-top:10px}
+.pbar .ph{width:56px;height:34px}
+.prow{display:flex;flex-direction:column;align-items:stretch;gap:2px;width:100%;text-align:start;background:none;border:0;padding:10px 12px;cursor:pointer;min-height:56px}
+.prow .l1{display:flex;gap:8px;align-items:baseline}
+.prow .l1 .sup{font-weight:600;flex:1}
+.prow .l2{display:flex;gap:8px;font-size:12px;color:var(--ink2);align-items:center}
+.prow.on{background:var(--lav);color:var(--lavInk)}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:88%;background:var(--surface);border-radius:22px 22px 0 0;box-shadow:var(--shadow);display:flex;flex-direction:column;animation:sin .32s cubic-bezier(.2,.9,.3,1);z-index:10}
+@keyframes sin{from{transform:translateY(100%)}}
+.handle{width:40px;height:5px;border-radius:3px;background:var(--line);margin:8px auto 4px}
+.sh{display:flex;align-items:center;gap:8px;padding:6px 16px 10px}
+.sh h3{margin:0;font-size:17px;flex:1}
+.sb{overflow:auto;padding:0 16px 12px;display:flex;flex-direction:column;gap:12px}
+.sf{padding:10px 16px 26px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line)}
+.sf .btn{width:100%;min-height:48px}
+.pcard{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px;margin-bottom:8px}
+.phone .rec .day{min-width:auto}
+.phone .rec .role{min-width:48px}
+</style>
+</head>
+<body>
+<div class="bar" id="bar"></div>
+<div class="meta"><div class="card" id="meta"></div></div>
+<div class="stage">
+  <div>
+    <p class="caption" id="capDesk">Portal · 1280 wide (scaled to fit)</p>
+    <div class="deskwrap" id="deskwrap"><div class="frame desk" id="desk"></div></div>
+  </div>
+  <div>
+    <p class="caption">Phone · 390 × 844</p>
+    <div class="phonewrap"><div class="frame phone" id="phone"></div><div class="flow" id="flow"></div></div>
+  </div>
+</div>
+<script>
+(function () {
+  'use strict';
+  var T = {
+    ar: {
+      expenses: 'المصاريف', tabExp: 'المصاريف', tabRec: 'الإيصالات', tabCheck: 'فحص الدفاتر', title: 'فحص الدفاتر',
+      M1: 'هذا الشهر', M3: 'آخر 3 أشهر', M12: 'آخر 12 شهرًا', checked: 'آخر فحص 18 كانون الأول 09:42', again: 'افحص مجددًا',
+      needN: '{n} تحتاج إليك', offline: 'أنت غير متصل.', nothing: 'لا شيء للتصحيح',
+      g_copy: 'نسخ مكررة', g_profiles: 'في ملفّين', g_match: 'إيصالات لمصاريف مسجّلة', g_noreceipt: 'مصروف بلا إيصال', g_paywith: 'كيف دُفعت؟',
+      a_copy: 'إبقاء واحدة', a_profiles: 'إبقاؤه في ملف واحد', a_match: 'إرفاق كل إيصال بمصروفه', a_noreceipt: 'إضافة الناقص', a_paywith: 'تحديد طريقة الدفع',
+      c_R6: 'المبلغ والتاريخ نفسهما', c_R8: 'المبلغ نفسه وتاريخ متقارب', c_R2: 'الرقم نفسه · 4600', c_R4: 'بلا إيصال', c_R16: 'بلا قسيمة', c_R10: 'بلا إجابة',
+      act_R6: 'احذف الزائد', act_R2: 'سجّلهما مصروفًا واحدًا', act_R4: 'أضف إيصالًا', act_R16: 'إضافة القسيمة', act_R10: 'أجب',
+      s_expense: 'المصروف', s_receipt: 'الإيصال', s_invoice: 'الفاتورة', s_extra: 'الزائد',
+      ignore: 'تجاهل', ignoredH: 'المتجاهَلة · {n}', restore: 'استعادة', remove: 'إزالة', checking: 'جارٍ الفحص…', changed: 'تغيّر منذ الفحص', gone: 'لم يعد قائمًا', deleted: 'محذوف',
+      undo: 'تراجع', t_saved: 'تم الحفظ', t_deleted: 'حُذف المصروف', t_removed: 'أُزيل من المجموعة', t_ignored: 'تم التجاهل', t_R6: 'حُذف الزائد', t_R2: 'سُجّلا مصروفًا واحدًا', t_R4: 'أُرفق الإيصال', t_kept: 'حُذفت النسخة في {p}', t_receiptSaved: 'تم الحفظ',
+      here: 'هذا الملف', other: 'الملف الآخر', keepIn: 'أبقِه في {p}', both: 'الاثنان صحيحان', thisName: 'استوديو رنا', otherName: 'شخصي',
+      editExp: 'تعديل المصروف', viewExp: 'المصروف', recTitle: 'الإيصال', supplier: 'المورّد', amount: 'المبلغ', currency: 'العملة', date: 'التاريخ', category: 'الفئة', paidHow: 'طريقة الدفع',
+      card: 'بطاقة', bank: 'تحويل بنكي', cash: 'نقدًا', notYet: 'لم يُدفع بعد', noAnswer: '—', cat_tel: 'اتصالات', cat_soft: 'برمجيات', cat_fuel: 'وقود', cat_sal: 'رواتب',
+      del: 'حذف', cancel: 'إلغاء', save: 'حفظ', closeX: 'إغلاق', back: 'رجوع', addReceipt: 'إضافة إيصال', docNo: 'رقم المستند',
+      confirmDel: 'حذف مصروف {s} بقيمة {a}؟', confirmDelR: 'حذف إيصال {s} بقيمة {a}؟', salaries: 'رواتب', employees: '← الموظفون (صفحة الملف)'
+    },
+    en: {
+      expenses: 'Expenses', tabExp: 'Expenses', tabRec: 'Receipts', tabCheck: 'Books check', title: 'Books check',
+      M1: 'This month', M3: 'Last 3 months', M12: 'Last 12 months', checked: 'Checked 18 Dec 09:42', again: 'Check again',
+      needN: '{n} need you', offline: 'You’re offline.', nothing: 'Nothing to fix',
+      g_copy: 'Copies and doubles', g_profiles: 'In two profiles', g_match: 'Receipts for recorded expenses', g_noreceipt: 'Expense with no receipt', g_paywith: 'How was it paid?',
+      a_copy: 'Keep one', a_profiles: 'Keep it in one profile', a_match: 'File each receipt onto its expense', a_noreceipt: 'Add what’s missing', a_paywith: 'Say how it was paid',
+      c_R6: 'Same amount and date', c_R8: 'Same amount, close dates', c_R2: 'Same number · 4600', c_R4: 'Without receipt', c_R16: 'No payslip', c_R10: 'No answer',
+      act_R6: 'Delete the extra one', act_R2: 'Record as one expense', act_R4: 'Add receipt', act_R16: 'Add payslip', act_R10: 'Answer',
+      s_expense: 'Expense', s_receipt: 'Receipt', s_invoice: 'Invoice', s_extra: 'Extra',
+      ignore: 'Ignore', ignoredH: 'Ignored · {n}', restore: 'Restore', remove: 'Remove', checking: 'Checking…', changed: 'Changed since the check', gone: 'No longer applies', deleted: 'Deleted',
+      undo: 'Undo', t_saved: 'Saved', t_deleted: 'Expense deleted', t_removed: 'Removed from the group', t_ignored: 'Ignored', t_R6: 'Extra one deleted', t_R2: 'Recorded as one expense', t_R4: 'Receipt added', t_kept: 'Copy in {p} deleted', t_receiptSaved: 'Saved',
+      here: 'This profile', other: 'Other profile', keepIn: 'Keep in {p}', both: 'Both are right', thisName: 'Rana Studio', otherName: 'Personal',
+      editExp: 'Edit expense', viewExp: 'Expense', recTitle: 'Receipt', supplier: 'Supplier', amount: 'Amount', currency: 'Currency', date: 'Date', category: 'Category', paidHow: 'Paid how',
+      card: 'Card', bank: 'Bank transfer', cash: 'Cash', notYet: 'Not paid yet', noAnswer: '—', cat_tel: 'Telecom', cat_soft: 'Software', cat_fuel: 'Fuel', cat_sal: 'Salaries',
+      del: 'Delete', cancel: 'Cancel', save: 'Save', closeX: 'Close', back: 'Back', addReceipt: 'Add receipt', docNo: 'Document number',
+      confirmDel: 'Delete the {s} expense, {a}?', confirmDelR: 'Delete the {s} receipt, {a}?', salaries: 'Salaries', employees: '→ Employees (profile page)'
+    }
+  };
+  var MON = { ar: { 11: 'تشرين الثاني', 12: 'كانون الأول' }, en: { 11: 'Nov', 12: 'Dec' } };
+  var SYM = { ILS: '₪', USD: '$', EUR: '€', JOD: 'JD ' };
+
+  function seed() {
+    return [
+      { id: 'r6', rule: 'R6', kind: 'copy', recs: [
+        { id: 'e1', of: 'expense', role: 'extra', sup: 'Bezeq', amt: '189.90', cur: 'ILS', d: 2, m: 12, cat: 'cat_tel', paid: 'card' },
+        { id: 'e2', of: 'expense', role: 'expense', sup: 'Bezeq', amt: '189.90', cur: 'ILS', d: 2, m: 12, cat: 'cat_tel', paid: 'card' } ] },
+      { id: 'r8', rule: 'R8', kind: 'profiles', recs: [
+        { id: 'e3', of: 'expense', role: 'expense', sup: 'Paz', amt: '250.00', cur: 'ILS', d: 28, m: 11, cat: 'cat_fuel', paid: 'card' } ] },
+      { id: 'r2', rule: 'R2', kind: 'match', recs: [
+        { id: 'p1', of: 'receipt', role: 'receipt', sup: 'Namecheap', amt: '12.98', cur: 'USD', d: 3, m: 12, no: '4600' },
+        { id: 'p2', of: 'receipt', role: 'invoice', sup: 'Namecheap', amt: '12.98', cur: 'USD', d: 3, m: 12, no: '4600' },
+        { id: 'p3', of: 'receipt', role: 'receipt', sup: 'Namecheap', amt: '46.00', cur: 'USD', d: 15, m: 11, no: '4600' } ] },
+      { id: 'r4a', rule: 'R4', kind: 'noreceipt', recs: [
+        { id: 'e4', of: 'expense', role: 'expense', sup: 'Google Workspace', amt: '62.40', cur: 'ILS', d: 1, m: 12, cat: 'cat_soft', paid: 'card' } ] },
+      { id: 'r4b', rule: 'R4', kind: 'noreceipt', recs: [
+        { id: 'e5', of: 'expense', role: 'expense', sup: 'Adobe', amt: '22.99', cur: 'USD', d: 5, m: 12, cat: 'cat_soft', paid: 'card' } ] },
+      { id: 'r16', rule: 'R16', kind: 'noreceipt', recs: [
+        { id: 'e6', of: 'expense', role: 'expense', sup: null, amt: '8500.00', cur: 'ILS', d: 30, m: 11, cat: 'cat_sal', paid: 'bank' } ] },
+      { id: 'r10', rule: 'R10', kind: 'paywith', recs: [
+        { id: 'e7', of: 'expense', role: 'expense', sup: 'Paz', amt: '180.00', cur: 'ILS', d: 11, m: 12, cat: 'cat_fuel', paid: '' } ] }
+    ];
+  }
+  var KINDS = ['copy', 'profiles', 'match', 'noreceipt', 'paywith'];
+
+  var S;
+  function reset() {
+    S = { alt: (S && S.alt) || 'B', lang: (S && S.lang) || 'ar', theme: (S && S.theme) || 'light', role: 'owner', offline: false, empty: false,
+      F: seed(), st: {}, removed: {}, deadRec: {}, ignored: [], sel: 'r4a', exp: { r4a: true },
+      drawer: null, confirm: false, toast: null, psheet: null, note: '' };
+  }
+  reset();
+
+  function t(k, v) { var s = (T[S.lang][k] != null ? T[S.lang][k] : k); if (v) { for (var x in v) s = s.split('{' + x + '}').join(v[x]); } return s; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function money(r) { var n = Number(r.amt).toLocaleString('en-US', { minimumFractionDigits: 2 }); return '<bdi dir="ltr" class="num">' + SYM[r.cur] + n + '</bdi>'; }
+  function moneyTxt(r) { return SYM[r.cur] + Number(r.amt).toLocaleString('en-US', { minimumFractionDigits: 2 }); }
+  function day(r) { return r.d + ' ' + MON[S.lang][r.m]; }
+  function sup(r) { return r.sup ? '<bdi dir="auto">' + esc(r.sup) + '</bdi>' : esc(t('salaries')); }
+  function supTxt(r) { return r.sup || t('salaries'); }
+  function icon(nm, w, h) { return '<span class="ph" style="width:' + (w || 20) + 'px;height:' + (h || 20) + 'px">[icon: ' + nm + ']</span>'; }
+  function canAct() { return S.role === 'owner' && !S.offline; }
+  function writable() { return S.role === 'owner'; }
+  function stOf(f) { return S.st[f.id] || 'open'; }
+  function liveRecs(f) { return f.recs.filter(function (r) { return !S.removed[r.id]; }); }
+  function findings() { if (S.empty) return []; return S.F.filter(function (f) { var s = stOf(f); return s !== 'resolved' && s !== 'ignored'; }); }
+  function groups() {
+    var fs = findings();
+    return KINDS.map(function (k) { return { kind: k, rows: fs.filter(function (f) { return f.kind === k; }) }; }).filter(function (g) { return g.rows.length; });
+  }
+  function findF(id) { for (var i = 0; i < S.F.length; i++) if (S.F[i].id === id) return S.F[i]; return null; }
+  function findRec(rid) { for (var i = 0; i < S.F.length; i++) for (var j = 0; j < S.F[i].recs.length; j++) if (S.F[i].recs[j].id === rid) return { f: S.F[i], r: S.F[i].recs[j] }; return null; }
+
+  // ---------- shared pieces ----------
+  function stateChip(f) {
+    var s = stOf(f);
+    if (s === 'checking') return '<span class="chip checking"><span class="spin"></span>' + t('checking') + '</span>';
+    if (s === 'changed') return '<span class="chip changed">' + t('changed') + '</span>';
+    if (s === 'gone') return '<span class="chip gone">' + t('gone') + '</span>';
+    return '';
+  }
+  function causeOf(f) { return t('c_' + f.rule); }
+  function roleLabel(r) { return t('s_' + r.role); }
+  function recLine(f, r, surface) {
+    var dead = S.deadRec[r.id];
+    var opened = S.drawer && S.drawer.rec === r.id && S.drawer.surface === surface;
+    var btn = '<button class="rec' + (opened ? ' opened' : '') + (dead ? ' dead' : '') + '" data-act="openrec" data-rec="' + r.id + '" data-surface="' + surface + '"' + (dead ? ' disabled' : '') + ' aria-label="' + esc(roleLabel(r) + ': ' + supTxt(r) + ', ' + moneyTxt(r) + ', ' + day(r)) + '">' +
+      icon(r.of === 'receipt' ? 'receipt' : 'expense', 22, 22) +
+      '<span class="role">' + esc(roleLabel(r)) + '</span><span class="sup">' + sup(r) + '</span>' +
+      (dead ? '<span class="chip gone">' + t('deleted') + '</span>' : money(r)) +
+      '<span class="day">' + day(r) + '</span>' + icon('chevron', 14, 14) + '</button>';
+    if (f.rule === 'R2' && r.of === 'receipt' && writable() && stOf(f) === 'open') {
+      return '<li class="recline">' + btn + '<button class="link quiet" data-act="remove" data-f="' + f.id + '" data-rec="' + r.id + '"' + (canAct() ? '' : ' disabled') + ' aria-label="' + esc(t('remove') + ' ' + supTxt(r)) + '">' + t('remove') + '</button></li>';
+    }
+    return '<li>' + btn + '</li>';
+  }
+  function nextStep(f, full) {
+    if (!writable()) return '';
+    var s = stOf(f), dis = canAct() ? '' : ' disabled', cls = 'btn' + (full ? '' : ' sm');
+    if (s === 'checking') return '<button class="' + cls + '" disabled>' + t('checking') + '</button>';
+    if (s === 'changed' || s === 'gone') return '<button class="' + cls + '" data-act="again" data-f="' + f.id + '"' + dis + '>' + t('again') + '</button>';
+    if (f.rule === 'R8') {
+      return '<button class="' + cls + '" data-act="keep" data-f="' + f.id + '" data-p="' + esc(t('otherName')) + '"' + dis + '>' + t('keepIn', { p: t('thisName') }) + '</button>' +
+        '<button class="' + cls + ' sec" data-act="keep" data-f="' + f.id + '" data-p="' + esc(t('thisName')) + '"' + dis + '>' + t('keepIn', { p: t('otherName') }) + '</button>';
+    }
+    var lbl = t('act_' + f.rule);
+    if (f.rule === 'R2' && liveRecs(f).length < 2) return '';
+    return '<button class="' + cls + '" data-act="next" data-f="' + f.id + '"' + dis + '>' + esc(lbl) + '</button>';
+  }
+  function ignoreBtn(f) {
+    if (!writable()) return '';
+    var s = stOf(f), dis = (canAct() && s === 'open') ? '' : ' disabled';
+    return '<button class="link quiet" data-act="ignore" data-f="' + f.id + '"' + dis + '>' + (f.rule === 'R8' ? t('both') : t('ignore')) + '</button>';
+  }
+  function otherSide() {
+    return '<li class="other">' + icon('profile', 22, 22) + '<span class="role muted small">' + t('other') + '</span><b>' + esc(t('otherName')) + '</b><span class="muted small">' + t('s_expense') + '</span></li>';
+  }
+  function parts(f, surface, full) {
+    var recs = liveRecs(f).map(function (r) { return recLine(f, r, surface); }).join('');
+    if (f.rule === 'R8') recs += otherSide();
+    var ns = nextStep(f, full), ig = ignoreBtn(f);
+    return '<div class="parts"><ul class="recs">' + recs + '</ul>' +
+      (ns || ig ? '<div class="next">' + ns + '<span class="grow"></span>' + ig + '</div>' : '') + '</div>';
+  }
+  function groupHead(g) {
+    return '<h3 class="gh">' + t('g_' + g.kind) + ' <span class="muted">· ' + g.rows.length + '</span><span class="ask">— ' + t('a_' + g.kind) + '</span></h3>';
+  }
+  function headline(f) { return f.recs[0]; }
+
+  // ---------- desktop ----------
+  function deskChrome(inner) {
+    var need = findings().length;
+    return '<div class="shell"><span class="pchip"><span class="dot"></span>' + esc(t('thisName')) + '</span><div class="pill"><span>' + (S.lang === 'ar' ? 'الرئيسية' : 'Home') + '</span><span>' + (S.lang === 'ar' ? 'المستحق' : 'Owed') + '</span><span class="on">' + t('expenses') + '</span><span>' + (S.lang === 'ar' ? 'الزبائن' : 'Customers') + '</span></div>' + icon('more', 40, 40) + '</div>' +
+      '<div class="page"><div class="ph-head"><h1>' + t('expenses') + '</h1></div>' +
+      '<div class="tabs"><span>' + t('tabExp') + '</span><span>' + t('tabRec') + '</span><span class="on">' + t('tabCheck') + (need ? ' · ' + need : '') + '</span></div>' +
+      '<div class="bchead"><h2>' + t('title') + '</h2><div class="seg"><span>' + t('M1') + '</span><span class="on">' + t('M3') + '</span><span>' + t('M12') + '</span></div><span class="muted small">' + t('checked') + '</span><span class="grow"></span>' +
+      (writable() ? '<button class="btn sec sm" data-act="againAll"' + (canAct() ? '' : ' disabled') + '>' + t('again') + '</button>' : '') + '</div>' +
+      '<div class="strip">' + (S.offline ? '<span class="offline">' + t('offline') + '</span>' : '') + (need ? '<span class="cnt">' + t('needN', { n: need }) + '</span>' : '') + '</div>' +
+      inner + ignoredFold() + '</div>';
+  }
+  function ignoredFold() {
+    if (!S.ignored.length) return '';
+    var items = S.ignored.map(function (id) { var f = findF(id), r = headline(f); return '<li><span>' + sup(r) + '</span>' + money(r) + '<span class="muted small">' + causeOf(f) + '</span><span class="grow"></span>' + (writable() ? '<button class="btn sec sm" data-act="restore" data-f="' + id + '"' + (canAct() ? '' : ' disabled') + '>' + t('restore') + '</button>' : '') + '</li>'; }).join('');
+    return '<div class="ignored"><b class="small">' + t('ignoredH', { n: S.ignored.length }) + '</b><ul>' + items + '</ul></div>';
+  }
+  function emptyScene() { return '<div class="empty"><span class="ph" style="width:160px;height:160px">[still: books-check-empty scene]</span><h2>' + t('nothing') + '</h2></div>'; }
+  function rowButton(f, on, act) {
+    var r = headline(f);
+    return '<button class="row' + (on ? ' on' : '') + '" data-act="' + act + '" data-f="' + f.id + '"><span class="sup">' + sup(r) + '</span>' + money(r) + '<span class="day">' + day(r) + '</span><span class="cause">' + causeOf(f) + '</span>' + stateChip(f) + '</button>';
+  }
+  function deskA() {
+    var gs = groups(); if (!gs.length) return emptyScene();
+    return '<div class="colA">' + gs.map(function (g) {
+      return '<section class="group">' + groupHead(g) + '<ul class="rows">' + g.rows.map(function (f) {
+        var on = !!S.exp[f.id];
+        return '<li>' + rowButton(f, on, 'toggle') + (on ? '<div class="expand">' + parts(f, 'desk', false) + '</div>' : '') + '</li>';
+      }).join('') + '</ul></section>';
+    }).join('') + '</div>';
+  }
+  function deskB() {
+    var gs = groups(); if (!gs.length) return emptyScene();
+    var all = findings(); var sel = findF(S.sel); if (!sel || all.indexOf(sel) < 0) sel = all[0];
+    var list = gs.map(function (g) {
+      return '<section class="group">' + groupHead(g) + '<ul class="rows">' + g.rows.map(function (f) { return '<li>' + rowButton(f, sel && f.id === sel.id, 'select') + '</li>'; }).join('') + '</ul></section>';
+    }).join('');
+    var pane = sel ? '<aside class="pane"><p class="pcause">' + stateChip(sel) + '<span>' + causeOf(sel) + '</span></p>' + parts(sel, 'desk', true) + '</aside>' : '';
+    return '<div class="split"><div>' + list + '</div>' + pane + '</div>';
+  }
+  function deskC() {
+    var gs = groups(); if (!gs.length) return emptyScene();
+    return gs.map(function (g) {
+      return '<section class="group">' + groupHead(g) + '<ul class="rows">' + g.rows.map(function (f) {
+        var r = headline(f);
+        var chips = liveRecs(f).map(function (x) { return chipRec(f, x, 'desk'); }).join('');
+        if (f.rule === 'R8') chips += '<span class="rchip" style="cursor:default">' + icon('profile', 16, 16) + esc(t('otherName')) + '</span>';
+        return '<li class="crow"><div><b>' + sup(r) + '</b><div class="muted small">' + causeOf(f) + '</div>' + stateChip(f) + '</div><div class="chips">' + chips + '</div><div class="cact"><div class="next">' + nextStep(f, false) + '</div>' + ignoreBtn(f) + '</div></li>';
+      }).join('') + '</ul></section>';
+    }).join('');
+  }
+  function chipRec(f, x, surface) {
+    var dead = S.deadRec[x.id];
+    var opened = S.drawer && S.drawer.rec === x.id && S.drawer.surface === surface;
+    var rm = (f.rule === 'R2' && x.of === 'receipt' && writable() && stOf(f) === 'open') ? '<button class="x" data-act="remove" data-f="' + f.id + '" data-rec="' + x.id + '"' + (canAct() ? '' : ' disabled') + '>' + t('remove') + '</button>' : '';
+    return '<span class="rchip' + (opened ? ' opened' : '') + '" data-act="openrec" data-rec="' + x.id + '" data-surface="' + surface + '" role="button" tabindex="0">' + icon(x.of === 'receipt' ? 'receipt' : 'expense', 16, 16) + '<span class="small muted">' + esc(roleLabel(x)) + '</span>' + (dead ? t('deleted') : money(x)) + '<span class="small muted">' + day(x) + '</span>' + rm + '</span>';
+  }
+
+  // ---------- drawer / record form ----------
+  function recordForm(f, r, surface) {
+    var ro = !writable(), dis = ro ? ' disabled' : '';
+    var focusPaid = S.drawer && S.drawer.focus === 'paid';
+    if (r.of === 'receipt') {
+      var orig = '<div class="ph orig" style="width:100%">[still: the receipt original]</div>';
+      var flds = fld(t('supplier'), '<input value="' + esc(r.sup) + '"' + dis + '>') +
+        fld(t('docNo'), '<input value="' + esc(r.no) + '"' + dis + '>') +
+        '<div class="two">' + fld(t('amount'), '<input class="num" dir="ltr" value="' + r.amt + '"' + dis + '>') + fld(t('currency'), curSel(r, dis)) + '</div>' +
+        fld(t('date'), '<input value="' + day(r) + ' 2026"' + dis + '>');
+      return surface === 'desk' ? '<div class="rgrid">' + orig + '<div class="parts">' + flds + '</div></div>' : '<div class="ph" style="width:100%;height:220px">[still: the receipt original]</div>' + flds;
+    }
+    var paid = ['card', 'bank', 'cash', 'notYet'].map(function (p) { return '<option' + (r.paid === p ? ' selected' : '') + '>' + t(p) + '</option>'; }).join('');
+    return fld(t('supplier'), '<input value="' + esc(r.sup || '') + '"' + dis + '>') +
+      '<div class="two">' + fld(t('amount'), '<input class="num" dir="ltr" value="' + r.amt + '"' + dis + '>') + fld(t('currency'), curSel(r, dis)) + '</div>' +
+      fld(t('date'), '<input value="' + day(r) + ' 2026"' + dis + '>') +
+      fld(t('category'), '<select' + dis + '><option>' + t(r.cat) + '</option></select>') +
+      '<div class="fld' + (focusPaid ? ' focus' : '') + '"><label>' + t('paidHow') + '</label><select' + dis + '>' + (r.paid ? '' : '<option selected>' + t('noAnswer') + '</option>') + paid + '</select></div>' +
+      (ro ? '' : '<div class="uploader">' + icon('receipt', 28, 28) + '<span class="grow">' + t('s_receipt') + '</span><button class="btn sec sm"' + (canAct() ? '' : ' disabled') + '>' + t('addReceipt') + '</button></div>');
+  }
+  function fld(l, c) { return '<div class="fld"><label>' + l + '</label>' + c + '</div>'; }
+  function curSel(r, dis) { return '<select' + dis + '>' + ['ILS', 'USD', 'EUR', 'JOD'].map(function (c) { return '<option' + (c === r.cur ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select>'; }
+  function formFoot(r, phone) {
+    if (!writable()) return phone ? '<button class="btn sec" data-act="dclose">' + t('closeX') + '</button>' : '<span class="sp"></span><button class="btn sec" data-act="dclose">' + t('closeX') + '</button>';
+    var dis = canAct() ? '' : ' disabled';
+    if (S.confirm) {
+      var msg = t(r.of === 'receipt' ? 'confirmDelR' : 'confirmDel', { s: supTxt(r), a: moneyTxt(r) });
+      return phone ? '<p style="margin:0;font-weight:600">' + esc(msg) + '</p><button class="btn danger" data-act="dodelete">' + t('del') + '</button><button class="btn sec" data-act="nodelete">' + t('cancel') + '</button>'
+        : '<div class="confirm"><p>' + esc(msg) + '</p><button class="btn sec" data-act="nodelete">' + t('cancel') + '</button><button class="btn danger" data-act="dodelete">' + t('del') + '</button></div>';
+    }
+    if (phone) return '<button class="btn" data-act="dsave"' + dis + '>' + t('save') + '</button><button class="link" style="color:var(--roseInk)" data-act="askdelete"' + dis + '>' + t('del') + '</button>';
+    return '<button class="btn danger" data-act="askdelete"' + dis + '>' + t('del') + '</button><span class="sp"></span><button class="btn sec" data-act="dclose">' + t('cancel') + '</button><button class="btn" data-act="dsave"' + dis + '>' + t('save') + '</button>';
+  }
+  function deskDrawer() {
+    if (!S.drawer || S.drawer.surface !== 'desk') return '';
+    var x = findRec(S.drawer.rec); if (!x) return '';
+    var title = x.r.of === 'receipt' ? t('recTitle') : (writable() ? t('editExp') : t('viewExp'));
+    return '<div class="overlay" data-act="dclose"></div><div class="drawer' + (x.r.of === 'receipt' ? ' wide' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(title) + '">' +
+      '<div class="dh"><h3>' + esc(title) + '</h3>' + icon('help', 24, 24) + '<button class="link quiet" data-act="dclose" aria-label="' + t('closeX') + '">' + icon('close', 24, 24) + '</button></div>' +
+      '<div class="db">' + recordForm(x.f, x.r, 'desk') + '</div><div class="df">' + formFoot(x.r, false) + '</div></div>';
+  }
+  function toastHtml(surface) {
+    if (!S.toast || S.toast.surface !== surface) return '';
+    var side = (surface === 'desk' && S.drawer && S.drawer.surface === 'desk') ? ' start' : '';
+    return '<div class="toast' + side + '" role="status"><span>' + esc(S.toast.msg) + '</span>' + (S.toast.undo ? '<button data-act="undo">' + t('undo') + '</button>' : '') + '</div>';
+  }
+
+  // ---------- phone ----------
+  function phoneChrome(inner) {
+    var need = findings().length;
+    return '<div class="pscreen"><div class="pstatus"><span class="num">09:42</span><span class="ph" style="width:60px;height:14px">[status icons]</span></div>' +
+      '<div class="ptop">' + icon('back', 28, 28) + '<h2>' + t('title') + '</h2>' + (writable() ? '<button class="link" data-act="againAll"' + (canAct() ? '' : ' disabled') + '>' + t('again') + '</button>' : '') + '</div>' +
+      '<div style="padding:0 14px 8px"><div class="seg"><span>' + t('M1') + '</span><span class="on">' + t('M3') + '</span><span>' + t('M12') + '</span></div><div class="muted small" style="margin-top:6px">' + t('checked') + (need ? ' · ' + t('needN', { n: need }) : '') + '</div>' +
+      (S.offline ? '<div class="strip" style="margin:6px 0 0"><span class="offline">' + t('offline') + '</span></div>' : '') + '</div>' +
+      '<div class="pbody">' + inner + phoneIgnored() + '</div>' +
+      '<div class="pbar"><span class="ph">[tab: home]</span><span class="ph">[tab: owed]</span><span class="ph">[tab: add]</span><span class="ph">[tab: spent]</span><span class="ph">[tab: more]</span></div></div>';
+  }
+  function phoneIgnored() {
+    if (!S.ignored.length) return '';
+    return '<div class="ignored"><b class="small">' + t('ignoredH', { n: S.ignored.length }) + '</b><ul>' + S.ignored.map(function (id) { var f = findF(id), r = headline(f); return '<li><span class="grow">' + sup(r) + ' · ' + money(r) + '</span>' + (writable() ? '<button class="link" data-act="restore" data-f="' + id + '"' + (canAct() ? '' : ' disabled') + '>' + t('restore') + '</button>' : '') + '</li>'; }).join('') + '</ul></div>';
+  }
+  function pRow(f, on, act) {
+    var r = headline(f);
+    return '<button class="prow' + (on ? ' on' : '') + '" data-act="' + act + '" data-f="' + f.id + '"><span class="l1"><span class="sup">' + sup(r) + '</span>' + money(r) + '</span><span class="l2"><span>' + day(r) + ' · ' + causeOf(f) + '</span>' + stateChip(f) + '</span></button>';
+  }
+  function phoneList(act, expandFn) {
+    var gs = groups(); if (!gs.length) return '<div class="empty"><span class="ph" style="width:140px;height:140px">[still: books-check-empty scene]</span><h3>' + t('nothing') + '</h3></div>';
+    return gs.map(function (g) {
+      return '<section class="group"><h3 class="gh" style="flex-wrap:wrap">' + t('g_' + g.kind) + ' <span class="muted">· ' + g.rows.length + '</span><span class="ask" style="width:100%">' + t('a_' + g.kind) + '</span></h3><ul class="rows">' +
+        g.rows.map(function (f) { return '<li>' + pRow(f, expandFn && expandFn(f), act) + (expandFn && expandFn(f) ? '<div class="expand">' + parts(f, 'phone', true) + '</div>' : '') + '</li>'; }).join('') + '</ul></section>';
+    }).join('');
+  }
+  function phoneC() {
+    var gs = groups(); if (!gs.length) return phoneList();
+    return gs.map(function (g) {
+      return '<section class="group"><h3 class="gh" style="flex-wrap:wrap">' + t('g_' + g.kind) + ' <span class="muted">· ' + g.rows.length + '</span><span class="ask" style="width:100%">' + t('a_' + g.kind) + '</span></h3>' +
+        g.rows.map(function (f) {
+          var r = headline(f);
+          var chips = liveRecs(f).map(function (x) { return chipRec(f, x, 'phone'); }).join('');
+          if (f.rule === 'R8') chips += '<span class="rchip" style="cursor:default">' + icon('profile', 16, 16) + esc(t('otherName')) + '</span>';
+          return '<div class="pcard"><div style="display:flex;gap:8px;align-items:baseline"><b class="grow">' + sup(r) + '</b><span class="muted small">' + causeOf(f) + '</span></div>' + stateChip(f) + '<div class="chips">' + chips + '</div><div class="next">' + nextStep(f, true) + '<span class="grow"></span>' + ignoreBtn(f) + '</div></div>';
+        }).join('') + '</section>';
+    }).join('');
+  }
+  function phoneSheet() {
+    // Record sheet (A, C, and B's swapped body)
+    if (S.drawer && S.drawer.surface === 'phone') {
+      var x = findRec(S.drawer.rec); if (!x) return '';
+      var title = x.r.of === 'receipt' ? t('recTitle') : (writable() ? t('editExp') : t('viewExp'));
+      var backBtn = (S.alt === 'B' && S.psheet) ? '<button class="link" data-act="pback">' + icon('back', 22, 22) + ' ' + t('back') + '</button>' : '';
+      return '<div class="overlay" data-act="dclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(title) + '"><div class="handle"></div><div class="sh">' + backBtn + '<h3>' + esc(title) + '</h3><button class="link quiet" data-act="dclose" aria-label="' + t('closeX') + '">' + icon('close', 22, 22) + '</button></div><div class="sb">' + recordForm(x.f, x.r, 'phone') + '</div><div class="sf">' + formFoot(x.r, true) + '</div></div>';
+    }
+    // B: finding sheet
+    if (S.alt === 'B' && S.psheet && !S.empty) {
+      var f = findF(S.psheet); if (!f || ['resolved', 'ignored'].indexOf(stOf(f)) >= 0) return '';
+      var r = headline(f);
+      return '<div class="overlay" data-act="pclose"></div><div class="sheet" role="dialog" aria-modal="true"><div class="handle"></div><div class="sh"><h3>' + sup(r) + '</h3><button class="link quiet" data-act="pclose" aria-label="' + t('closeX') + '">' + icon('close', 22, 22) + '</button></div><div class="sb"><p class="pcause" style="margin:0">' + stateChip(f) + '<span>' + causeOf(f) + '</span></p>' + parts(f, 'phone', true) + '</div><div style="height:24px"></div></div>';
+    }
+    return '';
+  }
+
+  // ---------- render ----------
+  var THESIS = {
+    A: ['A · Inline', 'A row opens in place into its three parts: records, the next step, Ignore. Each record opens its drawer (portal) or sheet (phone).', 'Best at: one calm column, the fix right under the row. Costs: long page when several rows are open; desktop width unused. Learns from: QuickBooks For review.'],
+    B: ['B · Side pane (recommended)', 'Today’s list + pane, the pane rebuilt as the three parts. A record’s drawer slides over the pane, never the list. Phone: the finding sheet, whose body swaps to the record.', 'Best at: familiar (it is today’s layout), the list stays in view, one sheet on the phone. Costs: list + pane + drawer is busy for a moment at 1280. Learns from: Xero reconcile, Ramp.'],
+    C: ['C · Record chips', 'No pane: every row shows its records as chips that open drawers, and its next step as the row’s one button, Ignore under it.', 'Best at: fewest taps. Costs: busier rows (against no-clutter); R2 with three receipts wraps. Learns from: Expensify, Dext.']
+  };
+  function renderBar() {
+    function g(label, key, opts) { return '<span class="grp"><span class="lbl">' + label + '</span>' + opts.map(function (o) { return '<button data-ctl="' + key + '" data-v="' + o[0] + '" class="' + (String(S[key]) === String(o[0]) ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</span>'; }
+    document.getElementById('bar').innerHTML =
+      g('Alternative', 'alt', [['A', 'A Inline'], ['B', 'B Side pane'], ['C', 'C Chips']]) +
+      g('Language', 'lang', [['ar', 'عربي'], ['en', 'English']]) +
+      g('Theme', 'theme', [['light', 'Light'], ['dark', 'Dark']]) +
+      g('View as', 'role', [['owner', 'Owner'], ['readonly', 'Read-only profile'], ['accountant', 'Accountant']]) +
+      g('', 'offline', [[false, 'Online'], [true, 'Offline']]) +
+      g('', 'empty', [[false, 'Findings'], [true, 'Empty']]) +
+      '<span class="grp"><span class="lbl">Jump to</span><button data-ctl="jump" data-v="changed">Changed since the check</button><button data-ctl="jump" data-v="gone">Record deleted elsewhere</button><button data-ctl="jump" data-v="reset">Reset</button></span>';
+  }
+  function renderMeta() {
+    var th = THESIS[S.alt];
+    document.getElementById('meta').innerHTML = '<h1>MUT-2086 · Books check: open the record, one next step, Ignore</h1>' +
+      '<p><b>' + th[0] + '</b>: ' + th[1] + '</p><p class="note">' + th[2] + '</p>' +
+      '<div class="rec"><b>Recommendation: B.</b> The report keeps its place while a record is open, and the drawer comes from and returns to the pane it covers (Apple: <i>spatial consistency</i>). It also changes the least that Basel already knows (foundation: <i>Familiarity</i>).</div>' +
+      (S.note ? '<p class="note">Wireframe note: ' + esc(S.note) + '</p>' : '') +
+      '<p class="note">Grey boxes are placeholders for icons and stills from our own set (never drawn here). Arabic is a draft. Amounts are in each record’s own currency; no totals.</p>';
+    var fl = {
+      A: ['Press a row: it opens in place.', 'Press a record line: its drawer (portal) or sheet (phone) opens over the page.', 'Edit the amount or currency → Save: the row shows Checking…, then Changed since the check · Check again.', 'Delete → the in-place confirm → Delete: the row re-checks and leaves.', 'R2 Namecheap: Remove the $46.00 receipt, then Record as one expense.'],
+      B: ['Press a row: the pane (portal) or the finding sheet (phone) shows its three parts.', 'Press a record: the portal drawer slides over the pane; on the phone the sheet’s body swaps to the record (Back returns).', 'Save → Checking… → Changed since the check · Check again.', 'Delete → confirm → the row leaves; toast without Undo (blocker B3).', 'R2: Remove one receipt; at one left, the row resolves.'],
+      C: ['Each row shows its records as chips. Press a chip: its drawer or sheet opens.', 'The row’s one button is the next step; Ignore sits under it.', 'R2: each receipt chip has Remove.', 'Save → Checking… → Changed since the check · Check again.']
+    }[S.alt];
+    document.getElementById('flow').innerHTML = '<b>Try (alternative ' + S.alt + ')</b><ol>' + fl.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol><p class="note">Use “View as” for the read-only and accountant view (records open read-only, with no next step, Ignore or Remove), “Offline” and “Empty”.</p>';
+  }
+  function render() {
+    document.documentElement.setAttribute('data-theme', S.theme);
+    document.documentElement.lang = S.lang;
+    document.documentElement.dir = S.lang === 'ar' ? 'rtl' : 'ltr';
+    var dir = S.lang === 'ar' ? 'rtl' : 'ltr';
+    var inner = S.alt === 'A' ? deskA() : S.alt === 'B' ? deskB() : deskC();
+    var desk = document.getElementById('desk');
+    desk.setAttribute('dir', dir);
+    desk.innerHTML = deskChrome(inner) + deskDrawer() + toastHtml('desk');
+    var ph = document.getElementById('phone');
+    ph.setAttribute('dir', dir);
+    var pin = S.alt === 'A' ? phoneList('ptoggle', function (f) { return !!S.exp[f.id]; }) : S.alt === 'B' ? phoneList('psheet', function () { return false; }) : phoneC();
+    ph.innerHTML = phoneChrome(pin) + phoneSheet() + toastHtml('phone');
+    document.querySelectorAll('.bar, .meta, .flow, .caption').forEach(function (el) { el.setAttribute('dir', 'ltr'); });
+    renderBar(); renderMeta(); fit();
+  }
+  function fit() {
+    var w = document.getElementById('deskwrap').clientWidth || 1280;
+    var s = Math.min(1, w / 1280);
+    var d = document.getElementById('desk');
+    d.style.transform = 'scale(' + s + ')';
+    document.getElementById('deskwrap').style.height = (860 * s) + 'px';
+    document.getElementById('deskwrap').style.direction = 'ltr';
+    d.style.transformOrigin = 'top left';
+  }
+
+  // ---------- behaviour ----------
+  var toastTimer = null;
+  function toast(surface, msg, undo) { S.toast = { surface: surface, msg: msg, undo: undo || null }; clearTimeout(toastTimer); toastTimer = setTimeout(function () { S.toast = null; render(); }, 6000); }
+  function settle(fid, outcome, delay) {
+    S.st[fid] = 'checking'; render();
+    setTimeout(function () { S.st[fid] = outcome; if (outcome === 'resolved') { S.exp[fid] = false; S.psheet = S.psheet === fid ? null : S.psheet; } render(); }, delay || 1100);
+  }
+  function surfaceOf(el) { return el.closest('#phone') ? 'phone' : 'desk'; }
+
+  document.addEventListener('click', function (ev) {
+    var c = ev.target.closest('[data-ctl]');
+    if (c) {
+      var k = c.getAttribute('data-ctl'), v = c.getAttribute('data-v');
+      if (k === 'jump') {
+        if (v === 'reset') { reset(); }
+        else if (v === 'changed') { S.empty = false; S.st.r4a = 'changed'; S.sel = 'r4a'; S.exp.r4a = true; }
+        else if (v === 'gone') { S.empty = false; S.st.r10 = 'gone'; S.deadRec.e7 = true; S.sel = 'r10'; S.exp.r10 = true; }
+      } else if (k === 'offline' || k === 'empty') { S[k] = v === 'true'; }
+      else { S[k] = v; }
+      if (k === 'role') { S.drawer = null; S.confirm = false; }
+      if (k === 'alt') { S.drawer = null; S.psheet = null; S.confirm = false; }
+      render(); return;
+    }
+    var a = ev.target.closest('[data-act]'); if (!a) return;
+    if (a.disabled) return;
+    var act = a.getAttribute('data-act'), fid = a.getAttribute('data-f'), rid = a.getAttribute('data-rec'), surf = surfaceOf(a), f = fid ? findF(fid) : null;
+    if (act === 'remove') { ev.stopPropagation(); }
+    switch (act) {
+      case 'toggle': case 'ptoggle': S.exp[fid] = !S.exp[fid]; break;
+      case 'select': S.sel = fid; break;
+      case 'psheet': S.psheet = fid; break;
+      case 'pclose': S.psheet = null; break;
+      case 'openrec': if (ev.target.closest('.x')) return; S.drawer = { rec: rid, surface: a.getAttribute('data-surface') || surf }; S.confirm = false; break;
+      case 'pback': S.drawer = null; S.confirm = false; break;
+      case 'dclose': S.drawer = null; S.confirm = false; break;
+      case 'askdelete': S.confirm = true; break;
+      case 'nodelete': S.confirm = false; break;
+      case 'dodelete': (function () {
+        var x = findRec(S.drawer.rec); var s0 = S.drawer.surface; S.drawer = null; S.confirm = false;
+        if (x.f.rule === 'R2') { S.removed[x.r.id] = true; toast(s0, t('t_deleted')); if (liveRecs(x.f).length < 2) settle(x.f.id, 'resolved'); }
+        else { toast(s0, x.r.of === 'receipt' ? t('t_deleted') : t('t_deleted')); settle(x.f.id, 'resolved'); }
+      })(); break;
+      case 'dsave': (function () {
+        var x = findRec(S.drawer.rec); var s0 = S.drawer.surface; S.drawer = null; S.confirm = false;
+        if (x.f.rule === 'R10') { toast(s0, t('t_saved'), { f: x.f.id }); settle(x.f.id, 'resolved'); return; }
+        toast(s0, t('t_saved'), { f: x.f.id }); settle(x.f.id, 'changed');
+      })(); break;
+      case 'again': settle(fid, 'resolved', 1300); break;
+      case 'againAll': S.note = 'Check again runs the whole check (no per-row check today, blocker B1).'; Object.keys(S.st).forEach(function (k) { if (S.st[k] === 'changed' || S.st[k] === 'gone') settle(k, 'resolved', 1300); }); break;
+      case 'remove': (function () {
+        S.removed[rid] = true; toast(surf, t('t_removed'), { rec: rid, f: fid });
+        if (liveRecs(f).length < 2) settle(fid, 'resolved');
+      })(); break;
+      case 'next':
+        if (f.rule === 'R10') { S.drawer = { rec: f.recs[0].id, surface: surf, focus: 'paid' }; break; }
+        if (f.rule === 'R16') { S.note = 'Add payslip ' + t('employees'); break; }
+        S.st[fid] = 'resolved'; S.exp[fid] = false; if (S.psheet === fid) S.psheet = null;
+        toast(surf, t('t_' + f.rule), { f: fid, restoreTo: 'open' }); break;
+      case 'keep': S.st[fid] = 'resolved'; if (S.psheet === fid) S.psheet = null; toast(surf, t('t_kept', { p: a.getAttribute('data-p') }), { f: fid, restoreTo: 'open' }); break;
+      case 'ignore': S.st[fid] = 'ignored'; S.ignored.push(fid); S.exp[fid] = false; if (S.psheet === fid) S.psheet = null; toast(surf, t('t_ignored'), { f: fid, ignored: true }); break;
+      case 'restore': S.st[fid] = 'open'; S.ignored = S.ignored.filter(function (x) { return x !== fid; }); break;
+      case 'undo': (function () {
+        var u = S.toast && S.toast.undo; if (!u) return;
+        if (u.rec) { delete S.removed[u.rec]; S.st[u.f] = 'open'; }
+        else if (u.ignored) { S.st[u.f] = 'open'; S.ignored = S.ignored.filter(function (x) { return x !== u.f; }); }
+        else if (u.f) { S.st[u.f] = 'open'; }
+        S.toast = null;
+      })(); break;
+    }
+    render();
+  });
+  window.addEventListener('resize', fit);
+  render();
+})();
+</script>
+</body>
+</html>
