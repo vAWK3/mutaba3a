@@ -424,6 +424,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.205.0': 'ea63cfdea6094cb87ff61724a44b2aa8d98f4c9f803b8d77ecee0e4129bdc462',
   // Release blockers 2026-12-18: moment_shown and moment_answered list push_business_paper_expiring and push_quote_accepted (catalog 1.14.0). The phone's fixture must carry the same bytes.
   '2.206.0': 'c88b0736f1d095d754232c86343825d5fa4836afeecdeebdbc79f2a82b882f9f',
+  // MUT-2258 (epic MUT-2250, ADR-661): serverEvents review_item_created {kind, via} and review_decided {outcome, source, days_open}.
+  '2.207.0': 'e9f7cc2c66ee5b20995267568a7f8f94aac72bf191a186773262720db8ad3552',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

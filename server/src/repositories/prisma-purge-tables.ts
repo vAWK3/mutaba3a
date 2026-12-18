@@ -294,6 +294,10 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'support_thread_reads.userId': 'delete',
   'support_calls.offeredByUserId': 'anonymize',
   'support_threads.counterpartyUserId': 'anonymize',
+  // MUT-2257 (ADR-661): a review item assigned to the person stays, with no reviewer (SET NULL); their public name and
+  // title on reviewed pages go with them (also ON DELETE CASCADE).
+  'review_items.reviewerUserId': 'anonymize',
+  'reviewer_profiles.userId': 'delete',
   // MUT-1224 (ADR-441): the person's moments ledger (also ON DELETE CASCADE).
   'moment_events.userId': 'delete',
   // MUT-2083 (ADR-631): the bell's reminder events and request read receipts (also ON DELETE CASCADE).
@@ -437,4 +441,10 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'supplier_credit_applications.reversedByUserId',
   // MUT-1321: who sent a period's uniform files; a plain id, no foreign key.
   'uniform_file_transmissions.createdByUserId',
+  // MUT-2257 (ADR-661): who decided or recorded a review decision, and who acted in the review audit; plain ids. These rows are
+  // append-only: the purge nulls them under mutaba3a.review_bypass (the trigger's one exception). The public name a
+  // decision captured (reviewerPublic) stays: it is the record of what a public page says, shown with his consent.
+  'review_decisions.reviewerUserId',
+  'review_decisions.recordedByUserId',
+  'review_events.actorId',
 ] as const;

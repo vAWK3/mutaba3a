@@ -856,6 +856,12 @@ variable "linked_papers" {
   default     = false
 }
 
+variable "review_desk" {
+  description = "MUT-2257 (epic MUT-2250): sets REVIEW_DESK=true: the accountant review desk (/v1/reviews, `review_desk` in /v1/me) for every reviewer. false (default) = only people holding the `review_desk` grant (given with the reviewer role)."
+  type        = bool
+  default     = false
+}
+
 variable "how_to_pay" {
   description = "MUT-2274 (epic MUT-2005): sets HOW_TO_PAY=true: ways to pay for everyone (`how_to_pay` in /v1/me, /v1/pay-methods, a customer's choice, `pay` on the public statement page and its beacon). false (default) = only profiles whose owner holds the operator's `how_to_pay` grant."
   type        = bool

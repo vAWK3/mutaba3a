@@ -633,6 +633,8 @@ const envSchema = z.object({
   IQR_READER: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-2274 (epic MUT-2005): ways to pay on the customer's statement link. Off (the default): `how_to_pay` is in /v1/me only for a person with the operator's `how_to_pay` grant, the routes answer 404 for everyone else, and the public statement page carries no `pay`. */
   HOW_TO_PAY: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  // MUT-2257 (epic MUT-2250, ADR-661): the accountant review desk for every reviewer. Off, only for a person holding the `review_desk` grant (given with the reviewer role).
+  REVIEW_DESK: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-1662 (epic MUT-1401, ADR-537): Won't be paid (`/v1/receivables/{id}/write-off`, `undo-write-off`, `written-off`, the
    * Books check's R14, `write_off` in /v1/me features). On (the default); `false` makes the routes answer 404 before

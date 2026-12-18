@@ -501,6 +501,8 @@ const app = createApp({
   iqrReader: config.IQR_READER,
   // MUT-2274 (epic MUT-2005): dark unless HOW_TO_PAY, or the owner's `how_to_pay` grant.
   howToPay: config.HOW_TO_PAY,
+  // MUT-2257 (epic MUT-2250): the review desk, dark unless REVIEW_DESK, or the person's `review_desk` grant.
+  reviewDesk: config.REVIEW_DESK,
   // MUT-1662 (ADR-537): Won't be paid, on unless WRITE_OFF=false.
   writeOff: config.WRITE_OFF,
   // MUT-1481 (ADR-534): payment lines, dark unless PAYMENT_LINES.

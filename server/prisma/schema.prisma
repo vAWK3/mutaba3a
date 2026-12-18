@@ -465,6 +465,8 @@ model User {
   reminderPrefs                   Json?
   /// MUT-459 (ADR-212): when the CLI made this person an operator (the portal's operator console); NULL = not one.
   operatorAt                      DateTime?
+  /// MUT-2257 (ADR-661): when an operator made this person a reviewer on the accountant review desk; NULL = not one.
+  reviewerAt                      DateTime?
   /// MUT-535 (D6): the monthly summary mail: 'OFF' | 'ON_ALL'; NULL = the default (on, without Malafat-covered profiles).
   monthlySummaryMail              String?    @db.VarChar(8)
   /// MUT-675 (ADR-344): when the person dismissed the Get started card, on any device; NULL = not dismissed. The first
@@ -711,6 +713,9 @@ model User {
   /// MUT-1711 (ADR-508): the conversations this person is the accountant side of (SET NULL: the thread stays with the
   /// client, read-only), and what they last read in each non-support thread.
   supportThreadsAsCounterparty SupportThread[]           @relation("SupportThreadCounterparty")
+  /// MUT-2257 (ADR-661): the review items assigned to this person, and their public name on reviewed pages.
+  reviewItems                  ReviewItem[]
+  reviewerProfile              ReviewerProfile?
   supportMessageFiles          SupportMessageFile[]      @relation("SupportMessageFileUploader")
   supportThreadReads           SupportThreadRead[]
 
@@ -6035,6 +6040,8 @@ enum SupportThreadKind {
   accountant
   document_inquiry
   access_request
+  /// MUT-2257 (ADR-661): an item on the accountant review desk. No organization, no user, no reply-by (review_items holds it).
+  review
 }
 
 /// MUT-1240: one support conversation. A signed-in person's thread has `userId`; a signed-out ask has only
@@ -6085,6 +6092,8 @@ model SupportThread {
   files        SupportMessageFile[]
   views        SupportThreadView[]
   calls        SupportCall[]
+  /// MUT-2257: the review item this thread is (kind review only).
+  reviewItem   ReviewItem?
   counterparty User?                @relation("SupportThreadCounterparty", fields: [counterpartyUserId], references: [id], onDelete: SetNull)
   parent       SupportThread?       @relation("SupportThreadParent", fields: [parentThreadId], references: [id], onDelete: SetNull)
   children     SupportThread[]      @relation("SupportThreadParent")
@@ -6580,4 +6589,127 @@ model ContactImport {
   @@index([expiresAt])
   @@index([organizationId, createdAt])
   @@map("contact_imports")
+}
+
+/// MUT-2257 (epic MUT-2250, ADR-661): an item on the accountant review desk. Its id is its `support_threads` row (kind
+/// `review`), which carries the notes. Never deleted (RESTRICT from its decisions and events). `ticketKey` is internal:
+/// never sent to the reviewer. `status` is derived (reviews/status.ts) and stored for the lists.
+model ReviewItem {
+  threadId       String     @id @db.Uuid
+  /// 'question' | 'content'
+  kind           String     @db.VarChar(10)
+  /// content only: 'help_page' | 'post' | 'calculator'; NULL for a question.
+  contentKind    String?    @db.VarChar(12)
+  /// `{ he?, ar?, en? }`, at least one.
+  title          Json
+  /// A public page on our own domains (https), or NULL.
+  contextUrl     String?    @db.VarChar(300)
+  ticketKey      String?    @db.VarChar(20)
+  /// `[{ key, label: { he?, ar?, en? } }]`, questions only (0 or 2-6).
+  options        Json
+  /// 'open' | 'to_confirm' | 'answered' | 'approved' | 'changes_asked' | 'closed'
+  status         String     @db.VarChar(14)
+  reviewerUserId String?    @db.Uuid
+  /// 'operator' | 'agent': who filed it.
+  createdVia     String     @db.VarChar(8)
+  createdAt      DateTime
+  updatedAt      DateTime
+  closedAt       DateTime?
+
+  thread    SupportThread    @relation(fields: [threadId], references: [id], onDelete: Restrict)
+  reviewer  User?            @relation(fields: [reviewerUserId], references: [id], onDelete: SetNull)
+  versions  ReviewVersion[]
+  decisions ReviewDecision[]
+  events    ReviewEvent[]
+
+  @@index([reviewerUserId, status])
+  @@index([status, updatedAt])
+  @@index([ticketKey])
+  @@map("review_items")
+}
+
+/// MUT-2257: one version of an item's text. Immutable once `sentAt` is set (a trigger refuses changing body, hash or
+/// files after). `contentHash` = SHA-256 over the body and the files' SHA-256 (reviews/hash.ts); an approval binds to it.
+model ReviewVersion {
+  id          String    @id @db.Uuid
+  itemId      String    @db.Uuid
+  n           Int
+  /// `{ he?, ar?, en? }`
+  body        Json
+  /// `{ he?, ar?, en? }` from version 2 on: what changed since the last one; NULL on version 1.
+  whatChanged Json?
+  /// `[{ name, mimeType, sizeBytes, sha256, storageKey? }]`
+  files       Json
+  contentHash String    @db.VarChar(64)
+  sentAt      DateTime?
+  createdAt   DateTime
+
+  item      ReviewItem       @relation(fields: [itemId], references: [threadId], onDelete: Restrict)
+  decisions ReviewDecision[]
+
+  @@unique([itemId, n])
+  @@map("review_versions")
+}
+
+/// MUT-2257: what was decided on a version. Append-only (triggers refuse UPDATE and DELETE). A withdrawal is a
+/// `decision_withdrawn` event, never a change here. `reviewerPublic` is the reviewer's public name and title as they were
+/// at the decision `{ names: {..}, titles: {..} }`, NULL without consent. `source` meeting = the operator's record of what
+/// was said, until the reviewer confirms or corrects it. User ids are plain (no foreign key): the record outlives accounts.
+model ReviewDecision {
+  id               String   @id @db.Uuid
+  itemId           String   @db.Uuid
+  versionId        String   @db.Uuid
+  /// 'answered' | 'approved' | 'changes_asked' | 'confirmed' | 'corrected'
+  outcome          String   @db.VarChar(14)
+  /// 'reviewer' | 'meeting'
+  source           String   @db.VarChar(8)
+  optionKey        String?  @db.VarChar(40)
+  text             String?
+  reviewerUserId   String?  @db.Uuid
+  reviewerPublic   Json?
+  recordedByUserId String?  @db.Uuid
+  /// meeting only: the day it was said.
+  saidOn           DateTime? @db.Date
+  createdAt        DateTime
+
+  item    ReviewItem    @relation(fields: [itemId], references: [threadId], onDelete: Restrict)
+  version ReviewVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+
+  @@index([itemId, createdAt])
+  @@index([outcome, createdAt])
+  @@map("review_decisions")
+}
+
+/// MUT-2257: the review desk's audit, append-only (triggers refuse UPDATE and DELETE). `itemId` NULL for roster events
+/// (reviewer granted or removed, public name set). `actorKind`: user | operator | admin_token | system.
+model ReviewEvent {
+  id        String   @id @db.Uuid
+  itemId    String?  @db.Uuid
+  action    String   @db.VarChar(24)
+  actorKind String   @db.VarChar(12)
+  actorId   String?  @db.Uuid
+  metadata  Json?
+  createdAt DateTime
+
+  item ReviewItem? @relation(fields: [itemId], references: [threadId], onDelete: Restrict)
+
+  @@index([itemId, createdAt])
+  @@index([action, createdAt])
+  @@map("review_events")
+}
+
+/// MUT-2257: a reviewer's public name and professional title per locale, set by the reviewer at the first approval.
+/// No consent (`nameShownConsentedAt` NULL), no name on a public page.
+model ReviewerProfile {
+  userId               String    @id @db.Uuid
+  /// `{ he?, ar?, en? }`
+  names                Json
+  /// `{ he?, ar?, en? }`
+  titles               Json
+  nameShownConsentedAt DateTime?
+  updatedAt            DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("reviewer_profiles")
 }

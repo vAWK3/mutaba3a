@@ -1,5 +1,5 @@
 {
-  "version": "2.206.0",
+  "version": "2.207.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -3419,6 +3419,21 @@
         "format": { "type": "enum", "values": ["csv", "xlsx"], "description": "The file's format." },
         "rows_bucket": { "type": "enum", "values": ["none", "up_to_10", "up_to_50", "up_to_200", "up_to_1000", "up_to_20000"], "description": "Data rows in the file." },
         "filtered": { "type": "boolean", "description": "The list was narrowed by at least one filter." }
+      }
+    },
+    "review_item_created": {
+      "description": "MUT-2258 (epic MUT-2250, ADR-661, contract 2.207.0): MTB3A filed a question or a page on the accountant review desk (operator console or an agent's admin token). Sent only from a production API (ADR-236; anywhere else it is a log line). Never a title, text, ticket key or name.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["question", "content"], "description": "A question to answer or a page to approve." },
+        "via": { "type": "enum", "values": ["operator", "agent"], "description": "Who filed it." }
+      }
+    },
+    "review_decided": {
+      "description": "MUT-2258 (contract 2.207.0): a decision on a review item: the reviewer's answer, approval, request for changes, confirmation or correction, or the operator's record of a meeting answer. Never the text, the option or a name.",
+      "properties": {
+        "outcome": { "type": "enum", "values": ["answered", "approved", "changes_asked", "confirmed", "corrected"], "description": "What was decided." },
+        "source": { "type": "enum", "values": ["reviewer", "meeting"], "description": "The reviewer himself, or the operator's record of what he said in a meeting." },
+        "days_open": { "type": "integer", "description": "Whole days since the item was filed." }
       }
     }
   }

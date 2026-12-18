@@ -2327,6 +2327,8 @@ export const MeSchema = z
      * delegated token. Additive since 1.416.0-mut1158.
      */
     agentAccess: z.object({ on: z.boolean() }).optional(),
+    /** MUT-2258 (ADR-661): present only for a reviewer while the review desk is on for him (REVIEW_DESK or his `review_desk` grant): his items still to act on (open and to confirm). Additive since 1.496.0-mut2258. */
+    reviewer: z.object({ open: z.number().int() }).optional(),
   })
   .openapi('Me');
 

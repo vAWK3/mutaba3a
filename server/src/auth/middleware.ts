@@ -233,6 +233,8 @@ export type AppEnv = {
     issuedIqr: boolean;
     /** MUT-2274 (app-shell.ts, from HOW_TO_PAY): ways to pay for everyone; off, only where the profile's owner holds the `how_to_pay` grant. */
     howToPay: boolean;
+    /** MUT-2257 (app-shell.ts, from REVIEW_DESK): the accountant review desk for every reviewer; off, only with the person's `review_desk` grant. */
+    reviewDesk: boolean;
     /** MUT-1662 (app-shell.ts, from WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. */
     writeOff: boolean;
     /** MUT-1662: the sink of the server's own analytics events (`serverEvents` in docs/analytics/events.json): a structured log line until the API has a PostHog client. */

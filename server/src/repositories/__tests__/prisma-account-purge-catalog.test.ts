@@ -41,6 +41,9 @@ if (!url) {
     // MUT-1240: a thread's messages and operator reads cascade with the thread (which goes with the person and the profile);
     // saved replies and the desk's settings are the operators' own and name no one.
     'support_messages', 'support_thread_views', 'support_saved_replies', 'support_settings',
+    // MUT-2257 (ADR-661): the review desk has no profile; its records name a reviewer only by plain ids (anonymized) and the
+    // public name he consented to show; his profile goes with him (PURGE_USER_COLUMNS).
+    'review_items', 'review_versions', 'review_decisions', 'review_events', 'reviewer_profiles',
     // MUT-792: a statement read's choices carry no profile column; they cascade with their read (which cascades with the profile).
     'bank_statement_choices',
     // MUT-595: a Sign in with Malafat attempt; the person's own go with them (PURGE_USER_COLUMNS), the rest name no one.

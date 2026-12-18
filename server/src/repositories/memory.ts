@@ -27,6 +27,7 @@ import { INCOME_INVOICE_LIVE_STATUSES, matchesExpected, MemoryIncomeInvoices } f
 import { CLIENT_NAME_SCAN_MAX, clientByName } from '../income-invoices/match.js';
 import { isPayrollKind, MemoryPayroll } from './memory-payroll.js';
 import { MemoryBusinessPapers } from './memory-business-papers.js';
+import { MemoryReviews } from './memory-reviews.js';
 
 /** MUT-992, MUT-2012: payroll's files and business papers share the files map and are never an attachment's. */
 const notApiFile = (kind: string) => isPayrollKind(kind) || kind === 'BUSINESS_PAPER';
@@ -9005,6 +9006,8 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly momentProfileMap = new Map<string, { profile: Record<string, unknown>; computedAt: Date }>();
   /** MUT-1240: the support desk. */
   readonly support = new MemorySupport((id) => this.people.get(id), () => this.people.values(), (id) => this.orgs.get(id)?.name);
+  /** MUT-2257: the review desk (server only; not in snapshot()/restore()). */
+  readonly reviewDesk: MemoryReviews = new MemoryReviews((id) => this.people.has(id));
   /** MUT-1233: the monthly product-news issues. */
   readonly productNews = new MemoryProductNews(
     () => this.people.values(),
@@ -9886,6 +9889,7 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const link of this.quoteLinkMap.values()) if (link.createdByUserId === id) link.createdByUserId = null;
     for (const acceptance of this.quoteAcceptanceMap.values()) if (acceptance.recordedByUserId === id) acceptance.recordedByUserId = null;
     this.businessPapers.forgetUser(id);
+    this.reviewDesk.forgetUser(id);
     this.repeatSchedules.forgetUser(id);
     // MUT-763: customers this accountant provisioned stay, with no accountant on record (SET NULL).
     for (const origin of this.provisionOrigins.values()) if (origin.accountantUserId === id) origin.accountantUserId = null;

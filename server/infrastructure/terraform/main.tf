@@ -1427,6 +1427,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2257 (epic MUT-2250): review_desk; off = only people with the `review_desk` grant (given with the reviewer role).
+        dynamic "env" {
+          for_each = var.review_desk ? { REVIEW_DESK = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-2274 (epic MUT-2005): how_to_pay; off = only owners with the `how_to_pay` grant.
         dynamic "env" {
           for_each = var.how_to_pay ? { HOW_TO_PAY = "true" } : {}
