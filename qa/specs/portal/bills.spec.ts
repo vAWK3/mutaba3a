@@ -362,7 +362,7 @@ test('Paying a bill with no receipt leaves its expense in Needs receipt', { tag:
     const row = page.getByTestId('needs-receipt-row');
     await expect(row).toHaveCount(1);
     await expect(row.getByRole('button', { name: 'Attach' })).toBeVisible();
-    await expect(row.getByRole('button', { name: 'No receipt' })).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Without receipt', exact: true })).toBeVisible();
   });
 });
 

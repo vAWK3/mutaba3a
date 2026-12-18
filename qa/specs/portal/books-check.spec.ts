@@ -74,7 +74,7 @@ test('A batch is checked: the banner opens the report; Fix all, a one-tap fix an
 
   await step('Not a match moves it to Ignored; Restore lists it again', async () => {
     await page.getByRole('button', { name: /Bezeq.*Possible/ }).click();
-    await page.getByRole('complementary').getByRole('button', { name: 'Not a match' }).click();
+    await page.getByRole('complementary').getByRole('button', { name: 'Ignore', exact: true }).click();
     await expect(page.getByRole('button', { name: /Bezeq.*Possible/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'Ignored · 1' }).click();
     await page.getByRole('button', { name: 'Restore' }).click();

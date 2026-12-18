@@ -77,7 +77,7 @@ test('signed in, the portal opens on home: an Add lane beside what is waiting, a
 
   await step('The Waiting lane: receipts to review as cards, overdue clients by name, most late first', async () => {
     await expect(toReview(page).getByRole('listitem')).toHaveCount(2);
-    await expect(toReview(page).getByText('2 receipts to review')).toBeAttached();
+    await expect(toReview(page).getByText('2 documents to review')).toBeAttached();
     expect(api.last('GET', /^\/v1\/receipts$/)?.query.get('limit')).toBe('8');
     const people = overdue(page).getByRole('listitem');
     await expect(people).toHaveCount(2);
@@ -135,7 +135,7 @@ test('drop or pick receipts on home: they land in To review with the gallery’s
 
   await step('Add receipt: a text file is refused before anything is sent', async () => {
     await page.getByTestId('home-receipt-input').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
-    await expect(page.getByRole('alert').filter({ hasText: 'notes.txt: receipts must be a PDF, JPEG or PNG file.' })).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: 'notes.txt: documents must be a PDF, JPEG or PNG file.' })).toBeVisible();
     expect(api.calls('POST', /^\/v1\/receipts\/uploads$/)).toHaveLength(0);
   });
 
@@ -144,7 +144,7 @@ test('drop or pick receipts on home: they land in To review with the gallery’s
     await expect(page.getByText('1 receipt added to To review')).toBeVisible();
     expect(api.last('POST', /^\/v1\/receipts\/uploads$/)?.body).toMatchObject({ filename: 'taxi.png', mimeType: 'image/png' });
     expect(api.storage.some((r) => r.method === 'PUT' && r.url.includes('/upload/'))).toBe(true);
-    await expect(toReview(page).getByText('2 receipts to review')).toBeAttached();
+    await expect(toReview(page).getByText('2 documents to review')).toBeAttached();
   });
 
   await step('Drop a PDF on the drop zone: it lands too', async () => {
