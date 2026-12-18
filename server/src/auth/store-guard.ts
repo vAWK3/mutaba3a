@@ -588,6 +588,7 @@ export const STORE_ACCESS: StoreAccess = {
     update: { write: 'capture' },
     setState: { write: 'capture' },
     bounce: { write: 'capture' },
+    setFeeExpense: { write: 'capture' },
     undoBounce: { write: 'capture' },
     markReturned: { write: 'bills' },
     undoReturn: { write: 'bills' },

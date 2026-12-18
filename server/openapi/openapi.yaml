@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.476.0-mut2136
+  version: 1.490.0-mut2057
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -10552,6 +10552,54 @@ components:
               type: string
               nullable: true
               format: uuid
+            returnedOn:
+              type: string
+              nullable: true
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: "MUT-2057 (since 1.490.0-mut2057, contract 2.210.0): the day the bank returned it; null unless BOUNCED with a recorded return."
+            returnReasonCode:
+              type: string
+              nullable: true
+              description: "MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`."
+            returnReason:
+              type: object
+              nullable: true
+              properties:
+                ar:
+                  type: string
+                en:
+                  type: string
+                he:
+                  type: string
+              required:
+                - ar
+                - en
+                - he
+              description: "MUT-2057: the reason’s label in each language (the Bank of Israel’s own Hebrew); null for OTHER or none."
+            returnReasonNote:
+              type: string
+              nullable: true
+              description: "MUT-2057: the person’s words, at most 120 characters; required with OTHER."
+            bankFee:
+              type: object
+              nullable: true
+              properties:
+                amount:
+                  type: string
+                  pattern: ^-?\d+(\.\d+)?$
+                  description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+                currency:
+                  $ref: "#/components/schemas/Currency"
+                expenseId:
+                  type: string
+                  nullable: true
+                  format: uuid
+                  description: The expense the fee was saved as; null when it was not saved (or the expense was deleted).
+              required:
+                - amount
+                - currency
+                - expenseId
+              description: "MUT-2057: what the bank charged for the return."
             version:
               type: integer
               minimum: 0
@@ -10583,6 +10631,11 @@ components:
             - bundleId
             - imageFileId
             - readId
+            - returnedOn
+            - returnReasonCode
+            - returnReason
+            - returnReasonNote
+            - bankFee
             - version
             - createdAt
           description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
@@ -10896,6 +10949,54 @@ components:
               type: string
               nullable: true
               format: uuid
+            returnedOn:
+              type: string
+              nullable: true
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: "MUT-2057 (since 1.490.0-mut2057, contract 2.210.0): the day the bank returned it; null unless BOUNCED with a recorded return."
+            returnReasonCode:
+              type: string
+              nullable: true
+              description: "MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`."
+            returnReason:
+              type: object
+              nullable: true
+              properties:
+                ar:
+                  type: string
+                en:
+                  type: string
+                he:
+                  type: string
+              required:
+                - ar
+                - en
+                - he
+              description: "MUT-2057: the reason’s label in each language (the Bank of Israel’s own Hebrew); null for OTHER or none."
+            returnReasonNote:
+              type: string
+              nullable: true
+              description: "MUT-2057: the person’s words, at most 120 characters; required with OTHER."
+            bankFee:
+              type: object
+              nullable: true
+              properties:
+                amount:
+                  type: string
+                  pattern: ^-?\d+(\.\d+)?$
+                  description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+                currency:
+                  $ref: "#/components/schemas/Currency"
+                expenseId:
+                  type: string
+                  nullable: true
+                  format: uuid
+                  description: The expense the fee was saved as; null when it was not saved (or the expense was deleted).
+              required:
+                - amount
+                - currency
+                - expenseId
+              description: "MUT-2057: what the bank charged for the return."
             version:
               type: integer
               minimum: 0
@@ -10927,6 +11028,11 @@ components:
             - bundleId
             - imageFileId
             - readId
+            - returnedOn
+            - returnReasonCode
+            - returnReason
+            - returnReasonNote
+            - bankFee
             - version
             - createdAt
           description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
@@ -13769,6 +13875,54 @@ components:
               type: string
               nullable: true
               format: uuid
+            returnedOn:
+              type: string
+              nullable: true
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: "MUT-2057 (since 1.490.0-mut2057, contract 2.210.0): the day the bank returned it; null unless BOUNCED with a recorded return."
+            returnReasonCode:
+              type: string
+              nullable: true
+              description: "MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`."
+            returnReason:
+              type: object
+              nullable: true
+              properties:
+                ar:
+                  type: string
+                en:
+                  type: string
+                he:
+                  type: string
+              required:
+                - ar
+                - en
+                - he
+              description: "MUT-2057: the reason’s label in each language (the Bank of Israel’s own Hebrew); null for OTHER or none."
+            returnReasonNote:
+              type: string
+              nullable: true
+              description: "MUT-2057: the person’s words, at most 120 characters; required with OTHER."
+            bankFee:
+              type: object
+              nullable: true
+              properties:
+                amount:
+                  type: string
+                  pattern: ^-?\d+(\.\d+)?$
+                  description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+                currency:
+                  $ref: "#/components/schemas/Currency"
+                expenseId:
+                  type: string
+                  nullable: true
+                  format: uuid
+                  description: The expense the fee was saved as; null when it was not saved (or the expense was deleted).
+              required:
+                - amount
+                - currency
+                - expenseId
+              description: "MUT-2057: what the bank charged for the return."
             version:
               type: integer
               minimum: 0
@@ -13800,6 +13954,11 @@ components:
             - bundleId
             - imageFileId
             - readId
+            - returnedOn
+            - returnReasonCode
+            - returnReason
+            - returnReasonNote
+            - bankFee
             - version
             - createdAt
           description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
@@ -18046,6 +18205,54 @@ components:
               type: string
               nullable: true
               format: uuid
+            returnedOn:
+              type: string
+              nullable: true
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: "MUT-2057 (since 1.490.0-mut2057, contract 2.210.0): the day the bank returned it; null unless BOUNCED with a recorded return."
+            returnReasonCode:
+              type: string
+              nullable: true
+              description: "MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`."
+            returnReason:
+              type: object
+              nullable: true
+              properties:
+                ar:
+                  type: string
+                en:
+                  type: string
+                he:
+                  type: string
+              required:
+                - ar
+                - en
+                - he
+              description: "MUT-2057: the reason’s label in each language (the Bank of Israel’s own Hebrew); null for OTHER or none."
+            returnReasonNote:
+              type: string
+              nullable: true
+              description: "MUT-2057: the person’s words, at most 120 characters; required with OTHER."
+            bankFee:
+              type: object
+              nullable: true
+              properties:
+                amount:
+                  type: string
+                  pattern: ^-?\d+(\.\d+)?$
+                  description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+                currency:
+                  $ref: "#/components/schemas/Currency"
+                expenseId:
+                  type: string
+                  nullable: true
+                  format: uuid
+                  description: The expense the fee was saved as; null when it was not saved (or the expense was deleted).
+              required:
+                - amount
+                - currency
+                - expenseId
+              description: "MUT-2057: what the bank charged for the return."
             version:
               type: integer
               minimum: 0
@@ -18077,6 +18284,11 @@ components:
             - bundleId
             - imageFileId
             - readId
+            - returnedOn
+            - returnReasonCode
+            - returnReason
+            - returnReasonNote
+            - bankFee
             - version
             - createdAt
       required:
@@ -18292,6 +18504,54 @@ components:
           type: string
           nullable: true
           format: uuid
+        returnedOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "MUT-2057 (since 1.490.0-mut2057, contract 2.210.0): the day the bank returned it; null unless BOUNCED with a recorded return."
+        returnReasonCode:
+          type: string
+          nullable: true
+          description: "MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`."
+        returnReason:
+          type: object
+          nullable: true
+          properties:
+            ar:
+              type: string
+            en:
+              type: string
+            he:
+              type: string
+          required:
+            - ar
+            - en
+            - he
+          description: "MUT-2057: the reason’s label in each language (the Bank of Israel’s own Hebrew); null for OTHER or none."
+        returnReasonNote:
+          type: string
+          nullable: true
+          description: "MUT-2057: the person’s words, at most 120 characters; required with OTHER."
+        bankFee:
+          type: object
+          nullable: true
+          properties:
+            amount:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            currency:
+              $ref: "#/components/schemas/Currency"
+            expenseId:
+              type: string
+              nullable: true
+              format: uuid
+              description: The expense the fee was saved as; null when it was not saved (or the expense was deleted).
+          required:
+            - amount
+            - currency
+            - expenseId
+          description: "MUT-2057: what the bank charged for the return."
         version:
           type: integer
           minimum: 0
@@ -18323,9 +18583,55 @@ components:
         - bundleId
         - imageFileId
         - readId
+        - returnedOn
+        - returnReasonCode
+        - returnReason
+        - returnReasonNote
+        - bankFee
         - version
         - createdAt
       description: "MUT-1443 (ADR-493): one cheque on its payment. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
+    ChequeReturnReasons:
+      type: object
+      properties:
+        source:
+          type: string
+        versionDate:
+          type: string
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              labels:
+                type: object
+                properties:
+                  ar:
+                    type: string
+                  en:
+                    type: string
+                  he:
+                    type: string
+                required:
+                  - ar
+                  - en
+                  - he
+              common:
+                type: boolean
+              hidden:
+                type: boolean
+            required:
+              - code
+              - labels
+              - common
+              - hidden
+      required:
+        - source
+        - versionDate
+        - items
+      description: "MUT-2057: the bank’s reasons for returning a cheque in the profile’s country, as data (Israel: Bank of Israel appendix 305 section A). `common` ones are shown first; hidden ones are kept for reading old records only. `OTHER` is always allowed with a note."
     AttachChequeRequest:
       type: object
       properties:
@@ -18492,6 +18798,43 @@ components:
         - reopenedReceivableIds
         - owedId
         - billId
+    BounceChequeRequest:
+      type: object
+      properties:
+        returnedOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "The day the bank returned it: not in the future, not before the cheque was handed over (422 RETURN_DATE_INVALID)."
+        returnReasonCode:
+          type: string
+          minLength: 1
+          maxLength: 8
+          description: A code from `GET /v1/cheques/return-reasons`, or `OTHER` (422 RETURN_REASON_INVALID).
+        returnReasonNote:
+          type: string
+          nullable: true
+          maxLength: 120
+          description: Required with `OTHER` (422 RETURN_NOTE_REQUIRED); at most 120 characters.
+        bankFee:
+          type: object
+          nullable: true
+          properties:
+            amount:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            currency:
+              $ref: "#/components/schemas/Currency"
+            saveAsExpense:
+              type: boolean
+              description: "Default true: the fee becomes an expense on the return day in the category Bank fees, when the profile has one."
+          required:
+            - amount
+            - currency
+      required:
+        - returnedOn
+        - returnReasonCode
+      description: "MUT-2057: the return of a bounced cheque."
     ChequeBundleResponse:
       type: object
       properties:
@@ -29337,6 +29680,54 @@ components:
               type: string
               nullable: true
               format: uuid
+            returnedOn:
+              type: string
+              nullable: true
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: "MUT-2057 (since 1.490.0-mut2057, contract 2.210.0): the day the bank returned it; null unless BOUNCED with a recorded return."
+            returnReasonCode:
+              type: string
+              nullable: true
+              description: "MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`."
+            returnReason:
+              type: object
+              nullable: true
+              properties:
+                ar:
+                  type: string
+                en:
+                  type: string
+                he:
+                  type: string
+              required:
+                - ar
+                - en
+                - he
+              description: "MUT-2057: the reason’s label in each language (the Bank of Israel’s own Hebrew); null for OTHER or none."
+            returnReasonNote:
+              type: string
+              nullable: true
+              description: "MUT-2057: the person’s words, at most 120 characters; required with OTHER."
+            bankFee:
+              type: object
+              nullable: true
+              properties:
+                amount:
+                  type: string
+                  pattern: ^-?\d+(\.\d+)?$
+                  description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+                currency:
+                  $ref: "#/components/schemas/Currency"
+                expenseId:
+                  type: string
+                  nullable: true
+                  format: uuid
+                  description: The expense the fee was saved as; null when it was not saved (or the expense was deleted).
+              required:
+                - amount
+                - currency
+                - expenseId
+              description: "MUT-2057: what the bank charged for the return."
             version:
               type: integer
               minimum: 0
@@ -29368,6 +29759,11 @@ components:
             - bundleId
             - imageFileId
             - readId
+            - returnedOn
+            - returnReasonCode
+            - returnReason
+            - returnReasonNote
+            - bankFee
             - version
             - createdAt
           description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
@@ -39866,6 +40262,54 @@ components:
               type: string
               nullable: true
               format: uuid
+            returnedOn:
+              type: string
+              nullable: true
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: "MUT-2057 (since 1.490.0-mut2057, contract 2.210.0): the day the bank returned it; null unless BOUNCED with a recorded return."
+            returnReasonCode:
+              type: string
+              nullable: true
+              description: "MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`."
+            returnReason:
+              type: object
+              nullable: true
+              properties:
+                ar:
+                  type: string
+                en:
+                  type: string
+                he:
+                  type: string
+              required:
+                - ar
+                - en
+                - he
+              description: "MUT-2057: the reason’s label in each language (the Bank of Israel’s own Hebrew); null for OTHER or none."
+            returnReasonNote:
+              type: string
+              nullable: true
+              description: "MUT-2057: the person’s words, at most 120 characters; required with OTHER."
+            bankFee:
+              type: object
+              nullable: true
+              properties:
+                amount:
+                  type: string
+                  pattern: ^-?\d+(\.\d+)?$
+                  description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+                currency:
+                  $ref: "#/components/schemas/Currency"
+                expenseId:
+                  type: string
+                  nullable: true
+                  format: uuid
+                  description: The expense the fee was saved as; null when it was not saved (or the expense was deleted).
+              required:
+                - amount
+                - currency
+                - expenseId
+              description: "MUT-2057: what the bank charged for the return."
             version:
               type: integer
               minimum: 0
@@ -39897,6 +40341,11 @@ components:
             - bundleId
             - imageFileId
             - readId
+            - returnedOn
+            - returnReasonCode
+            - returnReason
+            - returnReasonNote
+            - bankFee
             - version
             - createdAt
           description: "MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
@@ -59984,6 +60433,40 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/cheques/return-reasons:
+    get:
+      tags:
+        - Cheques
+      summary: The bank’s reasons for returning a cheque, as data
+      description: "MUT-2057: the list of the profile’s country (Israel: Bank of Israel appendix 305 section A) with its source and version date; empty `items` where a country has none (a reason is then `OTHER` with a note). Since 1.490.0-mut2057, contract 2.210.0; 404 while CHEQUES is off."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChequeReturnReasons"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/cheques/{chequeId}:
     get:
       tags:
@@ -60153,6 +60636,12 @@ paths:
           description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
           name: if-match
           in: header
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BounceChequeRequest"
       responses:
         "200":
           description: Changed

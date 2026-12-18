@@ -4,6 +4,7 @@
  * endpoints and stores that model Israel's database rules), and that list only shrinks.
  */
 export type { ComposePack, DatedTable, JurisdictionPack } from './pack.js';
+export type { ChequeReturnReason, ChequeReturnReasonList } from './il/cheque-return-reasons.js';
 export { assertPacksFor, defaultPack, hasPack, packFor, registeredCountries, registerPackForTests } from './registry.js';
 export { HttpTaxAuthorityClient } from './il/tax-authority/client.js';
 export { TokenBox } from './il/tax-authority/token-box.js';

@@ -5205,6 +5205,11 @@ const ChequeObject = z.object({
     bundleId: uuid.nullable(),
     imageFileId: uuid.nullable(),
     readId: uuid.nullable(),
+    returnedOn: IsoDateSchema.nullable().openapi({ description: 'MUT-2057 (since 1.490.0-mut2057, contract 2.210.0): the day the bank returned it; null unless BOUNCED with a recorded return.' }),
+    returnReasonCode: z.string().nullable().openapi({ description: 'MUT-2057: the bank’s reason code from `GET /v1/cheques/return-reasons`, or `OTHER`.' }),
+    returnReason: z.object({ ar: z.string(), en: z.string(), he: z.string() }).nullable().openapi({ description: 'MUT-2057: the reason’s label in each language (the Bank of Israel’s own Hebrew); null for OTHER or none.' }),
+    returnReasonNote: z.string().nullable().openapi({ description: 'MUT-2057: the person’s words, at most 120 characters; required with OTHER.' }),
+    bankFee: z.object({ amount: AmountSchema, currency: CurrencySchema, expenseId: uuid.nullable().openapi({ description: 'The expense the fee was saved as; null when it was not saved (or the expense was deleted).' }) }).nullable().openapi({ description: 'MUT-2057: what the bank charged for the return.' }),
     version: z.number().int().positive().openapi({ description: 'Send it back in If-Match on every write.' }),
     createdAt: z.string().datetime(),
   });
@@ -11216,6 +11221,31 @@ export const ChequeChangeResponseSchema = z
     billId: uuid.nullable().openapi({ description: 'Return of a direct expense: the bill it became (ADR-481); null otherwise.' }),
   })
   .openapi('ChequeChangeResponse');
+
+/** MUT-2057: what a bounce records of the return. The whole body is optional: without it only the state moves. */
+export const BounceChequeRequestSchema = z
+  .object({
+    returnedOn: IsoDateSchema.openapi({ description: 'The day the bank returned it: not in the future, not before the cheque was handed over (422 RETURN_DATE_INVALID).' }),
+    returnReasonCode: z.string().min(1).max(8).openapi({ description: 'A code from `GET /v1/cheques/return-reasons`, or `OTHER` (422 RETURN_REASON_INVALID).' }),
+    returnReasonNote: z.string().max(120).nullable().optional().openapi({ description: 'Required with `OTHER` (422 RETURN_NOTE_REQUIRED); at most 120 characters.' }),
+    bankFee: z
+      .object({
+        amount: AmountSchema,
+        currency: CurrencySchema,
+        saveAsExpense: z.boolean().optional().openapi({ description: 'Default true: the fee becomes an expense on the return day in the category Bank fees, when the profile has one.' }),
+      })
+      .nullable()
+      .optional(),
+  })
+  .openapi('BounceChequeRequest', { description: 'MUT-2057: the return of a bounced cheque.' });
+
+export const ChequeReturnReasonsSchema = z
+  .object({
+    source: z.string(),
+    versionDate: z.string(),
+    items: z.array(z.object({ code: z.string(), labels: z.object({ ar: z.string(), en: z.string(), he: z.string() }), common: z.boolean(), hidden: z.boolean() })),
+  })
+  .openapi('ChequeReturnReasons', { description: 'MUT-2057: the bank’s reasons for returning a cheque in the profile’s country, as data (Israel: Bank of Israel appendix 305 section A). `common` ones are shown first; hidden ones are kept for reading old records only. `OTHER` is always allowed with a note.' });
 
 export const ChequeTransitionQuerySchema = z.object({
   dueDate: IsoDateSchema.optional().openapi({ description: 'Return of a direct expense only: the new bill’s due date (default the return day).' }),

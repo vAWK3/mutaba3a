@@ -6117,6 +6117,13 @@ model Cheque {
   /// The photo (an attachment of the profile) and the reading that filled it (MUT-1478).
   imageFileId     String?         @db.Uuid
   readId          String?         @db.Uuid
+  /// MUT-2057: a bounced RECEIVED cheque's return day, the bank's reason code (Israel: Bank of Israel appendix 305 section A, `OTHER` with a note), the bank's fee and the expense it was saved as. Null otherwise (CHECK: only while BOUNCED).
+  returnedOn       String?        @db.VarChar(10)
+  returnReasonCode String?        @db.VarChar(8)
+  returnReasonNote String?        @db.VarChar(120)
+  bankFeeMinor     BigInt?
+  bankFeeCurrency  String?        @db.VarChar(3)
+  feeExpenseId     String?        @db.Uuid
   /// Who recorded it; a plain id (anonymized on account deletion).
   createdByUserId String?         @db.Uuid
   version         Int             @default(1)

@@ -7476,7 +7476,7 @@ export class MemoryLedgerStore implements LedgerStore {
     }
     const record: ChequeRecord = {
       id: randomUUID(), organizationId: base.organizationId, direction: base.direction, paymentId, billPaymentId, expenseId, ...details, bankName: details.bankName ?? null,
-      amountMinor: base.amountMinor, currency: base.currency, state: initialState(base.direction), previousState: null, stateOn: recordedOn, bundleId,
+      amountMinor: base.amountMinor, currency: base.currency, state: initialState(base.direction), previousState: null, stateOn: recordedOn, bundleId, returnedOn: null, returnReasonCode: null, returnReasonNote: null, bankFeeMinor: null, bankFeeCurrency: null, feeExpenseId: null,
       createdByUserId: base.createdByUserId, version: 1, createdAt: at, updatedAt: at,
     };
     this.chequeMap.set(record.id, record);
@@ -7611,7 +7611,7 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(c, { previousState: to === 'CLEARED' ? c.state : null, state: to, stateOn, version: c.version + 1, updatedAt: at });
       return { kind: 'updated', record: { ...c } };
     },
-    bounce: async (organizationId, id, expectedVersion, stateOn, at, owed) => {
+    bounce: async (organizationId, id, expectedVersion, stateOn, at, owed, returned) => {
       const c = this.ownCheque(organizationId, id);
       if (!c || c.direction !== 'RECEIVED' || !c.paymentId) return { kind: 'not_found' };
       if (c.version !== expectedVersion || (c.state !== 'IN_HAND' && c.state !== 'DEPOSITED')) return { kind: 'stale', record: { ...c } };
@@ -7630,8 +7630,14 @@ export class MemoryLedgerStore implements LedgerStore {
         });
         raised.bouncedChequeId = c.id;
       }
-      Object.assign(c, { previousState: c.state, state: 'BOUNCED', stateOn, version: c.version + 1, updatedAt: at });
+      Object.assign(c, { previousState: c.state, state: 'BOUNCED', stateOn, version: c.version + 1, updatedAt: at, ...(returned ? { returnedOn: returned.returnedOn, returnReasonCode: returned.reasonCode, returnReasonNote: returned.reasonNote, bankFeeMinor: returned.fee?.amountMinor ?? null, bankFeeCurrency: returned.fee?.currency ?? null } : {}) });
       return { kind: 'bounced', record: { ...c }, payment: { ...p }, reopenedIds, owed: raised ? { ...raised } : null };
+    },
+    setFeeExpense: async (organizationId, id, expenseId) => {
+      const c = this.ownCheque(organizationId, id);
+      if (!c || c.state !== 'BOUNCED') return null;
+      c.feeExpenseId = expenseId;
+      return { ...c };
     },
     undoBounce: async (organizationId, id, expectedVersion, stateOn, at) => {
       const c = this.ownCheque(organizationId, id);
@@ -7657,7 +7663,7 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       const allocated = back.reduce((sum, a) => sum + a.amountMinor, 0n);
       Object.assign(p, { status: 'POSTED', reversedAt: null, reversalReason: null, reversalReasonCode: null, allocatedMinor: allocated, version: p.version + 1, updatedAt: at });
-      Object.assign(c, { state: c.previousState ?? 'DEPOSITED', previousState: null, stateOn, version: c.version + 1, updatedAt: at });
+      Object.assign(c, { state: c.previousState ?? 'DEPOSITED', previousState: null, stateOn, version: c.version + 1, updatedAt: at, returnedOn: null, returnReasonCode: null, returnReasonNote: null, bankFeeMinor: null, bankFeeCurrency: null, feeExpenseId: null });
       return { kind: 'restored', record: { ...c }, payment: { ...p }, removedOwedId: raised?.id ?? null };
     },
     markReturned: async (organizationId, id, expectedVersion, stateOn, at, reason) => {

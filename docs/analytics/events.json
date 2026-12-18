@@ -1,5 +1,5 @@
 {
-  "version": "2.202.0",
+  "version": "2.210.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2982,6 +2982,14 @@
     }
   },
   "serverEvents": {
+    "cheque_bounced": {
+      "description": "MUT-2057 (epic MUT-2005, contract 2.210.0): a received cheque was marked bounced, once per bounce, from the portal or the phone. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never a number, an account, a note, a client or an id.",
+      "properties": {
+        "reason_code": { "type": "string", "description": "The bank's reason code from the profile country's list, or OTHER; absent when the bounce carried no return details." },
+        "has_fee": { "type": "boolean", "description": "The return carried a bank fee." },
+        "fee_saved": { "type": "boolean", "description": "The fee was saved as an expense." }
+      }
+    },
     "agent_access_switched": {
       "description": "MUT-1158 (epic MUT-432, contract 2.136.0): the person turned their own Claude switch on or off (PUT /v1/me/agent-access), once per call from the portal or the phone. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile; never an agent's name, a client or an id.",
       "properties": {

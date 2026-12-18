@@ -1,0 +1,304 @@
+{
+  "source": "Bank of Israel, Clearing House, appendix 305 section A (cheque refusal codes)",
+  "sourceUrl": "https://boi.org.il/media/142nymbi/305.pdf",
+  "versionDate": "2026-12-18",
+  "reviewNote": "ar and en labels are drafts for the Review Desk (arabic-copy-pass)",
+  "reasons": [
+    {
+      "code": "2",
+      "he": "אין כיסוי מספיק",
+      "en": "Insufficient funds",
+      "ar": "لا يوجد رصيد كافٍ",
+      "common": true,
+      "hidden": false
+    },
+    {
+      "code": "3",
+      "he": "חשבון מוגבל",
+      "en": "Account restricted",
+      "ar": "الحساب مقيَّد",
+      "common": true,
+      "hidden": false
+    },
+    {
+      "code": "4",
+      "he": "מי מהחותמים מוגבל",
+      "en": "A signer is restricted",
+      "ar": "أحد الموقّعين مقيَّد",
+      "common": false,
+      "hidden": false
+    },
+    {
+      "code": "5",
+      "he": "מי מבעלי החשבון נפטר",
+      "en": "An account holder has died",
+      "ar": "توفي أحد أصحاب الحساب",
+      "common": false,
+      "hidden": false
+    },
+    {
+      "code": "6",
+      "he": "נתקבלה הוראת ביטול",
+      "en": "Stop-payment order received",
+      "ar": "وصل أمر بإلغاء الشيك",
+      "common": true,
+      "hidden": false
+    },
+    {
+      "code": "7",
+      "he": "טופס השיק בוטל",
+      "en": "Cheque form cancelled",
+      "ar": "نموذج الشيك ملغى",
+      "common": false,
+      "hidden": false
+    },
+    {
+      "code": "8",
+      "he": "החשבון נסגר",
+      "en": "Account closed",
+      "ar": "الحساب مغلق",
+      "common": true,
+      "hidden": false
+    },
+    {
+      "code": "9",
+      "he": "החשבון לא קיים",
+      "en": "Account does not exist",
+      "ar": "الحساب غير موجود",
+      "common": false,
+      "hidden": false
+    },
+    {
+      "code": "10",
+      "he": "חתימת המושך אינה תקינה",
+      "en": "Drawer's signature not valid",
+      "ar": "توقيع الساحب غير سليم",
+      "common": true,
+      "hidden": false
+    },
+    {
+      "code": "11",
+      "he": "פנקס לא שופעל על ידי הלקוח",
+      "en": "Chequebook not activated",
+      "ar": "دفتر الشيكات غير مفعّل",
+      "common": false,
+      "hidden": false
+    },
+    {
+      "code": "12",
+      "he": "אין בחשבון פעילות בשיקים",
+      "en": "Account has no cheque activity",
+      "ar": "الحساب بلا نشاط شيكات",
+      "common": false,
+      "hidden": false
+    },
+    {
+      "code": "13",
+      "he": "שגיאה בהקלדת פרטי חשבון המושך או שגיאה בניתוב השיק",
+      "en": "Drawer's account details or routing wrong",
+      "ar": "خطأ في بيانات حساب الساحب أو في توجيه الشيك",
+      "common": false,
+      "hidden": false
+    },
+    {
+      "code": "15",
+      "he": "לא ניתן להעברה",
+      "en": "Not transferable",
+      "ar": "غير قابل للتحويل",
+      "common": false,
+      "hidden": false
+    },
+    {
+      "code": "16",
+      "he": "חסרה חתימת המושך",
+      "en": "Drawer's signature missing",
+      "ar": "توقيع الساحب ناقص",
+      "common": true,
+      "hidden": false
+    },
+    {
+      "code": "17",
+      "he": "אין התאמה בין הסכום במילים לסכום בספרות",
+      "en": "Amount in words and digits differ",
+      "ar": "المبلغ بالحروف لا يطابق المبلغ بالأرقام",
+      "common": false,
+      "hidden": false
+    },
+    {
+      "code": "18",
+      "he": "עבר זמנו",
+      "en": "Out of date",
+      "ar": "انتهت مدة الشيك",
+      "common": true,
+      "hidden": false
+    },
+    {
+      "code": "19",
+      "he": "הוצג לפני זמנו",
+      "en": "Presented too early",
+      "ar": "قُدّم قبل موعده",
+      "common": false,
+      "hidden": false
+    },
+    {
+      "code": "20",
+      "he": "חסר היסב",
+      "en": "Endorsement missing",
+      "ar": "التظهير ناقص",
+      "common": false,
+      "hidden": false
+    },
+    {
+      "code": "21",
+      "he": "ההיסב אינו תקין",
+      "en": "Endorsement not valid",
+      "ar": "التظهير غير سليم",
+      "common": false,
+      "hidden": false
+    },
+    {
+      "code": "22",
+      "he": "חסרה חתימה בצד התיקון",
+      "en": "Signature missing beside the correction",
+      "ar": "التوقيع ناقص بجانب التصحيح",
+      "common": false,
+      "hidden": false
+    },
+    {
+      "code": "23",
+      "he": "חסר שם המוטב",
+      "en": "Payee name missing",
+      "ar": "اسم المستفيد ناقص",
+      "common": false,
+      "hidden": false
+    },
+    {
+      "code": "26",
+      "he": "הסירוב הוצג באיחור",
+      "en": "Refusal presented late",
+      "ar": "الرفض قُدّم متأخرًا",
+      "common": false,
+      "hidden": false
+    },
+    {
+      "code": "27",
+      "he": "הסכום חורג מההגבלה שבשיק",
+      "en": "Amount over the cheque's limit",
+      "ar": "المبلغ يتجاوز الحد المكتوب على الشيك",
+      "common": false,
+      "hidden": false
+    },
+    {
+      "code": "28",
+      "he": "סכום השיק שונה מהחיוב",
+      "en": "Cheque amount differs from the debit",
+      "ar": "مبلغ الشيك يختلف عن المبلغ المخصوم",
+      "common": false,
+      "hidden": false
+    },
+    {
+      "code": "29",
+      "he": "חשבון מעוקל",
+      "en": "Account under attachment",
+      "ar": "الحساب محجوز",
+      "common": true,
+      "hidden": false
+    },
+    {
+      "code": "63",
+      "he": "סכום החזרה לא מתאים למקור",
+      "en": "Return amount does not match the original",
+      "ar": "مبلغ الإرجاع لا يطابق الأصل",
+      "common": false,
+      "hidden": true
+    },
+    {
+      "code": "66",
+      "he": "קוד הסירוב שגוי",
+      "en": "Refusal code wrong",
+      "ar": "رمز الرفض خاطئ",
+      "common": false,
+      "hidden": true
+    },
+    {
+      "code": "70",
+      "he": "צו שיפוטי",
+      "en": "Court order",
+      "ar": "أمر قضائي",
+      "common": false,
+      "hidden": false
+    },
+    {
+      "code": "71",
+      "he": "בוצע שינוי אסור בשיק",
+      "en": "Forbidden change on the cheque",
+      "ar": "تعديل غير مسموح على الشيك",
+      "common": false,
+      "hidden": false
+    },
+    {
+      "code": "72",
+      "he": "הפסקת מילוי התחייבויות בנק שעליו נמשך השיק",
+      "en": "Drawee bank stopped meeting its obligations",
+      "ar": "توقف البنك المسحوب عليه عن الوفاء بالتزاماته",
+      "common": false,
+      "hidden": false
+    },
+    {
+      "code": "73",
+      "he": "הופקד לחשבון שאינו מתנהל על שם הנחזה לנפרע בשיק",
+      "en": "Deposited to an account not in the payee's name",
+      "ar": "أُودع في حساب ليس باسم المستفيد",
+      "common": false,
+      "hidden": false
+    },
+    {
+      "code": "74",
+      "he": "חסרים פרטי זיהוי בחשבון הנמשך",
+      "en": "Identification details missing on the drawn account",
+      "ar": "بيانات التعريف ناقصة في الحساب المسحوب عليه",
+      "common": false,
+      "hidden": false
+    },
+    {
+      "code": "75",
+      "he": "פעולה אסורה עפ\"י דין",
+      "en": "Action forbidden by law",
+      "ar": "إجراء ممنوع بحكم القانون",
+      "common": false,
+      "hidden": false
+    },
+    {
+      "code": "76",
+      "he": "חוק המזומן, השיק הוסב יותר מפעם אחת",
+      "en": "Cash law: endorsed more than once",
+      "ar": "قانون النقد: ظُهّر الشيك أكثر من مرة",
+      "common": false,
+      "hidden": false
+    },
+    {
+      "code": "77",
+      "he": "חוק המזומן, חסר שם מסב או ת.ז. מסב, חלקם או כולם",
+      "en": "Cash law: endorser name or ID missing",
+      "ar": "قانون النقد: اسم المظهِّر أو هويته ناقصة",
+      "common": false,
+      "hidden": false
+    },
+    {
+      "code": "78",
+      "he": "חוק המזומן, חסר שם נסב",
+      "en": "Cash law: endorsee name missing",
+      "ar": "قانون النقد: اسم المظهَّر له ناقص",
+      "common": false,
+      "hidden": false
+    },
+    {
+      "code": "98",
+      "he": "חיוב כפול (הצגה נוספת לאחר שבוצע חיוב)",
+      "en": "Double debit (presented again after a debit)",
+      "ar": "خصم مزدوج (قُدّم مرة أخرى بعد الخصم)",
+      "common": false,
+      "hidden": false
+    }
+  ]
+}

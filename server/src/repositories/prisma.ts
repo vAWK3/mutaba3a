@@ -6386,7 +6386,7 @@ export class PrismaLedgerStore implements LedgerStore {
       if (!record) return { kind: 'not_found' };
       return count === 1 ? { kind: 'updated', record } : { kind: 'stale', record };
     },
-    bounce: (organizationId, id, expectedVersion, stateOn, at, owed) =>
+    bounce: (organizationId, id, expectedVersion, stateOn, at, owed, returned) =>
       this.prisma
         .$transaction(async (tx): Promise<BounceResult> => {
           const c = await lockChequeTx(tx, organizationId, id);
@@ -6404,12 +6404,16 @@ export class PrismaLedgerStore implements LedgerStore {
             const created = await createAdjustmentTx(tx, { organizationId, customerId: owed.customerId, projectId: owed.projectId, currency: before.currency, ...owedVatFields(unpaid), title: null, dueDate: owed.dueDate, postingDate: owed.postingDate, postedAt: owed.postedAt, createdByUserId: owed.createdByUserId, requestId: owed.requestId }, at);
             raised = await tx.receivable.update({ where: { id: created.id }, data: { bouncedChequeId: c.id } });
           }
-          const record = await tx.cheque.update({ where: { id: c.id }, data: { previousState: c.state, state: 'BOUNCED', stateOn, version: { increment: 1 }, updatedAt: at } });
+          const record = await tx.cheque.update({ where: { id: c.id }, data: { previousState: c.state, state: 'BOUNCED', stateOn, version: { increment: 1 }, updatedAt: at, ...(returned ? { returnedOn: returned.returnedOn, returnReasonCode: returned.reasonCode, returnReasonNote: returned.reasonNote, bankFeeMinor: returned.fee?.amountMinor ?? null, bankFeeCurrency: returned.fee?.currency ?? null } : {}) } });
           return { kind: 'bounced', record, payment: await tx.payment.findUniqueOrThrow({ where: { id: before.id } }), reopenedIds: [...new Set(allocations.map((a) => a.receivableId))], owed: raised };
         }, RECEIPT_TX_OPTIONS)
         .catch((err: unknown) => {
           throw asLockConflict(err);
         }),
+    setFeeExpense: async (organizationId, id, expenseId) => {
+      const { count } = await this.prisma.cheque.updateMany({ where: { id, organizationId, state: 'BOUNCED' }, data: { feeExpenseId: expenseId } });
+      return count === 1 ? this.prisma.cheque.findFirst({ where: { id, organizationId } }) : null;
+    },
     undoBounce: (organizationId, id, expectedVersion, stateOn, at) =>
       this.prisma
         .$transaction(async (tx): Promise<UndoBounceResult> => {
@@ -6434,7 +6438,7 @@ export class PrismaLedgerStore implements LedgerStore {
           }
           const allocated = back.reduce((sum, a) => sum + a.amountMinor, 0n);
           const payment = await tx.payment.update({ where: { id: c.paymentId }, data: { status: 'POSTED', reversedAt: null, reversalReason: null, reversalReasonCode: null, allocatedMinor: allocated, version: { increment: 1 }, updatedAt: at } });
-          const record = await tx.cheque.update({ where: { id: c.id }, data: { state: c.previousState ?? 'DEPOSITED', previousState: null, stateOn, version: { increment: 1 }, updatedAt: at } });
+          const record = await tx.cheque.update({ where: { id: c.id }, data: { state: c.previousState ?? 'DEPOSITED', previousState: null, stateOn, version: { increment: 1 }, updatedAt: at, returnedOn: null, returnReasonCode: null, returnReasonNote: null, bankFeeMinor: null, bankFeeCurrency: null, feeExpenseId: null } });
           return { kind: 'restored', record, payment, removedOwedId: raised?.id ?? null };
         }, RECEIPT_TX_OPTIONS)
         .catch((err: unknown) => {

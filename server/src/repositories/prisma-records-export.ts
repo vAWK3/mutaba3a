@@ -150,7 +150,7 @@ const PAYMENT_ACCOUNT = cols<PaymentAccountRecord>()({
 const CHEQUE = cols<ChequeRecord>()({
   id: true, organizationId: true, direction: true, paymentId: true, billPaymentId: true, expenseId: true, number: true, bankCode: true, bankName: true, branch: true, account: true,
   amountMinor: true, currency: true, maturityOn: true, handedOn: true, drawerName: true, payeeName: true, state: true, previousState: true, stateOn: true, bundleId: true,
-  imageFileId: true, readId: true, createdByUserId: true, version: true, createdAt: true, updatedAt: true,
+  imageFileId: true, readId: true, returnedOn: true, returnReasonCode: true, returnReasonNote: true, bankFeeMinor: true, bankFeeCurrency: true, feeExpenseId: true, createdByUserId: true, version: true, createdAt: true, updatedAt: true,
 });
 const VENDOR_NAME = cols<VendorNameRecord>()({ id: true, organizationId: true, vendorId: true, name: true, nameKey: true, createdAt: true });
 const INBOX_ENTRY = cols<InboxEntryRecord>()({ id: true, userId: true, kind: true, amountMinor: true, currency: true, occurredOn: true, note: true, captureSource: true, version: true, createdAt: true, updatedAt: true });

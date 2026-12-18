@@ -12035,3 +12035,17 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 **Consequences.** One small column on `expense_categories`, one on `organizations`, three routes, analytics contract 2.202.0. More templates add entries and a specific group without moving the general order.
 **Consequences.** One small column on `expense_categories`, one on `organizations`, three routes, analytics contract 2.201.0. More templates add entries and a specific group without moving the general order.
+
+## ADR-670: A bounced cheque keeps its reason, day and fee as data on the cheque; the reason list is the country pack's (MUT-2057, epic MUT-2005, 2026-12-18)
+
+**Context.** A returned cheque had only a state. Israeli bookkeeping wants the bank's reason (Bank of Israel appendix 305 section A), the return day and the fee. (ADR number and contract/API versions are the next free ones at build time: the first MUT-2005 branches collide on 2.203.0 and ADR-649, so this ticket takes 2.210.0, API 1.490.0 and ADR-670.)
+
+**Decisions.**
+1. **Six nullable columns on `cheques`** (`returnedOn`, `returnReasonCode`, `returnReasonNote` 120, `bankFeeMinor`, `bankFeeCurrency`, `feeExpenseId`); CHECK: the fee pair is both or neither and positive, and nothing is set unless BOUNCED. Not a new document type and not a negative receipt (MUT-1981).
+2. **The list is data in the pack** (`jurisdictions/il/cheque-return-reasons.json`, with `source` and `versionDate`; `JurisdictionPack.chequeReturnReasons`); `GET /v1/cheques/return-reasons` serves it (common first, hidden bank-to-bank codes 63 and 66 kept for reading). `OTHER` is always allowed and needs a note. Hebrew labels are the appendix's; ar and en are drafts for the Review Desk.
+3. **The bounce body is optional** (`BounceChequeRequest`): without it the state moves as before, so the portal and older phones keep working. Validation before any write: the day is not in the future and not before the cheque was handed over, the code is in the list or OTHER, a note up to 120 characters, the fee a positive amount.
+4. **The fee expense is written after the bounce, not inside its transaction** (deviation from the plan): it goes through the normal expense path (own checks, category Bank fees found by its preset name, none when the profile has no such category), and a failure leaves the bounce standing without a fee link; the person adds the expense by hand. Undo-bounce clears the return and removes the fee expense unless it was edited since (version 1).
+5. **The cheque answers `returnReason` as `{ar,en,he}`**, not one string: a serializer with no locale keeps all three; clients pick theirs.
+6. **Analytics**: server event `cheque_bounced { reason_code, has_fee, fee_saved }` (2.210.0), never the note, number or account.
+
+**Consequences.** One additive migration, one route, one pack field. Not done here: the document log's PAYMENT_REVERSED line carrying the reason (its facts do not read cheques yet).

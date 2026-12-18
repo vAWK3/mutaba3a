@@ -6781,6 +6781,13 @@ export interface ChequeRecord extends ChequeDetails {
   /** The organization's day of the last state change. */
   stateOn: IsoDate;
   bundleId: string | null;
+  /** MUT-2057: a BOUNCED cheque's return day, reason code and note, bank fee and the expense it was saved as; null otherwise. */
+  returnedOn: IsoDate | null;
+  returnReasonCode: string | null;
+  returnReasonNote: string | null;
+  bankFeeMinor: bigint | null;
+  bankFeeCurrency: string | null;
+  feeExpenseId: string | null;
   createdByUserId: string | null;
   version: number;
   createdAt: Date;
@@ -6851,6 +6858,14 @@ export type ReturnResult =
   | { kind: 'returned'; record: ChequeRecord }
   | { kind: 'stale'; record: ChequeRecord }
   | { kind: 'not_found' };
+
+/** MUT-2057: what a bounce records of the return (the route has checked the code against the country's list). */
+export interface BounceReturnInput {
+  returnedOn: IsoDate;
+  reasonCode: string;
+  reasonNote: string | null;
+  fee: { amountMinor: bigint; currency: string } | null;
+}
 
 /** The Owed a bounce raises: its client, matter and day; the store fills the money from the payment. */
 export interface BounceOwedInput {
@@ -6955,7 +6970,9 @@ export interface ChequeRepository {
    * released so those Owed reopen), and, when the payment had money not paying any Owed and `owed` is given, a new
    * Owed for that much (`bouncedChequeId`). Throws StateConflict('payment', 'PAYMENT_NOT_POSTED' | 'PAYMENT_HAS_REFUND').
    */
-  bounce(organizationId: string, id: string, expectedVersion: number, stateOn: IsoDate, at: Date, owed: BounceOwedInput | null): Promise<BounceResult>;
+  bounce(organizationId: string, id: string, expectedVersion: number, stateOn: IsoDate, at: Date, owed: BounceOwedInput | null, returned?: BounceReturnInput | null): Promise<BounceResult>;
+  /** MUT-2057: links the expense a bounce's fee was saved as (no version change: a link, not a edit). Null when the cheque is gone or no longer BOUNCED. */
+  setFeeExpense(organizationId: string, id: string, expenseId: string | null): Promise<ChequeRecord | null>;
   /**
    * The same day's undo, one transaction: the Owed the bounce raised is removed (StateConflict('cheque',
    * 'OWED_ALREADY_PAID') once anything paid or credited it), the payment POSTED again with the allocations it had
