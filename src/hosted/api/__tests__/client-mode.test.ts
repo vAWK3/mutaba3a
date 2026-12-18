@@ -63,6 +63,17 @@ describe('request() by mode', () => {
     expect(new URL(sent!.url).pathname).toBe('/v1/me');
   });
 
+  it('local: a customer opening a quote link goes to the server (MUT-2214)', async () => {
+    const { api } = await freshClient();
+    setMode('local');
+    fetchSpy.mockResolvedValue(json(200, { state: 'open' }));
+
+    await api.viewQuoteLink('qa-token');
+
+    expect(fetchSpy.mock.calls[0]?.[0]).toBe('/v1/quote-links/view');
+    expect(localFetch).not.toHaveBeenCalled();
+  });
+
   it('local: sign-in still goes to the server (brief §2.6)', async () => {
     const { api } = await freshClient();
     setMode('local');

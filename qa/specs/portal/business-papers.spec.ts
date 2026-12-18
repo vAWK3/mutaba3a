@@ -20,27 +20,27 @@ async function world(page: import('@playwright/test').Page, seeded: Record<strin
     ['books_approval', 'Books management approval'],
     ['withholding_certificate', 'Withholding tax certificate'],
   ];
-  await page.route('**/v1/business-papers', (route) =>
+  await api.stub('**/v1/business-papers', (route) =>
     route.fulfill({ json: { items: kinds.map(([kind, name]) => ({ kind, labels: labels(name), expires: 'typical', state: state.papers[kind]?.state ?? 'missing', paper: state.papers[kind] ? version(state.papers[kind].expiresOn) : null })) } }),
   );
-  await page.route('**/v1/business-papers/links', (route) => route.fulfill({ json: { items: state.link ? [{ id: LINK_ID, kind: 'withholding_certificate', url: 'https://app.example.test/bp#qa', expiresAt: '2026-12-25T10:00:00.000Z', createdAt: '2026-12-18T10:00:00.000Z', openCount: 0, lastOpenedAt: null }] : [] } }));
-  await page.route('**/v1/business-papers/withholding_certificate/upload', (route) => route.fulfill({ status: 201, json: { fileId: FILE_ID, upload: { url: 'https://files.example.test/up', method: 'PUT', headers: {}, expiresAt: '2026-12-18T10:00:00.000Z' } } }));
+  await api.stub('**/v1/business-papers/links', (route) => route.fulfill({ json: { items: state.link ? [{ id: LINK_ID, kind: 'withholding_certificate', url: 'https://app.example.test/bp#qa', expiresAt: '2026-12-25T10:00:00.000Z', createdAt: '2026-12-18T10:00:00.000Z', openCount: 0, lastOpenedAt: null }] : [] } }));
+  await api.stub('**/v1/business-papers/withholding_certificate/upload', (route) => route.fulfill({ status: 201, json: { fileId: FILE_ID, upload: { url: 'https://files.example.test/up', method: 'PUT', headers: {}, expiresAt: '2026-12-18T10:00:00.000Z' } } }));
   await page.route('https://files.example.test/up', (route) => route.fulfill({ status: 200, body: '' }));
-  await page.route(`**/v1/business-papers/files/${FILE_ID}/complete`, (route) => route.fulfill({ json: version(null).file }));
-  await page.route('**/v1/business-papers/withholding_certificate', (route) => {
+  await api.stub(`**/v1/business-papers/files/${FILE_ID}/complete`, (route) => route.fulfill({ json: version(null).file }));
+  await api.stub('**/v1/business-papers/withholding_certificate', (route) => {
     const body = route.request().postDataJSON() as { expiresOn: string | null };
     state.papers.withholding_certificate = { expiresOn: body.expiresOn, state: 'ok' };
     return route.fulfill({ status: 201, json: version(body.expiresOn) });
   });
-  await page.route('**/v1/business-papers/withholding_certificate/links', (route) => {
+  await api.stub('**/v1/business-papers/withholding_certificate/links', (route) => {
     state.link = true;
     return route.fulfill({ status: 201, json: { id: LINK_ID, kind: 'withholding_certificate', url: 'https://app.example.test/bp#qa', expiresAt: '2026-12-25T10:00:00.000Z', createdAt: '2026-12-18T10:00:00.000Z', openCount: 0, lastOpenedAt: null } });
   });
-  await page.route(`**/v1/business-paper-links/${LINK_ID}`, (route) => {
+  await api.stub(`**/v1/business-paper-links/${LINK_ID}`, (route) => {
     state.link = false;
     return route.fulfill({ json: { id: LINK_ID, kind: 'withholding_certificate', url: '', expiresAt: '2026-12-25T10:00:00.000Z', createdAt: '2026-12-18T10:00:00.000Z', openCount: 0, lastOpenedAt: null } });
   });
-  await page.route('**/v1/business-paper-links/view', (route) =>
+  await api.stub('**/v1/business-paper-links/view', (route) =>
     state.link
       ? route.fulfill({ json: { business: { name: 'Safa Garage' }, kind: 'withholding_certificate', labels: labels('Withholding tax certificate'), fileName: 'cert.pdf', download: { url: 'https://files.example.test/cert.pdf', expiresAt: '2026-12-18T10:02:00.000Z' } } })
       : route.fulfill({ status: 404, json: { code: 'NOT_FOUND', message: 'This link is no longer active', details: { reason: 'PAPER_LINK_UNAVAILABLE' } } }),

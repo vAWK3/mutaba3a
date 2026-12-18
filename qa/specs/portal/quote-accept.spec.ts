@@ -74,16 +74,12 @@ test('The owner shares the link and marks the quote accepted', { tag: '@portal.q
     issuedDocs: { [OFFICE_A]: [{ docType: 'QUOTE', number: 7, customerId: C1, customerName: 'Al-Nour Development', gross: '0.00', documentDate: daysAgo(4), lines: [{ description: 'Brand identity', unitPrice: '4000.00' }] }] },
   });
   let acceptance: Record<string, unknown> | null = null;
-  await page.route('**/accept-link', (route) => route.fulfill({ status: 201, json: { id: 'l1', url: 'https://app.example.test/q#qa-token', createdAt: new Date().toISOString(), openCount: 0, lastOpenedAt: null } }));
-  await page.route('**/acceptance', (route) => {
+  await api.stub('**/accept-link', (route) => route.fulfill({ status: 201, json: { id: 'l1', url: 'https://app.example.test/q#qa-token', createdAt: new Date().toISOString(), openCount: 0, lastOpenedAt: null } }));
+  await api.stub('**/acceptance', (route) => {
     acceptance = { name: 'Dana Levi', at: new Date().toISOString(), on: daysAgo(0), source: 'OWNER' };
     return route.fulfill({ status: 201, json: acceptance });
   });
-  await page.route(`**/v1/issued-documents/${QUOTE}`, async (route) => {
-    const response = await route.fetch();
-    const body = (await response.json()) as Record<string, unknown>;
-    return route.fulfill({ response, json: { ...body, acceptance } });
-  });
+  api.patchAnswer(`**/v1/issued-documents/${QUOTE}`, (body) => ({ ...body, acceptance }));
 
   await step('Open the quote and press Share link', async () => {
     await api.open(page, `/p/${OFFICE_A}/documents/issued/${QUOTE}`);
