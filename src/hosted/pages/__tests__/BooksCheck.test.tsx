@@ -72,13 +72,14 @@ function portal(path: string, world: { latest?: BooksCheckLatest | (() => BooksC
 const applied = (finding: BooksCheckFinding) => ok({ finding: { ...finding, status: 'APPLIED' }, affected: { receipts: [], expenses: [] } });
 
 describe('the tab and the route', () => {
-  it('Books check follows Receipts, with what needs the person (the possible one: 1)', async () => {
+  it('Books check follows the views in the one row, with what needs the person (the possible one: 1)', async () => {
     portal(`/p/${ORG_A}/expenses/groups`, { routes: { 'GET /v1/expense-groups': () => ok({ items: [] }) } });
     const tabs = await screen.findByRole('navigation', { name: 'Expenses pages' });
-    const link = await within(tabs).findByRole('link', { name: 'Books check · 1' });
+    const link = await within(tabs).findByRole('link', { name: /^Books check\s*1$/ });
     expect(link).toHaveAttribute('href', CHECK);
     const names = within(tabs).getAllByRole('link').map((l) => l.textContent);
-    expect(names.findIndex((n) => /Books check/.test(n ?? ''))).toBe(names.findIndex((n) => /Receipts/.test(n ?? '')) + 1);
+    // MUT-2150: one row, the views first, then Statements, Books check, To approve.
+    expect(names.findIndex((n) => /Books check/.test(n ?? ''))).toBeGreaterThan(names.findIndex((n) => /Receipts|Documents/.test(n ?? '')));
   });
 
   it('at zero it shows no number', async () => {
@@ -89,7 +90,7 @@ describe('the tab and the route', () => {
 
   it('no tab, no request, when the server switch is off (Me.booksCheck is absent)', async () => {
     const { api } = portal(`/p/${ORG_A}/expenses/groups`, { booksCheck: null, routes: { 'GET /v1/expense-groups': () => ok({ items: [] }) } });
-    await screen.findByRole('tablist', { name: 'Expenses views' });
+    await screen.findByRole('navigation', { name: 'Expenses pages' });
     expect(screen.queryByRole('link', { name: /Books check/ })).toBeNull();
     expect(api.count('GET /v1/books-check/latest')).toBe(0);
   });

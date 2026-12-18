@@ -35,6 +35,7 @@ import { MoveReceiptDrawerHost } from '../../components/MoveReceiptDrawer';
 import { LinkToDrawer } from '../../components/linked/LinkToDrawer';
 import { useLinkedPapersOn } from '../../data/linkedPapersQueries';
 import { hasOtherProfiles, useExpenseMovedToast, useMovedToast } from '../../components/useMovedToast';
+import { useReviewInbox } from '../../data/reviewQueries';
 import { ExpensesNav } from '../expenses/ExpensesNav';
 import { PageHeader, ShowMore } from './shared';
 
@@ -55,7 +56,7 @@ export interface ReceiptsGalleryProps {
 }
 
 /** MUT-1418: the gallery is Expenses' To review view, and the Receipts view's grid layout. */
-type GalleryPageProps = ReceiptsGalleryProps & { active?: 'review' | 'receipts' };
+type GalleryPageProps = ReceiptsGalleryProps & { active?: 'review' | 'receipts' | 'documents' };
 
 export function ReceiptsUnavailable() {
   const { t } = useLanguage();
@@ -70,7 +71,7 @@ export function ReceiptsGallery({ search, setSearch, active = 'review' }: Galler
   return (
     <>
       <PageHeader help="expenses" title={t('hosted.expenses.title')} />
-      <ExpensesNav active={active} layout={active === 'receipts' ? 'grid' : undefined} />
+      <ExpensesNav active={active} layout={active === 'review' ? undefined : 'grid'} />
       {availability === 'checking' && <Skeleton rows={SKELETON_ROWS} />}
       {availability === 'off' && <ReceiptsUnavailable />}
       {availability === 'on' && <GalleryBody search={search} setSearch={setSearch} />}
@@ -84,7 +85,10 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
   const local = useIsLocalMode();
   const { t } = useLanguage();
   const inputRef = useRef<HTMLInputElement>(null);
-  const status: ReceiptStatusFilter = search.status ?? DEFAULT_RECEIPT_STATUS;
+  // MUT-2150: where To review is the inbox (Expenses' line), the grid holds what is filed: it has no To review filter.
+  const reviewOn = useReviewInbox();
+  const defaultStatus: ReceiptStatusFilter = reviewOn ? 'filed' : DEFAULT_RECEIPT_STATUS;
+  const status: ReceiptStatusFilter = search.status ?? defaultStatus;
   // MUT-1334: presets resolve against today in the profile's zone; the VAT preset follows the profile's rhythm (MUT-782).
   const today = useMemo(() => todayInZone(profile.timezone), [profile.timezone]);
   const vatKind = useCurrentVatPeriod(profile.id, true).data?.kind;
@@ -218,7 +222,7 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
   ) : null;
 
   const options: { value: ReceiptStatusFilter; label: string; count?: number }[] = [
-    { value: 'to_review', label: t('hosted.receipts.status.to_review'), count: counts.data?.toReview },
+    ...(reviewOn ? [] : [{ value: 'to_review' as const, label: t('hosted.receipts.status.to_review'), count: counts.data?.toReview }]),
     { value: 'filed', label: t('hosted.receipts.status.filed'), count: counts.data?.filed },
     { value: 'all', label: t('hosted.receipts.status.all') },
   ];
@@ -236,7 +240,7 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
         <SegmentedTabs<ReceiptStatusFilter>
           options={options}
           value={status}
-          onChange={(next) => setSearch({ ...search, status: next === 'to_review' ? undefined : next })}
+          onChange={(next) => setSearch({ ...search, status: next === 'to_review' || next === defaultStatus ? undefined : next })}
         />
         <span className="hp-receipts-bar-actions">
           {!wide && (rows?.length ?? 0) > 0 && (

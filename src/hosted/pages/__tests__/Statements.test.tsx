@@ -244,10 +244,10 @@ describe('Needs receipt counts per currency (MUT-1487, ADR-004)', () => {
     expect(within(group).getByText('Need a receipt: 3 ₪ · 1 $')).toBeTruthy();
   });
 
-  it('the Needs receipt tab badge shows both counts', async () => {
+  it('the Needs receipt tab shows one plain count across currencies (MUT-2150)', async () => {
     portal(`${BASE}/needs-receipt`, { routes: needsRoute([item('a', 'ILS'), item('b', 'ILS'), item('c', 'ILS'), item('d', 'USD')]) });
-    const tab = await screen.findByRole('tab', { name: /Needs receipt/ });
-    expect(tab.textContent).toBe('Needs receipt3 ₪ · 1 $');
+    const tab = await screen.findByRole('link', { name: /Needs receipt/ });
+    expect(tab.textContent).toBe('Needs receipt4');
   });
 
   it('counts the server total, and lists the rows of a second page', async () => {
@@ -261,7 +261,7 @@ describe('Needs receipt counts per currency (MUT-1487, ADR-004)', () => {
             : ok(needsPage(Array.from({ length: 100 }, (_, i) => row(`r${i}`)), { counts, nextCursor: 'c1' })),
       },
     });
-    const tab = await screen.findByRole('tab', { name: /Needs receipt/ });
+    const tab = await screen.findByRole('link', { name: /Needs receipt/ });
     expect(tab.textContent).toBe('Needs receipt101');
     expect(await screen.findByText('T-last')).toBeTruthy();
     expect(screen.getAllByTestId('needs-receipt-row')).toHaveLength(101);
@@ -269,7 +269,7 @@ describe('Needs receipt counts per currency (MUT-1487, ADR-004)', () => {
 
   it('a profile in one currency shows one count', async () => {
     portal(`${BASE}/needs-receipt`, { routes: needsRoute([item('a', 'ILS'), item('b', 'ILS')]) });
-    const tab = await screen.findByRole('tab', { name: /Needs receipt/ });
+    const tab = await screen.findByRole('link', { name: /Needs receipt/ });
     expect(tab.textContent).toBe('Needs receipt2');
   });
 });

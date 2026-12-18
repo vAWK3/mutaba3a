@@ -13,7 +13,7 @@ const E1 = 'e0000000-0000-4000-8000-000000000001';
 const GROCERIES = 'c0000000-0000-4000-8000-00000000000a';
 const BASE = `/p/${ORG_A}/expenses/receipts`;
 /** MUT-1418: the gallery is Expenses' To review view; its old address lands here. */
-const GALLERY = `/p/${ORG_A}/expenses?view=review`;
+const GALLERY = `/p/${ORG_A}/expenses?view=receipts&layout=grid`;
 const STORAGE = 'https://storage.googleapis.com/qa-bucket';
 
 beforeEach(() => {
@@ -83,15 +83,15 @@ function portal(path: string, world: { receipts?: ReceiptListItem[]; counts?: Ha
 describe('the Receipts tab (D1, D4)', () => {
   it('shows under Expenses with its To-review count when the library answers', async () => {
     portal(`/p/${ORG_A}/expenses/groups`, { receipts: [receipt(R1), receipt(R2)], routes: { 'GET /v1/expense-groups': () => ok({ items: [] }) } });
-    const tabs = await screen.findByRole('tablist', { name: 'Expenses views' });
-    expect(await within(tabs).findByRole('tab', { name: /^To review\s*2/ })).toBeInTheDocument();
+    const tabs = await screen.findByRole('navigation', { name: 'Expenses pages' });
+    expect(await within(tabs).findByRole('link', { name: /^To review\s*2/ })).toBeInTheDocument();
   });
 
   it('is hidden when the library answers 404 (A11), and its page says it is not available', async () => {
     const { api } = portal(BASE, { counts: () => fail(404, 'NOT_FOUND') });
-    const tabs = await screen.findByRole('tablist', { name: 'Expenses views' });
+    const tabs = await screen.findByRole('navigation', { name: 'Expenses pages' });
     await waitFor(() => expect(api.count('GET /v1/receipts/counts')).toBe(1));
-    expect(within(tabs).queryByRole('tab', { name: /^To review/ })).toBeNull();
+    expect(within(tabs).queryByRole('link', { name: /^To review/ })).toBeNull();
     // Not retried
     expect(api.count('GET /v1/receipts/counts')).toBe(1);
     expect(api.count('GET /v1/receipts')).toBe(0);
@@ -100,8 +100,8 @@ describe('the Receipts tab (D1, D4)', () => {
   it('a 503 hides it too', async () => {
     const { api } = portal(BASE, { counts: () => fail(503, 'ATTACHMENTS_NOT_CONFIGURED') });
     await waitFor(() => expect(api.count('GET /v1/receipts/counts')).toBeGreaterThan(0));
-    expect(await screen.findByRole('tablist', { name: 'Expenses views' })).toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: /^To review/ })).toBeNull();
+    expect(await screen.findByRole('navigation', { name: 'Expenses pages' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^To review/ })).toBeNull();
   });
 });
 

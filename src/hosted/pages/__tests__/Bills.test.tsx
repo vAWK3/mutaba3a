@@ -43,28 +43,28 @@ const lastCall = (api: ReturnType<typeof stubApi>, key: string) => [...api.calls
 describe('the Bills tab (S1, D2)', () => {
   it('is the last tab under Spent on a firm profile that may read bills', async () => {
     portal(BILLS);
-    const tabs = await screen.findByRole('tablist', { name: 'Expenses views' });
-    expect(within(tabs).getByRole('tab', { name: 'Bills' })).toHaveAttribute('aria-selected', 'true');
+    const tabs = await screen.findByRole('navigation', { name: 'Expenses pages' });
+    expect(within(tabs).getByRole('link', { name: 'Bills' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('shows on a business profile that is not a firm (MUT-1423)', async () => {
     portal(BILLS, {}, me([profile({ access: { payments: 'read', expenses: 'read-write', capture: 'read-write', bills: 'read-write' } })]));
-    const tabs = await screen.findByRole('tablist', { name: 'Expenses views' });
-    expect(within(tabs).getByRole('tab', { name: 'Bills' })).toBeInTheDocument();
+    const tabs = await screen.findByRole('navigation', { name: 'Expenses pages' });
+    expect(within(tabs).getByRole('link', { name: 'Bills' })).toBeInTheDocument();
   });
 
   it('is absent where the server publishes no bills (a personal profile), and its path asks for nothing', async () => {
     const { api } = portal(BILLS, {}, me([profile()]));
-    const tabs = await screen.findByRole('tablist', { name: 'Expenses views' });
-    expect(within(tabs).queryByRole('tab', { name: 'Bills' })).not.toBeInTheDocument();
+    const tabs = await screen.findByRole('navigation', { name: 'Expenses pages' });
+    expect(within(tabs).queryByRole('link', { name: 'Bills' })).not.toBeInTheDocument();
     expect(api.count('GET /v1/bills')).toBe(0);
     expect(api.count('GET /v1/summaries/payables')).toBe(0);
   });
 
   it('is absent where the role may not read bills (MUT-305 SUBMITTER)', async () => {
     portal(`/p/${ORG_A}/expenses`, { 'GET /v1/expenses': () => ok(page([])) }, me([firmProfile('none')]));
-    const tabs = await screen.findByRole('tablist', { name: 'Expenses views' });
-    expect(within(tabs).queryByRole('tab', { name: 'Bills' })).not.toBeInTheDocument();
+    const tabs = await screen.findByRole('navigation', { name: 'Expenses pages' });
+    expect(within(tabs).queryByRole('link', { name: 'Bills' })).not.toBeInTheDocument();
   });
 });
 
