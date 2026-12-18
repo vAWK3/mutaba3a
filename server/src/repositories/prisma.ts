@@ -10426,6 +10426,7 @@ function issuedSearchWhere(q: string | undefined): Prisma.Sql {
   const amounts = search.amountsMinor.map((a) => Prisma.sql`${a}::bigint`);
   return Prisma.sql`AND (
     d."customer"->>'name' ILIKE ${`%${escapeLike(search.text)}%`} ESCAPE '\\'
+    OR d."customerOrderRef" ILIKE ${`%${escapeLike(search.text)}%`} ESCAPE '\\'
     OR d."number"::text = ${search.numberTerm}
     OR (d."docType" = 'PAYMENT_REQUEST' AND 'PR-' || lpad(d."number"::text, 4, '0') = ${search.numberTerm})
     ${amounts.length ? Prisma.sql`OR d."grossMinor" IN (${Prisma.join(amounts)}) OR s."outstandingMinor" IN (${Prisma.join(amounts)})` : Prisma.empty}
@@ -10951,6 +10952,8 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
       validUntil: input.validUntil ?? null,
       // MUT-2143: a delivery note's exit time (the CHECK keeps it on delivery notes only).
       exitTime: input.exitTime ?? null,
+      // MUT-2056: the customer's order number (the CHECK keeps it off receipts).
+      customerOrderRef: input.customerOrderRef ?? null,
       // MUT-667 (ADR-544): the shekel equivalent, now or never (the row is INSERT-only).
       ...fxColumnsOf(composed, input.vatTreatment),
     },

@@ -36,7 +36,7 @@ import { DOC_TYPE_TITLES, documentNumberLabel } from '../issuing/labels.js';
 import { amendmentOf, convertRefusal, convertStartOf, defaultValidUntil, isExpired, QUOTE_VALIDITY_MAX_DAYS, quoteFacts, shareOf, validUntilRefusal, type ConvertStart, type QuoteFacts, type ShareChoice } from '../issuing/quote.js';
 import { todayIn } from '../dates.js';
 import { sampleDocument } from '../issuing/sample.js';
-import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, issueAccent, SIGN_IMAGE_SLOT, type DealerType, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
+import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, ORDER_REF_TYPES, issueAccent, SIGN_IMAGE_SLOT, type DealerType, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
 import { documentTypeSettings, isTypeOn, type DocumentTypeSetting } from '../issuing/document-switches.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE } from '../issuing/documents-due.js';
 import { customerSkipAllowed } from '../issuing/next-step.js';
@@ -723,11 +723,13 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const issuer = current!;
       const transfer = await resolveTransfer(store, { organization, docType: body.docType, language: body.language, transfer: body.transfer, businessDetails: c.get('businessDetails') });
       assertConvertTarget(c, body, issuer);
-      const { documentDate, composed, vatTreatment, validUntil, exitTime } = await composeIssue(organization, body, issuer, todayFor(organization, now), await creditedInvoice(organization.id, body));
+      const { documentDate, composed, vatTreatment, validUntil, exitTime, customerOrderRef: askedOrderRef } = await composeIssue(organization, body, issuer, todayFor(organization, now), await creditedInvoice(organization.id, body));
       const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
       if (body.customerId && !customer) throw new ApiError('NOT_FOUND', 'No such customer', { field: 'customerId' });
       // MUT-1975 (ADR-627): a conversion's share and outcome, checked before anything is numbered.
       const conversion = await conversionOf(c, organization, body, issuer, composed.grossMinor, false);
+      // MUT-2056: a conversion that sends no order number starts with the quote's (the drawer sends what it shows, '' clears).
+      const customerOrderRef = body.customerOrderRef === undefined && conversion && ORDER_REF_TYPES.has(body.docType) ? (conversion.quote.customerOrderRef ?? null) : askedOrderRef;
       // MUT-1853 (ADR-541): a tax document to a business at home needs its number; refused before numbering, so no number is used.
       if (c.get('taxDetailsRequired') && customerTaxIdRequiredToIssue(customer, body.docType, packFor(issuer.country))) {
         throw new ApiError('CONFLICT', 'Add the customer’s VAT file or company number before issuing this document', { reason: 'CUSTOMER_TAX_ID_REQUIRED', customerId: customer!.id });
@@ -756,6 +758,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         dueDate: body.docType === 'TAX_INVOICE' || body.docType === 'PAYMENT_REQUEST' ? (body.dueDate ?? null) : null,
         validUntil,
         ...(exitTime ? { exitTime } : {}),
+        ...(customerOrderRef ? { customerOrderRef } : {}),
         ...(conversion ? { fromQuote: conversion.input } : {}),
         originalId: body.originalId ?? null,
         paidPart: paidPartOf(body, documentDate, todayFor(organization, now)),
@@ -1245,6 +1248,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     needs(facts.hasUnit || body.lines.every((l) => l.unit === undefined), 'unit', 'only a delivery note\'s lines carry a unit');
     needs(facts.pricesOptional || body.lines.every((l) => l.unitPrice !== undefined), 'unitPrice', 'every line of this document needs a price');
     const exitTime = facts.hasExitTime ? (body.exitTime ?? null) : null;
+    // MUT-2056: the customer's order number goes on the types that take it; a credit note carries its tax invoice's.
+    needs(ORDER_REF_TYPES.has(body.docType) || !body.customerOrderRef, 'customerOrderRef', 'this document has no customer order number');
+    const customerOrderRef = ORDER_REF_TYPES.has(body.docType) ? (body.customerOrderRef || null) : body.docType === 'CREDIT_NOTE' ? (original?.customerOrderRef ?? null) : null;
     if (validUntil !== null && validUntilRefusal(documentDate, validUntil)) {
       throw validationError('VALID_UNTIL_INVALID', `A quote stands from its date (${documentDate}) for at most ${QUOTE_VALIDITY_MAX_DAYS} days`, { field: 'validUntil' });
     }
@@ -1273,7 +1279,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         ...(l.unit?.trim() ? { unit: l.unit.trim() } : {}),
       })),
     };
-    return { documentDate, composed: composeDocument(input), validUntil, exitTime };
+    return { documentDate, composed: composeDocument(input), validUntil, exitTime, customerOrderRef };
   }
 
   /**
@@ -2062,6 +2068,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
             lines: start.lines.map((l) => ({ description: l.description, kind: l.kind, quantity: quantityText(l.quantityMilli), unitPrice: money(l.unitPriceMinor), discount: money(l.discountMinor), pricesIncludeVat: l.pricesIncludeVat, vatExempt: l.vatExempt })),
             discount: money(start.discountMinor),
             pricesIncludeVat: start.pricesIncludeVat,
+            customerOrderRef: ORDER_REF_TYPES.has(q.docType) ? (quote.customerOrderRef ?? null) : null,
           },
         },
         200,

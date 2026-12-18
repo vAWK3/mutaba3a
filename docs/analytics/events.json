@@ -1035,7 +1035,8 @@
         "type_kept": { "type": "boolean", "description": "MUT-2151 (contract 2.181.0): the person issued the type the form opened on (true), or changed it first (false). The measure of the suggestion: at least 80% kept. Absent from older senders." },
         "suggested_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request", "quote", "delivery_note", "none"], "description": "MUT-2151 (contract 2.181.0): the type the server suggested when the form opened; none when it was not read. Absent from older senders." },
         "buyer_step": { "type": "enum", "values": ["chosen", "added", "skipped", "preset"], "description": "MUT-2151 (contract 2.181.0, with MUT-1956): how the document's customer was set on the customer step: chosen from the list, added on the spot, skipped (a private sale), or preset by the place that started it. Never the customer. Absent from older senders." },
-        "applies_to_type": { "type": "enum", "values": ["receipt", "transaction_invoice"], "description": "MUT-2167/MUT-2168 (contract 2.185.0, epic MUT-2132, ADR-642): a tax invoice issued for an earlier document: a receipt's amount (receipt) or a transaction invoice's open amount (transaction_invoice). Absent on every other document and from older senders." }
+        "applies_to_type": { "type": "enum", "values": ["receipt", "transaction_invoice"], "description": "MUT-2167/MUT-2168 (contract 2.185.0, epic MUT-2132, ADR-642): a tax invoice issued for an earlier document: a receipt's amount (receipt) or a transaction invoice's open amount (transaction_invoice). Absent on every other document and from older senders." },
+        "has_order_ref": { "type": "boolean", "description": "MUT-2056 (contract 2.202.0, epic MUT-2005): the document carries the customer's own order number (the value is never sent). Absent on a receipt and from older senders." }
       }
     },
     "record_without_document_tapped": {

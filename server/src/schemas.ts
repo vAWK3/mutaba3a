@@ -25,7 +25,7 @@ import { NEXT_STEP_ACTIONS, NEXT_STEP_WHENS } from './jurisdictions/pack.js';
 import { DEFAULT_ISSUED_SORT, ISSUED_SORTS } from './issuing/list-filter.js';
 import { DOCUMENT_EVENT_KINDS } from './issuing/document-events.js';
 import { ERROR_CODES } from './errors.js';
-import { ACCENT_KEYS, DOCUMENT_STYLES, INK_COLOURS, MAX_UNIT_LENGTH, SIGNER_NAME_MAX_LENGTH } from './issuing/types.js';
+import { ACCENT_KEYS, CUSTOMER_ORDER_REF_MAX, DOCUMENT_STYLES, INK_COLOURS, MAX_UNIT_LENGTH, SIGNER_NAME_MAX_LENGTH } from './issuing/types.js';
 import { CONTINGENCY_OUTCOMES, MAX_COMMISSION_RATE_BASIS_POINTS, MIN_COMMISSION_RATE_BASIS_POINTS, UPFRONT_TREATMENTS } from './agreements/contingency.js';
 import { DAYS_IN_FUTURE_LIMIT, DAYS_IN_PAST_LIMIT } from './agreements/compose.js';
 import { GROUP_NAME_MAX, MAX_GROUP_SPAN_DAYS } from './expenses/groups.js';
@@ -7753,6 +7753,7 @@ export const ShareLinkDownloadTicketRequestSchema = z.object({ viewerToken, type
 /** MUT-1975 (ADR-627): when the quote fields arrived. */
 const QUOTE_SINCE = 'Since 1.450.0-mut1975.';
 const DELIVERY_NOTE_SINCE = 'Since 1.468.0-mut2143.';
+const ORDER_REF_SINCE = '1.477.0-mut2056';
 const DOCUMENT_FLOW_SINCE = 'Since 1.461.0-mut2152.';
 
 export const IssuedDocTypeSchema = z
@@ -8286,6 +8287,7 @@ const ConvertStartSchema = z
     lines: z.array(z.object({ description: z.string(), kind: z.enum(['GOODS', 'SERVICE']), quantity: z.string(), unitPrice: AmountSchema, discount: AmountSchema, pricesIncludeVat: z.boolean(), vatExempt: z.boolean() })),
     discount: AmountSchema,
     pricesIncludeVat: z.boolean(),
+    customerOrderRef: z.string().nullable().openapi({ description: `MUT-2056: the quote's customer order number (the drawer may change it); null when none. Since ${ORDER_REF_SINCE}.` }),
   })
   .openapi('QuoteConvertStart', { description: `MUT-1975 (N1, N2): FULL on a quote with no conversion yet: its own lines; anything else: one line naming the quote and the share (one per VAT treatment), VAT included. ${QUOTE_SINCE}` });
 
@@ -8424,6 +8426,7 @@ export const IssueDocumentRequestSchema = z
       }),
     exitTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'HH:mm, 24-hour').optional().openapi({ description: `MUT-2143 (ADR-639): a delivery note only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): when the goods left, HH:mm 24-hour (Addendum 12: printed for the carrier). Optional. ${DELIVERY_NOTE_SINCE}` }),
     validUntil: IsoDateSchema.optional().openapi({ description: `MUT-1975 (ADR-627): a quote only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): until when it stands. Default: the quote's date + 30 days. Before the date or more than 365 days after it: 422 VALID_UNTIL_INVALID. ${QUOTE_SINCE}` }),
+    customerOrderRef: z.string().trim().max(CUSTOMER_ORDER_REF_MAX).optional().openapi({ description: `MUT-2056: the customer's own order (PO) number, up to ${CUSTOMER_ORDER_REF_MAX} characters, trimmed; empty is none. A quote, tax invoice, payment request, invoice-receipt or delivery note only; a receipt or a credit note refuses it (422 FIELD_NOT_ALLOWED_FOR_TYPE, field customerOrderRef; a credit note copies its tax invoice's). A conversion starts with the quote's. Printed on the document. Since ${ORDER_REF_SINCE}.` }),
     skipCustomer: z.boolean().optional().openapi({ description: 'MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957.' }),
     lines: z.array(IssueLineRequestSchema).min(1).max(200),
   })
@@ -8622,6 +8625,7 @@ export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
   paymentRequest: PaymentRequestFactsSchema.nullable().openapi({ description: 'MUT-662: a payment request\'s derived status; null for other types' }),
   validUntil: IsoDateSchema.nullable().openapi({ description: `MUT-1975: until when a quote stands; null on every other type. ${QUOTE_SINCE}` }),
   quote: QuoteFactsSchema.nullable().openapi({ description: `MUT-1975: a quote's derived facts; null for other types (and where a document is only issued). ${QUOTE_SINCE}` }),
+  customerOrderRef: z.string().nullable().openapi({ description: `MUT-2056: the customer's own order number; null when none (and on every receipt). Since ${ORDER_REF_SINCE}.` }),
   exitTime: z.string().nullable().openapi({ description: `MUT-2143: when a delivery note's goods left (HH:mm); null when not given and on every other type. ${DELIVERY_NOTE_SINCE}` }),
   deliveryNote: DeliveryNoteFactsSchema.nullable().openapi({ description: `MUT-2143 (ADR-639): a delivery note's facts; null for other types. ${DELIVERY_NOTE_SINCE}` }),
   fromQuote: z
