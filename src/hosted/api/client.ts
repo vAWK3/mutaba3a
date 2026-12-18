@@ -36,11 +36,9 @@ export type ChequeDirection = Schemas['ChequeDirection'];
 export type ChequeIntake = Schemas['ChequeIntake'];
 export type ConfirmChequeIntakeRequest = Schemas['ConfirmChequeIntakeRequest'];
 export type ChequeIntakeOutcome = Schemas['ChequeIntakeOutcome'];
-<<<<<<< HEAD
 export type ChequeReturnReasons = Schemas['ChequeReturnReasons'];
 /** MUT-2057 (MUT-2216): what a bounce records of the return; the whole body is optional. */
 export type BounceChequeRequest = Schemas['BounceChequeRequest'];
-=======
 /** MUT-2009 (MUT-2222): customers and suppliers imported from a CSV or Excel file. Hand-typed from the server's schemas until the contract is merged and `schema.d.ts` regenerated. */
 export type ContactImportKind = 'customers' | 'suppliers';
 export type ContactImportField = 'name' | 'taxId' | 'email' | 'phone' | 'address' | 'contactName' | 'kind' | 'country' | 'registrationNo';
@@ -64,7 +62,6 @@ export interface ContactImportResult {
 /** MUT-2211 (MUT-2222): a list exported as CSV or Excel. */
 export type ListExportRequest = Schemas['ListExportRequest'];
 export type ListExportStarted = Schemas['ListExportStarted'];
->>>>>>> feature/mut-2222-portal-import-export
 export type ChequeAction = 'deposit' | 'undo-deposit' | 'clear' | 'undo-clear' | 'bounce' | 'undo-bounce' | 'return' | 'undo-return';
 /** MUT-2006/2212 (epic MUT-2005): payment reminders to a customer. */
 export type ReminderDraft = Schemas['CustomerReminderDraft'];
