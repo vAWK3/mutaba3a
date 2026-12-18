@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-2073 · Income opens on Documents</title>
+<meta name="claude:search" content="Three wireframes for Income always opening on Documents, with Owed, Received, To issue and the invoice inbox as splits or filters of that one place (portal desktop and phone).">
+<style>
+  :root { --bg:#f6f5f2; --ink:#1d1d1f; --mute:#6e6e73; --line:#e3e1dc; --card:#fff; --accent:#1f6f5c; --warm:#fff4dc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 -apple-system, "SF Arabic", "Geeza Pro", system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  header.top { padding:24px 28px 8px; }
+  header.top h1 { font-size:20px; margin:0 0 4px; }
+  header.top p { margin:0 0 4px; color:var(--mute); max-width:980px; }
+  section.opt { padding:20px 28px 8px; border-top:1px solid var(--line); }
+  section.opt h2 { font-size:16px; margin:0 0 2px; }
+  section.opt .note { color:var(--mute); max-width:980px; margin:0 0 12px; font-size:13px; }
+  .frames { display:flex; gap:24px; align-items:flex-start; flex-wrap:wrap; }
+  .desk { width:620px; height:420px; background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; display:flex; flex-direction:column; direction:rtl; }
+  .phone { width:290px; height:520px; background:var(--card); border:1px solid var(--line); border-radius:30px; overflow:hidden; display:flex; flex-direction:column; direction:rtl; }
+  .cap { font-size:12px; color:var(--mute); margin-top:6px; }
+  .pill { display:flex; gap:6px; padding:8px 14px; border-bottom:1px solid var(--line); font-size:13px; color:var(--mute); }
+  .pill b { color:var(--accent); border-bottom:2px solid var(--accent); padding-bottom:2px; }
+  .title { padding:12px 14px 4px; font-weight:700; font-size:16px; display:flex; justify-content:space-between; align-items:center; }
+  .btn { font-size:12px; font-weight:500; color:#fff; background:var(--accent); border-radius:14px; padding:2px 11px; }
+  .seg { display:flex; gap:6px; padding:6px 14px; flex-wrap:wrap; }
+  .seg span { font-size:12.5px; border:1px solid var(--line); border-radius:14px; padding:2px 10px; }
+  .seg span.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .line { margin:6px 14px; padding:6px 10px; background:var(--warm); border-radius:8px; font-size:12.5px; display:flex; justify-content:space-between; }
+  .row { display:flex; justify-content:space-between; gap:8px; padding:9px 14px; border-bottom:1px solid #f0eee9; }
+  .row .s { font-size:12px; color:var(--mute); }
+  .row .amt { direction:ltr; unicode-bidi:isolate; font-variant-numeric:tabular-nums; text-align:left; }
+  .state { font-size:11.5px; border:1px solid var(--line); border-radius:10px; padding:0 7px; color:var(--mute); }
+  .tiles { display:flex; gap:8px; padding:8px 14px; }
+  .tile { flex:1; border:1px solid var(--line); border-radius:10px; padding:6px 8px; font-size:12px; }
+  .tile.on { border-color:var(--accent); background:#e8f2ef; }
+  .tile b { display:block; font-size:15px; direction:ltr; text-align:right; }
+  .menu { margin:6px 14px; border:1px solid var(--line); border-radius:8px; padding:4px 0; width:170px; font-size:12.5px; box-shadow:0 4px 14px rgba(0,0,0,.08); }
+  .menu div { padding:4px 12px; display:flex; justify-content:space-between; }
+  .menu div.on { color:var(--accent); font-weight:600; }
+  .tab { position:absolute; }
+  .bottom { margin-top:auto; border-top:1px solid var(--line); display:flex; justify-content:space-around; padding:8px 0; font-size:11.5px; color:var(--mute); }
+  .bottom b { color:var(--accent); }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>MUT-2073 · Income always opens on Documents</h1>
+  <p>Every business profile: the pill's Income opens Documents, issues here or in another system. Owed, Received, To issue and the invoice inbox stop being tabs and become a split or a filter of that one list. Old links (<code>/owed</code>, <code>/owed/invoices</code>, <code>/payments</code>, <code>/documents*</code>) land on the matching split. The one-tab row and the second "All" go in every option; Files gets one link from Documents.</p>
+  <p>Arabic shown; English and Hebrew mirror it. Words from the glossary: To collect / Collected / To issue / To review. Profiles that issue elsewhere read "To attach" in place of "To issue".</p>
+</header>
+
+<section class="opt">
+  <h2>A · One segment row</h2>
+  <p class="note">The row of states sits under the title: All · To collect · Collected · To issue (To attach). Only the states the profile has appear. The invoice inbox is a warm line above the list with its count; it opens To review. Closest to what layout C already does on profiles that issue here, so it is the least new code.</p>
+  <div class="frames">
+    <div><div class="desk">
+      <div class="pill"><span>الرئيسية</span><b>الدخل</b><span>المصاريف</span><span>الزبائن</span></div>
+      <div class="title"><span>الدخل</span><span class="btn">+ إضافة</span></div>
+      <div class="line"><span>٣ فواتير للمراجعة</span><span>‹</span></div>
+      <div class="seg"><span class="on">الكل</span><span>للتحصيل</span><span>محصَّل</span><span>للإصدار</span></div>
+      <div class="row"><div>فاتورة ١٠٤٢ · شركة النور<div class="s">٢ كانون الأول</div></div><div class="amt">₪ 4,200 <span class="state">للتحصيل</span></div></div>
+      <div class="row"><div>فاتورة ١٠٤١ · مكتب سما<div class="s">٢٨ تشرين الثاني</div></div><div class="amt">₪ 1,150 <span class="state">محصَّل</span></div></div>
+      <div class="row"><div>إيصال ٣٣٢ · زبون نقدي<div class="s">٢٦ تشرين الثاني</div></div><div class="amt">₪ 380 <span class="state">محصَّل</span></div></div>
+    </div><div class="cap">Portal, desktop</div></div>
+    <div><div class="phone">
+      <div class="title"><span>الدخل</span><span class="btn">+</span></div>
+      <div class="line"><span>٣ فواتير للمراجعة</span><span>‹</span></div>
+      <div class="seg"><span class="on">الكل</span><span>للتحصيل</span><span>محصَّل</span><span>للإصدار</span></div>
+      <div class="row"><div>فاتورة ١٠٤٢<div class="s">شركة النور</div></div><div class="amt">₪ 4,200<br><span class="state">للتحصيل</span></div></div>
+      <div class="row"><div>فاتورة ١٠٤١<div class="s">مكتب سما</div></div><div class="amt">₪ 1,150<br><span class="state">محصَّل</span></div></div>
+      <div class="bottom"><span>الرئيسية</span><b>الدخل</b><span>المصاريف</span><span>الزبائن</span></div>
+    </div><div class="cap">Phone</div></div>
+  </div>
+</section>
+
+<section class="opt">
+  <h2>B · One filter button</h2>
+  <p class="note">No row of states. The list is just Documents, with a single "State" filter beside search that opens a menu (All, To collect, Collected, To issue, To review). The inbox is one entry in that menu with its count and a dot on the button while invoices wait. Cleanest page, but a state is one tap further away and not visible at a glance.</p>
+  <div class="frames">
+    <div><div class="desk">
+      <div class="pill"><span>الرئيسية</span><b>الدخل</b><span>المصاريف</span><span>الزبائن</span></div>
+      <div class="title"><span>الدخل</span><span class="btn">+ إضافة</span></div>
+      <div class="seg"><span class="on">الحالة ▾ •</span><span>العملة ▾</span><span>بحث</span></div>
+      <div class="menu"><div class="on"><span>الكل</span></div><div><span>للتحصيل</span></div><div><span>محصَّل</span></div><div><span>للإصدار</span></div><div><span>للمراجعة</span><span>٣</span></div></div>
+      <div class="row"><div>فاتورة ١٠٤٢ · شركة النور<div class="s">٢ كانون الأول</div></div><div class="amt">₪ 4,200 <span class="state">للتحصيل</span></div></div>
+    </div><div class="cap">Portal, desktop (menu open)</div></div>
+    <div><div class="phone">
+      <div class="title"><span>الدخل</span><span class="btn">+</span></div>
+      <div class="seg"><span class="on">الحالة ▾ •</span><span>بحث</span></div>
+      <div class="row"><div>فاتورة ١٠٤٢<div class="s">شركة النور</div></div><div class="amt">₪ 4,200<br><span class="state">للتحصيل</span></div></div>
+      <div class="row"><div>فاتورة ١٠٤١<div class="s">مكتب سما</div></div><div class="amt">₪ 1,150<br><span class="state">محصَّل</span></div></div>
+      <div class="bottom"><span>الرئيسية</span><b>الدخل</b><span>المصاريف</span><span>الزبائن</span></div>
+    </div><div class="cap">Phone (state filter opens as a sheet)</div></div>
+  </div>
+</section>
+
+<section class="opt">
+  <h2>C · Totals as the filter</h2>
+  <p class="note">Three tiles above the list, To collect · Collected · To issue, each with its amount per currency; a tile filters the list and tapping it again clears it. The inbox is a fourth, warm tile only when invoices wait. Shows the money and filters in one move, but tiles carry totals, so they sit behind the same privacy reveal as Home's totals (memory: totals only behind a reveal), and the amounts need care with several currencies.</p>
+  <div class="frames">
+    <div><div class="desk">
+      <div class="pill"><span>الرئيسية</span><b>الدخل</b><span>المصاريف</span><span>الزبائن</span></div>
+      <div class="title"><span>الدخل</span><span class="btn">+ إضافة</span></div>
+      <div class="tiles"><div class="tile on">للتحصيل<b>₪ 5,350</b></div><div class="tile">محصَّل<b>₪ 1,530</b></div><div class="tile">للإصدار<b>٢</b></div><div class="tile" style="background:var(--warm)">للمراجعة<b>٣</b></div></div>
+      <div class="row"><div>فاتورة ١٠٤٢ · شركة النور<div class="s">٢ كانون الأول</div></div><div class="amt">₪ 4,200 <span class="state">للتحصيل</span></div></div>
+      <div class="row"><div>فاتورة ١٠٣٨ · مؤسسة الأمل<div class="s">١٥ تشرين الثاني</div></div><div class="amt">₪ 1,150 <span class="state">للتحصيل</span></div></div>
+    </div><div class="cap">Portal, desktop</div></div>
+    <div><div class="phone">
+      <div class="title"><span>الدخل</span><span class="btn">+</span></div>
+      <div class="tiles"><div class="tile on">للتحصيل<b>₪ 5,350</b></div><div class="tile">محصَّل<b>₪ 1,530</b></div></div>
+      <div class="tiles"><div class="tile">للإصدار<b>٢</b></div><div class="tile" style="background:var(--warm)">للمراجعة<b>٣</b></div></div>
+      <div class="row"><div>فاتورة ١٠٤٢<div class="s">شركة النور</div></div><div class="amt">₪ 4,200</div></div>
+      <div class="bottom"><span>الرئيسية</span><b>الدخل</b><span>المصاريف</span><span>الزبائن</span></div>
+    </div><div class="cap">Phone</div></div>
+  </div>
+</section>
+
+<section class="opt" style="padding-bottom:28px">
+  <h2>Recommendation: A</h2>
+  <p class="note">A matches layout C as it already ships (MUT-2030), so the work is widening it to every business profile, putting To issue and the inbox into the same row, and redirecting old links. B hides states, C puts totals on a page that Basel wants totals-free by default. Same plan for all three: one <code>/owed</code> page that always opens Documents; <code>incomeChipsFor</code> shrinks to the states row; old addresses map to a state (owed → To collect, payments → Collected, documents/to-issue → To issue, owed/invoices → To review); analytics events carry the state; ar/en/he keys; release-QA flows per state; the phone app follows in the Flutter repo.</p>
+</section>
+</body>
+</html>
