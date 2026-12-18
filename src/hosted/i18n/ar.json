@@ -8943,7 +8943,8 @@
       "banner": {
         "duplicate": "الفاتورة {number} موجودة",
         "bill": "فاتورة عليك من {issuer}",
-        "billNoIssuer": "فاتورة عليك"
+        "billNoIssuer": "فاتورة عليك",
+        "draft": "مسودة"
       },
       "refusal": {
         "FIELD_MISSING": "املأ هذا الحقل.",

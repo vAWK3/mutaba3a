@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.477.0-mut1899
+  version: 1.478.0-mut2210
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -27836,6 +27836,12 @@ components:
         rateUnusual:
           type: boolean
           description: "The VAT rate read is neither 0 nor the standard rate: confirm it."
+        draft:
+          type: boolean
+          description: "MUT-2210: the document is marked as a draft: suggestion `draft`, skipped by default. Since 1.478.0-mut2210."
+        copy:
+          type: boolean
+          description: "MUT-2210: the document is marked «copy true to original»; of an entry that already holds an invoice it is suggested `duplicate`. Since 1.478.0-mut2210."
         suggestion:
           $ref: "#/components/schemas/IncomeInvoiceSuggestion"
         matchedCustomer:
@@ -27888,6 +27894,8 @@ components:
         - issuer
         - billToYou
         - rateUnusual
+        - draft
+        - copy
         - suggestion
         - matchedCustomer
         - duplicateOf
@@ -27990,6 +27998,7 @@ components:
             - credit
             - duplicate
             - move_to_receipts
+            - draft
         candidates:
           type: array
           items:

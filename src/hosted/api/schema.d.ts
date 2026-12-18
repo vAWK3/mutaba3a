@@ -78528,6 +78528,10 @@ export interface components {
             billToYou: boolean;
             /** @description The VAT rate read is neither 0 nor the standard rate: confirm it. */
             rateUnusual: boolean;
+            /** @description MUT-2210: the document is marked as a draft: suggestion `draft`, skipped by default. Since 1.478.0-mut2210. */
+            draft: boolean;
+            /** @description MUT-2210: the document is marked «copy true to original»; of an entry that already holds an invoice it is suggested `duplicate`. Since 1.478.0-mut2210. */
+            copy: boolean;
             suggestion: components["schemas"]["IncomeInvoiceSuggestion"];
             /** @description MUT-509: the client approve would use when no client is sent: the profile’s oldest active client with the billed-to registration number, else its one active client with the billed-to name (case, diacritics and punctuation folded). Null when approve would create a new client, when nothing billed-to was read, for a supplier’s bill, and once the item is no longer To review. */
             matchedCustomer: {
@@ -78572,7 +78576,7 @@ export interface components {
         IncomeInvoiceDocType: "TAX_INVOICE" | "INVOICE_RECEIPT" | "RECEIPT" | "CREDIT_NOTE" | "DAILY_SUMMARY" | null;
         IncomeInvoiceSuggestion: {
             /** @enum {string} */
-            action: "attach" | "settle" | "add" | "daily" | "credit" | "duplicate" | "move_to_receipts";
+            action: "attach" | "settle" | "add" | "daily" | "credit" | "duplicate" | "move_to_receipts" | "draft";
             candidates: {
                 /** @enum {string} */
                 entryKind: "OWED" | "RECEIVED";

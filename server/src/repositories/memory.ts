@@ -6226,6 +6226,7 @@ export class MemoryLedgerStore implements LedgerStore {
             (!filter.origin || p.origin === filter.origin) &&
             (!filter.receiptNumber || p.receiptNumber === filter.receiptNumber) &&
             (filter.amountMinor === undefined || p.amountMinor === filter.amountMinor) &&
+            (filter.amountMinor !== undefined || !filter.amountRange || inAmountRange(p.amountMinor, filter.amountRange)) &&
             (!filter.currency || p.currency === filter.currency) &&
             (!filter.allocationState || (p.status === 'POSTED' && allocationStateOf(p) === filter.allocationState)),
         ),

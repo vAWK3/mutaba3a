@@ -2196,6 +2196,8 @@ export interface PaymentFilter {
   receiptNumber?: string;
   /** MUT-507: the invoice inbox's candidates: exact amount, and currency. */
   amountMinor?: bigint;
+  /** MUT-2210: the inbox's near matches: amounts within a range (minor units); `amountMinor` wins when both are set. */
+  amountRange?: AmountRange;
   currency?: string;
 }
 
@@ -11655,7 +11657,7 @@ export interface IncomeInvoiceOutcome {
 }
 
 /** The matcher's suggested action (`match.ts`). */
-export type IncomeInvoiceSuggestedAction = 'attach' | 'settle' | 'add' | 'daily' | 'credit' | 'duplicate' | 'move_to_receipts';
+export type IncomeInvoiceSuggestedAction = 'attach' | 'settle' | 'add' | 'daily' | 'credit' | 'duplicate' | 'move_to_receipts' | 'draft';
 /** Computed once when a read finishes and stored, so the list needs no query per row: the action and up to 5 candidates. */
 export interface IncomeInvoiceSuggestion {
   action: IncomeInvoiceSuggestedAction;

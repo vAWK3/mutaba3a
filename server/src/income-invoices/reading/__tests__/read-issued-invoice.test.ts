@@ -327,6 +327,8 @@ describe('readIssuedInvoice: an empty page', () => {
       issuer: { name: null, registrationNo: null },
       billToYou: false,
       rateUnusual: false,
+      draft: false,
+      copy: false,
     };
     expect(read({ engine: 'test', lines: [], pages: 0 })).toEqual(empty);
     expect(read({ engine: 'test', lines: [], pages: 1, pdfText: '   ', qr: [] })).toEqual(empty);

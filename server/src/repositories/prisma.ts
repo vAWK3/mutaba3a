@@ -5221,7 +5221,7 @@ export class PrismaLedgerStore implements LedgerStore {
           ...(filter.status ? { status: filter.status } : {}),
           ...(filter.origin ? { origin: filter.origin } : {}),
           ...(filter.receiptNumber ? { receiptNumber: filter.receiptNumber } : {}),
-          ...(filter.amountMinor !== undefined ? { amountMinor: filter.amountMinor } : {}),
+          ...(filter.amountMinor !== undefined ? { amountMinor: filter.amountMinor } : filter.amountRange ? { amountMinor: { ...(filter.amountRange.minMinor !== undefined ? { gte: filter.amountRange.minMinor } : {}), ...(filter.amountRange.maxMinor !== undefined ? { lte: filter.amountRange.maxMinor } : {}) } } : {}),
           ...(filter.currency ? { currency: filter.currency } : {}),
           ...(filter.receivedBefore || filter.receivedAfter ? { receivedOn: { ...(filter.receivedBefore ? { lte: filter.receivedBefore } : {}), ...(filter.receivedAfter ? { gte: filter.receivedAfter } : {}) } } : {}),
           // Every OR-shaped condition goes in AND: spread side by side, the cursor's OR used to replace the project's (MUT-61).

@@ -8347,7 +8347,8 @@
       "banner": {
         "duplicate": "Invoice {number} is already here",
         "bill": "A bill to you from {issuer}",
-        "billNoIssuer": "A bill to you"
+        "billNoIssuer": "A bill to you",
+        "draft": "Marked as a draft"
       },
       "refusal": {
         "FIELD_MISSING": "Fill this in.",

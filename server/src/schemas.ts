@@ -10845,7 +10845,7 @@ export const UpdateIncomeInvoiceRequestSchema = IncomeInvoiceFieldsSchema.partia
 
 export const IncomeInvoiceSuggestionSchema = z
   .object({
-    action: z.enum(['attach', 'settle', 'add', 'daily', 'credit', 'duplicate', 'move_to_receipts']),
+    action: z.enum(['attach', 'settle', 'add', 'daily', 'credit', 'duplicate', 'move_to_receipts', 'draft']),
     candidates: z.array(z.object({ entryKind: z.enum(['OWED', 'RECEIVED']), entryId: uuid })).max(5),
   })
   .openapi('IncomeInvoiceSuggestion');
@@ -10880,6 +10880,8 @@ export const IncomeInvoiceSchema = z
     issuer: z.object({ name: z.string().nullable(), registrationNo: z.string().nullable() }).openapi({ description: 'Who issued it, as read.' }),
     billToYou: z.boolean().openapi({ description: 'Issued to this business by someone else: a supplier’s bill, never income.' }),
     rateUnusual: z.boolean().openapi({ description: 'The VAT rate read is neither 0 nor the standard rate: confirm it.' }),
+    draft: z.boolean().openapi({ description: 'MUT-2210: the document is marked as a draft: suggestion `draft`, skipped by default. Since 1.478.0-mut2210.' }),
+    copy: z.boolean().openapi({ description: 'MUT-2210: the document is marked «copy true to original»; of an entry that already holds an invoice it is suggested `duplicate`. Since 1.478.0-mut2210.' }),
     suggestion: IncomeInvoiceSuggestionSchema.nullable(),
     matchedCustomer: z
       .object({ id: uuid, name: z.string() })

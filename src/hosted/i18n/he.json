@@ -8495,7 +8495,8 @@
       "banner": {
         "duplicate": "חשבונית {number} כבר קיימת",
         "bill": "חשבונית אליך מ-{issuer}",
-        "billNoIssuer": "חשבונית אליך"
+        "billNoIssuer": "חשבונית אליך",
+        "draft": "מסומן כטיוטה"
       },
       "refusal": {
         "FIELD_MISSING": "יש למלא שדה זה.",

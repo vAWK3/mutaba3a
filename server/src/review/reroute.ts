@@ -47,6 +47,8 @@ function invoiceReadOf(receipt: ExpenseReceiptRecord, docType: IncomeInvoiceDocT
     issuer: { name: null, registrationNo: null },
     billToYou: false,
     rateUnusual: false,
+    draft: false,
+    copy: false,
   } as unknown as JsonObject;
 }
 
