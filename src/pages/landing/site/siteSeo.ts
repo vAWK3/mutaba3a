@@ -27,6 +27,12 @@ function perLanguage<T>(build: (language: HelpLanguage) => T): Record<HelpLangua
   return Object.fromEntries(HELP_LANGUAGES.map((language) => [language, build(language)])) as Record<HelpLanguage, T>;
 }
 
+/** MUT-2020: each calculator's own share card (public/og/, made by scripts/make-og-cards.mjs: the artwork with the tool's name). */
+const TOOL_CARD: Record<(typeof TOOL_SLUGS)[number], (l: HelpLanguage) => string> = {
+  'vat-calculator': (l) => `/og/vat-${l}.png`,
+  'payment-due-date': (l) => `/og/due-date-${l}.png`,
+};
+
 function indexPage(path: string, title: (l: HelpLanguage) => string, description: (l: HelpLanguage) => string): SeoPage {
   return {
     path,
@@ -72,9 +78,10 @@ export function siteSeoPages({ features = liveFeatures(), posts = publishedPosts
   const toolOf = (slug: (typeof TOOL_SLUGS)[number], l: HelpLanguage) => (slug === 'vat-calculator' ? tools(l).vat : tools(l).due);
   return [
     indexPage('/tools', (l) => SITE_COPY[l].tools.index, (l) => SITE_COPY[l].tools.indexDescription),
-    ...TOOL_SLUGS.map((slug) =>
-      articlePage('/tools', (l) => SITE_COPY[l].tools.index, slug, (l) => toolOf(slug, l).title, (l) => toolOf(slug, l).description),
-    ),
+    ...TOOL_SLUGS.map((slug) => ({
+      ...articlePage('/tools', (l) => SITE_COPY[l].tools.index, slug, (l) => toolOf(slug, l).title, (l) => toolOf(slug, l).description),
+      image: perLanguage((l) => TOOL_CARD[slug](l)),
+    })),
     ...(features.length > 0
       ? [
           indexPage('/features', (l) => SITE_COPY[l].features.index, (l) => SITE_COPY[l].features.indexDescription),
