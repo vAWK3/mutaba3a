@@ -4,6 +4,10 @@
 - Files: `server/src/feature-grants.ts`, `features.ts`, `routes/{pay-methods,statements,customer-reminders,issuing}.ts`, `src/hosted/components/IssueDocumentDrawer.tsx` (Save for next time waits for the Repeat row's schedule), test inventories, `docs/analytics/events.json`, `docs/operations/before-release.md`.
 - Tests: `feature-grants-mut2005.test.ts` (how_to_pay, the order-ref suggestion and a document's repeat as doors), `routes-issuing-order-ref.test.ts` (404 while saved_items is off).
 
+## 2026-12-18 - Portal local mode (MUT-2057 fix): the cheque return fields reach the local snapshot format
+- Why: MUT-2057 added `returnedOn`, `returnReasonCode`, `returnReasonNote`, `bankFeeMinor`, `bankFeeCurrency`, `feeExpenseId` to cheques without a format bump, so the format fingerprint and cheques L1/L3/L5 failed.
+- Changed: format 44 to 45 with migration `addChequeReturn` (null on every device cheque); the fingerprint row and the fixture (a bounced cheque with its return and fee) carry the new fields; the local logger gains a no-op `info` (signed-out bounce threw 500 on the `cheque_bounced` event); the cheques test helper sends a JSON content type only with a body (as the client does).
+- Files: `server/src/repositories/memory.ts`, `src/hosted/local/migrations/index.ts`, `src/hosted/local/createLocalApp.ts`, `src/hosted/local/__tests__/{format-fingerprint,cheques,categoryGroups,migrations-projects-v2,paymentAccounts}.test.ts`, `helpers/everyRecord.ts`.
 ## 2026-12-18 - Server + portal (MUT-1899, ADR-662 amended): the two-way Malafat link on a switched profile
 - Why: Basel asked for the full Malafat × MTB3A integration for the next releases.
 - Changed: the hold (409 MALAFAT_SOURCED) and link-or-ask import are gone on a switched profile; `customer.changed` / `matter.created` partner events with `entityId` (migration `20261218233100_mut1899_partner_entity_events`); `linkTo` and tax-ID adoption on `POST /v1/customers|projects` by key; New matter allowed in the income drawer there. API 1.480.0-mut1899.

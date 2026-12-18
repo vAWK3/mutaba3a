@@ -55,10 +55,11 @@ const LOCAL_RATE_LIMIT_PER_MINUTE = 10_000;
  * handler, for a 5xx or an unhandled exception). Signed out there is no
  * Sentry (ADR-091 carried over) and no server log, so a route failure goes to
  * the browser console, where the person's own devtools are the only reader.
- * A minimal stub, not pino's `Logger` surface — the cast is the point.
+ * A minimal stub, not pino's `Logger` surface — the cast is the point. `info` is the sink of the server's own analytics
+ * events (`serverEvents`, app-shell.ts): signed out nothing is sent or logged, so it drops them (MUT-2057: a bounce emits one).
  */
 export function consoleLogger(): Logger {
-  return { error: (...args: unknown[]) => console.error('[mutaba3a local]', ...args) } as unknown as Logger;
+  return { error: (...args: unknown[]) => console.error('[mutaba3a local]', ...args), info: () => undefined } as unknown as Logger;
 }
 
 /**

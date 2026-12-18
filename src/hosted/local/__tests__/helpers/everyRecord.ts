@@ -253,7 +253,8 @@ export async function storeWithEveryRecord(): Promise<MemoryLedgerStore> {
   await store.cheques.setState(org, deposited.id, deposited.version, ['IN_HAND'], 'DEPOSITED', '2026-10-09', LATER);
   const bare = (await store.payments.create({ organizationId: org, customerId: customer.id, projectId: null, currency: 'ILS', amountMinor: 900n, receivedOn: '2026-10-08', method: 'CHEQUE', reference: null, receiptNumber: null, notes: null, replacesPaymentId: null, requestId: null, createdByUserId: null, origin: 'CAPTURE', captureSource: null, allocations: [], cheque: { ...chequeFields, drawerName: null, maturityOn: '2026-10-08', bundleId: '00000000-0000-4000-8000-0000000000b1' } }, AT)).payment;
   const toBounce = (await store.cheques.forPayments(org, [bare.id])).get(bare.id)!;
-  await store.cheques.bounce(org, toBounce.id, toBounce.version, '2026-10-10', LATER, null);
+  await store.cheques.bounce(org, toBounce.id, toBounce.version, '2026-10-10', LATER, null, { returnedOn: '2026-10-10', reasonCode: '01', reasonNote: 'No funds', fee: { amountMinor: 2_500n, currency: 'ILS' } });
+  await store.cheques.setFeeExpense(org, toBounce.id, '00000000-0000-4000-8000-0000000000f1');
 
   await fillEveryNullableField(store, org, user.id, { customer: customer.id, project: project.id, posted: posted.receivable.id, fixed: fixed.agreement.id, retainer: retainer.agreement.id });
   return store;
