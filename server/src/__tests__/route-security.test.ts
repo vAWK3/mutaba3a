@@ -566,6 +566,8 @@ const STATEMENT_LINK_OPERATIONS = [
   'GET /v1/customers/{customerId}/statement-links', 'POST /v1/customers/{customerId}/statement-links', 'DELETE /v1/statement-links/{linkId}', 'POST /v1/statement-links/{linkId}/restore',
   // MUT-2010: a quote's link and Mark as accepted, the same way (session or device, on X-Mutaba3a-Profile).
   'POST /v1/issued-documents/{documentId}/accept-link', 'DELETE /v1/issued-documents/{documentId}/accept-link', 'POST /v1/issued-documents/{documentId}/acceptance', 'DELETE /v1/issued-documents/{documentId}/acceptance',
+  // MUT-2012: business papers and their links, the same way.
+  'GET /v1/business-papers', 'POST /v1/business-papers/{kind}/upload', 'POST /v1/business-papers/files/{fileId}/complete', 'PUT /v1/business-papers/{kind}', 'PATCH /v1/business-papers/{kind}', 'DELETE /v1/business-papers/{kind}', 'POST /v1/business-papers/{kind}/restore', 'GET /v1/business-papers/{kind}/history', 'GET /v1/business-papers/{kind}/file', 'POST /v1/business-papers/{kind}/links', 'GET /v1/business-papers/links', 'DELETE /v1/business-paper-links/{linkId}',
 ];
 const FX_OPERATIONS = ['GET /v1/fx-rates'];
 
@@ -954,6 +956,8 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
   'POST /v1/statement-links/view', 'POST /v1/statement-links/pdf',
   // MUT-2010: a quote link's visitor has no account; the token travels in the body.
   'POST /v1/quote-links/view', 'POST /v1/quote-links/accept', 'POST /v1/quote-links/pdf',
+  // MUT-2012: a business paper link's visitor has no account; the token travels in the body.
+  'POST /v1/business-paper-links/view',
   // MUT-595: Sign in with Malafat; the person is not signed in yet.
   'GET /v1/auth/malafat/office', 'GET /v1/auth/malafat/start', 'GET /v1/auth/malafat/callback', 'POST /v1/auth/malafat/exchange', 'POST /v1/auth/malafat/link', 'POST /v1/auth/malafat/link/two-factor', 'POST /v1/auth/malafat/consent',
   // MUT-535 (D8): the monthly summary's opt-out page; the signed token in the body is its credential and it changes one switch.

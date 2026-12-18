@@ -12048,3 +12048,16 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 5. **A new mail category, `documentNotices`**, carries the quote-accepted mail and push (and MUT-2012's paper reminders).
 
 **Consequences.** Two additive tables, seven routes behind `QUOTE_ACCEPT`, one push kind, one bell kind, one mail. The UI tickets (portal `/q` page and owner side, phone) build on this.
+
+## ADR-656: Business papers: one current file per standard kind; links serve the version shared (MUT-2012, epic MUT-2005, 2026-12-18)
+
+**Context.** A business sends the same official papers to customers again and again; some expire yearly. iCount keeps one slot per paper.
+
+**Decisions.**
+1. **Kinds are pack data** (`jurisdictions/il/business-papers.json`), one current file per kind (partial unique index); replacing keeps the old version as history for 30 days, then a daily sweep removes it with its file. Removing is undone within the same 30 days.
+2. **Files are attachments of kind BUSINESS_PAPER**, on the scan pipeline, outside every /v1/attachments read, and served (owner, accountant, visitor) only when READY and CLEAN, by a two-minute signed link.
+3. **A share link serves the version it was made on**, ends after 1, 7 or 30 days (7 by default, Basel 2026-12-18) or when turned off; 10 live per profile; no PIN; token = HMAC of the link's id (`links/token.ts`), page `/bp`.
+4. **Reminders** 30 and 7 days before the expiry and the day after it lapses, once each per paper and expiry (`reminderThreshold`), to every owner by push (the kind only, never a number) and the bell; the `documentNotices` switch and quiet hours apply. A daily Cloud Scheduler job at 07:00 UTC.
+5. **Roles**: owners and co-owners write; an accountant reads; other members are refused (the papers include the owner's ID). Business profiles only; signed in only (local mode has no file scan).
+
+**Consequences.** One enum value, two tables, a sweep job. The UI tickets (portal and phone) and the `/bp` page build on this.

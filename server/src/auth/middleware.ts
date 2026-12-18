@@ -215,6 +215,8 @@ export type AppEnv = {
     linkedPapers: boolean;
     /** MUT-2136 (app-shell.ts, from CATEGORY_SETUP, ADR-648): /v1/me names `category_setup`; Get started has a `categories` step. */
     categorySetup: boolean;
+    /** MUT-2012 (app-shell.ts, from BUSINESS_PAPERS): standard business papers with expiry reminders and share links (the business paper routes, the daily sweep). */
+    businessPapers: boolean;
     /** MUT-2010 (app-shell.ts, from QUOTE_ACCEPT): a customer accepts a quote on its public link (the quote link routes, `acceptance` on quotes); needs QUOTES on. */
     quoteAccept: boolean;
     /** MUT-1662 (app-shell.ts, from WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. */

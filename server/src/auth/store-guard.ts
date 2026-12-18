@@ -1394,6 +1394,33 @@ export const STORE_ACCESS: StoreAccess = {
    * a quote's read carries its acceptance (`acceptancesOf`, a read). The public page reads, counts opens and records a
    * customer's acceptance on the store beneath any guard, so those methods are refused to every principal.
    */
+  /**
+   * MUT-2012 (ADR-656): an owner's business papers, from their session (the route checks they own the profile; staff
+   * are refused there); an accountant reads them through the attachments read. The public page, the reminders sweep
+   * and the purge run on the store beneath any guard.
+   */
+  businessPapers: {
+    startFile: 'sessionOnly',
+    getFile: { read: 'attachments' },
+    completeFile: 'sessionOnly',
+    current: { read: 'attachments' },
+    getById: { read: 'attachments' },
+    versionOf: { read: 'attachments' },
+    fileOf: { read: 'attachments' },
+    history: { read: 'attachments' },
+    put: 'sessionOnly',
+    patch: 'sessionOnly',
+    remove: 'sessionOnly',
+    restore: 'sessionOnly',
+    createLink: 'sessionOnly',
+    liveLinks: 'sessionOnly',
+    revokeLink: 'sessionOnly',
+    expiringBy: 'operator',
+    markReminded: 'operator',
+    purgeOld: 'operator',
+    findLinkByDigest: 'operator',
+    recordLinkOpen: 'operator',
+  },
   quoteLinks: {
     create: { write: 'issuing' },
     findLive: { read: 'issuing' },

@@ -4182,6 +4182,8 @@ export interface LedgerStore {
   statementLinks: StatementLinkRepository;
   /** MUT-2010: a quote's public link and its acceptance. Owner routes from a session; the public page on the base store. */
   quoteLinks: QuoteLinkRepository;
+  /** MUT-2012: standard business papers, their versions and share links. Owner routes from a session, accountants read; the public page and the sweep on the base store. */
+  businessPapers: BusinessPaperRepository;
   /** MUT-314 (ADR-248): a period download's size estimate and its batched name lookups. Reads only. */
   periodPack: PeriodPackRepository;
   /** MUT-568 (ADR-260): issued documents, INSERT-only legal records, and the details printed on them. Session only. */
@@ -4503,6 +4505,84 @@ export interface QuoteLinkRepository {
   accept(input: QuoteAcceptanceRecord): Promise<{ kind: 'created' | 'existing'; acceptance: QuoteAcceptanceRecord }>;
   /** Removes an OWNER acceptance (the owner's undo); a CUSTOMER acceptance is never removed. False when there is none to remove. */
   removeOwnerAcceptance(organizationId: string, quoteId: string): Promise<boolean>;
+}
+
+// ---- MUT-2012 (epic MUT-2005, ADR-656): business papers and their links ------------------------------------------
+
+/** One version of a standard business paper: the current one has neither `replacedAt` nor `deletedAt` (one per kind). */
+export interface BusinessPaperRecord {
+  id: string;
+  organizationId: string;
+  /** A kind of the jurisdiction pack (business-papers/papers.ts). */
+  kind: string;
+  /** Its file: an attachment row of kind BUSINESS_PAPER. */
+  attachmentId: string;
+  issuedOn: IsoDate | null;
+  expiresOn: IsoDate | null;
+  replacedAt: Date | null;
+  deletedAt: Date | null;
+  /** The last expiry reminder sent (30, 7, 0 = lapsed); null = none yet. Reset when `expiresOn` changes. */
+  reminderThreshold: number | null;
+  createdByUserId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** A share link to one version of a paper (`/bp#token`): it keeps serving that version after a replacement. */
+export interface BusinessPaperLinkRecord {
+  id: string;
+  organizationId: string;
+  paperId: string;
+  kind: string;
+  tokenDigest: string;
+  expiresAt: Date;
+  revokedAt: Date | null;
+  openCount: number;
+  lastOpenedAt: Date | null;
+  createdByUserId: string | null;
+  createdAt: Date;
+}
+
+export interface BusinessPaperRepository {
+  /** A BUSINESS_PAPER attachment row in PENDING_UPLOAD, keyed `org/<org>/business-papers/<id>`; never listed by /v1/attachments. */
+  startFile(input: { id: string; organizationId: string; filename: string; mimeType: string; sizeBytes: number; storageKey: string; requestId: string | null; at: Date }): Promise<AttachmentRecord>;
+  /** A live BUSINESS_PAPER file of the profile. */
+  getFile(organizationId: string, fileId: string): Promise<AttachmentRecord | null>;
+  /** PENDING_UPLOAD → READY, pinned to the verified generation (the scan reads it). Idempotent. */
+  completeFile(organizationId: string, fileId: string, at: Date, generation: string | null): Promise<AttachmentRecord | null>;
+  /** The current papers, one per kind at most. */
+  current(organizationId: string): Promise<BusinessPaperRecord[]>;
+  getById(organizationId: string, id: string): Promise<BusinessPaperRecord | null>;
+  /** The kind's earlier versions (replaced or deleted, not yet purged), newest first. */
+  history(organizationId: string, kind: string): Promise<BusinessPaperRecord[]>;
+  /**
+   * Makes the file the kind's current paper; the one before is kept as history (`replacedAt`). `file_not_found`: not a
+   * READY paper file of this profile, or already some paper's.
+   */
+  put(input: { id: string; organizationId: string; kind: string; attachmentId: string; issuedOn: IsoDate | null; expiresOn: IsoDate | null; userId: string; at: Date }): Promise<{ kind: 'put'; paper: BusinessPaperRecord; replaced: boolean } | { kind: 'file_not_found' }>;
+  /** Changes the current paper's dates (undefined = unchanged); a new expiry clears the reminders sent. Null when there is none. */
+  patch(input: { organizationId: string; kind: string; issuedOn?: IsoDate | null; expiresOn?: IsoDate | null; at: Date }): Promise<BusinessPaperRecord | null>;
+  /** Removes the current paper (kept 30 days for the undo). Null when there is none. */
+  remove(input: { organizationId: string; kind: string; at: Date }): Promise<BusinessPaperRecord | null>;
+  /** The undo: the kind's latest removed version, removed since `since`, comes back when the kind has none current. */
+  restore(input: { organizationId: string; kind: string; since: Date; at: Date }): Promise<{ kind: 'restored'; paper: BusinessPaperRecord } | { kind: 'conflict' } | { kind: 'gone' }>;
+  /** Every current paper with an expiry on or before `expiresBy`, across profiles (the reminders sweep). */
+  expiringBy(expiresBy: IsoDate): Promise<BusinessPaperRecord[]>;
+  /** Records the reminder sent, only if `expiresOn` is still the one it was for. */
+  markReminded(input: { id: string; threshold: number; expiresOn: IsoDate }): Promise<boolean>;
+  /** Deletes versions replaced or removed before `before` (and their links), soft-deletes their files; answers the files' keys. */
+  purgeOld(before: Date, at: Date): Promise<string[]>;
+  /** A share link, at most `max` live (not revoked, not expired at `at`) per profile. */
+  createLink(input: { id: string; organizationId: string; paperId: string; kind: string; tokenDigest: string; expiresAt: Date; createdByUserId: string; at: Date }, max: number): Promise<{ kind: 'created'; link: BusinessPaperLinkRecord } | { kind: 'cap' }>;
+  /** The profile's live links, newest first. */
+  liveLinks(organizationId: string, at: Date): Promise<BusinessPaperLinkRecord[]>;
+  revokeLink(input: { organizationId: string; id: string; at: Date }): Promise<BusinessPaperLinkRecord | null>;
+  findLinkByDigest(tokenDigest: string): Promise<BusinessPaperLinkRecord | null>;
+  recordLinkOpen(input: { id: string; at: Date }): Promise<void>;
+  /** A version by id whatever its state (a link serves the version it was made on). */
+  versionOf(organizationId: string, paperId: string): Promise<BusinessPaperRecord | null>;
+  /** The file of a version, whatever the paper's state; null when its file was purged. */
+  fileOf(organizationId: string, attachmentId: string): Promise<AttachmentRecord | null>;
 }
 
 // ---- MUT-559 (ADR-245): accountant grants ------------------------------------
@@ -12332,7 +12412,7 @@ export interface CustomerReminderRepository {
 // ---- MUT-2083 (epic MUT-2041, ADR-631): the bell's own rows --------------------------------------------------------
 
 /** The server pushes the bell lists as reminders (ADR-531); an accountant's request is its own source. */
-export const NOTIFICATION_REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted'] as const;
+export const NOTIFICATION_REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'business_paper_expiring'] as const;
 export type NotificationReminderKind = (typeof NOTIFICATION_REMINDER_KINDS)[number];
 
 export interface NotificationEventRecord {

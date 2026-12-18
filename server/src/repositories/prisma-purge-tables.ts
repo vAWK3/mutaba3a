@@ -53,6 +53,9 @@ export const PURGE_PROFILE_TABLES = [
   // MUT-2010: a quote's public links and its acceptance go with the profile (also ON DELETE CASCADE); the quote itself is retained.
   'quote_links',
   'quote_acceptances',
+  // MUT-2012: business papers and their links go with the profile (also ON DELETE CASCADE); the files with the bucket prefix.
+  'business_paper_links',
+  'business_papers',
   // MUT-507: the profile's walk-in-customers marker names a customer, so it goes first (also ON DELETE CASCADE).
   'walk_in_customers',
   // MUT-2043: a customer's last payment reminder names the customer, so it goes first (also ON DELETE CASCADE).
@@ -369,6 +372,9 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   // MUT-2010: who made a quote link, and who marked a quote accepted; plain ids, no foreign key.
   'quote_links.createdByUserId',
   'quote_acceptances.recordedByUserId',
+  // MUT-2012: who saved a business paper or shared it; plain ids.
+  'business_papers.createdByUserId',
+  'business_paper_links.createdByUserId',
   'receivables.createdByUserId',
   'usage_events.actorUserId',
   // MUT-782 (ADR-343): who chose a profile's VAT period, said Done, and reviewed a period; plain ids, no foreign key.

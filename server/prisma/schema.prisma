@@ -306,6 +306,9 @@ model Organization {
   statementLinks             StatementLink[]
   quoteLinks                 QuoteLink[]
   quoteAcceptances           QuoteAcceptance[]
+  /// MUT-2012: standard business papers and their share links.
+  businessPapers             BusinessPaper[]
+  businessPaperLinks         BusinessPaperLink[]
   /// MUT-782 (ADR-343): the accountant's chosen VAT period kind, and each announced period's reminder state.
   vatPeriodSetting           VatPeriodSetting?
   vatPeriodRecords           VatPeriodRecord[]
@@ -1825,6 +1828,8 @@ enum AttachmentKind {
   EMPLOYEE_DOCUMENT
   /// MUT-994 (added with MUT-992's migration): an employee's payslip for a month.
   PAYSLIP
+  /// MUT-2012 (ADR-656): a business paper's file; never listed or served by /v1/attachments.
+  BUSINESS_PAPER
 }
 
 enum AttachmentStatus {
@@ -3327,6 +3332,56 @@ model QuoteAcceptance {
 
   @@index([organizationId])
   @@map("quote_acceptances")
+}
+
+/// MUT-2012 (epic MUT-2005, ADR-656): one version of a standard business paper. The current one per kind has neither
+/// replacedAt nor deletedAt (partial unique index in the migration); older versions stay 30 days, then go with their file.
+model BusinessPaper {
+  id                String       @id @default(uuid()) @db.Uuid
+  organizationId    String       @db.Uuid
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// A kind of the jurisdiction pack (books_approval, withholding_certificate, …).
+  kind              String       @db.VarChar(32)
+  /// Its file (attachments, kind BUSINESS_PAPER); a plain id.
+  attachmentId      String       @unique @db.Uuid
+  /// YYYY-MM-DD
+  issuedOn          String?      @db.VarChar(10)
+  /// YYYY-MM-DD; reminders 30 and 7 days before and on lapse.
+  expiresOn         String?      @db.VarChar(10)
+  replacedAt        DateTime?
+  deletedAt         DateTime?
+  /// The last reminder sent: 30, 7 or 0 (lapsed).
+  reminderThreshold Int?
+  /// Who saved it; a plain id (PURGE_UNKEYED_USER_COLUMNS).
+  createdByUserId   String?      @db.Uuid
+  createdAt         DateTime
+  updatedAt         DateTime
+
+  @@index([organizationId, kind])
+  @@index([expiresOn])
+  @@map("business_papers")
+}
+
+/// MUT-2012: a share link to one version of a paper (`/bp#token`), expiring (1, 7 or 30 days) and revocable.
+model BusinessPaperLink {
+  id              String       @id @default(uuid()) @db.Uuid
+  organizationId  String       @db.Uuid
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// The version shared; a plain id.
+  paperId         String       @db.Uuid
+  kind            String       @db.VarChar(32)
+  tokenDigest     String       @unique @db.VarChar(64)
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  openCount       Int          @default(0)
+  lastOpenedAt    DateTime?
+  /// Who made it; a plain id (PURGE_UNKEYED_USER_COLUMNS).
+  createdByUserId String?      @db.Uuid
+  createdAt       DateTime
+
+  @@index([organizationId, createdAt])
+  @@index([paperId])
+  @@map("business_paper_links")
 }
 
 /// MUT-560 (ADR-247): one browser that unlocked a share link (at most 3 per link, counted from these rows under the

@@ -25,6 +25,10 @@ import { MemoryAccountantMessages } from './memory-accountant-messages.js';
 import { INCOME_INVOICE_LIVE_STATUSES, matchesExpected, MemoryIncomeInvoices } from './memory-income-invoices.js';
 import { CLIENT_NAME_SCAN_MAX, clientByName } from '../income-invoices/match.js';
 import { isPayrollKind, MemoryPayroll } from './memory-payroll.js';
+import { MemoryBusinessPapers } from './memory-business-papers.js';
+
+/** MUT-992, MUT-2012: payroll's files and business papers share the files map and are never an attachment's. */
+const notApiFile = (kind: string) => isPayrollKind(kind) || kind === 'BUSINESS_PAPER';
 import { MemoryPeople } from './memory-people.js';
 import { MemoryForm101 } from './memory-form101.js';
 import { MemoryInboundEmails } from './memory-inbound-emails.js';
@@ -5102,21 +5106,21 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     setKey: async (organizationId, id, storageKey) => {
       const f = this.files.get(id);
-      if (!f || f.organizationId !== organizationId || isPayrollKind(f.kind)) return null;
+      if (!f || f.organizationId !== organizationId || notApiFile(f.kind)) return null;
       f.storageKey = storageKey;
       return { ...f };
     },
     getById: async (organizationId, id) => {
       const f = this.files.get(id);
       // MUT-992 (ADR-396): payroll's files share the table and are never an attachment's.
-      return f && f.organizationId === organizationId && !f.deletedAt && !isPayrollKind(f.kind) ? { ...f } : null;
+      return f && f.organizationId === organizationId && !f.deletedAt && !notApiFile(f.kind) ? { ...f } : null;
     },
     list: async (organizationId, filter: AttachmentFilter, page) =>
       paginate(
         [...this.files.values()].filter(
           (f) =>
             f.organizationId === organizationId &&
-            !isPayrollKind(f.kind) &&
+            !notApiFile(f.kind) &&
             f.status === 'READY' &&
             !f.deletedAt &&
             !f.paperKind &&
@@ -5129,7 +5133,7 @@ export class MemoryLedgerStore implements LedgerStore {
       ),
     complete: async (organizationId, id, at, generation) => {
       const f = this.files.get(id);
-      if (!f || f.organizationId !== organizationId || f.deletedAt || isPayrollKind(f.kind)) return null;
+      if (!f || f.organizationId !== organizationId || f.deletedAt || notApiFile(f.kind)) return null;
       if (f.status !== 'READY') {
         f.status = 'READY';
         f.completedAt = at;
@@ -5140,7 +5144,7 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     softDelete: async (organizationId, id, at) => {
       const f = this.files.get(id);
-      if (!f || f.organizationId !== organizationId || isPayrollKind(f.kind)) return null;
+      if (!f || f.organizationId !== organizationId || notApiFile(f.kind)) return null;
       if (!f.deletedAt) f.deletedAt = at;
       return { ...f };
     },
@@ -5151,14 +5155,14 @@ export class MemoryLedgerStore implements LedgerStore {
     completePaper: (organizationId, id, at, generation) => this.attachments.complete(organizationId, id, at, generation),
     papersOf: async (organizationId, issuedDocumentId, limit) =>
       [...this.files.values()]
-        .filter((f) => f.organizationId === organizationId && f.issuedDocumentId === issuedDocumentId && !f.deletedAt && !isPayrollKind(f.kind))
+        .filter((f) => f.organizationId === organizationId && f.issuedDocumentId === issuedDocumentId && !f.deletedAt && !notApiFile(f.kind))
         .sort((a, b) => (a.linkedAt?.getTime() ?? 0) - (b.linkedAt?.getTime() ?? 0) || (a.id < b.id ? -1 : 1))
         .slice(0, limit)
         .map((f) => ({ ...f })),
-    countPapers: async (organizationId, issuedDocumentId) => [...this.files.values()].filter((f) => f.organizationId === organizationId && f.issuedDocumentId === issuedDocumentId && !f.deletedAt && !isPayrollKind(f.kind)).length,
+    countPapers: async (organizationId, issuedDocumentId) => [...this.files.values()].filter((f) => f.organizationId === organizationId && f.issuedDocumentId === issuedDocumentId && !f.deletedAt && !notApiFile(f.kind)).length,
     linkPaper: async (organizationId, id, link) => {
       const f = this.files.get(id);
-      if (!f || f.organizationId !== organizationId || f.deletedAt || isPayrollKind(f.kind) || !f.paperKind || f.issuedDocumentId) return { kind: 'not_found' as const };
+      if (!f || f.organizationId !== organizationId || f.deletedAt || notApiFile(f.kind) || !f.paperKind || f.issuedDocumentId) return { kind: 'not_found' as const };
       Object.assign(f, { issuedDocumentId: link.issuedDocumentId, paperKind: link.paperKind, invoiceNumber: link.number, invoiceDate: link.date, linkedAt: link.at, linkedByUserId: link.userId });
       return { kind: 'linked' as const, paper: { ...f } };
     },
@@ -8420,6 +8424,9 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly directory: MemoryPeople = new MemoryPeople((rows, at) => {
     for (const event of rows) this.events.push({ id: randomUUID(), createdAt: at, ...event });
   });
+  /** MUT-2012: business papers over the same files map. */
+  readonly businessPapers: MemoryBusinessPapers = new MemoryBusinessPapers(this.files, this.orgs);
+
   readonly payroll: MemoryPayroll = new MemoryPayroll(
     this.files,
     (rows, at) => {
@@ -9548,6 +9555,7 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const [key, link] of this.statementLinkMap) if (deleted.has(link.organizationId)) this.statementLinkMap.delete(key);
     for (const [key, link] of this.quoteLinkMap) if (deleted.has(link.organizationId)) this.quoteLinkMap.delete(key);
     for (const [key, acceptance] of this.quoteAcceptanceMap) if (deleted.has(acceptance.organizationId)) this.quoteAcceptanceMap.delete(key);
+    this.businessPapers.dropOrganizations(deleted);
     // SET NULL, as in Postgres: a subscription is the payer's, and the payer's own are deleted with their account.
     for (const sub of this.billingSubs.values()) if (sub.organizationId !== null && deleted.has(sub.organizationId)) sub.organizationId = null;
     for (const key of this.counters.keys()) if (deleted.has(key.slice(0, key.indexOf(':')))) this.counters.delete(key);
@@ -9628,6 +9636,7 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const link of this.statementLinkMap.values()) if (link.createdByUserId === id) link.createdByUserId = null;
     for (const link of this.quoteLinkMap.values()) if (link.createdByUserId === id) link.createdByUserId = null;
     for (const acceptance of this.quoteAcceptanceMap.values()) if (acceptance.recordedByUserId === id) acceptance.recordedByUserId = null;
+    this.businessPapers.forgetUser(id);
     // MUT-763: customers this accountant provisioned stay, with no accountant on record (SET NULL).
     for (const origin of this.provisionOrigins.values()) if (origin.accountantUserId === id) origin.accountantUserId = null;
     this.provisionOrigins.delete(id);

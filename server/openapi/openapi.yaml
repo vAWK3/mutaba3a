@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.477.0-mut2010
+  version: 1.478.0-mut2012
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -5851,8 +5851,9 @@ components:
             - period_ready
             - accountant_accepted
             - quote_accepted
+            - business_paper_expiring
             - null
-          description: "For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2010; clients skip a kind they don't know."
+          description: "For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2010; clients skip a kind they don't know. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.478.0-mut2012."
         profileId:
           type: string
           nullable: true
@@ -5893,7 +5894,8 @@ components:
             - period
             - accountant
             - document
-          description: "MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2010."
+            - business_papers
+          description: "MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2010. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.478.0-mut2012."
         threadId:
           type: string
           format: uuid
@@ -24999,6 +25001,322 @@ components:
       required:
         - token
         - name
+    BusinessPapers:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BusinessPaperRow"
+      required:
+        - items
+    BusinessPaperRow:
+      type: object
+      properties:
+        kind:
+          $ref: "#/components/schemas/BusinessPaperKind"
+        labels:
+          type: object
+          properties:
+            he:
+              type: string
+            ar:
+              type: string
+            en:
+              type: string
+          required:
+            - he
+            - ar
+            - en
+        expires:
+          type: string
+          enum:
+            - typical
+            - never
+          description: "typical: the paper usually carries an expiry (ask for the date first)."
+        state:
+          type: string
+          enum:
+            - ok
+            - expiring
+            - expired
+            - missing
+          description: "expiring: within 30 days of its expiry; expired: from the day after it; missing: no file."
+        paper:
+          $ref: "#/components/schemas/BusinessPaperVersion"
+      required:
+        - kind
+        - labels
+        - expires
+        - state
+        - paper
+    BusinessPaperKind:
+      type: string
+      enum:
+        - books_approval
+        - withholding_certificate
+        - incorporation_certificate
+        - owner_id
+        - bank_account_approval
+        - business_licence
+      description: A standard paper of the jurisdiction pack (Israel first).
+    BusinessPaperVersion:
+      type: object
+      nullable: true
+      properties:
+        id:
+          type: string
+          format: uuid
+        issuedOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        expiresOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        savedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          nullable: true
+          format: date-time
+          description: "History only: when it was replaced or removed."
+        file:
+          $ref: "#/components/schemas/BusinessPaperFile"
+      required:
+        - id
+        - issuedOn
+        - expiresOn
+        - savedAt
+        - endedAt
+        - file
+    BusinessPaperFile:
+      type: object
+      nullable: true
+      properties:
+        name:
+          type: string
+        mimeType:
+          type: string
+        sizeBytes:
+          type: integer
+        ready:
+          type: boolean
+          description: "Uploaded, scanned and clean: it can be opened and shared."
+      required:
+        - name
+        - mimeType
+        - sizeBytes
+        - ready
+    BusinessPaperUpload:
+      type: object
+      properties:
+        fileId:
+          type: string
+          format: uuid
+        upload:
+          type: object
+          properties:
+            url:
+              type: string
+            method:
+              type: string
+              enum:
+                - PUT
+            headers:
+              type: object
+              additionalProperties:
+                type: string
+            expiresAt:
+              type: string
+              format: date-time
+          required:
+            - url
+            - method
+            - headers
+            - expiresAt
+      required:
+        - fileId
+        - upload
+    BusinessPaperUploadRequest:
+      type: object
+      properties:
+        filename:
+          type: string
+          minLength: 1
+          maxLength: 200
+        mimeType:
+          type: string
+          maxLength: 100
+        sizeBytes:
+          type: integer
+      required:
+        - filename
+        - mimeType
+        - sizeBytes
+    BusinessPaperPutRequest:
+      type: object
+      properties:
+        attachmentId:
+          type: string
+          format: uuid
+          description: The file from POST …/upload, completed.
+        issuedOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        expiresOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+      required:
+        - attachmentId
+      additionalProperties: false
+    BusinessPaperPatchRequest:
+      type: object
+      properties:
+        issuedOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        expiresOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+      additionalProperties: false
+    BusinessPaperDownload:
+      type: object
+      properties:
+        url:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+        - url
+        - expiresAt
+    BusinessPaperLink:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/BusinessPaperKind"
+        url:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        openCount:
+          type: integer
+        lastOpenedAt:
+          type: string
+          nullable: true
+          format: date-time
+      required:
+        - id
+        - kind
+        - url
+        - expiresAt
+        - createdAt
+        - openCount
+        - lastOpenedAt
+    BusinessPaperLinkRequest:
+      type: object
+      properties:
+        expiresInDays:
+          anyOf:
+            - type: number
+              enum:
+                - 1
+            - type: number
+              enum:
+                - 7
+            - type: number
+              enum:
+                - 30
+          description: 1, 7 or 30; 7 when absent.
+      additionalProperties: false
+    PublicBusinessPaper:
+      type: object
+      properties:
+        business:
+          type: object
+          properties:
+            name:
+              type: string
+          required:
+            - name
+        kind:
+          type: string
+        labels:
+          type: object
+          properties:
+            he:
+              type: string
+            ar:
+              type: string
+            en:
+              type: string
+          required:
+            - he
+            - ar
+            - en
+        fileName:
+          type: string
+        download:
+          type: object
+          properties:
+            url:
+              type: string
+            expiresAt:
+              type: string
+              format: date-time
+          required:
+            - url
+            - expiresAt
+          description: A signed link to the file, working two minutes.
+      required:
+        - business
+        - kind
+        - labels
+        - fileName
+        - download
+      description: "MUT-2012: what a business paper's link shows. Nothing else of the profile. Since 1.478.0-mut2012."
+    BusinessPaperLinkTokenRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 64
+      required:
+        - token
+    BusinessPaperSweepSummary:
+      type: object
+      properties:
+        checked:
+          type: integer
+        reminded:
+          type: integer
+        purgedFiles:
+          type: integer
+      required:
+        - checked
+        - reminded
+        - purgedFiles
     BillingOverview:
       type: object
       properties:
@@ -68362,6 +68680,726 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "429":
           description: Too many requests (Retry-After)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/business-papers:
+    get:
+      tags:
+        - Business papers
+      summary: The profile's business papers, one row per kind
+      description: MUT-2012 (flag BUSINESS_PAPERS). Every kind of the pack in its order, with the current file or none, its dates and state in the profile's day. Owners and co-owners; an accountant reads. Since 1.478.0-mut2012.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The papers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPapers"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/business-papers/{kind}/upload:
+    post:
+      tags:
+        - Business papers
+      summary: Start a paper file upload
+      description: MUT-2012. PDF, JPEG, PNG or HEIC up to 15 MB. PUT the bytes to upload.url, then POST /v1/business-papers/files/{fileId}/complete, then PUT /v1/business-papers/{kind} with it. Owners and co-owners. Since 1.478.0-mut2012.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/BusinessPaperKind"
+          required: true
+          description: A standard paper of the jurisdiction pack (Israel first).
+          name: kind
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BusinessPaperUploadRequest"
+      responses:
+        "201":
+          description: Started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPaperUpload"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/business-papers/files/{fileId}/complete:
+    post:
+      tags:
+        - Business papers
+      summary: Finish a paper file upload
+      description: MUT-2012. Verifies the object (422 UPLOAD_INCOMPLETE or UPLOAD_MISMATCH as an attachment's) and queues its scan; it can be opened and shared once clean. Idempotent. Since 1.478.0-mut2012.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: fileId
+          in: path
+      responses:
+        "200":
+          description: Uploaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPaperFile"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/business-papers/{kind}:
+    put:
+      tags:
+        - Business papers
+      summary: Save a file as the kind's current paper
+      description: MUT-2012. The completed file (attachmentId) becomes the current paper (201); the one before stays in the history (200, replaced). 422 FILE_NOT_FOUND for a file that is not an uploaded paper file of this profile or is already another paper's; 422 EXPIRES_BEFORE_ISSUED. Owners and co-owners. Audited as business_paper.saved. Since 1.478.0-mut2012.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/BusinessPaperKind"
+          required: true
+          description: A standard paper of the jurisdiction pack (Israel first).
+          name: kind
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BusinessPaperPutRequest"
+      responses:
+        "200":
+          description: Replaced
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPaperVersion"
+        "201":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPaperVersion"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags:
+        - Business papers
+      summary: Change the current paper's dates
+      description: MUT-2012. A new expiry starts its reminders again. 404 when the kind has no paper. Since 1.478.0-mut2012.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/BusinessPaperKind"
+          required: true
+          description: A standard paper of the jurisdiction pack (Israel first).
+          name: kind
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BusinessPaperPatchRequest"
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPaperVersion"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Business papers
+      summary: Remove the current paper
+      description: MUT-2012. Kept 30 days for the undo (POST …/restore), then removed with its file. Links already made keep serving it until they end. Audited as business_paper.removed. Since 1.478.0-mut2012.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/BusinessPaperKind"
+          required: true
+          description: A standard paper of the jurisdiction pack (Israel first).
+          name: kind
+          in: path
+      responses:
+        "200":
+          description: Removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPaperVersion"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/business-papers/{kind}/restore:
+    post:
+      tags:
+        - Business papers
+      summary: Undo removing a paper
+      description: MUT-2012. The kind's last removed paper, within 30 days, while the kind has no current one (409 CONFLICT reason PAPER_EXISTS). 404 when there is none to restore. Since 1.478.0-mut2012.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/BusinessPaperKind"
+          required: true
+          description: A standard paper of the jurisdiction pack (Israel first).
+          name: kind
+          in: path
+      responses:
+        "200":
+          description: Restored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPaperVersion"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: PAPER_EXISTS
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {}
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/business-papers/{kind}/history:
+    get:
+      tags:
+        - Business papers
+      summary: A kind's earlier versions
+      description: MUT-2012. Replaced or removed versions of the last 30 days, newest first. Owners, co-owners and an accountant. Since 1.478.0-mut2012.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/BusinessPaperKind"
+          required: true
+          description: A standard paper of the jurisdiction pack (Israel first).
+          name: kind
+          in: path
+      responses:
+        "200":
+          description: The versions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/BusinessPaperVersion"
+                required:
+                  - items
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/business-papers/{kind}/file:
+    get:
+      tags:
+        - Business papers
+      summary: Open the current paper's file
+      description: MUT-2012. A signed link to the file, working 120 seconds, only once it is scanned and clean (409 CONFLICT reason FILE_NOT_READY before). Owners, co-owners and an accountant. Since 1.478.0-mut2012.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/BusinessPaperKind"
+          required: true
+          description: A standard paper of the jurisdiction pack (Israel first).
+          name: kind
+          in: path
+      responses:
+        "200":
+          description: The link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPaperDownload"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: FILE_NOT_READY
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {}
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/business-papers/{kind}/links:
+    post:
+      tags:
+        - Business papers
+      summary: Share the current paper by link
+      description: "MUT-2012. A link (`/bp#token`) to the current version as it is now: a later replacement does not change what it shows. It ends after 1, 7, 30 days (7 by default) or when turned off. 10 live links per profile (409 CONFLICT reason LINK_CAP). 404 when the kind has no paper; 409 FILE_NOT_READY before the scan. No PIN. Owners and co-owners. Since 1.478.0-mut2012."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/BusinessPaperKind"
+          required: true
+          description: A standard paper of the jurisdiction pack (Israel first).
+          name: kind
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BusinessPaperLinkRequest"
+      responses:
+        "201":
+          description: Made
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPaperLink"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: LINK_CAP or FILE_NOT_READY
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {}
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/business-papers/links:
+    get:
+      tags:
+        - Business papers
+      summary: The live share links
+      description: MUT-2012. Not turned off and not ended, newest first, with their opens. Owners and co-owners. Since 1.478.0-mut2012.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The links
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/BusinessPaperLink"
+                required:
+                  - items
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/business-paper-links/{linkId}:
+    delete:
+      tags:
+        - Business papers
+      summary: Turn a share link off
+      description: MUT-2012. For good; 404 when unknown or already off. Owners and co-owners. Since 1.478.0-mut2012.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: linkId
+          in: path
+      responses:
+        "200":
+          description: Turned off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPaperLink"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/business-paper-links/view:
+    post:
+      tags:
+        - Business papers
+      summary: The paper a link opens
+      description: "MUT-2012. Public, no sign-in, no PIN; the token from the link's fragment, in the body. The version that was shared, even after a replacement. 404 (one answer for every cause): unknown, turned off or ended, its file gone or not clean, a closed or closing account, or BUSINESS_PAPERS off. 30 views a minute per link. Counts an open. Since 1.478.0-mut2012."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BusinessPaperLinkTokenRequest"
+      responses:
+        "200":
+          description: The paper
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicBusinessPaper"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: PAPER_LINK_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Too many requests (Retry-After)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/business-papers/sweep:
+    post:
+      tags:
+        - Business papers
+      summary: "Daily: expiry reminders and the removal of old versions (Cloud Scheduler)"
+      description: "MUT-2012. For each current paper with an expiry: one push and bell row to every owner 30 days and 7 days before it and the day after it lapses (each once; the person's switches and quiet hours apply). Then versions replaced or removed more than 30 days ago go with their links and files. Counts only. 404 while BUSINESS_PAPERS is off, after the job token. Since 1.478.0-mut2012."
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: The run's counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPaperSweepSummary"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: The feature is off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: JOBS_NOT_CONFIGURED
           content:
             application/json:
               schema:
