@@ -32,7 +32,7 @@ export async function recordPayOnLink(
   store: PayStore,
   organization: Organization,
   link: Pick<StatementLinkRecord, 'id' | 'customerId'>,
-  input: { requested?: readonly string[] | null; language: string; now: Date },
+  input: { requested?: readonly string[] | null | undefined; language: string; now: Date },
 ): Promise<string[]> {
   const ids = await payIdsForSend(store, organization, link.customerId, input.requested);
   await store.statementLinks.setPay({ organizationId: organization.id, id: link.id, payMethodIds: ids, payDetailsUntil: payDetailsUntilFrom(input.now), language: input.language });
