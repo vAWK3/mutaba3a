@@ -15,7 +15,7 @@ import { accountSummaries, resolvePaymentAccount } from '../payment-accounts/com
 import { idempotent, paymentRequestKey } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
 import { formatMoney, type Currency } from '../money.js';
-import type { AuditEventInput, BillPaymentView, BillRecord, JsonObject, LedgerStore, NewCheque, Organization, PaymentMethod } from '../repositories/ports.js';
+import type { AuditEventInput, BillFilter, BillPaymentView, BillRecord, JsonObject, LedgerStore, NewCheque, Organization, PaymentMethod } from '../repositories/ports.js';
 import {
   BillDetailSchema,
   BillIdParamSchema,
@@ -47,6 +47,7 @@ import { billSide, linkedOfBillLoad, matchesFor } from '../linked/linked-load.js
 import { MAX_RECEIPTS_PER_EXPENSE, tooManyReceipts } from '../expenses/compose.js';
 import { serializeSupplierCreditLine, serializeBill, serializeBillPayment, serializeBillPaymentOnBill, serializeExpenseReceipt, serializePayables } from '../serializers.js';
 import { PERSON } from './security.js';
+import { amountRangeOf, COUNT_ONLY_CAP, listSearchOf } from '../search/list-search.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
 
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
@@ -207,18 +208,21 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (q.to) assertIsoDate(q.to, 'to');
       if (q.from && q.to && q.from > q.to) throw validationError('END_BEFORE_START', 'The range ends before it starts', { field: 'to' });
       const dueTo = q.to ?? q.dueOnOrBefore;
-      const page = await store.bills.list(
-        organization.id,
-        {
-          ...(q.status ? { status: q.status } : {}),
-          ...(q.vendorId ? { vendorId: q.vendorId } : {}),
-          ...(q.currency ? { currency: q.currency } : {}),
-          ...(q.from ? { dueFrom: q.from } : {}),
-          ...(dueTo ? { dueOnOrBefore: dueTo } : {}),
-          ...(q.overdue === 'true' ? { overdueAsOf: today } : {}),
-        },
-        { limit: q.limit, cursor: q.cursor ? decodeBillCursor(q.cursor) : null },
-      );
+      const filter: BillFilter = {
+        ...(q.status ? { status: q.status } : {}),
+        ...(q.vendorId ? { vendorId: q.vendorId } : {}),
+        ...(q.currency ? { currency: q.currency } : {}),
+        ...(q.from ? { dueFrom: q.from } : {}),
+        ...(dueTo ? { dueOnOrBefore: dueTo } : {}),
+        ...(q.overdue === 'true' ? { overdueAsOf: today } : {}),
+        // MUT-2014: the phone's Expenses search finds open bills too.
+        ...(listSearchOf(q.q) ? { search: listSearchOf(q.q)! } : {}),
+        ...(q.categoryId ? { categoryId: q.categoryId } : {}),
+        ...(q.amountMin !== undefined || q.amountMax !== undefined ? { amountRange: amountRangeOf(q) } : {}),
+      };
+      // MUT-2014: `count=only`: the same rows the pages add up to, capped.
+      if (q.count === 'only') return c.json({ items: [], nextCursor: null, count: await store.bills.count(organization.id, filter, COUNT_ONLY_CAP) }, 200);
+      const page = await store.bills.list(organization.id, filter, { limit: q.limit, cursor: q.cursor ? decodeBillCursor(q.cursor) : null });
       const [receiptIds, backing] = await Promise.all([store.bills.receiptIdsOf(organization.id, page.items.map((b) => b.id)), expenseBackingFor(store, organization, { bills: page.items })]);
       return c.json({ items: page.items.map((b) => ({ ...serializeBill(b, today, receiptIds.get(b.id) ?? []), ...backing.bill(b) })), nextCursor: page.nextCursor ? encodeBillCursor(page.nextCursor) : null }, 200);
     },

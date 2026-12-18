@@ -48,7 +48,7 @@ export interface GetStartedFacts {
   /** MUT-788: one of the person's own business profiles has an expense. */
   hasExpense: boolean;
   /**
-   * MUT-2136 (ADR-647): every business profile the person owns has finished the categories review; null when the step
+   * MUT-2136 (ADR-648): every business profile the person owns has finished the categories review; null when the step
    * doesn't apply (CATEGORY_SETUP off, or no business profile of their own).
    */
   categoriesReviewed: boolean | null;

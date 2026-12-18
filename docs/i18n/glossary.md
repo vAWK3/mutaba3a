@@ -502,7 +502,7 @@ Rules for a personal profile: no document requirement, no document state, no VAT
 
 **Resolved (Basel, 2026-12-18):** one Arabic spelling per word: مسدّد (shadda only) for settled/paid and مستلَم (fatha) for received, so the received amount stays distinct from the person receiving it (مستلِم). Every shipped string uses these.
 
-## Expense categories: groups, templates and new entries (MUT-2136, ADR-647)
+## Expense categories: groups, templates and new entries (MUT-2136, ADR-648)
 
 Server data (`server/src/expenses/presets.ts`, `category-groups.ts`, `templates.ts`): names the API sends in the viewer's language, not dictionary strings. Approved by Basel on the Review Desk (`text-MUT-2136`, 2026-12-18). Not counted in the term count; `glossary.json` carries no rows for them. The category word itself stays **تصنيف** (row `category`); the word Group/مجموعة belongs to expense groups (MUT-266), so group headers carry no noun.
 

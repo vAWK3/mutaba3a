@@ -5766,6 +5766,9 @@ export class PrismaLedgerStore implements LedgerStore {
       const last = items[items.length - 1];
       return { items, nextCursor: rows.length > page.limit && last ? { dueDate: last.dueDate, id: last.id } : null };
     },
+    // MUT-2014: `count=only`: a bounded count.
+    count: async (organizationId, filter, cap) =>
+      (await this.prisma.bill.findMany({ where: { organizationId, deletedAt: null, AND: billWhere(filter) }, select: { id: true }, take: cap })).length,
     // MUT-1197: one query whatever the number of clients; a window with no overdue bill answers 0.
     overdueCounts: async (windows) => {
       if (windows.length === 0) return new Map();
@@ -11150,7 +11153,26 @@ function billWhere(filter: BillFilter): Prisma.BillWhereInput[] {
   if (filter.overdueAsOf) and.push({ status: 'OPEN', dueDate: { lt: filter.overdueAsOf } });
   if (filter.issuedFrom) and.push({ issueDate: { gte: filter.issuedFrom } });
   if (filter.issuedTo) and.push({ issueDate: { lte: filter.issuedTo } });
+  if (filter.categoryId) and.push({ categoryId: filter.categoryId });
+  if (filter.amountRange) and.push({ grossMinor: { ...(filter.amountRange.minMinor !== undefined ? { gte: filter.amountRange.minMinor } : {}), ...(filter.amountRange.maxMinor !== undefined ? { lte: filter.amountRange.maxMinor } : {}) } });
+  if (filter.search) and.push(billSearchWhere(filter.search));
   return and;
+}
+
+/** MUT-2014: the bill search, the same rules as `expenseSearchWhere` plus the reference (memory: `inBillSearch`). */
+function billSearchWhere(search: ListSearch): Prisma.BillWhereInput {
+  const like = { contains: escapeLike(search.text), mode: 'insensitive' as const };
+  return {
+    OR: [
+      { title: like },
+      { reference: like },
+      { notes: like },
+      { vendor: like },
+      { vendorRef: { is: { canonicalName: like } } },
+      ...(search.nameKey ? [{ vendorRef: { is: { names: { some: { nameKey: { contains: escapeLike(search.nameKey) } } } } } }] : []),
+      ...(search.amountMinor !== null ? [{ grossMinor: search.amountMinor }] : []),
+    ],
+  };
 }
 
 function billCursorWhere(cursor: BillCursor | null): Prisma.BillWhereInput {

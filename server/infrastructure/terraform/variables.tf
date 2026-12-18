@@ -857,7 +857,7 @@ variable "linked_papers" {
 }
 
 variable "category_setup" {
-  description = "MUT-2136 (epic MUT-1402, ADR-647): sets CATEGORY_SETUP=true: /v1/me names `category_setup` (the portal and phone show grouped categories, New category and the categories review) and Get started gains the `categories` step on business profiles. Needs the mut2136 migration. The category groups, offers and review routes are additive and on either way. false (default) = the clients keep today's category picker."
+  description = "MUT-2136 (epic MUT-1402, ADR-648): sets CATEGORY_SETUP=true: /v1/me names `category_setup` (the portal and phone show grouped categories, New category and the categories review) and Get started gains the `categories` step on business profiles. Needs the mut2136 migration. The category groups, offers and review routes are additive and on either way. false (default) = the clients keep today's category picker."
   type        = bool
   default     = false
 }

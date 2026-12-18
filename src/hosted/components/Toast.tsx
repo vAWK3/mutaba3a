@@ -45,6 +45,11 @@ export interface ToastOptions {
   drain?: boolean;
   /** MUT-1248: how long it stays, in ms (default 6 s). The tips' "Fewer like this" Undo is 5 s. */
   ms?: number;
+  /**
+   * MUT-2206: runs once when the toast goes without its action being used: it ran out, or another toast replaced it.
+   * A held write is sent here, so it goes exactly when its Undo is no longer on screen (hover holds both).
+   */
+  onClose?: () => void;
 }
 export type ShowToast = (message: string, options?: ToastOptions) => void;
 
@@ -82,14 +87,30 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const left = useRef(TOAST_MS);
   const duration = useRef(TOAST_MS);
 
-  const startTimer = useCallback((ms: number = TOAST_MS) => {
-    clearTimeout(timer.current);
-    deadline.current = Date.now() + ms;
-    timer.current = setTimeout(() => setToast(null), ms);
+  /** MUT-2206: the showing toast's onClose, taken (so it runs once) when it goes without its action. */
+  const onClose = useRef<(() => void) | undefined>(undefined);
+  const closed = useCallback(() => {
+    const run = onClose.current;
+    onClose.current = undefined;
+    run?.();
   }, []);
+
+  const startTimer = useCallback(
+    (ms: number = TOAST_MS) => {
+      clearTimeout(timer.current);
+      deadline.current = Date.now() + ms;
+      timer.current = setTimeout(() => {
+        closed();
+        setToast(null);
+      }, ms);
+    },
+    [closed],
+  );
 
   const show = useCallback<ShowToast>(
     (message, options) => {
+      closed();
+      onClose.current = options?.onClose;
       setToast((current) => ({
         message,
         tone: options?.tone ?? 'error',
@@ -104,10 +125,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       duration.current = options?.ms ?? TOAST_MS;
       startTimer(duration.current);
     },
-    [startTimer],
+    [startTimer, closed],
   );
 
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      closed();
+    },
+    [closed],
+  );
 
   // MUT-901: the after-save notice shares this corner; it stacks above a toast that is up, never under it.
   useLayoutEffect(() => {
@@ -137,6 +164,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       type="button"
       className={quiet ? 'hp-link-button press hp-toast-action hp-toast-action--quiet' : 'hp-link-button press hp-toast-action'}
       onClick={() => {
+        // Its action is the answer: the toast goes without its onClose (MUT-2206).
+        onClose.current = undefined;
         if (toast?.motion) {
           // MUT-734: the undo toast's 150 ms fade before it goes (reduced motion: the same fade, nothing moves).
           clearTimeout(timer.current);

@@ -1385,7 +1385,7 @@ export const MonthlySummaryMailChangeSchema = z.object({ on: z.boolean() }).stri
 export const MailOffRequestSchema = z.object({ token: z.string().min(1).max(200), on: z.boolean() }).strict().openapi('MailOffRequest');
 /** MUT-675 (ADR-344): the Get started card's state. Additive since 1.217.0-mut675. Steps in display order; `done` follows real facts. */
 export const GetStartedStepSchema = z
-  .object({ id: z.enum(GET_STARTED_STEP_IDS).openapi({ description: 'MUT-2136: `categories` (the categories review on a business profile) only while CATEGORY_SETUP is on; since 1.475.0-mut2136.' }), done: z.boolean() })
+  .object({ id: z.enum(GET_STARTED_STEP_IDS).openapi({ description: 'MUT-2136: `categories` (the categories review on a business profile) only while CATEGORY_SETUP is on; since 1.476.0-mut2136.' }), done: z.boolean() })
   .openapi('GetStartedStep');
 export const GetStartedSchema = z.object({ steps: z.array(GetStartedStepSchema), dismissed: z.boolean() }).openapi('GetStarted');
 /** ADR-279: whether promotional mail (the come-back offer) reaches the person. */
@@ -6782,7 +6782,7 @@ export const ReceiptEditRatesSchema = z
   })
   .openapi('ReceiptEditRates', { description: 'MUT-255: how often people change what the receipt reader suggested. Counts only, across every profile.' });
 
-const CATEGORY_SETUP_SINCE = 'Since 1.475.0-mut2136.';
+const CATEGORY_SETUP_SINCE = 'Since 1.476.0-mut2136.';
 const categoryGroupKey = z.enum(CATEGORY_GROUP_KEYS);
 const CategoryGroupRefSchema = z
   .object({
@@ -6790,7 +6790,7 @@ const CategoryGroupRefSchema = z
     order: z.number().int().openapi({ description: 'Display order of the group headers, 1 first; Other is always last.' }),
     name: z.string().openapi({ description: 'The group header in the request language.' }),
   })
-  .openapi('CategoryGroupRef', { description: `MUT-2136 (ADR-647): the group a category shows under: the one a person chose, else its preset entry's, else Other. ${CATEGORY_SETUP_SINCE}` });
+  .openapi('CategoryGroupRef', { description: `MUT-2136 (ADR-648): the group a category shows under: the one a person chose, else its preset entry's, else Other. ${CATEGORY_SETUP_SINCE}` });
 export const ExpenseCategorySchema = z
   .object({
     id: uuid,
@@ -6833,7 +6833,7 @@ export const CategoryOffersSchema = z
     ),
     reviewedAt: z.string().datetime().nullable().openapi({ description: 'When the person finished the categories review on this profile; null = not yet.' }),
   })
-  .openapi('CategoryOffers', { description: `MUT-2136 (ADR-647): what each template would change on this profile. Nothing changes until a write. ${CATEGORY_SETUP_SINCE}` });
+  .openapi('CategoryOffers', { description: `MUT-2136 (ADR-648): what each template would change on this profile. Nothing changes until a write. ${CATEGORY_SETUP_SINCE}` });
 export const ApplyCategoryOffersRequestSchema = z
   .object({ entries: presetKeyList.min(1).openapi({ description: 'Preset keys from an offer: each is added in the request language, restored when archived, skipped when it now exists.' }) })
   .strict()
@@ -9702,7 +9702,7 @@ export const BillSchema = z
   })
   .openapi('Bill');
 
-export const BillPageSchema = z.object({ items: z.array(BillSchema), nextCursor: z.string().nullable() }).openapi('BillPage');
+export const BillPageSchema = z.object({ items: z.array(BillSchema), nextCursor: z.string().nullable(), count: countOnlyField }).openapi('BillPage');
 
 export const BillPaymentOnBillSchema = z
   .object({
@@ -9909,6 +9909,10 @@ export const ListBillsQuerySchema = z.object({
   from: IsoDateSchema.optional().openapi({ param: { description: 'MUT-1486: bills due on or after this day (the Date filter, inclusive).' } }),
   to: IsoDateSchema.optional().openapi({ param: { description: 'MUT-1486: bills due on or before this day (inclusive; the same as dueOnOrBefore, which wins when both are sent is not defined: send one).' } }),
   overdue: z.enum(['true']).optional().openapi({ param: { description: 'Only OPEN bills due before the profile\'s today' } }),
+  q: z.string().trim().min(1).max(100).optional().openapi({ description: 'MUT-2014: search. Matches the title, the supplier\'s reference, notes, the vendor as typed, the supplier\'s name and aliases (case-insensitive, any script, diacritics ignored for suppliers), or an amount equal to the gross (typed with or without separators, Western or Arabic-Indic digits). `%` and `_` are literal. Combines with every other filter. Since 1.475.0-mut2014.' }),
+  categoryId: uuid.optional().openapi({ description: 'MUT-2014: only bills in this expense category.' }),
+  ...amountRangeQuery,
+  count: countOnlyQuery,
 });
 
 export const BillIdParamSchema = z.object({ billId: uuid });

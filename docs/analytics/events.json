@@ -1,5 +1,5 @@
 {
-  "version": "2.196.0",
+  "version": "2.197.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -463,7 +463,7 @@
     },
     "category_created": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2136 (epic MUT-1402, contract 2.196.0): a person added an expense category. Never its name.",
+      "description": "MUT-2136 (epic MUT-1402, contract 2.197.0): a person added an expense category. Never its name.",
       "properties": {
         "place": { "type": "enum", "values": ["expense_form", "receipt_review", "statement", "setup", "settings"], "description": "Where New category was used: a category picker in the expense form, in receipt review or on a statement row; the categories review; Categories in settings." },
         "group": { "type": "enum", "values": ["workplace", "workers", "vehicles", "tech", "fees", "marketing", "wholesale", "services", "animals", "upkeep", "other"], "description": "The group it was put under (Under)." }
@@ -471,7 +471,7 @@
     },
     "category_offer_applied": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2136 (contract 2.196.0): a person added the categories a template suggested (Suggested in Categories). Never a name.",
+      "description": "MUT-2136 (contract 2.197.0): a person added the categories a template suggested (Suggested in Categories). Never a name.",
       "properties": {
         "template": { "type": "enum", "values": ["general", "wholesale", "services", "farm_livestock"], "description": "The template the suggestions came from." },
         "count": { "type": "integer", "description": "How many categories were added or restored." },
@@ -480,14 +480,14 @@
     },
     "categories_review_shown": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2139 / MUT-2205 (contract 2.196.0): the categories review step opened on a business profile.",
+      "description": "MUT-2139 / MUT-2205 (contract 2.197.0): the categories review step opened on a business profile.",
       "properties": {
         "entry": { "type": "enum", "values": ["signup", "get_started"], "description": "Business setup, or the Get started row." }
       }
     },
     "categories_review_completed": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2139 / MUT-2205 (contract 2.196.0): the person finished the categories review (Next). Counts only, never a name.",
+      "description": "MUT-2139 / MUT-2205 (contract 2.197.0): the person finished the categories review (Next). Counts only, never a name.",
       "properties": {
         "entry": { "type": "enum", "values": ["signup", "get_started"], "description": "Business setup, or the Get started row." },
         "template": { "type": "enum", "values": ["general", "wholesale", "services", "farm_livestock"], "description": "The template chosen in Start from." },
@@ -498,14 +498,14 @@
     },
     "categories_review_skipped": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2139 / MUT-2205 (contract 2.196.0): the person skipped the categories review.",
+      "description": "MUT-2139 / MUT-2205 (contract 2.197.0): the person skipped the categories review.",
       "properties": {
         "entry": { "type": "enum", "values": ["signup", "get_started"], "description": "Business setup, or the Get started row." }
       }
     },
     "expense_client_switch_toggled": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2137 / MUT-2204 (contract 2.196.0): the person turned Assign to a customer on or off in an expense form. Never when the form set it itself.",
+      "description": "MUT-2137 / MUT-2204 (contract 2.197.0): the person turned Assign to a customer on or off in an expense form. Never when the form set it itself.",
       "properties": {
         "on": { "type": "boolean", "description": "The switch's new state." },
         "place": { "type": "enum", "values": ["expense_form", "receipt_review"], "description": "Which form." }
@@ -1862,7 +1862,7 @@
     },
     "books_check_record_deleted": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2091/MUT-2094: a record opened from the Books check was deleted after its confirm (the server answered 204).",
+      "description": "MUT-2091/MUT-2094: a record opened from the Books check was deleted after its confirm (the server answered 204). MUT-2206 (2.196.0): an expense delete is held behind its Undo toast and sent when the toast goes; this is sent then, never for a delete undone.",
       "properties": {
         "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "r16", "r17", "r18", "r19", "r20", "r21"], "description": "The finding's rule." },
         "record_kind": { "type": "enum", "values": ["expense", "receipt"], "description": "Which record was deleted." }
@@ -1874,6 +1874,15 @@
       "properties": {
         "rule": { "type": "enum", "values": ["r2"], "description": "The finding's rule." },
         "left": { "type": "enum", "values": ["one", "two", "three_plus"], "description": "How many receipts the group kept." }
+      }
+    },
+    "books_check_record_undone": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2206 (2.196.0): Undo on the toast after an expense opened from the Books check was edited (the previous values are back, the server answered 200) or deleted (the held delete was never sent).",
+      "properties": {
+        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "r16", "r17", "r18", "r19", "r20", "r21"], "description": "The finding's rule." },
+        "record_kind": { "type": "enum", "values": ["expense"], "description": "The record put back." },
+        "undid": { "type": "enum", "values": ["edit", "delete"], "description": "What the Undo took back." }
       }
     },
     "books_check_returned": {

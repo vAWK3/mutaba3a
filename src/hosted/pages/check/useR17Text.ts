@@ -1,4 +1,4 @@
-import { useProfile } from '../../session/me';
+import { useOptionalProfile } from '../../session/me';
 import { useVatAtRisk } from '../../data/vatAtRiskQueries';
 import { vatLineOf, type VatLine } from '../../data/vatAtRiskRules';
 import type { Row } from '../../data/booksCheckRules';
@@ -7,11 +7,12 @@ import { useVatLineText } from '../statements/useVatLineText';
 /**
  * MUT-1796 (R17, ADR-635): the Books check row for VAT at risk says what the VAT line on Needs receipt says (the figure
  * comes from the same read; Later hides the line, never this row). Where that read is not at hand, or names another
- * period, the row says the count only. `null` for every other rule.
+ * period, the row says the count only. `null` for every other rule. An accountant's client book has no profile open
+ * (MUT-2206: `useProfile` threw there): the row says the count only.
  */
 export function useR17Text(row: Row): { headline: string; meta: string } | null {
-  const profile = useProfile();
-  const risk = useVatAtRisk(profile.id);
+  const profile = useOptionalProfile();
+  const risk = useVatAtRisk(profile?.id ?? null);
   const text = useVatLineText();
   if (row.finding.rule !== 'R17' || row.action.type !== 'needsReceipt') return null;
   const { from, to } = row.action;

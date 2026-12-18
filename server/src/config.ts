@@ -608,7 +608,7 @@ const envSchema = z.object({
    */
   LINKED_PAPERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
-   * MUT-2136 (epic MUT-1402, ADR-647): `category_setup` in /v1/me features and the Get started `categories` step, so the
+   * MUT-2136 (epic MUT-1402, ADR-648): `category_setup` in /v1/me features and the Get started `categories` step, so the
    * portal and the phone turn on the grouped picker and the categories review together. The category routes and fields
    * are additive and always on.
    */

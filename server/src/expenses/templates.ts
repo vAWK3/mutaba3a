@@ -1,7 +1,7 @@
 import { FARM_ENTRIES, GENERAL_PRESET, presetKeyForName, SERVICES_ENTRIES, WHOLESALE_ENTRIES, type CategoryTemplate } from './presets.js';
 
 /**
- * MUT-2136 (ADR-647): templates by type of business, chosen by the person (setup's review step, or Suggested in
+ * MUT-2136 (ADR-648): templates by type of business, chosen by the person (setup's review step, or Suggested in
  * Categories) and never from the profile's line of business. A template is the general list plus its own entries, as
  * preset keys, so no name table is copied; `off` are general entries that don't fit it, offered for archiving.
  * Four for now (Basel, 2026-12-18): General business & retail, Wholesale, Services, Farm & livestock.

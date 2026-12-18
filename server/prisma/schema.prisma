@@ -242,7 +242,7 @@ model Organization {
   customersPayByTransfer  Boolean?
   /// MUT-2028 (epic MUT-2025): the VAT choice an Owed opens on: true VAT included, false Before VAT (the first, default choice). The owner changes it in the profile's settings; read only where the profile charges VAT.
   owedPricesIncludeVat    Boolean      @default(false)
-  /// MUT-2136 (ADR-647): when the person finished the categories review; null = not yet. A type change clears it.
+  /// MUT-2136 (ADR-648): when the person finished the categories review; null = not yet. A type change clears it.
   categoriesReviewedAt    DateTime?
   createdAt               DateTime     @default(now())
   updatedAt               DateTime     @updatedAt
@@ -2064,7 +2064,7 @@ model ExpenseCategory {
   nameKey        String
   color          String?      @db.VarChar(7)
   archivedAt     DateTime?
-  /// MUT-2136 (ADR-647): the group a person chose; null = the preset entry's, else Other. Keys in category-groups.ts.
+  /// MUT-2136 (ADR-648): the group a person chose; null = the preset entry's, else Other. Keys in category-groups.ts.
   groupKey       String?      @db.VarChar(20)
   version        Int          @default(1)
   createdAt      DateTime

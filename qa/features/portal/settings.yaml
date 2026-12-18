@@ -11,6 +11,7 @@ paths:
   - src/hosted/components/UsageSwitchRow.tsx
   - src/hosted/components/ReceiptAiSwitchRow.tsx
   - src/hosted/components/LoggingStartsInRows.tsx
+  - src/hosted/components/WhereLoggingStartsDialog.tsx
   - src/hosted/session/landingProfile.ts
   - src/hosted/components/PhoneRemindersGroup.tsx
   - src/hosted/analytics/settingsAnalytics.ts
@@ -90,3 +91,42 @@ features:
     expect:
       - The list names both profiles and the pick is checked once saved
       - / opens the second business, not the first
+  - id: settings-first-entry-asks
+    title: The first expense with two profiles and no default asks where logging starts; the pick saves and opens the entry on that profile
+    tier: secondary
+    tickets: [MUT-2134]
+    steps:
+      - Open a new expense on an account with two businesses and no Logging starts in answer
+      - Choose the second business
+    expect:
+      - A Logging starts in question lists both businesses and Not now
+      - The entry opens on the second business and the question closes
+  - id: settings-first-entry-asks-once
+    title: After a pick the next entry never asks, and the answer shows under Ways to log
+    tier: secondary
+    tickets: [MUT-2134]
+    steps:
+      - Answer the first entry's question with the second business
+      - Open a new expense again
+      - Open Settings, Ways to log
+    expect:
+      - No question appears on the second entry
+      - Logging starts in has the second business checked
+  - id: settings-first-entry-not-now
+    title: Not now leaves the entry where it is and the next entry asks again
+    tier: secondary
+    tickets: [MUT-2134]
+    steps:
+      - Open a new expense and press Not now
+      - Open a new expense again
+    expect:
+      - The question closes and the entry stays on the first business
+      - The question appears again on the next entry
+  - id: settings-first-entry-one-profile
+    title: With one shown profile a new expense never asks
+    tier: secondary
+    tickets: [MUT-2134]
+    steps:
+      - Open a new expense on an account with one profile
+    expect:
+      - The entry opens with no Logging starts in question

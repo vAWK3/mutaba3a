@@ -2,7 +2,7 @@ import type { UserLocale } from '../repositories/ports.js';
 import { presetEntry, presetKeyForName } from './presets.js';
 
 /**
- * MUT-2136 (ADR-647): the groups a category picker shows its categories under, as server data so the portal, the phone
+ * MUT-2136 (ADR-648): the groups a category picker shows its categories under, as server data so the portal, the phone
  * and local mode show the same headers. A closed list: a stored `groupKey` outside it reads as `other`. Not expense
  * groups (MUT-267, `groups.ts`), which are date ranges of expenses.
  *

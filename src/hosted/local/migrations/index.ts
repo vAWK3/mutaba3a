@@ -442,7 +442,7 @@ export function addStatementDay(snapshot: StoredSnapshot): StoredSnapshot {
   return { ...snapshot, maps: { ...snapshot.maps, paymentAccounts: new Map([...accounts].map(([id, a]) => [id, { ...a, statementDay: null }])) } };
 }
 
-/** MUT-2136 (ADR-647), 42 → 43: a category gains `groupKey`; null on every category a device holds (resolved from its preset entry). */
+/** MUT-2136 (ADR-648), 42 → 43: a category gains `groupKey`; null on every category a device holds (resolved from its preset entry). */
 export function addCategoryGroupFields(snapshot: StoredSnapshot): StoredSnapshot {
   const expCats = snapshot.maps.expCats as Map<string, Omit<ExpenseCategoryRecord, 'groupKey'>>;
   return { ...snapshot, maps: { ...snapshot.maps, expCats: new Map([...expCats].map(([id, c]) => [id, { ...c, groupKey: null }])) } };

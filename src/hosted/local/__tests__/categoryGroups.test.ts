@@ -5,7 +5,7 @@ import { mintLocalSession } from '../mintLocalSession.js';
 import { migrate } from '../migrations/index.js';
 
 /**
- * MUT-2136 (ADR-647) signed out: the category routes run in the browser, so categories carry the same groups and icons
+ * MUT-2136 (ADR-648) signed out: the category routes run in the browser, so categories carry the same groups and icons
  * as signed in. The snapshot moves to format 43 (a category's chosen `groupKey`); an older one gains null.
  */
 type Category = { id: string; name: string; group: { key: string; order: number; name: string }; icon: string };
