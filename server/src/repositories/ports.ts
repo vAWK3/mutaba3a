@@ -1251,6 +1251,8 @@ export interface Page<T> {
 
 export interface CustomerFilter {
   status?: EntityStatus;
+  /** MUT-2222: the name contains this text (case-insensitive); the Customers list's search, so an export matches the screen. */
+  q?: string;
   provider?: IntegrationProvider;
   externalId?: string;
 }

@@ -3895,6 +3895,7 @@ export const ListCustomersQuerySchema = z.object({
   status: EntityStatusSchema.optional(),
   provider: ProviderSchema.default('MALAFAT'),
   externalId: z.string().min(1).max(128).optional(),
+  q: z.string().trim().min(1).max(100).optional().openapi({ description: 'MUT-2222: the name contains this text, case-insensitive (the Customers page\'s search; a list export passes it).' }),
 });
 
 export const ListProjectsQuerySchema = z.object({
