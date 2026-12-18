@@ -76,6 +76,8 @@ export interface StubProfile {
   closedThroughMonth?: string | null;
   /** MUT-1423: bills on a business profile that is not a firm (the server publishes access.bills on every business profile). */
   bills?: boolean;
+  /** A role that reads bills and offers nothing (`access.bills: read`); read-write when absent. */
+  billsAccess?: 'read' | 'read-write';
   /** MUT-1296: «I issue my invoices in another program» (a Business profile only); off when absent. */
   issuesInvoicesElsewhere?: boolean;
   /** MUT-1468: "Bills due after N days"; 30 when absent. */
@@ -117,7 +119,7 @@ export function hostedProfile(p: StubProfile) {
             ? { payments: 'read', expenses: 'read-write', capture: 'read' }
             : { payments: 'read-write', expenses: 'read-write', capture: 'read-write' }),
           // MUT-308/309 (ADR-360): bills on a firm; MUT-305's SUBMITTER has none.
-          ...(p.firm || p.bills ? { bills: 'read-write' } : {}),
+          ...(p.firm || p.bills ? { bills: p.billsAccess ?? 'read-write' } : {}),
         },
     income: submitter
       ? { received: false, owed: false, customer: 'optional', owedNeedsMatter: false }
@@ -162,6 +164,8 @@ export function customer(i: number) {
     status: 'ACTIVE',
     archivedAt: null,
     taxId: null as string | null,
+    // MUT-1899: the server's derived flag; the fake keeps it in step with taxId on PATCH.
+    noTaxId: true as boolean,
     address: null as string | null,
     documentsPreference: null as string | null,
     country: null as string | null,
@@ -232,6 +236,7 @@ export async function openSignedInPortal(
     handle,
     chooseLanguage = true,
     mode = 'remote',
+    beforeGoto,
   }: {
     profiles: StubProfile[];
     clients?: number;
@@ -246,6 +251,8 @@ export async function openSignedInPortal(
      * (sign-out, "Continue on this device") survives a reload. null: a first visit, with no hint at all.
      */
     mode?: 'remote' | 'local' | null;
+    /** Runs after the portal's own catch-all /v1 route is registered and before the first navigation: a route added here wins over it. */
+    beforeGoto?: () => Promise<void>;
   },
 ): Promise<PortalStub> {
   const stub: PortalStub = { malafatChanges: [] };
@@ -311,6 +318,7 @@ export async function openSignedInPortal(
     },
     [MODE_KEY, mode] as const,
   );
+  await beforeGoto?.();
   await page.goto(path);
   return stub;
 }

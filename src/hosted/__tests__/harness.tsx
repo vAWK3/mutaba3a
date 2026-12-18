@@ -66,6 +66,7 @@ export function profile(overrides: Partial<HostedProfile> = {}): HostedProfile {
     firm: false,
     team: false,
     managedInMalafat: false,
+    moneyInMtb3a: false,
     role: null,
     firmRequestedAt: null,
     // MUT-373: a profile you don't own lists no owners.

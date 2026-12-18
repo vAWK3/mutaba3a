@@ -2,7 +2,7 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { accountantReadOnly, writeRefusal } from '../auth/writability.js';
 import { ApiError } from '../errors.js';
-import { isMalafatFirm, notOwner, ownsProfile, profileTypeOf } from '../personal-profile.js';
+import { isMalafatFirm, malafatBlocksMoney, notOwner, ownsProfile, profileTypeOf } from '../personal-profile.js';
 import { hasFeature } from '../features.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
 
@@ -10,7 +10,9 @@ import type { LedgerStore, Organization } from '../repositories/ports.js';
 export type RefusedProfileKind = 'PERSONAL' | 'FIRM' | 'MALAFAT_FIRM';
 
 function refusedKindOf(organization: Organization): RefusedProfileKind | null {
-  if (isMalafatFirm(organization)) return 'MALAFAT_FIRM';
+  if (malafatBlocksMoney(organization)) return 'MALAFAT_FIRM';
+  // MUT-1899 (ADR-662 d7): a Malafat-synced profile whose money MTB3A owns is an ordinary Business here, firm or not.
+  if (isMalafatFirm(organization)) return null;
   const type = profileTypeOf(organization);
   if (type === 'BUSINESS') return null;
   return type === 'PERSONAL' ? 'PERSONAL' : 'FIRM';
@@ -24,7 +26,7 @@ export function invoiceInboxKindAllowed(organization: Organization): boolean {
 /**
  * MUT-507 (ADR-448 decision 2): the invoice inbox's gate, not the invoicing one (a business that issues elsewhere has
  * no reason to turn MTB3A invoicing on). The selected profile is a Business profile (not a Personal one, not a firm,
- * not one Malafat syncs: 403 PROFILE_KIND_NOT_ALLOWED), the caller owns or co-owns it (403 READ_ONLY_PROFILE NOT_OWNER;
+ * not one Malafat syncs unless the operator switched MTB3A to own its money, MUT-1899: 403 PROFILE_KIND_NOT_ALLOWED), the caller owns or co-owns it (403 READ_ONLY_PROFILE NOT_OWNER;
  * an accountant's grant is read-only), and a write also needs `payments:write` on it (`writeRefusal`). Returns the
  * profile. The routes' own `requireScope` and the accountant exclusions refuse first; this is the rule they all share.
  */

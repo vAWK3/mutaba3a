@@ -28,6 +28,7 @@ import type {
 import { outstandingMinor } from '../serializers.js';
 import { BP_SCALE, MAX_RATE_BASIS_POINTS, roundHalfUpDiv, type VatTreatment } from '../vat.js';
 import { INCOME_INVOICE_APPROVED } from './audit.js';
+import { announce } from '../malafat/two-way.js';
 import { dailyGroupOf, effectiveFieldsOf, mergedEdits, rateUnusualOf, type EditedFields, type EffectiveFields, type KnownDocType } from './fields.js';
 
 /**
@@ -245,6 +246,7 @@ function clientFor(ctx: ApprovalContext, requested: ApproveItemRequest['customer
   };
   const created = (name: string, taxId: string | null): InboxApprovalCustomer => ({ kind: 'new', customer: { name: name.trim(), email: null, phone: null, notes: null, taxId } });
   if (requested && 'id' in requested) return { kind: 'existing', customerId: requested.id };
+  // MUT-1899 (ADR-662 d8 lifted 2026-12-18): a client made here reaches Malafat through the partner feed (customer.changed).
   if (requested) return created(requested.name, normalized(requested.taxId));
 
   // What was read: a registration number that isn't one (a misread) finds nothing and is not stored.
@@ -373,6 +375,12 @@ async function prepareItem(ctx: ApprovalContext, req: ApproveItemRequest, record
   }
 }
 
+/** MUT-1899 (ADR-662 d5): a client an approval made reaches Malafat on the partner feed (a profile whose money MTB3A owns). */
+async function announceCreated(ctx: ApprovalContext, answer: ApproveIncomeInvoicesResult): Promise<void> {
+  if (answer.kind !== 'approved' || !answer.made.createdCustomerId) return;
+  await announce(ctx.store, ctx.organization, 'customer.changed', { id: answer.made.createdCustomerId, version: 1 }, ctx.now);
+}
+
 /** The audit of one approval, written in its transaction: the items, the client it created, the entries it made. */
 function auditOf(ctx: ApprovalContext, prepared: Prepared): (made: InboxApprovalMade) => AuditEventInput[] {
   const base = { organizationId: ctx.organization.id, actorType: 'USER' as const, actorId: ctx.userId, requestId: ctx.requestId };
@@ -441,6 +449,7 @@ export async function approveItem(ctx: ApprovalContext, req: ApproveItemRequest)
     allowDuplicate: prepared.allowDuplicate,
     audit: auditOf(ctx, prepared),
   });
+  await announceCreated(ctx, answer);
   return (await resultsOf(ctx, [req.id], prepared, answer))[0]!;
 }
 
@@ -521,5 +530,6 @@ export async function approveDaily(ctx: ApprovalContext, group: ApproveDailyRequ
     allowDuplicate: prepared.allowDuplicate,
     audit: auditOf(ctx, prepared),
   });
+  await announceCreated(ctx, answer);
   return resultsOf(ctx, ids, prepared, answer);
 }

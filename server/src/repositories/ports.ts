@@ -86,6 +86,8 @@ export interface Organization {
   version: number;
   /** MUT-594 (ADR-254 D2): members come from Malafat's sync since this instant; null = managed in MTB3A. */
   memberSyncAt: Date | null;
+  /** MUT-1899 (ADR-662 d7): MTB3A owns this Malafat-synced profile's money since this instant; null = Malafat's ledger. */
+  moneyOwnerMtb3aAt: Date | null;
   /**
    * MUT-307 (firm-books §5.1): a submitter's new expense waits for approval while this is on and team features are on
    * (approval.ts `initialApprovalFor`). Optional: absent reads false (a device's snapshot never carries it).
@@ -357,6 +359,8 @@ export type UpdateOwnedOrganizationResult =
 
 export interface OrganizationRepository {
   create(input: CreateOrganizationInput): Promise<Organization>;
+  /** MUT-1899 (ADR-662 d7): the operator's switch, with its audit rows in the same transaction; null for an unknown organization. */
+  setMoneyOwnerMtb3a(input: { id: string; enabled: boolean; at: Date; audit: AuditEventInput[] }): Promise<Organization | null>;
   getById(id: string): Promise<Organization | null>;
   /** MUT-861: many organizations in one read (a job's batch); ids that match nothing are absent. */
   getByIds(ids: readonly string[]): Promise<Organization[]>;
@@ -2195,6 +2199,8 @@ export interface PaymentFilter {
   receiptNumber?: string;
   /** MUT-507: the invoice inbox's candidates: exact amount, and currency. */
   amountMinor?: bigint;
+  /** MUT-2210: the inbox's near matches: amounts within a range (minor units); `amountMinor` wins when both are set. */
+  amountRange?: AmountRange;
   currency?: string;
 }
 
@@ -11755,7 +11761,8 @@ export interface PayrollFileRecord extends ScanState {
 // ---- MUT-1882 (ADR-543, Mthool ADR 0001): the people directory, who works where -----------------------------------
 
 /** MUT-1970 (ADR-557): what the partner outbox carries. Ids and a version, never a value. */
-export type PartnerEventType = 'business_identity.changed';
+/** MUT-1899 (ADR-662 d5): `customer.changed` and `matter.created` go to Malafat only, for a profile whose money MTB3A owns. */
+export type PartnerEventType = 'business_identity.changed' | 'customer.changed' | 'matter.created';
 
 export interface PartnerEventRecord {
   /** Orders the feed, per server; an app keeps the last one it handled. */
@@ -11764,8 +11771,10 @@ export interface PartnerEventRecord {
   integrationId: string;
   organizationId: string;
   type: PartnerEventType;
-  /** The business identity's version the change produced. */
+  /** The business identity's version the change produced; for an entity event, the entity's version. */
   version: number;
+  /** MUT-1899: the customer or project an entity event names; null for `business_identity.changed`. */
+  entityId: string | null;
   createdAt: Date;
   /** When the app read past it (its cursor moved beyond `seq`); null while undelivered. */
   deliveredAt: Date | null;
@@ -11781,6 +11790,12 @@ export interface PartnerEventRepository {
   feed(provider: IntegrationProvider, page: { afterSeq: number; limit: number; at: Date }): Promise<PartnerEventRecord[]>;
   /** Per app, the CONNECTED connections holding an event recorded before `before` and still undelivered (the daily drift count). */
   laggingConnections(before: Date): Promise<Record<IntegrationProvider, number>>;
+  /**
+   * MUT-1899 (ADR-662 d5): records an entity event for the profile's CONNECTED Malafat connection (none: nothing). The
+   * caller decides the profile qualifies (`moneyInMtb3a`). Not in the writer's transaction: a lost event is repaired by
+   * the app's periodic re-read of GET /v1/customers.
+   */
+  entityChanged(organizationId: string, type: Exclude<PartnerEventType, 'business_identity.changed'>, entityId: string, version: number, at: Date): Promise<void>;
 }
 
 export type PeopleEventType = 'EMPLOYEE_CREATED' | 'EMPLOYEE_UPDATED' | 'EMPLOYEE_ENDED';
@@ -12009,7 +12024,7 @@ export interface IncomeInvoiceOutcome {
 }
 
 /** The matcher's suggested action (`match.ts`). */
-export type IncomeInvoiceSuggestedAction = 'attach' | 'settle' | 'add' | 'daily' | 'credit' | 'duplicate' | 'move_to_receipts';
+export type IncomeInvoiceSuggestedAction = 'attach' | 'settle' | 'add' | 'daily' | 'credit' | 'duplicate' | 'move_to_receipts' | 'draft';
 /** Computed once when a read finishes and stored, so the list needs no query per row: the action and up to 5 candidates. */
 export interface IncomeInvoiceSuggestion {
   action: IncomeInvoiceSuggestedAction;
@@ -12344,7 +12359,8 @@ export type InboxApprovalCustomer =
    * `taxId`; else the one active client whose folded name is `name` (`clientByName`); else a new client with both. No
    * name and no client with the number: CUSTOMER_REQUIRED_FOR_OWED.
    */
-  | { kind: 'find_or_create'; taxId: string | null; name: string };
+  /** MUT-1899 (ADR-662 d8): `findOnly` on a Malafat-synced profile: a client that is not found is CUSTOMER_NOT_FOUND (the person picks one), never created. */
+  | { kind: 'find_or_create'; taxId: string | null; name: string; findOnly?: boolean };
 
 /** The Owed an approval records, its client aside (resolved by `InboxApprovalCustomer`). */
 export type InboxReceivableFields = Omit<CreateAdjustmentReceivableInput, 'organizationId' | 'customerId'>;

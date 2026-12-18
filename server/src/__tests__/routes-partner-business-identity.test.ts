@@ -227,7 +227,7 @@ describe('business_identity.changed: every change, from every door, reaches each
     expect((await patch(t, firm, bearer(conn.access_token), { legalName: 'Sader Law Ltd' })).status).toBe(200);
     const first = await feed(t, 'MTHOOL');
     expect(first.items).toEqual([expect.objectContaining({ type: 'business_identity.changed', profileId: firm.organizationId, version: 1 })]);
-    expect(Object.keys(first.items[0])).toEqual(['seq', 'type', 'profileId', 'version', 'occurredAt']);
+    expect(Object.keys(first.items[0])).toEqual(['seq', 'type', 'profileId', 'entityId', 'version', 'occurredAt']);
     expect((await feed(t, 'MALAFAT')).items).toHaveLength(1);
     // Read again from the start: still there (at least once) until a later cursor is passed.
     expect((await feed(t, 'MTHOOL')).items).toHaveLength(1);

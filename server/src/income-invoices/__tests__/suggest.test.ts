@@ -86,7 +86,7 @@ describe('MUT-507 suggestionFor: matching an inbox item against the memory store
     const invoiced = await owed(acme.id, 1_170);
     await documentEntry(store, { organizationId: orgId, customerId: acme.id, userId, entry: { kind: 'receivable', id: invoiced.id }, amountMinor: shekels(1_170), at: T0 });
     const otherClient = await owed(galil.id, 1_170, '2026-12-01');
-    await owed(acme.id, 1_171);
+    await owed(acme.id, 1_172);
     await owed(acme.id, 1_170, '2026-12-01', 'USD');
 
     const spy = spied(store);
@@ -96,7 +96,7 @@ describe('MUT-507 suggestionFor: matching an inbox item against the memory store
 
     const lists = spy.calls.filter((c) => c.call.endsWith('.list'));
     expect(lists.map((c) => c.call)).toEqual(['receivables.list']);
-    expect(lists[0]!.args[1]).toEqual({ status: 'OPEN', origin: 'ADJUSTMENT', currency: 'ILS', amountMinor: shekels(1_170) });
+    expect(lists[0]!.args[1]).toEqual({ status: 'OPEN', origin: 'ADJUSTMENT', currency: 'ILS', amountRange: { minMinor: shekels(1_170) - 100n, maxMinor: shekels(1_170) + 100n } });
     expect(lists[0]!.args[2]).toEqual({ limit: CANDIDATE_QUERY_LIMIT, cursor: null });
     expect(spy.calls.map((c) => c.call).sort()).toEqual(['customers.findByTaxId', 'incomeInvoices.matchFacts', 'issuing.liveExternal', 'receivables.list']);
   });
@@ -114,7 +114,7 @@ describe('MUT-507 suggestionFor: matching an inbox item against the memory store
     expect(s).toEqual({ action: 'attach', candidates: [{ entryKind: 'RECEIVED', entryId: statement.id }] });
     const lists = spy.calls.filter((c) => c.call.endsWith('.list'));
     expect(lists.map((c) => c.call)).toEqual(['payments.list']);
-    expect(lists[0]!.args[1]).toEqual({ status: 'POSTED', currency: 'ILS', amountMinor: shekels(1_170), receivedAfter: '2026-11-17', receivedBefore: '2026-12-15' });
+    expect(lists[0]!.args[1]).toEqual({ status: 'POSTED', currency: 'ILS', amountRange: { minMinor: shekels(1_170) - 100n, maxMinor: shekels(1_170) + 100n }, receivedAfter: '2026-11-17', receivedBefore: '2026-12-15' });
   });
 
   it("a receipt for an invoice already recorded settles that client's Owed (client by folded name), and adds nothing twice", async () => {

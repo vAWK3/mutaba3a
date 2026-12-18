@@ -318,8 +318,11 @@ export function shareLinkReadOnly(): ApiError {
   return new ApiError('READ_ONLY_PROFILE', 'A shared link only reads', { reason: 'SHARE_LINK_READ_ONLY' });
 }
 
-/** hosted-portal.md §5 layer 1: MALAFAT when the organization has a CONNECTED Malafat integration. */
-export async function profileWriterOf(store: Pick<LedgerStore, 'integrations'>, organizationId: string): Promise<ProfileWriter> {
+/** hosted-portal.md §5 layer 1: MALAFAT when the organization has a CONNECTED Malafat integration (unless MTB3A owns its money, MUT-1899). */
+export async function profileWriterOf(store: Pick<LedgerStore, 'integrations' | 'organizations'>, organizationId: string): Promise<ProfileWriter> {
   const malafat = await store.integrations.findByOrganizationAndProvider(organizationId, 'MALAFAT');
-  return malafat?.status === 'CONNECTED' ? 'MALAFAT' : null;
+  if (malafat?.status !== 'CONNECTED') return null;
+  // MUT-1899 (ADR-662 d7): the operator switched "MTB3A owns the money" on: this profile is an ordinary Business for money.
+  const organization = await store.organizations.getById(organizationId);
+  return organization?.moneyOwnerMtb3aAt ? null : 'MALAFAT';
 }

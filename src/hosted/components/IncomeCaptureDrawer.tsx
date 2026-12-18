@@ -40,7 +40,8 @@ import { chequeReasonKey, chequesTotal, draftErrors, emptyDraft, hasErrors, toBu
 import { apiErrorReason, ApiError } from '../api/client';
 import { PaymentAccountLine } from './paymentAccounts/PaymentAccountLine';
 import { useCreateIncome } from '../data/incomeQueries';
-import { useCustomerDirectory } from '../data/queries';
+import { useCustomerDirectory, useProjectDirectory } from '../data/queries';
+import { matterLineOf } from '../data/matterLine';
 import { formatDecimal } from '../format/DecimalAmount';
 import { useHeldCreate } from './SaveMoment/useHeldCreate';
 import { formatDay, moneyDateCeiling, todayInZone } from '../format/dates';
@@ -169,9 +170,9 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, i
   const receiptEmail = useReceiptEmail(profile.id, !local);
   const clientFlash = useMatterCascade(form, profile.id, 'customerId');
   const picks = usePendingPicks();
-  const [kind, currency, occurredOn, customerId, dueDate, method, amount] = useWatch({
+  const [kind, currency, occurredOn, customerId, dueDate, method, amount, projectId] = useWatch({
     control,
-    name: ['kind', 'currency', 'occurredOn', 'customerId', 'dueDate', 'method', 'amount'],
+    name: ['kind', 'currency', 'occurredOn', 'customerId', 'dueDate', 'method', 'amount', 'projectId'],
   });
 
   const recordAsPayment = useRecordAsPayment(profile, currency, writable);
@@ -403,7 +404,24 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, i
     return text ? <p className="form-error">{text}</p> : null;
   };
 
-  const matterField = (
+  // MUT-1899 (wireframe C): on a profile whose money MTB3A owns, one matter is a quiet line, several the full field.
+  const matters = useProjectDirectory(profile.id, customerId || undefined);
+  const [matterOpened, setMatterOpened] = useState(false);
+  const quietMatters = profile.moneyInMtb3a === true;
+  const matterIds = matters.data ? Array.from(matters.data.keys()) : [];
+  const matterState = matterLineOf(matterIds, projectId, matterOpened);
+  useEffect(() => {
+    if (quietMatters && matterState.preselect) form.setValue('projectId', matterState.preselect);
+  }, [quietMatters, matterState.preselect, form]);
+
+  const matterField = quietMatters && matterState.mode === 'none' ? null : quietMatters && matterState.mode === 'quiet' ? (
+    <div className="form-group" data-testid="income-matter-quiet">
+      <span>{t('hosted.income.matterQuiet', { name: matters.data?.get(projectId)?.name ?? '' })}</span>{' '}
+      <button type="button" className="hp-link-button" onClick={() => setMatterOpened(true)}>
+        {t('hosted.income.matterChange')}
+      </button>
+    </div>
+  ) : (
     <div className="form-group">
       <label className="form-label" htmlFor="hosted-income-matter">
         {t('hosted.income.matter')}
@@ -419,7 +437,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, i
             value={field.value}
             onChange={field.onChange}
             placeholder={t('hosted.income.matterPlaceholder')}
-            canCreate={canAddClient(profile, writable)}
+            canCreate={canAddClient(profile, writable) && (!profile.managedInMalafat || profile.moneyInMtb3a === true)}
             currency={currency}
             onCreatingChange={picks.track}
           />

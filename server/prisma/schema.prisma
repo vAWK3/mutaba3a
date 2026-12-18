@@ -222,6 +222,9 @@ model Organization {
   /// MUT-594 (ADR-254 D2): this firm's members come from Malafat's sync, since this instant; null = managed here.
   /// On such a firm an OWNER-role member (a partner) owns the profile (ADR-245 override), and members are read-only.
   memberSyncAt            DateTime?
+  /// MUT-1899 (ADR-662 d7): the operator's switch for a Malafat-synced profile: since this instant MTB3A owns its money
+  /// (writer of record is not Malafat, the money guards open). Members stay Malafat's. Null = Malafat's ledger, as before.
+  moneyOwnerMtb3aAt       DateTime?
   /// MUT-300, retired by MUT-960 (ADR-512): nothing reads or writes these two (or firmEnabledAt); dropped next release.
   firmRequestedAt         DateTime?
   firmRequestedByUserId   String?      @db.Uuid
@@ -4487,9 +4490,11 @@ model PartnerEvent {
   provider       IntegrationProvider
   integrationId  String              @db.Uuid
   organizationId String              @db.Uuid
-  /// business_identity.changed
+  /// business_identity.changed | customer.changed | matter.created
   type           String              @db.VarChar(64)
   version        Int
+  /// MUT-1899: the customer or project of customer.changed / matter.created
+  entityId       String?             @db.Uuid
   createdAt      DateTime
   deliveredAt    DateTime?
 

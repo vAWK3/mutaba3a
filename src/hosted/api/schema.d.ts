@@ -53270,6 +53270,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/organizations/{organizationId}/money-owner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let MTB3A own the money of a Malafat-synced profile, or give it back (MUT-1899, ADR-662)
+         * @description On, the profile’s money (income, expenses, statements, the invoice inbox) is written here as on any Business; its members stay Malafat’s. Off returns it to Malafat’s ledger rules. Audited.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organizationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OperatorMoneyOwnerRequest"];
+                };
+            };
+            responses: {
+                /** @description The switch as it now stands */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorMoneyOwner"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator (or, on a decision, no review for this user) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT with details.reason NOT_MALAFAT_FED: no CONNECTED Malafat integration on this profile */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/organizations/{organizationId}/integrations/{provider}": {
         parameters: {
             query?: never;
@@ -72133,6 +72214,7 @@ export interface components {
             team: boolean;
             business: boolean;
             managedInMalafat: boolean;
+            moneyInMtb3a: boolean;
             role: components["schemas"]["MembershipRole"];
             requireApproval: boolean;
             closedThroughMonth: string | null;
@@ -74487,6 +74569,7 @@ export interface components {
             optionalScopes: components["schemas"]["Scope"][];
             missingOptionalScopes: components["schemas"]["Scope"][];
             integration: components["schemas"]["Integration"];
+            moneyInMtb3a: boolean;
             server: {
                 version: string;
                 /** @enum {string} */
@@ -76760,6 +76843,7 @@ export interface components {
             notes: string | null;
             vatTreatment: components["schemas"]["VatTreatment"] & unknown;
             taxId: string | null;
+            noTaxId: boolean;
             address: string | null;
             country: string | null;
             /** @enum {string} */
@@ -76808,6 +76892,8 @@ export interface components {
             kind?: components["schemas"]["CustomerKind"];
             contactName?: string;
             externalReference?: components["schemas"]["ExternalReference"];
+            /** Format: uuid */
+            linkTo?: string;
         };
         CustomerPage: {
             items: components["schemas"]["Customer"][];
@@ -77098,6 +77184,8 @@ export interface components {
             endOn?: string;
             notes?: string;
             externalReference?: components["schemas"]["ExternalReference"];
+            /** Format: uuid */
+            linkTo?: string;
         };
         ProjectPage: {
             items: components["schemas"]["Project"][];
@@ -83977,6 +84065,10 @@ export interface components {
             billToYou: boolean;
             /** @description The VAT rate read is neither 0 nor the standard rate: confirm it. */
             rateUnusual: boolean;
+            /** @description MUT-2210: the document is marked as a draft: suggestion `draft`, skipped by default. Since 1.478.0-mut2210. */
+            draft: boolean;
+            /** @description MUT-2210: the document is marked «copy true to original»; of an entry that already holds an invoice it is suggested `duplicate`. Since 1.478.0-mut2210. */
+            copy: boolean;
             suggestion: components["schemas"]["IncomeInvoiceSuggestion"];
             /** @description MUT-509: the client approve would use when no client is sent: the profile’s oldest active client with the billed-to registration number, else its one active client with the billed-to name (case, diacritics and punctuation folded). Null when approve would create a new client, when nothing billed-to was read, for a supplier’s bill, and once the item is no longer To review. */
             matchedCustomer: {
@@ -84021,7 +84113,7 @@ export interface components {
         IncomeInvoiceDocType: "TAX_INVOICE" | "INVOICE_RECEIPT" | "RECEIPT" | "CREDIT_NOTE" | "DAILY_SUMMARY" | null;
         IncomeInvoiceSuggestion: {
             /** @enum {string} */
-            action: "attach" | "settle" | "add" | "daily" | "credit" | "duplicate" | "move_to_receipts";
+            action: "attach" | "settle" | "add" | "daily" | "credit" | "duplicate" | "move_to_receipts" | "draft";
             candidates: {
                 /** @enum {string} */
                 entryKind: "OWED" | "RECEIVED";
@@ -85949,10 +86041,18 @@ export interface components {
         PartnerEvent: {
             /** @description Orders the feed. Pass the last one you handled as `after`. */
             seq: number;
-            /** @enum {string} */
-            type: "business_identity.changed";
+            /**
+             * @description MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. Ignore a type you do not know.
+             * @enum {string}
+             */
+            type: "business_identity.changed" | "customer.changed" | "matter.created";
             /** Format: uuid */
             profileId: string;
+            /**
+             * Format: uuid
+             * @description The customer or project of an entity event; null for business_identity.changed. Since 1.480.0-mut1899.
+             */
+            entityId: string | null;
             /** @description The version the change produced; re-read when yours is older. */
             version: number;
             /** Format: date-time */
@@ -86121,6 +86221,19 @@ export interface components {
         RevokeEntitlementGrantResponse: {
             grant: components["schemas"]["EntitlementGrant"];
             revoked: boolean;
+        };
+        OperatorMoneyOwner: {
+            /** Format: uuid */
+            organizationId: string;
+            tenantId: string;
+            /**
+             * Format: date-time
+             * @description Null = off: Malafat’s ledger rules apply; set = MTB3A owns this profile’s money since then
+             */
+            moneyOwnerMtb3aAt: string | null;
+        };
+        OperatorMoneyOwnerRequest: {
+            enabled: boolean;
         };
         OperatorConnectPartnerResponse: {
             integration: components["schemas"]["Integration"];

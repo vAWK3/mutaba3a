@@ -225,6 +225,22 @@ describe('outsideProfiles (review: firms you staff)', () => {
   });
 });
 
+describe('outsideProfiles (MUT-2120: a hidden Personal)', () => {
+  const personal = { ...hosted('personal'), isPersonalDefault: true } as HostedProfile;
+  const hiding = { billingStanding: 'open', user: { personalHidden: true } } as unknown as Me;
+
+  it('leaves a hidden Personal out, with or without a verdict', () => {
+    const counted = verdict({ profiles: [profile({ ...nal, profileId: 'a' })], unavailable: [] });
+    expect(outsideProfiles([hosted('a'), hosted('firm'), personal], counted, hiding).map((p) => p.id)).toEqual(['firm']);
+    expect(outsideProfiles([hosted('a'), personal], null, hiding).map((p) => p.id)).toEqual(['a']);
+  });
+
+  it('keeps Personal while it is shown', () => {
+    const shown = { billingStanding: 'open', user: { personalHidden: false } } as unknown as Me;
+    expect(outsideProfiles([hosted('a'), personal], null, shown).map((p) => p.id)).toEqual(['a', 'personal']);
+  });
+});
+
 describe('verdictAllLocked (review)', () => {
   it('is true when every counted profile is locked, though a staffed firm keeps the person open', () => {
     expect(verdictAllLocked(verdict({ profiles: [], unavailable: [{ profileId: 'a', name: 'A', code: 'SUBSCRIPTION_LAPSED' }] }))).toBe(true);
