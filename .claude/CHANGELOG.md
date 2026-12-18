@@ -37,6 +37,10 @@
 - Why: the buyer's expense app fills an expense from one scan (iCount's convention plus `alloc`, ADR-673).
 - Changed: `issuing/iqr.ts` (payload), `pdf/iqr-block.ts` (the QR row, page 1, both looks), `hasIqr` on issued documents (migration `20261218220000_mut2017_issued_iqr`, answered by the API), kill switch `ISSUED_IQR` (default on, terraform `issued_iqr`), analytics `document_issued.has_iqr` (2.213.0, API 1.493.0-mut2017).
 - Files: `server/src/issuing/iqr.ts`, `server/src/issuing/pdf/{iqr-block,model,layout,look}.ts`, `server/src/routes/issuing.ts`, `server/src/repositories/{ports,memory,prisma}.ts`, `server/prisma/`, `server/src/{config,index,app,app-shell}.ts`, `docs/analytics/events.json`, `server/src/issuing/pdf/__tests__/iqr.test.ts`.
+## 2026-12-18 - API (MUT-2018, epic MUT-2005): a received receipt's iQR fills the expense exactly
+- Why: documents carrying an iQR (MUT-2017, iCount) should fill vendor, number, date, total and VAT with no guessing (ADR-674).
+- Changed: `receipts/extract/qr-iqr.ts` (`parseIqr`), registered after the TLV parser in `QR_PARSERS`; fields vendor name, registration number, document number, date, allocation number, currency, total (sum + VAT; a receipt's sum is its total) and VAT, all `source: qr`, confidence 1. No API, schema or analytics change.
+- Files: `server/src/receipts/extract/{qr-iqr,qr}.ts`, tests `server/src/receipts/extract/__tests__/{qr-iqr,qr}.test.ts`.
 
 ## 2026-12-18 - Portal (MUT-2139) + QA specs: Suggested shows on an empty Categories drawer; 7 release-QA spec-drift fixes
 

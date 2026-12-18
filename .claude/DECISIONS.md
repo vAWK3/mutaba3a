@@ -12190,3 +12190,12 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 4. **Registration number from the existing setting** (`UNIFORM_FILE_REGISTRATION_NUMBER`, MUT-567).
 
 **Consequences.** One additive migration, a 62 pt row on page 1 of every new document. Not done here: the release-qa decode feature (needs a QR decoder in the qa kit), `url` and `wht`.
+## ADR-674: A received receipt's iQR fills the expense exactly (MUT-2018, epic MUT-2005, 2026-12-18)
+
+**Context.** MUT-2017's documents (and iCount's) carry an iQR: JSON with the document's own data. The receipt reader already outranks printed text with an exact QR (MUT-490, ZATCA and JoFotara TLV). (ADR-674 is the next free number at build time; ADR-673 is MUT-2017's iQR writer on its own branch.)
+
+**Decisions.**
+1. **`parseIqr` is registered after `parseTlvQr`** in `QR_PARSERS` (a base64 TLV never starts with `{`). A payload is an iQR when it is a JSON object with `docnum` and a `doctype` or `provider`; anything else (not JSON, an array, another shape) is null and the printed text reads as before.
+2. **Fields, source `qr`, confidence 1**: `name` as vendor name (60 characters), `vat_id` as registration number (9 to 15 digits), `docnum` as document number, `date`, `alloc` as allocation number (9 digits), and the money group: `cur` (ILS when absent; one the API does not take reads no money), total, VAT. `sum` is before VAT, so total = `sum` + `vat`; a receipt (doctype 400) total = `sum`; without a readable VAT on a tax invoice the total is not known and is left out. Amounts are plain decimals with at most the currency's digits (JOD three); a bad number drops that field only.
+3. **Not read**: the rate and the withholding amount, because a receipt suggestion has no slot for either (a new expense column is outside this ticket); a foreign payload keeps its currency, which is what the review needs.
+4. **No flag, no log**: the parser only adds exact values where a QR exists, never logs, stores the payload nowhere (MUT-490). Not done: the OCR bench images with an iQR and the `qr_kind` field (no `receipt_read` event exists in the contract today).
