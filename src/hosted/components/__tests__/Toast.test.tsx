@@ -267,3 +267,61 @@ describe('toast lift (MUT-901)', () => {
     height.mockRestore();
   });
 });
+
+describe('Toast onClose (MUT-2206)', () => {
+  function Undoable({ onClose, onAction }: { onClose: () => void; onAction: () => void }) {
+    const show = useToast();
+    return (
+      <>
+        <button type="button" onClick={() => show('Expense deleted', { tone: 'info', motion: 'undo', action: { label: 'Undo', onAction }, onClose })}>
+          go
+        </button>
+        <button type="button" onClick={() => show('Saved', { tone: 'info' })}>
+          other
+        </button>
+      </>
+    );
+  }
+  beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+  afterEach(() => vi.useRealTimers());
+
+  it('runs once when the toast runs out', () => {
+    const onClose = vi.fn();
+    render(
+      <ToastProvider>
+        <Undoable onClose={onClose} onAction={vi.fn()} />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'go' }));
+    expect(onClose).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(7000));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs when another toast replaces it', () => {
+    const onClose = vi.fn();
+    render(
+      <ToastProvider>
+        <Undoable onClose={onClose} onAction={vi.fn()} />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'go' }));
+    fireEvent.click(screen.getByRole('button', { name: 'other' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('never runs when its action is used', () => {
+    const onClose = vi.fn();
+    const onAction = vi.fn();
+    render(
+      <ToastProvider>
+        <Undoable onClose={onClose} onAction={onAction} />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'go' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    act(() => vi.advanceTimersByTime(7000));
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});

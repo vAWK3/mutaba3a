@@ -1,5 +1,5 @@
 {
-  "version": "2.195.0",
+  "version": "2.196.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1812,7 +1812,7 @@
     },
     "books_check_record_deleted": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2091/MUT-2094: a record opened from the Books check was deleted after its confirm (the server answered 204).",
+      "description": "MUT-2091/MUT-2094: a record opened from the Books check was deleted after its confirm (the server answered 204). MUT-2206 (2.196.0): an expense delete is held behind its Undo toast and sent when the toast goes; this is sent then, never for a delete undone.",
       "properties": {
         "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "r16", "r17", "r18", "r19", "r20", "r21"], "description": "The finding's rule." },
         "record_kind": { "type": "enum", "values": ["expense", "receipt"], "description": "Which record was deleted." }
@@ -1824,6 +1824,15 @@
       "properties": {
         "rule": { "type": "enum", "values": ["r2"], "description": "The finding's rule." },
         "left": { "type": "enum", "values": ["one", "two", "three_plus"], "description": "How many receipts the group kept." }
+      }
+    },
+    "books_check_record_undone": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2206 (2.196.0): Undo on the toast after an expense opened from the Books check was edited (the previous values are back, the server answered 200) or deleted (the held delete was never sent).",
+      "properties": {
+        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "r16", "r17", "r18", "r19", "r20", "r21"], "description": "The finding's rule." },
+        "record_kind": { "type": "enum", "values": ["expense"], "description": "The record put back." },
+        "undid": { "type": "enum", "values": ["edit", "delete"], "description": "What the Undo took back." }
       }
     },
     "books_check_returned": {

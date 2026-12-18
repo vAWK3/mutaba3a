@@ -6913,6 +6913,11 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `src/hosted/data/__tests__/booksCheckRules.test.ts`: an R2 row with differing amounts has no action.
 - QA owed: `portal.books-check.same-number-amounts`.
 
+## MUT-2206, MUT-2207: Books check Undo and the open record in the address
+- `BooksCheckUndoUrl.test.tsx`: open puts `record` + `finding` in the address; Back closes and keeps the findings; a reload reopens; Close and Esc (after a reload) leave no entry; a 404 clears the param; a malformed param opens nothing; edit Undo PATCHes the previous amount+currency with If-Match (event `undid: edit`); delete Undo sends nothing and the row is back (event `undid: delete`, no `deleted`); `pagehide` sends the held delete with keepalive; an accountant's client book renders and opens a record read-only.
+- `Toast.test.tsx`: `onClose` runs on timeout and on replace, never after the action. `expenseRevert.test.ts`: money pair, cleared fields, VAT, empty.
+- QA (not recorded, sprint): `portal.books-check.record-address`, `undo-record`; phone `ios.receipts.books-check-records` gains the Undo steps.
+
 ## MUT-2091: Books check records open over the page (pick B)
 - Server `routes-books-check.test.ts`: `excludeReceiptIds` files the rest and leaves the removed receipt To review; NOTHING_LEFT, NOT_IN_GROUP, NOT_A_GROUP refusals.
 - Portal `BooksCheckRecords.test.tsx`: the expense opens in its drawer (event), Save re-checks with Saved (event `changed`), Delete keeps its confirm then re-checks, read-only opens with no Save/Delete/Ignore, a deleted record reads Deleted, R2 Remove (excluded on apply, Undo, two-with-no-expense ignores the row), the receipt drawer's Delete.

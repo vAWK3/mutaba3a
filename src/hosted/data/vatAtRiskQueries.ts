@@ -10,12 +10,13 @@ import { needsReceiptKey } from './bankStatementQueries';
  */
 export const vatAtRiskKey = (profileId: string) => [...needsReceiptKey(profileId), 'vat-at-risk'] as const;
 
-export function useVatAtRisk(profileId: string) {
+/** `profileId` null (an accountant's client book, no profile open): nothing is read. */
+export function useVatAtRisk(profileId: string | null) {
   const local = useIsLocalMode();
   return useQuery({
-    queryKey: vatAtRiskKey(profileId),
-    queryFn: ({ signal }) => api.vatAtRisk(profileId, signal),
-    enabled: !local,
+    queryKey: vatAtRiskKey(profileId ?? ''),
+    queryFn: ({ signal }) => api.vatAtRisk(profileId!, signal),
+    enabled: !local && profileId !== null,
     staleTime: 30_000,
     retry: false,
   });

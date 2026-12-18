@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Navigate, useNavigate } from '@tanstack/react-router';
+import { Navigate, useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { useAccountDrawers } from '../../shell/AccountDrawers';
 import { useLanguage } from '../../../lib/i18n/core';
 import { Button } from '../../../components/ui/Button';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
-import { ApiError, type BooksCheckLatest, type BooksCheckWindow } from '../../api/client';
+import { ApiError, type BooksCheckLatest, type BooksCheckWindow, type Expense } from '../../api/client';
 import { trackBooksCheck, trackPortal } from '../../analytics/portalAnalytics';
 import { profilePagePath } from '../../shell/youRoutes';
 import { Skeleton } from '../../components/QueryView';
@@ -34,11 +34,15 @@ import { useOnline } from '../../data/useOnline';
 import { useQueryClient } from '@tanstack/react-query';
 import { formatRunTime } from './booksCheckFormat';
 import { Amount, CandidateList, Chip, GroupTitle, RecordLine, ReportGroup, Spinner, StateScene } from './BooksCheckParts';
-import { ExpenseDrawer } from '../../components/ExpenseDrawer';
+import { ExpenseDrawer, type ExpenseEditUndo } from '../../components/ExpenseDrawer';
+import { useExpense, useUpdateExpense } from '../../data/expenseQueries';
+import { holdExpenseDelete } from '../../data/heldExpenseDelete';
+import { useReceipt } from '../../data/receiptQueries';
+import { recordOf, recordParam, type BooksCheckSearch, type RecordRef } from './recordSearch';
 import { ReceiptReviewDrawer } from '../views/ReceiptReview';
 import { changedFieldsEvent, removedRow, removedLeftBucket } from './recordChanges';
 import { PairCard, type PairState } from './PairCard';
-import { useMe, useProfile } from '../../session/me';
+import { useMe, useOptionalProfile } from '../../session/me';
 import { useAccountWord } from '../../data/useAccountWord';
 import { useCauseText } from './useCauseText';
 import { useR17Text } from './useR17Text';
@@ -128,7 +132,12 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
   // MUT-1662: R14 is a write-off surface: it hides with WRITE_OFF.
   const writeOffOn = useWriteOffOn();
   // MUT-1903: R15 waits for its row (the Form 101 employer surfaces, MUT-1905); the server sends it only while FORM_101 is on.
-  const findings = useMemo(() => (data.findings ?? []).filter((f) => (f.rule !== 'R14' || writeOffOn) && f.rule !== 'R15'), [data.findings, writeOffOn]);
+  // MUT-2206: a row whose expense is being deleted (held behind its Undo toast) is hidden until Undo or the next check.
+  const [heldIds, setHeldIds] = useState<ReadonlySet<string>>(new Set());
+  const findings = useMemo(
+    () => (data.findings ?? []).filter((f) => (f.rule !== 'R14' || writeOffOn) && f.rule !== 'R15' && !f.expenseIds.some((id) => heldIds.has(id))),
+    [data.findings, writeOffOn, heldIds],
+  );
   const [expanded, setExpanded] = useState<ReadonlySet<Kind>>(new Set());
   const allGroups = useMemo(() => groupsOf(findings, data.subjects, expanded), [findings, data.subjects, expanded]);
   // R8 pairs are cards in their own section (layout A, no detail pane); every other group is the list beside the pane.
@@ -148,11 +157,23 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
   }, [allGroups, changedIds]);
   const [chosenExpense, setChosenExpense] = useState<Record<string, string>>({});
   const [dismissedOpen, setDismissedOpen] = useState(false);
-  // MUT-2091 (pick B): the record open in its drawer over the page, R2 receipts taken out of their group, rows re-checking.
-  const [record, setRecord] = useState<{ of: Side['of']; id: string; row: Row } | null>(null);
+  // MUT-2091 (pick B): R2 receipts taken out of their group, rows re-checking. MUT-2207: the record open in its drawer is
+  // in the address (`?record=…&finding=…`), so Back closes it and a reload opens it again.
+  const search = useSearch({ strict: false }) as BooksCheckSearch;
+  const router = useRouter();
+  const recordRef = recordOf(search.record);
+  const record = recordRef && !heldIds.has(recordRef.id) ? recordRef : null;
+  const recordRow = search.finding ? (allGroups.flatMap((g) => g.rows).find((r) => r.id === search.finding) ?? null) : null;
+  // Whether this page pushed the open record's history entry: closing then goes back, leaving no entry behind.
+  const pushed = useRef(false);
+  useEffect(() => {
+    if (!recordRef) pushed.current = false;
+  }, [recordRef]);
   const [removed, setRemoved] = useState<Readonly<Record<string, readonly string[]>>>({});
   const [checkingIds, setCheckingIds] = useState<ReadonlySet<string>>(new Set());
-  const profile = useProfile();
+  // MUT-2206: an accountant's client book has no profile open (useProfile would throw there).
+  const profile = useOptionalProfile();
+  const updateExpense = useUpdateExpense(profileId);
 
   const shownPairs = useMemo(() => {
     const rows = pairRows.filter((r) => !leavingPairs.has(r.id));
@@ -306,8 +327,8 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
   const onOpen = (row: Row) => {
     const action = row.action;
     // MUT-2091: a next step that is the record itself opens it over the page.
-    if (action.type === 'review') setRecord({ of: 'receipt', id: action.receiptId, row });
-    else if (action.type === 'expense') setRecord({ of: 'expense', id: action.expenseId, row });
+    if (action.type === 'review') showRecord(row, { of: 'receipt', id: action.receiptId });
+    else if (action.type === 'expense') showRecord(row, { of: 'expense', id: action.expenseId });
     else if (action.type === 'bill') void navigate({ to: `/p/${profileId}/expenses`, search: { view: 'bills', bill: action.billId, ...(action.pane ? { billPane: action.pane } : {}) } } as never);
     else if (action.type === 'statement') void navigate({ to: `/p/${profileId}/expenses/statements${action.readId ? `/${action.readId}` : ''}` } as never);
     else if (action.type === 'cheque') void navigate({ to: `/p/${profileId}/expenses`, search: { view: 'clear' } } as never);
@@ -325,15 +346,39 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
     }
   };
 
+  /** MUT-2207: opening pushes a history entry; closing goes back over it, or (opened by a reload) replaces the address. */
+  const showRecord = (row: Row, ref: RecordRef) => {
+    pushed.current = true;
+    void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, record: recordParam(ref), finding: row.id }) } as never);
+  };
+  const closeRecord = () => {
+    if (pushed.current) {
+      pushed.current = false;
+      router.history.back();
+      return;
+    }
+    void navigate({
+      to: '.',
+      replace: true,
+      search: (prev: Record<string, unknown>) => {
+        const rest = { ...prev };
+        delete rest.record;
+        delete rest.finding;
+        return rest;
+      },
+    } as never);
+  };
+
   const openRecord = (row: Row, side: Pick<Side, 'of' | 'id'>) => {
     trackBooksCheck('books_check_record_opened', { rule: ruleEvent(row.finding.rule), record_kind: side.of, read_only: String(readOnly) });
-    setRecord({ of: side.of, id: side.id, row });
+    showRecord(row, { of: side.of, id: side.id });
   };
 
   /** MUT-2091: a record changed in its drawer: its row re-checks itself (a new run); offline or a failed run, it reads Changed since the check. */
-  const recheck = (row: Row) => {
+  const recheck = (row: Row | null) => {
     const mark = (set: ReadonlySet<string>, on: boolean) => {
       const next = new Set(set);
+      if (!row) return next;
       if (on) next.add(row.id);
       else next.delete(row.id);
       return next;
@@ -347,16 +392,80 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
     });
   };
 
-  const onRecordSaved = (row: Row, changed: readonly string[]) => {
-    trackBooksCheck('books_check_record_edited', { rule: ruleEvent(row.finding.rule), record_kind: 'expense', changed: changedFieldsEvent(changed) });
-    showToast(t('hosted.booksCheck.toast.saved'), { tone: 'info' });
+  const ruleOf = (row: Row | null) => (row ? ruleEvent(row.finding.rule) : null);
+
+  /** MUT-2206: Undo puts back the fields the edit changed (If-Match on the saved version), then the row re-checks. */
+  const undoEdit = (row: Row | null, expenseId: string, undo: ExpenseEditUndo) =>
+    updateExpense.mutate(
+      { expenseId, body: undo.body, version: undo.version },
+      {
+        onSuccess: () => {
+          const rule = ruleOf(row);
+          if (rule) trackBooksCheck('books_check_record_undone', { rule, record_kind: 'expense', undid: 'edit' });
+          showToast(t('hosted.booksCheck.toast.undone'), { tone: 'info' });
+          recheck(row);
+        },
+        onError: (error) => showToast(t(error instanceof ApiError && (error.status === 409 || error.status === 412) ? 'hosted.booksCheck.changed' : 'hosted.booksCheck.failed')),
+      },
+    );
+
+  const onRecordSaved = (row: Row | null, expenseId: string, changed: readonly string[], undo: ExpenseEditUndo) => {
+    const rule = ruleOf(row);
+    if (rule) trackBooksCheck('books_check_record_edited', { rule, record_kind: 'expense', changed: changedFieldsEvent(changed) });
+    const canUndo = !readOnly && Object.keys(undo.body).length > 0;
+    showToast(t('hosted.booksCheck.toast.saved'), { tone: 'info', ...(canUndo ? { motion: 'undo' as const, action: { label: t('hosted.booksCheck.undo'), onAction: () => undoEdit(row, expenseId, undo) } } : {}) });
     recheck(row);
   };
 
-  const onRecordDeleted = (row: Row, of: Side['of']) => {
-    setRecord(null);
-    trackBooksCheck('books_check_record_deleted', { rule: ruleEvent(row.finding.rule), record_kind: of });
-    showToast(t(of === 'expense' ? 'hosted.booksCheck.toast.expenseDeleted' : 'hosted.booksCheck.toast.receiptDeleted'), { tone: 'info' });
+  /**
+   * MUT-2206: Delete is held behind its Undo toast: the row hides at once, nothing is sent while Undo is up, and the
+   * delete goes when the toast goes (or as the tab closes). Undo shows the row again with the expense untouched.
+   */
+  const onHoldDelete = (row: Row | null, expense: Expense) => {
+    const id = expense.id;
+    const unhide = () =>
+      setHeldIds((current) => {
+        const next = new Set(current);
+        next.delete(id);
+        return next;
+      });
+    const held = holdExpenseDelete({
+      profileId,
+      expenseId: id,
+      queryClient,
+      onDeleted: () => {
+        const rule = ruleOf(row);
+        if (rule) trackBooksCheck('books_check_record_deleted', { rule, record_kind: 'expense' });
+        recheck(row);
+      },
+      onFailed: () => {
+        unhide();
+        showToast(t('hosted.booksCheck.failed'));
+      },
+    });
+    setHeldIds((current) => new Set([...current, id]));
+    showToast(t('hosted.booksCheck.toast.expenseDeleted'), {
+      tone: 'info',
+      motion: 'undo',
+      action: {
+        label: t('hosted.booksCheck.undo'),
+        onAction: () => {
+          held.cancel();
+          unhide();
+          const rule = ruleOf(row);
+          if (rule) trackBooksCheck('books_check_record_undone', { rule, record_kind: 'expense', undid: 'delete' });
+        },
+      },
+      onClose: held.send,
+    });
+  };
+
+  const onRecordDeleted = (row: Row | null, of: Side['of']) => {
+    closeRecord();
+    if (of === 'expense') return;
+    const rule = ruleOf(row);
+    if (rule) trackBooksCheck('books_check_record_deleted', { rule, record_kind: of });
+    showToast(t('hosted.booksCheck.toast.receiptDeleted'), { tone: 'info' });
     recheck(row);
   };
 
@@ -555,6 +664,7 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
         {selected && (
           <Pane
             key={selected.id}
+            profileId={profileId}
             row={selected}
             changed={shownChanged.has(selected.id)}
             checking={checkingIds.has(selected.id)}
@@ -601,32 +711,35 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
         </section>
       )}
       {dismissedList}
+      {record && <MissingRecord profileId={profileId} record={record} onGone={closeRecord} />}
       {record?.of === 'expense' && (
         <ExpenseDrawer
           key={record.id}
           profileId={profileId}
           mode="edit"
           expenseId={record.id}
-          timezone={profile.timezone}
-          firm={profile.business}
-          defaultCurrency={profile.defaultCurrency}
+          timezone={profile?.timezone}
+          firm={profile?.business ?? false}
+          defaultCurrency={profile?.defaultCurrency}
           readOnly={readOnly}
-          onClose={() => setRecord(null)}
-          onSaved={(_id, changed) => onRecordSaved(record.row, changed)}
-          onDeleted={() => onRecordDeleted(record.row, 'expense')}
+          onClose={closeRecord}
+          onSaved={(id, changed, undo) => onRecordSaved(recordRow, id, changed, undo)}
+          {...(readOnly ? {} : { holdDelete: (expense: Expense) => onHoldDelete(recordRow, expense) })}
+          onDeleted={() => onRecordDeleted(recordRow, 'expense')}
         />
       )}
       {record?.of === 'receipt' && (
         <ReceiptReviewDrawer
           key={record.id}
+          profileId={profileId}
           receiptId={record.id}
           readOnly={readOnly}
-          onClose={() => setRecord(null)}
+          onClose={closeRecord}
           onDone={() => {
-            setRecord(null);
-            recheck(record.row);
+            closeRecord();
+            recheck(recordRow);
           }}
-          onDeleted={() => onRecordDeleted(record.row, 'receipt')}
+          onDeleted={() => onRecordDeleted(recordRow, 'receipt')}
         />
       )}
       <input ref={fileInput} type="file" hidden data-testid="books-check-add-receipt" accept="image/jpeg,image/png,application/pdf" onChange={(e) => {
@@ -639,6 +752,7 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
 }
 
 function Pane({
+  profileId,
   row,
   changed,
   checking,
@@ -655,6 +769,7 @@ function Pane({
   onDismiss,
   onCheckAgain,
 }: {
+  profileId: string;
   row: Row;
   changed: boolean;
   checking: boolean;
@@ -678,7 +793,7 @@ function Pane({
   const choosing = row.candidates.length > 1 && !row.exact;
   // The expense side is picked in the list below, so the pair shows the receipt and the chosen expense.
   const sides = choosing ? row.sides.filter((side) => side.of !== 'expense') : row.sides;
-  const accountWord = useAccountWord(useProfile().id);
+  const accountWord = useAccountWord(profileId);
   const actionVars = 'vars' in action && action.vars ? { ...action.vars, ...(action.vars.accountId !== undefined ? { account: accountWord(action.vars.accountId) ?? '' } : {}) } : {};
   const label = action.type === 'none' ? '' : t(`hosted.booksCheck.${action.labelKey}`, actionVars);
   // MUT-2091 (R2): a receipt comes out of the group while two or more are left (one left with no expense ends the group).
@@ -764,4 +879,30 @@ function Teaser({ data, accountant, header, offline }: { data: BooksCheckLatest;
       </section>
     </div>
   );
+}
+
+/** MUT-2207: an address naming a record that no longer exists opens no drawer; the page clears the param. */
+function MissingRecord({ profileId, record, onGone }: { profileId: string; record: RecordRef; onGone: () => void }) {
+  return record.of === 'expense' ? <ExpenseProbe profileId={profileId} id={record.id} onGone={onGone} /> : <ReceiptProbe profileId={profileId} id={record.id} onGone={onGone} />;
+}
+
+function useGone(error: unknown, onGone: () => void) {
+  const gone = error instanceof ApiError && error.status === 404;
+  const latest = useRef(onGone);
+  useEffect(() => {
+    latest.current = onGone;
+  });
+  useEffect(() => {
+    if (gone) latest.current();
+  }, [gone]);
+}
+
+function ExpenseProbe({ profileId, id, onGone }: { profileId: string; id: string; onGone: () => void }) {
+  useGone(useExpense(profileId, id).error, onGone);
+  return null;
+}
+
+function ReceiptProbe({ profileId, id, onGone }: { profileId: string; id: string; onGone: () => void }) {
+  useGone(useReceipt(profileId, id).error, onGone);
+  return null;
 }
