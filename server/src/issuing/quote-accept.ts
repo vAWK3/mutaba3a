@@ -82,19 +82,19 @@ export function uaFamilyOf(userAgent: string | undefined | null): string {
   return [browser ?? 'other', os].filter(Boolean).join('-');
 }
 
-export const DAYS_TO_ACCEPT_BUCKETS = ['0', '1', '2-3', '4-7', '8-14', '15-30', '31+'] as const;
+export const DAYS_TO_ACCEPT_BUCKETS = ['same_day', 'one_day', 'two_to_three', 'four_to_seven', 'eight_to_fourteen', 'fifteen_to_thirty', 'over_thirty'] as const;
 export type DaysToAcceptBucket = (typeof DAYS_TO_ACCEPT_BUCKETS)[number];
 
 /** Days from the quote's date to `today`, bucketed for analytics (never the dates themselves). */
 export function daysToAcceptBucket(documentDate: string, today: string): DaysToAcceptBucket {
   const days = Math.max(0, dayNumber(today) - dayNumber(documentDate));
-  if (days < 1) return '0';
-  if (days < 2) return '1';
-  if (days <= 3) return '2-3';
-  if (days <= 7) return '4-7';
-  if (days <= 14) return '8-14';
-  if (days <= 30) return '15-30';
-  return '31+';
+  if (days < 1) return 'same_day';
+  if (days < 2) return 'one_day';
+  if (days <= 3) return 'two_to_three';
+  if (days <= 7) return 'four_to_seven';
+  if (days <= 14) return 'eight_to_fourteen';
+  if (days <= 30) return 'fifteen_to_thirty';
+  return 'over_thirty';
 }
 
 /** The server's events for quote links (docs/analytics/events.json `serverEvents`): codes and buckets only, no identifiers. */

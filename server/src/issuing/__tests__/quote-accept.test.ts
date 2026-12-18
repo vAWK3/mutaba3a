@@ -45,9 +45,9 @@ describe('the rest', () => {
   });
 
   it('buckets the days to accept', () => {
-    expect(daysToAcceptBucket('2026-11-06', '2026-11-06')).toBe('0');
-    expect(daysToAcceptBucket('2026-11-06', '2026-11-09')).toBe('2-3');
-    expect(daysToAcceptBucket('2026-11-06', '2026-12-20')).toBe('31+');
+    expect(daysToAcceptBucket('2026-11-06', '2026-11-06')).toBe('same_day');
+    expect(daysToAcceptBucket('2026-11-06', '2026-11-09')).toBe('two_to_three');
+    expect(daysToAcceptBucket('2026-11-06', '2026-12-20')).toBe('over_thirty');
   });
 
   it('statement links keep their token after the shared helper (no link turns off)', () => {

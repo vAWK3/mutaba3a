@@ -3106,14 +3106,14 @@
       "description": "MUT-2012 (contract 2.203.0): a share link to a business paper was made. Never the link, the file name or a number.",
       "properties": {
         "kind": {"type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence"], "description": "The paper's kind."},
-        "expires_days": {"type": "enum", "values": ["1", "7", "30"], "description": "How long the link works."}
+        "expires_days": {"type": "integer", "description": "How long the link works, in days: 1, 7 or 30."}
       }
     },
     "document_repeat_set": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-2008 (epic MUT-2005, ADR-657; contract 2.203.0): a repeat schedule was made (POST /v1/repeat-schedules answered). Never the customer, an amount or a date.",
       "properties": {
-        "interval": {"type": "enum", "values": ["1", "2", "12"], "description": "Months between dates."},
+        "interval": {"type": "integer", "description": "Months between dates: 1, 2 or 12."},
         "from": {"type": "enum", "values": ["document", "draft"], "description": "Made from an issued document or from the drawer's draft."},
         "end": {"type": "enum", "values": ["none", "date", "count"], "description": "How it ends."}
       }
@@ -3366,7 +3366,7 @@
     "quote_accepted": {
       "description": "MUT-2010 (ADR-655; contract 2.203.0): sent by the API when a customer accepts a quote on its link (expired_attempt false), or tries to after its valid-until date (expired_attempt true, refused). A log line until the API has a PostHog client (as issuing's events). No person profile; never a name, a number, a profile or an amount.",
       "properties": {
-        "days_to_accept_bucket": {"type": "enum", "values": ["0", "1", "2-3", "4-7", "8-14", "15-30", "31+"], "description": "Days from the quote's date to the acceptance (or the attempt), bucketed."},
+        "days_to_accept_bucket": {"type": "enum", "values": ["same_day", "one_day", "two_to_three", "four_to_seven", "eight_to_fourteen", "fifteen_to_thirty", "over_thirty"], "description": "Days from the quote's date to the acceptance (or the attempt), bucketed."},
         "expired_attempt": {"type": "boolean", "description": "The attempt came after the valid-until date and was refused."},
         "environment": {"type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)."}
       }
@@ -3381,7 +3381,7 @@
     "business_paper_reminder_sent": {
       "description": "MUT-2012 (ADR-656; contract 2.203.0): sent by the API's daily sweep when a paper's expiry reminder went to its owners. A log line until the API has a PostHog client. Never the kind's holder, a file name or a date.",
       "properties": {
-        "threshold": {"type": "enum", "values": ["30", "7", "0"], "description": "Days before the expiry (0 = it lapsed)."},
+        "threshold": {"type": "enum", "values": ["days_30", "days_7", "lapsed"], "description": "Days before the expiry the reminder went (30 or 7), or lapsed (the day after it)."},
         "environment": {"type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)."}
       }
     },

@@ -34,6 +34,9 @@ export const PAPER_LINK_VIEWS_PER_MINUTE = 30;
 export const REMINDER_THRESHOLDS = [30, 7, 0] as const;
 export type ReminderThreshold = (typeof REMINDER_THRESHOLDS)[number];
 
+/** The contract's snake_case value of each threshold (docs/analytics/events.json `business_paper_reminder_sent.threshold`). */
+const REMINDER_EVENT_VALUE: Record<ReminderThreshold, 'days_30' | 'days_7' | 'lapsed'> = { 30: 'days_30', 7: 'days_7', 0: 'lapsed' };
+
 export type PaperState = 'ok' | 'expiring' | 'expired' | 'missing';
 
 const DAY_MS = 86_400_000;
@@ -84,7 +87,7 @@ export interface BusinessPaperEvents {
 }
 export function loggedBusinessPaperEvents(logger: { info(obj: object, msg: string): void }): BusinessPaperEvents {
   return {
-    reminderSent: (e) => logger.info({ event: 'business_paper_reminder_sent', ...e }, 'business_paper_reminder_sent'),
+    reminderSent: (e) => logger.info({ event: 'business_paper_reminder_sent', threshold: REMINDER_EVENT_VALUE[e.threshold] }, 'business_paper_reminder_sent'),
     linkViewed: (e) => logger.info({ event: 'business_paper_link_viewed', ...e }, 'business_paper_link_viewed'),
   };
 }

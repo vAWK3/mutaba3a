@@ -417,7 +417,7 @@ const PINNED_VERSIONS: Record<string, string> = {
   // MUT-2138: category_created place gains bill.
   '2.202.0': 'f179c76bd4d2e1fe56620adea0b05316dae5566fad22858b1df82fa530342aa0',
   // Integration of epic MUT-2005 (one bump): MUT-2056 has_order_ref; MUT-2006 customer_reminder_sent (place) and server customer_reminded; MUT-2007 saved items; MUT-2010 quote_link_created, quote_marked_accepted; MUT-2012 business_paper_*; MUT-2008 document_repeat_*, from_repeat; phone MUT-2215/2218/2221 saved_item_picked, cheque_bounce_sheet_opened. MUT-2020, 2021, 2022 (epic MUT-2248): landing_page_viewed, landing_tool_* and landing_app_cta_seen / landing_store_tapped; landing_cta_clicked gains from tool|feature|blog and placement.
-  '2.203.0': '631a271c28fb8479319d6d7a13f912b29d9a083a005f7d32c42ffb7443c3307c',
+  '2.203.0': 'd2a931199b10a182ead958942c150b2bc079a429b100ed9a6633d0804bf964a4',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -1021,6 +1021,19 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       home_statement_tapped: ['ios', 'android'],
       bell_opened: ['portal', 'ios', 'android'],
       bell_item_opened: ['portal', 'ios', 'android'],
+      // MUT-2005 integration: the epic's events (customer reminders, saved items, quote links, business papers, repeat schedules, phone picks).
+      saved_item_picked: ['ios', 'android'],
+      cheque_bounce_sheet_opened: ['ios', 'android'],
+      customer_reminder_sent: ['portal', 'ios', 'android'],
+      saved_item_created: ['portal', 'ios', 'android'],
+      saved_item_archived: ['portal', 'ios', 'android'],
+      quote_link_created: ['portal', 'ios', 'android'],
+      quote_marked_accepted: ['portal', 'ios', 'android'],
+      business_paper_saved: ['portal', 'ios', 'android'],
+      business_paper_shared: ['portal', 'ios', 'android'],
+      document_repeat_set: ['portal', 'ios', 'android'],
+      document_repeat_changed: ['portal', 'ios', 'android'],
+      document_repeat_skipped: ['portal', 'ios', 'android'],
     });
   });
 
@@ -1186,6 +1199,10 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
       lines_edited: 'boolean',
       lines_count: 'integer',
       type_offer: ['chip', 'more_types'],
+      // MUT-2056 / MUT-2007 / MUT-2008 (2.203.0, epic MUT-2005): the customer's order number was given, lines filled from saved items (a bucket), issued for a repeat date.
+      has_order_ref: 'boolean',
+      lines_from_saved: ['none', 'one', 'two_to_three', 'four_plus'],
+      from_repeat: 'boolean',
     });
     expect(shape('document_types_setting_changed')).toEqual({ doc_type: ['delivery_note'], on: 'boolean', was_source: ['inferred', 'person'] });
     expect(shape('document_issue_refused').code).toContain('document_type_off');
