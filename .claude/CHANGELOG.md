@@ -1,3 +1,7 @@
+## 2026-12-18 - Contract 2.193.0 (MUT-2164, epic MUT-2085): the phone's Statements section events
+- Changed: `home_statement_tapped {state}` (ios, android); `statement_day_set` and `home_add_action` also emitted by ios and android; `home_viewed` gains optional `late_statements`.
+- Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts` (pin and emitters).
+- Tests: the taxonomy test.
 ## 2026-12-18 - Docs + tests (MUT-2031, epic MUT-2025, ADR-644): personal profiles keep their own words, written down and pinned
 - Why: MUT-2025 changes what a business profile reads; a personal profile must not drift. The boundary was in four tickets' heads, not on paper.
 - Changed: ADR-644 (the kind decides words and rules; surfaces that branch and surfaces that never do); the portal's one `isBusinessProfile(profile)` in `data/profileKind.ts` (moved out of `taxIdentityRules.ts`; `ProfileEditForm` and `ProfilePage` import it from there); the server's second definition in `tax-identity/service.ts` now re-exports `personal-profile.ts`; glossary "Personal profiles" section (words already shipped, no new wording; one Arabic spelling TODO for Basel); CLAUDE.md's Owed line points to ADR-644.

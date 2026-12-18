@@ -1,5 +1,5 @@
 {
-  "version": "2.192.0",
+  "version": "2.193.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2759,7 +2759,8 @@
         "profile_kind": { "type": "enum", "values": ["business", "firm"], "description": "The kind of Home's profile." },
         "cards": { "type": "integer", "description": "How many Needs you cards the payload carried (0 to 8), nudges excluded." },
         "nudges": { "type": "integer", "description": "How many get-started nudges it carried (0 to 3)." },
-        "partial": { "type": "boolean", "description": "True when a card source failed or ran late (needsYou.status partial)." }
+        "partial": { "type": "boolean", "description": "True when a card source failed or ran late (needsYou.status partial)." },
+        "late_statements": { "type": "boolean", "description": "MUT-2164 (contract 2.193.0): true when the Home read had a statement the server calls LATE; absent where it sent no statements." }
       }
     },
     "home_card_shown": {
@@ -2801,15 +2802,22 @@
       }
     },
     "home_add_action": {
-      "emitters": ["portal"],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-2090 (epic MUT-2085, contract 2.189.0): an action in the Home Add lane was started (a file picked for, or the income drawer opened). Never an account, a name or a day.",
       "properties": {
         "action": { "type": "enum", "values": ["receipt", "statement", "income"], "description": "Which action: Add receipt, Add statement, Add income." },
         "due": { "type": "boolean", "description": "True when it is Add on a statement that was due or late; false otherwise." }
       }
     },
+    "home_statement_tapped": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2164 (epic MUT-2085, contract 2.193.0): a row of the phone Home's Statements section was opened (its day grid, or the statement waiting to be confirmed). Never the account, its digits or a day.",
+      "properties": {
+        "state": { "type": "enum", "values": ["late", "to_confirm", "due", "added"], "description": "The row's state when it was opened: the server's LATE, TO_CONFIRM, DUE (today, passed or later) or ADDED." }
+      }
+    },
     "statement_day_set": {
-      "emitters": ["portal"],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-2090 (epic MUT-2085, contract 2.189.0): the person saved an account's statement day, from its Home row or the account's own drawer. Never the day itself, the account or its digits.",
       "properties": {
         "source_before": { "type": "enum", "values": ["default", "learned", "chosen", "auto"], "description": "Where the expected day came from before: day 1 until learned, learned from uploads, chosen by the person; auto when the account's drawer only knows it was not chosen." },
