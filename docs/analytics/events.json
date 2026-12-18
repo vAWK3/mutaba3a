@@ -466,7 +466,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-2136 (epic MUT-1402, contract 2.201.0): a person added an expense category. Never its name.",
       "properties": {
-        "place": { "type": "enum", "values": ["expense_form", "receipt_review", "statement", "setup", "settings"], "description": "Where New category was used: a category picker in the expense form, in receipt review or on a statement row; the categories review; Categories in settings." },
+        "place": { "type": "enum", "values": ["expense_form", "receipt_review", "bill", "statement", "setup", "settings"], "description": "Where New category was used: a category picker in the expense form, in receipt review, in a bill or on a statement row; the categories review; Categories in settings." },
         "group": { "type": "enum", "values": ["workplace", "workers", "vehicles", "tech", "fees", "marketing", "wholesale", "services", "animals", "upkeep", "other"], "description": "The group it was put under (Under)." }
       }
     },

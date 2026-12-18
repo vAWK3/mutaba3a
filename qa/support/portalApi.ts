@@ -251,9 +251,24 @@ export function attachment(n: number, a: { filename: string; kind?: 'INVOICE' | 
  * A category as GET /v1/expense-categories answers it. MUT-464: a seeded one (`seeded` given) is named in the request's
  * Accept-Language, else the account's, as the server does; a typed one keeps `name` in both.
  */
-export function category(n: number, name: string, seeded?: { presetKey: string; ar: string }) {
-  return { id: uid(0xf, n), name, presetKey: seeded?.presetKey ?? null, color: null, archived: false, version: 1, createdAt: STAMP, updatedAt: STAMP, ...(seeded ? { nameAr: seeded.ar } : {}) };
+export function category(n: number, name: string, seeded?: { presetKey: string; ar: string; he?: string; group?: CategoryGroupSeed }) {
+  const group = seeded?.group ?? CATEGORY_GROUPS.other;
+  return { id: uid(0xf, n), name, presetKey: seeded?.presetKey ?? null, color: null, archived: false, group: { key: group.key, order: group.order, name: group.name }, icon: group.icon, version: 1, createdAt: STAMP, updatedAt: STAMP, ...(seeded ? { nameAr: seeded.ar, nameHe: seeded.he ?? seeded.ar } : {}) };
 }
+
+/** MUT-2138: a category group as the API answers it (`group`, and its header `icon`); `Other` is the default. */
+export interface CategoryGroupSeed {
+  key: string;
+  order: number;
+  name: string;
+  icon: string;
+}
+export const CATEGORY_GROUPS: Record<'workplace' | 'workers' | 'animals' | 'other', CategoryGroupSeed> = {
+  workplace: { key: 'workplace', order: 1, name: 'Workplace', icon: 'workplace' },
+  workers: { key: 'workers', order: 2, name: 'Workers', icon: 'employees' },
+  animals: { key: 'animals', order: 9, name: 'Animals', icon: 'animals' },
+  other: { key: 'other', order: 99, name: 'Other', icon: 'tag' },
+};
 
 interface StubReceipt {
   id: string;
@@ -613,6 +628,8 @@ export interface FakeApiSeed {
   payments?: StubPayment[];
   attachments?: ReturnType<typeof attachment>[];
   categories?: ReturnType<typeof category>[];
+  /** MUT-2139: GET /v1/expense-categories/offers answers this (the templates' add / restore / off); review and apply act on it. 404 without a seed. */
+  categoryOffers?: { groups: unknown[]; templates: Array<{ key: string; name: string; add: Array<{ presetKey: string; name: string; group: { key: string; order: number; name: string }; categoryId: string | null }>; restore: unknown[]; off: unknown[] }>; reviewedAt?: string | null };
   expenses?: StubExpense[];
   /** MUT-589: what GET /v1/expenses/{id}/move-preview lists (and the move answers); [] when absent. */
   expenseMoveChanges?: Array<{ field: string; from: string | null; to: string | null }>;
@@ -787,7 +804,7 @@ export interface FakeApiSeed {
    * ignored hide it, stop and accept end it; period-status reports the last answer (needs `reminders` for the route).
    */
   inviteOffer?: { slot?: 'after_save' | 'idle' | 'both' };
-  getStarted?: { steps: Array<'invoicing' | 'tax_authority' | 'scan' | 'accountant' | 'claude'>; done?: string[]; dismissed?: boolean };
+  getStarted?: { steps: Array<'invoicing' | 'tax_authority' | 'scan' | 'accountant' | 'claude' | 'categories'>; done?: string[]; dismissed?: boolean };
   /** MUT-740: a document has been issued, so the issuer's country is locked (the setup status says `countryLocked`). */
   countryLocked?: boolean;
   /** MUT-647: what reading an invoice issued elsewhere answers (default: a read invoice 3381 of 1,500.00). */
@@ -1286,6 +1303,7 @@ export class FakeApi {
   private readonly payments;
   private readonly attachments;
   private readonly categories;
+  private readonly categoryOffers;
   private readonly expenses;
   private readonly expenseMoveChanges;
   /** MUT-254 (A18): vendors as the server saves them, matched on a minimal exact key (case and spacing only). */
@@ -1507,6 +1525,7 @@ export class FakeApi {
     this.payments = [...(seed.payments ?? [])];
     this.attachments = [...(seed.attachments ?? [])];
     this.categories = [...(seed.categories ?? [])];
+    this.categoryOffers = seed.categoryOffers ? structuredClone(seed.categoryOffers) : null;
     this.expenses = [...(seed.expenses ?? [])];
     this.expenseMoveChanges = seed.expenseMoveChanges ?? [];
     this.conversions = [...(seed.conversions ?? [])];
@@ -2618,18 +2637,46 @@ export class FakeApi {
       if (found && sub === 'download') return json({ url: `${STORAGE}/${encodeURIComponent(found.filename)}`, expiresAt: '2026-10-15T12:15:00Z', filename: found.filename, mimeType: found.mimeType });
       return notFound();
     }
+    // MUT-2139: the offers, the Suggested block's apply and the review (one write); the review ticks Get started.
+    if (resource === 'expense-categories' && id === 'offers' && this.categoryOffers) {
+      if (method === 'GET') return json({ reviewedAt: null, ...this.categoryOffers });
+      const asked = ((e.body ?? {}) as { entries?: string[] }).entries ?? [];
+      const entries = this.categoryOffers.templates.flatMap((t) => t.add).filter((a) => asked.includes(a.presetKey));
+      const added = entries.map((a) => Object.assign(category(this.serial++, a.name), { group: a.group }));
+      this.categories.push(...added);
+      this.categoryOffers.templates.forEach((t) => (t.add = t.add.filter((a) => !asked.includes(a.presetKey))));
+      return json({ added, restored: [], archived: [], reviewedAt: null });
+    }
+    if (resource === 'expense-categories' && id === 'review' && method === 'POST' && this.categoryOffers) {
+      const b = (e.body ?? {}) as { outcome: 'done' | 'skipped'; add?: string[]; archive?: string[] };
+      const entries = this.categoryOffers.templates.flatMap((t) => t.add).filter((a) => (b.add ?? []).includes(a.presetKey));
+      this.categories.push(...entries.map((a) => Object.assign(category(this.serial++, a.name), { group: a.group })));
+      for (const c of this.categories) if ((b.archive ?? []).includes(c.id)) c.archived = true;
+      if (b.outcome === 'done') this.getStarted?.done.add('categories');
+      return json({ added: [], restored: [], archived: [], reviewedAt: b.outcome === 'done' ? new Date().toISOString() : null });
+    }
     if (resource === 'expense-categories' && method === 'GET') {
       const asked = e.headers['accept-language'];
       const lang = asked === 'en' || asked === 'ar' || asked === 'he' ? asked : language;
       const withArchived = q('includeArchived') === 'true';
       const live = (c: ReturnType<typeof category>) => this.expenses.filter((x) => x.categoryId === c.id).length;
-      return json({ items: this.categories.filter((c) => withArchived || !c.archived).map(({ nameAr, ...c }: ReturnType<typeof category> & { nameAr?: string }) => ({ ...(nameAr && lang === 'ar' ? { ...c, name: nameAr } : c), expenseCount: live(c) })) });
+      // MUT-2138: a seeded category names itself in the other languages too (`otherNames`), so a picker finds it by any of them.
+      return json({
+        items: this.categories.filter((c) => withArchived || !c.archived).map(({ nameAr, nameHe, ...c }: ReturnType<typeof category> & { nameAr?: string; nameHe?: string }) => {
+          const shown = nameAr && lang === 'ar' ? nameAr : c.name;
+          const names = nameAr ? [c.name, nameAr, ...(nameHe ? [nameHe] : [])] : [];
+          return { ...c, name: shown, otherNames: names.filter((n) => n !== shown), expenseCount: live(c) };
+        }),
+      });
     }
     // MUT-964: the category editor's writes. A name in use (any letter case) answers 409 CATEGORY_NAME_TAKEN.
     if (resource === 'expense-categories' && method === 'POST') {
-      const b = (e.body ?? {}) as { name: string };
-      if (this.categories.some((c) => c.name.toLowerCase() === b.name.toLowerCase())) return json({ error: { code: 'CONFLICT', message: 'taken', details: { reason: 'CATEGORY_NAME_TAKEN' } } }, 409);
-      const made = category(this.serial++, b.name);
+      const b = (e.body ?? {}) as { name: string; groupKey?: keyof typeof CATEGORY_GROUPS };
+      const twin = this.categories.find((c: ReturnType<typeof category> & { nameAr?: string; nameHe?: string }) => [c.name, c.nameAr, c.nameHe].some((n) => n && n.toLowerCase() === b.name.toLowerCase()));
+      if (twin) return json({ error: { code: 'CONFLICT', message: 'taken', details: { reason: 'CATEGORY_NAME_TAKEN', existingId: twin.id } } }, 409);
+      const made = { ...category(this.serial++, b.name), otherNames: [] as string[] };
+      const group = CATEGORY_GROUPS[b.groupKey ?? 'other'] ?? CATEGORY_GROUPS.other;
+      Object.assign(made, { group: { key: group.key, order: group.order, name: group.name }, icon: group.icon });
       this.categories.push(made);
       return json(made, 201);
     }

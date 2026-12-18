@@ -247,3 +247,27 @@ features:
     expect:
       - The agreement is the last step
       - Home opens; /v1/me says AI reading is off and no ask is due now (review comes 3 days later)
+  - id: categories-review
+    title: Your categories follows Your business; Farm & livestock, remove, add, Next (MUT-2139; needs QA_CATEGORY_SETUP=true)
+    tier: secondary
+    tickets: [MUT-2139]
+    paths:
+      - src/hosted/pages/auth/SignupCategoriesStep.tsx
+      - src/hosted/components/categoryPicker/CategoryReview.tsx
+    steps:
+      - Sign up as a business, fill Your business
+      - Start from Farm & livestock, remove Office Rent, add Stationery under Workplace, press Next
+    expect:
+      - The Animals group shows with the farm entries; Office Rent is struck with Undo
+      - Home opens and the Get started categories step is done
+  - id: categories-skip
+    title: Your categories is skipped in one tap and leaves the standard list (MUT-2139; needs QA_CATEGORY_SETUP=true)
+    tier: secondary
+    tickets: [MUT-2139]
+    paths:
+      - src/hosted/pages/auth/SignupCategoriesStep.tsx
+    steps:
+      - Sign up as a business, fill Your business, press Skip
+    expect:
+      - Home opens, Office Rent is still in the list and the Get started categories step is not done
+

@@ -979,6 +979,9 @@
         "vendorChip": "{name}",
         "vendorChipAmount": "{name}, {amount}",
         "client": "Client",
+        "assign": "Assign to a customer",
+        "assignRemoved": "Removed when saved",
+        "assignClient": "Customer",
         "clientPlaceholder": "Search for a client",
         "matter": "Matter",
         "matterPlaceholder": "Search for a matter",
@@ -3067,6 +3070,7 @@
       "progress": "{done} of {total} done",
       "done": "Done",
       "steps": {
+        "categories": "Review categories",
         "invoicing": "Invoicing details",
         "tax_authority": "Connect the Tax Authority",
         "scan": "Scan your first document",
@@ -6615,6 +6619,22 @@
       }
     },
     "categories": {
+      "review": {
+        "title": "Your categories",
+        "startFrom": "Start from",
+        "suggested": "Suggested",
+        "remove": "Remove",
+        "undo": "Undo",
+        "add": "Add",
+        "skip": "Skip",
+        "next": "Next"
+      },
+      "picker": {
+        "search": "Search or add",
+        "newNamed": "New category «{name}»",
+        "under": "Under",
+        "add": "Add"
+      },
       "title": "Categories",
       "new": "New category",
       "name": "Name",

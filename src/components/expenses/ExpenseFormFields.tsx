@@ -108,6 +108,13 @@ export interface ExpenseFormFieldsProps<T extends ExpenseFormFieldsShape> {
   unreadHints?: Partial<Record<ExpenseFormHintField, ReactNode>>;
   /** MUT-1031: a node under the category select (the vendor's category as one chip). Local leaves it unset. */
   categoryAddon?: ReactNode;
+  /** MUT-2138: the category control in place of the native select (the portal's grouped picker). Local leaves it unset. */
+  /**
+   * MUT-2137: Assign to a customer (a switch, then the customer and matter pickers) in the place of the always-on client and
+   * matter slots; with it the supplier sits right after the amount and the switch before Notes. Local leaves it unset.
+   */
+  assignField?: ReactNode;
+  renderCategory?: (field: { id: string; value: string; invalid: boolean; onChange: (categoryId: string) => void; onBlur: () => void; suggested: string | undefined }) => ReactNode;
 }
 
 function FieldHint({ field, hints, unreadHints }: { field: ExpenseFormHintField; hints?: Partial<Record<ExpenseFormHintField, ReactNode>>; unreadHints?: Partial<Record<ExpenseFormHintField, ReactNode>> }) {
@@ -148,6 +155,8 @@ export function ExpenseFormFields<T extends ExpenseFormFieldsShape>({
   hints,
   unreadHints,
   categoryAddon,
+  renderCategory,
+  assignField,
 }: ExpenseFormFieldsProps<T>) {
   const currentCurrency = useWatch({ control, name: 'currency' as never }) as unknown as string;
 
@@ -215,6 +224,8 @@ export function ExpenseFormFields<T extends ExpenseFormFieldsShape>({
         </div>
       </div>
 
+      {assignField && <div className="form-group">{vendorField}</div>}
+
       {showDate ? (
         <div className="form-group">
           <label className="form-label" htmlFor="expense-date">
@@ -258,7 +269,7 @@ export function ExpenseFormFields<T extends ExpenseFormFieldsShape>({
         <FieldHint field="title" hints={hints} />
       </div>
 
-      <div className="form-group">{vendorField}</div>
+      {!assignField && <div className="form-group">{vendorField}</div>}
 
       <div className="form-group">
         <label className="form-label" htmlFor="expense-category">
@@ -267,7 +278,10 @@ export function ExpenseFormFields<T extends ExpenseFormFieldsShape>({
         <Controller
           name={'categoryId' as never}
           control={control}
-          render={({ field }) => (
+          render={({ field }) =>
+            renderCategory ? (
+              <>{renderCategory({ id: 'expense-category', value: field.value ?? '', invalid: Boolean(errors.categoryId), onChange: field.onChange, onBlur: field.onBlur, suggested: suggested('category', hints) })}</>
+            ) : (
             <Select
               id="expense-category"
               invalid={Boolean(errors.categoryId)}
@@ -282,7 +296,8 @@ export function ExpenseFormFields<T extends ExpenseFormFieldsShape>({
                 </option>
               ))}
             </Select>
-          )}
+            )
+          }
         />
         {errors.categoryId && (
           <p className="form-error">{errors.categoryId.type === 'manual' ? String(errors.categoryId.message ?? '') : labels.requiredError}</p>
@@ -291,8 +306,14 @@ export function ExpenseFormFields<T extends ExpenseFormFieldsShape>({
         {categoryAddon}
       </div>
 
-      <div className="form-group">{clientField}</div>
-      {projectField && <div className="form-group">{projectField}</div>}
+      {assignField ? (
+        <div className="form-group">{assignField}</div>
+      ) : (
+        <>
+          <div className="form-group">{clientField}</div>
+          {projectField && <div className="form-group">{projectField}</div>}
+        </>
+      )}
 
       {showNotes && (
         <div className="form-group">
