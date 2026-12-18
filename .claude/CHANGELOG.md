@@ -1,3 +1,9 @@
+## 2026-12-18 - Website QA (MUT-2020, 2021, 2022, epic MUT-2005): release-QA specs for the tools, feature pages, blog and app call to action; copy approval recorded
+
+- Why: the website tools had no QA feature or spec (sprint, no QA); Basel approved the ar/en/he copy on 2026-12-18.
+- Changed: `qa/features/web/site-tools.yaml` + `qa/specs/web/site-tools.spec.ts` (9 features: tools index and language links, VAT calculator, due-date calculator, copy and share link, English and Hebrew, features, blog, app call to action, analytics events) and `qa/features/web-built/site-tools.yaml` + `qa/specs/web-built/site-tools.spec.ts` (prerendered pages with JavaScript off, per-tool share card); the web-built watch lists `src/pages/landing/site/**`, `public/og/**`, `public/badges/**`. The copy approval is `docs/i18n/site-tools-copy-2026-12-18.md`.
+- Fixed (found by the specs): `landing_tool_result_shown` and `landing_app_cta_seen` were captured before counting started and dropped. `landing/analytics/landingAnalytics.ts` now holds those two (capped at 20) and sends them, in order, when counting starts; pricing events keep their rule. Test in `landingAnalytics.test.ts`.
+
 ## 2026-12-18 - Portal (MUT-2139) + QA specs: Suggested shows on an empty Categories drawer; 7 release-QA spec-drift fixes
 
 - Why: Basel decided the 7 drift cases from the after-web-v0.19.1 QA run. Product: a business with no categories saw only "No categories yet" and never the Suggested offers.

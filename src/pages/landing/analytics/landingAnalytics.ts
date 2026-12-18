@@ -103,6 +103,7 @@ async function start(deps: StartDeps): Promise<PostHogLike | null> {
       posthogInitOptions(() => ({ surface: 'landing', appVersion: APP_VERSION, locale: documentLocale(), origin: window.location.origin })),
     );
     listenForCtas(posthog);
+    flushDeferred(posthog);
     return posthog;
   } catch {
     // An ad blocker or a network failure must never break the page
@@ -131,14 +132,36 @@ export type LandingPricingEvent =
   | 'landing_app_cta_seen'
   | 'landing_store_tapped';
 
+const sendsInstantly = (event: LandingPricingEvent) => event === 'pricing_plan_chosen' || event === 'landing_store_tapped';
+
+/**
+ * MUT-2020, 2021, 2022: events a page raises as it mounts (the calculator's first answer, an app action already on
+ * screen) come before counting has started. They wait here and go out, in order, once it has; the pricing events keep
+ * their rule (counted only once counting has started, never before). Capped, and emptied on a start.
+ */
+const DEFERRED_EVENTS: ReadonlySet<LandingPricingEvent> = new Set(['landing_tool_result_shown', 'landing_app_cta_seen']);
+const MAX_DEFERRED = 20;
+let deferred: Array<{ event: LandingPricingEvent; properties: Record<string, string | boolean> }> = [];
+
+function flushDeferred(posthog: PostHogLike) {
+  const waiting = deferred;
+  deferred = [];
+  for (const { event, properties } of waiting) posthog.capture(event, properties, { send_instantly: sendsInstantly(event) });
+}
+
 export function captureLandingEvent(event: LandingPricingEvent, properties: Record<string, string | boolean>) {
-  void started?.then((posthog) => posthog?.capture(event, properties, { send_instantly: event === 'pricing_plan_chosen' || event === 'landing_store_tapped' }));
+  if (!started) {
+    if (DEFERRED_EVENTS.has(event) && deferred.length < MAX_DEFERRED) deferred.push({ event, properties });
+    return;
+  }
+  void started.then((posthog) => posthog?.capture(event, properties, { send_instantly: sendsInstantly(event) }));
 }
 
 export function resetLandingAnalyticsForTests() {
   if (clickListener) document.removeEventListener('click', clickListener, { capture: true });
   clickListener = null;
   started = null;
+  deferred = [];
 }
 
 /** Waits for the page to finish loading (fonts and the hero first), then for idle, then starts counting. */

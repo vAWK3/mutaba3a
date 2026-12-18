@@ -377,6 +377,10 @@ export default {
         'scripts/prerender/**',
         'src/pages/landing/help/**',
         'src/content/help/**',
+        // MUT-2020, 2021, 2022: the tools, features and blog pages, their share cards and store badges
+        'src/pages/landing/site/**',
+        'public/og/**',
+        'public/badges/**',
         '!scripts/prerender/__tests__/**',
         '!src/**/__tests__/**',
       ],
