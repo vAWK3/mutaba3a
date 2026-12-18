@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decisionsOf, fieldOfColumn, mappingReady, suggestedMapping, willWrite, withColumnField } from '../importRules';
+import { decisionsOf, fieldOfColumn, mappingReady, notAddedCsv, suggestedMapping, willWrite, withColumnField } from '../importRules';
 
 const columns = [
   { index: 0, header: 'الاسم', sample: [], suggested: 'name' as const },
@@ -28,5 +28,12 @@ describe('importRules', () => {
     const chosen = { 1: 'create' as const, 2: 'skip' as const, 3: 'create' as const };
     expect(decisionsOf(preview, chosen)).toEqual({ '1': 'create', '2': 'skip' });
     expect(willWrite(preview, chosen)).toBe(2);
+  });
+});
+
+describe('notAddedCsv (MUT-2222)', () => {
+  it('writes the file’s own header and cells, then why, with a BOM; formulas and commas are made safe', () => {
+    const csv = notAddedCsv({ header: ['Name', 'Phone'], rows: [{ rowIndex: 2, result: 'skipped', reason: 'DUPLICATE', cells: ['Haddad, Co', '=1+1'] }, { rowIndex: 3, result: 'refused', cells: ['Bad', ''] }] }, 'Reason');
+    expect(csv).toBe('﻿Name,Phone,Reason\r\n"Haddad, Co",\'=1+1,DUPLICATE\r\nBad,,refused\r\n');
   });
 });

@@ -12,7 +12,7 @@ import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
 import { approveDaily, approveItem, refusedResult, type ApprovalContext, type ApproveItemResult } from '../income-invoices/approve.js';
 import { INCOME_INVOICE_DISCARDED, INCOME_INVOICE_EDITED, INCOME_INVOICE_MOVED, INCOME_INVOICE_UPLOADED } from '../income-invoices/audit.js';
-import { dailyGroupOf, dailyGroupTotals, editedFieldsOf, effectiveFieldsOf, issuerOf, mergedEdits, rateUnusualOf, type EditedFields } from '../income-invoices/fields.js';
+import { copyOf, dailyGroupOf, dailyGroupTotals, draftOf, editedFieldsOf, effectiveFieldsOf, issuerOf, mergedEdits, rateUnusualOf, type EditedFields } from '../income-invoices/fields.js';
 import { invoiceInboxDenied, invoiceInboxGrantOnly, invoiceInboxProfileOf } from '../income-invoices/gate.js';
 import { matchedCustomersOf, type MatchedCustomer } from '../income-invoices/matched-customer.js';
 import type { InvoiceReader } from '../income-invoices/reading/job.js';
@@ -137,6 +137,8 @@ export function serializeIncomeInvoice(r: IncomeInvoiceRecord, matchedCustomer: 
     issuer: issuerOf(r),
     billToYou: r.billToYou,
     rateUnusual: rateUnusualOf(r),
+    draft: draftOf(r),
+    copy: copyOf(r),
     suggestion: r.suggestion,
     matchedCustomer,
     duplicateOf: r.duplicateOf,

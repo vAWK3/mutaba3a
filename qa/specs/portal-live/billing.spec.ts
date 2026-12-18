@@ -166,7 +166,8 @@ test('The Home trial banner in Arabic on a 375 px phone: Not now, hide, the last
   const person = await step('Finish creating the account from the signup mail, in Arabic', async () => finishSignupInPage(page, signup, 'ar'));
   const noOverflow = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   const welcome = page.getByRole('dialog', { name: 'تجربتك المجانية' });
-  await step('The trial step opens in Arabic, right to left, and nothing overflows', async () => {
+  await step('Go to Home: the trial step opens in Arabic, right to left, and nothing overflows', async () => {
+    await page.goto(`/p/${person.personalId}`);
     await expect(welcome.getByRole('heading', { name: 'بدأت تجربتك المجانية لمدة 30 يومًا' })).toBeVisible({ timeout: 30_000 });
     await expect(welcome.getByRole('button', { name: 'أضف بطاقة الآن (موصى به)' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.dir)).toBe('rtl');
@@ -177,8 +178,6 @@ test('The Home trial banner in Arabic on a 375 px phone: Not now, hide, the last
     // The usage question (MUT-155) has its own "ليس الآن" on the page: this is the step's.
     await welcome.getByRole('button', { name: 'ليس الآن' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    // The signup's receipt tour ends on capture (MUT-788); the trial line is on Home.
-    await page.goto(`/p/${person.personalId}`);
     await expect(page).toHaveURL(new RegExp(`/p/${person.personalId}$`));
     await expect(banner.getByText(/30/).first()).toBeVisible();
     await expect(banner.getByRole('button', { name: 'أضف بطاقة' })).toBeVisible();
@@ -220,12 +219,13 @@ test('The Home trial banner in Arabic on a 375 px phone: Not now, hide, the last
 async function trialist(page: import('@playwright/test').Page, label: string) {
   await page.addInitScript((key) => localStorage.setItem(key, 'en'), PORTAL_LANGUAGE_KEY);
   const person = await finishSignupInPage(page, await requestSignup('en', label), 'en');
+  // The signup tour ends on capture (MUT-788), the page the shell first lands on, so the moments arbiter keeps it clear
+  // (MUT-1226 AC2, no moment over a landing page's first render); the trial step (notice.trial) comes on Home.
+  await page.goto(`/p/${person.personalId}`);
   const welcome = page.getByRole('dialog', { name: 'Your free trial' });
   await expect(welcome.getByRole('button', { name: 'Not now' })).toBeVisible({ timeout: 30_000 });
   await welcome.getByRole('button', { name: 'Not now' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  // The signup's receipt tour ends on capture (MUT-788); the trial line is on Home.
-  await page.goto(`/p/${person.personalId}`);
   return person;
 }
 

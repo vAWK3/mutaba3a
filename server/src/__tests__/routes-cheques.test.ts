@@ -340,6 +340,14 @@ describe('MUT-2057: why a cheque bounced, when, and the bank fee', () => {
     expect(list.items.find((r: Loose) => r.code === '2')).toMatchObject({ common: true, labels: { he: 'אין כיסוי מספיק', en: 'Insufficient funds' } });
   });
 
+  it('the statement’s bounced-cheque line carries the recorded reason, day and fee (MUT-2216)', async () => {
+    const w = await setup();
+    const paid = await read(await w.post('/v1/income', { kind: 'received', amount: '250.00', currency: 'ILS', occurredOn: '2026-12-01', method: 'CHEQUE', customerId: w.client.id, cheque: cheque() }));
+    await read(await w.act(paid.cheque, 'bounce', { returnedOn: '2026-12-05', returnReasonCode: '2', bankFee: { amount: '28.50', currency: 'ILS', saveAsExpense: false } }));
+    const statement = await w.get(`/v1/customers/${w.client.id}/statement?currency=ILS`);
+    expect(statement.lines.find((l: Loose) => l.kind === 'PAYMENT_REVERSAL').cheque).toMatchObject({ returnedOn: '2026-12-05', returnReason: { en: 'Insufficient funds' }, returnReasonNote: null, bankFee: { amount: '28.50', currency: 'ILS' } });
+  });
+
   it('a bounce with its return keeps the reason, the day and the fee; the fee becomes an expense in Bank fees', async () => {
     const w = await setup();
     const category = await read(await w.post('/v1/expense-categories', { name: 'Bank Fees' }));

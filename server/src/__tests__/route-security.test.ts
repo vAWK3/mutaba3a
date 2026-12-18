@@ -59,6 +59,7 @@ const EXPENSE_OPERATIONS = [
   'DELETE /v1/expense-groups/{groupId}',
   // MUT-254 (ADR-183): the vendor typeahead belongs to the expenses domain.
   'GET /v1/vendors',
+  'GET /v1/vendors/{vendorId}',
   'GET /v1/suppliers',
   'PUT /v1/expense-groups/{groupId}/expenses/{expenseId}',
   'DELETE /v1/expense-groups/{groupId}/expenses/{expenseId}',
@@ -256,6 +257,7 @@ const ISSUING_OPERATIONS = [
   // MUT-1607: a per-document due date suggestion.
   'GET /v1/issuing/due-suggestion',
   'GET /v1/issuing/type-suggestion',
+  'GET /v1/issuing/order-ref-suggestion',
   'POST /v1/issued-documents/preview',
   'POST /v1/issued-documents',
   'GET /v1/issued-documents',
@@ -298,11 +300,13 @@ const ISSUING_OPERATIONS = [
   'GET /v1/documents-due',
   'GET /v1/documents-due/count',
   // MUT-2008 (ADR-657): repeat schedules, beside documents due.
-  'POST /v1/repeat-schedules', 'GET /v1/repeat-schedules', 'GET /v1/repeat-schedules/{scheduleId}', 'PATCH /v1/repeat-schedules/{scheduleId}', 'POST /v1/repeat-schedules/{scheduleId}/pause', 'POST /v1/repeat-schedules/{scheduleId}/resume', 'POST /v1/repeat-schedules/{scheduleId}/end', 'POST /v1/repeat-schedules/{scheduleId}/skip', 'GET /v1/repeat-schedules/{scheduleId}/issue-start',
+  'POST /v1/repeat-schedules', 'GET /v1/repeat-schedules', 'GET /v1/repeat-schedules/{scheduleId}', 'PATCH /v1/repeat-schedules/{scheduleId}', 'POST /v1/repeat-schedules/{scheduleId}/pause', 'POST /v1/repeat-schedules/{scheduleId}/resume', 'POST /v1/repeat-schedules/{scheduleId}/end', 'POST /v1/repeat-schedules/{scheduleId}/skip', 'GET /v1/repeat-schedules/{scheduleId}/issue-start', 'GET /v1/issued-documents/{documentId}/repeat',
   // MUT-2007 (ADR-649): saved items, per profile (SAVED_ITEMS).
   'GET /v1/saved-items', 'POST /v1/saved-items', 'PATCH /v1/saved-items/{itemId}', 'POST /v1/saved-items/{itemId}/archive', 'POST /v1/saved-items/{itemId}/restore',
   // MUT-2006 (ADR-630 d7): customer reminders (CUSTOMER_REMINDERS).
   'POST /v1/customers/{customerId}/reminders/draft', 'POST /v1/customers/{customerId}/reminders', 'GET /v1/customers/{customerId}/reminders', 'POST /v1/customer-reminders/{reminderId}/undo',
+  // MUT-2274: ways to pay, the business's and a customer's (HOW_TO_PAY or the owner's grant).
+  'GET /v1/pay-methods', 'PUT /v1/pay-methods', 'GET /v1/customers/{customerId}/pay-methods', 'PUT /v1/customers/{customerId}/pay-methods', 'DELETE /v1/customers/{customerId}/pay-methods',
   'POST /v1/documents-due/issue',
   'POST /v1/documents-due/not-for-invoice',
   // MUT-661: a payment and its document in one step.
@@ -648,6 +652,7 @@ const OPERATOR_OPERATIONS = [
   // MUT-593: the per-firm Malafat switch.
   'POST /v1/operator/organizations/{organizationId}/integrations/{provider}/delegation',
   'POST /v1/operator/organizations/{organizationId}/malafat-delegation',
+  'POST /v1/operator/organizations/{organizationId}/money-owner',
   // MUT-764: approving an accountant to create customers, and the accounts not yet claimed.
   'GET /v1/operator/accounts/{userId}/accountant-provisioning',
   'PUT /v1/operator/accounts/{userId}/accountant-provisioning',
@@ -968,6 +973,8 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
   'POST /v1/business-paper-links/view',
   // MUT-2211: a list export's file, by its one-time ticket (public: the browser downloads it).
   'GET /v1/list-exports/stream', 'POST /v1/list-exports/stream',
+  // MUT-2274: the statement page's beacon, through the same guards (the token in the body).
+  'POST /v1/statement-links/pay-event',
   // MUT-595: Sign in with Malafat; the person is not signed in yet.
   'GET /v1/auth/malafat/office', 'GET /v1/auth/malafat/start', 'GET /v1/auth/malafat/callback', 'POST /v1/auth/malafat/exchange', 'POST /v1/auth/malafat/link', 'POST /v1/auth/malafat/link/two-factor', 'POST /v1/auth/malafat/consent',
   // MUT-535 (D8): the monthly summary's opt-out page; the signed token in the body is its credential and it changes one switch.

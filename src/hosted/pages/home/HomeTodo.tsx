@@ -24,6 +24,7 @@ import { ReviewGroup } from './ReviewGroup';
 import { ToApproveGroup } from './ToApproveGroup';
 import { BooksCheckGroup } from './BooksCheckGroup';
 import { NotClosedGroup } from './NotClosedGroup';
+import { NoTaxIdGroup } from './NoTaxIdGroup';
 import { useWaiting } from './useWaiting';
 
 /**
@@ -84,6 +85,7 @@ function WaitingLane({ profile, availability, toReview }: { profile: HostedProfi
         {w.billsShown && <BillsDueGroup profileId={profile.id} bills={w.billsDue} today={w.today} />}
         {w.toIssue > 0 && <ToIssueGroup profileId={profile.id} count={w.toIssue} names={w.names.data} />}
         {w.invoicesToReview > 0 && <InvoicesToReviewGroup profileId={profile.id} count={w.invoicesToReview} />}
+        {w.noTaxIdCount > 0 && w.noTaxIdFirst && <NoTaxIdGroup profileId={profile.id} count={w.noTaxIdCount} firstClientId={w.noTaxIdFirst} />}
         {w.vatShown && w.vat && <VatPeriodGroup profileId={profile.id} period={w.vat} />}
         {w.periodCard && w.status && <PeriodCard profileId={profile.id} view={w.periodCard} accountant={w.status.accountant.state} firm={profile.managedInMalafat === true} />}
         {w.rhythmAsk && <RhythmCard profileId={profile.id} />}

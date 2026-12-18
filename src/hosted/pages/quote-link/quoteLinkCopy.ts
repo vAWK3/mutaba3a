@@ -1,4 +1,4 @@
-import { browserLanguage, longDate, type StatementLinkLanguage } from '../statement-link/statementLinkCopy';
+import { browserLanguage, longDate, longInstant, type StatementLinkLanguage } from '../statement-link/statementLinkCopy';
 
 /**
  * MUT-2214 (epic MUT-2005, MUT-2010): the public quote page speaks the quote's language, which can be Hebrew, so it
@@ -114,5 +114,11 @@ export const QUOTE_LINK_COPY: Readonly<Record<QuoteLinkLanguage, QuoteLinkCopy>>
     made: 'Prepared with MTB3A',
   },
 };
+
+/** When it was accepted: the day and 24-hour time of `at` in the viewer's zone; only the day the business gave when it marked it for another day. */
+export function acceptedWhen(acceptance: { on: string; at: string; source: 'CUSTOMER' | 'OWNER' }, language: QuoteLinkLanguage): string {
+  const local = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(acceptance.at));
+  return acceptance.source === 'OWNER' && local !== acceptance.on ? longDate(acceptance.on, language) : longInstant(acceptance.at, language);
+}
 
 export { browserLanguage, longDate };

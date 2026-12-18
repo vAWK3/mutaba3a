@@ -95,3 +95,32 @@ export const takesOrderRef = (docType: string): boolean => (ORDER_REF_TYPES as r
 export function linesFromSavedBucket(n: number): 'none' | 'one' | 'two_to_three' | 'four_plus' {
   return n <= 0 ? 'none' : n === 1 ? 'one' : n <= 3 ? 'two_to_three' : 'four_plus';
 }
+
+/** A line the person typed (not picked from the price list) that could be saved. */
+export interface SaveCandidate {
+  description: string;
+  kind: 'GOODS' | 'SERVICE';
+  unitPrice: string;
+  pricesIncludeVat: boolean;
+  vatExempt: boolean;
+}
+
+/** The typed lines worth offering: described, priced, not picked from the list, no duplicates among them. */
+export function saveCandidates(
+  lines: readonly { description: string; kind: 'GOODS' | 'SERVICE'; unitPrice: string; pricesIncludeVat?: boolean; vatExempt?: boolean }[],
+  fromList: ReadonlySet<number>,
+  documentIncludesVat: boolean,
+): SaveCandidate[] {
+  const seen = new Set<string>();
+  const out: SaveCandidate[] = [];
+  lines.forEach((l, i) => {
+    const description = l.description.trim();
+    const price = l.unitPrice.trim();
+    if (fromList.has(i) || !description || !/^\d{1,13}(\.\d{1,2})?$/.test(price)) return;
+    const key = `${description.toLocaleLowerCase()}|${price}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ description, kind: l.kind, unitPrice: price, pricesIncludeVat: l.pricesIncludeVat ?? documentIncludesVat, vatExempt: l.vatExempt ?? false });
+  });
+  return out;
+}

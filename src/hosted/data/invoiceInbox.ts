@@ -143,7 +143,7 @@ export function missingFields(item: IncomeInvoice): (keyof IncomeInvoice['fields
 }
 
 function itemNeedsAttention(item: IncomeInvoice, refused: ReadonlyMap<string, string>): boolean {
-  return item.reading === 'failed' || item.billToYou || item.rateUnusual || item.scanStatus !== 'CLEAN' || refused.has(item.id) || (item.reading === 'done' && missingFields(item).length > 0);
+  return item.reading === 'failed' || item.billToYou || item.draft || item.rateUnusual || item.scanStatus !== 'CLEAN' || refused.has(item.id) || (item.reading === 'done' && missingFields(item).length > 0);
 }
 
 export interface FilterContext {
@@ -223,6 +223,9 @@ export function actionOptionsOf(row: InboxRow, { receiptsLibrary }: { receiptsLi
       return [naturalAdd(item), otherAdd(item), 'skip'];
     case 'duplicate':
       return (item.suggestion?.candidates.length ?? 0) > 0 ? ['skip', 'attachExisting', 'registerAnyway'] : ['skip', 'registerAnyway'];
+    case 'draft':
+      // MUT-2210: a draft is skipped by default; registering it is the person's call.
+      return ['skip', 'registerAnyway'];
     case 'move_to_receipts':
       return receiptsLibrary ? ['move', 'skip'] : ['skip'];
     default:
@@ -262,7 +265,7 @@ export function asOf(row: InboxRow, choice: InboxChoice | null): InboxAs | null 
 }
 
 function itemConfident(item: IncomeInvoice): boolean {
-  return item.reading === 'done' && item.scanStatus === 'CLEAN' && !item.rateUnusual && !item.billToYou && !item.duplicateOf && missingFields(item).length === 0;
+  return item.reading === 'done' && item.scanStatus === 'CLEAN' && !item.rateUnusual && !item.billToYou && !item.draft && !item.duplicateOf && missingFields(item).length === 0;
 }
 
 /** Checked when the sheet opens: confident attach, settle, credit, add and daily rows only. */

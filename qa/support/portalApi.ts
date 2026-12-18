@@ -626,6 +626,8 @@ export interface FakeApiSeed {
   clients?: number;
   /** MUT-9: names for the first clients, in order, in place of "Client 1", "Client 2" (an Arabic name, a comma, a quote). */
   clientNames?: string[];
+  /** MUT-1899: the clients' tax IDs by index (null = none, the default); `noTaxId` follows. */
+  clientTaxIds?: (string | null)[];
   /** MUT-661: every seeded client already has this documents preference (none: the ask-once question is asked). */
   clientPreference?: string;
   /** MUT-1957: Owed entries (ids) that have an open transaction invoice: transaction invoice first then issues the tax invoice/receipt that names it. */
@@ -696,7 +698,7 @@ export interface FakeApiSeed {
   /** MUT-1409 (CLIENT_IDENTITY on): each profile's tax identity as seeded (qa/support/identityStub.ts); {} = on, nothing answered yet. */
   identity?: Record<string, Partial<StubIdentity>>;
   /** MUT-260: vendors already saved on the profile (as earlier expenses would have), with their last category. */
-  vendors?: { name: string; categoryId?: string; currency?: string; vat?: VendorVatStub; usual?: { amount: string; currency: string } }[];
+  vendors?: { name: string; categoryId?: string; currency?: string; vat?: VendorVatStub; usual?: { amount: string; currency: string }; registrationNo?: string; phone?: string; email?: string; id?: string }[];
   /**
    * MUT-561: each owned profile's accountants (MUT-559), which turns accountant access on (/v1/me carries `clients`).
    * Absent: the server has ACCOUNTANT_ACCESS off, so /v1/me has no `clients` and every …/accountants call answers 404.
@@ -1316,7 +1318,7 @@ export class FakeApi {
   private readonly expenses;
   private readonly expenseMoveChanges;
   /** MUT-254 (A18): vendors as the server saves them, matched on a minimal exact key (case and spacing only). */
-  private readonly vendors: { id: string; name: string; keys: Set<string>; lastCategoryId: string | null; lastCurrency: string | null; lastVat: VendorVatStub | null; lastUsed: number; usual?: { amount: string; currency: string } }[] = [];
+  private readonly vendors: { id: string; name: string; keys: Set<string>; lastCategoryId: string | null; lastCurrency: string | null; lastVat: VendorVatStub | null; lastUsed: number; usual?: { amount: string; currency: string }; registrationNo?: string; phone?: string; email?: string }[] = [];
   private readonly conversions;
   /** MUT-665: live statement links as the server keeps them: one live link per client and currency; the token is the id's. */
   readonly statementLinks: StubStatementLink[] = [];
@@ -1330,6 +1332,21 @@ export class FakeApi {
   private readonly uncategorized: number;
   private readonly onceQueue: { method: string; path: RegExp; answer: OnceAnswer }[] = [];
   private readonly holds: { method: string; path: RegExp; until: Promise<void> }[] = [];
+  /** MUT-2005 QA: a spec's own answer for a path the fake does not know (last registered wins); `page.route` registered beside it would be shadowed by the portal's catch-all. */
+  private readonly stubs: { match: RegExp; handler: (route: Route) => unknown }[] = [];
+  /** Answer requests whose URL matches `glob` (`**` any run, `*` any run inside a segment) with `handler`, the way `page.route` would. */
+  private readonly patches: { match: RegExp; patch: (body: Record<string, unknown>) => Record<string, unknown> }[] = [];
+  /** Answer with the fake's own JSON, changed by `patch` (a read the world already serves, plus what a stubbed route made). */
+  patchAnswer(glob: string, patch: (body: Record<string, unknown>) => Record<string, unknown>) {
+    this.patches.unshift({ match: this.globRegExp(glob), patch });
+  }
+  private globRegExp(glob: string): RegExp {
+    const source = glob.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '<<ANY>>').replace(/\*/g, '[^/]*').replace(/<<ANY>>/g, '.*');
+    return new RegExp(`^${source}(\\?.*)?$`);
+  }
+  stub(glob: string, handler: (route: Route) => unknown) {
+    this.stubs.unshift({ match: this.globRegExp(glob), handler });
+  }
   private serial = 500;
   /** MUT-453: each Owed entry's credits, newest first. */
   private readonly credits = new Map<string, { id: string; receivableId: string; amount: string; net: string; vat: string; reason: string; effectiveDate: string; createdAt: string }[]>();
@@ -1529,7 +1546,7 @@ export class FakeApi {
     this.defaultProfileId = seed.defaultProfileId !== undefined ? seed.defaultProfileId : seed.profiles.length >= 2 ? (seed.profiles.find((p) => !p.personalDefault) ?? seed.profiles[0]).id : null;
     this.ownerInviteSeed = seed.ownerInvite ?? null;
     this.handoverOffers = seed.handoverOffers ? [...seed.handoverOffers] : null;
-    this.customers = Array.from({ length: seed.clients ?? 0 }, (_, i) => ({ ...customer(i), ...(seed.clientNames?.[i] ? { name: seed.clientNames[i] } : {}), ...(seed.clientPreference ? { documentsPreference: seed.clientPreference } : {}), country: seed.clientCountries?.[i] ?? null, ...(seed.clientKinds?.[i] ? { kind: seed.clientKinds[i] } : {}) }));
+    this.customers = Array.from({ length: seed.clients ?? 0 }, (_, i) => ({ ...customer(i), ...(seed.clientNames?.[i] ? { name: seed.clientNames[i] } : {}), ...(seed.clientPreference ? { documentsPreference: seed.clientPreference } : {}), ...(seed.clientTaxIds?.[i] ? { taxId: seed.clientTaxIds[i], noTaxId: false } : {}), country: seed.clientCountries?.[i] ?? null, ...(seed.clientKinds?.[i] ? { kind: seed.clientKinds[i] } : {}) }));
     this.foreign = seed.foreignCurrency ?? null;
     this.projects = [...(seed.projects ?? [])];
     this.receivables = [...(seed.receivables ?? [])];
@@ -1639,6 +1656,8 @@ export class FakeApi {
       this.linkVendor(v.name, v.categoryId ?? null, { currency: v.currency, vat: v.vat ?? null });
       // MUT-1031: a vendor's usual amount, as GET /v1/vendors reports it when stable.
       if (v.usual) this.vendors.find((x) => x.name === v.name.trim())!.usual = v.usual;
+      // MUT-2251: the details a vendor page shows (a vendor with none reads "No tax ID").
+      Object.assign(this.vendors.find((x) => x.name === v.name.trim())!, { registrationNo: v.registrationNo, phone: v.phone, email: v.email, ...(v.id ? { id: v.id } : {}) });
     }
   }
 
@@ -2321,6 +2340,19 @@ export class FakeApi {
 
   private async handle(route: Route, request: Request, url: URL, language: 'en' | 'ar' | 'he'): Promise<boolean> {
     const entry = this.record(request, url);
+    const stubbed = this.stubs.find((x) => x.match.test(request.url()));
+    if (stubbed) {
+      await stubbed.handler(route);
+      return true;
+    }
+    const patched = this.patches.find((x) => x.match.test(request.url()) && request.method() === 'GET');
+    if (patched) {
+      const own = this.answer(entry, language) as { status?: number; contentType?: string; body?: string } | undefined;
+      if (own?.body) {
+        await route.fulfill({ ...own, body: JSON.stringify(patched.patch(JSON.parse(own.body) as Record<string, unknown>)) });
+        return true;
+      }
+    }
     const held = this.holds.findIndex((h) => h.method === entry.method && h.path.test(entry.path));
     if (held >= 0) await this.holds.splice(held, 1)[0]!.until;
     const queued = this.onceQueue.findIndex((q) => q.method === entry.method && q.path.test(entry.path));
@@ -2599,6 +2631,7 @@ export class FakeApi {
       const current = this.customers[at];
       if (e.headers['if-match'] !== String(current.version)) return json({ error: { code: 'CONFLICT', message: 'changed', details: { reason: 'VERSION_MISMATCH' } } }, 409);
       const saved = { ...current, ...(e.body as object), version: current.version + 1 };
+      saved.noTaxId = !saved.taxId;
       this.customers[at] = saved;
       return json(saved);
     }
@@ -2705,6 +2738,7 @@ export class FakeApi {
       return json(found);
     }
     if (resource === 'expenses') return this.expenseAnswer(e, id, sub, subId, action);
+    if (resource === 'vendors' && method === 'GET' && id) return this.vendorDetailAnswer(id);
     if (resource === 'vendors' && method === 'GET') return this.vendorAnswer(e);
     if (resource === 'expense-groups') return this.groupAnswer(e, id, sub, subId);
     if (resource === 'fx-rates' && method === 'GET') return this.fxRates === 'unavailable' ? json({ error: { code: 'FX_RATES_UNAVAILABLE', message: 'No rates' } }, 503) : json(this.fxRates);
@@ -4572,8 +4606,15 @@ export class FakeApi {
       .filter((v) => !q || v.name.toLowerCase().includes(q))
       .sort((a, b) => b.lastUsed - a.lastUsed)
       .slice(0, limit)
-      .map((v) => ({ id: v.id, name: v.name, matchedName: v.name, exact: v.keys.has(q.replace(/\s+/g, ' ')), registrationNo: null, phone: null, email: null, lastCategoryId: v.lastCategoryId, lastCurrency: v.lastCurrency, lastVat: v.lastVat, suggestedCategoryId: v.lastCategoryId, usualAmount: v.usual ? { amount: v.usual.amount, amountMinor: v.usual.amount.replace('.', ''), currency: v.usual.currency } : null }));
+      .map((v) => ({ id: v.id, name: v.name, matchedName: v.name, exact: v.keys.has(q.replace(/\s+/g, ' ')), registrationNo: v.registrationNo ?? null, phone: v.phone ?? null, email: v.email ?? null, lastCategoryId: v.lastCategoryId, lastCurrency: v.lastCurrency, lastVat: v.lastVat, suggestedCategoryId: v.lastCategoryId, usualAmount: v.usual ? { amount: v.usual.amount, amountMinor: v.usual.amount.replace('.', ''), currency: v.usual.currency } : null }));
     return json({ items, ranking: ranked ? 'context' : 'recent' });
+  }
+
+  /** GET /v1/vendors/{vendorId} (MUT-2251): the vendor page's details; 404 for a vendor the profile does not have. */
+  private vendorDetailAnswer(id: string) {
+    const v = this.vendors.find((x) => x.id === id);
+    if (!v) return notFound();
+    return json({ id: v.id, name: v.name, registrationNo: v.registrationNo ?? null, phone: v.phone ?? null, email: v.email ?? null, lastCategoryId: v.lastCategoryId, version: 1 });
   }
 
   private scheduleWire() {
@@ -4606,7 +4647,7 @@ export class FakeApi {
     const unprint = () => {
       for (const a of this.accounts) if (a.onDocuments) Object.assign(a, { onDocuments: false, branchCode: null, accountNumber: null, holderName: null, iban: null });
     };
-    if (!id && e.method === 'GET') return json({ items: this.accounts.filter((a) => !a.archived && (!e.query.get('kind') || a.kind === e.query.get('kind'))).map(wire) });
+    if (!id && e.method === 'GET') return json({ items: this.accounts.filter((a) => (!a.archived || e.query.get('includeArchived') === 'true') && (!e.query.get('kind') || a.kind === e.query.get('kind'))).map(wire) });
     if (!id && e.method === 'POST') {
       const b = e.body as Write & { kind: 'CARD' | 'BANK' };
       const tail = b.tail ?? b.accountNumber?.slice(-4) ?? '';
@@ -4673,6 +4714,8 @@ export class FakeApi {
         const rows = this.expenses
           .filter((x) => !x.profileId || x.profileId === e.headers['x-mutaba3a-profile'])
           .filter((x) => (!q('categoryId') || x.categoryId === q('categoryId')) && (!q('customerId') || x.customerId === q('customerId')))
+          // MUT-2251 / MUT-2252: a vendor's page and a payment account's page list their own expenses.
+          .filter((x) => (!q('vendorId') || x.vendorId === q('vendorId')) && (!q('paymentAccountId') || (x as { paymentAccountId?: string }).paymentAccountId === q('paymentAccountId')))
           .filter((x) => (!q('from') || x.occurredOn >= q('from')!) && (!q('to') || x.occurredOn <= q('to')!))
           .filter((x) => !group || (q('groupMembership') === 'excluded' ? this.isLeftOut(group, x) : this.isMember(group, x)))
           .sort((a, b) => (a.occurredOn === b.occurredOn ? (a.id < b.id ? 1 : -1) : a.occurredOn < b.occurredOn ? 1 : -1))
@@ -4919,8 +4962,11 @@ export class FakeApi {
 
 /** An expense as lists and writes return it: the receipts belong to the detail read only. */
 function listed(item: StubExpense) {
-  const copy: Partial<StubExpense> = { ...item };
+  const copy: Partial<StubExpense> & { firstReceipt?: { id: string; kind: string } | null } = { ...item };
   delete copy.receipts;
+  // MUT-2251: the list names the first ready receipt (its kind is a plain RECEIPT here), as the server's list does.
+  const ready = item.receipts.find((r) => r.status === 'READY');
+  copy.firstReceipt = ready ? { id: ready.id, kind: 'RECEIPT' } : null;
   return copy;
 }
 

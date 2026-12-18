@@ -1,5 +1,6 @@
 import { getLocale } from '../../lib/i18n/core';
 import type { Language } from '../../lib/i18n/types';
+import { formatDay } from '../../lib/dates';
 
 /**
  * Two kinds of time on the wire (M6): calendar dates (`YYYY-MM-DD`, already in
@@ -154,3 +155,18 @@ export function daysUntil(today: string, lastDay: string): number {
   return Math.round((at(lastDay) - at(today)) / 86_400_000);
 }
 
+
+/**
+ * MUT-2214: when a quote was accepted, "6 December 2026, 21:40", 24-hour, in the viewer's own zone. When the business
+ * marked it for a day it gave (`source` OWNER, `on` not the day of `at` there), only that day: the recording time is not
+ * when the customer said yes.
+ */
+export function formatAcceptedAt(acceptance: { on: string; at: string; source?: 'CUSTOMER' | 'OWNER' }, language: Language): string {
+  const at = new Date(acceptance.at);
+  const locale = getLocale(language);
+  const day = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric' }).format(at);
+  const localIso = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+  if (Number.isNaN(at.getTime()) || (acceptance.source === 'OWNER' && localIso !== acceptance.on)) return formatDay(acceptance.on, language);
+  const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', ...CLOCK_24H }).format(at);
+  return `${day}, ${time}`;
+}

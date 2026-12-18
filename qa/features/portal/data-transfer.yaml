@@ -12,7 +12,6 @@ features:
     title: Import from file matches the columns, previews each row and writes what the person confirmed
     tier: secondary
     tickets: [MUT-2222]
-    manual: true
     paths:
       - src/hosted/pages/profile/profileSections.ts
     steps:
@@ -27,7 +26,6 @@ features:
     title: Export makes the chosen list as CSV or Excel and saves it
     tier: secondary
     tickets: [MUT-2222]
-    manual: true
     paths:
       - src/hosted/pages/profile/profileSections.ts
     steps:

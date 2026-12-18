@@ -1,4 +1,6 @@
 import { MadeInCaption } from '../../components/MadeInCaption';
+import { BouncedChequeFacts } from '../../components/cheques/BouncedChequeFacts';
+import { ExportListButton } from '../../components/transfer/ExportListButton';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { NotForInvoiceAction } from '../../components/NotForInvoiceAction';
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -67,6 +69,8 @@ interface ReceivableRow {
   title: string | null;
   /** MUT-1825: the day this Owed was raised for a bounced cheque (its tag "Cheque bounced · date"); null on every other. */
   bouncedOn: string | null;
+  /** MUT-2216: that cheque, for the reason, day and fee recorded when it bounced. */
+  bouncedChequeId: string | null;
   /** MUT-660: marked not for invoice, and the version a mark sends (If-Match). */
   notForInvoice: boolean;
   version: number;
@@ -102,6 +106,7 @@ function shape(items: Receivable[], customers: Map<string, Customer>, projects: 
     customerId: r.customerId,
     title: r.title,
     bouncedOn: r.bouncedChequeId ? formatDay(r.postingDate, language) : null,
+    bouncedChequeId: r.bouncedChequeId ?? null,
     notForInvoice: r.notForInvoice,
     version: r.version,
     madeIn: r.madeIn,
@@ -267,6 +272,7 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
                 </Badge>
               </>
             )}
+            {r.bouncedChequeId && <BouncedChequeFacts profileId={profile.id} chequeId={r.bouncedChequeId} />}
             {r.writer && (
               <>
                 {' '}
@@ -369,6 +375,11 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
         <CurrencyFilter value={filters.currency} onChange={(currency) => patch({ currency })} />
         <DateFilter label={t('hosted.receivables.dueFrom')} value={filters.dueFrom} onChange={(dueFrom) => patch({ dueFrom })} />
         <DateFilter label={t('hosted.receivables.dueTo')} value={filters.dueTo} onChange={(dueTo) => patch({ dueTo })} />
+        <ExportListButton
+          profile={profile}
+          list="income"
+          filters={{ customerId: effective.customerId, projectId: effective.projectId, currency: effective.currency, status: status === 'ALL' ? undefined : status, dueAfter: effective.dueFrom, dueBefore: effective.dueTo }}
+        />
       </FilterBar>
       <QueryView
         queries={[list, customers, projects]}

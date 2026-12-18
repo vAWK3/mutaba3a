@@ -94,7 +94,7 @@ describe('MUT-507 matchInvoice: a tax invoice', () => {
       input({
         owed: [
           owed('usd', { currency: 'USD' }),
-          owed('more', { grossMinor: shekels(1_171) }),
+          owed('more', { grossMinor: shekels(1_172) }),
           owed('settled', { status: 'SETTLED' }),
           owed('deleted', { deletedAt: new Date() }),
           owed('issued', { origin: 'ISSUED_DOCUMENT' }),
@@ -164,7 +164,7 @@ describe('MUT-507 matchInvoice: an invoice-receipt', () => {
           received('outside', { receivedOn: '2026-12-16' }),
           received('before-outside', { receivedOn: '2026-11-16' }),
           received('usd', { currency: 'USD' }),
-          received('amount', { amountMinor: shekels(1_169) }),
+          received('amount', { amountMinor: shekels(1_168) }),
           received('reversed', { status: 'REVERSED' }),
           received('issued', { origin: 'ISSUED_DOCUMENT' }),
         ],
@@ -295,9 +295,9 @@ describe('MUT-507 invoiceFactsOf: the effective fields (edited ?? read)', () => 
   });
 
   it('takes the read values, and a person’s correction over each (a null they sent clears it)', () => {
-    expect(invoiceFactsOf(item({ read }))).toEqual({ docType: 'TAX_INVOICE', billToYou: false, number: '3381', currency: 'ILS', grossMinor: 117000n, documentDate: '2026-12-01', billedTo: { name: 'Acme Ltd', registrationNo: '514141414' } });
+    expect(invoiceFactsOf(item({ read }))).toEqual({ docType: 'TAX_INVOICE', billToYou: false, draft: false, copy: false, number: '3381', currency: 'ILS', grossMinor: 117000n, documentDate: '2026-12-01', billedTo: { name: 'Acme Ltd', registrationNo: '514141414' } });
     const edited = { grossMinor: '120000', docType: 'RECEIPT', billedToName: 'Acme Trading', number: null };
-    expect(invoiceFactsOf(item({ read, edited, billToYou: true }))).toEqual({ docType: 'RECEIPT', billToYou: true, number: null, currency: 'ILS', grossMinor: 120000n, documentDate: '2026-12-01', billedTo: { name: 'Acme Trading', registrationNo: '514141414' } });
+    expect(invoiceFactsOf(item({ read, edited, billToYou: true }))).toEqual({ docType: 'RECEIPT', billToYou: true, draft: false, copy: false, number: null, currency: 'ILS', grossMinor: 120000n, documentDate: '2026-12-01', billedTo: { name: 'Acme Trading', registrationNo: '514141414' } });
     expect(invoiceFactsOf(item({ readStatus: 'FAILED', read: null, docType: 'UNKNOWN', edited: { currency: 'USD', grossMinor: '5000' } }))).toMatchObject({ docType: null, currency: 'USD', grossMinor: 5000n, number: null });
   });
 
@@ -305,3 +305,39 @@ describe('MUT-507 invoiceFactsOf: the effective fields (edited ?? read)', () => 
     expect(invoiceFactsOf(item({ read: { ...read, grossMinor: f('12.5') } }))?.grossMinor).toBeNull();
   });
 });
+
+describe('MUT-2210: draft, copy true to original, amount tolerance', () => {
+  it('a draft is flagged and carries no candidates, whatever else matches', () => {
+    const s = matchInvoice(facts({ draft: true }), input({ owed: [owed('o1')] }));
+    expect(s).toEqual({ action: 'draft', candidates: [] });
+  });
+
+  it('a copy true to original of an entry that already holds an invoice is a duplicate of it', () => {
+    const s = matchInvoice(facts({ copy: true }), input({ owed: [owed('o1')], linked: { owed: new Set(['o1']), received: new Set() } }));
+    expect(s.action).toBe('duplicate');
+    expect(ids(s)).toEqual(['OWED:o1']);
+  });
+
+  it('a copy of nothing already imported is matched as usual', () => {
+    const s = matchInvoice(facts({ copy: true }), input({ owed: [owed('o1')] }));
+    expect(s.action).toBe('attach');
+  });
+
+  it('an Owed a shekel off is still suggested, an exact one ranks first', () => {
+    const near = owed('near', { grossMinor: shekels(1_170) + 100n });
+    const exact = owed('exact');
+    expect(ids(matchInvoice(facts(), input({ owed: [near, exact] })))).toEqual(['OWED:exact', 'OWED:near']);
+    expect(matchInvoice(facts(), input({ owed: [near] })).action).toBe('attach');
+  });
+
+  it('beyond the tolerance it is not a match', () => {
+    const far = owed('far', { grossMinor: shekels(1_170) + 101n });
+    expect(matchInvoice(facts(), input({ owed: [far] }))).toEqual({ action: 'add', candidates: [] });
+  });
+
+  it('a payment a shekel off matches an invoice-receipt in the window', () => {
+    const near = received('p1', { amountMinor: shekels(1_170) - 100n });
+    expect(matchInvoice(facts({ docType: 'INVOICE_RECEIPT' }), input({ received: [near] })).action).toBe('attach');
+  });
+});
+

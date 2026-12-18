@@ -100,7 +100,7 @@ describe('repeat rows in To issue (MUT-2219)', () => {
 });
 
 describe('Repeat on an issued document (MUT-2219)', () => {
-  const docRoutes = (schedules: unknown[], extra: Record<string, Handler> = {}) => ({ [`GET /v1/issued-documents/${DOC}`]: () => ok(issued()), 'GET /v1/repeat-schedules': () => ok({ items: schedules }), ...extra });
+  const docRoutes = (schedules: unknown[], extra: Record<string, Handler> = {}) => ({ [`GET /v1/issued-documents/${DOC}`]: () => ok(issued()), [`GET /v1/issued-documents/${DOC}/repeat`]: () => ok({ schedule: schedules[0] ?? null, issuedFrom: null }), ...extra });
 
   it('sets a schedule from the document: one summary line, then the create request and the toast', async () => {
     const posts: Record<string, unknown>[] = [];
@@ -112,6 +112,40 @@ describe('Repeat on an issued document (MUT-2219)', () => {
     await waitFor(() => expect(posts[0]).toMatchObject({ fromDocumentId: DOC, interval: 1, day: 1, end: { kind: 'none' } }));
     expect(trackPortal).toHaveBeenCalledWith('document_repeat_set', { interval: 1, from: 'document', end: 'none' });
     expect(await screen.findByText(/Repeats every month · next/)).toBeInTheDocument();
+  });
+
+  it('offers every 3 months and sends interval 3', async () => {
+    const posts: Record<string, unknown>[] = [];
+    const { user } = portal(`/p/${ORG_A}/documents/issued/${DOC}`, docRoutes([], { 'POST /v1/repeat-schedules': (r) => { posts.push(r.body as Record<string, unknown>); return ok(schedule({ interval: 3 }), 201); } }));
+    await user.click(await screen.findByTestId('repeat-open'));
+    const drawer = within(await screen.findByRole('dialog', { name: 'Repeat' }));
+    await user.selectOptions(drawer.getByLabelText('Every'), '3');
+    expect(drawer.getByTestId('repeat-summary')).toHaveTextContent('Every 3 months');
+    await user.click(drawer.getByTestId('repeat-save'));
+    await waitFor(() => expect(posts[0]).toMatchObject({ interval: 3 }));
+  });
+
+  it('just issued with nothing repeating: offers every month, one tap makes it; Not now counts and hides it', async () => {
+    const posts: Record<string, unknown>[] = [];
+    const { user } = portal(`/p/${ORG_A}/documents/issued/${DOC}?issued=true`, docRoutes([], { 'POST /v1/repeat-schedules': (r) => { posts.push(r.body as Record<string, unknown>); return ok(schedule(), 201); } }));
+    expect(await screen.findByTestId('repeat-offer')).toHaveTextContent(/Issue this to .+ every month\?/);
+    await user.click(screen.getByTestId('repeat-offer-yes'));
+    await waitFor(() => expect(posts[0]).toMatchObject({ fromDocumentId: DOC, interval: 1, day: 1, end: { kind: 'none' } }));
+    expect(trackPortal).toHaveBeenCalledWith('document_repeat_set', { interval: 1, from: 'offer', end: 'none' });
+    await waitFor(() => expect(screen.queryByTestId('repeat-offer')).toBeNull());
+  });
+
+  it('Not now hides the offer and counts it; no offer when the page was not just issued', async () => {
+    const { user } = portal(`/p/${ORG_A}/documents/issued/${DOC}?issued=true`, docRoutes([]));
+    await user.click(await screen.findByTestId('repeat-offer-no'));
+    expect(trackPortal).toHaveBeenCalledWith('document_repeat_offer_declined', {});
+    expect(screen.queryByTestId('repeat-offer')).toBeNull();
+  });
+
+  it('no offer on a page opened later', async () => {
+    portal(`/p/${ORG_A}/documents/issued/${DOC}`, docRoutes([]));
+    await screen.findByTestId('repeat-open');
+    expect(screen.queryByTestId('repeat-offer')).toBeNull();
   });
 
   it('lists the schedule with Pause, Skip next (a date is due) and an in-place End repeat', async () => {
@@ -134,7 +168,7 @@ describe('Repeat on an issued document (MUT-2219)', () => {
   });
 
   it('offers nothing for a quote, while the flag is off, or when the server says no', async () => {
-    portal(`/p/${ORG_A}/documents/issued/${DOC}`, { [`GET /v1/issued-documents/${DOC}`]: () => ok(issued({ docType: 'QUOTE' })), 'GET /v1/repeat-schedules': () => ok({ items: [] }) });
+    portal(`/p/${ORG_A}/documents/issued/${DOC}`, { [`GET /v1/issued-documents/${DOC}`]: () => ok(issued({ docType: 'QUOTE' })), [`GET /v1/issued-documents/${DOC}/repeat`]: () => ok({ schedule: null, issuedFrom: null }) });
     await screen.findByTestId('issued-status-line');
     expect(screen.queryByTestId('repeat-block')).toBeNull();
   });

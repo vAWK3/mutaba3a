@@ -856,6 +856,12 @@ variable "linked_papers" {
   default     = false
 }
 
+variable "how_to_pay" {
+  description = "MUT-2274 (epic MUT-2005): sets HOW_TO_PAY=true: ways to pay for everyone (`how_to_pay` in /v1/me, /v1/pay-methods, a customer's choice, `pay` on the public statement page and its beacon). false (default) = only profiles whose owner holds the operator's `how_to_pay` grant."
+  type        = bool
+  default     = false
+}
+
 variable "customer_reminders" {
   description = "MUT-2006 (epic MUT-2005): sets CUSTOMER_REMINDERS=true: `customer_reminders` in /v1/me and its routes."
   type        = bool

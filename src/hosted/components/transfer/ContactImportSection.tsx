@@ -4,7 +4,8 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import { ApiError, api, type ContactImportCreated, type ContactImportDecision, type ContactImportKind, type ContactImportMapping, type ContactImportPreview, type ContactImportResult, type HostedProfile } from '../../api/client';
 import { useToast } from '../Toast';
-import { IMPORT_FIELDS, IMPORT_MAX_BYTES, decisionsOf, fieldOfColumn, mappingReady, suggestedMapping, willWrite, withColumnField } from './importRules';
+import { saveBlobAs } from '../../data/download';
+import { IMPORT_FIELDS, notAddedCsv, IMPORT_MAX_BYTES, decisionsOf, fieldOfColumn, mappingReady, suggestedMapping, willWrite, withColumnField } from './importRules';
 import '../cheques/cheques.css';
 
 type Step = { at: 'pick' } | { at: 'map'; created: ContactImportCreated } | { at: 'preview'; created: ContactImportCreated; preview: ContactImportPreview } | { at: 'done'; result: ContactImportResult };
@@ -169,6 +170,16 @@ export function ContactImportSection({ profile }: { profile: HostedProfile }) {
       {step.at === 'done' && (
         <>
           <p data-testid="import-result">{t('hosted.transfer.import.result', { created: step.result.counts.created, merged: step.result.counts.merged, skipped: step.result.counts.skipped, refused: step.result.counts.refused })}</p>
+          {step.result.notAdded && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => saveBlobAs(new Blob([notAddedCsv(step.result.notAdded!, t('hosted.transfer.import.reason'))], { type: 'text/csv;charset=utf-8' }), `${kind}-not-added.csv`)}
+              data-testid="import-download-not-added"
+            >
+              {t('hosted.transfer.import.downloadNotAdded')}
+            </Button>
+          )}
           <Button type="button" variant="secondary" onClick={restart}>
             {t('hosted.transfer.import.another')}
           </Button>

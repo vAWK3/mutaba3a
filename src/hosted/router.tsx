@@ -48,6 +48,8 @@ import { ApprovalQueuePage } from './pages/views/ApprovalQueue';
 import { ReceiptReviewPage } from './pages/views/ReceiptReview';
 import { SettingsPage } from './pages/settings/SettingsPage';
 import { ProfilePage } from './pages/profile/ProfilePage';
+import { VendorPage } from './pages/expenses/VendorPage';
+import type { VendorTab } from './data/entityHomes';
 import { parseProfilePageSearch } from './pages/profile/profileSections';
 import { IssuedDocumentPage } from './pages/views/IssuedDocuments';
 import { ConsentPage } from './pages/connect/ConsentPage';
@@ -435,6 +437,17 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
    * MUT-1418: Expenses, one page. To review · Bills · Receipts · Needs receipt are its views, `?view=`; the old Receipts,
    * Bills and Needs receipt addresses below redirect to them with their search kept (ADR-192 E1).
    */
+  // MUT-2251 (pick A): a vendor's own page, like a client's: Ledger, Documents, Details.
+  const vendorRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/vendors/$vendorId',
+    validateSearch: (raw: Raw) => (raw.tab === 'documents' || raw.tab === 'details' ? { tab: raw.tab as VendorTab } : {}),
+    component: function Vendor() {
+      const { vendorId } = vendorRoute.useParams();
+      return <VendorPage key={vendorId} vendorId={vendorId} tab={vendorRoute.useSearch().tab ?? 'ledger'} setTab={useReplaceSearch()} />;
+    },
+  });
   const expensesRoute = createRoute({
     getParentRoute: () => profileRoute,
     ...PAGE_CRASH,
@@ -1088,6 +1101,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         reportsRoute,
         clientsRoute,
         clientRoute,
+        vendorRoute,
         receivablesRoute,
         paymentsRoute,
         documentsRoute,

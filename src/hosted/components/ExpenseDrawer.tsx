@@ -17,6 +17,7 @@ import { useSavedFlashStore } from '../../lib/savedFlashStore';
 import { ReceiptUploader } from './ReceiptUploader';
 import { CreditLineRow } from './credits/CreditLineRow';
 import { LinkedPapers } from './linked/LinkedPapers';
+import { Link } from '@tanstack/react-router';
 import { BillCreditPane } from './bills/BillCreditPane';
 import { creditSubjectOf } from '../data/supplierCreditRules';
 import { useSupplierCreditsOn } from '../data/supplierCreditQueries';
@@ -588,6 +589,14 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           <Badge variant="unpaid" size="sm" data-testid="expense-approval-pending">
             {t('hosted.approval.waiting')}
           </Badge>
+        </p>
+      )}
+      {/* MUT-2251: an expense with a saved supplier leads to the supplier's own page. */}
+      {mode === 'edit' && existingExpense?.vendorId && (
+        <p className="expense-drawer-source">
+          <Link className="hp-link-button" to="/p/$profileId/vendors/$vendorId" params={{ profileId, vendorId: existingExpense.vendorId }} data-testid="expense-vendor-link">
+            {t('hosted.vendorPage.open', { name: existingExpense.vendor ?? '' })}
+          </Link>
         </p>
       )}
       {postedBy && existingExpense && <PostedByBillNote profileId={profileId} billId={postedBy.billId} vendor={existingExpense.vendor ?? existingExpense.title ?? ''} />}

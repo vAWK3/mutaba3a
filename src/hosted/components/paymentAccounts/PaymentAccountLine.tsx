@@ -145,7 +145,7 @@ export function PaymentAccountLine({ profileId, kind, value, onChange, canManage
 }
 
 /** Add (four digits, bank code, name, default) and Edit (name, default, Archive): one small form in place of the list. */
-function AccountPane({ profileId, kind, account, first, onDone, onCancel }: { profileId: string; kind: PaymentAccountKind; account: PaymentAccount | null; first: boolean; onDone: (account: PaymentAccount | null) => void; onCancel: () => void }) {
+export function AccountPane({ profileId, kind, account, first, onDone, onCancel }: { profileId: string; kind: PaymentAccountKind; account: PaymentAccount | null; first: boolean; onDone: (account: PaymentAccount | null) => void; onCancel: () => void }) {
   const { t } = useLanguage();
   const create = useCreatePaymentAccount(profileId);
   const update = useUpdatePaymentAccount(profileId);

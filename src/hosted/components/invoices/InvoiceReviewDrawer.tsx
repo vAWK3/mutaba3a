@@ -302,6 +302,10 @@ function ReviewOf({ item, queue, onNavigate, onClose, batch = false }: InvoiceRe
                     </Button>
                   </div>
                 </div>
+              ) : item.draft ? (
+                <div className="hp-banner hp-banner-warning" role="note">
+                  <p>{t('hosted.invoices.banner.draft')}</p>
+                </div>
               ) : item.billToYou ? (
                 <div className="hp-banner hp-banner-info" role="note">
                   <p>{item.issuer.name ? t('hosted.invoices.banner.bill', { issuer: item.issuer.name }) : t('hosted.invoices.banner.billNoIssuer')}</p>

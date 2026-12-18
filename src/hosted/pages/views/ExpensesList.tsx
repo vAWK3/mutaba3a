@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { ExportListButton } from '../../components/transfer/ExportListButton';
 import { MadeInCaption } from '../../components/MadeInCaption';
 import { useProfileDrawers } from '../../shell/ProfileDrawers';
 import { useLanguage } from '../../../lib/i18n/core';
@@ -280,6 +281,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
         <CategoryFilter value={filters.categoryId} options={categoriesById} onChange={(categoryId) => patch({ categoryId })} />
         <DateFilter label={t('hosted.filters.from')} value={filters.from} onChange={(from) => patch({ from })} />
         <DateFilter label={t('hosted.filters.to')} value={filters.to} onChange={(to) => patch({ to })} />
+        <ExportListButton profile={profile} list="expenses" filters={{ currency: filters.currency, categoryId: filters.categoryId, customerId: filters.customerId, from: filters.from, to: filters.to, ...(documentFirst ? { receipt: 'with' } : {}) }} />
       </FilterBar>
       {filters.anchor && !anchored.staleAnchor && <AnchoredNote onShowLatest={anchored.showLatest} focusRequest={anchored.focusRequest} />}
       <QueryView

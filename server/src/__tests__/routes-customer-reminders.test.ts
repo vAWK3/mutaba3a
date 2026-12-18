@@ -81,7 +81,7 @@ describe('the customer reminder (MUT-2006)', () => {
     expect(customer.lastRemindedAt).toBe(h.now().toISOString());
     const owed = await read(await h.app.request('/v1/receivables?status=OPEN', { headers: w.on }));
     expect(owed.items[0].lastRemindedAt).toBe(h.now().toISOString());
-    expect(h.events.events).toEqual([{ name: 'customer_reminded', properties: { channel: 'email', items_bucket: 'one', days_late_bucket: expect.stringMatching(/^d/), is_repeat: false } }]);
+    expect(h.events.events).toEqual([{ name: 'customer_reminded', properties: { channel: 'email', items_bucket: 'one', days_late_bucket: expect.stringMatching(/^d/), is_repeat: false, has_pay_methods: false } }]);
     expect(JSON.stringify(h.events.events)).not.toMatch(/Acme|972|1000|1180/);
   });
 

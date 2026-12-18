@@ -168,6 +168,8 @@
           "he": "עברית"
         },
         "saveLine": "הוספה למחירון",
+        "saveForNext": "לשמור לפעם הבאה?",
+        "notNow": "לא עכשיו",
         "savedToast": "נוסף למחירון",
         "exists": "כבר קיים במחירון",
         "failed": "לא נשמר. נסו שוב.",
@@ -219,11 +221,13 @@
         "every": {
           "1": "חודש",
           "2": "חודשיים",
+          "3": "3 חודשים",
           "12": "שנה"
         },
         "everyLine": {
           "1": "כל חודש",
           "2": "כל חודשיים",
+          "3": "כל 3 חודשים",
           "12": "כל שנה"
         },
         "onDay": "ביום",
@@ -258,7 +262,12 @@
         "endAskNone": "לסיים את החזרה?",
         "repeating": "חוזרים",
         "late": "באיחור",
-        "skip": "דילוג"
+        "skip": "דילוג",
+        "noRepeat": "לא חוזר",
+        "offer": "להפיק את זה ל-{customer} כל חודש?",
+        "offerYes": "כל חודש ב-1",
+        "notNow": "לא עכשיו",
+        "cancel": "ביטול"
       },
     "officeBook": {
       "recordIncome": "רישום הכנסה",
@@ -356,7 +365,9 @@
           "other": "{count} יובאו"
         },
         "result": "{created} נוצרו · {merged} עודכנו · {skipped} דולגו · {refused} נדחו",
-        "another": "ייבוא קובץ נוסף"
+        "another": "ייבוא קובץ נוסף",
+        "downloadNotAdded": "הורדת השורות שלא נוספו",
+        "reason": "סיבה"
       },
       "export": {
         "title": "ייצוא",
@@ -394,6 +405,7 @@
         "invoicing": "הפקת מסמכים",
         "employees": "עובדים",
         "categories": "קטגוריות",
+        "accounts": "אמצעי תשלום",
         "import": "ייבוא מקובץ",
         "export": "ייצוא",
         "members": "חברים",
@@ -937,6 +949,24 @@
       "nameTooLong": "השם ארוך מ־200 תווים.",
       "settled": "מסולק"
     },
+    "vendorPage": {
+      "open": "{name} ›",
+      "back": "הוצאות",
+      "tabs": {
+        "ledger": "תנועות",
+        "documents": "מסמכים",
+        "details": "פרטים"
+      },
+      "thisYear": "השנה",
+      "noExpenses": "עדיין אין הוצאות מול ספק זה",
+      "noDocuments": "עדיין אין קבלה או חשבונית ספק",
+      "more": "הצגת עוד",
+      "taxId": "מספר עוסק או ח.פ.",
+      "noTaxId": "אין מספר עוסק או ח.פ.",
+      "phone": "טלפון",
+      "email": "דוא\"ל",
+      "category": "קטגוריה ברירת מחדל"
+    },
     "client": {
       "back": "כל הלקוחות",
       "clientBook": "ספרי הלקוח",
@@ -946,6 +976,7 @@
       "tabs": {
         "ledger": "כרטסת לקוח",
         "documents": "מסמכים",
+        "matters": "עניינים",
         "details": "פרטים"
       },
       "lastPayment": "תשלום אחרון: {date}",
@@ -955,6 +986,9 @@
       "dueToday": "לתשלום היום",
       "notYetDue": "טרם מועד התשלום",
       "unallocated": "טרם הוקצה",
+      "matterDrawer": {
+        "managed": "מנוהל ב-Malafat"
+      },
       "matters": "עניינים",
       "matterColumns": {
         "matter": "עניין",
@@ -990,6 +1024,8 @@
         "email": "דוא״ל",
         "phone": "טלפון",
         "noEmail": "אין דוא״ל עדיין",
+        "noTaxId": "אין מספר עוסק או ח.פ.",
+        "addTaxId": "הוספה",
         "kind": "סוג",
         "person": "אדם",
         "business": "עסק",
@@ -1188,6 +1224,9 @@
         "mark": "סימון כשיק שחזר",
         "reason": "סיבת ההחזרה של הבנק",
         "more": "סיבות נוספות",
+        "searchReasons": "חיפוש סיבה",
+        "noReason": "לא נמצאה סיבה",
+        "feeShown": "עמלה {amount}",
         "other": "סיבה אחרת",
         "otherPlaceholder": "כפי שהבנק כתב",
         "date": "תאריך ההחזרה",
@@ -1547,6 +1586,8 @@
       "method": "אמצעי תשלום",
       "matter": "עניין (אופציונלי)",
       "matterPlaceholder": "בחירת עניין",
+      "matterQuiet": "עניין: {name}",
+      "matterChange": "שינוי",
       "notes": "הערות (אופציונלי)",
       "notesPlaceholder": "כל דבר ששווה לזכור",
       "saved": {
@@ -5735,6 +5776,7 @@
       "description": "תיאור",
       "orderRef": "מס׳ ההזמנה של הלקוח",
       "orderRefAdd": "+ מס׳ ההזמנה של הלקוח",
+      "orderRefFromLast": "מהמסמך האחרון של הלקוח",
       "descriptionRequired": "תארו את השורה הזו.",
       "quantity": "כמות",
       "price": "מחיר",
@@ -6140,6 +6182,15 @@
           "one": "{count} מסמך לבדיקה",
           "other": "{count} מסמכים לבדיקה",
           "two": "{count} מסמכים לבדיקה"
+        }
+      },
+      "noTaxId": {
+        "title": "לקוחות בלי מספר עוסק או ח.פ.",
+        "seeAll": "הצגת לקוחות בלי מספר עוסק או ח.פ.",
+        "count": {
+          "one": "לקוח אחד בלי מספר עוסק או ח.פ.",
+          "two": "שני לקוחות בלי מספר עוסק או ח.פ.",
+          "other": "{count} לקוחות בלי מספר עוסק או ח.פ."
         }
       },
       "overdue": {
@@ -8839,7 +8890,8 @@
       "banner": {
         "duplicate": "חשבונית {number} כבר קיימת",
         "bill": "חשבונית אליך מ-{issuer}",
-        "billNoIssuer": "חשבונית אליך"
+        "billNoIssuer": "חשבונית אליך",
+        "draft": "מסומן כטיוטה"
       },
       "refusal": {
         "FIELD_MISSING": "יש למלא שדה זה.",
@@ -9246,6 +9298,10 @@
     "paymentAccounts": {
       "card": "כרטיס",
       "account": "חשבון",
+      "removed": "הוסרו ({n})",
+      "removedOne": "הוסר",
+      "thisMonth": "החודש",
+      "noActivity": "עדיין אין הוצאות ששולמו מחשבון זה",
       "addCard": "הוספת כרטיס",
       "addBank": "הוספת חשבון בנק",
       "add": "הוספה",

@@ -178,7 +178,9 @@ test('Bounced asks for the bank’s reason first: a reason is required, then the
   });
 
   await step('Mark as bounced stays on the drawer until a reason is picked', async () => {
-    await page.getByTestId('bounce-save').click();
+    // aria-disabled, not disabled: the press is answered with the hint, so it is forced past Playwright's enabled check
+    await expect(page.getByTestId('bounce-reason-2')).toBeVisible();
+    await page.getByTestId('bounce-save').dispatchEvent('click');
     await expect(page.getByRole('dialog', { name: 'Bounced cheque' })).toBeVisible();
     await expect(page.getByText('Pick the bank’s reason')).toBeVisible();
   });

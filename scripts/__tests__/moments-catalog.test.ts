@@ -41,6 +41,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '1.12.0': 'be644d41287fba5444bd9df11f51e42511690f744671d5e56483004c92a20ea5',
   // MUT-1647: + ask.receipt_ai_start, ask.receipt_ai_review (inline, named by the review) and ask.receipt_ai_home, three moments on the one receiptAi prompt key. The phone's copy must be re-synced.
   '1.13.0': '49cfe44ef7b0fb81383745fe2d7b5fff790c1ae256efcb3e2ead16a2576a8081',
+  // MUT-2012/MUT-2010 (epic MUT-2005): + push.business_paper_expiring, push.quote_accepted (server push moments, service class). The phone's copy must be re-synced.
+  '1.14.0': 'f3a7781f28ae30ed5e03f74cb375089200a55f70a4c4f2b403051bc1fb7a888d',
 };
 
 /** sha256 of budget-cases.json per its `version`, append-only, for the phone's copy (MUT-1225). */
