@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ExportListButton } from '../../components/transfer/ExportListButton';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
@@ -215,6 +216,7 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
     <>
       <div className="hp-issued-toolbar" data-testid="issued-toolbar">
         <SearchInput value={search.q ?? ''} onChange={(value) => change({ q: value.trim() || undefined })} placeholder={t('hosted.issue.list.search')} debounceMs={SEARCH_DEBOUNCE_MS} />
+        <ExportListButton profile={profile} list="documents" filters={query} />
         <select className="hp-issued-sort-menu" aria-label={t('hosted.issue.list.sort.label')} value={sort} disabled={!online} onChange={(e) => change({ sort: e.target.value === DEFAULT_DOC_SORT ? undefined : (e.target.value as DocumentsListSearch['sort']) })} data-testid="issued-sort">
           {DOC_SORTS.map((key) => (
             <option key={key} value={key}>

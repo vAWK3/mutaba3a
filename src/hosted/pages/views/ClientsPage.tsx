@@ -1,4 +1,5 @@
 import { EmptyGuide } from '../../components/emptyGuide/EmptyGuide';
+import { ExportListButton } from '../../components/transfer/ExportListButton';
 import type { EmptyGuideState } from '../../components/emptyGuide/useEmptyGuide';
 import { Button } from '../../../components/ui/Button';
 import { AddClientDrawer } from '../../components/AddClientDrawer';
@@ -84,6 +85,7 @@ export function ClientsPage({ filters, setFilters }: { filters: ClientsFilters; 
         <div className="hp-search" ref={searchBox}>
           <SearchInput value={filters.q ?? ''} onChange={(q) => setFilters({ ...filters, q: q || undefined })} placeholder={t('hosted.clients.search')} />
         </div>
+        <ExportListButton profile={profile} list="customers" filters={{ q: filters.q?.trim() }} />
         {addButton}
       </PageHeader>
       <QueryView

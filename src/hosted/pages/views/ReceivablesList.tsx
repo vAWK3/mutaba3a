@@ -1,4 +1,5 @@
 import { MadeInCaption } from '../../components/MadeInCaption';
+import { ExportListButton } from '../../components/transfer/ExportListButton';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { NotForInvoiceAction } from '../../components/NotForInvoiceAction';
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -316,6 +317,11 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
         <CurrencyFilter value={filters.currency} onChange={(currency) => patch({ currency })} />
         <DateFilter label={t('hosted.receivables.dueFrom')} value={filters.dueFrom} onChange={(dueFrom) => patch({ dueFrom })} />
         <DateFilter label={t('hosted.receivables.dueTo')} value={filters.dueTo} onChange={(dueTo) => patch({ dueTo })} />
+        <ExportListButton
+          profile={profile}
+          list="income"
+          filters={{ customerId: effective.customerId, projectId: effective.projectId, currency: effective.currency, status: status === 'ALL' ? undefined : status, dueAfter: effective.dueFrom, dueBefore: effective.dueTo }}
+        />
       </FilterBar>
       <QueryView
         queries={[list, customers, projects]}
