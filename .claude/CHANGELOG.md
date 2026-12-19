@@ -67,6 +67,13 @@
 - Files: `src/pages/landing/seo/jsonLd.ts`, `scripts/prerender/lib.mjs`, `scripts/prerender/__tests__/jsonld.test.mjs`, `qa/features/web-built/seo.yaml` (`jsonld`), `qa/specs/web-built/seo.spec.ts`.
 - Not verified: the spec was not run (queue is priority only for release QA); the schema.org validator was not run (no network step in the build).
 
+## 2026-12-19 - Server (MUT-2301): a Malafat firm's Partner saves Business details in MTB3A
+- Why: Sader Law Firm's Business details page opened (02e0601a7) but the address save came back 403 MANAGED_IN_MALAFAT, so the firm could not finish the details invoices need. Found in the Cloud Run log (three `PATCH /v1/profiles/{id}` at 01:50 UTC).
+- Changed: `PATCH /v1/profiles/{profileId}` on a firm with `memberSyncAt` admits the Partner (an OWNER member) for the address and the business's own settings (bill days, transfer answer, owed VAT choice); `name`, `type`, `defaultCurrency` and `issuesInvoicesElsewhere` stay Malafat's (403 MANAGED_IN_MALAFAT, as MUT-594 D2). `organizations.updateOwned` (both stores): a Malafat firm's OWNER member matches in Postgres (`malafatFirmOwnedBy`), the firm counts as BUSINESS though its type is null, and the first-update creator stamp never runs on it (it would have made the Partner a creator-owner and the firm co-ownable). Type-change, owner removal and member routes are unchanged (`ownedBy`).
+- Files: `server/src/routes/profiles.ts`, `server/src/repositories/{memory,prisma}.ts`, test `server/src/__tests__/routes-malafat-firm-business-details.test.ts`.
+- Tests: new file 4 tests (address saved; no creator-owner stamp; name and type refused; associate NOT_OWNER); the 7 profile, member-sync, one-identity and managed-setup files pass (122). Server build-config typecheck and eslint clean. Postgres path (`malafatFirmOwnedBy`) not run under `test:db` (no test database up). QA not run.
+- Deploy: API only, no migration.
+
 ## 2026-12-18 - Website QA (MUT-2020, 2021, 2022, epic MUT-2005): release-QA specs for the tools, feature pages, blog and app call to action; copy approval recorded
 
 - Why: the website tools had no QA feature or spec (sprint, no QA); Basel approved the ar/en/he copy on 2026-12-18.
