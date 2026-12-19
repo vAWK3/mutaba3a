@@ -450,7 +450,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-606 | Barmajiyat Identity MFA: Identity Platform is upgraded; Firebase MFA is on for Mthool; MTB3A (MUT-2063) and Malafat (MAL-1708) follow (closes the open note of ADR-541 Identity), 2026-12-15 | Accepted (Basel, 2026-12-15, ADR review D17g). Mthool done; MTB3A and Malafat not built. | 2026-12-15 |
 | ADR-607 | Quotes: an issuable type, never counted toward a plan, converted in part or whole with amendments (MUT-1975), decided 2026-12-14 | Accepted (decided 2026-12-14; N6 and the Starter cap reading confirmed 2026-12-15). Built on portal and phone, In Review (2026-12-15); behind a `quotes` flag u… | 2026-12-14 |
 | ADR-608 | Cheque printing: a design pack for the bank's print house, then write and print on pre-printed stock; Israel only in v1 (MUT-1541), decided 2026-12-09 | Accepted (decided 2026-12-09); not built (epic Backlog; children MUT-1542 spike, 1543 to 1546). | 2026-12-09 |
-| ADR-609 | Budget builder: one profile, one currency, monthly; built from history plus guided question sets; paid plans, portal first (MUT-1513), decided 2026-12-08 | Accepted (decided 2026-12-08); not built (epic created 2026-12-08; children MUT-1514 to 1521). | 2026-12-08 |
+| ADR-609 | Budget builder: one profile, one currency, monthly; built from history plus guided question sets; paid plans, portal first (MUT-1513), decided 2026-12-08 | Partly overridden by ADR-701 (2026-12-19); not built. | 2026-12-08 |
 | ADR-610 | Bank and card feeds: Israel only, a licensed open-banking provider, rows land in To review, paid per connection (MUT-1553), decided 2026-12-09 | Accepted (decided 2026-12-09); not built (epic Backlog; tickets MUT-1555 to 1560). | 2026-12-09 |
 | ADR-611 | A standalone Documents app extracted from Malafat: storage, requests, signatures for Malafat and MTB3A (MUT-1840), decided 2026-12-12 | Accepted (decided 2026-12-12); not built (epic MUT-1840, label `docs-app`; tickets MUT-1841 to 1851 and MAL-1696; unprioritised in the epic order). | 2026-12-12 |
 | ADR-612 | Desk search finds issued documents across every client book (MUT-1837, under MUT-1540), decided 2026-12-12 | Accepted (decided 2026-12-12); build state not recorded in the memory file (tickets MUT-1837 server, then MUT-1838 portal, then MUT-1839 phone, each blocking t… | 2026-12-12 |
@@ -10607,6 +10607,7 @@ The book reuses the income drawers through a synthetic `HostedProfile` (`clientB
 | ADR-681 | The quote page carries its own language deck; the owner marks acceptance in place under the title (MUT-2214, epic MUT-2005, 2026-12-18) |  | 2026-12-18 |
 | ADR-682 | The price list is one combobox in the issue form plus one page under Income; "From your documents" is computed on the client (MUT-2217, epic MUT-2005, 2026-12-18) |  | 2026-12-18 |
 | ADR-683 | Repeat rows are their own To issue rows; Skip is held until its Undo goes (MUT-2219, epic MUT-2005, 2026-12-18) |  | 2026-12-18 |
+| ADR-701 | Planning family: one budget per profile per financial year, four views, Draft → Approved, read-only glimpses (MUT-1513, overrides parts of ADR-609), decided 2026-12-19 | Accepted; not built. | 2026-12-19 |
 | Basel's 2026-11-02 "no card digits" call on the card-failed mails (MUT-533) | Mails never show the card's digits | Kept for `card-failed*`; the `card-trial-*` mails show the last 4 digits | Basel, 2026-12-12 (deck note, decision 1) | 2026-12-12 |
 
 **Consequences**:
@@ -11471,7 +11472,7 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 
 ## ADR-609: Budget builder: one profile, one currency, monthly; built from history plus guided question sets; paid plans, portal first (MUT-1513), decided 2026-12-08
 
-**Status:** Accepted (decided 2026-12-08); not built (epic created 2026-12-08; children MUT-1514 to 1521).
+**Status:** Accepted (decided 2026-12-08); **partly overridden by ADR-701 (2026-12-19)**: multi-currency, accountants write, warnings, transfers between profiles. Not built.
 
 **Decisions (Basel).**
 1. Suggest from history, plus guided question sets when history is thin; the person can turn each whole set on or off.
@@ -12253,3 +12254,23 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 **Decision.** A business profile keeps its ways to pay as data, one ordered set per profile (`pay_methods`, one live row per kind: BANK_TRANSFER, PAY_LINK, PHONE, OFFICE, CHEQUE, CASH; `pay_method_sets` holds the set's version for If-Match), and a customer may have their own choice among them (`customer_pay_methods`, no row = follow the business). One resolver (`server/src/pay-methods/resolve.ts`) decides what a customer sees: this send's ticks > the customer's choice > the business's on-by-default ways, kept to the ways live and complete now, in the business's order. Each send stores its result on the statement link (`statement_links.payMethodIds` + `payDetailsUntil`, written by MUT-2275); the public page `/s#token` shows that snapshot ∩ what is live and complete at read, so turning a way off hides it on every link at once and turning one on reaches a customer with the next send. No new route or token: the section rides the existing signed, revocable, noindex statement link (now also `Referrer-Policy: no-referrer`). PHONE and OFFICE copy nothing: they read Business details (and the profile's address) live (ADR-557). BANK_TRANSFER is always the one account printed on invoices (ADR-488); the owner's switch on it is the consent (Basel, 2026-12-18: off by default, a simple switch with a short preview, no warning dialog), stamped `bankSharedConfirmedAt`; another account becoming the printed one stops it showing until the owner turns the new one on. Bank details and the payment link show only for `PAY_DETAILS_WINDOW_DAYS` (60) after the link's last send; phone, office, cheque and cash stay. Owners and co-owners write; bookkeepers read in full; accountants and submitters read the account number and IBAN as their last 4. Personal profiles have none (404 NOT_A_BUSINESS_PROFILE). The public page loads no PostHog: it posts to `POST /v1/statement-links/pay-event`, which emits the server events `pay_page_opened` (once per link per 30 minutes) and `pay_method_used`, with no person, customer, name or amount. Flag `HOW_TO_PAY` (`how_to_pay` in /v1/me), or per person the operator's `how_to_pay` grant on the profile's owner (`featureOn` in `server/src/features.ts`: env flag on OR the owner's grant).
 **Open product answers, one constant each** (`server/src/pay-methods/rules.ts`, the planner's recommendation until Basel answers): own https payment link allowed (`PAY_LINK_ALLOWED`); the 60-day window (`PAY_DETAILS_WINDOW_DAYS`); only the one printed bank account; links sent before this show no ways until sent again (`OLD_LINKS_SHOW_NONE`; false makes them follow customer > business at once, still without bank details).
 **Consequences.** Three additive tables and two nullable columns, five owner routes, one public beacon, `pay` on `LiveStatement`, analytics contract 2.205.0 (integration pass three; the branch had 2.207.0), API 1.477.0-mut2005 (the branch had 1.482.0-mut2274). MUT-2275 writes the snapshot at each reminder and statement send; MUT-2276/2277/2278 are the page and the settings in the portal and the phone.
+
+## ADR-701: Planning family: one budget per profile per financial year, four views, Draft → Approved, read-only glimpses (MUT-1513, overrides parts of ADR-609), decided 2026-12-19
+
+**Status:** Accepted (decided 2026-12-19); not built. Design approved 2026-12-19; brief `.claude/designs/mut-1513-planning.md`.
+
+**Override of ADR-609** (Basel, 2026-12-19). What it said: one currency, accountants read, no warnings, one profile. Why it changes: Basel wants business, cash-flow and project budgeting from one plan. What replaces it:
+1. Each budget line keeps its own currency (ADR-004); views total per currency plus a base-currency total with the rate's source and date, nothing stored converted.
+2. Accountants with write access (and bookkeepers) build and edit drafts; **only owners and co-owners approve**.
+3. Warnings on the Budget page, Moments/push and the monthly summary mail, for approved budgets only; no Home count.
+4. Planned transfers between a person's own profiles, mirrored on both, never income or cost.
+
+**Decisions (Basel).**
+1. One budget per profile per financial year (new `Organization.fiscalYearStartMonth`), four views: month (MUT-1513), year and sales targets (MUT-2293), 365-day cash flow (MUT-2292), project budgets (MUT-2294, after Projects MUT-1462). Export MUT-2295; phone MUT-2296 after the portal.
+2. One Budget page under ✦ More is the only place a budget is built, edited or approved (alternative A). Draft → Approved; an approved budget is edited in place from the current month, earlier months only on purpose, every change in the line's history.
+3. Read-only glimpses for an approved budget where a line exists: Expenses by category, Income › Invoices target, customer card, approved project page. None on Home, none in the expense drawer, no cash figure outside the Cash flow tab.
+4. Project budgets: Study (previewed only inside its profile) → Approved (accepted quote, signed agreement, uploaded signed file or manual).
+5. Every paid plan gets planning, limited and metered as plan-limit data (MUT-949); Starter a limited taste. Personal profiles: monthly budget only.
+6. Arabic word for budget: الموازنة.
+
+**Open.** Starter's line limit (proposal 25); exporting a draft; where tax and Bituah Leumi advance amounts come from (MUT-2292); weighting of open quotes in cash flow.
