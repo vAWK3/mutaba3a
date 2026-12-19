@@ -67,6 +67,8 @@ const NOTES_IN_CLOSING_MAX = 600;
 const CLOSING_GAP = 11;
 /** look.ts keeps the node with this id whole on a custom layout when it fits a page. */
 const CLOSING_ID = 'closing';
+/** The closing group's panels and tables keep the look's own leading at any line height, so the group fits a page. */
+const CLOSING_LINE_HEIGHT = 1.3;
 
 /**
  * What every style prints after the parties: the table, then the closing (totals, payment, transfer, notes, signature)
@@ -78,7 +80,7 @@ function body(k: LookKit, look: { table: Parameters<typeof linesTable>[1]; total
   const closing = spaced([totalsPanel(k, look.totals), paymentPanel(k, look.panels), transferPanel(k, look.panels), longNotes ? null : notes, signatureArea(k, k.vm.signature)], CLOSING_GAP);
   // MUT-2106 (AC6): on a custom layout the group may be taller than a page, and pdfmake drops an unbreakable block that
   // is: there it moves to a new page when it would split (lookFrame's pageBreakBefore), and splits only if it can't fit.
-  return [linesTable(k, look.table), longNotes ? notes : null, k.layout.native ? { unbreakable: true, stack: closing } : { id: CLOSING_ID, stack: closing }];
+  return [linesTable(k, look.table), longNotes ? notes : null, k.layout.native ? { unbreakable: true, stack: closing } : { id: CLOSING_ID, stack: closing, lineHeight: Math.min(k.layout.lineHeight, CLOSING_LINE_HEIGHT) }];
 }
 
 
