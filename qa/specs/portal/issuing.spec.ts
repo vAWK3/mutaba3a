@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
 import { FakeApi, payment } from '../../support/portalApi';
@@ -462,7 +463,7 @@ test('A tax invoice offers no Skip and needs a client; switching to a receipt of
 
   await step('Open Income and choose Issue document', async () => {
     await api.open(page, `/p/${OFFICE_A}/owed`);
-    await page.getByRole('button', { name: 'Issue document' }).click();
+    await page.getByRole('button', { name: 'Issue a document' }).click();
     await expect(drawer).toBeVisible();
   });
   await step('Choose Tax invoice and Issue with no client', async () => {
@@ -484,13 +485,13 @@ test('A new receipt asks for its customer, or Skip, before Issue', { tag: '@port
 
   await step('Open Income and choose Issue document', async () => {
     await api.open(page, `/p/${OFFICE_A}/owed`);
-    await page.getByRole('button', { name: 'Issue document' }).click();
+    await page.getByRole('button', { name: 'Issue a document' }).click();
     await expect(drawer).toBeVisible();
   });
   await step('Choose Receipt and fill one line', async () => {
     await drawer.getByRole('radio', { name: /^Receipt/ }).click();
     await drawer.getByLabel('Description').fill('Sale');
-    await drawer.getByLabel('Price').fill('300');
+    await drawer.getByLabel('Price', { exact: true }).fill('300');
   });
   await step('Choose Issue with no client, then Skip (private sale) and Issue', async () => {
     await page.getByTestId('issue-submit').click();
@@ -622,7 +623,7 @@ const fillLine = async (drawer: import('@playwright/test').Locator) => {
   await drawer.getByLabel('Client').fill('North');
   await drawer.getByRole('option', { name: /Northwind Labs/ }).click();
   await drawer.getByLabel('Description').fill('Website design');
-  await drawer.getByLabel('Price').fill('5000');
+  await drawer.getByLabel('Price', { exact: true }).fill('5000');
 };
 
 test('a new document opens in ILS with the currency pill on the lines and by the total', { tag: '@portal.issuing.currency-default-ils' }, async ({ page, step }) => {
@@ -652,14 +653,14 @@ test('a USD tax invoice with no income first shows the shekel equivalent and iss
   });
   await step('Choose USD in the pill', async () => {
     await drawer.getByTestId('issue-currency-lines').selectOption('USD');
-    await expect(drawer.getByLabel('Price')).toHaveValue('5000');
+    await expect(drawer.getByLabel('Price', { exact: true })).toHaveValue('5000');
     await expect(drawer.getByText('Total (USD)')).toBeVisible();
     await expect(drawer.getByTestId('issue-shekel').getByTestId('rate-row')).toContainText('Official rate 3.6420');
     await expect.poll(() => issuePreviews(api).at(-1)).toMatchObject({ currency: 'USD' });
   });
   await step('Issue the tax invoice', async () => {
     await drawer.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
-    await expect(page.getByTestId('toast-live')).toContainText('issued.');
+    await expect(page.getByTestId('issued-moment')).toContainText('Tax invoice 1 was issued');
     const sent = api.last('POST', /^\/v1\/issued-documents$/)?.body as Record<string, unknown>;
     expect(sent).toMatchObject({ currency: 'USD', docType: 'TAX_INVOICE' });
     expect(sent).not.toHaveProperty('fxRateOverride');
@@ -678,7 +679,7 @@ test('back to ILS removes the shekel equivalent and keeps the typed numbers', { 
     await expect(drawer.getByTestId('issue-shekel')).toBeVisible();
     await drawer.getByTestId('issue-currency-totals').selectOption('ILS');
     await expect(drawer.getByTestId('issue-shekel')).toHaveCount(0);
-    await expect(drawer.getByLabel('Price')).toHaveValue('5000');
+    await expect(drawer.getByLabel('Price', { exact: true })).toHaveValue('5000');
     await expect.poll(() => issuePreviews(api).at(-1)).toMatchObject({ currency: 'ILS' });
   });
 });
@@ -763,7 +764,7 @@ test('with foreign currencies off there is no currency control anywhere', { tag:
 type Lang = 'en' | 'ar' | 'he';
 const LANGS: readonly Lang[] = ['en', 'ar', 'he'];
 const copyOf = (lang: Lang) => {
-  const json = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'src/hosted/i18n', `${lang}.json`), 'utf8')) as Record<string, unknown>;
+  const json = JSON.parse(fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../src/hosted/i18n', `${lang}.json`), 'utf8')) as Record<string, unknown>;
   return (key: string, vars: Record<string, string> = {}): string => {
     const text = key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], json);
     if (typeof text !== 'string') throw new Error(`missing copy ${lang}:${key}`);
