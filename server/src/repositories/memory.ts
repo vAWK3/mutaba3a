@@ -39,7 +39,7 @@ import { MemoryBillingInvoices } from './memory-billing-invoices.js';
 import { MemoryBooksCheck } from './memory-books-check.js';
 import { MemoryConsents } from './memory-consents.js';
 import { MemoryStepUp } from './memory-step-up.js';
-import type { BrandPackRecord, BrandPackRepository, BusinessBrandRecord, BusinessBrandRepository, CustomerReminderLogRecord, CustomerReminderRepository, FixLinkTemplates, SavedItemRecord, SavedItemRepository, NotificationEventRecord, NotificationRepository } from './ports.js';
+import type { BrandPackRecord, BrandPackRepository, BusinessBrandRecord, BusinessBrandRepository, CustomerReminderLogRecord, CustomerReminderRepository, PrevLinkState, FixLinkTemplates, SavedItemRecord, SavedItemRepository, NotificationEventRecord, NotificationRepository } from './ports.js';
 import type { CustomerPayMethodsRecord, CustomerPayMethodsRepository, PayMethodRecord, PayMethodRepository } from './ports.js';
 import type { AccountantClientRequestRecord, AccountantRequestRepository } from './ports.js';
 import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditTarget, SupplierCreditView } from './ports.js';
@@ -5512,12 +5512,12 @@ export class MemoryLedgerStore implements LedgerStore {
   };
 
   /** MUT-2006: the reminders' history, with the undone ones kept apart. */
-  private readonly reminderLog: Array<CustomerReminderLogRecord & { undoneAt: Date | null }> = [];
+  private readonly reminderLog: Array<CustomerReminderLogRecord & { undoneAt: Date | null; prevLink?: PrevLinkState | null }> = [];
   readonly customerReminders: CustomerReminderRepository = {
     record: async (input) => {
       const customer = this.custs.get(input.customerId);
       if (!customer || customer.organizationId !== input.organizationId || customer.status !== 'ACTIVE') return null;
-      const row = { id: randomUUID(), organizationId: input.organizationId, customerId: input.customerId, currency: input.currency, receivableIds: [...input.receivableIds], channel: input.channel, messageLanguage: input.messageLanguage, remindedAt: input.at, remindedByUserId: input.userId, undoneAt: null };
+      const row = { id: randomUUID(), organizationId: input.organizationId, customerId: input.customerId, currency: input.currency, receivableIds: [...input.receivableIds], channel: input.channel, messageLanguage: input.messageLanguage, remindedAt: input.at, remindedByUserId: input.userId, undoneAt: null, prevLink: input.prevLink ?? null };
       this.reminderLog.push(row);
       this.reminded.set(input.customerId, { organizationId: input.organizationId, at: input.at, userId: input.userId });
       return logRecordOf(row);
@@ -5526,6 +5526,13 @@ export class MemoryLedgerStore implements LedgerStore {
       const row = this.reminderLog.find((r) => r.id === id && r.organizationId === organizationId);
       if (!row || row.undoneAt || row.remindedByUserId !== userId || at.getTime() - row.remindedAt.getTime() > windowMs) return false;
       row.undoneAt = at;
+      // MUT-2275: the link goes back to what it said before this reminder (a revoked link stays revoked).
+      const prev = row.prevLink ? this.statementLinkMap.get(row.prevLink.linkId) : undefined;
+      if (row.prevLink && prev && prev.organizationId === organizationId && prev.revokedAt === null) {
+        prev.payMethodIds = row.prevLink.payMethodIds ? [...row.prevLink.payMethodIds] : null;
+        prev.payDetailsUntil = row.prevLink.payDetailsUntil;
+        prev.language = row.prevLink.language;
+      }
       const left = this.reminderLog.filter((r) => r.customerId === row.customerId && !r.undoneAt).sort((a, b) => b.remindedAt.getTime() - a.remindedAt.getTime())[0];
       if (left) this.reminded.set(row.customerId, { organizationId, at: left.remindedAt, userId: left.remindedByUserId ?? userId });
       else this.reminded.delete(row.customerId);

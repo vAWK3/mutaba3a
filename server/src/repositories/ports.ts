@@ -12667,6 +12667,16 @@ export interface CustomerReminderInput {
   channel: ReminderChannel;
   messageLanguage: string;
   receivableIds: readonly string[];
+  /** MUT-2275: the live link's ways to pay, window and language before this send changed them; Undo puts them back. Absent = the send left the link alone. */
+  prevLink?: PrevLinkState | null;
+}
+
+/** MUT-2275: a statement link's pay state before a reminder (a null `payMethodIds` is a link never sent with ways to pay). */
+export interface PrevLinkState {
+  linkId: string;
+  payMethodIds: string[] | null;
+  payDetailsUntil: Date | null;
+  language: string;
 }
 
 export interface CustomerReminderLogRecord {

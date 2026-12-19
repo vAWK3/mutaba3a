@@ -4286,6 +4286,8 @@ model CustomerReminderLog {
   /// A plain id, no foreign key: the row outlives the person's account.
   remindedByUserId String?   @db.Uuid
   undoneAt         DateTime?
+  /// MUT-2275: the live link's { linkId, payMethodIds, payDetailsUntil, language } before this send; Undo restores it. Null = the send left the link alone.
+  prevLinkState    Json?
 
   /// Named: the default name is 71 characters and Postgres keeps 63 (Prisma would report drift).
   @@index([organizationId, customerId, currency, remindedAt(sort: Desc)], map: "customer_reminder_log_org_customer_currency_at_idx")

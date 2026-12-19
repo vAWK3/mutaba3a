@@ -6971,3 +6971,7 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `server/src/__tests__/routes-pay-methods.test.ts`: the set (If-Match, ids kept), field checks, bank consent and a new printed account, a customer's choice, accountant masked read and refused writes, personal 404, flag off / grant / on, `pay` on the page (snapshot, window, other customer, off = absent), the beacon (guards, events without PII, once per 30 min, 410), `customer_reminded.has_pay_methods`.
 - `server/src/repositories/__tests__/store-contract-pay-methods.ts` (memory; Postgres in test:db, not run in the sprint).
 - QA: none here; recorded with MUT-2276 (`portal.client-statement.pay-methods`), MUT-2277 (`portal.how-to-pay.settings`), MUT-2278 (`ios.how-to-pay.settings`, `ios.owed.remind-pay`).
+
+## MUT-2275: reminders and statement sends carry ways to pay (server)
+- `server/src/__tests__/routes-pay-methods.test.ts` (MUT-2275 block): reminder stores default ways + language and the window starts at the send; ticks > customer > business, `[]` none; the draft's `payMethods` labels (no full account number) and `payMethodsSource`; bad ticks 422 `PAY_METHOD_UNKNOWN` / 409 `BANK_SHARE_NOT_CONFIRMED` write nothing; Undo restores ways, window, language (and a second send's Undo returns to the first's state); accountant refused; statement send; flag off / personal profile leave links alone.
+- Not run: Postgres Undo restore (`test:db`).

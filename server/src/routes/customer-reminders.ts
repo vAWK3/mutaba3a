@@ -24,7 +24,7 @@ import type { CustomerRecord, LedgerStore } from '../repositories/ports.js';
 import { CurrencySchema, CustomerIdParamSchema, ErrorEnvelopeSchema, IsoDateSchema } from '../schemas.js';
 import { ensureLiveLink, statementLinkToken, statementLinkUrl } from '../statements/links.js';
 import { errorResponses, notFoundResponse, validationResponse } from './shared.js';
-import { payIdsForSend, recordPayOnLink, waysToPayApply } from '../pay-methods/send.js';
+import { prevLinkOf, recordPayOnLink, resolveForSend, waysToPayApply } from '../pay-methods/send.js';
 
 /**
  * MUT-2006 (epic MUT-2005, amends ADR-630 d7): remind a customer about overdue amounts. A draft (the overdue items in one
@@ -48,6 +48,18 @@ const PayMethodIdsSchema = z
   .max(6)
   .nullable()
   .openapi({ description: 'MUT-2275. This send’s ticked ways to pay (ids from /v1/pay-methods); `[]` shows none, null or absent follows the customer, then the business. Ignored while HOW_TO_PAY is off.' });
+
+const OwnerPayMethodSchema = z
+  .object({
+    id: z.string().uuid(),
+    kind: z.enum(['BANK_TRANSFER', 'PAY_LINK', 'PHONE', 'OFFICE', 'CHEQUE', 'CASH']),
+    bankName: z.string().nullable().optional(),
+    last4: z.string().nullable().optional(),
+    urlHost: z.string().nullable().optional(),
+    city: z.string().nullable().optional(),
+    payee: z.string().nullable().optional(),
+  })
+  .openapi('OwnerPayMethod');
 
 const DraftRequestSchema = z
   .object({
@@ -77,6 +89,8 @@ const DraftSchema = z
     lastRemindedAt: z.string().datetime().nullable(),
     lastChannel: z.enum(['whatsapp', 'email', 'copy', 'document_email']).nullable(),
     askFirst: z.boolean().openapi({ description: 'True when this customer was reminded in this currency in the last 7 days: the client asks before sending another.' }),
+    payMethods: z.array(OwnerPayMethodSchema).optional().openapi({ description: 'MUT-2275. The same ways as objects (kind and a short label: bank name and last 4 of the account, the payment link’s host, the cheque payee, the office’s city; never a full number), what the link will show. Absent while HOW_TO_PAY is off.' }),
+    payMethodsSource: z.enum(['request', 'customer', 'business', 'none']).optional().openapi({ description: 'MUT-2275. Where they came from: this send’s ticks, the customer’s own choice, the business’s defaults, or none.' }),
     payMethodIds: z.array(z.string().uuid()).optional().openapi({ description: 'MUT-2275. The ways to pay this send would show (this send’s ticks, else the customer’s, else the business’s), in the business’s order. Absent while HOW_TO_PAY is off and on personal profiles. Non-empty: the message gains its one “View and pay” line.' }),
   })
   .openapi('CustomerReminderDraft');
@@ -129,7 +143,7 @@ export function customerReminderRoutes(options: CustomerReminderRouteOptions): O
       tags: ['Customers'],
       summary: 'The facts of a payment reminder: overdue items in one currency, the contact and the statement link (MUT-2006)',
       description:
-        'Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off. Reuses the customer’s live statement link in the currency, or makes one in `language`. 409 NOTHING_OVERDUE when nothing is overdue in that currency. 429 after 30 drafts per person per hour. Writes nothing else; the message is the client’s.',
+        'Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off. MUT-2275: with HOW_TO_PAY, `payMethods` and `payMethodsSource` say what the link will show for this send (422 PAY_METHOD_UNKNOWN, 409 BANK_SHARE_NOT_CONFIRMED for a bad tick). Reuses the customer’s live statement link in the currency, or makes one in `language`. 409 NOTHING_OVERDUE when nothing is overdue in that currency. 429 after 30 drafts per person per hour. Writes nothing else; the message is the client’s.',
       security: SESSION_ONLY,
       request: { params: CustomerIdParamSchema, body: jsonBody(DraftRequestSchema) },
       responses: { 200: { description: 'The draft', content: { 'application/json': { schema: DraftSchema } } }, 409: { description: 'NOTHING_OVERDUE', content: { 'application/json': { schema: ErrorEnvelopeSchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses },
@@ -150,10 +164,10 @@ export function customerReminderRoutes(options: CustomerReminderRouteOptions): O
       const { link } = await ensureLiveLink(store, settings.pepper, { organizationId: organization.id, customerId: customer.id, currency: body.currency, language, userId: user.id, at: now });
       const last = (await store.customerReminders.lastByCurrency(organization.id, customer.id)).get(body.currency) ?? null;
       // MUT-2275: what this send would show, so the Remind drawer can tick and the message knows whether to carry its line. Writes nothing.
-      const payMethodIds = (await waysToPayApply(store, organization, c.get('howToPay'))) ? await payIdsForSend(store, organization, customer.id, body.payMethodIds) : undefined;
+      const resolved = (await waysToPayApply(store, organization, c.get('howToPay'))) ? await resolveForSend(store, organization, customer.id, body.payMethodIds) : null;
       return c.json(
         {
-          ...(payMethodIds ? { payMethodIds } : {}),
+          ...(resolved ? { payMethodIds: resolved.ids, payMethods: resolved.methods, payMethodsSource: resolved.source } : {}),
           customerName: customer.name,
           contact: contactOf(customer),
           language,
@@ -176,7 +190,7 @@ export function customerReminderRoutes(options: CustomerReminderRouteOptions): O
       tags: ['Customers'],
       summary: 'Record that the person reminded a customer (MUT-2006)',
       description:
-        'Writes one dated history row (who, when, channel, currency, the Owed listed, the message language) and moves the customer’s latest reminder, which Home’s 3-day hide reads. Never the message. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off.',
+        'Writes one dated history row (who, when, channel, currency, the Owed listed, the message language) and moves the customer’s latest reminder, which Home’s 3-day hide reads. Never the message. MUT-2275: with HOW_TO_PAY, `payMethodIds` (this send’s ticks; null or absent follows the customer, then the business) and the message language are stored on the live link with a 60-day window, and Undo puts the link back; 422 PAY_METHOD_UNKNOWN, 409 BANK_SHARE_NOT_CONFIRMED for a bad tick. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off.',
       security: SESSION_ONLY,
       request: { params: CustomerIdParamSchema, body: jsonBody(RecordRequestSchema) },
       responses: { 201: { description: 'Recorded', content: { 'application/json': { schema: RecordedSchema } } }, 409: { description: 'NOTHING_OVERDUE', content: { 'application/json': { schema: ErrorEnvelopeSchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses },
@@ -190,6 +204,11 @@ export function customerReminderRoutes(options: CustomerReminderRouteOptions): O
       if (items.length === 0) throw nothingOverdue();
       const listed = body.receivableIds ? items.filter((i) => body.receivableIds!.includes(i.receivable.id)) : items;
       const last = (await store.customerReminders.lastByCurrency(organization.id, customer.id)).get(body.currency) ?? null;
+      // MUT-2275: this send's ways to pay and language go onto the customer's live link for the currency (the latest send wins). Checked first, so a refused tick writes nothing.
+      const language: DocumentLanguage = body.language ?? 'ar';
+      const applies = await waysToPayApply(store, organization, c.get('howToPay'));
+      const link = applies ? (await ensureLiveLink(store, settings.pepper, { organizationId: organization.id, customerId: customer.id, currency: body.currency, language, userId: user.id, at: now })).link : null;
+      if (applies) await resolveForSend(store, organization, customer.id, body.payMethodIds);
       const row = await store.customerReminders.record({
         organizationId: organization.id,
         customerId: customer.id,
@@ -197,17 +216,12 @@ export function customerReminderRoutes(options: CustomerReminderRouteOptions): O
         at: now,
         currency: body.currency,
         channel: CHANNEL_OF_WIRE[body.channel]!,
-        messageLanguage: body.language ?? 'ar',
+        messageLanguage: language,
         receivableIds: listed.map((i) => i.receivable.id),
+        ...(link ? { prevLink: prevLinkOf(link) } : {}),
       });
       if (!row) throw new ApiError('NOT_FOUND', 'No such customer');
-      // MUT-2275: this send's ways to pay and language go onto the customer's live link for the currency (the latest send wins).
-      let payIds: string[] | null = null;
-      if (await waysToPayApply(store, organization, c.get('howToPay'))) {
-        const language: DocumentLanguage = body.language ?? 'ar';
-        const { link } = await ensureLiveLink(store, settings.pepper, { organizationId: organization.id, customerId: customer.id, currency: body.currency, language, userId: user.id, at: now });
-        payIds = await recordPayOnLink(store, organization, link, { requested: body.payMethodIds, language, now });
-      }
+      const payIds = link ? await recordPayOnLink(store, organization, link, { requested: body.payMethodIds, language, now }) : null;
       await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'customer.reminded', entityType: 'customer', entityId: customer.id, metadata: { currency: body.currency, channel: body.channel }, requestId: c.get('requestId') });
       events.emit('customer_reminded', {
         channel: body.channel,

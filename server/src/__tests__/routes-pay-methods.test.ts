@@ -286,12 +286,90 @@ describe('a send carries the request’s ways to pay and language (MUT-2275)', (
     // The draft shows what the send would show, and writes nothing.
     expect((await draft(h, w, { payMethodIds: [ids.CHEQUE] })).payMethodIds).toEqual([ids.CHEQUE]);
     expect(kinds(await read(await view(h, link.token)))).toEqual(['PHONE', 'CASH']);
-    expect((await remind(h, w, { payMethodIds: [ids.CHEQUE, ids.BANK_TRANSFER, '00000000-0000-4000-8000-000000000009'] })).status).toBe(201);
+    expect((await remind(h, w, { payMethodIds: [ids.CHEQUE, ids.BANK_TRANSFER] })).status).toBe(201);
     expect(kinds(await read(await view(h, link.token)))).toEqual(['BANK_TRANSFER', 'CHEQUE']);
     expect((await remind(h, w, { payMethodIds: [] })).status).toBe(201);
     expect((await read(await view(h, link.token))).pay).toBeNull();
     const sent = h.events.events.filter((e) => e.name === 'customer_reminded').map((e) => e.properties.has_pay_methods);
     expect(sent).toEqual([true, true, false]);
+  });
+
+  it('the draft says what the link will show (labels, never the account number) and where it came from', async () => {
+    const h = harness();
+    const w = await world(h);
+    const set = await fullSet(w);
+    const ids = Object.fromEntries(set.methods.map((m: Loose) => [m.kind, m.id]));
+    await owed(h, w);
+    const none = await draft(h, w);
+    expect(none.payMethodsSource).toBe('business');
+    expect(none.payMethods.map((m: Loose) => m.kind)).toEqual(['BANK_TRANSFER', 'PAY_LINK', 'PHONE', 'OFFICE', 'CHEQUE']);
+    expect(none.payMethods[0]).toMatchObject({ id: ids.BANK_TRANSFER, kind: 'BANK_TRANSFER', last4: '4417' });
+    expect(none.payMethods[1]).toMatchObject({ urlHost: 'pay.example.test' });
+    expect(none.payMethods[4]).toMatchObject({ payee: 'Haddad Studio Ltd.' });
+    expect(JSON.stringify(none.payMethods)).not.toContain('284417');
+    expect((await draft(h, w, { payMethodIds: [ids.CASH] })).payMethodsSource).toBe('request');
+    expect((await draft(h, w, { payMethodIds: [] })).payMethods).toEqual([]);
+    expect((await h.app.request(`/v1/customers/${w.customerId}/pay-methods`, json({ payMethodIds: [ids.PHONE] }, w.on, 'PUT'))).status).toBe(200);
+    expect(await draft(h, w)).toMatchObject({ payMethodsSource: 'customer', payMethodIds: [ids.PHONE] });
+    expect((await h.app.request(`/v1/customers/${w.customerId}/pay-methods`, { method: 'DELETE', headers: w.on })).status).toBeLessThan(300);
+    expect((await draft(h, w, { payMethodIds: [] })).payMethodsSource).toBe('request');
+  });
+
+  it('a bad tick writes nothing: unknown or archived 422 PAY_METHOD_UNKNOWN, bank without its consent 409 BANK_SHARE_NOT_CONFIRMED', async () => {
+    const h = harness();
+    const w = await world(h);
+    const set = await fullSet(w);
+    const ids = Object.fromEntries(set.methods.map((m: Loose) => [m.kind, m.id]));
+    await owed(h, w);
+    const link = await liveLink(h, w);
+    const unknown = '00000000-0000-4000-8000-000000000009';
+    expect(await reasonOf(await remind(h, w, { payMethodIds: [unknown] }))).toEqual({ status: 422, reason: 'PAY_METHOD_UNKNOWN' });
+    expect(await reasonOf(await h.app.request(`/v1/customers/${w.customerId}/reminders/draft`, json({ currency: 'ILS', payMethodIds: [unknown] }, w.on)))).toEqual({ status: 422, reason: 'PAY_METHOD_UNKNOWN' });
+    expect(await reasonOf(await h.app.request(`/v1/customers/${w.customerId}/statement-links`, json({ currency: 'ILS', language: 'en', payMethodIds: [unknown] }, w.on)))).toEqual({ status: 422, reason: 'PAY_METHOD_UNKNOWN' });
+    expect((await read(await h.app.request(`/v1/customers/${w.customerId}/reminders`, { headers: w.on }))).items).toEqual([]);
+    expect((await read(await view(h, link.token))).pay).toBeNull();
+    // An archived way is unknown.
+    const kept = set.methods.filter((m: Loose) => m.kind !== 'CASH').map((m: Loose) => ({ kind: m.kind, onByDefault: m.onByDefault, ...(m.url ? { url: m.url } : {}), ...(m.officeHours ? { officeHours: m.officeHours } : {}), ...(m.paymentAccountId ? { paymentAccountId: m.paymentAccountId } : {}) }));
+    expect((await w.put(kept, set.version)).status).toBe(200);
+    expect(await reasonOf(await remind(h, w, { payMethodIds: [ids.CASH] }))).toEqual({ status: 422, reason: 'PAY_METHOD_UNKNOWN' });
+    // Another printed account: the bank transfer must be turned on again.
+    expect((await h.app.request('/v1/payment-accounts', json({ ...PRINTED, accountNumber: '991234', iban: null }, { ...w.on, ...idem() }))).status).toBe(201);
+    expect(await reasonOf(await remind(h, w, { payMethodIds: [ids.BANK_TRANSFER] }))).toEqual({ status: 409, reason: 'BANK_SHARE_NOT_CONFIRMED' });
+  });
+
+  it('Undo within ten seconds puts the link’s ways, window and language back', async () => {
+    const h = harness();
+    const w = await world(h);
+    const set = await fullSet(w);
+    const ids = Object.fromEntries(set.methods.map((m: Loose) => [m.kind, m.id]));
+    await owed(h, w);
+    const link = await liveLink(h, w);
+    const before = await h.store.statementLinks.getById(w.profileId, link.id);
+    expect(before?.payMethodIds ?? null).toBeNull();
+    const first = await read(await remind(h, w, { payMethodIds: [ids.PHONE], language: 'he' }));
+    const afterFirst = await h.store.statementLinks.getById(w.profileId, link.id);
+    expect(afterFirst).toMatchObject({ payMethodIds: [ids.PHONE], language: 'he', payDetailsUntil: payDetailsUntilFrom(h.now()) });
+    expect((await h.app.request(`/v1/customer-reminders/${first.id}/undo`, json({}, w.on))).status).toBe(204);
+    const back = await h.store.statementLinks.getById(w.profileId, link.id);
+    expect(back?.payMethodIds ?? null).toBeNull();
+    expect(back?.payDetailsUntil ?? null).toBeNull();
+    expect(back?.language).toBe('en');
+    // A second send, then its Undo, returns to the first send's state, not to the original.
+    await remind(h, w, { payMethodIds: [ids.PHONE], language: 'he' });
+    h.setNow(new Date(h.now().getTime() + 5 * DAY));
+    const second = await read(await remind(h, w, { payMethodIds: [ids.CASH], language: 'ar' }));
+    expect((await h.app.request(`/v1/customer-reminders/${second.id}/undo`, json({}, w.on))).status).toBe(204);
+    expect(await h.store.statementLinks.getById(w.profileId, link.id)).toMatchObject({ payMethodIds: [ids.PHONE], language: 'he' });
+  });
+
+  it('an accountant may not remind, with or without ways to pay', async () => {
+    const h = harness();
+    const w = await world(h);
+    await fullSet(w);
+    await owed(h, w);
+    const acc = await shared(h, w.owner, w.profileId);
+    const res = await h.app.request(`/v1/customers/${w.customerId}/reminders`, json({ currency: 'ILS', channel: 'copy', payMethodIds: [] }, { ...acc.on(w.profileId), ...idem() }));
+    expect([403, 404]).toContain(res.status);
   });
 
   it('a statement send (the owner’s link call) does the same, and sets the language', async () => {
