@@ -102,6 +102,7 @@ export function businessBrandView(sources: BusinessBrandSources) {
     replyToEmail: brand.replyToEmail,
     disclaimer: brand.disclaimer,
     pageLayout: brand.pageLayout,
+    pageLayoutCustomised: brand.pageLayoutCustomised,
     issuerVersion: issuer?.version ?? null,
     importPending: pack !== null,
     tiers,

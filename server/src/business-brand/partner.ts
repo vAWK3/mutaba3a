@@ -47,6 +47,7 @@ export async function partnerBrandOf(store: Pick<LedgerStore, 'issuing' | 'taxId
     replyToEmail: view.replyToEmail,
     disclaimer: view.disclaimer,
     pageLayout: view.pageLayout,
+    pageLayoutCustomised: view.pageLayoutCustomised,
     images: Object.fromEntries(images) as Record<BrandImageSlot, { sha256: string; contentType: 'image/png' | 'image/jpeg'; url: string } | null>,
   };
 }

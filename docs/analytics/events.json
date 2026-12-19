@@ -1,5 +1,5 @@
 {
-  "version": "2.206.0",
+  "version": "2.207.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2839,8 +2839,40 @@
       }
     },
     "letterhead_preview_opened": {
-      "emitters": ["portal"],
-      "description": "MUT-1615 (epic MUT-1611, contract 2.94.0): the letterhead preview was opened full screen (phone width). Once per opening."
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1615 (epic MUT-1611, contract 2.94.0): the letterhead preview was opened full screen (phone width). Once per opening. MUT-2298 (contract 2.207.0): also from Page and font, on the portal and the phone.",
+      "properties": {
+        "source": { "type": "enum", "values": ["letterhead", "page_layout"], "description": "MUT-2298: where it was opened: letterhead = the letterhead picker; page_layout = Page and font (the unsaved layout). Absent before 2.207.0 = letterhead." }
+      }
+    },
+    "brand_page_layout_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2298 (epic MUT-2105, contract 2.207.0): Page and font was opened (the business profile's page layout). Once per opening; the reader (a Bookkeeper) too.",
+      "properties": {
+        "can_edit": { "type": "boolean", "description": "The person may change it (the profile's owner)." },
+        "customised": { "type": "boolean", "description": "The layout was saved before (`pageLayoutCustomised`)." }
+      }
+    },
+    "brand_page_layout_saved": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2298 (epic MUT-2105, contract 2.207.0): the owner saved the page layout. Closed lists and booleans only: never a margin or size value.",
+      "properties": {
+        "page_size": { "type": "enum", "values": ["a4", "letter"], "description": "The page size saved." },
+        "heading_scale": { "type": "enum", "values": ["compact", "standard", "formal"], "description": "The heading size saved." },
+        "body_family": { "type": "enum", "values": ["sans", "serif", "plex"], "description": "The body text's font family." },
+        "heading_family": { "type": "enum", "values": ["sans", "serif", "plex"], "description": "The headings' font family." },
+        "page_size_changed": { "type": "boolean", "description": "The page size moved in this save." },
+        "margins_changed": { "type": "boolean", "description": "Any of the four margins moved in this save." },
+        "fonts_changed": { "type": "boolean", "description": "The body or heading family moved in this save." },
+        "base_size_changed": { "type": "boolean", "description": "The base text size moved in this save." },
+        "line_height_changed": { "type": "boolean", "description": "The line height moved in this save." },
+        "heading_scale_changed": { "type": "boolean", "description": "The heading size moved in this save." },
+        "from_default": { "type": "boolean", "description": "The layout had never been saved before (or was reset): the first customisation." }
+      }
+    },
+    "brand_page_layout_reset": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2298 (epic MUT-2105, contract 2.207.0): the owner reset the page layout to the defaults (each document style prints its own layout again)."
     },
     "accountant_thread_opened": {
       "emitters": ["portal", "ios", "android"],

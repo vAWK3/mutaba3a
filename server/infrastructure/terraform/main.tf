@@ -1463,6 +1463,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2298 (epic MUT-2105): the page layout is editable; off = PUT /v1/business-brand refuses `pageLayout`.
+        dynamic "env" {
+          for_each = var.page_layout ? { PAGE_LAYOUT = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-469 (ADR-527): the welcome mail; off = "your password is set" and "your account is ready" go as before.
         dynamic "env" {
           for_each = var.welcome_mail_enabled ? { WELCOME_MAIL = "true" } : {}

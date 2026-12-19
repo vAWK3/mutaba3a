@@ -3403,6 +3403,7 @@ export class FakeApi {
       replyToEmail: brand.replyToEmail,
       disclaimer: brand.disclaimer,
       pageLayout: { pageSize: 'A4', marginTop: 2.5, marginBottom: 2.5, marginLeft: 2, marginRight: 2, bodyFont: 'Noto Sans', headingFont: 'Noto Sans', baseFontSize: 11, lineHeight: 1.6, headingScale: 'STANDARD' },
+      pageLayoutCustomised: false,
       issuerVersion: issuer?.version ?? null,
       importPending: false,
       tiers: { essential, recommended, next: recommended[0] ?? null },
