@@ -45,10 +45,10 @@ describe('the bank', () => {
     expect(BANK.all).toHaveLength(16);
   });
 
-  it('holds the 16 questions: product and tool answers built, tax and place answers kept as drafts', () => {
-    expect(BANK.built.map((a) => a.kind)).toEqual(Array(BANK.built.length).fill('product'));
-    expect(BANK.built).toHaveLength(10);
-    expect(BANK.all.filter((a) => a.kind !== 'product').every((a) => a.status === 'draft' && a.reviewer === null)).toBe(true);
+  it('holds the 16 questions: product answers reviewed, tax answers published with no reviewer yet, the place answer a draft', () => {
+    expect(BANK.built).toHaveLength(15);
+    expect(BANK.built.filter((a) => a.kind === 'tax').every((a) => a.status === 'published' && a.reviewer === null)).toBe(true);
+    expect(BANK.all.filter((a) => a.kind === 'place').every((a) => a.status === 'draft')).toBe(true);
   });
 
   it('every direct answer has the words the schema wants, in all three languages', () => {
@@ -76,6 +76,13 @@ describe('the gate (isBuilt)', () => {
   it('a draft tax answer is not built, reviewed or not a product', () => {
     expect(isBuilt(parsed({ status: 'draft' }), TODAY)).toBe(false);
   });
+  it('a published tax answer (reviewer pending) is built with its date and source, and only a tax answer may be published', () => {
+    expect(isBuilt(parsed({ status: 'published', reviewer: null }), TODAY)).toBe(true);
+    expect(isBuilt(parsed({ status: 'published', reviewer: null, lastReviewed: '2025-12-17' }), TODAY)).toBe(false);
+    expect(parseAnswer('x', body({ status: 'published', reviewer: null, lastReviewed: null })).ok).toBe(false);
+    expect(parseAnswer('x', body({ status: 'published' })).ok).toBe(false);
+    expect(parseAnswer('x', body({ status: 'published', reviewer: null, kind: 'place', places: ['sakhnin'] })).ok).toBe(false);
+  });
   it('a reviewed tax answer is built; 12 months after its review it drops out', () => {
     expect(isBuilt(parsed(), TODAY)).toBe(true);
     expect(isBuilt(parsed({ lastReviewed: '2025-12-18' }), TODAY)).toBe(true);
@@ -102,7 +109,7 @@ describe('the gate (isBuilt)', () => {
 
 describe('what the surfaces say', () => {
   const pages = sitePages({ termsVersions: [], site: siteSeoPages({ answers: BANK }) });
-  const draft = BANK.all.find((a) => a.id === 'vat-rate') as Answer;
+  const draft = BANK.all.find((a) => a.id === 'which-tax-office') as Answer;
 
   it('the FAQPage of a page is its visible answers, word for word, in each language', () => {
     for (const language of ['ar', 'en', 'he'] as const) {

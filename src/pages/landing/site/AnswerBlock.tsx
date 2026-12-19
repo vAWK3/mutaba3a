@@ -27,7 +27,7 @@ export function AnswerBlock({ answer, language }: { answer: Answer; language: He
     })),
     ...(answer.reviewer ? [{ key: 'reviewer', node: <>{copy.reviewedBy} {answer.reviewer.name}, {answer.reviewer.role[language]}</> }] : []),
     ...(answer.lastReviewed
-      ? [{ key: 'date', node: <>{copy.lastReviewed} <time dateTime={answer.lastReviewed}>{formatHelpDate(answer.lastReviewed, language)}</time></> }]
+      ? [{ key: 'date', node: <>{answer.reviewer ? copy.lastReviewed : copy.lastUpdated} <time dateTime={answer.lastReviewed}>{formatHelpDate(answer.lastReviewed, language)}</time></> }]
       : []),
   ];
   return (

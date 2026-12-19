@@ -1,3 +1,10 @@
+## 2026-12-19 - Website (MUT-2254, MUT-2255, epic MUT-2248): tax answers publish while the reviewer is pending (ADR-694)
+
+- Why: Basel decided the new home should not wait for the accountant's name (due Tuesday 2026-12-22).
+- Changed: answer status `published` (tax kind only; needs a source and a date, no reviewer); the five tax answers use it; the block and `llms-full.txt` say "Last updated" instead of "Last reviewed" when there is no reviewer; ar/en/he `lastUpdated` key. The place answer stays a draft.
+- Files: `src/content/answers/answerSchema.ts`, five `src/content/answers/*.json`, `src/pages/landing/site/{AnswerBlock.tsx,siteCopy.ts}`, `src/pages/landing/seo/seoFiles.ts`, `answers.test.ts`, `.claude/DECISIONS.md`.
+- Not verified: tests were not run (queue on hold for the api release).
+
 ## 2026-12-19 - Website (MUT-2264, epic MUT-2248): technical SEO pass
 
 - Why: every page of the new site should be crawlable, language-linked, fast on a phone and announced to Bing.

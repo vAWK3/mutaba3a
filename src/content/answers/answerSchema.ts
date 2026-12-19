@@ -9,13 +9,15 @@ import type { HelpLanguage } from '../help/types.ts';
  *
  * An answer is shown (page block, FAQPage, llms-full.txt, sitemap lastmod) only when `isBuilt` says so: a `tax` or
  * `place` answer needs `status: reviewed`, a named reviewer, a review date and an official source, and drops out
- * 12 months after that date until it is reviewed again.
+ * 12 months after that date until it is reviewed again. Basel's override (2026-12-19, ADR-694): a `tax` answer may be
+ * `published` with no reviewer until its accountant is named (planned 2026-12-22); it shows "Last updated", never a
+ * reviewer, and the status moves to `reviewed` the day the name is added.
  */
 
 export const ANSWER_LANGUAGES: readonly HelpLanguage[] = ['ar', 'en', 'he'];
 export const ANSWER_KINDS = ['product', 'tax', 'place'] as const;
 export type AnswerKind = (typeof ANSWER_KINDS)[number];
-export type AnswerStatus = 'draft' | 'reviewed';
+export type AnswerStatus = 'draft' | 'published' | 'reviewed';
 /** The sections an answer can be shown in: a tool page, a feature page, or the section's index (no slug). */
 export const ANSWER_SECTIONS = ['tools', 'features'] as const;
 export type AnswerSection = (typeof ANSWER_SECTIONS)[number];
@@ -120,7 +122,7 @@ export function parseAnswer(id: string, raw: unknown): ParseAnswerResult {
 
   const kind = raw.kind;
   if (!ANSWER_KINDS.includes(kind as AnswerKind)) problems.push(`kind: must be one of ${ANSWER_KINDS.join(', ')}`);
-  if (raw.status !== 'draft' && raw.status !== 'reviewed') problems.push('status: must be draft or reviewed');
+  if (raw.status !== 'draft' && raw.status !== 'published' && raw.status !== 'reviewed') problems.push('status: must be draft, published or reviewed');
   for (const language of ANSWER_LANGUAGES) problems.push(...textProblems(language, raw[language]));
 
   const sources = raw.sources;
@@ -151,6 +153,13 @@ export function parseAnswer(id: string, raw: unknown): ParseAnswerResult {
   if (raw.status === 'reviewed') {
     if (!isIsoDate(lastReviewed)) problems.push('lastReviewed: a reviewed answer needs its review date');
     if ((kind === 'tax' || kind === 'place') && !isObject(reviewer)) problems.push('reviewer: a reviewed tax or place answer needs its named reviewer');
+  }
+
+  if (raw.status === 'published') {
+    if (kind !== 'tax') problems.push('status: published (reviewer pending) is for tax answers only');
+    if (!isIsoDate(lastReviewed)) problems.push('lastReviewed: a published answer needs the date it was last updated');
+    if (isObject(reviewer)) problems.push('reviewer: a published answer has none; once it is named, set status reviewed');
+    if (Array.isArray(sources) && sources.length === 0) problems.push('sources: a published tax answer needs an official source');
   }
 
   const linksTo = raw.linksTo;
@@ -193,12 +202,14 @@ export function addMonths(iso: string, months: number): string {
 
 /**
  * Whether the answer is shown today (`today` YYYY-MM-DD). A product answer is shown once `reviewed`. A tax or place
- * answer also needs a reviewer, a review date and a source, and stops showing 12 months after that date. A draft is
+ * answer also needs a reviewer, a review date and a source, and stops showing 12 months after that date; a `published`
+ * tax answer (reviewer pending) needs only its date and source. A draft is
  * never shown; this is the whole gate, so nothing else may decide it.
  */
 export function isBuilt(answer: Answer, today: string): boolean {
-  if (answer.status !== 'reviewed') return false;
-  if (answer.kind === 'product') return true;
-  if (!answer.reviewer || !answer.lastReviewed || answer.sources.length === 0) return false;
+  if (answer.status === 'draft') return false;
+  if (answer.kind === 'product') return answer.status === 'reviewed';
+  if (!answer.lastReviewed || answer.sources.length === 0) return false;
+  if (answer.status === 'reviewed' && !answer.reviewer) return false;
   return today <= addMonths(answer.lastReviewed, REVIEW_VALID_MONTHS);
 }
