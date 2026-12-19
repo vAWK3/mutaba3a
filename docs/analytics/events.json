@@ -1,5 +1,5 @@
 {
-  "version": "2.210.0",
+  "version": "2.211.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -3459,6 +3459,18 @@
         "format": { "type": "enum", "values": ["csv", "xlsx"], "description": "The file's format." },
         "rows_bucket": { "type": "enum", "values": ["none", "up_to_10", "up_to_50", "up_to_200", "up_to_1000", "up_to_20000"], "description": "Data rows in the file." },
         "filtered": { "type": "boolean", "description": "The list was narrowed by at least one filter." }
+      }
+    },
+    "site_signup_attributed": {
+      "description": "MUT-2266 (epic MUT-2248, ADR-703, contract 2.211.0): an account was created from a sign-up that came through a site link (the website's tools, features, blog, help, answers or home), sent once per account by the API at the redeem that creates it (the SIGNUP link is spent in the same transaction). Cookieless: the site writes these enums into its link, the portal keeps them for the sign-up tab only (sessionStorage) and sends them with POST /v1/signups; the account keeps the same shape for the operator (GET /v1/operator/acquisition/summary, MUT-2268). Never the referrer, a URL, a path, an IP, an id or an address. Sent only from a production API (ADR-236; anywhere else it is a log line). No person profile, no surface.",
+      "properties": {
+        "from": { "type": "enum", "values": ["home", "tool", "feature", "blog", "help", "answer", "places"], "description": "The kind of site page the sign-up link was on." },
+        "tool": { "type": "enum", "values": ["vat", "due_date"], "description": "Which calculator; only with from=tool." },
+        "lang": { "type": "enum", "values": ["ar", "en", "he"], "description": "The site page's language (the link's site_lang), not the portal's." },
+        "ref_kind": { "type": "enum", "values": ["search", "ai", "social", "site", "direct", "other"], "description": "Where the site visit came from (MUT-2265's classifier, worked out on the site)." },
+        "ai_source": { "type": "enum", "values": ["chatgpt", "perplexity", "gemini", "copilot", "claude", "other"], "description": "Which assistant; only with ref_kind=ai." },
+        "utm_campaign": { "type": "enum", "values": ["mutaba3a_landing", "mutaba3a_portal", "mutaba3a_site_tool", "mutaba3a_site_feature", "mutaba3a_site_blog"], "description": "Our own campaign (the link's utm_campaign slug with - as _) when the visit's link carried one; any other value is dropped." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     }
   }

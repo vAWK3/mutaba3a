@@ -1,3 +1,5 @@
+import type { ServerEvents } from '../analytics/server-events.js';
+import { SITE_SIGNUP_EVENT, siteSignupEventProperties } from '../analytics/site-acquisition.js';
 import type { WelcomeMail } from '../email/welcome.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
@@ -68,6 +70,8 @@ export interface AccountSetupRouteOptions {
   partnerProgram?: PartnerProgramConfig;
   /** MUT-1721: told when a sign-up starts its trial. Absent = nothing. */
   trialEvents?: TrialEvents;
+  /** MUT-2266 (ADR-703): where `site_signup_attributed` goes (once, at the redeem that creates a site-attributed account). Absent = nowhere. */
+  serverEvents?: ServerEvents;
   /** MUT-469: the welcome mail (WELCOME_MAIL). Absent = off. */
   welcomeMail?: WelcomeMail;
 }
@@ -385,6 +389,8 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
     // MUT-469: an account that opens at once is welcomed; one under review is, when it is approved.
     else if (options.welcomeMail) await options.welcomeMail.send({ id: created.user.id, email: created.user.email, locale: created.user.locale }, 'signup', signInLinkOf(settings, c.req.url));
     if (outcome.trialStartsAt) options.trialEvents?.trialStarted(businessTrialStarted());
+    // MUT-2266: once per account: only the redeem that created it gets here (the link is spent in the same transaction).
+    if (link.acquisition) options.serverEvents?.emit(SITE_SIGNUP_EVENT, siteSignupEventProperties(link.acquisition));
     // MUT-582: only while the program is on, and a VOID referral (self, colleague) is not one; never the partner or the code.
     const referredFlag = options.partnerProgram?.on ? { referred: referral !== null && referral.status !== 'VOID' } : {};
     return { email: created.user.email, status: redeemedStatus(created.user.status), ...referredFlag };

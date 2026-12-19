@@ -12,6 +12,7 @@ import { createPortalRouter, type PortalRouter } from './router';
 import { SENTRY_ENABLED, startErrorReporting } from './observability/errorReporting';
 import { LastResortBoundary } from './observability/LastResortBoundary';
 import { takeLinkedLanguage } from '../lib/i18n/linkLanguage';
+import { takeSiteAcquisition } from '../lib/analytics/siteAcquisition';
 import { telemetryOn } from '../lib/telemetry/pageTelemetry';
 
 /** Entry of the hosted portal build (`vite --mode hosted`, hosted-portal.md §2). */
@@ -26,6 +27,8 @@ if (!root) throw new Error('hosted.html has no #root');
 
 // MUT-369: the landing's "Create an account" names its page language; taken off the address before the router reads it
 const linkedLanguage = takeLinkedLanguage();
+// MUT-2266 (ADR-703): a site link's page, language and source, kept for this tab's sign-up and taken off the address
+takeSiteAcquisition();
 const queryClient = createPortalQueryClient();
 const router = createPortalRouter(queryClient);
 started.router = router;

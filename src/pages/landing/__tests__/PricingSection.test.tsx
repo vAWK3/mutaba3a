@@ -103,9 +103,9 @@ describe('PricingSection', () => {
 
   it('sends a choice to /choose-plan with the plan, period and language, and Starter to sign-up', () => {
     renderPricing();
-    expect(within(card('Solo')).getByRole('link', { name: 'Choose Solo' })).toHaveAttribute('href', `${PORTAL}/choose-plan?plan=solo&period=year&lang=en`);
+    expect(within(card('Solo')).getByRole('link', { name: 'Choose Solo' })).toHaveAttribute('href', `${PORTAL}/choose-plan?plan=solo&period=year&lang=en&from=home&site_lang=en&ref_kind=direct`);
     fireEvent.click(screen.getByRole('radio', { name: 'Monthly' }));
-    expect(within(card('Firm')).getByRole('link', { name: 'Choose Firm' })).toHaveAttribute('href', `${PORTAL}/choose-plan?plan=firm&period=month&lang=en`);
+    expect(within(card('Firm')).getByRole('link', { name: 'Choose Firm' })).toHaveAttribute('href', `${PORTAL}/choose-plan?plan=firm&period=month&lang=en&from=home&site_lang=en&ref_kind=direct`);
     expect(within(card('Starter')).getByRole('link', { name: 'Start free' })).toHaveAttribute('href', `${PORTAL}/signup?lang=en`);
   });
 

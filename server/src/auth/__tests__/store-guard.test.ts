@@ -524,6 +524,9 @@ describe('STORE_ACCESS', () => {
       'users.setOperator',
       'users.setPassword',
       'users.setStatus',
+      // MUT-2266/2268: the site page behind a sign-up, the operator's.
+      'users.siteAcquisitionOf',
+      'users.siteSignupsSince',
       // MUT-782 (ADR-343): the daily VAT period sweep and its follow-ups, on the unguarded store.
       'vatPeriods.announce',
       'vatPeriods.markFollowUpSent',

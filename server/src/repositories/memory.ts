@@ -1,3 +1,4 @@
+import { PAYING_SUBSCRIPTION_STATUSES, type SiteAcquisition } from '../analytics/site-acquisition.js';
 import { storageKey } from '../attachments/rules.js';
 import { assertExpenseRowWritable, assertExpensePatchWritable } from '../expenses/row-guard.js';
 import { copyChanges, type IssuerIdentityCopy } from '../business-identity/compose.js';
@@ -635,6 +636,8 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly counters = new Map<string, number>();
   private readonly props = new Map<string, FeeProposalRecord>();
   private readonly people = new Map<string, UserRecord>();
+  /** MUT-2266 (ADR-703): `User.acquisition`, by user id; written only by redeemSignup. */
+  private readonly siteAcquisitions = new Map<string, SiteAcquisition>();
   private readonly members = new Map<string, MembershipRecord>();
   /** MUT-594/595: Malafat seats, outside the snapshot (a device never has Malafat). Keyed `provider NUL tenant NUL subject`. */
   private readonly seats = new Map<string, ExternalIdentityRecord>();
@@ -1210,6 +1213,21 @@ export class MemoryLedgerStore implements LedgerStore {
       }));
       const last = page.at(-1);
       return { items, nextCursor: rows.length > limit && last ? { lastSignInAt: last.lastSignInAt, createdAt: last.createdAt, id: last.id } : null };
+    },
+    // MUT-2266/2268 (ADR-703): the site page behind a sign-up, written by redeemSignup.
+    siteAcquisitionOf: async (userId) => {
+      const acquisition = this.people.has(userId) ? this.siteAcquisitions.get(userId) : undefined;
+      return acquisition ? { ...acquisition } : null;
+    },
+    siteSignupsSince: async (since) => {
+      const paying = (userId: string) => {
+        const accountIds = new Set([...this.billingAccounts.values()].filter((a) => a.userId === userId).map((a) => a.id));
+        return [...this.billingSubs.values()].some((s) => accountIds.has(s.billingAccountId) && PAYING_SUBSCRIPTION_STATUSES.includes(s.status));
+      };
+      return [...this.people.values()]
+        .filter((u) => u.createdAt >= since && this.siteAcquisitions.has(u.id))
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+        .map((u) => ({ userId: u.id, acquisition: { ...this.siteAcquisitions.get(u.id)! }, paying: paying(u.id) }));
     },
     acceptTerms: async (input) => {
       if (!this.people.has(input.userId)) throw new ForeignKeyViolation('terms_acceptances.userId');
@@ -4811,6 +4829,7 @@ export class MemoryLedgerStore implements LedgerStore {
         domainReasons: [...input.domainReasons],
         partnerLinkId,
         wantedPlan: input.wantedPlan ? { ...input.wantedPlan } : null,
+        acquisition: input.acquisition ? { ...input.acquisition } : null,
       };
       this.setupLinks.set(record.id, record);
       return { ...record };
@@ -4836,6 +4855,8 @@ export class MemoryLedgerStore implements LedgerStore {
         signedUpVia: input.signedUpVia ?? null,
       });
       link.usedAt = input.at;
+      // MUT-2266: the site page that brought the sign-up, with the account.
+      if (link.acquisition) this.siteAcquisitions.set(user.id, { ...link.acquisition });
       if (input.trialStartsAt) this.trialStarts.set(user.id, input.trialStartsAt);
       // MUT-367: a PENDING_REVIEW account waits on its review row, written with it.
       if (input.review) {

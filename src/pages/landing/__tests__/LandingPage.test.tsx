@@ -492,20 +492,20 @@ describe('LandingPage self-service signup (MUT-369)', () => {
     vi.stubGlobal('__PORTAL_URL__', PORTAL);
     vi.stubGlobal('fetch', doors(true));
     renderLanding(language);
-    await waitFor(() => expect(document.querySelector('.hero-cta-primary')).toHaveAttribute('href', `${PORTAL}/signup?lang=${language}`));
+    await waitFor(() => expect(document.querySelector('.hero-cta-primary')).toHaveAttribute('href', `${PORTAL}/signup?lang=${language}&from=home&site_lang=${language}&ref_kind=direct`));
   }
 
   it('leads with "Create an account" on the portal signup page, in a new tab, in the bar too', async () => {
     await renderOpen('en');
     const hero = part('hero');
     const create = within(hero).getByRole('link', { name: /^Create an account/ });
-    expect(create).toHaveAttribute('href', `${PORTAL}/signup?lang=en`);
+    expect(create).toHaveAttribute('href', `${PORTAL}/signup?lang=en&from=home&site_lang=en&ref_kind=direct`);
     expect(create).toHaveAttribute('target', '_blank');
     expect(create.getAttribute('rel')).toContain('noopener');
     expect(hero).not.toHaveTextContent('Request an account');
     expect(hero).not.toHaveTextContent(/no public sign-up/);
     const bar = document.querySelector('[data-part="header-cta"]')!;
-    expect(bar).toHaveAttribute('href', `${PORTAL}/signup?lang=en`);
+    expect(bar).toHaveAttribute('href', `${PORTAL}/signup?lang=en&from=home&site_lang=en&ref_kind=direct`);
     expect(bar).toHaveTextContent('Create an account');
   });
 
@@ -514,7 +514,7 @@ describe('LandingPage self-service signup (MUT-369)', () => {
     const getIt = part('get-it');
     const options = within(getIt).getAllByRole('link');
     expect(options[0]).toHaveAccessibleName(/^Create an account/);
-    expect(options[0]).toHaveAttribute('href', `${PORTAL}/signup?lang=en`);
+    expect(options[0]).toHaveAttribute('href', `${PORTAL}/signup?lang=en&from=home&site_lang=en&ref_kind=direct`);
     expect(within(getIt).getByRole('heading', { name: 'Want us to set it up for you?' })).toBeInTheDocument();
     expect(within(getIt).getByRole('form')).toBeInTheDocument();
     expect(getIt).not.toHaveTextContent(/no public sign-up/);
@@ -532,7 +532,7 @@ describe('LandingPage self-service signup (MUT-369)', () => {
 
   it('opens signup in Arabic from the Arabic page', async () => {
     await renderOpen('ar');
-    expect(within(part('hero')).getByRole('link', { name: /^أنشئ حسابًا/ })).toHaveAttribute('href', `${PORTAL}/signup?lang=ar`);
+    expect(within(part('hero')).getByRole('link', { name: /^أنشئ حسابًا/ })).toHaveAttribute('href', `${PORTAL}/signup?lang=ar&from=home&site_lang=ar&ref_kind=direct`);
     expect(within(part('get-it')).getByRole('heading', { name: 'تريد أن نُعدّه لك؟' })).toBeInTheDocument();
   });
 
@@ -587,14 +587,14 @@ describe('LandingPage free Starter plan (MUT-731)', () => {
     vi.stubGlobal('__PORTAL_URL__', PORTAL);
     vi.stubGlobal('fetch', doors(body));
     renderLanding(language);
-    await waitFor(() => expect(document.querySelector('.hero-cta-primary')).toHaveAttribute('href', `${PORTAL}/signup?lang=${language}`));
+    await waitFor(() => expect(document.querySelector('.hero-cta-primary')).toHaveAttribute('href', `${PORTAL}/signup?lang=${language}&from=home&site_lang=${language}&ref_kind=direct`));
   }
 
   it('says Starter is free in the hero and Get it, and the buttons say Start free', async () => {
     await renderWith({ signup: true, starterPlan: true });
     expect(part('hero')).toHaveTextContent('Starter is free.');
     expect(part('hero')).toHaveTextContent('straight into your books');
-    expect(within(part('hero')).getByRole('link', { name: /^Start free/ })).toHaveAttribute('href', `${PORTAL}/signup?lang=en`);
+    expect(within(part('hero')).getByRole('link', { name: /^Start free/ })).toHaveAttribute('href', `${PORTAL}/signup?lang=en&from=home&site_lang=en&ref_kind=direct`);
     expect(document.querySelector('[data-part="header-cta"]')).toHaveTextContent('Start free');
     expect(part('get-it')).toHaveTextContent('Start on Starter, free. Move to Solo, Business or Firm when you need more.');
     expect(part('get-it').querySelector('.landing-get-it-note')).toBeNull();
@@ -694,7 +694,7 @@ describe('LandingPage "Forward the email. Filed." (MUT-1080)', () => {
     ['the server is older and says nothing', { signup: true }],
   ])('shows nothing about it while %s', async (_case, body) => {
     await renderWith(body);
-    await waitFor(() => expect(document.querySelector('.hero-cta-primary')).toHaveAttribute('href', `${PORTAL}/signup?lang=en`));
+    await waitFor(() => expect(document.querySelector('.hero-cta-primary')).toHaveAttribute('href', `${PORTAL}/signup?lang=en&from=home&site_lang=en&ref_kind=direct`));
     expect(pageParts()).not.toContain('chapter-forward');
     expect(document.querySelector('main')?.textContent).not.toMatch(/receipts@|Forward the email/);
   });
@@ -759,7 +759,7 @@ describe('LandingPage Books check block (MUT-1064)', () => {
     ['the server is older and says nothing', { signup: true }],
   ])('shows nothing about it while %s', async (_case, body) => {
     await renderWith(body);
-    await waitFor(() => expect(document.querySelector('.hero-cta-primary')).toHaveAttribute('href', `${PORTAL}/signup?lang=en`));
+    await waitFor(() => expect(document.querySelector('.hero-cta-primary')).toHaveAttribute('href', `${PORTAL}/signup?lang=en&from=home&site_lang=en&ref_kind=direct`));
     expect(pageParts()).not.toContain('chapter-books-check');
     expect(document.querySelector('main')?.textContent).not.toMatch(/Books check|See what's missing/);
   });
