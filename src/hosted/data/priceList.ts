@@ -29,18 +29,21 @@ export interface PickerGroups {
   otherCurrencies: SavedItem[];
 }
 
-/** Active items in the document's currency first; the rest after (picking one never copies its price). */
+/** Active items in the document's currency first; the rest after, in a second list (MUT-1955 Q5). */
 export function groupItems(items: readonly SavedItem[], currency: string): PickerGroups {
   const live = items.filter((i) => !i.archivedAt);
   return { sameCurrency: live.filter((i) => i.currency === currency), otherCurrencies: live.filter((i) => i.currency !== currency) };
 }
 
-/** What a picked item puts on the line: the price only in the document's currency. */
-export function lineFromItem(item: SavedItem, language: DocLanguage, currency: string, documentIncludesVat: boolean, keepPrice: string) {
+/**
+ * What a picked item puts on the line. MUT-1955 (Basel, Q5): an item in another currency comes with its own number
+ * unchanged, as a price in the document's currency; nothing is converted (its chip shows the item's own currency).
+ */
+export function lineFromItem(item: SavedItem, language: DocLanguage, documentIncludesVat: boolean) {
   return {
     description: itemName(item, language).name,
     kind: item.kind,
-    unitPrice: item.currency === currency ? item.unitPrice : keepPrice,
+    unitPrice: item.unitPrice,
     ...(item.pricesIncludeVat !== documentIncludesVat ? { pricesIncludeVat: item.pricesIncludeVat } : {}),
     ...(item.vatExempt ? { vatExempt: true } : {}),
   };

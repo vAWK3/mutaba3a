@@ -832,6 +832,8 @@ export interface FakeApiSeed {
   foreignCurrency?: { rates: Partial<Record<'USD' | 'EUR' | 'JOD', string>>; rateDate: string };
   /** MUT-1868: the clients' countries by index (ISO 3166-1; null = none), beside `clientNames`. */
   clientCountries?: Array<string | null>;
+  /** MUT-1955 (S2): each client's `lastCurrency` on GET /v1/customers/{id} (the server derives it from the issued documents). */
+  clientLastCurrencies?: Array<string | null>;
   /** MUT-660: Reports' income split (GET /v1/summaries/activity invoiceSplit); absent = not an invoicing profile's answer. */
   invoiceSplit?: Array<{ currency: Currency; invoiceIncome: string; notForInvoice: string; all: string }>;
   /**
@@ -1499,6 +1501,8 @@ export class FakeApi {
   private docTypes: FakeApiSeed['documentTypes'];
   /** MUT-1868: the foreign-currency gate and the official rates it freezes. */
   private readonly foreign: { rates: Partial<Record<string, string>>; rateDate: string } | null;
+  /** MUT-1955 (S2): the clients' last document currencies by index (GET /v1/customers/{id} `lastCurrency`). */
+  private readonly lastCurrencies: ReadonlyArray<string | null>;
   private readonly issuerBankDetails: string | null;
 
   constructor(seed: FakeApiSeed) {
@@ -1578,6 +1582,7 @@ export class FakeApi {
     this.handoverOffers = seed.handoverOffers ? [...seed.handoverOffers] : null;
     this.customers = Array.from({ length: seed.clients ?? 0 }, (_, i) => ({ ...customer(i), ...(seed.clientNames?.[i] ? { name: seed.clientNames[i] } : {}), ...(seed.clientPreference ? { documentsPreference: seed.clientPreference } : {}), ...(seed.clientTaxIds?.[i] ? { taxId: seed.clientTaxIds[i], noTaxId: false } : {}), country: seed.clientCountries?.[i] ?? null, ...(seed.clientKinds?.[i] ? { kind: seed.clientKinds[i] } : {}) }));
     this.foreign = seed.foreignCurrency ?? null;
+    this.lastCurrencies = seed.clientLastCurrencies ?? [];
     this.projects = [...(seed.projects ?? [])];
     this.receivables = [...(seed.receivables ?? [])];
     this.payments = [...(seed.payments ?? [])];
@@ -2677,7 +2682,8 @@ export class FakeApi {
     if (resource === 'customers' && method === 'GET') {
       if (!id) return page(this.customers);
       const found = this.customers.find((c) => c.id === id);
-      return found ? json(found) : notFound();
+      // MUT-1955 (S2): the single read carries the currency of the client's last document (null when none).
+      return found ? json({ ...found, lastCurrency: this.lastCurrencies[this.customers.indexOf(found)] ?? null }) : notFound();
     }
     if (resource === 'projects' && method === 'POST' && !id) {
       // MUT-318: the matter picker's Add «name». The new matter joins every matter list the next GET returns.
@@ -4074,6 +4080,8 @@ export class FakeApi {
     const treatment = this.treatmentOf(body);
     const currency = String(body.currency ?? 'ILS');
     if (currency === 'ILS') return { facts: { vatTreatment: treatment, fx: null } };
+    // MUT-1955: a quote (and a delivery note) carries no shekel figures and reads no rate, as the server.
+    if (body.docType === 'QUOTE' || body.docType === 'DELIVERY_NOTE') return { facts: { vatTreatment: treatment, fx: null } };
     const official = this.foreign?.rates[currency];
     const own = (body.fxRateOverride as { rate?: string } | undefined)?.rate;
     if (!own && !official) return { error: json({ error: { code: 'VALIDATION_FAILED', message: 'No official rate', details: { reason: 'FX_RATE_UNAVAILABLE' } } }, 422) };

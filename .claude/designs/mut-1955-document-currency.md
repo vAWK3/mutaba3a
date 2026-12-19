@@ -210,3 +210,19 @@ Basel's answers: **1** = B+C (a currency pill on the Price column and the totals
 **Analytics contract 2.214.0** (`docs/analytics/events.json`; the phone copies the file byte-identical, sha256 `f4623cc5925a767689dd3c27ba601b5d7369d9a26feaca07c52d4e8718f46a1e`): `document_currency_changed { from_kind: base|foreign, to_kind: base|foreign, via: menu|offer, doc_type: tax_invoice|tax_invoice_receipt|receipt|payment_request|quote }`; `document_currency_locked_shown { source: income|owed|original|quote, doc_type }`; `document_issued.currency_chosen: boolean` (only where foreign currencies are on, beside `currency_kind`). The plan's `surface` property is the shared `surface` every event already carries.
 
 **Lock sources** (portal `currencyLockOf`, phone the same): `fromEntry received` or `bundle` → income; `fromEntry owed` → owed; credit note (`originalId`) or a receipt/invoice for an earlier document (`appliesToDocumentId`) → original; `quote` conversion → quote.
+
+**Copy as built (draft until Basel or a native reviewer approves; Arabic checker clean):** keys `hosted.issue.currency.*` and `hosted.priceList.otherCurrencies`. The Owed label follows the glossary's business word (للتحصيل / To collect / לגבייה, S6b), not «المستحق». Tips are one per source.
+
+| Key | ar | en | he |
+|---|---|---|---|
+| `label` | العملة | Currency | מטבע |
+| `locked.income` | عملة الدخل | Income’s currency | מטבע ההכנסה |
+| `locked.owed` | عملة المبلغ للتحصيل | Currency of the amount to collect | מטבע הסכום לגבייה |
+| `locked.original` | عملة المستند الأصلي | Original’s currency | מטבע המסמך המקורי |
+| `locked.quote` | عملة عرض السعر | Quote’s currency | מטבע הצעת המחיר |
+| `lockedTip.income` | يصدر المستند بعملة الدخل نفسها. | A document keeps its income’s currency. | המסמך מופק במטבע ההכנסה. |
+| `lockedTip.owed` | يصدر المستند بعملة المبلغ للتحصيل نفسها. | A document keeps the currency of the amount to collect. | המסמך מופק במטבע הסכום לגבייה. |
+| `lockedTip.original` | يصدر المستند بعملة المستند الأصلي نفسها. | A document keeps its original’s currency. | המסמך מופק במטבע המסמך המקורי. |
+| `lockedTip.quote` | يصدر المستند بعملة عرض السعر نفسها. | A document keeps its quote’s currency. | המסמך מופק במטבע הצעת המחיר. |
+| `offer` | الإصدار بعملة {code}؟ | Issue in {code}? | להפיק ב-{code}? |
+| `priceList.otherCurrencies` | عملات أخرى | Other currencies | מטבעות אחרים |

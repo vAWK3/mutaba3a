@@ -12385,3 +12385,18 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 5. `GET /v1/summaries/withholding` sums POSTED payments with withholding by client and currency over a range (default this year).
 **Consequences.** The records file (local mode download) does not carry withholding yet (MUT-2307). The certificate, the issue drawer field, bundles and the lump sum are MUT-2308. Every Payment answer gains `withheld` ("0.00") and `withholdingPercent` (null), on personal profiles too: an additive API field the personal UI never shows (portal and phone offer withholding on business profiles only), so MUT-2031's personal pin takes the two fields (snapshot updated by this decision).
 
+## ADR-706: The currency is chosen on the document: a pill where the amounts are, the client's last currency offered, the start's currency locked (MUT-1955, epic MUT-566, 2026-12-19)
+
+**Status:** Accepted (Basel, 2026-12-19: layout B+C, Q2-Q8 answered). Number re-checked at merge (ADR-705 is used twice on main).
+
+**Context.** A document took the currency of the entry it came from (`start.currency ?? 'ILS'`); to issue in USD a person had to record a USD income first. The server already took any pack currency on the request (ADR-544).
+**Decision.**
+1. The issue drawer (and the phone sheet) shows the currency as a pill on the lines' head and by the total, listing `rules.currency.issuing` (ILS first). Default ILS, or the start's currency. Hidden entirely while `issuing_foreign_currency` is off (only ILS issuable) and on a delivery note.
+2. An entry (Received, bundle, Owed), an original (credit note, a document for an earlier document) or a quote conversion locks the currency: a lock, the source's label, one line on tap. A similar document or a repeat stays changeable. The server's 422 ENTRY_MISMATCH (`mismatch: currency`) reads as the lock's line.
+3. A change keeps the typed numbers and never converts; it drops the person's own rate and the VAT treatment chosen for the other currency.
+4. `GET /v1/customers/{id}` carries `lastCurrency` (derived from the customer's newest money document; no column). The drawer offers it once per client ("Issue in USD?") until the person chooses; never a guess from the client's country.
+5. A quote carries no shekel figures, so it reads no exchange rate; an own rate on a quote is FX_RATE_NOT_APPLICABLE.
+6. Q4: foreign card and cheque payment lines are allowed (the cheque row keeps the document's currency); no refusal line.
+7. Q5 (overrides MUT-2217's "never copies the price"): the price-list picker lists every item, the document's currency first and Other currencies under their own heading; picking an other-currency item copies its number unchanged, as a price in the document's currency; its chip shows its own currency.
+**Consequences.** Analytics 2.214.0 (`document_currency_changed`, `document_currency_locked_shown`, `document_issued.currency_chosen`). The phone follows the same contract (design §11). A JOD item (3 decimals) picked onto a 2-decimal document shows the price as invalid until edited.
+

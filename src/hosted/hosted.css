@@ -2424,6 +2424,16 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-issue-lines { display: grid; gap: var(--space-3); }
 .hp-issue-lines-head { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: space-between; }
 .hp-issue-lines-head h3, .hp-issue-payment h3 { margin: 0; font-size: var(--text-body); }
+/* MUT-1955 (pick B): the document's currency as a pill on the lines' head and by the total; the code reads LTR. */
+.hp-currency-pill { display: inline-flex; align-items: center; gap: var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--bg); color: var(--text); font-size: var(--text-label); font-variant-numeric: tabular-nums; vertical-align: middle; }
+.hp-currency-pill select { appearance: auto; min-height: 32px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-pill); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.hp-currency-pill:focus-within, .hp-currency-pill.is-locked:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-currency-pill.is-locked { min-height: 32px; padding: 0 var(--space-3); background: var(--surface-2); color: var(--muted); cursor: pointer; }
+.hp-currency-pill.is-locked:disabled { cursor: default; opacity: 1; }
+.hp-currency-locked { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.hp-currency-lock-label { font-size: var(--text-label); }
+.hp-currency-tip { flex-basis: 100%; color: var(--text); font-size: var(--text-label); }
+.hp-issue-gross dt { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .hp-issue-line { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); }
 .hp-issue-line-numbers { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-2); align-items: end; }
 .hp-issue-line-net { text-align: end; font-family: var(--font-mono); font-variant-numeric: tabular-nums; padding-block-end: var(--space-2); }
