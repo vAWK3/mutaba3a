@@ -2,7 +2,9 @@ import { DEFAULT_MAX_REQUEST_BODY_SIZE, readRequestBody, requestBodyTooLargeMess
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { Hono } from 'hono';
 import { authenticateAgent, type AgentAuthOptions } from '../auth/agent-auth.js';
-import type { AppEnv } from '../auth/middleware.js';
+import type { AgentIdentity, AppEnv } from '../auth/middleware.js';
+import { auditMcpCall } from '../mcp/audit.js';
+import type { McpCallTrace } from '../mcp/context.js';
 import { createMcpServer, type McpToolOptions } from '../mcp/server.js';
 import type { McpTelemetry } from '../mcp/telemetry.js';
 import type { ErrorReporter } from '../observability/reporter.js';
@@ -49,6 +51,7 @@ export function mcpRoutes(options: McpRouteOptions): Hono<AppEnv> {
     if (Array.isArray(body)) {
       return c.json({ jsonrpc: '2.0', error: { code: -32600, message: 'Invalid Request: batching is not supported; send one JSON-RPC message per request' }, id: null }, 400);
     }
+    const trace: McpCallTrace = {};
     const server = createMcpServer({
       agent: c.get('agent'),
       store: options.guardedStore,
@@ -60,6 +63,7 @@ export function mcpRoutes(options: McpRouteOptions): Hono<AppEnv> {
       version: options.version,
       tools: options.tools,
       telemetry: options.telemetry,
+      trace,
     });
     // No sessionIdGenerator: stateless mode, a fresh server per request.
     const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
@@ -67,9 +71,23 @@ export function mcpRoutes(options: McpRouteOptions): Hono<AppEnv> {
     try {
       return await transport.handleRequest(c.req.raw, { parsedBody: body });
     } finally {
+      await auditToolCall(options, c.get('agent'), c.get('requestId'), body, trace);
       await server.close();
     }
   });
 
   return app;
+}
+
+/** MUT-2235: the call's row, written whatever it ended as; a call that never reached a tool (unknown tool, no scope, bad arguments) is `rejected`. */
+async function auditToolCall(options: McpRouteOptions, agent: AgentIdentity, requestId: string, body: unknown, trace: McpCallTrace): Promise<void> {
+  const call = body as { method?: unknown; params?: { name?: unknown; arguments?: { profileId?: unknown; destination?: { profileId?: unknown } } } };
+  if (call.method !== 'tools/call' || typeof call.params?.name !== 'string') return;
+  // Every profile-scoped tool takes `profileId`; add_expense takes it inside `destination`.
+  const profileId = call.params.arguments?.profileId ?? call.params.arguments?.destination?.profileId;
+  try {
+    await auditMcpCall(options.store, { agent, tool: call.params.name, requestedProfileId: typeof profileId === 'string' ? profileId : undefined, outcome: trace.outcome ?? 'rejected', requestId });
+  } catch (err) {
+    options.reporter.captureException(err, { requestId, route: 'mcp:audit' });
+  }
 }

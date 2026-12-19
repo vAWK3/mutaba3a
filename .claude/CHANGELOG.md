@@ -1,3 +1,9 @@
+## 2026-12-19 - Server (MUT-2235, epic MUT-2232): every MCP tool call writes an audit row
+- Why: pen-test readiness; before this only connects, `expense.created` and receipt events reached the audit table, so reads, the inbox branch of `add_expense` and refused calls left no trace.
+- Changed: `POST /mcp` writes one `mcp.tool_called` row per `tools/call` (actor the person, entity `oauth_grant` = the grant, metadata: tool, outcome `ok|rejected|error`, OAuth client id, profile id only when the person is a member; request id on the row). Refusals that never reach a tool (no scope, unknown tool, bad arguments) are `rejected`. A call naming no profile or a foreign one lands on the person's first profile, without the foreign id. No record content. The action is in `SESSION_ONLY_ACTIONS` (hidden from API keys). A failed audit write goes to Sentry and never fails the call. No analytics events changed; no new UI.
+- Files: `server/src/mcp/audit.ts` (new), `mcp/{context,server}.ts` (call trace), `routes/{mcp,audit}.ts`, test `server/src/__tests__/mcp-audit.test.ts` (7).
+- Not verified: server typecheck (tsc ran out of heap in the light lane, rerun in the normal queue); full server and root suites.
+
 ## 2026-12-18 - Website QA (MUT-2020, 2021, 2022, epic MUT-2005): release-QA specs for the tools, feature pages, blog and app call to action; copy approval recorded
 
 - Why: the website tools had no QA feature or spec (sprint, no QA); Basel approved the ar/en/he copy on 2026-12-18.
