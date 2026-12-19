@@ -27,7 +27,7 @@ const field = (line: string, start: number, width: number) => line.slice(start -
 
 describe('uniform file simulator fixture with withholding tax (MUT-1322, AC3)', () => {
   it('C100 1224 holds the withholding, D120 the money, the journal balances on the withholding account', async () => {
-    const h = accountantHarness({ uniformFileSoftware: HOUSE, paymentLines: true });
+    const h = accountantHarness({ uniformFileSoftware: HOUSE, paymentLines: true, withholdingTax: true });
     const owner = await person(h);
     for (const feature of ['invoicing', 'issuing_foreign_currency']) expect((await h.app.request(`/admin/v1/users/${owner.userId}/features/${feature}`, { method: 'PUT', headers: ADMIN })).status).toBe(200);
     const profileId = await businessOf(h, owner, 'Sample Studio');

@@ -191,6 +191,8 @@ export type AppEnv = {
     sectionTools: boolean;
     /** MUT-2035 (BUSINESS_TERMS, epic MUT-2025, ADR-567): /v1/me names `business_terms`: business profiles read To collect / Collected / To pay / Paid. */
     businessTerms: boolean;
+    /** MUT-1322 (app-shell.ts, from WITHHOLDING_TAX, ADR-710): /v1/me names `withholding_tax`; `withholding` input is refused while off. */
+    withholdingTax: boolean;
     /** MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): /v1/me names `business_home`; the Home payload route answers. */
     businessHome: boolean;
     /** MUT-2088 (app.ts, `statementsOn`): statements are on on this deployment; the Home read carries `statements`. */

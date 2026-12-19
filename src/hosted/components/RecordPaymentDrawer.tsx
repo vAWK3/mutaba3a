@@ -33,6 +33,8 @@ import { ChequeBlock } from './cheques/ChequeBlock';
 import { bundleOfferStart, bundleReceiptStart } from './cheques/bundleReceipt';
 import { trackChequesSaved } from './cheques/chequeAnalytics';
 import { chequeReasonKey, chequesTotal, draftErrors, emptyDraft, hasErrors, toBundleRequest, toChequeInput, type ChequeDraft } from './cheques/chequeForm';
+import { withholdingTaxOn } from '../data/withholdingQueries';
+import { useMeOrNull } from '../session/me';
 import { WithholdingField } from './WithholdingField';
 import { withholdingPercent, type WithholdingOption } from './withholding';
 import { isBusinessProfile } from '../data/profileKind';
@@ -202,7 +204,8 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
   const chequeMode = method === 'CHEQUE' && methods.includes('CHEQUE');
   const bundleMode = chequeMode && drafts.length > 1;
   // Business profiles only: a personal profile's Received keeps its words (ADR-644).
-  const takesWithholding = isBusinessProfile(profile) && !bundleMode;
+  const withholdingFlag = withholdingTaxOn(useMeOrNull()?.user.features);
+  const takesWithholding = isBusinessProfile(profile) && !bundleMode && withholdingFlag;
   const chequeSum = chequeMode ? chequesTotal(drafts, currency) : null;
   const hasPhotos = drafts.some((d) => d.photoUrl);
   // The amount is the sum of the cheques while there are any; the drawer widens while their photos are on it.

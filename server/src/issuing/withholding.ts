@@ -3,6 +3,16 @@ import { roundHalfUpDiv } from '../vat.js';
 import type { IssuedDocType } from './types.js';
 
 /**
+ * MUT-1322 (ADR-710): while WITHHOLDING_TAX is off a request that carries `withholding` is refused (422 VALIDATION_FAILED,
+ * details.reason WITHHOLDING_UNAVAILABLE, field `withholding`). `on` is the app shell's `withholdingTax`. Reads are never gated.
+ */
+export function assertWithholdingAvailable(on: boolean, input: unknown): void {
+  if (input !== undefined && input !== null && !on) {
+    throw validationError('WITHHOLDING_UNAVAILABLE', 'Withholding tax is not available yet', { field: 'withholding' });
+  }
+}
+
+/**
  * MUT-1322 (ADR-705): withholding tax (ניכוי במקור). The payer keeps part of what it pays and passes it to the Tax
  * Authority with an אישור ניכוי מס במקור. The part kept is part of the payment: the payment's whole amount (the gross)
  * settles the Owed, and the money that came in is amount − withheld. Basel (2026-12-08): a percentage, 0%, 5%, 10% or

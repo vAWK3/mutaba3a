@@ -459,6 +459,8 @@ const app = createApp({
   sectionTools: config.SECTION_TOOLS,
   // MUT-2035 (ADR-567): business profiles' state words, dark unless BUSINESS_TERMS.
   businessTerms: config.BUSINESS_TERMS,
+  // MUT-1322 (ADR-705, ADR-710): withholding tax controls and input, dark unless WITHHOLDING_TAX.
+  withholdingTax: config.WITHHOLDING_TAX,
   // MUT-2043 (ADR-630): the phone's business Home, dark unless BUSINESS_HOME.
   businessHome: config.BUSINESS_HOME,
   // MUT-2151 (ADR-637): Issue document leads, dark unless ISSUE_FIRST.

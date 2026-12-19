@@ -1250,6 +1250,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1322 (ADR-710): withholding tax controls and input; off = hidden in the clients, `withholding` input answers 422.
+        dynamic "env" {
+          for_each = var.withholding_tax ? { WITHHOLDING_TAX = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-2035 (ADR-567): business profiles' state words; off = every profile keeps today's words.
         dynamic "env" {
           for_each = var.business_terms ? { BUSINESS_TERMS = "true" } : {}

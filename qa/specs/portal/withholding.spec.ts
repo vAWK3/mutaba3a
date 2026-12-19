@@ -4,10 +4,12 @@ import { FakeApi, receivable } from '../../support/portalApi';
 
 /** MUT-1322 (ADR-705): withholding tax. Written with the build in sprint mode (2026-12-19), not run yet: QA runs it before the release. */
 const C1 = customer(0).id;
-const world = () =>
+// MUT-1322 (ADR-710): the controls show only when /v1/me names `withholding_tax` (WITHHOLDING_TAX on; with the next release's flags, as local QA starts).
+const world = (extraFeatures: string[] = ['withholding_tax']) =>
   new FakeApi({
     profiles: [office(OFFICE_A, 'Nour Studio')],
     clients: 1,
+    extraFeatures,
     receivables: [receivable(1, { customerId: C1, gross: '10000.00', dueDate: '2026-12-30' })],
   });
 
@@ -51,5 +53,22 @@ test('Reports lists what each client withheld in the period', { tag: '@portal.wi
     const card = page.getByTestId('withholding-report');
     await expect(card.getByRole('heading', { name: 'Withholding tax' })).toBeVisible();
     await expect(card.getByTestId('withholding-row')).toHaveText(/Client 1.*500\.00/);
+  });
+});
+
+test('Withholding tax stays hidden while the API does not name it', { tag: '@portal.withholding.hidden-off' }, async ({ page, step }) => {
+  const api = world([]);
+  const drawer = page.getByRole('dialog', { name: /Record payment · .*10,000\.00.* left/ });
+
+  await step('Open Record payment on a business 10,000 entry', async () => {
+    await api.open(page, `/p/${OFFICE_A}/receivables`);
+    await page.getByRole('table', { name: 'Owed' }).getByRole('button', { name: /^Record payment for Client 1/ }).click();
+    await expect(drawer.getByLabel('Amount (ILS)')).toHaveValue('10000.00');
+    await expect(drawer.getByTestId('withholding-field')).toHaveCount(0);
+  });
+
+  await step('Open Reports for this year', async () => {
+    await api.open(page, `/p/${OFFICE_A}/reports?period=year`);
+    await expect(page.getByTestId('withholding-report')).toHaveCount(0);
   });
 });
