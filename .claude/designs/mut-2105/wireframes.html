@@ -177,7 +177,7 @@ input[type=range]{width:100%;accent-color:var(--primary);height:28px}
   var S = {
     ar: {
       title: 'الصفحة والخط', pageSize: 'حجم الصفحة', margins: 'الهوامش', top: 'أعلى', bottom: 'أسفل', right: 'يمين', left: 'يسار', cm: 'سم',
-      marginRange: 'من 0.5 إلى 5 سم', sizeRange: 'من 8 إلى 16', spacingRange: 'من 1.0 إلى 2.0',
+      rangeCm: 'من {min} إلى {max} سم', range: 'من {min} إلى {max}',
       bodyFont: 'خط النص', headingFont: 'خط العناوين', textSize: 'حجم الخط', lineSpacing: 'تباعد الأسطر', headingSize: 'حجم العناوين',
       COMPACT: 'مدمج', STANDARD: 'قياسي', FORMAL: 'رسمي', def: 'افتراضي', reset: 'إعادة الضبط', resetDone: 'عاد إلى الافتراضي', undo: 'تراجع',
       save: 'حفظ', saved: 'حُفظ', cancel: 'إلغاء', readOnly: 'التعديل للمالك فقط', conflict: 'حفظ شخص آخر تغييرات قبل قليل.',
@@ -192,7 +192,7 @@ input[type=range]{width:100%;accent-color:var(--primary);height:28px}
     },
     en: {
       title: 'Page and font', pageSize: 'Page size', margins: 'Margins', top: 'Top', bottom: 'Bottom', right: 'Right', left: 'Left', cm: 'cm',
-      marginRange: 'From 0.5 to 5 cm', sizeRange: 'From 8 to 16', spacingRange: 'From 1.0 to 2.0',
+      rangeCm: 'From {min} to {max} cm', range: 'From {min} to {max}',
       bodyFont: 'Body font', headingFont: 'Heading font', textSize: 'Text size', lineSpacing: 'Line spacing', headingSize: 'Heading size',
       COMPACT: 'Compact', STANDARD: 'Standard', FORMAL: 'Formal', def: 'Default', reset: 'Reset', resetDone: 'Back to default', undo: 'Undo',
       save: 'Save', saved: 'Saved', cancel: 'Cancel', readOnly: 'Only an owner can edit', conflict: 'Someone else saved changes just now.',
@@ -213,12 +213,15 @@ input[type=range]{width:100%;accent-color:var(--primary);height:28px}
     plex: { name: 'IBM Plex', css: "'IBM Plex Sans','IBM Plex Sans Hebrew','Noto Sans Arabic',sans-serif" }
   };
   var HS = { COMPACT: 1.25, STANDARD: 1.55, FORMAL: 1.9 };
-  var DEFAULT = { pageSize: 'A4', mt: 1.4, mb: 1.4, mr: 1.4, ml: 1.4, body: 'sans', head: 'sans', size: 9.5, lh: 1.3, hs: 'STANDARD' };
+  /* effectivePageLayout for a never-customised profile: the style's native numbers, IBM Plex (refinement R1) */
+  var DEFAULT = { pageSize: 'A4', mt: 1.4, mb: 1.8, mr: 1.4, ml: 1.4, body: 'plex', head: 'plex', size: 9.5, lh: 1.3, hs: 'STANDARD' };
+  /* pageLayoutBounds as the server sends them (Basel 2026-12-19: top 0.9, bottom 1.8, sides 0.5) */
+  var BOUNDS = { mt: [0.9, 5, 0.1], mb: [1.8, 5, 0.1], mr: [0.5, 5, 0.1], ml: [0.5, 5, 0.1], size: [8, 16, 0.5], lh: [1, 2, 0.1] };
   var PRESETS = {
     def: DEFAULT,
     pLetterhead: { pageSize: 'A4', mt: 5.0, mb: 2.0, mr: 1.4, ml: 1.4, body: 'sans', head: 'sans', size: 9.5, lh: 1.3, hs: 'STANDARD' },
     pLarger: { pageSize: 'A4', mt: 1.6, mb: 1.6, mr: 1.6, ml: 1.6, body: 'sans', head: 'sans', size: 11, lh: 1.5, hs: 'STANDARD' },
-    pOne: { pageSize: 'A4', mt: 1.0, mb: 1.0, mr: 1.0, ml: 1.0, body: 'sans', head: 'sans', size: 8.5, lh: 1.15, hs: 'COMPACT' }
+    pOne: { pageSize: 'A4', mt: 1.0, mb: 1.8, mr: 1.0, ml: 1.0, body: 'sans', head: 'sans', size: 8.5, lh: 1.15, hs: 'COMPACT' }
   };
 
   var PERSONA = {
@@ -247,15 +250,16 @@ input[type=range]{width:100%;accent-color:var(--primary);height:28px}
   };
 
   var THESIS = {
-    A: { t: 'A · A focused drawer', rec: true,
+    A: { t: 'A · A focused drawer: chosen by Basel 2026-12-19, refined (ux-refined.md)', rec: true,
       p: ['Thesis: one row in the Documents tab ("Page and font · Default ›") opens a wide drawer, the live server-PDF preview beside the controls, with Reset, Cancel and Save. Phone: the row opens its own screen, a preview strip on top, rows opening sheets.',
         'Best at: one place, one scope: Reset and Cancel mean "this layout"; the tab stays as short as today; a clear "opened" moment. Costs: a second preview over the tab\'s own; DESIGN.md\'s wide-drawer rule must widen to "a preview beside a form"; one extra click.',
+        'Refined after the pick (to show Basel once): IBM Plex selected in the default state; per-side minimum margins top 0.9, bottom 1.8, sides 0.5 (from the server); read-only shows plain values; close/Escape/outside keep the draft, only Cancel discards; phone Save shows only with changes; the saved row is tinted once.',
         'Learns from: Green Invoice (sample document beside the form), Stripe (A4 / Letter only), Wafeq (separate heading and text size). Apple: Simplicity (rare setting one level deeper), Spatial consistency (drawer and screen return to their row), Grouping & mapping (margin fields at their sides of the page), Agency (Undo on Reset).'] },
-    B: { t: 'B · In place, one preview', rec: false,
+    B: { t: 'B · In place, one preview (not chosen)', rec: false,
       p: ['Thesis: the nine controls are a group inside the Documents tab under the letterhead, sharing the tab\'s existing preview and its one Save. Phone: the group sits in the Invoicing defaults screen; Preview opens the PDF on demand.',
         'Best at: letterhead and page judged together; no new surface; fewest clicks. Costs: a long tab; one Save over two records (issuer letterhead + brand layout) makes a 409 hard to explain; Reset sits among unrelated fields; the phone preview is not live; the "opened" event is weak.',
         'Learns from: Qoyod (global print settings page), Zoho Inventory (four margins in invoice settings). Apple: Familiarity (where the letterhead already is), but it breaks Simplicity, not minimalism ("burying everything in one place looks minimal but isn\'t simple").'] },
-    C: { t: 'C · Start from the outcome', rec: false,
+    C: { t: 'C · Start from the outcome (not chosen)', rec: false,
       p: ['Thesis: four presets drawn as real page thumbnails (Default, Letterhead paper = top 5 cm, Larger text = 11 pt / 1.5, One page = 8.5 pt / 1.15 / 1 cm), "Adjust" reveals the same controls. Phone: a carousel of the four, Adjust below.',
         'Best at: the four jobs in the Shape become four taps; nobody needs to know cm or pt. Costs: preset values are undecided product calls (a firm\'s printed header height varies, so Letterhead almost always needs Adjust); a "Custom" state; four more renders; the Shape puts the letterhead preset in Later, so this adds scope.',
         'Learns from: Wafeq and Qoyod ready-made templates, Zoho template gallery. Apple: Purpose and Simplicity (decisions removed), but Familiarity and Responsibility suffer (a preset silently changes several numbers and can push an invoice to a second page).'] }
@@ -279,6 +283,7 @@ input[type=range]{width:100%;accent-color:var(--primary);height:28px}
   function dirty() { return !same(st.draft, st.saved); }
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function fmt(n, d) { return Number(n).toFixed(d); }
+  function rng(f) { var b = BOUNDS[f]; return t(f === 'size' || f === 'lh' ? 'range' : 'rangeCm').replace('{min}', b[0]).replace('{max}', b[1]); }
   function ic(name) { return '<span class="ic" aria-hidden="true">' + name + '</span>'; }
   function summary(L, custom) {
     if (!custom) return t('def');
@@ -330,7 +335,7 @@ input[type=range]{width:100%;accent-color:var(--primary);height:28px}
     var samples = opts.noSamples ? '' : '<div class="segc" role="group" aria-label="' + t('preview') + '">' + ['inv', 'rcpt', 'req'].map(function (k) {
       return '<button data-act="sample" data-v="' + k + '" aria-pressed="' + (st.sample === k) + '">' + t(k) + '</button>'; }).join('') + '</div>';
     return '<div class="pv' + (st.upd ? ' upd' : '') + '">' + (st.upd ? '<span class="spin" aria-hidden="true"></span>' : '') + samples +
-      '<div class="meta"><span class="pgc" data-pgc></span><span class="pgnote">[server PDF via pdf.js; faces stand in for Thmanyah]</span></div>' +
+      '<div class="meta"><span class="pgc" data-pgc></span><span class="pgnote">[server PDF via pdf.js; page count from X-Page-Count; faces stand in for Thmanyah]</span></div>' +
       pageHTML(L, w, { guides: opts.guides }) + '</div>';
   }
 
@@ -348,19 +353,25 @@ input[type=range]{width:100%;accent-color:var(--primary);height:28px}
   }
   function marginDiag(L, dis) {
     function m(cls, f, lbl) {
-      return '<div class="m ' + cls + '"><label>' + t(lbl) + ' <span class="lbl">' + t('cm') + '</span></label>' + numIn(f, fmt(L[f], 1), 0.1, 0.5, 5, dis, t(lbl)) +
-        (st.err[f] ? '<span class="err">' + t('marginRange') + '</span>' : '') + '</div>';
+      return '<div class="m ' + cls + '"><label>' + t(lbl) + ' <span class="lbl">' + t('cm') + '</span></label>' + numIn(f, fmt(L[f], 1), BOUNDS[f][2], BOUNDS[f][0], BOUNDS[f][1], dis, t(lbl)) +
+        (st.err[f] ? '<span class="err">' + rng(f) + '</span>' : '') + '</div>';
     }
     return '<div class="mdiag"><div class="sheetpg"><i></i></div>' + m('mt', 'mt', 'top') + m('mb', 'mb', 'bottom') + m('mr', 'mr', 'right') + m('ml', 'ml', 'left') + '</div>';
   }
+  function plainRows(L) {
+    var rows = [[t('pageSize'), L.pageSize === 'A4' ? 'A4' : 'Letter'], [t('margins'), t('top') + ' ' + fmt(L.mt, 1) + ' · ' + t('bottom') + ' ' + fmt(L.mb, 1) + ' · ' + t('right') + ' ' + fmt(L.mr, 1) + ' · ' + t('left') + ' ' + fmt(L.ml, 1) + ' ' + t('cm')],
+      [t('bodyFont'), FAM[L.body].name], [t('headingFont'), FAM[L.head].name], [t('textSize'), L.size + ' pt'], [t('lineSpacing'), fmt(L.lh, 1)], [t('headingSize'), t(L.hs)]];
+    return '<div class="list">' + rows.map(function (r) { return '<div class="lrow"><span class="t">' + r[0] + '</span><span class="v">' + r[1] + '</span></div>'; }).join('') + '</div>';
+  }
   function desktopControls(L, dis, compact) {
+    if (dis) return plainRows(L);
     return '<div class="ctl">' +
       '<div><span class="flabel">' + t('pageSize') + '</span>' + segBtns('pageSize', [['A4', 'A4'], ['LETTER', 'Letter']], L.pageSize, dis) + '</div>' +
       '<div><span class="flabel">' + t('margins') + '</span>' + marginDiag(L, dis) + '</div>' +
       '<div><span class="flabel">' + t('bodyFont') + '</span>' + famBtns('body', L.body, dis) + '</div>' +
       '<div><span class="flabel">' + t('headingFont') + '</span>' + famBtns('head', L.head, dis) + '</div>' +
-      '<div class="two"><div><span class="flabel">' + t('textSize') + ' <span class="lbl">pt</span></span>' + numIn('size', L.size, 0.5, 8, 16, dis, t('textSize')) + (st.err.size ? '<div class="err">' + t('sizeRange') + '</div>' : '') + '</div>' +
-      '<div><span class="flabel">' + t('lineSpacing') + '</span>' + numIn('lh', fmt(L.lh, 1), 0.1, 1, 2, dis, t('lineSpacing')) + (st.err.lh ? '<div class="err">' + t('spacingRange') + '</div>' : '') + '</div></div>' +
+      '<div class="two"><div><span class="flabel">' + t('textSize') + ' <span class="lbl">pt</span></span>' + numIn('size', L.size, 0.5, 8, 16, dis, t('textSize')) + (st.err.size ? '<div class="err">' + rng('size') + '</div>' : '') + '</div>' +
+      '<div><span class="flabel">' + t('lineSpacing') + '</span>' + numIn('lh', fmt(L.lh, 1), 0.1, 1, 2, dis, t('lineSpacing')) + (st.err.lh ? '<div class="err">' + rng('lh') + '</div>' : '') + '</div></div>' +
       '<div><span class="flabel">' + t('headingSize') + '</span>' + segBtns('hs', [['COMPACT', t('COMPACT')], ['STANDARD', t('STANDARD')], ['FORMAL', t('FORMAL')]], L.hs, dis) + '</div>' +
       '</div>';
   }
@@ -384,7 +395,7 @@ input[type=range]{width:100%;accent-color:var(--primary);height:28px}
 
   function desktop() {
     var flagOff = st.cond === 'flagOff', dis = ro(), html;
-    var savedRow = flagOff ? '' : '<button class="rowbtn" data-act="dopen"><span class="t">' + t('title') + '</span><span class="v">' + esc(summary(st.saved, st.customised)) + '</span>' + ic('chevron') + '</button>';
+    var savedRow = flagOff ? '' : '<button class="rowbtn" data-act="dopen"' + (st.tint ? ' style="background:var(--lavender);color:var(--lavenderInk)"' : '') + '><span class="t">' + t('title') + '</span><span class="v">' + esc(summary(st.saved, st.customised)) + '</span>' + ic('chevron') + '</button>';
     var saveRow = '<div class="saverow"><button class="btn p"' + (dis ? ' disabled' : '') + '>' + t('save') + '</button></div>';
     var footerFields = '<div><span class="flabel">' + t('footer') + '</span><div class="ta">' + esc(P().note) + '</div></div>';
     if (st.alt === 'A') {
@@ -396,7 +407,7 @@ input[type=range]{width:100%;accent-color:var(--primary);height:28px}
           (st.banner ? '<div style="margin:10px 18px 0">' + bannerHTML() + '</div>' : '') +
           '<div class="dbody"><div style="position:sticky;top:0">' + previewBlock(st.draft, 290, { guides: true }) + '</div>' + desktopControls(st.draft, dis) + '</div>' +
           (dis ? '' : '<div class="dfoot"><span>' + (st.customised ? '<button class="btn t" data-act="reset">' + t('reset') + '</button>' : '') + '</span>' +
-            '<span style="display:flex;gap:8px"><button class="btn s" data-act="dclose">' + t('cancel') + '</button><button class="btn p" data-act="save"' + (dirty() ? '' : ' disabled') + '>' + t('save') + '</button></span></div>') +
+            '<span style="display:flex;gap:8px"><button class="btn s" data-act="dcancel">' + t('cancel') + '</button><button class="btn p" data-act="save"' + (dirty() ? '' : ' disabled') + '>' + t('save') + '</button></span></div>') +
           '</div>';
       }
     } else if (st.alt === 'B') {
@@ -428,14 +439,15 @@ input[type=range]{width:100%;accent-color:var(--primary);height:28px}
       return '<button style="flex:1" data-act="set" data-f="' + f + '" data-v="' + o[0] + '" aria-pressed="' + (val === o[0]) + '"' + (dis ? ' disabled' : '') + '>' + o[1] + '</button>'; }).join('') + '</div>';
   }
   function phoneControls(L, dis) {
+    if (dis) return plainRows(L);
     var mg = t('top') + ' ' + fmt(L.mt, 1) + ' · ' + t('bottom') + ' ' + fmt(L.mb, 1) + ' · ' + t('right') + ' ' + fmt(L.mr, 1) + ' · ' + t('left') + ' ' + fmt(L.ml, 1);
     return '<div class="list">' +
       '<div class="lrow col"><span style="margin-bottom:6px">' + t('pageSize') + '</span>' + phoneSeg('pageSize', [['A4', 'A4'], ['LETTER', 'Letter']], L.pageSize, dis) + '</div>' +
       '<button class="lrow" data-act="sheet" data-v="margins"><span class="t">' + t('margins') + '</span><span class="v">' + mg + '</span>' + ic('chevron') + '</button>' +
       '<button class="lrow" data-act="sheet" data-v="body"><span class="t">' + t('bodyFont') + '</span><span class="v" style="font-family:' + FAM[L.body].css + '">' + FAM[L.body].name + '</span>' + ic('chevron') + '</button>' +
       '<button class="lrow" data-act="sheet" data-v="head"><span class="t">' + t('headingFont') + '</span><span class="v" style="font-family:' + FAM[L.head].css + '">' + FAM[L.head].name + '</span>' + ic('chevron') + '</button>' +
-      slider('size', L.size, 8, 16, 0.5, dis, t('textSize'), 'pt') +
-      slider('lh', fmt(L.lh, 1), 1, 2, 0.1, dis, t('lineSpacing'), '') +
+      slider('size', L.size, BOUNDS.size[0], BOUNDS.size[1], BOUNDS.size[2], dis, t('textSize'), 'pt') +
+      slider('lh', fmt(L.lh, 1), BOUNDS.lh[0], BOUNDS.lh[1], BOUNDS.lh[2], dis, t('lineSpacing'), '') +
       '<div class="lrow col"><span style="margin-bottom:6px">' + t('headingSize') + '</span>' + phoneSeg('hs', [['COMPACT', t('COMPACT')], ['STANDARD', t('STANDARD')], ['FORMAL', t('FORMAL')]], L.hs, dis) + '</div>' +
       '</div>';
   }
@@ -448,12 +460,12 @@ input[type=range]{width:100%;accent-color:var(--primary);height:28px}
   function saveBar() {
     if (ro()) return '';
     var off = st.cond === 'offline';
-    if (!dirty() && st.alt !== 'A') return '';
+    if (!dirty()) return '';
     return '<div class="pin"><button class="btn p" data-act="save"' + (!dirty() || off ? ' disabled' : '') + '>' + t('save') + '</button></div>';
   }
   function phoneList() {
     var flagOff = st.cond === 'flagOff', d = P();
-    var row = flagOff ? '' : '<button class="lrow" data-act="popen"><span class="t">' + t('title') + '</span><span class="v">' + esc(summary(st.saved, st.customised)) + '</span>' + ic('chevron') + '</button>';
+    var row = flagOff ? '' : '<button class="lrow" data-act="popen"' + (st.tint ? ' style="background:var(--lavender);color:var(--lavenderInk)"' : '') + '><span class="t">' + t('title') + '</span><span class="v">' + esc(summary(st.saved, st.customised)) + '</span>' + ic('chevron') + '</button>';
     var base = '<div class="list"><div class="lrow"><span class="t">' + t('style') + '</span><span class="v">' + t('PROFESSIONAL') + '</span>' + ic('chevron') + '</div>' +
       '<div class="lrow"><span class="t">' + t('ink') + '</span><span class="v">' + t('black') + '</span>' + ic('chevron') + '</div>' +
       '<div class="lrow"><span class="t">' + t('docLang') + '</span><span class="v">' + (st.persona === 'sader' ? (st.lang === 'ar' ? 'العبرية' : 'Hebrew') : (st.lang === 'ar' ? 'العربية' : 'Arabic')) + '</span>' + ic('chevron') + '</div>' +
@@ -498,7 +510,7 @@ input[type=range]{width:100%;accent-color:var(--primary);height:28px}
         return '<button class="lrow" data-act="setclose" data-f="' + f + '" data-v="' + k + '"' + (dis ? ' disabled' : '') + ' style="font-family:' + FAM[k].css + '"><span class="t"><b>' + FAM[k].name + '</b><br><span class="v">متابعة · מעקב · Invoice 1,250</span></span>' + (L[f] === k ? ic('check') : '') + '</button>'; }).join('') + '</div>';
     }
     function mini(fld, lbl) {
-      return '<div style="text-align:center;font-size:12px;color:var(--ink2)"><div style="font-family:var(--font)">' + t(lbl) + ' <span class="num" data-out="' + fld + '">' + fmt(L[fld], 1) + '</span></div><input type="range" aria-label="' + t(lbl) + '" data-range="' + fld + '" min="0.5" max="5" step="0.1" value="' + L[fld] + '"' + (dis ? ' disabled' : '') + '></div>';
+      return '<div style="text-align:center;font-size:12px;color:var(--ink2)"><div style="font-family:var(--font)">' + t(lbl) + ' <span class="num" data-out="' + fld + '">' + fmt(L[fld], 1) + '</span></div><input type="range" aria-label="' + t(lbl) + '" data-range="' + fld + '" min="' + BOUNDS[fld][0] + '" max="' + BOUNDS[fld][1] + '" step="0.1" value="' + L[fld] + '"' + (dis ? ' disabled' : '') + '></div>';
     }
     return '<div class="sheetwrap"><div class="scrim" data-act="sheetclose"></div><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>' + inner +
       '<button class="btn p" data-act="sheetclose" style="width:100%;margin-top:12px">' + t('done') + '</button></div></div>';
@@ -523,7 +535,7 @@ input[type=range]{width:100%;accent-color:var(--primary);height:28px}
         return '<button data-act="ui" data-k="' + key + '" data-v="' + o[0] + '" aria-pressed="' + (st[key] === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</span></span>';
     }
     return '<div class="bar"><h1>MUT-2105 · ' + (st.lang === 'ar' ? 'الصفحة والخط' : 'Page and font') + '</h1>' +
-      g('Alternative', 'alt', [['A', 'A <span class="rec">recommended</span>'], ['B', 'B'], ['C', 'C']]) +
+      g('Alternative', 'alt', [['A', 'A <span class="rec">chosen</span>'], ['B', 'B · not chosen'], ['C', 'C · not chosen']]) +
       g('Language', 'lang', [['ar', 'العربية'], ['en', 'English']]) +
       g('Theme', 'theme', [['light', 'Light'], ['dark', 'Dark']]) +
       g('Business', 'persona', [['rana', 'Rana (freelancer)'], ['sader', 'Sader (law firm)']]) +
@@ -536,7 +548,7 @@ input[type=range]{width:100%;accent-color:var(--primary);height:28px}
     de.setAttribute('lang', st.lang); de.setAttribute('dir', st.lang === 'ar' ? 'rtl' : 'ltr'); de.setAttribute('data-theme', st.theme);
     var th = THESIS[st.alt];
     root.innerHTML = bar() +
-      '<div class="thesis"><b>' + th.t + '</b>' + (th.rec ? '<span class="rec">recommended</span>' : '') + th.p.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') +
+      '<div class="thesis"><b>' + th.t + '</b>' + (th.rec ? '<span class="rec">chosen</span>' : '<span class="rec" style="background:var(--surface2);color:var(--ink2)">not chosen</span>') + th.p.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') +
       '<p>Seed: ' + esc(PERSONA[st.persona].label) + '. Dashed boxes are icons from the product set (named); a red dashed box would be a missing icon. The page drawing stands in for the real server PDF.</p></div>' +
       (st.cond === 'flagOff' ? '<p class="flagnote">Flag PAGE_LAYOUT off: no row, no drawer, no phone row; documents print today\'s look.</p>' : '') +
       '<div class="stage"><div><p class="cap">Portal · desktop · profile settings › Branding › Documents' + (st.alt === 'A' ? ' (click the "' + esc(t('title')) + '" row)' : '') + '</p><div class="desk" id="desk">' + desktop() + '</div></div>' +
@@ -561,12 +573,13 @@ input[type=range]{width:100%;accent-color:var(--primary);height:28px}
   function toast(text, undo) {
     st.toast = { text: text, undo: !!undo };
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { st.toast = null; render(); }, 6000);
+    toastTimer = setTimeout(function () { st.toast = null; st.tint = false; render(); }, 6000);
   }
   function doSave() {
     if (st.cond === 'conflict' && st.banner !== 'resolved') { st.banner = 'conflict'; return; }
     st.saved = copy(st.draft); st.customised = true; st.banner = null; st.err = {};
     st.dOpen = false; if (st.alt !== 'B') st.ph = 'list';
+    st.tint = true;
     toast(t('saved'));
   }
   function set(f, v) {
@@ -574,7 +587,7 @@ input[type=range]{width:100%;accent-color:var(--primary);height:28px}
     st.draft[f] = v; touched();
   }
   function clamp(f, raw) {
-    var b = { mt: [0.5, 5, 1], mb: [0.5, 5, 1], mr: [0.5, 5, 1], ml: [0.5, 5, 1], size: [8, 16, 0], lh: [1, 2, 1] }[f];
+    var b = BOUNDS[f];
     var n = parseFloat(raw); if (isNaN(n)) n = st.draft[f];
     var step = f === 'size' ? 0.5 : 0.1;
     var c = Math.min(b[1], Math.max(b[0], Math.round(n / step) * step));
@@ -591,8 +604,9 @@ input[type=range]{width:100%;accent-color:var(--primary);height:28px}
       st[k] = v;
       if (k === 'persona' || k === 'alt') loadPersona();
       if (k === 'cond') { st.banner = null; st.dOpen = st.dOpen && v !== 'flagOff'; if (v === 'flagOff') st.ph = 'list'; }
-    } else if (a === 'dopen') { st.dOpen = true; st.draft = copy(st.saved); st.err = {}; }
-    else if (a === 'dclose') { st.dOpen = false; st.draft = copy(st.saved); st.banner = null; st.err = {}; }
+    } else if (a === 'dopen') { st.dOpen = true; st.err = {}; }
+    else if (a === 'dclose') { st.dOpen = false; st.banner = null; st.err = {}; }
+    else if (a === 'dcancel') { st.dOpen = false; st.draft = copy(st.saved); st.banner = null; st.err = {}; }
     else if (a === 'popen') { st.ph = 'editor'; }
     else if (a === 'pback') { st.ph = 'list'; st.banner = null; }
     else if (a === 'set') { set(el.getAttribute('data-f'), v); }
@@ -632,7 +646,7 @@ input[type=range]{width:100%;accent-color:var(--primary);height:28px}
   });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && (st.dOpen || st.sheet || st.full)) {
-      if (st.full) st.full = false; else if (st.sheet) st.sheet = null; else { st.dOpen = false; st.draft = copy(st.saved); }
+      if (st.full) st.full = false; else if (st.sheet) st.sheet = null; else { st.dOpen = false; }
       render();
     }
   });
