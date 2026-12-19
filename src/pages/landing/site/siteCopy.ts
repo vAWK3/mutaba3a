@@ -60,6 +60,7 @@ export interface SiteCopy {
     published: string;
     reviewedBy: string;
     lastReviewed: string;
+    lastUpdated: string;
     none: string;
     search: string;
     all: string;
@@ -137,6 +138,7 @@ export const SITE_COPY: Readonly<Record<HelpLanguage, SiteCopy>> = {
       published: 'نُشر',
       reviewedBy: 'راجعه',
       lastReviewed: 'آخر مراجعة',
+      lastUpdated: 'آخر تحديث',
       none: 'لا مقالات بهذه اللغة بعد.',
       search: 'ابحث عن سؤال',
       all: 'الكل',
@@ -212,6 +214,7 @@ export const SITE_COPY: Readonly<Record<HelpLanguage, SiteCopy>> = {
       published: 'Published',
       reviewedBy: 'Reviewed by',
       lastReviewed: 'Last reviewed',
+      lastUpdated: 'Last updated',
       none: 'No posts in this language yet.',
       search: 'Search a question',
       all: 'All',
@@ -287,6 +290,7 @@ export const SITE_COPY: Readonly<Record<HelpLanguage, SiteCopy>> = {
       published: 'פורסם',
       reviewedBy: 'נבדק על ידי',
       lastReviewed: 'נבדק לאחרונה',
+      lastUpdated: 'עודכן לאחרונה',
       none: 'אין עדיין מאמרים בשפה הזו.',
       search: 'חיפוש שאלה',
       all: 'הכל',

@@ -6,6 +6,7 @@ import { useHelpLanguage } from '../help/HelpShell';
 import { hostedPortalUrl } from '../../../lib/goHosted';
 import { CAMPAIGN, osOf, qrTarget, type CtaPlacement, type Os, type SiteKind } from './appCtaLogic';
 import { SITE_COPY } from './siteCopy';
+import { StoreBadge } from '../components/StoreBadge';
 
 /**
  * MUT-2248 (W4 final): the one quiet app action on a tools, features or blog page. A phone gets the store link for its
@@ -43,16 +44,8 @@ export function AppCta({ kind, placement }: { kind: SiteKind; placement: CtaPlac
     <div className="site-cta" ref={seen} data-cta-placement={placement} data-os={os ?? undefined}>
       <p className="site-cta-line">{copy.line}</p>
       <div className="site-cta-phone">
-        {ios && (
-          <a className="site-badge-link" href={ios} data-store="ios" onClick={tapped('app_store')}>
-            <img className="site-badge" src={`/badges/app-store-${language}.svg`} alt={`${copy.getApp} · ${copy.appStore}`} height={44} />
-          </a>
-        )}
-        {android && (
-          <a className="site-badge-link" href={android} data-store="android" onClick={tapped('play_store')}>
-            <img className="site-badge" src={`/badges/google-play-${language}.svg`} alt={`${copy.getApp} · ${copy.googlePlay}`} height={44} />
-          </a>
-        )}
+        {ios && <StoreBadge store="ios" href={ios} language={language} onClick={tapped('app_store')} />}
+        {android && <StoreBadge store="android" href={android} language={language} onClick={tapped('play_store')} />}
       </div>
       <div className="site-cta-desktop">
         <div className="site-cta-qr" role="img" aria-label={copy.scanQr} dangerouslySetInnerHTML={{ __html: qr }} />

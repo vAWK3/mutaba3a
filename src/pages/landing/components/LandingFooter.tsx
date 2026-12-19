@@ -1,9 +1,11 @@
-import { useT } from '../../../lib/i18n';
-import { useSitePath } from '../useSitePath';
+import { useLanguage, useT } from '../../../lib/i18n';
+import { localizedPath } from '../seo/languages';
 
+/** The legal pages have no Hebrew (ADR-695): a Hebrew footer links their Arabic pages, as the help centre's does. */
 export function LandingFooter() {
   const t = useT();
-  const sitePath = useSitePath();
+  const { language } = useLanguage();
+  const sitePath = (path: string) => localizedPath(path, language === 'en' ? 'en' : 'ar');
 
   return (
     <footer className="landing-footer">

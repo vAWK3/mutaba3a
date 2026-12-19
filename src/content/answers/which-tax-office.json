@@ -1,0 +1,34 @@
+{
+  "kind": "place",
+  "status": "draft",
+  "ar": {
+    "q": "أي مكتب ضرائب يتولى ملفي؟",
+    "a": "يتولى ملفك مكتب ضرائب حسب مكان تسجيل عملك ونوع الملف، وليس حسب مكان سكنك دائمًا. تجد مكتبك على صفحة سلطة الضرائب باسم بلدتك. لا نختار المكتب عنك، وسنضيف هنا المكاتب بعد أن نتحقق منها واحدًا واحدًا من صفحات السلطة الرسمية نفسها."
+  },
+  "en": {
+    "q": "Which tax office handles my file?",
+    "a": "Your file is handled by a tax office that depends on where your business is registered and the kind of file, not always where you live. You find your office on the Tax Authority page by your town. We do not pick it for you, and we will add offices here once each is checked against the Authority pages themselves."
+  },
+  "he": {
+    "q": "איזה משרד מסים מטפל בתיק שלי?",
+    "a": "התיק שלכם מטופל במשרד מסים שנקבע לפי המקום שבו העסק רשום וסוג התיק, ולא תמיד לפי מקום המגורים. את המשרד שלכם מוצאים בעמוד רשות המסים לפי היישוב. אנחנו לא בוחרים אותו עבורכם, ונוסיף כאן משרדים אחרי שכל אחד נבדק מול עמודי הרשות עצמה."
+  },
+  "sources": [
+    {
+      "url": "https://www.gov.il/he/departments/israel_tax_authority",
+      "label": {
+        "ar": "سلطة الضرائب",
+        "en": "Tax Authority",
+        "he": "רשות המסים"
+      }
+    }
+  ],
+  "reviewer": null,
+  "lastReviewed": null,
+  "linksTo": {
+    "section": "features"
+  },
+  "places": [
+    "all"
+  ]
+}

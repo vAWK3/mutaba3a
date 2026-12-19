@@ -85,7 +85,7 @@ const shareLink = (params: Record<string, string>) => {
   return url.toString();
 };
 
-export function VatCalculator() {
+export function VatCalculator({ titleId = 'site-calc-title' }: { titleId?: string } = {}) {
   const language = useHelpLanguage();
   const copy = SITE_COPY[language].tools;
   const query = useQuery();
@@ -104,7 +104,7 @@ export function VatCalculator() {
     ? fill(copy.vatSentence, { amount: formatShekels(result.net, language), vat: formatShekels(result.vat, language), total: formatShekels(result.gross, language) })
     : '';
   return (
-    <section className="site-calc" aria-labelledby="site-calc-title" data-tool="vat">
+    <section className="site-calc" aria-labelledby={titleId} data-tool="vat">
       <form className="site-form" onSubmit={(event) => event.preventDefault()}>
         <label>
           <span>{copy.amount}</span>
@@ -174,7 +174,7 @@ function weekdayName(language: HelpLanguage, weekday: number): string {
   return fill(copy.weekday, { day: copy.weekdays[weekday] ?? '' });
 }
 
-export function DueDateCalculator() {
+export function DueDateCalculator({ titleId = 'site-calc-title' }: { titleId?: string } = {}) {
   const language = useHelpLanguage();
   const copy = SITE_COPY[language].tools;
   const query = useQuery();
@@ -192,7 +192,7 @@ export function DueDateCalculator() {
 
   const dueText = result ? `${formatHelpDate(result.due, language)} · ${weekdayName(language, result.weekday)}` : '';
   return (
-    <section className="site-calc" aria-labelledby="site-calc-title" data-tool="due">
+    <section className="site-calc" aria-labelledby={titleId} data-tool="due">
       <form className="site-form" onSubmit={(event) => event.preventDefault()}>
         <label>
           <span>{copy.invDate}</span>

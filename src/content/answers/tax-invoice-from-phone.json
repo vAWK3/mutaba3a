@@ -1,0 +1,23 @@
+{
+  "kind": "product",
+  "status": "reviewed",
+  "ar": {
+    "q": "هل أستطيع إصدار فاتورة ضريبية من هاتفي؟",
+    "a": "نعم. افتح متابعة، واختر نوع المستند، واختر الزبون وأضف البنود، ثم أصدره وشاركه. تظهر الفاتورة الضريبية لمن يعمل بصفة مشتغل مرخّص، أما المشتغل المعفى فيصدر الإيصالات فقط. تحفظ متابعة المستند في دفاترك وتبقي ما دفعه الزبون مرتبطًا به."
+  },
+  "en": {
+    "q": "Can I issue a tax invoice from my phone?",
+    "a": "Yes. Open MTB3A, pick the document type, pick the customer and add the lines, then issue it and share it. A tax invoice is for a licensed dealer; an exempt dealer issues receipts only. MTB3A keeps the document in your books and links what the customer pays to it."
+  },
+  "he": {
+    "q": "אפשר להפיק חשבונית מס מהטלפון?",
+    "a": "כן. פותחים את MTB3A, בוחרים את סוג המסמך, בוחרים לקוח ומוסיפים שורות, ואז מפיקים ומשתפים. חשבונית מס מיועדת לעוסק מורשה, ועוסק פטור מוציא קבלות בלבד. MTB3A שומרת את המסמך בספרים שלכם, ומקשרת אליו את מה שהלקוח משלם."
+  },
+  "sources": [],
+  "reviewer": null,
+  "lastReviewed": "2026-12-18",
+  "linksTo": {
+    "section": "features",
+    "slug": "issue-documents"
+  }
+}

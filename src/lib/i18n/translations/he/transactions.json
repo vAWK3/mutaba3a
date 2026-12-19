@@ -1,0 +1,26 @@
+{
+  "transactions": {
+    "partialPayment": {
+      "title": "רישום תשלום",
+      "amount": "סכום התשלום",
+      "recordPayment": "רישום תשלום",
+      "date": "תאריך התשלום"
+    },
+    "status": {
+      "paid": "התקבל",
+      "unpaid": "לגבייה",
+      "partial": "התקבל חלקית ({percent}%)",
+      "overdue": {
+        "one": "באיחור של יום",
+        "two": "באיחור של יומיים",
+        "other": "באיחור של {count} ימים"
+      },
+      "dueIn": {
+        "one": "לתשלום בעוד יום",
+        "two": "לתשלום בעוד יומיים",
+        "other": "לתשלום בעוד {count} ימים"
+      },
+      "dueToday": "לתשלום היום"
+    }
+  }
+}

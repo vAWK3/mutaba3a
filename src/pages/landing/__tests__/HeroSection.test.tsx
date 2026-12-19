@@ -40,11 +40,11 @@ describe('HeroSection call to action', () => {
 
   it('offers both phone apps with their real store links', () => {
     const hero = renderHero();
-    expect(within(hero).getByRole('link', { name: en.landing.hero.ctaIos })).toHaveAttribute(
+    expect(within(hero).getByRole('link', { name: 'App Store' })).toHaveAttribute(
       'href',
       expect.stringContaining('apps.apple.com'),
     );
-    expect(within(hero).getByRole('link', { name: en.landing.hero.ctaAndroid })).toHaveAttribute(
+    expect(within(hero).getByRole('link', { name: 'Google Play' })).toHaveAttribute(
       'href',
       expect.stringContaining('play.google.com'),
     );
@@ -54,7 +54,7 @@ describe('HeroSection call to action', () => {
 describe('HeroSection visual', () => {
   it('is markup, not a picture of the app', () => {
     const hero = renderHero();
-    expect(hero.querySelector('img')).toBeNull();
+    expect(hero.querySelector('.hero-visual img')).toBeNull();
     const visual = hero.querySelector<HTMLElement>('.hero-visual')!;
     expect(visual).toHaveTextContent('Owed Now');
     expect(visual).toHaveTextContent('Furniture Co.');

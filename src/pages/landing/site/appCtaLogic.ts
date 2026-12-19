@@ -1,10 +1,10 @@
 import type { StoreCampaign } from '../../../content/download-config';
 
 /** MUT-2248: the pure half of the app call to action. */
-export type SiteKind = 'tool' | 'feature' | 'blog';
-export type CtaPlacement = 'tool_result' | 'page_end';
+export type SiteKind = 'tool' | 'feature' | 'blog' | 'home';
+export type CtaPlacement = 'tool_result' | 'page_end' | 'home';
 
-export const CAMPAIGN: Record<SiteKind, StoreCampaign> = { tool: 'mutaba3a-site-tool', feature: 'mutaba3a-site-feature', blog: 'mutaba3a-site-blog' };
+export const CAMPAIGN: Record<SiteKind, StoreCampaign> = { tool: 'mutaba3a-site-tool', feature: 'mutaba3a-site-feature', blog: 'mutaba3a-site-blog', home: 'mutaba3a-landing' };
 
 export type Os = 'ios' | 'android' | null;
 

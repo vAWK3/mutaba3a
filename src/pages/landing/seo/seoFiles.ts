@@ -1,6 +1,9 @@
 import { localizedPath, type SiteLanguage } from './languages.ts';
 import { alternatesOf, escapeHtml, httpsOrigin } from './head.ts';
+import { ENTITY_DESCRIPTION } from '../../../content/entity.ts';
 import { LLMS_SECTIONS, type LlmsSection, type SeoPage } from './pages.ts';
+import type { AnswersCatalog } from '../../../content/answers/catalog.ts';
+import { answerAnchor, answerPagePath } from '../../../content/answers/catalog.ts';
 
 /**
  * MUT-691 (step 3): the files search engines read: robots.txt, sitemap.xml with each page's language
@@ -13,6 +16,8 @@ import { LLMS_SECTIONS, type LlmsSection, type SeoPage } from './pages.ts';
 export const SITEMAP_FILE = 'sitemap.xml';
 export const ROBOTS_FILE = 'robots.txt';
 export const LLMS_FILE = 'llms.txt';
+/** MUT-2254: every shown answer in full, per language; llms.txt links it. */
+export const LLMS_FULL_FILE = 'llms-full.txt';
 export const NOT_FOUND_FILE = '404.html';
 
 /**
@@ -37,7 +42,8 @@ export function sitemapXml(pages: readonly SeoPage[], origin: string): string {
       const alternates = alternatesOf(page, base)
         .map(({ hreflang, href }) => `    <xhtml:link rel="alternate" hreflang="${hreflang}" href="${xml(href)}"/>`)
         .join('\n');
-      return page.languages.map((language) => `  <url>\n    <loc>${xml(`${base}${localizedPath(page.path, language)}`)}</loc>\n${alternates}\n  </url>`);
+      const lastmod = page.lastmod ? `    <lastmod>${page.lastmod}</lastmod>\n` : '';
+      return page.languages.map((language) => `  <url>\n    <loc>${xml(`${base}${localizedPath(page.path, language)}`)}</loc>\n${lastmod}${alternates}\n  </url>`);
     });
   return (
     '<?xml version="1.0" encoding="UTF-8"?>\n' +
@@ -47,17 +53,24 @@ export function sitemapXml(pages: readonly SeoPage[], origin: string): string {
   );
 }
 
-/** Allow every crawler everywhere and name the sitemap (WO-1). */
+/**
+ * MUT-2263 (ADR-660 d4): the crawlers named in robots.txt, by what they do. Every group allows everything, so a later
+ * policy change (Basel allowed the training bots on 2026-12-18) is one line edited here.
+ */
+export const CRAWLER_GROUPS: ReadonlyArray<{ label: string; agents: readonly string[] }> = [
+  { label: 'Search engines and their assistants', agents: ['Googlebot', 'Bingbot', 'OAI-SearchBot', 'PerplexityBot', 'Claude-SearchBot', 'Applebot'] },
+  { label: 'An assistant fetching a page a person asked about', agents: ['ChatGPT-User', 'Perplexity-User', 'Claude-User'] },
+  { label: 'Model training', agents: ['GPTBot', 'ClaudeBot', 'Google-Extended', 'Applebot-Extended', 'CCBot'] },
+];
+
+/** Every crawler allowed everywhere, the search, user-fetch and training agents named, and the sitemap (WO-1). */
 export function robotsTxt(origin: string): string {
-  return `User-agent: *\nAllow: /\n\nSitemap: ${httpsOrigin(origin)}/${SITEMAP_FILE}\n`;
+  const groups = CRAWLER_GROUPS.map(({ label, agents }) => `# ${label}\n${agents.map((agent) => `User-agent: ${agent}`).join('\n')}\nAllow: /\n`).join('\n');
+  return `User-agent: *\nAllow: /\n\n${groups}\nSitemap: ${httpsOrigin(origin)}/${SITEMAP_FILE}\n`;
 }
 
-/** What llms.txt says about the site, one line per language (Arabic first). Draft wording until Basel or a native reviewer approves it. */
-export const LLMS_SUMMARY: Readonly<Record<SiteLanguage, string>> = {
-  ar: 'متابعة (MTB3A): تتبّع من عليه لك مال، وما دخل وما خرج، لكل عملة، للمستقلين والمكاتب الصغيرة.',
-  he: 'MTB3A: מעקב אחרי מי חייב לך כסף, מה נכנס ומה יצא, לפי מטבע, לעצמאים ולעסקים קטנים.',
-  en: 'MTB3A tracks who owes a freelancer or a small firm money, what came in and what went out, per currency.',
-};
+/** What llms.txt says about the site, one line per language (Arabic first): the one entity description (MUT-2263). */
+export const LLMS_SUMMARY: Readonly<Record<SiteLanguage, string>> = ENTITY_DESCRIPTION;
 
 const LLMS_HEADINGS: Readonly<Record<LlmsSection, string>> = { product: 'Product', help: 'Help', features: 'Features', tools: 'Tools', blog: 'Blog' };
 
@@ -82,12 +95,14 @@ export function llmsEntries(pages: readonly SeoPage[], origin: string): Array<{ 
  * MUT-2019: llms.txt for AI assistants, from the same registry as the sitemap: a title, one summary line per language
  * (Arabic, Hebrew, English), then a section per kind of page with `- [title](url): note`. Canonical URLs only.
  */
-export function llmsTxt(pages: readonly SeoPage[], origin: string): string {
+export function llmsTxt(pages: readonly SeoPage[], origin: string, { answers = false }: { answers?: boolean } = {}): string {
+  const base = httpsOrigin(origin);
   const entries = llmsEntries(pages, origin);
   const sections = LLMS_SECTIONS.flatMap((section) => {
     const lines = entries.filter((e) => e.section === section).map((e) => `- [${e.title}](${e.url}): ${e.note}`);
     return lines.length === 0 ? [] : [`## ${LLMS_HEADINGS[section]}\n\n${lines.join('\n')}`];
   });
+  if (answers) sections.push(`## Answers\n\n- [MTB3A answers, in full](${base}/${LLMS_FULL_FILE}): every question the site answers, in Arabic, Hebrew and English, with its source and review date`);
   return `# MTB3A\n\n${(['ar', 'he', 'en'] as const).map((l) => `> ${LLMS_SUMMARY[l]}`).join('\n')}\n\n${sections.join('\n\n')}\n`;
 }
 
@@ -146,4 +161,30 @@ ${sections}
   </body>
 </html>
 `;
+}
+
+const LLMS_FULL_LANGUAGE: Readonly<Record<SiteLanguage, string>> = { ar: 'Arabic (ar)', he: 'Hebrew (he)', en: 'English (en)' };
+
+/**
+ * MUT-2254: `llms-full.txt`: each answer the pages show (the built ones only, so a draft is never in it), per
+ * language: `## question`, the answer, its source, the last review and the canonical URL of the page that shows it.
+ * Throws when a built answer's page is not in the registry (an answer nobody can read is not published).
+ */
+export function llmsFullTxt(pages: readonly SeoPage[], answers: Pick<AnswersCatalog, 'built'>, origin: string): string {
+  const base = httpsOrigin(origin);
+  const known = new Set(pages.map((page) => page.path));
+  const sections = (['ar', 'he', 'en'] as const).flatMap((language) => {
+    const blocks = answers.built.map((answer) => {
+      const path = answerPagePath(answer);
+      if (!known.has(path)) throw new Error(`llms-full.txt: answer "${answer.id}" is shown on ${path}, which is not a website page`);
+      const { q, a, more } = answer.text[language];
+      const lines = [`## ${q}`, '', a, ...(more ? ['', more] : [])];
+      if (answer.sources.length > 0) lines.push('', ...answer.sources.map((source) => `Source: ${source.label[language]}, ${source.url}`));
+      if (answer.lastReviewed) lines.push(`${answer.status === 'published' ? 'Last updated' : 'Last reviewed'}: ${answer.lastReviewed}`);
+      lines.push(`URL: ${base}${localizedPath(path, language)}#${answerAnchor(answer.id)}`);
+      return lines.join('\n');
+    });
+    return blocks.length === 0 ? [] : [`# MTB3A answers: ${LLMS_FULL_LANGUAGE[language]}\n\n${blocks.join('\n\n')}`];
+  });
+  return `${sections.length === 0 ? '# MTB3A answers\n' : sections.join('\n\n')}\n`;
 }
