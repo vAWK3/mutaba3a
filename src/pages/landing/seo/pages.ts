@@ -1,5 +1,7 @@
 import { HELP_LANGUAGES, LANDING_LANGUAGES, type SiteLanguage } from './languages.ts';
 import type { PageStructured } from './jsonLd.ts';
+import type { Answer } from '../../../content/answers/answerSchema.ts';
+import { homeAnswers } from '../../../content/answers/homeGates.ts';
 
 /**
  * MUT-691 (D4): the one registry of website pages. The prerender, the head tags, the sitemap and the
@@ -72,13 +74,34 @@ export interface PageSources {
   help?: readonly SeoPage[];
   /** The Tools, Features and Blog pages (`siteSeoPages`, MUT-2020, 2021, 2022). */
   site?: readonly SeoPage[];
+  /** MUT-2260: the answers the bank builds; the home shows every one, so its FAQPage and `lastmod` come from them. */
+  answers?: { readonly built: readonly Answer[] };
 }
 
 const LANDING = { languages: LANDING_LANGUAGES, inSitemap: true } as const;
 
+/**
+ * MUT-2260: the home shows every built answer (after the features), so its FAQPage carries exactly those, in each of
+ * its languages, and its `lastmod` is their newest review. Only the answers that always show (`homeGates.ts`). Same data as the visible blocks (`HomeAnswers`).
+ */
+function withHomeAnswers(pages: SeoPage[], all: readonly Answer[]): SeoPage[] {
+  const built = homeAnswers(all, { starter: false, prices: false });
+  if (built.length === 0) return pages;
+  const reviews = built.map((answer) => answer.lastReviewed).filter((date): date is string => date !== null);
+  const lastmod = reviews.length > 0 ? reviews.reduce((a, b) => (a > b ? a : b)) : null;
+  return pages.map((page) => {
+    if (page.path !== '/') return page;
+    const structured: Partial<Record<SiteLanguage, PageStructured>> = {};
+    for (const language of page.languages) {
+      structured[language] = { ...(page.structured?.[language] ?? { kind: 'home' as const }), faq: built.map((answer) => ({ q: answer.text[language].q, a: answer.text[language].a })) };
+    }
+    return { ...page, structured, ...(lastmod ? { lastmod } : {}) };
+  });
+}
+
 /** The landing and legal pages (MUT-691). */
-export function landingPages({ termsVersions }: PageSources): SeoPage[] {
-  return [
+export function landingPages({ termsVersions, answers }: PageSources): SeoPage[] {
+  return withHomeAnswers([
     {
       ...LANDING,
       path: '/',
@@ -125,7 +148,7 @@ export function landingPages({ termsVersions }: PageSources): SeoPage[] {
       vars: { version },
       inSitemap: false,
     })),
-  ];
+  ], answers?.built ?? []);
 }
 
 /** Every website page, from every source. Throws on a path listed twice or a page with no languages. */

@@ -77,16 +77,18 @@ function pageParts(): (string | null)[] {
 }
 
 describe('LandingPage structure', () => {
-  it('renders the twelve parts in order, then the footer', () => {
+  it('renders the parts in order (MUT-2260: the tools band after the hero, the answers after the features), then the footer', () => {
     renderLanding('en');
     expect(pageParts()).toEqual([
       'hero',
+      'tools',
       'chapter-receipts',
       'chapter-accountant',
       'chapter-clients',
       'chapter-payment',
       'chapter-cheques',
       'chapter-businesses',
+      'answers',
       'privacy',
       'get-it',
       'phone',
@@ -632,14 +634,17 @@ describe('LandingPage free Starter plan (MUT-731)', () => {
     ['the server is older and says nothing', { signup: true }],
   ])('names no Starter and asks nothing about invoicing while %s', async (_case, body) => {
     await renderWith(body);
-    expect(document.querySelector('main')?.textContent).not.toMatch(/Starter|invoic/i);
+    // The due-date calculator's own "Invoice date" label is a tool, not a product claim.
+    const main = document.querySelector('main')!.cloneNode(true) as HTMLElement;
+    main.querySelectorAll('[data-part="tools"], [data-part="home-calculator"]').forEach((el) => el.remove());
+    expect(main.textContent).not.toMatch(/Starter|invoicing|issue (tax )?invoices?|tax invoice/i);
     expect(within(part('faq')).getAllByRole('button')).toHaveLength(9);
     expect(pageParts()).not.toContain('chapter-invoices');
   });
 
   it('adds the invoices chapter, after receipts, only while Starter is on', async () => {
     await renderWith({ signup: true, starterPlan: true });
-    expect(pageParts().slice(1, 4)).toEqual(['chapter-receipts', 'chapter-invoices', 'chapter-accountant']);
+    expect(pageParts().slice(2, 5)).toEqual(['chapter-receipts', 'chapter-invoices', 'chapter-accountant']);
     expect(within(part('chapter-invoices')).getByRole('heading', { level: 2 })).toHaveTextContent('Tax invoice, sent from your phone.');
   });
 });
@@ -850,11 +855,12 @@ describe('LandingPage prices (MUT-365)', () => {
     await waitFor(() => expect(document.querySelector('main [data-part="pricing"]')).not.toBeNull());
   }
 
-  it('shows the plans between the businesses chapter and the privacy band', async () => {
+  it('shows the plans after the businesses chapter, then the answers and the privacy band', async () => {
     await renderPriced('en');
     const parts = pageParts();
     expect(parts.indexOf('pricing')).toBe(parts.indexOf('chapter-businesses') + 1);
-    expect(parts[parts.indexOf('pricing') + 1]).toBe('privacy');
+    expect(parts[parts.indexOf('pricing') + 1]).toBe('answers');
+    expect(parts[parts.indexOf('pricing') + 2]).toBe('privacy');
   });
 
   it('names only the served amounts, and nothing else on the page names a price', async () => {
@@ -871,7 +877,9 @@ describe('LandingPage prices (MUT-365)', () => {
       return copy.textContent ?? '';
     };
     for (const name of pageParts().filter((n) => n !== 'pricing' && n !== null)) {
-      expect(`${name}: ${words(name!)}`).not.toMatch(/[₪$€]\s?\d|\d\s?(₪|\$|USD|ILS)|\/month|per month|checkout|trial/i);
+      // The answers may speak of billing in words (no amount: the amounts rule above and below holds for them too)
+      const rule = name === 'answers' ? /[₪$€]\s?\d|\d\s?(₪|\$|USD|ILS)/ : /[₪$€]\s?\d|\d\s?(₪|\$|USD|ILS)|\/month|per month|checkout|trial/i;
+      expect(`${name}: ${words(name!)}`).not.toMatch(rule);
     }
   });
 

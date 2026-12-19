@@ -1,3 +1,11 @@
+## 2026-12-19 - Website (MUT-2260, epic MUT-2248): the new home, calculator hero, tools band, answers after the features (Basel's pick A + B, no places)
+
+- Why: the home should answer what people ask and hand them the tools, readable by search engines and assistants, with one quiet app action.
+- Changed: the hero's visual is the VAT calculator (`HeroSection` takes `visual`; default still the clients mock), the hero's store badges become the one app action (`AppCta` kind/placement `home`), a tools band (due-date calculator, heading links to /tools) follows the hero, and `HomeAnswers` (every built answer the page may say) sits after the features and pricing. `homeGates.ts`: an answer that speaks of invoicing or the free plan shows only while Starter is on, one that speaks of prices only while the plans are served; the home's FAQPage (registry, `withHomeAnswers`) carries only the always-shown ones. `landing_page_viewed` page_kind `home`; contract 2.207.0 (`home` added to page_kind, app_cta_seen from/placement, store_tapped from).
+- Not done: the Hebrew home (no Hebrew landing copy exists; needs the full translation and a native review), the old plan-aware FAQ stays (its questions do not all exist in the bank yet: try without an account, bills, businesses), "tools hydrate after paint" and the Lighthouse check (a build is queued only after release QA), places (MUT-2273).
+- Files: `src/pages/landing/{LandingPage.tsx,components/HeroSection.tsx,site/{HomeSections.tsx,AppCta.tsx,appCtaLogic.ts,Calculators.tsx,site.css},help/HelpShell.tsx,seo/pages.ts}`, `src/content/answers/homeGates.ts`, `docs/analytics/events.json` + pin, `vite.config.ts`, `scripts/prerender/lib.mjs`, tests `homeSsr.test.tsx`, `LandingPage.test.tsx`, `jsonld.test.mjs`, `qa/features/web-built/home.yaml` + `qa/specs/web-built/home.spec.ts`.
+- Not verified: the QA specs were not run (queue priority-only; they need a web build).
+
 ## 2026-12-19 - Website (MUT-2269, epic MUT-2248): official store badges everywhere the site offers the app
 
 - Why: Basel asked for the official App Store and Google Play badges in ar/he/en instead of text links.

@@ -82,4 +82,4 @@ features:
       - Open the home page, then /en/, and read their structured data
     expect:
       - Organization, WebSite and the app (iOS, Android and web) are present, with the store listings, the three languages and Israel as the area served
-      - There is no rating or review, and one FAQPage question per answer the page shows
+      - There is no rating or review, and FAQPage questions only for answers the page shows

@@ -171,7 +171,9 @@ test('the home page declares the business and the app, and one FAQ question per 
       expect(organization.sameAs.length).toBeGreaterThan(0);
       expect(JSON.stringify(blocks)).not.toMatch(/aggregateRating|"review"/);
       const faq = blocks.filter((block) => block['@type'] === 'FAQPage').flatMap((block) => block.mainEntity);
-      expect(faq).toHaveLength(await page.locator('[data-part="site-answer"]').count());
+      const visible = (await page.locator('#root').textContent()) ?? '';
+      for (const entry of faq) expect(visible).toContain(entry.name);
+      expect(await page.locator('[data-part="site-answer"]').count()).toBeGreaterThanOrEqual(faq.length);
     });
   }
 });

@@ -46,3 +46,6 @@
 @media (max-width: 720px) {
   .help-header-section { display: none; }
 }
+.home-calc { display: grid; gap: var(--space-3); width: 100%; max-width: 500px; margin-inline: auto; text-align: start; }
+.home-calc-title { margin: 0; font-size: var(--text-lg, 1.125rem); font-weight: var(--weight-semibold); }
+.home-answers .site-answer { margin-block: var(--space-4); max-width: 46rem; margin-inline: auto; }

@@ -1,12 +1,13 @@
-import type { Ref } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { useLanguage } from '../../../lib/i18n';
-import { MOBILE_APP_LINKS, storeLinkUrl } from '../../../content/download-config';
 import { hostedPortalUrl } from '../../../lib/goHosted';
 import { ClientsListMock } from './mocks';
-import { StoreBadge } from './StoreBadge';
+import { HomeAppAction } from '../site/HomeSections';
 import './HeroSection.css';
 
 interface HeroSectionProps {
+  /** MUT-2260: what sits beside the headline; the VAT calculator on the home, the clients mock by default. */
+  visual?: ReactNode;
   /** The primary CTA, for the header bar to watch (MUT-77). */
   ctaRef?: Ref<HTMLAnchorElement>;
   /** MUT-369: the portal's signup page while signup is open; null keeps "Request an account". */
@@ -22,11 +23,9 @@ interface HeroSectionProps {
  * (MUT-369) the primary action is "Create an account" on the portal; otherwise
  * it is "Request an account". Never a direct download.
  */
-export function HeroSection({ ctaRef, signupUrl = null, starter = false }: HeroSectionProps) {
-  const { t, language } = useLanguage();
+export function HeroSection({ ctaRef, signupUrl = null, starter = false, visual }: HeroSectionProps) {
+  const { t } = useLanguage();
   const portalUrl = hostedPortalUrl();
-  const iosUrl = storeLinkUrl(MOBILE_APP_LINKS.ios, 'mutaba3a-landing');
-  const androidUrl = storeLinkUrl(MOBILE_APP_LINKS.android, 'mutaba3a-landing');
 
   return (
     <section data-part="hero" aria-labelledby="hero-title" className="landing-section landing-hero">
@@ -55,18 +54,13 @@ export function HeroSection({ ctaRef, signupUrl = null, starter = false }: HeroS
                   {t('landing.hero.ctaSignIn')}
                 </a>
               )}
-              {iosUrl && (
-                <StoreBadge store="ios" href={iosUrl} language={language} />
-              )}
-              {androidUrl && (
-                <StoreBadge store="android" href={androidUrl} language={language} />
-              )}
             </div>
+            <HomeAppAction />
             {starter && <p className="hero-cta-note">{t('landing.hero.altNoteStarter')}</p>}
           </div>
 
           <div className="hero-visual">
-            <ClientsListMock />
+            {visual ?? <ClientsListMock />}
           </div>
         </div>
       </div>

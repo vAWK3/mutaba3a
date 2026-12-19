@@ -61,7 +61,7 @@ function Row({ href, name, line, tag }: { href: string; name: string; line?: str
   );
 }
 
-function Frame({ path, kind, page, children }: { path: string; kind: SiteKind; page: 'index' | 'explainer'; children: ReactNode }) {
+function Frame({ path, kind, page, children }: { path: string; kind: Exclude<SiteKind, 'home'>; page: 'index' | 'explainer'; children: ReactNode }) {
   return (
     <HelpLayout languages={HELP_LANGUAGES} pathFor={(other) => helpHref(path, other)} analytics={{ page }} site={kind}>
       {children}

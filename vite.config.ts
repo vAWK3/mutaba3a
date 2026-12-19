@@ -591,7 +591,7 @@ export function seoFileSources(
   answers: Pick<AnswersCatalog, "built"> = { built: [] },
 ): Record<string, string> {
   const base = assertHttpsOrigin("MUTABA3A_PUBLIC_ORIGIN", origin);
-  const pages = sitePages({ termsVersions, help: helpSeoPages(help), site: siteSeoPages({ answers }) });
+  const pages = sitePages({ termsVersions, help: helpSeoPages(help), site: siteSeoPages({ answers }), answers });
   const helpLink = (language: "ar" | "en" | "he") =>
     help.languages.includes(language) ? [{ href: language === "ar" ? "/help" : `/${language}/help`, label: HELP_COPY[language].toHelp }] : [];
   const contact = (language: "ar" | "en" | "he") => `${HELP_COPY[language].contact} ${SUPPORT_EMAIL}`;

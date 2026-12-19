@@ -136,7 +136,7 @@ export function prerenderPlan({ termsVersions, origin, dictionaries, help = [], 
   const arabic = dictionaries.ar;
   if (!arabic) throw new Error('the Arabic dictionary is missing');
   const imageAlt = homeCardAlt(arabic);
-  return sitePages({ termsVersions, help, site }).flatMap((page) =>
+  return sitePages({ termsVersions, help, site, answers }).flatMap((page) =>
     [...page.languages, ...(page.noindexLanguages ?? [])].map((language) => {
       const urlPath = localizedPath(page.path, language);
       const head = pageHead(page, language, origin, { ...pageText(page, language, dictionaries), imageAlt });

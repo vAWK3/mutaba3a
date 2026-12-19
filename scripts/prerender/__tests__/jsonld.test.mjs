@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { jsonLdFor } from '../../../src/pages/landing/seo/jsonLd.ts';
+import { sitePages } from '../../../src/pages/landing/seo/pages.ts';
 import { headTags } from '../../../src/pages/landing/seo/head.ts';
 import { firstReviewedOf, helpCatalog } from '../../../src/content/help/catalog.ts';
 import { helpSeoPages } from '../../../src/pages/landing/help/helpSeo.ts';
@@ -120,4 +121,17 @@ test('prerender plan: every indexable help page has one Article and one Breadcru
   assert.deepEqual(types(plan.find((p) => p.urlPath === '/he/help').head.jsonLd), [], 'Hebrew index has a one-item trail: none');
   const privacy = plan.find((p) => p.urlPath === '/privacy');
   assert.deepEqual(privacy.head.jsonLd, []);
+});
+
+test('MUT-2260: the home carries a FAQPage over every built answer, in its own language; with none built it carries none', () => {
+  const answer = { id: 'a', lastReviewed: '2026-12-01', text: { ar: { q: 'س', a: 'ج' }, en: { q: 'Q', a: 'A' }, he: { q: 'ש', a: 'ת' } } };
+  const home = (answers) => sitePages({ termsVersions: [], answers }).find((p) => p.path === '/');
+  const withAnswers = home({ built: [answer] });
+  assert.deepEqual(withAnswers.structured.en.faq, [{ q: 'Q', a: 'A' }]);
+  assert.deepEqual(withAnswers.structured.ar.faq, [{ q: 'س', a: 'ج' }]);
+  assert.equal(withAnswers.lastmod, '2026-12-01');
+  assert.equal('faq' in home({ built: [] }).structured.en, false);
+  assert.ok(types(jsonLdFor(withAnswers.structured.en, ctx({ path: '/' }))).includes('FAQPage'));
+  const gated = { ...answer, text: { ...answer.text, en: { q: 'Can I issue an invoice?', a: 'Yes.' } } };
+  assert.equal('faq' in home({ built: [gated] }).structured.en, false, 'an answer the home may hide is not in its FAQPage');
 });

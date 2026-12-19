@@ -1,5 +1,5 @@
 {
-  "version": "2.206.0",
+  "version": "2.207.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -113,7 +113,7 @@
       "properties": {
         "page_kind": {
           "type": "enum",
-          "values": ["tools_index", "tool", "features_index", "feature", "blog_index", "post"],
+          "values": ["home", "tools_index", "tool", "features_index", "feature", "blog_index", "post"],
           "description": "Which kind of page."
         }
       }
@@ -158,8 +158,8 @@
       "emitters": ["landing"],
       "description": "MUT-2248 (contract 2.203.0): the app call to action scrolled into view on a tool, feature or blog page, once per page view.",
       "properties": {
-        "from": { "type": "enum", "values": ["tool", "feature", "blog"], "description": "The kind of page." },
-        "placement": { "type": "enum", "values": ["tool_result", "page_end"], "description": "The slot of the call to action." }
+        "from": { "type": "enum", "values": ["home", "tool", "feature", "blog"], "description": "The kind of page." },
+        "placement": { "type": "enum", "values": ["tool_result", "page_end", "home"], "description": "The slot of the call to action; home is the hero's." }
       }
     },
     "landing_store_tapped": {
@@ -167,7 +167,7 @@
       "description": "MUT-2248 (contract 2.203.0): a store link was tapped on a tool, feature or blog page (also counted as landing_cta_clicked).",
       "properties": {
         "store": { "type": "enum", "values": ["app_store", "play_store"], "description": "Which store." },
-        "from": { "type": "enum", "values": ["tool", "feature", "blog"], "description": "The kind of page." }
+        "from": { "type": "enum", "values": ["home", "tool", "feature", "blog"], "description": "The kind of page." }
       }
     },
     "app_first_opened": {

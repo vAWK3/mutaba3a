@@ -424,6 +424,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.205.0': 'ea63cfdea6094cb87ff61724a44b2aa8d98f4c9f803b8d77ecee0e4129bdc462',
   // Release blockers 2026-12-18: moment_shown and moment_answered list push_business_paper_expiring and push_quote_accepted (catalog 1.14.0). The phone's fixture must carry the same bytes.
   '2.206.0': 'c88b0736f1d095d754232c86343825d5fa4836afeecdeebdbc79f2a82b882f9f',
+  // MUT-2260 (epic MUT-2248): the home counts landing_page_viewed (page_kind home); its hero's app action is landing_app_cta_seen / landing_store_tapped from home (placement home).
+  '2.207.0': '9f36d7416f27aacf8eacd09fee94a40d70018d5a79e8b6c0fc241fe77e4fec16',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
