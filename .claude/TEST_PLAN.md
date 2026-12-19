@@ -7036,3 +7036,8 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 | `src/hosted/pages/connect/__tests__/ConsentPage.test.tsx` | Portal | 21 (+8, 1 replaced) | new read/write lines, no "approve in the chat"; Claude starts on Read and add and Can read sends `["read"]`; loopback has no step and never acknowledges; read-only app shows lines, no choice; unverified step (warning, host, question, no Allow), No, cancel denies, Yes, next → card marked unverified on Can read, Allow sends `acknowledgeUnverified: true`, Read and add still choosable, Deny never acknowledges; CONFIDENTIAL skips the step |
 | QA `portal-selfservice.connect.read-only`, `.unverified-step`, `.unverified-cancel` | E2E (live API) | 3 | written, not run (sprint mode) |
 
+
+## MUT-1955 follow-up (price decimals, one locked line per source)
+- `documentCurrency.test.ts`: `priceDecimalsOf` (JOD 3, others 2), `priceTooPrecise` (too many, exact, integer, not a number).
+- `IssueDocumentCurrency.test.tsx`: a JOD item with 3 decimals picked onto a USD document keeps its number and shows the line, editing clears it; the same item on a JOD document shows none and sends 3 decimals; ar/en/he each carry a distinct label and tip for income, owed, original and quote.
+- QA (sprint, not run): `portal.issuing.currency-price-decimals`, `currency-locked-tip-owed` (en/ar/he from the i18n files); two manual features.

@@ -5654,7 +5654,8 @@
           "original": "A document keeps its original’s currency.",
           "quote": "A document keeps its quote’s currency."
         },
-        "offer": "Issue in {code}?"
+        "offer": "Issue in {code}?",
+        "priceDecimals": "Up to {digits} decimals in {code}."
       },
       "fx": {
         "currency": "Currency",
