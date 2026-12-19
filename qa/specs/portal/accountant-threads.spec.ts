@@ -179,7 +179,7 @@ test('A file from the computer goes to a large preview with one line for a messa
 
   await step('Open the conversation, press the plus and File from this computer, pick a PDF: the preview step opens with a line for a message', async () => {
     await api.open(page, `/p/${OFFICE_A}?thread=${thread.id}`);
-    await page.getByRole('button', { name: 'Add' }).click();
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
     await page.getByTestId('attach-input').setInputFiles(pdf());
     await expect(page.getByTestId('file-preview-step')).toContainText('march.pdf');
     await expect(page.getByTestId('file-preview-big')).toBeVisible();
@@ -190,7 +190,8 @@ test('A file from the computer goes to a large preview with one line for a messa
     await page.getByPlaceholder('Add a message').fill('The March receipt');
     await page.getByTestId('preview-send').click();
     await expect(page.getByTestId('file-preview-step')).toHaveCount(0);
-    const bubble = page.getByTestId('conversation-bubble').filter({ hasText: 'The March receipt' });
+    // A regex, so case counts: a string also matches the accountant's «Please send the March receipt.»
+    const bubble = page.getByTestId('conversation-bubble').filter({ hasText: /The March receipt/ });
     await expect(bubble).toContainText('march.pdf');
     await expect(bubble.getByTestId('conversation-file-checking')).toContainText('Checking this file…');
   });
@@ -212,7 +213,7 @@ test('A document already in MTB3A is picked from a list, previewed and sent with
 
   await step('Press the plus and Document in MTB3A: the list names each document with its type, day and size', async () => {
     await api.open(page, `/p/${OFFICE_A}?thread=${thread.id}`);
-    await page.getByRole('button', { name: 'Add' }).click();
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
     await page.getByTestId('attach-document').click();
     await expect(page.getByTestId('picker-row')).toContainText('Galilee Mills');
     await expect(page.getByTestId('picker-row')).toContainText('Receipt');
@@ -236,7 +237,7 @@ test('Several files at once go as one message each, the text on the first', { ta
 
   await step('Press the plus and File from this computer, pick three files: they sit in a strip under the preview', async () => {
     await api.open(page, `/p/${OFFICE_A}?thread=${thread.id}`);
-    await page.getByRole('button', { name: 'Add' }).click();
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
     await page.getByTestId('attach-input').setInputFiles([pdf('a.pdf'), pdf('b.pdf'), pdf('c.pdf')]);
     await expect(page.getByTestId('file-strip').getByRole('listitem')).toHaveCount(3);
   });
@@ -260,14 +261,14 @@ test('A file over 10 MB or of another type is refused with its name', { tag: '@p
 
   await step('Pick a file over 10 MB: a line names it and nothing opens', async () => {
     await api.open(page, `/p/${OFFICE_A}?thread=${thread.id}`);
-    await page.getByRole('button', { name: 'Add' }).click();
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
     await page.getByTestId('attach-input').setInputFiles(pdf('big.pdf', 10 * 1024 * 1024 + 1));
     await expect(page.getByTestId('attach-notice')).toContainText('big.pdf: the file is larger than 10 MB.');
     await expect(page.getByTestId('file-preview-step')).toHaveCount(0);
   });
 
   await step('Pick a text file: a line says a PDF, JPEG or PNG is needed', async () => {
-    await page.getByRole('button', { name: 'Add' }).click();
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
     await page.getByTestId('attach-input').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
     await expect(page.getByTestId('attach-notice')).toContainText('notes.txt: choose a PDF, JPEG or PNG file.');
     await expect(page.getByTestId('file-preview-step')).toHaveCount(0);
@@ -280,7 +281,7 @@ test("The accountant attaches a file in a client's conversation and the client r
 
   await step('Open the conversation as the accountant, press the plus and File from this computer, pick a PDF and press Send', async () => {
     await api.open(page, `/client-books?view=messages&tab=conversations&talk=${OFFICE_A}`);
-    await page.getByRole('button', { name: 'Add' }).click();
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
     await page.getByTestId('attach-input').setInputFiles(pdf('vat-statement.pdf'));
     await expect(page.getByTestId('file-preview-step')).toContainText('vat-statement.pdf');
     await page.getByTestId('preview-send').click();

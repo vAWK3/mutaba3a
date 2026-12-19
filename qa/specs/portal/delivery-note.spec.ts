@@ -149,7 +149,7 @@ test('Delivery notes in the documents list and on the client page', { tag: '@por
 
   await step("Open the client's page", async () => {
     await api.open(page, `/p/${OFFICE_A}/clients/${C1}`);
-    await page.getByRole('tab', { name: 'Documents' }).click();
+    await page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: 'Documents' }).click();
     await expect(page.getByTestId('delivery-note-month')).toContainText('1 note');
     await expect(page.getByTestId('delivery-note-month')).toContainText('12 head');
   });

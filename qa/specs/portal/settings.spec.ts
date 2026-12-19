@@ -118,7 +118,7 @@ test('Logging starts in makes / open the chosen profile', { tag: '@portal.settin
 });
 
 /** MUT-2134 (epic MUT-2120): the first entry asks where logging starts. Written for QA to record; it has never been run (sprint 2026-12-18, no QA). */
-const twoBusinesses = () => new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), office(OFFICE_B, 'Atelier Noor')] });
+const twoBusinesses = () => new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), office(OFFICE_B, 'Atelier Noor')], defaultProfileId: null });
 const firstEntry = `/p/${OFFICE_A}/expenses?newExpense=1`;
 const question = (page: import('@playwright/test').Page) => page.getByRole('radiogroup', { name: 'Logging starts in' });
 
