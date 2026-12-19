@@ -10576,7 +10576,7 @@ The book reuses the income drawers through a synthetic `HostedProfile` (`clientB
 
 ## ADR-527: One welcome mail per account replaces "your password is set" and "your account is ready"; the apps' store links live in config/store-links.json; the sender is «متابعة» in Arabic (epic MUT-466: MUT-469, MUT-1805, MUT-893), 2026-12-12
 
-**Status:** Accepted (Basel, intake call; copy deck approved on the Review Desk 2026-12-12), built behind `WELCOME_MAIL` (default off). The card-trial merge in the Consequences is decided but not built. (Cleanup 2026-12-15.)
+**Status:** Accepted (Basel, intake call; copy deck approved on the Review Desk 2026-12-12), built behind `WELCOME_MAIL` (default off). The card-trial merge is built (MUT-2075, 2026-12-19, rule 8 below). (Cleanup 2026-12-15.)
 
 **Context.** A new account got "Your password is set" (operator-created, or an approved review's later password) or "Your account is ready" (an approved review), and a self-service sign-up got nothing. Basel (intake call): one mail, not two, a person answers replies. The copy deck was approved on the Review Desk 2026-12-12 (Arabic and English final, Hebrew a draft until MUT-689).
 
@@ -10588,9 +10588,11 @@ The book reuses the income drawers through a synthetic `HostedProfile` (`clientB
 5. **A rejected send is final** (MUT-865): a 4xx other than 401, 403 and 429 is stored `rejected:` and its key is never claimed again; our own account or domain being refused (401, 403) is stored `refused:` and stays retryable.
 6. **Sender name** (MUT-893): the From display name is the product's in the mail's language («متابعة» in Arabic, "MTB3A" in English and Hebrew), an RFC 2047 encoded word when not ASCII. `MAIL_SENDER_NAME_AR` overrides it (`MTB3A` restores the Latin name if a client shows the Arabic one badly).
 7. **Event** `welcome_mail_sent {variant, locale}` (contract 2.119.0, server; a log line like the API's other events, PostHog behind the gate later).
+8. **A card trial's start is the same welcome, not a second mail** (MUT-2075; see the Consequences note). **ADR-159 §5 override:** the welcome may carry the plan name and the trial's last day, only for that case, never an amount, price or card.
 
 **Consequences.** One welcome per account in the person's language (Arabic when none). The first password of an operator-created account no longer says "password is set" while the flag is on. The `paid-trial-welcome` of a card-trial sign-up is a second "Welcome" mail; Basel decides on the desk whether it is renamed or folded in (not changed here).
-  > **2026-12-15:** decided (Basel) — the card-trial `paid-trial-welcome` merges into the one welcome mail. Not built.
+  > **2026-12-15:** decided (Basel) — the card-trial `paid-trial-welcome` merges into the one welcome mail.
+  > **2026-12-19 (MUT-2075):** built. Rule 8: `paid-trial-welcome` is retired (template, copy, look, key `paid-trial-welcome:<payer>:<subscription>:<tier>`; old send-log rows stay, `template` is a free string). The Stripe webhook's first sight of a trialing subscription (Solo, Business or Firm) sends the payer's `welcome` (key `welcome:<userId>`, variant `signup`) with `trial: {plan, endDate}`, only if WELCOME_MAIL is on, a portal origin is set and the account has not been welcomed; an account welcomed at sign-up gets nothing more (the four card-trial mails of ADR-528 carry the trial). Stripe unreadable or no trial end: the welcome goes without the block. The block is two `details` rows (plan, "Free trial ends" with the weekday, Asia/Jerusalem last day); it never carries a price, an amount or a card. **Open for Basel:** the welcome is sent when the account opens, before the first-run Solo-trial step (MUT-731) can start a trial, so in that order the trial block does not appear; holding the welcome until that step resolves needs a skip signal (the step's Starter button calls no endpoint) and is not built. Card trials are off (`SOLO_TRIAL_CHECKOUT`).
 
 **Alternatives considered.** A welcome series (rejected: one mail, calm). Importing `config/store-links.json` into the server (the image has no `config/`). Reply-To `no-reply` (rejected: the sign-off invites a reply).
 
@@ -12355,3 +12357,16 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 5. Not now: S4 (refusing an issue with no customer and no Skip) waits for the phone's minimum build and goes behind a flag (Q7); offline phone saves get the step on sync (Q6).
 **Consequences.** To issue's count includes no-client Receiveds. An older client that reads an unknown `DueReason` treats the item as not issuable. Analytics 2.212.0 counts the step (`customer_step_*`, `document_issued.buyer_step` with `none`).
 
+
+## ADR-704: A partner app sets and removes the business logo through MTB3A, as the owner, with no second step (MUT-2304, epic suite platform, 2026-12-19)
+
+**Status:** Accepted (technical, MUT-2304 builder, 2026-12-19, on Basel's Malafat-sprint decision that the wizard keeps its logo step and uploads through MTB3A). **Assumption to confirm: no step-up for images** (Basel to confirm; if he wants one, the PUT/DELETE call `assertPartnerStepUp` as the PATCH does, nothing else changes). The number is re-checked at merge.
+
+**Context.** One business identity across the suite (ADR-557): the logo lives in MTB3A (ADR-542, MUT-1883) and Malafat's token is refused on the issuing logo route (BRANDING_IN_MTB3A). Malafat's wizard still needs a logo step.
+**Decision.**
+1. `PUT /partner/v1/{provider}/profiles/{profileId}/business-identity/images/logo` (raw PNG or JPEG) and `DELETE` on the same path, on the business identity's own door: the owner's delegated token and scope `business:write` exactly as the PATCH (service token or org key alone: 403 OWNER_TOKEN_REQUIRED; not an owner: NOT_OWNER; other profile or connection: 404; flag off: 404).
+2. One shared check and store step with `PUT /v1/issuer/logo` (`business-brand/logo.ts`: 256 KB cap, 413; type read from the file, 422 LOGO_NOT_AN_IMAGE; the PDF engine must be able to draw it; the upload kept unchanged; `business_identity.changed` to every connected app). Audit rows `issuer_logo.saved` / `issuer_logo.removed` carry `via`, never the bytes.
+3. Optional If-Match is the business identity `version` (409 VERSION_MISMATCH). 200 returns `{ logo, version }`, `logo` as `brand.images.logo` reads (null after a delete). A delete with no logo is 200 and records no event.
+4. **No second step for images** (low risk, unlike the printed identity fields). While a brand pack is still kept the write is 409 BRAND_IMPORT_PENDING (the import comes first, as for the portal).
+5. Signature and stamp slots are not opened here.
+**Consequences.** Malafat can set the logo without a person in MTB3A; a delegated token's access to this one image does not widen what it can change in the identity. Contract since API 1.499.0-mut2304.

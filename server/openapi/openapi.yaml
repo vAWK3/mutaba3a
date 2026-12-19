@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.499.0-mut1956
+  version: 1.500.0-mut1956
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -23601,7 +23601,7 @@ components:
         - RECORDED_ELSEWHERE
         - NEEDS_CUSTOMER
         - null
-      description: "Why it can’t be issued in MTB3A as it stands; it can still be attached (an invoice issued elsewhere) or marked not for invoice. NEEDS_CUSTOMER (MUT-1956, ADR-558, since 1.499.0-mut1956): a Received the person recorded with no customer; its group has `customerId` null and Issue all never takes it: the issue form asks for a customer (or Skip, a private sale), and PUT /v1/payments/{id}/client writes the chosen one to the Received. A client that does not know a value reads it as not issuable."
+      description: "Why it can’t be issued in MTB3A as it stands; it can still be attached (an invoice issued elsewhere) or marked not for invoice. NEEDS_CUSTOMER (MUT-1956, ADR-558, since 1.500.0-mut1956): a Received the person recorded with no customer; its group has `customerId` null and Issue all never takes it: the issue form asks for a customer (or Skip, a private sale), and PUT /v1/payments/{id}/client writes the chosen one to the Received. A client that does not know a value reads it as not issuable."
     DocumentsDueCount:
       type: object
       properties:
@@ -81751,6 +81751,182 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "503":
           description: PARTNER_SERVICE_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/business-identity/images/logo:
+    put:
+      tags:
+        - Partner apps
+      summary: Set a connected profile’s logo, as its owner (MUT-2304, ADR-704)
+      description: "The raw PNG or JPEG file, at most 256 KB (413 beyond), the same cap and checks as PUT /v1/issuer/logo: the type is read from the file itself (422 LOGO_NOT_AN_IMAGE). Scope `business:write`, and the owner’s delegated token (Bearer): the app’s service token or an org key alone is refused (403 PRINCIPAL_NOT_ACCEPTED, details.reason OWNER_TOKEN_REQUIRED). No second step (`X-Malafat-Step-Up`) for an image. Optional If-Match: the business identity `version` you read (409 VERSION_MISMATCH). Each upload is kept unchanged, so documents already issued go on printing the logo they were issued with. 200 returns the logo as `brand.images.logo` reads, and the new `version`. Every connected app gets `business_identity.changed`. 404 while ONE_BUSINESS_IDENTITY is off. Since 1.499.0-mut2304."
+      security:
+        - delegated: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/IntegrationProvider"
+          required: true
+          description: "The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881)."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A profile the app maps its tenant to.
+          required: true
+          description: The MTB3A profile the app maps its tenant to.
+          name: profileId
+          in: path
+      requestBody:
+        required: true
+        content:
+          image/png:
+            schema:
+              type: string
+              format: binary
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  logo:
+                    type: object
+                    nullable: true
+                    properties:
+                      sha256:
+                        type: string
+                      contentType:
+                        type: string
+                        enum:
+                          - image/png
+                          - image/jpeg
+                      url:
+                        type: string
+                    required:
+                      - sha256
+                      - contentType
+                      - url
+                  version:
+                    type: integer
+                required:
+                  - logo
+                  - version
+        "401":
+          description: UNAUTHENTICATED, or a delegated token that does not verify (delegation_ended)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED (OWNER_TOKEN_REQUIRED); READ_ONLY_PROFILE (NOT_OWNER); INSUFFICIENT_SCOPE (business:write)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not connected to this app, not a business profile, or off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion), or BRAND_IMPORT_PENDING
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "413":
+          description: PAYLOAD_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: LOGO_NOT_AN_IMAGE (details.field body), or If-Match"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Partner apps
+      summary: Remove a connected profile’s logo, as its owner (MUT-2304, ADR-704)
+      description: New documents print without a logo; issued documents keep theirs. The same credentials, scope and optional If-Match as the PUT. Deleting when there is no logo is 200 too, and records no event. Every connected app gets `business_identity.changed` when a logo was removed. Since 1.499.0-mut2304.
+      security:
+        - delegated: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/IntegrationProvider"
+          required: true
+          description: "The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881)."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A profile the app maps its tenant to.
+          required: true
+          description: The MTB3A profile the app maps its tenant to.
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: Removed (or there was none); `logo` is null
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  logo:
+                    type: object
+                    nullable: true
+                    properties:
+                      sha256:
+                        type: string
+                      contentType:
+                        type: string
+                        enum:
+                          - image/png
+                          - image/jpeg
+                      url:
+                        type: string
+                    required:
+                      - sha256
+                      - contentType
+                      - url
+                  version:
+                    type: integer
+                required:
+                  - logo
+                  - version
+        "401":
+          description: UNAUTHENTICATED, or a delegated token that does not verify (delegation_ended)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED (OWNER_TOKEN_REQUIRED); READ_ONLY_PROFILE (NOT_OWNER); INSUFFICIENT_SCOPE (business:write)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not connected to this app, not a business profile, or off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion), or BRAND_IMPORT_PENDING
           content:
             application/json:
               schema:

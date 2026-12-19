@@ -160,6 +160,7 @@ import { SENDER_ADD_POLICY, SENDER_VERIFY_MAIL_POLICY } from './receipt-email/se
 import { DEV_INBOUND_PATH, INBOUND_ENDPOINTS, INBOUND_JOB_PATH, INBOUND_WEBHOOK_POLICY, receiptEmailInboundRoutes, type InboundDispatcher } from './routes/receipt-email-inbound.js';
 import { systemResolver, type ResolveTxt } from './email/inbound/auth.js';
 import { sendReceiptsAddressMail } from './email/receipts-address-mail.js';
+import { sendTrialWelcome } from './email/trial-welcome.js';
 import { releaseHeldEmails, type InboundPipelineDeps } from './email/inbound/pipeline.js';
 import { userSubjectKey } from './usage/subject.js';
 import type { ReceiptAiRequester } from './receipts/ai/opt-in.js';
@@ -973,7 +974,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.499.0-mut1956';
+export const API_VERSION = '1.500.0-mut1956';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1841,7 +1842,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', partnerProvisioningRoutes(deps.store, { vault: deps.clientIdentity?.vault ?? null }));
   app.route('/', partnerEntitlementsRoutes(deps.store));
   // MUT-1970 (ADR-557): a connected profile's business identity, read and written by partner apps, and their change feed.
-  app.route('/', partnerBusinessIdentityRoutes({ store: deps.store, vault: deps.clientIdentity?.vault ?? null, tokens: deps.partnerServiceTokens ?? {}, bearer: { store: deps.store, environment: deps.keyEnvironment, rateLimiter: deps.rateLimiter, delegation: { service: oauthService, on: malafatDelegation } } }));
+  app.route('/', partnerBusinessIdentityRoutes({ store: deps.store, vault: deps.clientIdentity?.vault ?? null, tokens: deps.partnerServiceTokens ?? {}, logoPrints: portalRouteDeps.issuedPdf?.logoPrints ?? null, bearer: { store: deps.store, environment: deps.keyEnvironment, rateLimiter: deps.rateLimiter, delegation: { service: oauthService, on: malafatDelegation } } }));
   app.route('/', operatorRoutes({ store: deps.store, mailer, logger: deps.logger, settings: sessions, supportAddress: signupReview.supportAddress, openSignup, welcomeMail, webauthn: deps.webauthn ?? null, reporter, partnerProgram }));
   // MUT-735 (ADR-281): Operator › Usage, on the same unguarded store behind the same gate.
   app.route('/', operatorUsageRoutes(deps.store));
@@ -1912,6 +1913,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
         webhookGateway: deps.stripe.webhookGateway,
         sync: createStripeSync({ store: deps.store, webhookGateway: deps.stripe.webhookGateway, reconcileGateway: deps.stripe.reconcileGateway, ...(deps.stripe.checkoutGateway ? { invoiceTaxNumbers: deps.stripe.checkoutGateway, customerEmails: deps.stripe.checkoutGateway } : {}), ...(taxFollowsAddress ? { taxFollowsAddress } : {}), onSubscriptionChanged: async (payer, change) => {
             await releaseHeldFor(payer);
+            // MUT-2075 (ADR-527): a card trial's start is the one welcome with the trial's facts, never a second mail.
+            await sendTrialWelcome({ welcome: welcomeMail, store: deps.store, stripe: checkoutDoor, portalOrigin: sessions.portalOrigin, logger: deps.logger }, payer, change);
             await sendReceiptsAddressMail({ on: emailReceipts.on, store: deps.store, mailer, logger: deps.logger }, payer, change).catch((err: unknown) => deps.logger.error({ err, code: 'receipts_address_mail_failed' }, 'receipts address mail not sent'));
             // MUT-846: a webhook that sets a plan to end, or past due, may end the creator's coverage of a shared profile.
             if (change.fromWebhook) {

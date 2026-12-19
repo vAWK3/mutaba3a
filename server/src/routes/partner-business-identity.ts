@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import { bodyLimit } from 'hono/body-limit';
 import type { Context } from 'hono';
 import { assertPartnerStepUp } from '../auth/malafat-step-up-gate.js';
 import { partnerBearer, type AppEnv, type PartnerBearerOptions } from '../auth/middleware.js';
@@ -7,8 +8,10 @@ import { partnerHoldsScope, type KeyScope } from '../auth/scopes.js';
 import { partnerBusinessIdentityOf } from '../business-identity/read.js';
 import { BRAND_IMAGE_SLOTS, brandImageOf, partnerBrandOf } from '../business-brand/partner.js';
 import { BusinessIdentityInputSchema, PartnerBusinessIdentitySchema, PartnerBusinessIdentityWrittenSchema, PartnerEventListQuerySchema, PartnerEventPageSchema } from '../business-identity/schemas.js';
-import { writeBusinessIdentity, type BusinessIdentityPatch } from '../business-identity/write.js';
+import { ISSUER_LOGO_MAX_BYTES, logoTooLarge, saveBusinessLogo } from '../business-brand/logo.js';
+import { versionMismatch, writeBusinessIdentity, type BusinessIdentityPatch } from '../business-identity/write.js';
 import { ApiError } from '../errors.js';
+import { brandImportPending } from '../issuing/managed-by.js';
 import type { SealedIdVault } from '../pii/sealed-id.js';
 import { connectedProfile } from '../platform/entitlements/read.js';
 import type { IntegrationProvider, LedgerStore, Organization } from '../repositories/ports.js';
@@ -24,6 +27,7 @@ import type { PartnerServiceTokens } from './partner-provisioning.js';
  *   GET   /partner/v1/{provider}/profiles/{profileId}/business-identity   business:read   service token, org API key or delegated token
  *   PATCH /partner/v1/{provider}/profiles/{profileId}/business-identity   business:write  the owner's delegated token (+ If-Match)
  *   GET   /partner/v1/{provider}/events?after=                            business:read   service token
+ *   PUT   …/business-identity/images/logo                                  business:write  the owner's delegated token (MUT-2304: the logo; DELETE removes it; no second step)
  *   GET   …/business-identity/images/{slot}                               business:read   as the read (MUT-1883: the brand's logo, signature, stamp)
  *
  * The profile must be CONNECTED to the app in the path (anything else is 404). ONE_BUSINESS_IDENTITY off (or no ID
@@ -32,6 +36,8 @@ import type { PartnerServiceTokens } from './partner-provisioning.js';
 export const PARTNER_BUSINESS_IDENTITY_PATH = '/partner/v1/{provider}/profiles/{profileId}/business-identity';
 /** MUT-1883: the brand block's images, one route per slot, read with the business identity's credentials. */
 export const PARTNER_BRAND_IMAGE_PATH = '/partner/v1/{provider}/profiles/{profileId}/business-identity/images/{slot}';
+/** MUT-2304 (ADR-704): the logo a partner app sets and removes, as the owner. */
+export const PARTNER_BRAND_LOGO_PATH = '/partner/v1/{provider}/profiles/{profileId}/business-identity/images/logo';
 export const PARTNER_EVENTS_PATH = '/partner/v1/{provider}/events';
 /** The paths whose credentials the routes check themselves (app.ts keeps the plain service-token door off them). */
 export const PARTNER_BUSINESS_IDENTITY_PATTERN = /^\/partner\/v1\/[^/]+\/profiles\/[^/]+\/business-identity(\/images\/[a-z]+)?$/;
@@ -55,6 +61,8 @@ export interface PartnerBusinessIdentityOptions {
   vault: SealedIdVault | null;
   tokens: PartnerServiceTokens;
   bearer: PartnerBearerOptions;
+  /** Whether the PDF engine can draw a logo (checked at upload, as PUT /v1/issuer/logo does); none in tests without one. */
+  logoPrints?: ((bytes: Uint8Array) => Promise<boolean>) | null;
 }
 
 export function partnerBusinessIdentityRoutes(options: PartnerBusinessIdentityOptions): OpenAPIHono<AppEnv> {
@@ -106,10 +114,35 @@ export function partnerBusinessIdentityRoutes(options: PartnerBusinessIdentityOp
     return organization;
   }
 
+  const imageUrlOf = (c: Context<AppEnv>, provider: IntegrationProvider, profileId: string) => (slot: string) =>
+    `${new URL(c.req.url).origin}/partner/v1/${provider}/profiles/${profileId}/business-identity/images/${slot}`;
+
+  /** MUT-2304: the owner's door, as the PATCH's: the owner's delegated token, `business:write`, the profile's owner. */
+  async function ownerOf(c: Context<AppEnv>, provider: IntegrationProvider, profileId: string): Promise<{ organization: Organization; userId: string }> {
+    const caller = await callerOf(c, provider);
+    if (caller.kind !== 'delegated') throw new ApiError('PRINCIPAL_NOT_ACCEPTED', 'Business details change only as their owner: send the owner’s delegated token', { reason: 'OWNER_TOKEN_REQUIRED' });
+    await profileFor(caller, provider, profileId, 'business:write');
+    return { organization: await ownerTaxIdentityDoor(store, caller.userId, profileId), userId: caller.userId };
+  }
+
+  /** Optional If-Match: the business identity version; a stale one is 409 before anything is written. */
+  async function assertIfMatch(c: Context<AppEnv>, organizationId: string): Promise<void> {
+    const raw = c.req.header('if-match');
+    if (raw === undefined) return;
+    const expected = Number(raw.trim().replace(/^"|"$/g, ''));
+    if (raw.trim() === '' || !Number.isInteger(expected) || expected < 0) throw new ApiError('VALIDATION_FAILED', 'If-Match must be the version you read', { field: 'If-Match' });
+    const current = await store.partnerEvents.businessIdentityVersion(organizationId);
+    if (current !== expected) throw versionMismatch(current);
+  }
+
+  async function logoRef(c: Context<AppEnv>, provider: IntegrationProvider, organizationId: string) {
+    const logo = await brandImageOf(store, organizationId, 'logo');
+    return logo ? { sha256: logo.sha256, contentType: logo.contentType, url: imageUrlOf(c, provider, organizationId)('logo') } : null;
+  }
+
   /** MUT-1883: the business identity with its `brand` block; image links on this request's origin. */
   async function identityWithBrand(c: Context<AppEnv>, vault: SealedIdVault, provider: IntegrationProvider, organization: Organization) {
-    const origin = new URL(c.req.url).origin;
-    const imageUrl = (slot: string) => `${origin}/partner/v1/${provider}/profiles/${organization.id}/business-identity/images/${slot}`;
+    const imageUrl = imageUrlOf(c, provider, organization.id);
     const [identity, brand] = await Promise.all([partnerBusinessIdentityOf(store, vault, organization), partnerBrandOf(store, organization, c.get('oneBusinessIdentity'), imageUrl)]);
     return { ...identity, brand };
   }
@@ -209,6 +242,77 @@ export function partnerBusinessIdentityRoutes(options: PartnerBusinessIdentityOp
       });
       const fresh = (await store.organizations.getById(profileId)) ?? organization;
       return c.json({ ...(await identityWithBrand(c, vault, provider, fresh)), warnings: written.warnings }, 200);
+    },
+  );
+
+  // MUT-2304: the size cap is the issuer logo's; a body beyond it is 413 before it is read.
+  app.use('/partner/v1/:provider/profiles/:profileId/business-identity/images/logo', bodyLimit({ maxSize: ISSUER_LOGO_MAX_BYTES, onError: (c) => c.json(logoTooLarge().toEnvelope(c.get('requestId')), logoTooLarge().status) }));
+
+  const logoErrors = {
+    401: errorResponse('UNAUTHENTICATED, or a delegated token that does not verify (delegation_ended)'),
+    403: errorResponse('PRINCIPAL_NOT_ACCEPTED (OWNER_TOKEN_REQUIRED); READ_ONLY_PROFILE (NOT_OWNER); INSUFFICIENT_SCOPE (business:write)'),
+    404: errorResponse('Not connected to this app, not a business profile, or off on this server'),
+    409: errorResponse('CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion), or BRAND_IMPORT_PENDING'),
+  };
+  const LogoWritten = z.object({ logo: z.object({ sha256: z.string(), contentType: z.enum(['image/png', 'image/jpeg']), url: z.string() }).nullable(), version: z.number().int() });
+  const logoImageContent = { 'image/png': { schema: z.string().openapi({ format: 'binary' }) }, 'image/jpeg': { schema: z.string().openapi({ format: 'binary' }) } };
+
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: PARTNER_BRAND_LOGO_PATH,
+      tags,
+      summary: 'Set a connected profile’s logo, as its owner (MUT-2304, ADR-704)',
+      description:
+        'The raw PNG or JPEG file, at most 256 KB (413 beyond), the same cap and checks as PUT /v1/issuer/logo: the type is read from the file itself (422 LOGO_NOT_AN_IMAGE). Scope `business:write`, and the owner’s delegated token (Bearer): the app’s service token or an org key alone is refused (403 PRINCIPAL_NOT_ACCEPTED, details.reason OWNER_TOKEN_REQUIRED). No second step (`X-Malafat-Step-Up`) for an image. Optional If-Match: the business identity `version` you read (409 VERSION_MISMATCH). Each upload is kept unchanged, so documents already issued go on printing the logo they were issued with. 200 returns the logo as `brand.images.logo` reads, and the new `version`. Every connected app gets `business_identity.changed`. 404 while ONE_BUSINESS_IDENTITY is off. Since 1.499.0-mut2304.',
+      security: [{ delegated: [] }],
+      request: { params: Params, body: { required: true, content: logoImageContent } },
+      responses: {
+        200: { description: 'Saved', content: { 'application/json': { schema: LogoWritten } } },
+        413: errorResponse('PAYLOAD_TOO_LARGE'),
+        422: errorResponse('VALIDATION_FAILED: LOGO_NOT_AN_IMAGE (details.field body), or If-Match'),
+        ...logoErrors,
+      },
+    }),
+    async (c) => {
+      assertOn(c);
+      const { provider, profileId } = c.req.valid('param');
+      const { organization, userId } = await ownerOf(c, provider, profileId);
+      await assertIfMatch(c, organization.id);
+      if (await store.brandPacks.get(organization.id)) throw brandImportPending('logo');
+      const bytes = new Uint8Array(await c.req.arrayBuffer());
+      const at = c.get('now')();
+      const logo = await saveBusinessLogo(store, { organizationId: organization.id, bytes, at, logoPrints: options.logoPrints ?? null });
+      await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: userId, action: 'issuer_logo.saved', entityType: 'issuer_details', entityId: organization.id, metadata: { logoId: logo.id, bytes: bytes.length, via: provider }, requestId: c.get('requestId') ?? null });
+      return c.json({ logo: await logoRef(c, provider, organization.id), version: await store.partnerEvents.businessIdentityVersion(organization.id) }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'delete',
+      path: PARTNER_BRAND_LOGO_PATH,
+      tags,
+      summary: 'Remove a connected profile’s logo, as its owner (MUT-2304, ADR-704)',
+      description:
+        'New documents print without a logo; issued documents keep theirs. The same credentials, scope and optional If-Match as the PUT. Deleting when there is no logo is 200 too, and records no event. Every connected app gets `business_identity.changed` when a logo was removed. Since 1.499.0-mut2304.',
+      security: [{ delegated: [] }],
+      request: { params: Params },
+      responses: { 200: { description: 'Removed (or there was none); `logo` is null', content: { 'application/json': { schema: LogoWritten } } }, ...logoErrors },
+    }),
+    async (c) => {
+      assertOn(c);
+      const { provider, profileId } = c.req.valid('param');
+      const { organization, userId } = await ownerOf(c, provider, profileId);
+      await assertIfMatch(c, organization.id);
+      if (await store.brandPacks.get(organization.id)) throw brandImportPending('logo');
+      if (await brandImageOf(store, organization.id, 'logo')) {
+        const at = c.get('now')();
+        await store.issuing.clearLogo(organization.id, at);
+        await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: userId, action: 'issuer_logo.removed', entityType: 'issuer_details', entityId: organization.id, metadata: { via: provider }, requestId: c.get('requestId') ?? null });
+        await store.businessBrand.changed(organization.id, at);
+      }
+      return c.json({ logo: null, version: await store.partnerEvents.businessIdentityVersion(organization.id) }, 200);
     },
   );
 

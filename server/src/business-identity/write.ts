@@ -36,7 +36,7 @@ export interface BusinessIdentityWritten {
   warnings: TaxIdentityWarning[];
 }
 
-function versionMismatch(currentVersion: number): ApiError {
+export function versionMismatch(currentVersion: number): ApiError {
   return new ApiError('CONFLICT', 'The business details changed since you read them; re-read and retry with the current version', { reason: 'VERSION_MISMATCH', currentVersion });
 }
 

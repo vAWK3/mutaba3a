@@ -94,7 +94,7 @@ features:
     expect:
       - The Hebrew page is right to left, names ar, he, en and the default as alternates, and its canonical is its own address
       - The Arabic and English versions name the same four alternates
-      - A page without Hebrew names no /he/ alternate
+      - A page without Hebrew (the privacy policy) names no /he/ alternate
   - id: links
     title: Every page of the site is reachable by links from the home within three clicks
     tier: secondary
