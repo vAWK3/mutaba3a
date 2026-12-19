@@ -21,6 +21,12 @@ describe('LocalAttachmentStorage', () => {
     storage = new LocalAttachmentStorage(blobs);
   });
 
+  it('reads the first bytes of a stored file for the type check (MUT-2239), null when absent', async () => {
+    await blobs.put('k', new Blob([new Uint8Array([1, 2, 3, 4, 5])], { type: 'image/png' }));
+    expect([...(await storage.readHead('k', null, 3))!]).toEqual([1, 2, 3]);
+    expect(await storage.readHead('missing', null, 3)).toBeNull();
+  });
+
   it('signs an upload as a local-blob URL with the declared content type', async () => {
     const upload = await storage.signUpload('org/a/expense-receipts/r1', { mimeType: 'application/pdf', sizeBytes: 8, ttlSeconds: 900, now: NOW });
 

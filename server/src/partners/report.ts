@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { guardFormula } from '../period-pack/index.js';
 import type { CurrencyAmount, PaymentFacts, ReferralFact, ReferralFlags, ReferralSource } from '../repositories/ports.js';
 
 /**
@@ -158,7 +159,11 @@ export function anonymousClientIdOf(pepper: string, userId: string): string {
 }
 
 const iso = (d: Date | null) => (d ? d.toISOString() : '');
-const csvCell = (value: string) => (/[",\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
+// MUT-2244: the formula guard of the period pack's CSV, before the quoting.
+const csvCell = (raw: string) => {
+  const value = guardFormula(raw);
+  return /[",\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+};
 
 export const REFERRAL_CSV_COLUMNS = [
   'partner_user_id',

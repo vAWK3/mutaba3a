@@ -296,7 +296,7 @@ import { vatRoutes } from './routes/vat.js';
 import { healthRoutes } from './routes/health.js';
 import { importRoutes } from './routes/import.js';
 import { integrationRoutes } from './routes/integration.js';
-import { wellKnownRoutes, type AppAssociationConfig } from './routes/well-known.js';
+import { securityTxt, wellKnownRoutes, type AppAssociationConfig } from './routes/well-known.js';
 import { CaptureSourceSchema, CONFLICT_REASONS, TermsStatusSchema, VALIDATION_REASONS, VatPeriodViewSchema } from './schemas.js';
 import { DAYS_IN_PAST_LIMIT } from './agreements/compose.js';
 
@@ -680,6 +680,9 @@ export interface AppDependencies {
   smsDlr?: { secret: string } | null;
   /** MUT-1435: the budget of document sends per profile (tests); default 60 an hour. */
   documentSendLimiter?: RateLimiter;
+  /** MUT-2242: the day's caps per person and per account (tests inject small ones). */
+  documentSendDailyPersonLimiter?: RateLimiter;
+  documentSendDailyAccountLimiter?: RateLimiter;
   /** MUT-1489 (REVIEW_INBOX): `/v1/review*` and `review_inbox` in /v1/me features. Absent = off: the routes answer 404 before auth. */
   reviewInbox?: boolean;
   /**
@@ -907,6 +910,7 @@ const PORTAL_EXCLUDED_EXACT = new Set([
   '/dev/attachments',
   '/.well-known/apple-app-site-association',
   '/.well-known/assetlinks.json',
+  '/.well-known/security.txt',
   // MUT-434: the OAuth discovery documents and the MCP endpoint answer JSON even when OAuth is off, never the SPA.
   '/.well-known/oauth-authorization-server',
   '/.well-known/oauth-protected-resource',
@@ -1022,7 +1026,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     // Web release standard (MUT-551): the portal and API host stays out of search indexes (WO-3), and the basic
     // transport and content headers (WX-4). HTTPS only in production, so HSTS is a year; this host only.
     c.header('X-Robots-Tag', 'noindex');
-    c.header('Strict-Transport-Security', 'max-age=31536000');
+    c.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     c.header('X-Content-Type-Options', 'nosniff');
     c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
     // MUT-545: the portal uses no camera stream, microphone or location (photos come from a file input), and is
@@ -1294,7 +1298,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-235: the setup-link routes share the sign-in IP limiter, under their own key.
   app.route('/', accountSetupRoutes({ store, passwordHasher, settings: sessions, ipLimiter: signInIpLimiter, throttle: signInThrottle, terms, mailer, logger: deps.logger, reviewDigest: signupReview.digest, twoFactor, openSignup, welcomeMail, checkout: deps.stripe?.checkoutGateway ?? null, partnerProgram, trialEvents }));
   // MUT-366: the routes that mail those links. Public, like sign-in; the switch closes signup, never recovery.
-  const selfService = { ...(deps.selfService ?? defaultSelfServiceOptions()), malafatSignIn: Boolean(deps.malafatSignIn), support: deps.supportDesk ?? false };
+  const selfService = { ...(deps.selfService ?? defaultSelfServiceOptions()), malafatSignIn: Boolean(deps.malafatSignIn), support: deps.supportDesk ?? false, onCreateMailCap: deps.selfService?.onCreateMailCap ?? ((scope: 'global' | 'domain', domain?: string) => reporter.captureMessage('warning', 'device_signup_mail_cap', { scope, ...(domain ? { domain } : {}) })) };
   app.route('/', selfServiceRoutes({ store, settings: sessions, mailer, logger: deps.logger, options: selfService, now, partnerProgram }));
   // MUT-580 (ADR-374): the partner's link and counts, the public /join check and the daily referral sweep.
   app.route('/', partnerRoutes({ store, baseStore: deps.store, settings: sessions, config: partnerProgram, ipLimiter: signInIpLimiter, logger: deps.logger }));
@@ -1474,7 +1478,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     // MUT-507: where the invoice inbox is mounted (below, under the same condition).
     issuedElsewhereLinks: Boolean(deps.invoiceInbox && deps.receiptReading && deps.attachments),
     // MUT-1435: the mailer, the pepper that signs links and where they point; sending itself is dark behind DOCUMENT_SEND.
-    documentSend: { enabled: deps.documentSend ?? false, mailer, pepper: sessions.pepper, linkOrigin: sessions.portalOrigin ?? null, limiter: deps.documentSendLimiter ?? limiterFor('documentSend', DOCUMENT_SEND_POLICY.perProfilePerHour, 3_600_000), sms: deps.documentSms ?? null },
+    documentSend: { enabled: deps.documentSend ?? false, mailer, pepper: sessions.pepper, linkOrigin: sessions.portalOrigin ?? null, limiter: deps.documentSendLimiter ?? limiterFor('documentSend', DOCUMENT_SEND_POLICY.perProfilePerHour, 3_600_000), dailyPersonLimiter: deps.documentSendDailyPersonLimiter ?? limiterFor('documentSendPersonDay', DOCUMENT_SEND_POLICY.perPersonPerDay, 86_400_000), dailyAccountLimiter: deps.documentSendDailyAccountLimiter ?? limiterFor('documentSendAccountDay', DOCUMENT_SEND_POLICY.perAccountPerDay, 86_400_000), onDailyCap: (scope, info) => reporter.captureMessage('warning', 'document_send_daily_cap', { scope, organizationId: info.organizationId }), sms: deps.documentSms ?? null },
     // MUT-1489: the sources To review can reach on this deployment.
     review: { receipts: deps.receiptsLibrary ?? false, reconcile: Boolean(deps.booksReconcile && deps.booksCheck), statements: statementsOn, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off' },
     // MUT-571/572: hosted only, like the PDF.
@@ -2118,6 +2122,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   if (deps.devOutbox) app.route('/', devOutboxRoutes(deps.devOutbox));
   if (deps.localAttachments) app.route('/', devAttachmentRoutes(deps.localAttachments));
   if (deps.appAssociation) app.route('/', wellKnownRoutes(deps.appAssociation));
+  // MUT-2244 (RFC 9116): the security contact, always on, ahead of the portal's files.
+  app.get('/.well-known/security.txt', (c) => c.text(securityTxt(SUPPORT_ADDRESS, c.get('now')()), 200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' }));
   // MUT-434 (ADR-197): the OAuth server and the MCP endpoint, always mounted so an unconfigured server answers 503, not the SPA.
   const requestPaths = { trustedProxyHops: sessions.trustedProxyHops, ...(sessions.frontDoorToken ? { frontDoorToken: sessions.frontDoorToken } : {}), ...(sessions.forwarderToken ? { forwarderToken: sessions.forwarderToken } : {}) };
   app.route('/', oauthRoutes({ service: oauthService, limiters: deps.oauth?.limiters ?? defaultOAuthLimiters(), paths: requestPaths }));
@@ -2430,6 +2436,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
 
     app.get('*', async (c, next) => {
       if (isPortalExcludedPath(c.req.path)) return next();
+      // MUT-2244: a file under /assets/ that is not in the build is a 404, never the SPA shell.
+      if (c.req.path.startsWith('/assets/')) return c.notFound();
       return serveStatic({ root: distDir, path: '/index.html' })(c, next);
     });
   }

@@ -71,12 +71,17 @@ export function codeIsOwnWayIn(person: Pick<UserRecord, 'passwordChosen' | 'sign
  *   mailsPerDay      create-code mails to addresses with no account, server-wide per day; past it nothing is mailed (a
  *                    circuit breaker under the mailer's 500/day cap, so spraying made-up addresses can't use up the day's
  *                    mail for everyone else).
+ *   mailsPer…DomainPerDay  MUT-2234: the same mails per recipient domain, so one domain cannot use the budget up.
  * And the new account's personal profile when the phone sends no currency or timezone (ILS, Asia/Jerusalem).
  */
 export const DEVICE_SIGNUP_POLICY = {
   askIpPerDay: 5,
   createIpPerDay: 3,
   mailsPerDay: 200,
+  // MUT-2234: one recipient domain's share of the day's create mails. Webmail (gmail and the like) is where most real
+  // sign-ups come from, so it gets half the budget; any other domain a twentieth.
+  mailsPerWebmailDomainPerDay: 100,
+  mailsPerOtherDomainPerDay: 10,
   defaultCurrency: 'ILS',
   defaultTimezone: 'Asia/Jerusalem',
 } as const;
