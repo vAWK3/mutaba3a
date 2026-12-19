@@ -226,8 +226,8 @@ describe('the next step after money (MUT-1957)', () => {
       expect(groups.find((g) => g.customerId === w.onPayment.id)?.items[0]).toMatchObject({ entry: { id: cash.id }, issuable: true });
     });
 
-    it('S4: a receipt, or an invoice-receipt from a Received, with no customer and no Skip is 422 CUSTOMER_OR_SKIP_REQUIRED', async () => {
-      const w = await world(accountantHarness());
+    it('S4 (CUSTOMER_FIRST_STRICT on): a receipt, or an invoice-receipt from a Received, with no customer and no Skip is 422 CUSTOMER_OR_SKIP_REQUIRED', async () => {
+      const w = await world(accountantHarness({ customerFirstStrict: true }));
       const cash = (await received(w, { amount: '100.00' })).body as { id: string };
       const post = (body: unknown) => w.h.app.request('/v1/issued-documents', json(body, { ...w.on, ...idem() }));
       const fromEntry = await post(base({ fromEntry: { kind: 'received', id: cash.id } }));
@@ -238,6 +238,16 @@ describe('the next step after money (MUT-1957)', () => {
       expect((await read(receipt)).error.details).toMatchObject({ reason: 'CUSTOMER_OR_SKIP_REQUIRED' });
       const skippedReceipt = await post(base({ docType: 'RECEIPT', skipCustomer: true, payment: { method: 'CASH', reference: null, receivedOn: '2026-11-05' } }));
       expect(skippedReceipt.status, await skippedReceipt.clone().text()).toBe(201);
+    });
+
+    it('S4 (flag off, the default, ADR-712): the bare receipt and the bare Received issue as in api-v0.37.0', async () => {
+      const w = await world(accountantHarness());
+      const cash = (await received(w, { amount: '100.00' })).body as { id: string };
+      const post = (body: unknown) => w.h.app.request('/v1/issued-documents', json(body, { ...w.on, ...idem() }));
+      const fromEntry = await post(base({ fromEntry: { kind: 'received', id: cash.id } }));
+      expect(fromEntry.status, await fromEntry.clone().text()).toBe(201);
+      const receipt = await post(base({ docType: 'RECEIPT', payment: { method: 'CASH', reference: null, receivedOn: '2026-11-05' } }));
+      expect(receipt.status, await receipt.clone().text()).toBe(201);
     });
   });
 
