@@ -35,7 +35,7 @@ PostHog events are defined in MUT-1520 and in each epic's events ticket (events.
 There is no planning surface to measure. Basel is the only paying user (memory `project-no-payers-yet-2026-11-29`), so we have no real usage numbers and none are invented here. Proxy signals to read once built: how many active profiles have ≥3 full months of categorised expenses (suggestions only work for them); how many have payment accounts; Owed with due dates; cheques; bills.
 
 ### v1 (MUT-1513)
-Financial-year setting; plan lines; builder (suggestions from history + guided question sets); monthly budget vs actual per currency + base total; planned transfers; roles; plan limits and Starter taste; portal under ✦ Special.
+Financial-year setting; plan lines; builder (suggestions from history + guided question sets); monthly budget vs actual per currency + base total; planned transfers; roles; plan limits and Starter taste; portal under ✦ More (المزيد; the glossary replaced "Special features", D5).
 
 ### Later (filed)
 Cash flow (2292) → year plan (2293) → export/share (2295) → project budgets (2294, after Projects MUT-1462) → phone (2296).
@@ -145,3 +145,12 @@ Where MTB3A knows the answer (payroll, VAT periods, recurring expenses), the que
 - Overrides ADR-036 decision 3 only in spirit: a forecast returns, but as its own page (MUT-2292), never on Home.
 - Learns from ADR-082: planning must read real data.
 - Why: Basel needs business, cash-flow and project budgeting on one model; separate tools would duplicate lines and drift.
+
+---
+
+## 5. Wording rules found by the UX pass (2026-12-19)
+- The ✦ corner is **More** / المزيد / עוד (glossary D5); "Special features" is a replaced word.
+- On screen the object is **Budget** / الموازنة (pending Basel) / תקציב, and a line is **Line** / بند / סעיף. "Plan" is never shown (it is the subscription plan, glossary G5). Code may still say `Plan`/`PlanLine`.
+- "Left" as a label is **Remaining** / المتبقي / נותר.
+- Every new term gets its glossary row in the same change as its first string (ADR-567); the list is in `ux.md` §5.
+- Starter's 15-line taste is reached by the first rich-history build (13+ suggestions): raise it to 25, or let the builder save all suggestions and cap only typed lines. *Recommend 25.*
