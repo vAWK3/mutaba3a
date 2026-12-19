@@ -20,6 +20,7 @@ import { assertBrandUnchanged, assertUnchanged, BRAND_DEFAULT_FIELDS, brandImpor
 import { countIssuingRefusals, logIssuingRefusals, SILENT_ISSUING_EVENTS, surfaceOf, type IssuingEvents, type SetupChangeField } from '../issuing/issuing-events.js';
 import { PDFDocument } from 'pdf-lib';
 import { familyOf } from '../business-brand/page-layout.js';
+import { ISSUER_LOGO_MAX_BYTES, logoTypeOf, saveBusinessLogo } from '../business-brand/logo.js';
 import { ApiError, signingFailureCause } from '../errors.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { assertLive, DEFAULT_COUNTRY } from '../issuing/jurisdictions.js';
@@ -287,25 +288,7 @@ const UniformFileQuerySchema = z.object({
   lang: z.enum(['ar', 'en', 'he']).default('ar'),
 });
 
-/** MUT-646: a logo is a PNG or a JPEG of at most this size, told apart by its first bytes (never the header's word). */
-export const ISSUER_LOGO_MAX_BYTES = 256 * 1024;
-const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-export const logoTypeOf = (bytes: Uint8Array): 'image/png' | 'image/jpeg' | null => {
-  const at = (i: number) => bytes[i] ?? -1;
-  // A PNG: its signature, then an IHDR chunk with a width and height, and an IEND at the end.
-  if (PNG_SIGNATURE.every((b, i) => at(i) === b)) {
-    const ihdr = String.fromCharCode(at(12), at(13), at(14), at(15)) === 'IHDR';
-    const size = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    const sized = bytes.length > 24 && size.getUint32(16) > 0 && size.getUint32(20) > 0;
-    const end = String.fromCharCode(at(bytes.length - 8), at(bytes.length - 7), at(bytes.length - 6), at(bytes.length - 5)) === 'IEND';
-    return ihdr && sized && end ? 'image/png' : null;
-  }
-  // A JPEG: its start marker, a frame header (SOF0-2) and its end marker.
-  if (at(0) === 0xff && at(1) === 0xd8 && at(bytes.length - 2) === 0xff && at(bytes.length - 1) === 0xd9) {
-    for (let i = 2; i < bytes.length - 1; i++) if (at(i) === 0xff && at(i + 1) >= 0xc0 && at(i + 1) <= 0xc2) return 'image/jpeg';
-  }
-  return null;
-};
+export { ISSUER_LOGO_MAX_BYTES, logoTypeOf };
 
 /** MUT-1853 (Q5): the number the Tax Authority hears for this customer: only one at home (a client abroad's number is never sent, whatever it looks like). */
 const allocationTaxIdOf = (customer: CustomerRecord | null, homeCountry: string): string | null => (customer && !isForeignCustomer(customer, homeCountry) ? customer.taxId : null);
@@ -1517,12 +1500,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     async (c) => {
       const organization = await brandImageProfile(c, 'logo');
       const bytes = new Uint8Array(await c.req.arrayBuffer());
-      if (bytes.length > ISSUER_LOGO_MAX_BYTES) throw new ApiError('PAYLOAD_TOO_LARGE', `A logo is at most ${ISSUER_LOGO_MAX_BYTES / 1024} KB`);
-      const contentType = logoTypeOf(bytes);
-      if (!contentType || (issuedPdf && !(await issuedPdf.logoPrints(bytes)))) throw new ApiError('VALIDATION_FAILED', 'A logo is a PNG or a JPEG file', { field: 'body', reason: 'LOGO_NOT_AN_IMAGE' });
-      const logo = await store.issuing.addLogo(organization.id, { contentType, bytes, sha256: createHash('sha256').update(bytes).digest('hex') }, c.get('now')());
+      const logo = await saveBusinessLogo(store, { organizationId: organization.id, bytes, at: c.get('now')(), logoPrints: issuedPdf ? (b) => issuedPdf.logoPrints(b) : null });
       await audit(c, 'issuer_logo.saved', 'issuer_details', organization.id, { logoId: logo.id, bytes: bytes.length });
-      await store.businessBrand.changed(organization.id, c.get('now')());
       return c.body(null, 204);
     },
   );

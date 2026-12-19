@@ -5,6 +5,13 @@
 - Not done (operator steps): create the accounts, name the sandbox domain and the deputy, send answers to Infoguard, decide production vs test copy, signing items.
 - Files: the above plus `server/package.json`, `server/src/scripts/__tests__/pentest-accounts.test.ts`.
 
+## 2026-12-19 - Server (MUT-2304): Malafat writes the business logo, PUT/DELETE business-identity/images/logo (ADR-704)
+- Why: Basel's Malafat sprint decision: the wizard keeps its logo step and uploads through MTB3A (one business identity across the suite).
+- Changed (API 1.499.0-mut2304): `PUT` (raw PNG/JPEG, 256 KB, sniffed) and `DELETE /partner/v1/{provider}/profiles/{profileId}/business-identity/images/logo`, the owner's delegated token and `business:write` as the PATCH, optional If-Match (identity version), 200 `{ logo, version }`, `business_identity.changed` emitted; no second step for images (assumed, Basel to confirm). The existing PATCH and reads are untouched.
+- Refactor: the issuer logo's size cap, sniffing and store step moved to `server/src/business-brand/logo.ts` (`saveBusinessLogo`), used by `PUT /v1/issuer/logo` and the new route; `routes/issuing.ts` re-exports `ISSUER_LOGO_MAX_BYTES` and `logoTypeOf`.
+- No migration, no new env, no analytics event change.
+- Files: `server/src/business-brand/logo.ts` (new), `routes/{partner-business-identity,issuing}.ts`, `business-identity/write.ts` (exports `versionMismatch`), `app.ts` (version, `logoPrints`), `__tests__/routes-partner-business-logo.test.ts` (new), `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`.
+
 ## 2026-12-19 - Integration (pen-test batch B, MUT-2234, 2239, 2240, 2242, 2244; epic MUT-2232)
 - Why: five built tickets merged as one branch `feature/pen-test-batch-b` from mac-main.
 - Fixed at integration: the portal's on-device `LocalAttachmentStorage` gets `readHead` (MUT-2239 added it to the interface; root typecheck failed); operator CSV guard imported via `period-pack/index.js` (lint rule); openapi and hosted types regenerated (password description). No migration, no new env var.
