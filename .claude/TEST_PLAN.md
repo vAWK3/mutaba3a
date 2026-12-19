@@ -6982,3 +6982,10 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 ## MUT-2275: reminders and statement sends carry ways to pay (server)
 - `server/src/__tests__/routes-pay-methods.test.ts` (MUT-2275 block): reminder stores default ways + language and the window starts at the send; ticks > customer > business, `[]` none; the draft's `payMethods` labels (no full account number) and `payMethodsSource`; bad ticks 422 `PAY_METHOD_UNKNOWN` / 409 `BANK_SHARE_NOT_CONFIRMED` write nothing; Undo restores ways, window, language (and a second send's Undo returns to the first's state); accountant refused; statement send; flag off / personal profile leave links alone.
 - Not run: Postgres Undo restore (`test:db`).
+
+## MUT-2266 / MUT-2268: site sign-up attribution and leads
+- Server unit: `server/src/analytics/__tests__/site-acquisition.test.ts` (lists, drops, event properties, summary, pulse line).
+- Server routes: `server/src/__tests__/routes-signup-site-acquisition.test.ts` (stored on the account, event once, bad values dropped, 422 on oversize, newest ask wins, operator view, operator/admin summary, 404 non-operator, 422 bad date); CLI `users-cli.test.ts` (`site-leads`); store contract `store-contract-operator.ts` (memory here, Postgres in CI `test:db`).
+- Portal/site: `src/lib/analytics/__tests__/siteAcquisition.test.ts`, `src/hosted/pages/auth/__tests__/SignupAcquisition.test.tsx`, `src/pages/landing/__tests__/signupDoor.test.ts` (+ LandingPage/PricingSection link expectations), `src/content/__tests__/download-config.test.ts` (Play referrer, MUT-2267); contract pin 2.211.0.
+- Release QA: `@portal-selfservice.signup.site-acquisition` (written, not run).
+
