@@ -54,7 +54,7 @@ describe('uniform file simulator fixture in a foreign currency (MUT-1867, AC6)',
     expect(exported).toMatchObject({ vatTreatment: 'ZERO_RATED_EXPORT', vat: '0.00', allocationNumber: null });
     await issue({ docType: 'TAX_INVOICE_RECEIPT', currency: 'JOD', customerId: amman, payment: { method: 'BANK', receivedOn: '2026-11-05' }, lines: [line('تصميم واجهة المستخدم', '450.750')] });
     await issue({ docType: 'RECEIPT', currency: 'JOD', customerId: amman, payment: { method: 'BANK', receivedOn: '2026-11-05' }, lines: [line('تسديد دفعة', '200.000')] });
-    await issue({ docType: 'RECEIPT', currency: 'ILS', payment: { method: 'CASH', receivedOn: '2026-11-05' }, lines: [line('תשלום', '350.00')] });
+    await issue({ docType: 'RECEIPT', currency: 'ILS', skipCustomer: true, payment: { method: 'CASH', receivedOn: '2026-11-05' }, lines: [line('תשלום', '350.00')] });
 
     const res = await h.app.request('/v1/issuing/uniform-file?from=2026-11-01&to=2026-11-06&lang=he', { headers: on });
     expect(res.status, await res.clone().text()).toBe(200);

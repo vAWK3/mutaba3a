@@ -4201,6 +4201,8 @@ export const VALIDATION_REASONS = [
   // MUT-61: Received on a Malafat-fed profile
   'CUSTOMER_REQUIRED',
   'CUSTOMER_NOT_LINKED',
+  // MUT-1956 (S4, ADR-705): a receipt or an invoice-receipt from a Received with no customer and no skipCustomer.
+  'CUSTOMER_OR_SKIP_REQUIRED',
   'REASON_RESERVED',
   'EXTERNAL_REFERENCE_NOT_ALLOWED',
   'PAYMENT_HAS_NO_CUSTOMER',
@@ -5589,7 +5591,7 @@ export const NextStepSchema = z
       .array(z.object({ docType: NextStepDocTypeSchema, appliesToDocumentId: uuid.nullable(), skipCustomer: z.boolean() }))
       .openapi({ description: 'OFFER: the document to issue; empty otherwise. skipCustomer: the offer is for a sale with no customer (send skipCustomer on the issue request).' }),
     place: z.enum(['TO_ISSUE', 'WITHOUT_DOCUMENT']).nullable().openapi({ description: 'WAITS: where the money waits.' }),
-    why: z.enum(['LATER', 'HELD', 'FAILED', 'SETUP_INCOMPLETE', 'OFFER_OFF', 'TAX_INVOICE_FIRST', 'NO_DOCUMENT', 'NOT_FOR_INVOICE', 'NOT_ISSUABLE', 'NO_CUSTOMER']).nullable(),
+    why: z.enum(['LATER', 'HELD', 'FAILED', 'SETUP_INCOMPLETE', 'OFFER_OFF', 'TAX_INVOICE_FIRST', 'NO_DOCUMENT', 'NOT_FOR_INVOICE', 'NOT_ISSUABLE', 'NO_CUSTOMER', 'PRIVATE_SALE']).nullable().openapi({ description: 'MUT-1956 (S3b, since 1.500.0-mut1956): PRIVATE_SALE = a Skip (private sale) not issued yet waits in To issue; NO_CUSTOMER is no longer answered (older clients still parse it).' }),
     reason: z.string().nullable().openapi({ description: 'WAITS with HELD, FAILED or NOT_ISSUABLE: the refusal code (ALLOCATION_HELD, ISSUING_SETUP_INCOMPLETE, a DueReason, ...).' }),
     canSkip: z.boolean().nullable().openapi({ description: 'NEEDS_CUSTOMER: whether Skip (a private sale) is allowed for the document that would be issued.' }),
   })
@@ -8561,7 +8563,7 @@ export const IssueDocumentRequestSchema = z
       .object({ scheduleId: uuid, date: IsoDateSchema })
       .optional()
       .openapi({ description: 'MUT-2008 (ADR-657): issue one date of a repeat schedule (GET /v1/repeat-schedules/{id}/issue-start gives the body). The type, customer and currency must be the schedule\'s (422 REPEAT_MISMATCH, `details.field`); the date one of its dates (422 REPEAT_DATE_INVALID); not with fromEntry, fromQuote or originalId. One document per date: a second is 409 REPEAT_ALREADY_ISSUED with `documentId`, and nothing is numbered. An ordinary issue otherwise (number, allocation and VAT of the issue date). 422 FEATURE_OFF while REPEAT_DOCUMENTS is off. Since 1.477.0-mut2005.' }),
-    skipCustomer: z.boolean().optional().openapi({ description: 'MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957.' }),
+    skipCustomer: z.boolean().optional().openapi({ description: 'MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957. MUT-1956 (S4, since 1.500.0-mut1956): a receipt, or an invoice-receipt from a Received, with neither a customerId nor skipCustomer is 422 CUSTOMER_OR_SKIP_REQUIRED (field customerId); with skipCustomer on a Received the payment is remembered as a private sale (To issue lists it until a document is issued).' }),
     lines: z.array(IssueLineRequestSchema).min(1).max(200),
   })
   .openapi('IssueDocumentRequest');
@@ -9129,8 +9131,8 @@ const IssueDueRefSchema = DueEntryRefSchema.extend({
 }).openapi('IssueDueRef');
 export const DueKindSchema = z.enum(['TAX_INVOICE', 'PAYMENT_REQUEST', 'RECEIPT', 'TAX_INVOICE_RECEIPT']).openapi('DueKind');
 export const DueReasonSchema = z
-  .enum(['PAYMENT_REQUEST_PENDING', 'CURRENCY_NOT_ILS', 'MIXED_ALLOCATION', 'RECORDED_ELSEWHERE'])
-  .openapi('DueReason', { description: 'Why it can’t be issued in MTB3A; it can still be attached (an invoice issued elsewhere) or marked not for invoice' });
+  .enum(['PAYMENT_REQUEST_PENDING', 'CURRENCY_NOT_ILS', 'MIXED_ALLOCATION', 'RECORDED_ELSEWHERE', 'NEEDS_CUSTOMER'])
+  .openapi('DueReason', { description: 'Why it can’t be issued in MTB3A as it stands; it can still be attached (an invoice issued elsewhere) or marked not for invoice. NEEDS_CUSTOMER (MUT-1956, ADR-558, since 1.500.0-mut1956): a Received the person recorded with no customer; its group has `customerId` null and Issue all never takes it: the issue form asks for a customer (or Skip, a private sale), and PUT /v1/payments/{id}/client writes the chosen one to the Received. A client that does not know a value reads it as not issuable.' });
 export const DueItemSchema = z
   .object({
     kind: DueKindSchema.nullable().openapi({ description: 'The document due; null in the not-for-invoice view' }),
@@ -9145,6 +9147,7 @@ export const DueItemSchema = z
     action: z.enum(['ISSUE', 'ATTACH']).openapi({ description: 'MUT-1651 (D9): ISSUE where the profile issues its documents here; ATTACH where it issues them in another system (the item is an invoice made there, still to attach: scan, photo, file, PDF or email). Attaching it clears the item. Additive since 1.361.0-mut1651.' }),
     reason: DueReasonSchema.nullable(),
     appliesToDocumentId: uuid.nullable().openapi({ description: 'A receipt: the tax invoice it pays' }),
+    privateSale: z.boolean().optional().openapi({ description: 'MUT-1956 (S3b, ADR-705): a Received the person pressed Skip for (a private sale): issuable with customerId null, issued with skipCustomer, Issue all included. Absent otherwise. Since 1.500.0-mut1956.' }),
     shareOf: uuid.nullable().openapi({ description: 'MUT-85 (ADR-372): one transfer that paid several Owed entries is due one document per entry; this is the Owed whose share of the Received the item is (null otherwise). A Received may then have several items. Since 1.234.0-mut85.' }),
     hold: z
       .object({ heldKey: z.string(), status: z.enum(['HELD', 'REVIEW_REQUESTED', 'CONTINUE_APPROVED']) })
@@ -9176,6 +9179,7 @@ export const DocumentsDueSchema = z
     groups: z.array(
       z.object({
         customerId: uuid.nullable(),
+        privateSale: z.boolean().optional().openapi({ description: 'MUT-1956 (S3b): with customerId null, true for the private sales group (issuable, Issue all included), false for No client (NEEDS_CUSTOMER items). Since 1.500.0-mut1956.' }),
         items: z.array(DueItemSchema),
         issueAll: z.number().int().optional().openapi({ description: 'MUT-2004: how many of the group’s items Issue all would issue as sent: issuable, with no open hold (`hold` null). An approved hold is sent with its `heldKey`. Since 1.438.0-mut2004.' }),
       }),
@@ -9185,7 +9189,11 @@ export const DocumentsDueSchema = z
   .openapi('DocumentsDue');
 export const DocumentsDueCountSchema = z.object({ total: z.number().int() }).openapi('DocumentsDueCount');
 export const IssueDueRequestSchema = z
-  .object({ customerId: uuid.nullable(), items: z.array(IssueDueRefSchema).min(1).max(25) })
+  .object({
+    customerId: uuid.nullable(),
+    privateSale: z.boolean().optional().openapi({ description: 'MUT-1956 (S3b, ADR-705): with customerId null, true for the private-sale group (Skip already pressed: issued with no customer), false for No client; an item of the other group answers refused OTHER_CLIENT. Omitted: both, as before. Since 1.500.0-mut1956.' }),
+    items: z.array(IssueDueRefSchema).min(1).max(25),
+  })
   .strict()
   .openapi('IssueDueRequest');
 /**

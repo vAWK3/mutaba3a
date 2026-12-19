@@ -193,12 +193,30 @@ describe('documentsDue: payments (Received)', () => {
   });
 
   // MUT-660 N1 ("money received with no client is due an invoice-receipt") is SUPERSEDED by ADR-558 (MUT-1957, Basel 2026-12-14):
-  // money received asks for the customer first, so a customer-less payment is due nothing; a document with no customer
-  // happens only after an explicit Skip on the request that issues it.
-  it('ADR-558 (supersedes N1): money received with no client is due nothing, under every preference and dealer type', () => {
-    expect(documentsDue(input({ payments: [paid({ customerId: null })] }), IL_PACK)).toEqual([]);
-    expect(documentsDue(input({ defaultPreference: 'PAYMENT_REQUEST_FIRST', payments: [paid({ customerId: null })] }), IL_PACK)).toEqual([]);
-    expect(documentsDue(input({ dealerType: 'EXEMPT', payments: [paid({ customerId: null })] }), IL_PACK)).toEqual([]);
+  // money received asks for the customer first. MUT-1956 (S3a): such a Received still waits in To issue, as one item that
+  // can't be issued as it stands (NEEDS_CUSTOMER); the issue form asks for a customer, or Skip. Issue all never takes it.
+  it('ADR-558 / MUT-1956: a Received with no client is one NEEDS_CUSTOMER item, never issuable as it stands', () => {
+    const [item] = documentsDue(input({ payments: [paid({ customerId: null })] }), IL_PACK);
+    expect(item).toMatchObject({ kind: 'TAX_INVOICE_RECEIPT', customerId: null, issuable: false, reason: 'NEEDS_CUSTOMER', linkOnly: true, entry: { kind: 'payment' } });
+    expect(documentsDue(input({ defaultPreference: 'PAYMENT_REQUEST_FIRST', payments: [paid({ customerId: null })] }), IL_PACK).map((i) => i.reason)).toEqual(['NEEDS_CUSTOMER']);
+    expect(documentsDue(input({ dealerType: 'EXEMPT', payments: [paid({ customerId: null })] }), IL_PACK).map((i) => `${i.kind}:${i.reason}`)).toEqual(['RECEIPT:NEEDS_CUSTOMER']);
+  });
+
+  it('MUT-1956 (S3b): a no-client Received the person skipped is an issuable private sale', () => {
+    const [item] = documentsDue(input({ payments: [paid({ customerId: null, privateSale: true })] }), IL_PACK);
+    expect(item).toMatchObject({ kind: 'TAX_INVOICE_RECEIPT', customerId: null, issuable: true, privateSale: true, linkOnly: true });
+    expect(item).not.toHaveProperty('reason');
+    expect(documentsDue(input({ dealerType: 'EXEMPT', payments: [paid({ customerId: null, privateSale: true })] }), IL_PACK).map((i) => `${i.kind}:${i.issuable}`)).toEqual(['RECEIPT:true']);
+  });
+
+  it('MUT-1956: a no-client Received not for invoice, documented, attached, reversed, carrying a receipt number, or recorded elsewhere is not listed', () => {
+    for (const over of [{ notForInvoice: true }, { documented: true }, { externalInvoice: true }, { status: 'REVERSED' as const }, { receiptNumber: '77' }, { origin: 'INTEGRATION' as const }]) {
+      expect(documentsDue(input({ payments: [paid({ customerId: null, ...over })] }), IL_PACK)).toEqual([]);
+    }
+  });
+
+  it('MUT-1956: a no-client Received in a currency the pack can\'t issue keeps that reason', () => {
+    expect(documentsDue(input({ payments: [paid({ customerId: null, currency: 'GBP' })] }), IL_PACK).map((i) => i.reason)).toEqual(['CURRENCY_NOT_ILS']);
   });
 
   it('AC4: no document, and not for invoice (the payment or its Owed), are due nothing', () => {
@@ -312,7 +330,7 @@ describe('documentsDue: payments (Received)', () => {
 });
 
 describe('documentsDue: order and the older-than filter', () => {
-  it('groups by client, oldest first within a client (money with no client is due nothing, ADR-558)', () => {
+  it('groups by client, oldest first within a client; money with no client comes last (MUT-1956)', () => {
     const items = documentsDue(input({
       payments: [
         paid({ id: 'a', customerId: null, receivedOn: '2026-01-01' }),
@@ -321,7 +339,7 @@ describe('documentsDue: order and the older-than filter', () => {
       ],
       receivables: [owed({ id: 'r9', postingDate: '2026-11-02' })],
     }), IL_PACK);
-    expect(items.map((i) => i.entry.id)).toEqual(['c', 'b', 'r9']);
+    expect(items.map((i) => i.entry.id)).toEqual(['c', 'b', 'r9', 'a']);
   });
 
   it('olderThan keeps items dated before today minus N months, month ends included', () => {

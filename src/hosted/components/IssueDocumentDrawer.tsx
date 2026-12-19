@@ -5,9 +5,11 @@ import { Button } from '../../components/ui/Button';
 import { Input, Select } from '../../components/ui/Input';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { useLanguage } from '../../lib/i18n/core';
-import { BackIcon, EditIcon, ErrorIcon, InfoIcon, LockIcon, OfflineIcon, PendingIcon, SwapHorizontalIcon } from '../../components/icons/generated';
+import { BackIcon, EditIcon, ErrorIcon, InfoIcon, LockIcon, OfflineIcon, PendingIcon, SuccessIcon, SwapHorizontalIcon } from '../../components/icons/generated';
 import { ApiError, apiErrorReason, api, type Currency, type Customer, type HostedProfile, type IssueDocumentRequest, type IssuedDocType, type IssuedDocument } from '../api/client';
 import { useAttemptKey } from '../data/attemptKey';
+import { refreshAfterDue } from '../data/documentsDueQueries';
+import { customerSkipAllowed, customerStepDocType, buyerStepOf } from '../data/customerStep';
 import { FIELD_CODES, ISSUE_REFUSALS, isHeldRefusal, issueRefusalCodeOf, issueRefusalEntry, issueRefusalKey, type RefusalAction } from '../data/issueRefusals';
 import { approvedHoldFor, useCancelHold, useOwnHolds } from '../data/allocationHolds';
 import { accountantOptions, helpTargets } from '../data/issueHelp';
@@ -83,6 +85,8 @@ import { stepTitleKey } from '../pages/invoicing/setupSteps';
  */
 export interface IssueStart {
   customerId?: string;
+  /** MUT-1956 (S3b): a private sale from To issue: Skip was pressed already, so the drawer opens with it. */
+  skipCustomer?: boolean;
   docType?: IssuedDocType;
   /** A credit note: the tax invoice it credits (its lines come too). */
   originalId?: string;
@@ -199,6 +203,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const exponent = isoExponent(currency) ?? 2;
 
   const [customerId, setCustomerId] = useState(start.customerId ?? '');
+  // MUT-1956: Skip (a private sale) pressed on the customer step; it counts only while the type allows it and no client is chosen.
+  const [skipPressed, setSkipped] = useState(start.skipCustomer === true);
   // MUT-727 (ux F3): on a Malafat firm a free-standing document needs a client and a matter; the matter fills the client, and a client change clears a matter of another client.
   const managed = isManagedInMalafat(setup.data);
   const needsMatter = managed && !start.fromEntry && !start.originalId && !start.appliesToDocumentId;
@@ -255,6 +261,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const pickType = (type: IssuedDocType) => {
     if (type === docType) return;
     setChosenType(type);
+    // MUT-1956: a type that can't go without a customer clears a Skip.
+    if (!customerSkipAllowed(type, start.fromEntry?.kind === 'received')) setSkipped(false);
     if (issueFirst) void trackPortal('issue_type_changed', { suggested_type: suggestedTypeProp, to_type: typeProp(type), type_source: openedSource });
   };
   const [lines, setLines] = useState<Line[]>(start.lines ?? [{ ...EMPTY_LINE, unitPrice: start.amount ?? '' }]);
@@ -309,12 +317,22 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const takesPayment = docType === 'TAX_INVOICE_RECEIPT' || docType === 'RECEIPT';
   // MUT-662: a payment request falls due like a tax invoice.
   const hasDueDate = docType === 'TAX_INVOICE' || docType === 'PAYMENT_REQUEST';
-  // An exempt dealer issues receipts only (the issuer is loaded before this form renders, so the first type is right).
-  // MUT-660 (N1): money received with no client takes its invoice-receipt with no client (linked to the entry).
-  const noClientEntry = start.fromEntry?.kind === 'received' && !start.customerId;
-  const needsCustomer = (docType !== 'RECEIPT' && !noClientEntry) || needsMatter;
+  // MUT-1956 (ADR-558, option A; overrides MUT-660 N1): every document asks for its customer first, in this drawer's
+  // client field. Skip (a private sale) only where the type allows none (the server's `customerSkipAllowed`): a receipt,
+  // or an invoice-receipt from a Received; never with a Malafat matter or a quote's locked client.
+  const fromReceived = start.fromEntry?.kind === 'received';
+  const skipAllowed = !needsMatter && !quote && customerSkipAllowed(docType, fromReceived);
+  const skipped = skipPressed && skipAllowed && customerId === '';
+  // A Received recorded with no client: a document for it must name the entry's client (409 ENTRY_MISMATCH), so the chosen
+  // one is written to the income first, on the person's tap (Add the client to the income); Issue waits for it.
+  const entryNoCustomer = fromReceived && !start.customerId;
+  const [incomeLinkedTo, setIncomeLinkedTo] = useState<string | null>(null);
+  const [linking, setLinking] = useState(false);
+  const [linkFailed, setLinkFailed] = useState(false);
+  const awaitingIncomeLink = entryNoCustomer && customerId !== '' && incomeLinkedTo !== customerId;
+  const customerSettled = customerId !== '' || skipped;
   // MUT-2141: opened from an Issue document start with no client yet, the drawer opens on the client field (the customer step).
-  const focusClient = issueFirst && !!start.from && !start.customerId && needsCustomer;
+  const focusClient = issueFirst && !!start.from && !start.customerId;
   useEffect(() => {
     if (focusClient) document.getElementById(`${formId}-client`)?.focus();
   }, [focusClient, formId]);
@@ -398,7 +416,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const discountInvalid = (l: Line) => !!l.discount.trim() && money(l.discount) === null;
   const linesValid = isDelivery ? noteValid : lines.length > 0 && lines.every((l) => l.description.trim() && positiveQuantity(l.quantity) && money(l.unitPrice) !== null && !discountInvalid(l));
   const body: IssueDocumentRequest | null =
-    linesValid && (!needsCustomer || customerId) && !asksCountry && startReady && !validInvalid
+    linesValid && customerSettled && !asksCountry && startReady && !validInvalid
       ? {
           docType,
           documentDate,
@@ -406,7 +424,9 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           ...(treatment ? { vatTreatment: treatment } : {}),
           ...(ownRate ? { fxRateOverride: { rate: ownRate } } : {}),
           language: language_,
-          ...(customerId ? { customerId } : {}),
+          // MUT-1956: until the chosen client is on the income, the preview asks without it (Issue waits for the tap).
+          ...(customerId && !awaitingIncomeLink ? { customerId } : {}),
+          ...(skipped ? { skipCustomer: true } : {}),
           ...(needsMatter && matterId ? { projectId: matterId } : {}),
           ...(hasDueDate && dueDate ? { dueDate } : {}),
           ...(transferRequest !== undefined ? { transfer: transferRequest } : {}),
@@ -594,6 +614,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   };
   const clientSaved = (saved: Customer) => {
     setClientView(null);
+    setSkipped(false);
     if (needsMatter) pickClient(saved.id);
     else {
       buyerHow.current = 'added';
@@ -627,6 +648,54 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     });
   }, [allocationSkipped, docType, customer, canAdd]);
 
+  // MUT-1956 (contract 2.212.0): the customer step, counted once per draft: shown, done (at Issue) or closed unanswered.
+  const stepPlace = start.from === 'to_issue' ? 'to_issue' : 'issue_drawer';
+  const stepShown = useRef(false);
+  const stepDone = useRef(false);
+  const stepTyped = useRef(false);
+  useEffect(() => {
+    if (stepShown.current || start.customerId || quote || !writable) return;
+    stepShown.current = true;
+    const stepDocType = customerStepDocType(docType);
+    void trackPortal('customer_step_shown', { place: stepPlace, entry: fromReceived ? 'received' : 'none', can_skip: skipAllowed, ...(stepDocType ? { doc_type: stepDocType } : {}) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per draft, as it first showed
+  }, []);
+  const close = () => {
+    if (stepShown.current && !stepDone.current && customerId === '' && !skipped) void trackPortal('customer_step_closed', { place: stepPlace, had_input: stepTyped.current });
+    onClose();
+  };
+  const skipCustomer = () => {
+    setSkipped(true);
+    void queryClient.invalidateQueries({ queryKey: issuedKey(profile.id, 'preview') });
+  };
+  const chooseClient = (id: string) => {
+    setSkipped(false);
+    setLinkFailed(false);
+    if (needsMatter) pickClient(id);
+    else {
+      buyerHow.current = 'chosen';
+      setCustomerId(id);
+    }
+  };
+  // MUT-1956 (S1): the tap writes the chosen client to the Received (If-Match on the version read now); Issue then follows.
+  const addToIncome = async () => {
+    if (!start.fromEntry || start.fromEntry.kind !== 'received' || !customerId || linking) return;
+    const paymentId = start.fromEntry.id;
+    setLinking(true);
+    setLinkFailed(false);
+    try {
+      const payment = await api.payment(profile.id, paymentId);
+      await api.linkPaymentClient(profile.id, paymentId, customerId, String(payment.version));
+      setIncomeLinkedTo(customerId);
+      refreshAfterDue(queryClient, profile.id);
+      void queryClient.invalidateQueries({ queryKey: profileKey(profile.id, 'income') });
+    } catch {
+      setLinkFailed(true);
+    } finally {
+      setLinking(false);
+    }
+  };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
@@ -638,7 +707,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
       }
       if (!body) return;
     }
-    if (!body || awaitingAllocation || awaitingPaidChoice || awaitingRate || transferBlocked || (needsMatter && !matterId)) return;
+    if (!body || awaitingAllocation || awaitingPaidChoice || awaitingRate || transferBlocked || awaitingIncomeLink || (needsMatter && !matterId)) return;
     // MUT-1975: lines that differ from the conversion's start say why (Negotiated or Counter-offer) before Issue.
     if (outcomeAsked && !outcome) return;
     if (taxFixer && !(await taxCard.save())) return;
@@ -712,7 +781,9 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           void trackPortal('document_issued', {
             doc_type: doc.docType.toLowerCase(),
             // MUT-2141 (contract 2.181.0): how the type and the customer were set; never the customer.
-            ...(issueFirst ? { type_source: chosenType && chosenType !== openedType ? 'chosen' : openedSource, type_kept: !chosenType || chosenType === openedType, suggested_type: suggestedTypeProp, buyer_step: start.customerId ? 'preset' : !customerId ? 'skipped' : buyerHow.current } : {}),
+            ...(issueFirst ? { type_source: chosenType && chosenType !== openedType ? 'chosen' : openedSource, type_kept: !chosenType || chosenType === openedType, suggested_type: suggestedTypeProp } : {}),
+            // MUT-1956 (contract 2.212.0): how the customer was set, on every issue; never the customer.
+            buyer_step: buyerStepOf({ preset: !!start.customerId, customerId, skipped, how: buyerHow.current }),
             ...(doc.docType === 'TAX_INVOICE' && start.appliesToDocumentId && start.appliesToType ? { applies_to_type: start.appliesToType } : {}),
             // MUT-2056, MUT-2007 (contract 2.202.0, 2.204.0): whether an order number was on it, and how many lines came from the price list; never a value.
             ...(takesOrderRef(doc.docType) ? { has_order_ref: sent.customerOrderRef !== undefined } : {}),
@@ -740,6 +811,16 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               ? conversionProps(quote, sent.fromQuote.share.mode, previewQuote ?? { covers: '0', remainingAfter: '1', amended: doc.fromQuote ? doc.fromQuote.outcome !== 'AS_QUOTED' : false, deltaPercent: '0' }, doc.fromQuote && doc.fromQuote.outcome !== 'AS_QUOTED' ? doc.fromQuote.outcome : (sent.fromQuote.outcome as QuoteOutcome | undefined) ?? null, doc.documentDate)
               : {}),
           });
+          if (stepShown.current) {
+            stepDone.current = true;
+            const stepDocType = customerStepDocType(doc.docType);
+            void trackPortal('customer_step_done', {
+              how: skipped ? 'skipped' : buyerHow.current,
+              updated_income: incomeLinkedTo !== null,
+              over_threshold: skipped && allocationSkipped?.reason === 'NO_CUSTOMER',
+              ...(stepDocType ? { doc_type: stepDocType } : {}),
+            });
+          }
           if (sent.manualAllocation) {
             allocationStep.current.issued = true;
             void trackPortal('allocation_manual_entered', { doc_type: docType.toLowerCase(), opened_link: allocationStep.current.openedLink });
@@ -918,7 +999,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     <Drawer
       help="issue-document"
       title={clientView ? (clientView.customer?.name ?? t('hosted.issue.newClient.title')) : t('hosted.issue.title')}
-      onClose={onClose}
+      onClose={close}
       closeLabel={t('common.close')}
       readOnly={!writable}
       footer={
@@ -994,8 +1075,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                 form={formId}
                 isLoading={issue.isPending || taxCard.saving}
                 keepLabelWhileLoading
-                disabled={awaitingAllocation || awaitingPaidChoice || awaitingRate || (taxCardOn && taxRole === 'bookkeeper')}
-                aria-describedby={awaitingAllocation ? `${formId}-allocation-note` : awaitingPaidChoice ? `${formId}-paid-part` : undefined}
+                disabled={awaitingAllocation || awaitingPaidChoice || awaitingRate || awaitingIncomeLink || (taxCardOn && taxRole === 'bookkeeper')}
+                aria-describedby={awaitingAllocation ? `${formId}-allocation-note` : awaitingPaidChoice ? `${formId}-paid-part` : awaitingIncomeLink ? `${formId}-add-income` : undefined}
                 data-testid="issue-submit"
               >
                 {t('hosted.issue.issueAs', { type: typeLabel(docType) })}
@@ -1124,35 +1205,63 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               <span>{t('hosted.issue.refusals.QUOTE_CHANGED')}</span>
             </p>
           )}
-          {needsCustomer && (
-            <div className="hp-issue-field">
-              <label htmlFor={`${formId}-client`} className="hp-issue-label">
-                {t('hosted.issue.client')}
-                {quote && (
-                  <span className="hp-issue-lock" aria-hidden="true">
-                    <LockIcon size={14} />
-                  </span>
-                )}
-              </label>
+          <div className="hp-issue-field" data-testid="issue-customer-step">
+            <label htmlFor={`${formId}-client`} className="hp-issue-label">
+              {t('hosted.issue.client')}
+              {quote && (
+                <span className="hp-issue-lock" aria-hidden="true">
+                  <LockIcon size={14} />
+                </span>
+              )}
+            </label>
+            {skipped ? (
+              // MUT-1956: Skip folds the field to «Private sale»; pressing it opens the search again.
+              <button type="button" id={`${formId}-client`} className="hp-issue-private-sale press" aria-pressed="true" onClick={() => setSkipped(false)} data-testid="issue-private-sale">
+                <SuccessIcon size={16} />
+                <span>{t('hosted.customerFirst.privateSale')}</span>
+              </button>
+            ) : (
               <ClientPicker
                 id={`${formId}-client`}
                 profileId={profile.id}
                 value={customerId}
-                onChange={needsMatter ? pickClient : (id) => { buyerHow.current = 'chosen'; setCustomerId(id); }}
-                disabled={linked || quote !== null}
+                onChange={chooseClient}
+                disabled={(linked && !(entryNoCustomer && incomeLinkedTo === null)) || quote !== null}
                 placeholder={t('hosted.issue.clientPlaceholder')}
+                onTyped={(has) => {
+                  if (has) stepTyped.current = true;
+                }}
                 {...(canAdd ? { onCreateDeferred: openNewClient } : {})}
               />
-              {customer && customer.id === customerId && customer.taxId && (
-                <p className="hp-muted hp-issue-client-number" data-testid="issue-client-number">
-                  <bdi dir="ltr">{customer.taxId}</bdi>
+            )}
+            {customer && customer.id === customerId && customer.taxId && (
+              <p className="hp-muted hp-issue-client-number" data-testid="issue-client-number">
+                <bdi dir="ltr">{customer.taxId}</bdi>
+              </p>
+            )}
+            {skipAllowed && customerId === '' && !skipped && writable && (
+              <div className="hp-issue-skip">
+                <Button type="button" variant="secondary" size="sm" onClick={skipCustomer} data-testid="issue-skip-customer">
+                  {t('hosted.customerFirst.skip')}
+                </Button>
+              </div>
+            )}
+            {awaitingIncomeLink && (
+              <div className="hp-issue-add-income" id={`${formId}-add-income`} data-testid="issue-add-income">
+                <p className="hp-issue-allocation-skipped">
+                  <InfoIcon className="hp-banner-icon" />
+                  <span>{t('hosted.customerFirst.incomeNoClient')}</span>
                 </p>
-              )}
-              {tried && !customerId && <p className="input-error-message">{t('hosted.issue.clientRequired')}</p>}
-              {allocationSkipped && <AllocationSkippedLine reason={allocationSkipped.reason} onAddNumber={canAdd && customer && customer.id === customerId ? () => openFix(customer, 'allocation_line') : null} />}
-              {needsMatter && !customerId && <p className="hp-muted">{t('hosted.malafat.clientNotListed')}</p>}
-            </div>
-          )}
+                <Button type="button" size="sm" isLoading={linking} keepLabelWhileLoading onClick={() => void addToIncome()} data-testid="issue-add-to-income">
+                  {t('hosted.customerFirst.addToIncome')}
+                </Button>
+                {linkFailed && <p className="input-error-message" role="alert">{t('hosted.issue.notes.failed')}</p>}
+              </div>
+            )}
+            {tried && !customerSettled && <p className="input-error-message">{t('hosted.issue.clientRequired')}</p>}
+            {allocationSkipped && !awaitingIncomeLink && <AllocationSkippedLine reason={allocationSkipped.reason} onAddNumber={canAdd && customer && customer.id === customerId ? () => openFix(customer, 'allocation_line') : null} />}
+            {needsMatter && !customerId && <p className="hp-muted">{t('hosted.malafat.clientNotListed')}</p>}
+          </div>
           {needsMatter && (
             <div className="hp-issue-field">
               <label htmlFor={`${formId}-matter`} className="hp-issue-label">
@@ -1164,7 +1273,6 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             </div>
           )}
 
-          {!needsCustomer && allocationSkipped && <AllocationSkippedLine reason={allocationSkipped.reason} onAddNumber={null} />}
           {asksCountry && customer && <ClientCountryAsk profileId={profile.id} customer={customer} home={home} />}
           {showTreatment && abroadCountry && (
             <VatTreatmentChip

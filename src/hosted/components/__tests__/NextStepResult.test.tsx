@@ -139,11 +139,12 @@ describe('the result card by state (MUT-1957)', () => {
     expect(screen.getByText(/allocation number/i)).toBeInTheDocument();
   });
 
-  it('NEEDS_CUSTOMER: asks for a customer with the existing client picker; the choice goes to the seam', async () => {
-    const onCustomerChosen = vi.fn();
-    const user = open({ ...base, state: 'NEEDS_CUSTOMER', canSkip: true }, { onCustomerChosen });
+  it('NEEDS_CUSTOMER (MUT-1956, option A): one action, Choose a client, which hands over to the issue drawer', async () => {
+    const onChooseCustomer = vi.fn();
+    const user = open({ ...base, state: 'NEEDS_CUSTOMER', canSkip: true }, { onChooseCustomer });
+    expect(screen.queryByRole('combobox')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Choose a client' }));
-    expect(onCustomerChosen).toHaveBeenCalledWith('c1111111-1111-4111-8111-111111111111');
+    expect(onChooseCustomer).toHaveBeenCalledTimes(1);
     expect(acted()[0]).toMatchObject({ action: 'choose_customer' });
     expect(shown()[0]).toMatchObject({ state: 'needs_customer' });
   });

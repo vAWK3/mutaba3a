@@ -28,6 +28,9 @@ paths:
   - src/hosted/pages/views/issuedStatus.ts
   - src/hosted/pages/views/issuedActions.ts
   - src/hosted/components/StateChip.tsx
+  # MUT-1956 (ADR-558, option A): the customer step in the issue drawer, the result card's Choose a client and To issue's No client rows.
+  - src/hosted/data/customerStep.ts
+  - src/hosted/components/ClientPicker.tsx
   - src/hosted/components/stateLabel.ts
   - src/hosted/components/IssuedStatusLine.tsx
   - src/hosted/components/IssuedDocumentChips.tsx
@@ -277,4 +280,135 @@ features:
     expect:
       - The drawer opens with the usual cap notice and Upgrade in Issue's place; nothing is issued
       - The quote still reads open with nothing issued
+  # MUT-1956 (epic MUT-566, ADR-558, option A, Basel 2026-12-19): money received asks for the customer first, in the issue
+  # drawer's client field (choose, add with the full form, or Skip where the type allows). Written from the plan with the
+  # build, not run (sprint, Basel 2026-12-19).
+  - id: customer-first-received-asks
+    title: Recording money received with no client ends on Choose a client, which opens the issue drawer on the customer step
+    tier: secondary
+    tickets: [MUT-1956]
+    paths:
+      - src/hosted/components/nextStep/NextStepCard.tsx
+      - src/hosted/components/IncomeCaptureDrawer.tsx
+      - src/hosted/components/issueOffers.ts
+    steps:
+      - Open Payments, choose + Add income, Received, 2,000 with no client, and save
+      - Choose Choose a client on the card
+    expect:
+      - The card offers no document, only Choose a client
+      - The issue drawer opens for the recorded Received with the client field empty and Skip (private sale) listed
+  - id: customer-first-choose-and-issue
+    title: Choosing a client for a no-client Received waits for Add the client to the income, then issues to that client
+    tier: secondary
+    tickets: [MUT-1956]
+    steps:
+      - Open To issue and choose Choose a client on the 2,000 Received under No client
+      - Pick Client 1
+      - Choose Add the client to the income
+      - Issue the tax invoice/receipt
+    expect:
+      - Before the tap the line reads "The income is recorded with no client" and Issue is off
+      - The tap writes the client to the Received (PUT /v1/payments/{id}/client); the client field locks
+      - The document is issued to Client 1, linked to the Received
+  - id: customer-first-add-full-form
+    title: Adding a new client from the customer step opens the full Add client form and returns with the client chosen
+    tier: secondary
+    tickets: [MUT-1956]
+    steps:
+      - Open To issue and choose Choose a client on the Received under No client
+      - Type a new name and choose Add client «…»
+      - Fill the form and choose Save and continue
+    expect:
+      - The drawer's second view is the full Add client form
+      - Back on the draft the new client is chosen and Add the client to the income is offered
+  - id: customer-first-skip-under
+    title: Skip (private sale) under the threshold issues an invoice-receipt with no client and no allocation line
+    tier: secondary
+    tickets: [MUT-1956]
+    steps:
+      - Open To issue and choose Choose a client on the 2,000 Received under No client
+      - Choose Skip (private sale)
+      - Issue the tax invoice/receipt
+    expect:
+      - The field folds to Private sale; no allocation line shows
+      - The issue request carries skipCustomer and no client
+  - id: customer-first-skip-over
+    title: Skip above the allocation threshold shows the approved no-client line and still issues
+    tier: secondary
+    tickets: [MUT-1956]
+    steps:
+      - Open To issue and choose Choose a client on the 10,000 Received under No client
+      - Choose Skip (private sale)
+      - Issue the tax invoice/receipt
+    expect:
+      - The line reads "No allocation number will be requested: no client was chosen."
+      - Issue works; the request carries skipCustomer
+  - id: customer-first-no-skip-305
+    title: A tax invoice offers no Skip and needs a client; switching to a receipt offers Skip again
+    tier: secondary
+    tickets: [MUT-1956]
+    steps:
+      - Open Income and choose Issue document
+      - Choose Tax invoice and Issue with no client
+      - Choose Receipt
+    expect:
+      - With Tax invoice there is no Skip, and Issue says Choose the client.
+      - With Receipt, Skip (private sale) is offered
+  - id: customer-first-new-receipt-asks
+    title: A new receipt asks for its customer, or Skip, before Issue
+    tier: secondary
+    tickets: [MUT-1956]
+    steps:
+      - Open Income and choose Issue document
+      - Choose Receipt and fill one line
+      - Choose Issue with no client, then Skip (private sale) and Issue
+    expect:
+      - Issue with neither says Choose the client. and nothing is issued
+      - After Skip the receipt is issued with skipCustomer
+  - id: customer-first-to-issue-no-client
+    title: To issue lists a Received with no client under No client, with no Issue all; its row opens the customer step
+    tier: secondary
+    tickets: [MUT-1956]
+    paths:
+      - src/hosted/pages/views/DocumentsDuePage.tsx
+    steps:
+      - Open Documents › To issue
+      - Choose Choose a client on the row under No client
+    expect:
+      - The No client group has no Issue all
+      - The issue drawer opens on the customer step for that Received
+  - id: customer-first-link-then-refuse
+    title: When the client was written to the income but the issue is refused, the income keeps the client and the draft stays
+    tier: secondary
+    tickets: [MUT-1956]
+    steps:
+      - Open To issue, choose Choose a client on the Received under No client, pick Client 1 and Add the client to the income
+      - Issue, and the issue is refused
+    expect:
+      - The refusal shows in the drawer; the draft and the chosen client stay
+      - The Received keeps Client 1
+  # MUT-1956 round 2 (Basel 2026-12-19, Q5 yes): a Skip is remembered as a private sale; written, not run (sprint).
+  - id: customer-first-private-sale-issue-all
+    title: A sale skipped for its customer waits in To issue as Private sale, and Issue all issues it with no client
+    tier: secondary
+    tickets: [MUT-1956]
+    paths:
+      - src/hosted/pages/views/DocumentsDuePage.tsx
+      - src/hosted/data/documentsDueQueries.ts
+    steps:
+      - Open Documents › To issue
+      - Choose Issue all on the Private sale group and confirm
+    expect:
+      - Private sale is its own group, apart from No client, with Issue all
+      - The call names the private sales (customerId null, privateSale true) and the toast says the documents were issued
+  - id: customer-first-private-sale-row
+    title: Issue on a private sale opens the drawer with Skip already pressed
+    tier: secondary
+    tickets: [MUT-1956]
+    steps:
+      - Open Documents › To issue and choose Issue on the row under Private sale
+      - Issue the tax invoice/receipt
+    expect:
+      - The client field reads Private sale
+      - The issue request carries skipCustomer and no client
 

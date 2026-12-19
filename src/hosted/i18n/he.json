@@ -6301,6 +6301,12 @@
       "showRow": "חשבונית {number}, שהופקה במקום אחר, עבור {client}",
       "removeFailed": "לא ניתן היה להסיר את החשבונית. נסו שוב."
     },
+    "customerFirst": {
+      "skip": "דילוג (מכירה פרטית)",
+      "privateSale": "מכירה פרטית",
+      "addToIncome": "הוספת הלקוח להכנסה",
+      "incomeNoClient": "ההכנסה נרשמה בלי לקוח"
+    },
     "documentsDue": {
       "title": "להפקה",
       "tab": "להפקה",

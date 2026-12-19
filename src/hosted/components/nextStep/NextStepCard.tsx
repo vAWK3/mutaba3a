@@ -17,7 +17,6 @@ import {
   type NextStepAction,
   type NextStepPlace,
 } from '../../data/nextStep';
-import { ClientPicker } from '../ClientPicker';
 
 /**
  * MUT-1957 (ADR-558, Basel's option B): after money is saved the drawer becomes this card. It renders the server's `next`
@@ -25,7 +24,7 @@ import { ClientPicker } from '../ClientPicker';
  *  ISSUED  the document, with Show;
  *  OFFER   the offered document's Issue button, and Later;
  *  WAITS   the place it waits in, as a link (To issue, Without document), with MUT-1952's message when it was held or refused;
- *  NEEDS_CUSTOMER  a client picker (the seam MUT-1956 builds its full customer step on, see `onCustomerChosen`).
+ *  NEEDS_CUSTOMER  MUT-1956 (option A): one action, Choose a client, which opens the issue drawer on its customer step.
  * NONE shows no card: the caller keeps today's confirmation. Status shows only for a problem (a held or refused document).
  */
 
@@ -46,11 +45,8 @@ export interface NextStepCardProps {
   onLater: () => void;
   /** Leaving for the document or a place: the caller closes the drawer. */
   onLeave: () => void;
-  /**
-   * NEEDS_CUSTOMER, the seam for MUT-1956: the person chose a customer here. MUT-1956 replaces this picker with its
-   * customer step (Add client, Skip where the type allows) and keeps this one callback.
-   */
-  onCustomerChosen?: (customerId: string) => void;
+  /** NEEDS_CUSTOMER (MUT-1956, option A): Choose a client. The caller opens the issue drawer on its customer step. */
+  onChooseCustomer?: () => void;
 }
 
 const track = (action: NextStepAction, path: MoneyPath, docType: string | null, preference: string | null | undefined) =>
@@ -62,13 +58,12 @@ const hrefOf = (profileId: string, place: NextStepPlace) => {
   return query ? `${to}?${query}` : to;
 };
 
-export function NextStepCard({ profileId, next, saved, path, currency, preference, onIssue, onLater, onLeave, onCustomerChosen }: NextStepCardProps) {
+export function NextStepCard({ profileId, next, saved, path, currency, preference, onIssue, onLater, onLeave, onChooseCustomer }: NextStepCardProps) {
   const { t } = useLanguage();
   const router = useRouter({ warn: false });
   const kind = nextStepCardKind(next);
   const shown = useRef<NextStep | null>(null);
   const [busy, setBusy] = useState(false);
-  const [customerId, setCustomerId] = useState('');
 
   useEffect(() => {
     if (!kind || shown.current === next) return;
@@ -167,17 +162,18 @@ export function NextStepCard({ profileId, next, saved, path, currency, preferenc
   } else {
     card = (
       <div className="hp-next-card" data-testid="next-step" data-state="needs_customer">
-        <ClientPicker
-          profileId={profileId}
-          value={customerId}
-          placeholder={t('hosted.income.clientPlaceholder')}
-          canCreate
-          onChange={(id) => {
-            setCustomerId(id);
-            track('choose_customer', path, null, preference);
-            onCustomerChosen?.(id);
-          }}
-        />
+        <div className="hp-next-actions">
+          <Button
+            type="button"
+            data-testid="next-step-choose-customer"
+            onClick={() => {
+              track('choose_customer', path, null, preference);
+              onChooseCustomer?.();
+            }}
+          >
+            {t('hosted.income.clientPlaceholder')}
+          </Button>
+        </div>
       </div>
     );
   }

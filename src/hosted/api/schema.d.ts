@@ -20253,7 +20253,7 @@ export interface paths {
         get?: never;
         /**
          * Link a payment saved with no client to a client (optimistic, If-Match)
-         * @description For a Received saved unsorted on a Malafat firm (MUT-712): a Partner or Bookkeeper sets its client, to one Malafat has linked (422 CUSTOMER_NOT_LINKED). Only a POSTED, unallocated payment with no client: one that already has a client or an allocation is 409 CONFLICT (reason ALREADY_LINKED or ALREADY_ALLOCATED); a payment with an issued receipt is 409 HAS_DOCUMENT. Send the version you read in If-Match; another version is 409 VERSION_MISMATCH. Malafat reaches it as the person with its delegated token.
+         * @description MUT-1956 (ADR-558): on the person's own profile, an owner or a Bookkeeper sets the client of a Received recorded with no client (the issue form's «Update the income too»; a document for the entry must name the entry's client, 409 ENTRY_MISMATCH otherwise); any client of the profile. For a Received saved unsorted on a Malafat firm (MUT-712): a Partner or Bookkeeper sets its client, to one Malafat has linked (422 CUSTOMER_NOT_LINKED). Only a POSTED, unallocated payment with no client: one that already has a client or an allocation is 409 CONFLICT (reason ALREADY_LINKED or ALREADY_ALLOCATED); a payment with an issued receipt is 409 HAS_DOCUMENT. Send the version you read in If-Match; another version is 409 VERSION_MISMATCH. Malafat reaches it as the person with its delegated token.
          */
         put: {
             parameters: {
@@ -77904,8 +77904,11 @@ export interface components {
              * @enum {string|null}
              */
             place: "TO_ISSUE" | "WITHOUT_DOCUMENT" | null;
-            /** @enum {string|null} */
-            why: "LATER" | "HELD" | "FAILED" | "SETUP_INCOMPLETE" | "OFFER_OFF" | "TAX_INVOICE_FIRST" | "NO_DOCUMENT" | "NOT_FOR_INVOICE" | "NOT_ISSUABLE" | "NO_CUSTOMER" | null;
+            /**
+             * @description MUT-1956 (S3b, since 1.500.0-mut1956): PRIVATE_SALE = a Skip (private sale) not issued yet waits in To issue; NO_CUSTOMER is no longer answered (older clients still parse it).
+             * @enum {string|null}
+             */
+            why: "LATER" | "HELD" | "FAILED" | "SETUP_INCOMPLETE" | "OFFER_OFF" | "TAX_INVOICE_FIRST" | "NO_DOCUMENT" | "NOT_FOR_INVOICE" | "NOT_ISSUABLE" | "NO_CUSTOMER" | "PRIVATE_SALE" | null;
             /** @description WAITS with HELD, FAILED or NOT_ISSUABLE: the refusal code (ALLOCATION_HELD, ISSUING_SETUP_INCOMPLETE, a DueReason, ...). */
             reason: string | null;
             /** @description NEEDS_CUSTOMER: whether Skip (a private sale) is allowed for the document that would be issued. */
@@ -80767,7 +80770,7 @@ export interface components {
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                 date: string;
             };
-            /** @description MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957. */
+            /** @description MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957. MUT-1956 (S4, since 1.500.0-mut1956): a receipt, or an invoice-receipt from a Received, with neither a customerId nor skipCustomer is 422 CUSTOMER_OR_SKIP_REQUIRED (field customerId); with skipCustomer on a Received the payment is remembered as a private sale (To issue lists it until a document is issued). */
             skipCustomer?: boolean;
             lines: {
                 description: string;
@@ -81768,6 +81771,8 @@ export interface components {
             groups: {
                 /** Format: uuid */
                 customerId: string | null;
+                /** @description MUT-1956 (S3b): with customerId null, true for the private sales group (issuable, Issue all included), false for No client (NEEDS_CUSTOMER items). Since 1.500.0-mut1956. */
+                privateSale?: boolean;
                 items: components["schemas"]["DueItem"][];
                 /** @description MUT-2004: how many of the group’s items Issue all would issue as sent: issuable, with no open hold (`hold` null). An approved hold is sent with its `heldKey`. Since 1.438.0-mut2004. */
                 issueAll?: number;
@@ -81808,6 +81813,8 @@ export interface components {
              * @description A receipt: the tax invoice it pays
              */
             appliesToDocumentId: string | null;
+            /** @description MUT-1956 (S3b, ADR-705): a Received the person pressed Skip for (a private sale): issuable with customerId null, issued with skipCustomer, Issue all included. Absent otherwise. Since 1.500.0-mut1956. */
+            privateSale?: boolean;
             /**
              * Format: uuid
              * @description MUT-85 (ADR-372): one transfer that paid several Owed entries is due one document per entry; this is the Owed whose share of the Received the item is (null otherwise). A Received may then have several items. Since 1.234.0-mut85.
@@ -81849,10 +81856,10 @@ export interface components {
          */
         DueKind: "TAX_INVOICE" | "PAYMENT_REQUEST" | "RECEIPT" | "TAX_INVOICE_RECEIPT" | null;
         /**
-         * @description Why it can’t be issued in MTB3A; it can still be attached (an invoice issued elsewhere) or marked not for invoice
+         * @description Why it can’t be issued in MTB3A as it stands; it can still be attached (an invoice issued elsewhere) or marked not for invoice. NEEDS_CUSTOMER (MUT-1956, ADR-558, since 1.500.0-mut1956): a Received the person recorded with no customer; its group has `customerId` null and Issue all never takes it: the issue form asks for a customer (or Skip, a private sale), and PUT /v1/payments/{id}/client writes the chosen one to the Received. A client that does not know a value reads it as not issuable.
          * @enum {string|null}
          */
-        DueReason: "PAYMENT_REQUEST_PENDING" | "CURRENCY_NOT_ILS" | "MIXED_ALLOCATION" | "RECORDED_ELSEWHERE" | null;
+        DueReason: "PAYMENT_REQUEST_PENDING" | "CURRENCY_NOT_ILS" | "MIXED_ALLOCATION" | "RECORDED_ELSEWHERE" | "NEEDS_CUSTOMER" | null;
         DocumentsDueCount: {
             total: number;
         };
@@ -81904,6 +81911,8 @@ export interface components {
         IssueDueRequest: {
             /** Format: uuid */
             customerId: string | null;
+            /** @description MUT-1956 (S3b, ADR-705): with customerId null, true for the private-sale group (Skip already pressed: issued with no customer), false for No client; an item of the other group answers refused OTHER_CLIENT. Omitted: both, as before. Since 1.500.0-mut1956. */
+            privateSale?: boolean;
             items: components["schemas"]["IssueDueRef"][];
         };
         SettleAndIssueResponse: {

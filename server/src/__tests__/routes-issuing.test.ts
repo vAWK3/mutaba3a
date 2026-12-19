@@ -199,7 +199,7 @@ describe('issuing routes (MUT-568)', () => {
     const exempt = await read(await h.app.request('/v1/issuer', { headers: w.on }));
     expect((await h.app.request('/v1/issuer', json({ ...ISSUER, dealerType: 'EXEMPT' }, { ...w.on, 'if-match': String(exempt.version) }, 'PUT'))).status).toBe(200);
     expect((await read(await issue(h, w.on, invoiceBody(w.customerId)))).error.details.reason).toBe('EXEMPT_DEALER_TAX_INVOICE');
-    const receipt = await issue(h, w.on, { docType: 'RECEIPT', documentDate: '2026-11-05', currency: 'ILS', language: 'ar', payment: { method: 'CASH', receivedOn: '2026-11-05' }, lines: [{ description: 'دفعة', kind: 'SERVICE', quantity: '1', unitPrice: '500.00' }] });
+    const receipt = await issue(h, w.on, { docType: 'RECEIPT', skipCustomer: true, documentDate: '2026-11-05', currency: 'ILS', language: 'ar', payment: { method: 'CASH', receivedOn: '2026-11-05' }, lines: [{ description: 'دفعة', kind: 'SERVICE', quantity: '1', unitPrice: '500.00' }] });
     expect(receipt.status, await receipt.clone().text()).toBe(201);
     expect(await read(receipt)).toMatchObject({ number: 1, vat: '0.00', gross: '500.00' });
   });

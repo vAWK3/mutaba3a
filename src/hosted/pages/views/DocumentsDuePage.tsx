@@ -46,7 +46,9 @@ import { useAccountDrawers } from '../../shell/AccountDrawers';
 /** Canvas D21: the older-than choices, in months (0 = any date). */
 export const OLDER_THAN_MONTHS = [0, 1, 3, 6, 12] as const;
 
-type Group = { customerId: string | null; items: DueItem[] };
+type Group = { customerId: string | null; privateSale: boolean; items: DueItem[] };
+/** MUT-1956 (S3b): private sales and No client both have no client: two groups, two keys. */
+const groupKeyOf = (g: Pick<Group, 'customerId' | 'privateSale'>) => g.customerId ?? (g.privateSale ? 'private' : 'none');
 const keyOf = (e: { kind: string; id: string }) => `${e.kind}:${e.id}`;
 // MUT-2008: a REPEAT row (entry kind `repeat`, only with REPEAT_DOCUMENTS) is issued from its schedule, never by Issue all; the repeat UI ticket draws it.
 const refOf = (item: DueItem): DueEntryRef => ({ kind: item.entry.kind as DueEntryRef['kind'], id: item.entry.id });
@@ -92,10 +94,13 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
     return g.items.some((i) => i.issuable && i.origin !== 'REPEAT' && (i.kind === 'TAX_INVOICE' || i.kind === 'TAX_INVOICE_RECEIPT')) ? c : null;
   };
 
-  const nameOf = (customerId: string | null) => (customerId ? (names.data?.get(customerId)?.name ?? '—') : t('hosted.documentsDue.noClient'));
+  const nameOf = (customerId: string | null, privateSale = false) => (customerId ? (names.data?.get(customerId)?.name ?? '—') : privateSale ? t('hosted.customerFirst.privateSale') : t('hosted.documentsDue.noClient'));
+  const groupName = (g: Pick<Group, 'customerId' | 'privateSale'>) => nameOf(g.customerId, g.privateSale);
   const groups: Group[] = useMemo(() => {
-    const list = (due.data?.groups ?? []).map((g) => ({ customerId: g.customerId, items: g.items }));
-    return list.sort((a, b) => (a.customerId === null ? 1 : b.customerId === null ? -1 : nameOf(a.customerId).localeCompare(nameOf(b.customerId), language)));
+    const list = (due.data?.groups ?? []).map((g) => ({ customerId: g.customerId, privateSale: g.privateSale === true, items: g.items }));
+    // Clients by name; then private sales, then No client, last.
+    const rank = (g: Group) => (g.customerId ? 0 : g.privateSale ? 1 : 2);
+    return list.sort((a, b) => rank(a) - rank(b) || (a.customerId && b.customerId ? nameOf(a.customerId).localeCompare(nameOf(b.customerId), language) : 0));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [due.data, names.data, language]);
   const shown = groups.flatMap((g) => g.items);
@@ -154,7 +159,7 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
   const runIssueAll = (g: Group) => {
     const items = g.items.filter((i) => i.issuable && i.origin !== 'REPEAT' && !isHeld(i)).map(refOf);
     issueAll.mutate(
-      { customerId: g.customerId, items },
+      { customerId: g.customerId, ...(g.customerId ? {} : { privateSale: g.privateSale }), items },
       {
         onSuccess: (result) => {
           setGroupConfirm(null);
@@ -163,11 +168,11 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
           if (waiting) void trackPortal('money_next_step_shown', shownProps(waiting, 'issue_all', g.items[0]?.currency ?? profile.defaultCurrency, null));
           // Only a refusal is red; one that waits in To issue is a next step (Basel 2026-12-14).
           const refused = result.results.some((r) => r.status === 'refused');
-          toast(issueSummary(result, tp, nameOf(g.customerId)), { tone: refused ? 'error' : 'info' });
+          toast(issueSummary(result, tp, groupName(g)), { tone: refused ? 'error' : 'info' });
           // MUT-864: what the Tax Authority held opens the panel, one by one.
           const held = result.results.filter((r) => r.status === 'held').length;
           if (held) {
-            setHeldPanel({ gid: g.customerId ?? 'none', at: 0 });
+            setHeldPanel({ gid: groupKeyOf(g), at: 0 });
             void trackPortal('issue_held_panel_opened', { via: 'issue_all', count: held });
           }
         },
@@ -230,15 +235,15 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
 
   const heldOf = (g: Group) => g.items.filter(isHeld);
   const openHeld = (g: Group, at: number, via: 'chip' | 'row') => {
-    setHeldPanel({ gid: g.customerId ?? 'none', at });
+    setHeldPanel({ gid: groupKeyOf(g), at });
     void trackPortal('issue_held_panel_opened', { via, count: heldOf(g).length });
   };
   // The accountant approved: send the item again with its hold's key (MUT-2004); the answer is the toast.
   const issueApproved = (g: Group, item: DueItem): Promise<boolean> =>
     issueAll
-      .mutateAsync({ customerId: g.customerId, items: [{ ...refOf(item), heldKey: item.hold!.heldKey }] })
+      .mutateAsync({ customerId: g.customerId, ...(g.customerId ? {} : { privateSale: g.privateSale }), items: [{ ...refOf(item), heldKey: item.hold!.heldKey }] })
       .then((result) => {
-        toast(issueSummary(result, tp, nameOf(g.customerId)), { tone: result.issued > 0 ? 'info' : 'error' });
+        toast(issueSummary(result, tp, groupName(g)), { tone: result.issued > 0 ? 'info' : 'error' });
         return result.issued > 0;
       })
       .catch((error: unknown) => {
@@ -316,15 +321,15 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
         </div>
       ) : (
         groups.map((g) => {
-          const gKey = g.customerId ?? 'none';
+          const gKey = groupKeyOf(g);
           const issuable = g.items.filter((i) => i.issuable && i.origin !== 'REPEAT' && !isHeld(i)).length;
           const held = heldOf(g);
           const allOn = g.items.every((i) => selected.has(keyOf(i.entry)));
           return (
-            <section key={gKey} className="hp-due-group" aria-label={nameOf(g.customerId)} data-testid={`due-group-${gKey}`}>
+            <section key={gKey} className="hp-due-group" aria-label={groupName(g)} data-testid={`due-group-${gKey}`}>
               <div className="hp-due-group-head">
-                {writable && <input type="checkbox" className="hp-due-check" checked={allOn} onChange={(e) => toggleGroup(g, e.target.checked)} aria-label={t('hosted.documentsDue.selectGroup', { client: nameOf(g.customerId) })} />}
-                <h3 dir="auto">{nameOf(g.customerId)}</h3>
+                {writable && <input type="checkbox" className="hp-due-check" checked={allOn} onChange={(e) => toggleGroup(g, e.target.checked)} aria-label={t('hosted.documentsDue.selectGroup', { client: groupName(g) })} />}
+                <h3 dir="auto">{groupName(g)}</h3>
                 {view === 'to-issue' && !elsewhere && missingNumber(g) && <Badge variant="neutral">{t('hosted.documentsDue.needsNumber')}</Badge>}
                 {view === 'to-issue' && held.length > 0 && (
                   <button type="button" className="hp-held-chip press" onClick={() => openHeld(g, 0, 'chip')} data-testid={`due-held-chip-${gKey}`}>
@@ -342,7 +347,7 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
                 <IssueAllConfirm
                   profileId={profile.id}
                   customer={missingNumber(g)}
-                  message={tp('hosted.documentsDue.issueAllConfirm', issuable, { client: nameOf(g.customerId) })}
+                  message={tp('hosted.documentsDue.issueAllConfirm', issuable, { client: groupName(g) })}
                   count={issuable}
                   busy={issueAll.isPending}
                   onCancel={() => setGroupConfirm(null)}
@@ -362,7 +367,7 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
                         {/* MUT-2077: the second fact of the backing line (the badge is the first): where the money stands. */}
                         {businessTerms && view === 'to-issue' && stateOf(item) && <span data-testid={`due-state-${item.entry.id}`}> · {stateOf(item)}</span>}
                       </span>
-                      {view === 'to-issue' && item.action !== 'ATTACH' && item.reason && <span className="hp-due-why">{t(`hosted.documentsDue.reasons.${item.reason}`)}</span>}
+                      {view === 'to-issue' && item.action !== 'ATTACH' && item.reason && item.reason !== 'NEEDS_CUSTOMER' && <span className="hp-due-why">{t(`hosted.documentsDue.reasons.${item.reason}`)}</span>}
                     </div>
                     <bdi className="hp-due-amount hp-num">{formatDecimal(item.amount, item.currency as Currency, language)}</bdi>
                     {writable && (
@@ -389,6 +394,16 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
                           <Button size="sm" variant="secondary" onClick={() => openIssue(item)} data-testid={`due-issue-${item.entry.id}`}>
                             {t('hosted.documentsDue.issue')}
                           </Button>
+                        ) : item.reason === 'NEEDS_CUSTOMER' ? (
+                          // MUT-1956 (S3a): a Received with no client opens the issue drawer on its customer step.
+                          <>
+                            <Button size="sm" variant="secondary" onClick={() => openIssue(item)} data-testid={`due-choose-client-${item.entry.id}`}>
+                              {t('hosted.income.clientPlaceholder')}
+                            </Button>
+                            <button type="button" className="hp-link-button press" onClick={() => markOne(item, true)} data-testid={`due-nfi-${item.entry.id}`}>
+                              {t('hosted.documentsDue.notForInvoice')}
+                            </button>
+                          </>
                         ) : (
                           <>
                             <button type="button" className="hp-link-button press" onClick={() => openAttach(item)}>
@@ -450,14 +465,14 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
       )}
       {heldPanel &&
         (() => {
-          const g = groups.find((x) => (x.customerId ?? 'none') === heldPanel.gid);
+          const g = groups.find((x) => groupKeyOf(x) === heldPanel.gid);
           const items = g ? heldOf(g) : [];
           if (!g || items.length === 0) return null;
           return (
             <HeldItemsPanel
               profileId={profile.id}
               items={items}
-              clientName={nameOf(g.customerId)}
+              clientName={groupName(g)}
               at={heldPanel.at}
               onAt={(at) => setHeldPanel({ ...heldPanel, at })}
               onClose={() => setHeldPanel(null)}

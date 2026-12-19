@@ -873,6 +873,8 @@ export interface DueSeed {
   held?: boolean;
   /** MUT-2077: where the money behind the entry stands (the server's `backing`); absent for an older server. */
   backing?: { state: 'PARTLY_COLLECTED' | 'COLLECTED' | 'TO_COLLECT'; remaining?: string; gross?: string };
+  /** MUT-1956 (S3b): a Received the person pressed Skip for: issuable with no client, in its own group. */
+  privateSale?: boolean;
 }
 
 /** MUT-646: one profile's invoicing setup, as the server keeps it. */
@@ -1708,7 +1710,7 @@ export class FakeApi {
     const elsewhere = this.profiles.find((p) => p.stub.id === e.headers['x-mutaba3a-profile'])?.stub.issuesInvoicesElsewhere === true;
     if (elsewhere && e.method === 'GET' && id === 'count') return json({ total: 0 });
     if (elsewhere && e.method === 'GET' && !id && q('view') !== 'not-for-invoice') return json({ view: 'to-issue', groups: [], counts: { total: 0, byKind: {} } });
-    const wire = (d: DueSeed, marked: boolean) => ({ kind: marked ? null : d.kind, entry: d.entry, customerId: d.customerId, amount: d.amount, currency: d.currency ?? 'ILS', date: d.date, issuable: !marked && d.issuable !== false, reason: marked ? null : (d.reason ?? null), appliesToDocumentId: null, ...(d.backing ? { backing: d.backing } : {}), hold: !marked && this.heldEntries.has(d.entry.id) ? { heldKey: `hold-${d.entry.id}`, status: 'HELD' } : null });
+    const wire = (d: DueSeed, marked: boolean) => ({ kind: marked ? null : d.kind, entry: d.entry, customerId: d.customerId, amount: d.amount, currency: d.currency ?? 'ILS', date: d.date, issuable: !marked && d.issuable !== false, reason: marked ? null : (d.reason ?? null), appliesToDocumentId: null, ...(d.privateSale ? { privateSale: true } : {}), ...(d.backing ? { backing: d.backing } : {}), hold: !marked && this.heldEntries.has(d.entry.id) ? { heldKey: `hold-${d.entry.id}`, status: 'HELD' } : null });
     const body = (e.body ?? {}) as { items?: Array<{ kind: string; id: string }>; value?: boolean; customerId?: string | null };
     const same = (d: DueSeed, r: { kind: string; id: string }) => d.entry.id === r.id && d.entry.kind === r.kind;
     if (e.method === 'GET' && id === 'count') return json({ total: this.due.items.length });
@@ -1717,10 +1719,12 @@ export class FakeApi {
       const months = Number(q('olderThanMonths') ?? '0');
       const cutoff = months ? (() => { const d = new Date(`${this.today}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - months); return d.toISOString().slice(0, 10); })() : null;
       const list = (view === 'to-issue' ? this.due.items : this.due.marked).filter((d) => !cutoff || d.date < cutoff);
-      const groups: Array<{ customerId: string | null; items: Json[] }> = [];
+      const groups: Array<{ customerId: string | null; privateSale: boolean; items: Json[] }> = [];
       for (const d of list) {
-        let g = groups.find((x) => x.customerId === d.customerId);
-        if (!g) groups.push((g = { customerId: d.customerId, items: [] }));
+        // MUT-1956 (S3b): private sales and No client are two groups with no client.
+        const privateSale = d.customerId === null && d.privateSale === true;
+        let g = groups.find((x) => x.customerId === d.customerId && x.privateSale === privateSale);
+        if (!g) groups.push((g = { customerId: d.customerId, privateSale, items: [] }));
         g.items.push(wire(d, view === 'not-for-invoice') as unknown as Json);
       }
       return json({ view, groups, counts: { total: list.length, byKind: {} } });
@@ -3607,7 +3611,9 @@ export class FakeApi {
       const foreignFacts = this.foreignFacts(body, totals);
       if ('error' in foreignFacts) return foreignFacts.error;
       const skipped = this.allocationSkippedFor(body, totals.net);
-      return json({ ...totals, ...foreignFacts.facts, fromQuote, validUntil: body.docType === 'QUOTE' ? (body.validUntil ?? addDaysIso(String(body.documentDate), 30)) : null, creditNote, allocationSkipped: skipped ? { reason: 'CUSTOMER_NO_NUMBER' } : null, allocation: !skipped && this.needsAllocation(body, totals.net) ? { mode: automatic ? 'AUTOMATIC' : 'MANUAL', nextNumber: this.nextNumber(state, String(body.docType)), documentDate: body.documentDate, net: totals.net, customerTaxId: '516123452', requestUrl: 'https://www.gov.il/he/departments/israel_tax_authority/govil-landing-page', automaticOn: this.automaticOn(), automaticAvailable: !!this.taxAuthority } : null });
+      // MUT-1956 (ADR-555): a Skip (private sale) at or over the threshold takes no number: no customer was chosen.
+      const noCustomer = !skipped && this.noCustomerSkipped(body, totals.net);
+      return json({ ...totals, ...foreignFacts.facts, fromQuote, validUntil: body.docType === 'QUOTE' ? (body.validUntil ?? addDaysIso(String(body.documentDate), 30)) : null, creditNote, allocationSkipped: skipped ? { reason: 'CUSTOMER_NO_NUMBER' } : noCustomer ? { reason: 'NO_CUSTOMER' } : null, allocation: !skipped && this.needsAllocation(body, totals.net) ? { mode: automatic ? 'AUTOMATIC' : 'MANUAL', nextNumber: this.nextNumber(state, String(body.docType)), documentDate: body.documentDate, net: totals.net, customerTaxId: '516123452', requestUrl: 'https://www.gov.il/he/departments/israel_tax_authority/govil-landing-page', automaticOn: this.automaticOn(), automaticAvailable: !!this.taxAuthority } : null });
     }
     if (method === 'GET' && id === 'counts') {
       const all = matching((k) => e.query.get(k), false);
@@ -3885,6 +3891,11 @@ export class FakeApi {
 
   private qualifiesForAllocation(body: Record<string, Json>, net: string): boolean {
     return (this.manualAllocation || !!this.taxAuthority) && (body.docType === 'TAX_INVOICE' || body.docType === 'TAX_INVOICE_RECEIPT') && !!body.customerId && toMinor(net) >= 500_000;
+  }
+
+  /** MUT-1956: an invoice-receipt issued with Skip (no customer) at or over the threshold, where numbers are in play. */
+  private noCustomerSkipped(body: Record<string, Json>, net: string): boolean {
+    return (this.manualAllocation || !!this.taxAuthority) && body.skipCustomer === true && body.docType === 'TAX_INVOICE_RECEIPT' && toMinor(net) >= 500_000;
   }
 
   /** MUT-1967 (`clientsByNumber`): a qualifying invoice to a client with no number gets no allocation request. */
@@ -4429,7 +4440,12 @@ export class FakeApi {
 
   /** What a step leaves waiting (an offer not taken, a Later) is in To issue, as `documentsDue` derives it. */
   private queueDue(next: Json | null, paymentId: string, customerId: string | null, amount: string, currency: Currency, date: string) {
-    if (!next || !customerId || !this.issuing) return;
+    if (!next || !this.issuing) return;
+    // MUT-1956 (S3a): a Received with no client waits under No client, an item the issue form asks a customer for.
+    if (!customerId) {
+      if (next.state === 'NEEDS_CUSTOMER') this.due.items.push({ kind: 'TAX_INVOICE_RECEIPT', entry: { kind: 'received', id: paymentId, number: `PAY-${paymentId.slice(-4)}` }, customerId: null, amount, currency, date, issuable: false, reason: 'NEEDS_CUSTOMER' });
+      return;
+    }
     const waiting = next.state === 'OFFER' || (next.state === 'WAITS' && next.place === 'TO_ISSUE');
     if (waiting) this.due.items.push({ kind: 'TAX_INVOICE_RECEIPT', entry: { kind: 'received', id: paymentId, number: `PAY-${paymentId.slice(-4)}` }, customerId, amount, currency, date });
   }
@@ -4479,6 +4495,16 @@ export class FakeApi {
     if (e.method === 'POST' && sub === 'reverse') return this.reverse(found, (e.body as { reason: string }).reason);
     if (e.method === 'POST' && sub === 'apply') return this.applyPayment(found, e.body as { allocations: { receivableId: string; amount: string }[]; issue?: boolean });
     if (e.method === 'GET') return json(found);
+    // MUT-1956 (S1): the issue form's «Add the client to the income» writes the chosen client to a no-client Received.
+    if (e.method === 'PUT' && sub === 'client') {
+      if (e.headers['if-match'] !== String(found.version)) return conflict('VERSION_MISMATCH');
+      if (found.customerId) return conflict('ALREADY_LINKED');
+      const customerId = (e.body as { customerId: string }).customerId;
+      found.customerId = customerId;
+      found.version += 1;
+      for (const d of this.due.items) if (d.entry.id === id) Object.assign(d, { customerId, issuable: true, reason: null });
+      return json(found);
+    }
     if (e.method === 'PATCH') {
       if (e.headers['if-match'] !== String(found.version)) return conflict('VERSION_MISMATCH');
       found.receivedOn = (e.body as { receivedOn: string }).receivedOn;

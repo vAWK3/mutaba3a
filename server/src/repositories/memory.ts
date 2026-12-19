@@ -2991,6 +2991,7 @@ export class MemoryLedgerStore implements LedgerStore {
           receivedOn: p.receivedOn,
           notForInvoice: p.notForInvoice,
           receiptNumber: p.receiptNumber,
+          privateSale: p.privateSale === true,
           documented: false,
           documentedShares: this.documentedShares(p),
           externalInvoice: this.hasLiveExternal(organizationId, 'RECEIVED', p.id),
@@ -6641,8 +6642,14 @@ export class MemoryLedgerStore implements LedgerStore {
       const p = this.pays.get(paymentId);
       if (!p || p.organizationId !== organizationId) return { kind: 'not_found' };
       if (p.status !== 'POSTED' || p.customerId !== null || p.allocatedMinor > 0n || p.version !== expectedVersion) return { kind: 'stale', record: { ...p } };
-      Object.assign(p, { customerId, version: p.version + 1, updatedAt: at });
+      // MUT-1956: a client chosen later ends a private sale.
+      Object.assign(p, { customerId, privateSale: false, version: p.version + 1, updatedAt: at });
       return { kind: 'updated', record: { ...p } };
+    },
+    markPrivateSale: async (organizationId, paymentId, at) => {
+      const p = this.pays.get(paymentId);
+      if (!p || p.organizationId !== organizationId || p.status !== 'POSTED' || p.customerId !== null) return;
+      Object.assign(p, { privateSale: true, updatedAt: at });
     },
     setReceiptNumber: async (organizationId, paymentId, expectedVersion, receiptNumber, at) => {
       const p = this.pays.get(paymentId);

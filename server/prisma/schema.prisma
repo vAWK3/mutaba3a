@@ -1701,6 +1701,9 @@ model Payment {
   captureSource      String?         @db.VarChar(20)
   /// MUT-660: marked "not for invoice": due no document, counted outside Invoice income.
   notForInvoice      Boolean         @default(false)
+  /// MUT-1956 (S3b, ADR-705): the person pressed Skip (a private sale) for this Received: To issue lists it as an issuable
+  /// private sale with no customer. Cleared when a client is linked to it.
+  privateSale        Boolean         @default(false)
   createdBy          User?           @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
   version            Int             @default(1)
   createdAt          DateTime        @default(now())

@@ -1966,6 +1966,9 @@ export const api = {
     request<IncomeResponse>('PATCH', `/v1/income/${encodeURIComponent(incomeId)}`, { profileId, body, ifMatchVersion: version }),
   redatePayment: (profileId: string, paymentId: string, body: UpdatePaymentRequest, version: string) =>
     request<Payment>('PATCH', `/v1/payments/${encodeURIComponent(paymentId)}`, { profileId, body, ifMatchVersion: version }),
+  /** MUT-1956 (ADR-558): write the chosen client to a Received recorded with no client (If-Match on the version read). */
+  linkPaymentClient: (profileId: string, paymentId: string, customerId: string, version: string) =>
+    request<Payment>('PUT', `/v1/payments/${encodeURIComponent(paymentId)}/client`, { profileId, body: { customerId }, ifMatchVersion: version }),
 
   // Profiles (MUT-182/183): session routes, no X-Mutaba3a-Profile header. Create carries an
   // attempt-scoped Idempotency-Key; the PATCH sends the version read when the edit opened.
