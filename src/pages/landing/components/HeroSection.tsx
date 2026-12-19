@@ -1,9 +1,9 @@
 import type { Ref } from 'react';
-import { useT } from '../../../lib/i18n';
+import { useLanguage } from '../../../lib/i18n';
 import { MOBILE_APP_LINKS, storeLinkUrl } from '../../../content/download-config';
 import { hostedPortalUrl } from '../../../lib/goHosted';
 import { ClientsListMock } from './mocks';
-import { AndroidIcon, IosIcon } from './PlatformIcons';
+import { StoreBadge } from './StoreBadge';
 import './HeroSection.css';
 
 interface HeroSectionProps {
@@ -23,7 +23,7 @@ interface HeroSectionProps {
  * it is "Request an account". Never a direct download.
  */
 export function HeroSection({ ctaRef, signupUrl = null, starter = false }: HeroSectionProps) {
-  const t = useT();
+  const { t, language } = useLanguage();
   const portalUrl = hostedPortalUrl();
   const iosUrl = storeLinkUrl(MOBILE_APP_LINKS.ios, 'mutaba3a-landing');
   const androidUrl = storeLinkUrl(MOBILE_APP_LINKS.android, 'mutaba3a-landing');
@@ -56,16 +56,10 @@ export function HeroSection({ ctaRef, signupUrl = null, starter = false }: HeroS
                 </a>
               )}
               {iosUrl && (
-                <a href={iosUrl} target="_blank" rel="noopener noreferrer" className="hero-cta-alt">
-                  <IosIcon size={18} />
-                  {t('landing.hero.ctaIos')}
-                </a>
+                <StoreBadge store="ios" href={iosUrl} language={language} />
               )}
               {androidUrl && (
-                <a href={androidUrl} target="_blank" rel="noopener noreferrer" className="hero-cta-alt">
-                  <AndroidIcon size={18} />
-                  {t('landing.hero.ctaAndroid')}
-                </a>
+                <StoreBadge store="android" href={androidUrl} language={language} />
               )}
             </div>
             {starter && <p className="hero-cta-note">{t('landing.hero.altNoteStarter')}</p>}

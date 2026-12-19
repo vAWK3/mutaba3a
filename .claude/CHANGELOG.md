@@ -1,3 +1,11 @@
+## 2026-12-19 - Website (MUT-2269, epic MUT-2248): official store badges everywhere the site offers the app
+
+- Why: Basel asked for the official App Store and Google Play badges in ar/he/en instead of text links.
+- Changed: `StoreBadge` (+ `storeBadgeSrc.ts`, `StoreBadge.css`) picks the unmodified badge by language (ar, he = Israel, en = US/UK), alt = store name, 48 px on a phone, 40 px on a desktop. Used by the site's app action (now also on desktop beside the QR) and the home's hero, phone and get-it sections. Badges themselves were already in `public/badges/`.
+- Files: `src/pages/landing/components/{StoreBadge,HeroSection,PhoneSection,GetItSection}.tsx`, `site/{AppCta.tsx,site.css}`, tests `__tests__/{StoreBadge,HeroSection,LandingPage}.test.tsx`, `qa/specs/web/site-tools.spec.ts` (app-cta).
+- Note: the home's old store-link texts (`landing.hero.ctaIos` etc.) are no longer shown; MUT-2260 rebuilds that section.
+- Not verified: the QA spec was not run (queue is priority-only for release QA).
+
 ## 2026-12-19 - Website (MUT-2256, epic MUT-2248): places data file and build check
 
 - Why: the places module (MUT-2273) may state only sourced facts; the door and the 14 files come first.
