@@ -666,6 +666,7 @@ const OPERATOR_OPERATIONS = [
   'GET /v1/operator/usage/overview',
   'GET /v1/operator/usage/people',
   'GET /v1/operator/accounts/{userId}/usage',
+  'GET /v1/operator/acquisition/summary',
   'GET /v1/operator/usage/routes',
   'GET /v1/operator/usage/export.csv',
   // MUT-580: the partner program on an account (referral, link, rotation, override).
