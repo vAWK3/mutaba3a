@@ -1060,7 +1060,6 @@ dashboard spec (`docs/analytics/books-check-dashboard.md`), the usability script
 
 ## MUT-615: mail preferences (API 1.248.0-mut615)
 
-- [ ] Server release applies migration `20261203130000_mut615_mail_prefs` (additive: `users.mailPrefs jsonb`). No flag, no new env var; nothing sends a categorised mail until MUT-612, 613, 614 or 1002 ship. The monthly summary's switch moved from You › Account to You › Notifications; its mail footer says so. Release the privacy policy (MUT-616) with or after this.
 
 ## MUT-1004: daily check-in on the portal (API 1.256.0-mut1004)
 
