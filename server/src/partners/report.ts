@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { guardFormula } from '../period-pack/csv.js';
+import { guardFormula } from '../period-pack/index.js';
 import type { CurrencyAmount, PaymentFacts, ReferralFact, ReferralFlags, ReferralSource } from '../repositories/ports.js';
 
 /**

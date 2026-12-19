@@ -1,5 +1,5 @@
 import type { IsoDate, IsoMonth } from '../dates.js';
-import { guardFormula } from '../period-pack/csv.js';
+import { guardFormula } from '../period-pack/index.js';
 import type { LedgerStore, RouteUsageTotal, UsageCounterRecord, UsagePeopleFilter, UsagePlanStanding, UsageRollupRow } from '../repositories/ports.js';
 import { meterView, type MeterView } from './caps.js';
 import { USAGE_METERS, type UsageKind, type UsagePlan } from './kinds.js';
