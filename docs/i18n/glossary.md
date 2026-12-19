@@ -187,7 +187,7 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | show-personal (P) | Show personal expenses | إظهار المصاريف الشخصية | הצג הוצאות אישיות | common | - | none: product word | - | - | Last row of the profile sheet while Personal is hidden (MUT-2121). |
 | personal-hidden (P) | Personal expenses hidden | تم إخفاء المصاريف الشخصية | הוצאות אישיות הוסתרו | common | - | none: product word | - | - | The toast after hiding, with Undo (MUT-2121). |
 | account (P) | Account | الحساب | חשבון | common | - | none: product word | - | - | The person's sign-in only. A bank account is bank-account. |
-| business | Business | مصلحة | עסק | common | - | none: gov.il ar uses صاحب مصلحة | ar: العمل, منشأة, نشاط تجاري, مكتب (as any business) · en: Company (as any business) | he: משרד, חברה, פירמה | Any business. Firm stays a plan name. Company is a legal form (company). |
+| business | Business | مصلحة | עסק | common | - | none: gov.il ar uses صاحب مصلحة | ar: العمل, منشأة, نشاط تجاري, مكتب (as any business) · en: Company (as any business) | he: משרד (as any business), חברה, פירמה | Any business. Firm stays a plan name. Company is a legal form (company). |
 | matter | Matter | الملف | עניין | common | - | none: MUT-1051 | he: תיק | ar: القضية, ملف قضائي | Until projects_v2 ships. Then project replaces it. |
 | project | Project | مشروع | פרויקט | common | - | none: MUT-1462 | - | - | Behind the projects_v2 flag. |
 | group (P) | Group | مجموعة | קבוצה | common | - | none: product word | - | he: אשכול, גוש |  |

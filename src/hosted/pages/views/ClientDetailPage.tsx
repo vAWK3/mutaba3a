@@ -27,6 +27,7 @@ import { StatementDrawer } from '../../components/ledger/StatementDrawer';
 import { PageHeader, StatusBadge } from './shared';
 import { IssueFirstActions, IssueFirstActionsSkeleton } from '../../components/IssueFirstActions';
 import { useIssueFirstLead } from '../../data/useIssueFirstLead';
+import { CustomerPayMethodsRow } from '../../components/payMethods/CustomerPayMethods';
 import { CustomerReminders } from '../../components/reminders/CustomerReminders';
 import { canRemind, remindersOn } from '../../data/reminderRules';
 
@@ -144,6 +145,7 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
           {tab === 'ledger' && remindersOn(features) && summary.data && (
             <CustomerReminders profile={profile} customerId={customerId} customerName={client.name} blocks={summary.data.currencies} lastRemindedAt={client.lastRemindedAt} canRemind={canRemind(profile, writable, features)} />
           )}
+          {tab === 'ledger' && <CustomerPayMethodsRow profile={profile} customerId={customerId} customerName={client.name} />}
           {tab === 'ledger' && (
             <QueryView queries={[summary]} data={summary.data} loading={<Skeleton strip />}>
               {() => (
