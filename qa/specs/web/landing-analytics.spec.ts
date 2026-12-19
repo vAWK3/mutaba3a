@@ -75,3 +75,24 @@ test('pressing a counted call to action sends landing_cta_clicked', { tag: '@web
     expect(click.properties).toMatchObject({ cta: 'app_store', surface: 'landing' });
   });
 });
+
+test('a visit says where it came from as two enums, never the referrer', { tag: '@web.landing-analytics.ref-kind' }, async ({ page, step, analytics, context }) => {
+  await actAsPerson(page);
+  await step('Open the home page from ChatGPT (utm_source=chatgpt.com)', async () => {
+    await openLanding(page, '/?utm_source=chatgpt.com');
+    expect((await nextEvent(analytics, 'landing_page_viewed')).properties).toMatchObject({ page_kind: 'home', ref_kind: 'ai', ai_source: 'chatgpt' });
+  });
+  await step('Nothing sent names the address, the query or a referrer', async () => {
+    const wire = JSON.stringify(analytics.events().filter((e) => e.event.startsWith('landing_')));
+    expect(wire).not.toContain('utm_source');
+    expect(wire).not.toContain('chatgpt.com');
+  });
+  await step('Open the home page with no referrer and no campaign: direct', async () => {
+    const other = await context.newPage();
+    await actAsPerson(other);
+    await other.goto('/');
+    await expect.poll(() => analytics.events().some((e) => e.event === 'landing_page_viewed' && e.properties.ref_kind === 'direct'), { timeout: 15_000 }).toBe(true);
+    const direct = analytics.events().find((e) => e.event === 'landing_page_viewed' && e.properties.ref_kind === 'direct');
+    expect(direct?.properties.ai_source).toBeUndefined();
+  });
+});

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { jsonLdFor } from '../../../src/pages/landing/seo/jsonLd.ts';
+import { sitePages } from '../../../src/pages/landing/seo/pages.ts';
 import { headTags } from '../../../src/pages/landing/seo/head.ts';
 import { firstReviewedOf, helpCatalog } from '../../../src/content/help/catalog.ts';
 import { helpSeoPages } from '../../../src/pages/landing/help/helpSeo.ts';
@@ -16,9 +17,9 @@ const EMAIL = 'help@example.test';
 const ctx = (over = {}) => ({ origin: ORIGIN, language: 'en', path: '/help/x', email: EMAIL, ...over });
 const types = (blocks) => blocks.map((b) => b['@type']);
 
-test('home: Organization and WebSite, no breadcrumbs', () => {
+test('home: Organization, SoftwareApplication and WebSite, no breadcrumbs', () => {
   const blocks = jsonLdFor({ kind: 'home' }, ctx({ path: '/', language: 'ar' }));
-  assert.deepEqual(types(blocks), ['Organization', 'WebSite']);
+  assert.deepEqual(types(blocks), ['Organization', ['MobileApplication', 'WebApplication'], 'WebSite']);
   assert.equal(blocks[0].name, 'MTB3A');
   assert.equal(blocks[0].alternateName, 'متابعة');
   assert.equal(blocks[0].email, EMAIL);
@@ -43,12 +44,37 @@ test('article: breadcrumb with positions and localized URLs, then Article; dates
   assert.equal('dateModified' in bare, false);
 });
 
-test('never FAQPage, HowTo or SoftwareApplication', () => {
+test('ADR-660: Organization sameAs, knowsLanguage and areaServed; the app has no rating, review or offer', () => {
+  const stores = ['https://apps.apple.com/x', 'https://play.google.com/y'];
+  const places = [{ name: 'Nazareth', type: 'City' }];
+  const [org, app] = jsonLdFor({ kind: 'home' }, ctx({ path: '/', language: 'ar', storeUrls: stores, places }));
+  assert.deepEqual(org.sameAs, stores);
+  assert.deepEqual(org.knowsLanguage, ['ar', 'he', 'en']);
+  assert.deepEqual(org.areaServed, [{ '@type': 'Country', name: 'IL' }, { '@type': 'City', name: 'Nazareth' }]);
+  assert.equal(app['@id'], `${ORIGIN}/#app`);
+  assert.equal(app.applicationCategory, 'BusinessApplication');
+  assert.equal(app.operatingSystem, 'iOS, Android, Web');
+  assert.deepEqual(app.inLanguage, ['ar', 'he', 'en']);
+  for (const key of ['aggregateRating', 'review', 'offers']) assert.equal(key in app, false);
+  const bare = jsonLdFor({ kind: 'home' }, ctx({ path: '/', language: 'ar' }))[0];
+  assert.equal('sameAs' in bare, false);
+  assert.deepEqual(bare.areaServed, [{ '@type': 'Country', name: 'IL' }]);
+});
+
+test('the structured data names no host outside the site and the store listings', () => {
+  const stores = ['https://apps.apple.com/x', 'https://play.google.com/y'];
+  const text = JSON.stringify(jsonLdFor({ kind: 'home' }, ctx({ path: '/', storeUrls: stores })));
+  const hosts = new Set([...text.matchAll(/https:\/\/([^/"]+)/g)].map((m) => m[1]));
+  assert.deepEqual([...hosts].sort(), ['apps.apple.com', 'example.test', 'play.google.com', 'schema.org']);
+});
+
+test('never HowTo, and never a rating, on any page type', () => {
   const all = [
     ...jsonLdFor({ kind: 'home' }, ctx({ path: '/' })),
     ...jsonLdFor({ kind: 'article', headline: 'T', trail: [{ name: 'a', path: '/' }, { name: 'b', path: '/help' }] }, ctx()),
   ];
-  for (const type of ['FAQPage', 'HowTo', 'SoftwareApplication']) assert.ok(!types(all).includes(type));
+  for (const type of ['HowTo', 'AggregateRating', 'Review']) assert.ok(!types(all).includes(type));
+  assert.ok(!JSON.stringify(all).includes('aggregateRating'));
 });
 
 test('invalid input throws: one-item trail, missing headline, bad date; undefined gives nothing', () => {
@@ -78,7 +104,7 @@ test('firstReviewedOf: the earliest dated review of the page', () => {
 
 test('prerender plan: every indexable help page has one Article and one BreadcrumbList; noindex pages and drafts-off have none', () => {
   const catalog = readHelpCatalog(join(ROOT, 'src/content/help'), { VITE_HELP_DRAFTS: '1' });
-  const dictionaries = { ar: loadDictionary(join(ROOT, 'src/lib/i18n/translations'), 'ar'), en: loadDictionary(join(ROOT, 'src/lib/i18n/translations'), 'en') };
+  const dictionaries = { ar: loadDictionary(join(ROOT, 'src/lib/i18n/translations'), 'ar'), en: loadDictionary(join(ROOT, 'src/lib/i18n/translations'), 'en'), he: loadDictionary(join(ROOT, 'src/lib/i18n/translations'), 'he') };
   const plan = prerenderPlan({ termsVersions: [], origin: ORIGIN, dictionaries, help: helpSeoPages(catalog) });
   const help = plan.filter((p) => p.page.path.startsWith('/help/'));
   assert.ok(help.length > 0);
@@ -88,10 +114,27 @@ test('prerender plan: every indexable help page has one Article and one Breadcru
     else assert.deepEqual(got.sort(), ['Article', 'BreadcrumbList'], entry.urlPath);
   }
   const home = plan.find((p) => p.urlPath === '/');
-  assert.deepEqual(types(home.head.jsonLd), ['Organization', 'WebSite']);
+  assert.deepEqual(types(home.head.jsonLd), ['Organization', ['MobileApplication', 'WebApplication'], 'WebSite']);
+  assert.ok(home.head.jsonLd[0].sameAs.length >= 1, 'the live store listings are sameAs');
   const index = plan.find((p) => p.urlPath === '/en/help');
   assert.deepEqual(types(index.head.jsonLd), ['BreadcrumbList']);
   assert.deepEqual(types(plan.find((p) => p.urlPath === '/he/help').head.jsonLd), [], 'Hebrew index has a one-item trail: none');
   const privacy = plan.find((p) => p.urlPath === '/privacy');
   assert.deepEqual(privacy.head.jsonLd, []);
+});
+
+test('MUT-2260: the home carries a FAQPage over every built answer, in its own language; with none built it carries none', () => {
+  const answer = { id: 'a', lastReviewed: '2026-12-01', text: { ar: { q: 'س', a: 'ج' }, en: { q: 'Q', a: 'A' }, he: { q: 'ש', a: 'ת' } } };
+  const home = (answers) => sitePages({ termsVersions: [], answers }).find((p) => p.path === '/');
+  const withAnswers = home({ built: [answer] });
+  assert.deepEqual(withAnswers.structured.en.faq, [{ q: 'Q', a: 'A' }]);
+  assert.deepEqual(withAnswers.structured.ar.faq, [{ q: 'س', a: 'ج' }]);
+  // MUT-2262: the Hebrew home carries its own FAQPage over the same answers
+  assert.deepEqual(withAnswers.structured.he.faq, [{ q: 'ש', a: 'ת' }]);
+  assert.ok(types(jsonLdFor(withAnswers.structured.he, ctx({ path: '/', language: 'he' }))).includes('FAQPage'));
+  assert.equal(withAnswers.lastmod, '2026-12-01');
+  assert.equal('faq' in home({ built: [] }).structured.en, false);
+  assert.ok(types(jsonLdFor(withAnswers.structured.en, ctx({ path: '/' }))).includes('FAQPage'));
+  const gated = { ...answer, text: { ...answer.text, en: { q: 'Can I issue an invoice?', a: 'Yes.' } } };
+  assert.equal('faq' in home({ built: [gated] }).structured.en, false, 'an answer the home may hide is not in its FAQPage');
 });

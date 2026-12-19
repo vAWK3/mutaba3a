@@ -11,7 +11,7 @@ describe('linkedLanguageOf (MUT-356, MUT-369)', () => {
 });
 
 describe('linkedLanguageOf and Hebrew (MUT-686)', () => {
-  it('reads ?lang=he only where the caller offers it: the website never does', () => {
+  it('reads ?lang=he only where the caller offers it: the legal pages never do', () => {
     expect(linkedLanguageOf('?lang=he')).toBeNull();
     expect(linkedLanguageOf('?lang=he', ['ar', 'he', 'en'])).toBe('he');
     expect(linkedLanguageOf('?lang=he', ['ar', 'en'])).toBeNull();

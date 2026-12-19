@@ -140,7 +140,7 @@
 
 /* Phones: 44px tap targets in the bar (Apple HIG) */
 @media (max-width: 640px) {
-  .landing-lang-toggle,
+  .landing-lang-option,
   .landing-header-cta {
     min-height: 44px;
   }
@@ -255,30 +255,37 @@ html:has(.landing-header) {
 .landing-lang-toggle {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  gap: var(--space-1);
+  padding: var(--space-1);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   color: var(--muted);
   font-size: var(--text-label);
+}
+
+.landing-lang-option {
+  padding: var(--space-1) var(--space-2);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: inherit;
+  font: inherit;
   cursor: pointer;
   transition:
     background-color 0.15s ease,
-    border-color 0.15s ease,
     scale var(--duration-press) var(--ease-spring);
 }
 
-.landing-lang-toggle:hover {
+.landing-lang-option:hover {
   background: var(--surface-hover);
-  border-color: var(--border-strong);
 }
 
-.landing-lang-toggle:active {
+.landing-lang-option:active {
   scale: var(--press-scale);
 }
 
-.landing-lang-toggle span.active {
+.landing-lang-option.active {
   color: var(--text);
   font-weight: var(--weight-medium);
 }
