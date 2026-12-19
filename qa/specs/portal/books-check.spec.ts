@@ -74,7 +74,7 @@ test('A batch is checked: the banner opens the report; Fix all, a one-tap fix an
 
   await step('Not a match moves it to Ignored; Restore lists it again', async () => {
     await page.getByRole('button', { name: /Bezeq.*Possible/ }).click();
-    await page.getByRole('complementary').getByRole('button', { name: 'Not a match' }).click();
+    await page.getByRole('complementary').getByRole('button', { name: 'Ignore', exact: true }).click();
     await expect(page.getByRole('button', { name: /Bezeq.*Possible/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'Ignored · 1' }).click();
     await page.getByRole('button', { name: 'Restore' }).click();
@@ -233,7 +233,7 @@ test('Copies and invoice + receipt pairs are flagged in the library and in revie
     await expect.poll(() => applyCalls(api, BC.copy)).toHaveLength(1);
     await expect(page.getByTestId('toast-live')).toHaveText(/Copy deleted/);
     // The review moved on to the next receipt and has no Expenses tabs: its back link returns to the library.
-    await page.getByRole('link', { name: /^\W*Receipts$/ }).click();
+    await page.getByRole('link', { name: /^\W*Documents$/ }).click();
     await expect(flag(5)).toHaveCount(0);
   });
 
@@ -242,7 +242,7 @@ test('Copies and invoice + receipt pairs are flagged in the library and in revie
     await expect.poll(() => api.calls('POST', new RegExp(`^/v1/books-check/findings/${BC.copy}/undo$`))).toHaveLength(1);
     // Undo returns to the copy's own review, with its question again.
     await expect(question.getByRole('heading', { name: 'This file was uploaded before' })).toBeVisible();
-    await page.getByRole('link', { name: /^\W*Receipts$/ }).click();
+    await page.getByRole('link', { name: /^\W*Documents$/ }).click();
     await expect(flag(5)).toHaveText('Copy');
   });
 
@@ -304,7 +304,8 @@ test('The same file in two profiles is a pair card: Keep in Personal deletes thi
     await expect(card()).toContainText('Same file');
     await expect(card()).toContainText('Nour Studio');
     await expect(card()).toContainText('Personal');
-    await expect(card().getByRole('button')).toHaveText([/Keep in Nour Studio/, /Keep in Personal/, /Both are right/]);
+    // MUT-2091: each record in the card is also a button that opens it over the page; the card's choices are the rest.
+    await expect(card().getByRole('button', { name: /^(Keep in|Both are right)/ })).toHaveText([/Keep in Nour Studio/, /Keep in Personal/, /Both are right/]);
   });
 
   await step('Press Keep in Personal: the card collapses and the toast names the deleted copy', async () => {
@@ -389,6 +390,11 @@ test('VAT at risk is one Books check row; Open lands on Needs receipt for the pe
     receipts: [],
     booksCheck: booksCheckWorld({
       findings: [{ id: 'aaaaaaaa-0000-4000-8000-0000000000f7', rule: 'R17', confidence: 'SUGGESTED', action: 'OPEN_NEEDS_RECEIPT', actionArgs: { periodKey: '2026-11', from: '2026-11-01', to: '2026-12-31' }, receiptIds: [], expenseIds: ids, candidates: [], subjectOn: '2026-12-31' }],
+      // MUT-2089: the server names every expense a finding lists; one it leaves out reads as gone (Changed since the check).
+      subjects: {
+        receipts: {},
+        expenses: Object.fromEntries(ids.map((id, i) => [id, { id, vendorName: `Supplier ${i + 1}`, amountMinor: '11700', currency: 'ILS', occurredOn: '2026-11-10', occurredTime: null, categoryId: null, hasReceipt: false, postedByBill: false }])),
+      },
     }),
   });
   await step('Open Books check', async () => {
