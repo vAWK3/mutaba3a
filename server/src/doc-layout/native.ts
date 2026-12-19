@@ -39,7 +39,7 @@ export function nativeLayoutOf(style: string | null | undefined): NativeLayout {
   return NATIVE_LAYOUTS[(style ?? '') as NativeStyle] ?? NATIVE_LAYOUTS.PROFESSIONAL;
 }
 
-const cm = (pt: number) => roundToStep(ptToCm(pt), PAGE_LAYOUT_BOUNDS.margin.step);
+const cm = (pt: number) => roundToStep(ptToCm(pt), PAGE_LAYOUT_BOUNDS.marginTop.step);
 
 /**
  * The style's native layout as a page layout record (A4, margins in cm rounded to the editor's step, STANDARD headings),

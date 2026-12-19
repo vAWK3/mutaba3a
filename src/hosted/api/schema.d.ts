@@ -81407,9 +81407,9 @@ export interface components {
             pageLayout?: {
                 /** @enum {string} */
                 pageSize: "A4" | "LETTER";
-                /** @description cm, 0.5–5, rounded to 0.1 */
+                /** @description cm, 0.9–5, rounded to 0.1 */
                 marginTop: number;
-                /** @description cm, 0.5–5, rounded to 0.1 */
+                /** @description cm, 1.8–5, rounded to 0.1 */
                 marginBottom: number;
                 /** @description cm, 0.5–5, rounded to 0.1 */
                 marginLeft: number;
@@ -89943,11 +89943,45 @@ export interface components {
             /** @description MUT-2298 (ADR-700): an owner saved the page layout. false (never saved, or reset) = MTB3A prints each document style’s own layout. Since 1.496.0-mut2105. */
             pageLayoutCustomised: boolean;
             effectivePageLayout: components["schemas"]["BrandPageLayout"] & unknown;
+            pageLayoutBounds: components["schemas"]["BrandPageLayoutBounds"];
             /** @description The issuer details’ version, for If-Match on PUT /v1/issuer and /v1/issuer/defaults; null before they exist. */
             issuerVersion: number | null;
             /** @description A brand pack from Malafat’s retired push is still kept: branding writes are 409 BRAND_IMPORT_PENDING until the import moves it (minutes). */
             importPending: boolean;
             tiers: components["schemas"]["BusinessBrandTiers"];
+        };
+        /** @description The range and step of each page-layout number: margins in cm (a minimum per side), the base size in pt, the line height. A written value is rounded to its step. MUT-1883 (ADR-542). Since 1.457.0-mut1883. */
+        BrandPageLayoutBounds: {
+            marginTop: {
+                min: number;
+                max: number;
+                step: number;
+            };
+            marginBottom: {
+                min: number;
+                max: number;
+                step: number;
+            };
+            marginLeft: {
+                min: number;
+                max: number;
+                step: number;
+            };
+            marginRight: {
+                min: number;
+                max: number;
+                step: number;
+            };
+            baseFontSize: {
+                min: number;
+                max: number;
+                step: number;
+            };
+            lineHeight: {
+                min: number;
+                max: number;
+                step: number;
+            };
         };
         BusinessBrandTiers: {
             /** @description Required to issue, still missing, in order. `contact` = neither a phone nor an email (a website alone does not count, MUT-1617). */
@@ -89999,9 +90033,9 @@ export interface components {
             pageLayout?: {
                 /** @enum {string} */
                 pageSize: "A4" | "LETTER";
-                /** @description cm, 0.5–5, rounded to 0.1 */
+                /** @description cm, 0.9–5, rounded to 0.1 */
                 marginTop: number;
-                /** @description cm, 0.5–5, rounded to 0.1 */
+                /** @description cm, 1.8–5, rounded to 0.1 */
                 marginBottom: number;
                 /** @description cm, 0.5–5, rounded to 0.1 */
                 marginLeft: number;

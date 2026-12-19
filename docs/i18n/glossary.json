@@ -6718,6 +6718,66 @@
     "note": "A line's quantity; with a unit on a delivery note (head رأس / ראש, kg كغم / ק״ג). MUT-2171."
   },
   {
+    "id": "page-and-font",
+    "en": "Page and font",
+    "ar": "الصفحة والخط",
+    "he": "עמוד וגופן",
+    "register": "common",
+    "official": "none: product word (MUT-2107)",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "note": "The editor of a business’s page size, margins, fonts and spacing (Branding › Documents)."
+  },
+  {
+    "id": "margins",
+    "en": "Margins",
+    "ar": "الهوامش",
+    "he": "שוליים",
+    "register": "common",
+    "official": "none: product word (MUT-2107)",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "note": "Top · Bottom · Right · Left: أعلى · أسفل · يمين · يسار; physical sides in every language."
+  },
+  {
+    "id": "line-spacing",
+    "en": "Line spacing",
+    "ar": "تباعد الأسطر",
+    "he": "מרווח שורות",
+    "register": "common",
+    "official": "none: product word (MUT-2107)",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "note": "Heading size is حجم العناوين / גודל כותרות; text size is حجم الخط / גודל גופן."
+  },
+  {
     "id": "linked-documents",
     "en": "Linked documents",
     "ar": "مستندات مرتبطة",
