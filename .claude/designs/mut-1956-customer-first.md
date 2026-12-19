@@ -1,6 +1,6 @@
 # MUT-1956: money received asks for the customer first (plan, copy, wireframes)
 
-Epic MUT-566 · Bug, Highest · planner, 2026-12-14 · **status: wireframes and copy wait for Basel** (Review Desk). Planning only: no product code, no UI code before Basel approves a wireframe and the copy. Decided already: **ADR-558** (Basel, 2026-12-14). Relates MUT-1951 (full Add client form, option C), MUT-1957 (result card, option B, approved), MUT-1952 (refusals), MUT-1177 (walk-in), MUT-660/661, MUT-1955.
+Epic MUT-566 · Bug, Highest · planner, 2026-12-14 · **status: built 2026-12-19 on option A (Basel's pick), ADR-705; Q2-Q8 on the recommendations; S1, S3a, S5 built; S3b, S4 not. Copy follows the glossary (Skip «تخطي (بيع خاص)», «إضافة الزبون إلى الدخل»), draft pending Basel.** Was: wireframes and copy wait for Basel (Review Desk). Planning only: no product code, no UI code before Basel approves a wireframe and the copy. Decided already: **ADR-558** (Basel, 2026-12-14). Relates MUT-1951 (full Add client form, option C), MUT-1957 (result card, option B, approved), MUT-1952 (refusals), MUT-1177 (walk-in), MUT-660/661, MUT-1955.
 
 Wireframes: `.claude/designs/mut-1956-wireframes/index.html` (option-a, option-b, option-c). Nine scenes each, portal beside the Flutter phone, Arabic RTL first, ar/en/he and light/dark.
 

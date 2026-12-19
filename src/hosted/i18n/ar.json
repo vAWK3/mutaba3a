@@ -6430,6 +6430,12 @@
       "showRow": "الفاتورة {number}، صادرة من جهة أخرى، لـ {client}",
       "removeFailed": "تعذّرت إزالة الفاتورة. حاول مجدداً."
     },
+    "customerFirst": {
+      "skip": "تخطي (بيع خاص)",
+      "privateSale": "بيع خاص",
+      "addToIncome": "إضافة الزبون إلى الدخل",
+      "incomeNoClient": "الدخل المسجّل بلا زبون"
+    },
     "documentsDue": {
       "title": "للإصدار",
       "tab": "للإصدار",

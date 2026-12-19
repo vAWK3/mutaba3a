@@ -513,6 +513,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-701 | MCP writes are capped per OAuth grant per 24 hours, counted from audit rows (MUT-2236, epic MUT-2232, 2026-12-19) | Accepted (technical, MUT-2235/2236, 2026-12-19; Basel approved the pen-test hardening plan). | 2026-12-19 |
 | ADR-702 | MCP consent narrows scopes, unverified apps are acknowledged, /mcp checks Origin and strikes (MUT-2237, epic MUT-2232, 2026-12-19) | Accepted (technical, MUT-2237, 2026-12-19; Basel approved the pen-test hardening plan). | 2026-12-19 |
 | ADR-703 | Site sign-ups are attributed from the link only: enums on the SIGNUP link and the account, one server event, no cookie (MUT-2266, MUT-2268, epic MUT-2248, 2026-12-19) | Accepted (technical, MUT-2266/2268 builder, 2026-12-19, on Basel's epic shape pick "stay cookieless, no banner" and the recommended lead definition; the number… | 2026-12-19 |
+| ADR-705 | Money received asks for the customer first in the issue drawer (option A); no-client Receiveds wait in To issue as NEEDS_CUSTOMER; the client is written to the income on a tap (MUT-1956, 2026-12-19) | Accepted (Basel picked option A, 2026-12-19; Q2-Q8 take the plan's recommendations as builder defaults, open for Basel to override). | 2026-12-19 |
 <!-- index:end -->
 
 ---
@@ -12340,4 +12341,17 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 4. The SIGNUP link keeps it (never inherited by a newer link, like the wanted plan); the redeem copies it to `users.acquisition` (nullable JSONB, operator-only) and the API sends `site_signup_attributed` once (the link is spent in the same transaction). A server event rather than a portal one: the account is created at the redeem, often in another tab or device than the sign-up ask, and the server is the one place that sees it exactly once.
 5. Leads (MUT-2268, recommended definition, pending Basel's confirmation): an account created with a site acquisition. Counted by `GET /v1/operator/acquisition/summary` and `/admin/v1/acquisition/summary` (counts only; first document = a DOCUMENT_ISSUED usage event; paying = a Stripe subscription active or past due). The weekly Pulse line is the summary's `line`, printed by `npm --prefix server run leads:week`; store taps are not leads.
 **Consequences.** A sign-up asked again from a tab without the parameters carries none. Accounts declined in review still counted one event. The phone's first open reads the Play install referrer the badges write (`utm_source=site&utm_medium=<page>`, MUT-2267) and sends `install_source`/`install_from`.
+
+## ADR-705: Money received asks for the customer first in the issue drawer (option A); no-client Receiveds wait in To issue; the client is written to the income on a tap (MUT-1956, 2026-12-19)
+
+**Status:** Accepted (Basel picked wireframe A on 2026-12-19; the plan's open questions Q2-Q8 were built on its recommendations, open for Basel to override). Builds ADR-558.
+
+**Context.** ADR-558 says money received asks for the customer first and a document goes to nobody only after an explicit Skip. The plan (`.claude/designs/mut-1956-customer-first.md`) offered three places for the step; Basel chose A.
+**Decision.**
+1. The step is the issue drawer's client field (portal) and the issue flow's Customer card (phone). The MUT-1957 card's NEEDS_CUSTOMER state has one action, Choose a client, which opens the drawer for the entry with no client.
+2. Skip (private sale) shows only where `customerSkipAllowed`: a receipt, or an invoice-receipt from a Received; never with a Malafat matter or a quote's locked client. A type switch to one without it clears the Skip. A standalone receipt asks too (Q2).
+3. A document for an entry must name the entry's client (409 ENTRY_MISMATCH), so for a no-client Received the chosen client is written to the income by an explicit tap («إضافة الزبون إلى الدخل», `PUT /v1/payments/{id}/client`); Issue waits for it (Q3). The route now works on the person's own profiles for whoever issues there (owners and a Bookkeeper); Malafat firms keep MUT-712's rule.
+4. No migration (S3a, Q5, Q8): `documentsDue` lists an open captured Received with no customer as a non-issuable item, reason `NEEDS_CUSTOMER`, under No client; Issue all never takes it. A skipped sale is not stored; with Later it waits Without document and appears again under No client, asking again.
+5. Not now: S4 (refusing an issue with no customer and no Skip) waits for the phone's minimum build and goes behind a flag (Q7); offline phone saves get the step on sync (Q6).
+**Consequences.** To issue's count includes no-client Receiveds. An older client that reads an unknown `DueReason` treats the item as not issuable. Analytics 2.212.0 counts the step (`customer_step_*`, `document_issued.buyer_step` with `none`).
 

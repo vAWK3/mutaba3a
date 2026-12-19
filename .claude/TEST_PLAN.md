@@ -1,3 +1,9 @@
+## MUT-1956 (customer first, server + portal + local)
+- Server unit: `server/src/issuing/__tests__/documents-due.test.ts` (NEEDS_CUSTOMER item per preference and dealer type; not listed when not for invoice, documented, attached, reversed, receipt number, integration; currency reason kept; No client last). Routes: `server/src/__tests__/income-routes.test.ts` (own-profile link once, stale version, other profile's client, Bookkeeper yes / Submitter no, ALREADY_LINKED), `routes-documents-due.test.ts` (No client group, Issue all refuses NEEDS_CUSTOMER with WAITS NOT_ISSUABLE), `routes-next-step.test.ts` (the no-client Received waits in To issue).
+- Local mode: `src/hosted/local/__tests__/customerFirst.test.ts` (the link route signed out).
+- Portal: `src/hosted/pages/__tests__/CustomerFirst.test.tsx` (No client row without Issue all; choose then Add the client to the income gates Issue; Skip sends skipCustomer; un-skip; failed link; closed event; standalone receipt Skip vs tax invoice; standalone invoice-receipt has none), `NextStepResult.test.tsx` and `IncomeCaptureDrawer.test.tsx` (NEEDS_CUSTOMER is one Choose a client button opening the drawer with no client).
+- Release-QA (not run): `qa/features/portal/issuing.yaml` `customer-first-*` (9) with specs in `qa/specs/portal/issuing.spec.ts`.
+
 ## MUT-2245 (pen-test account script, server)
 - Unit: `server/src/scripts/__tests__/pentest-accounts.test.ts` (dry run by default and calls nothing; sandbox domain only, free-mail refused; `--apply` needs `--url`, retyped host, `--allow-production` for a production host, the admin token; accountant via `accountant-create`; relations phase needs ids and ends with `firm-enable`; teardown disables and signs out every account). No live run: the script was not pointed at any API.
 ## MUT-2277 (set ways to pay, portal)

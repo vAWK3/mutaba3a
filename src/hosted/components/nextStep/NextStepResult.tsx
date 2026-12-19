@@ -27,8 +27,8 @@ export interface NextStepOutcome {
   payment?: { id: string; customerId: string | null };
   /** OFFER: open the issue flow for the entry or bundle just saved (the profile's issue drawer). */
   openIssue?: (offer: NextStep['offers'][number]) => void;
-  /** NEEDS_CUSTOMER: the seam MUT-1956 builds its customer step on (see NextStepCard). */
-  onCustomerChosen?: (customerId: string) => void;
+  /** NEEDS_CUSTOMER (MUT-1956, option A): Choose a client opens the issue drawer on its customer step. */
+  onChooseCustomer?: () => void;
 }
 
 export function NextStepResult({ profileId, outcome }: { profileId: string; outcome: NextStepOutcome }) {
@@ -75,7 +75,7 @@ export function NextStepResult({ profileId, outcome }: { profileId: string; outc
       onIssue={onIssue}
       onLater={later}
       onLeave={outcome.onDone}
-      onCustomerChosen={outcome.onCustomerChosen}
+      onChooseCustomer={outcome.onChooseCustomer}
     />
   );
 }

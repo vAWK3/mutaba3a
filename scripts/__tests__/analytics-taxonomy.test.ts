@@ -701,6 +701,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       no_receipt_bucket_opened: ['portal', 'ios', 'android'],
       allocation_manual_entered: ['portal', 'ios', 'android'],
       allocation_step_abandoned: ['portal', 'ios', 'android'],
+      customer_step_shown: ['portal', 'ios', 'android'],
+      customer_step_done: ['portal', 'ios', 'android'],
+      customer_step_closed: ['portal', 'ios', 'android'],
       allocation_skipped_shown: ['portal', 'ios', 'android'],
       issue_client_form_opened: ['portal', 'ios', 'android'],
       issue_client_form_closed: ['portal', 'ios', 'android'],
@@ -1218,7 +1221,8 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
       type_source: ['preference', 'last_to_client', 'last_by_business', 'profile_preference', 'default', 'preset', 'chosen', 'next_step'],
       type_kept: 'boolean',
       suggested_type: [...DOC_TYPES, 'none'],
-      buyer_step: ['chosen', 'added', 'skipped', 'preset'],
+      // MUT-1956 (2.212.0): none = no customer and no Skip; sent on every issue.
+      buyer_step: ['chosen', 'added', 'skipped', 'preset', 'none'],
       // MUT-2167/MUT-2168 (2.185.0, ADR-642): a tax invoice for a receipt or for a transaction invoice's open amount.
       applies_to_type: ['receipt', 'transaction_invoice'],
       // MUT-2143 / MUT-2171 (2.188.0, 2.189.0): a delivery note's facts, as booleans, buckets and a count only.

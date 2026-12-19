@@ -60,7 +60,7 @@ features:
       - The drawer shows Default values with IBM Plex selected and no Reset
       - The field reads 0.9 and "From 0.9 to 5 cm" shows under it
       - The preview is drawn again with the unsaved layout
-      - "2 pages" shows at 2.0 and is gone at 1.4
+      - '"2 pages" shows at 2.0 and is gone at 1.4'
       - The drawer closes, Saved shows, the row reads "A4 · IBM Plex 11 · Formal" and the PUT carries the layout with If-Match
   - id: page-layout-reset
     title: An owner resets the page and font, undoes it, and keeps a draft through a close
@@ -93,6 +93,6 @@ features:
       - Press Save mine
       - Repeat the conflict and press Show saved
     expect:
-      - "Someone else saved changes just now." shows and Bottom is still 3
+      - '"Someone else saved changes just now." shows and Bottom is still 3'
       - Saved shows and the row is updated
       - The saved values show in the form

@@ -6063,6 +6063,12 @@
       "showRow": "Invoice {number}, issued elsewhere, for {client}",
       "removeFailed": "The invoice could not be removed. Try again."
     },
+    "customerFirst": {
+      "skip": "Skip (private sale)",
+      "privateSale": "Private sale",
+      "addToIncome": "Add the client to the income",
+      "incomeNoClient": "The income is recorded with no client"
+    },
     "documentsDue": {
       "title": "To issue",
       "tab": "To issue",

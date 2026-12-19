@@ -362,7 +362,7 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
                         {/* MUT-2077: the second fact of the backing line (the badge is the first): where the money stands. */}
                         {businessTerms && view === 'to-issue' && stateOf(item) && <span data-testid={`due-state-${item.entry.id}`}> · {stateOf(item)}</span>}
                       </span>
-                      {view === 'to-issue' && item.action !== 'ATTACH' && item.reason && <span className="hp-due-why">{t(`hosted.documentsDue.reasons.${item.reason}`)}</span>}
+                      {view === 'to-issue' && item.action !== 'ATTACH' && item.reason && item.reason !== 'NEEDS_CUSTOMER' && <span className="hp-due-why">{t(`hosted.documentsDue.reasons.${item.reason}`)}</span>}
                     </div>
                     <bdi className="hp-due-amount hp-num">{formatDecimal(item.amount, item.currency as Currency, language)}</bdi>
                     {writable && (
@@ -389,6 +389,16 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
                           <Button size="sm" variant="secondary" onClick={() => openIssue(item)} data-testid={`due-issue-${item.entry.id}`}>
                             {t('hosted.documentsDue.issue')}
                           </Button>
+                        ) : item.reason === 'NEEDS_CUSTOMER' ? (
+                          // MUT-1956 (S3a): a Received with no client opens the issue drawer on its customer step.
+                          <>
+                            <Button size="sm" variant="secondary" onClick={() => openIssue(item)} data-testid={`due-choose-client-${item.entry.id}`}>
+                              {t('hosted.income.clientPlaceholder')}
+                            </Button>
+                            <button type="button" className="hp-link-button press" onClick={() => markOne(item, true)} data-testid={`due-nfi-${item.entry.id}`}>
+                              {t('hosted.documentsDue.notForInvoice')}
+                            </button>
+                          </>
                         ) : (
                           <>
                             <button type="button" className="hp-link-button press" onClick={() => openAttach(item)}>
