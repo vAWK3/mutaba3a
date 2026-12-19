@@ -873,6 +873,8 @@ export interface DueSeed {
   held?: boolean;
   /** MUT-2077: where the money behind the entry stands (the server's `backing`); absent for an older server. */
   backing?: { state: 'PARTLY_COLLECTED' | 'COLLECTED' | 'TO_COLLECT'; remaining?: string; gross?: string };
+  /** MUT-1956 (S3b): a Received the person pressed Skip for: issuable with no client, in its own group. */
+  privateSale?: boolean;
 }
 
 /** MUT-646: one profile's invoicing setup, as the server keeps it. */
@@ -1708,7 +1710,7 @@ export class FakeApi {
     const elsewhere = this.profiles.find((p) => p.stub.id === e.headers['x-mutaba3a-profile'])?.stub.issuesInvoicesElsewhere === true;
     if (elsewhere && e.method === 'GET' && id === 'count') return json({ total: 0 });
     if (elsewhere && e.method === 'GET' && !id && q('view') !== 'not-for-invoice') return json({ view: 'to-issue', groups: [], counts: { total: 0, byKind: {} } });
-    const wire = (d: DueSeed, marked: boolean) => ({ kind: marked ? null : d.kind, entry: d.entry, customerId: d.customerId, amount: d.amount, currency: d.currency ?? 'ILS', date: d.date, issuable: !marked && d.issuable !== false, reason: marked ? null : (d.reason ?? null), appliesToDocumentId: null, ...(d.backing ? { backing: d.backing } : {}), hold: !marked && this.heldEntries.has(d.entry.id) ? { heldKey: `hold-${d.entry.id}`, status: 'HELD' } : null });
+    const wire = (d: DueSeed, marked: boolean) => ({ kind: marked ? null : d.kind, entry: d.entry, customerId: d.customerId, amount: d.amount, currency: d.currency ?? 'ILS', date: d.date, issuable: !marked && d.issuable !== false, reason: marked ? null : (d.reason ?? null), appliesToDocumentId: null, ...(d.privateSale ? { privateSale: true } : {}), ...(d.backing ? { backing: d.backing } : {}), hold: !marked && this.heldEntries.has(d.entry.id) ? { heldKey: `hold-${d.entry.id}`, status: 'HELD' } : null });
     const body = (e.body ?? {}) as { items?: Array<{ kind: string; id: string }>; value?: boolean; customerId?: string | null };
     const same = (d: DueSeed, r: { kind: string; id: string }) => d.entry.id === r.id && d.entry.kind === r.kind;
     if (e.method === 'GET' && id === 'count') return json({ total: this.due.items.length });
@@ -1717,10 +1719,12 @@ export class FakeApi {
       const months = Number(q('olderThanMonths') ?? '0');
       const cutoff = months ? (() => { const d = new Date(`${this.today}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - months); return d.toISOString().slice(0, 10); })() : null;
       const list = (view === 'to-issue' ? this.due.items : this.due.marked).filter((d) => !cutoff || d.date < cutoff);
-      const groups: Array<{ customerId: string | null; items: Json[] }> = [];
+      const groups: Array<{ customerId: string | null; privateSale: boolean; items: Json[] }> = [];
       for (const d of list) {
-        let g = groups.find((x) => x.customerId === d.customerId);
-        if (!g) groups.push((g = { customerId: d.customerId, items: [] }));
+        // MUT-1956 (S3b): private sales and No client are two groups with no client.
+        const privateSale = d.customerId === null && d.privateSale === true;
+        let g = groups.find((x) => x.customerId === d.customerId && x.privateSale === privateSale);
+        if (!g) groups.push((g = { customerId: d.customerId, privateSale, items: [] }));
         g.items.push(wire(d, view === 'not-for-invoice') as unknown as Json);
       }
       return json({ view, groups, counts: { total: list.length, byKind: {} } });

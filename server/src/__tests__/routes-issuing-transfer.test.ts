@@ -115,7 +115,7 @@ describe('the transfer details on an issued document (MUT-1607)', () => {
     expect(await refused({ details: { bankCode: '10', ...TYPED, iban: IL_IBAN } })).toEqual({ status: 422, reason: 'IBAN_MISMATCH' });
     expect(await refused({ details: { bankCode: 'xx', ...TYPED } })).toEqual({ status: 422, reason: 'BANK_DETAILS_INVALID' });
     expect((await w.issue(w.invoice({ transfer: {} }))).status).toBe(422);
-    const receipt = { docType: 'RECEIPT', documentDate: '2026-11-05', currency: 'ILS', language: 'en', payment: { method: 'BANK', receivedOn: '2026-11-05' }, lines: [{ description: 'Payment', kind: 'SERVICE', quantity: '1', unitPrice: '500.00' }] };
+    const receipt = { docType: 'RECEIPT', skipCustomer: true, documentDate: '2026-11-05', currency: 'ILS', language: 'en', payment: { method: 'BANK', receivedOn: '2026-11-05' }, lines: [{ description: 'Payment', kind: 'SERVICE', quantity: '1', unitPrice: '500.00' }] };
     expect(await w.reason(await w.issue({ ...receipt, transfer: { details: { bankCode: '10', ...TYPED } } }))).toEqual({ status: 422, reason: 'TRANSFER_NOT_FOR_TYPE' });
     const off = await world(false);
     expect(await off.reason(await off.issue(off.invoice({ transfer: { details: { bankCode: '10', ...TYPED } } })))).toEqual({ status: 422, reason: 'FEATURE_OFF' });
@@ -136,7 +136,7 @@ describe('the transfer details on an issued document (MUT-1607)', () => {
     const printed = await printedOf(w);
     expect(await w.reason(await w.issue(w.invoice({ transfer: { paymentAccountId: card.id } })))).toEqual({ status: 422, reason: 'TRANSFER_ACCOUNT_INVALID' });
     expect(await w.reason(await w.issue(w.invoice({ transfer: { paymentAccountId: '00000000-0000-4000-8000-000000000099' } })))).toEqual({ status: 422, reason: 'TRANSFER_ACCOUNT_INVALID' });
-    const receipt = { docType: 'RECEIPT', documentDate: '2026-11-05', currency: 'ILS', language: 'en', payment: { method: 'BANK', receivedOn: '2026-11-05' }, lines: [{ description: 'Payment', kind: 'SERVICE', quantity: '1', unitPrice: '500.00' }] };
+    const receipt = { docType: 'RECEIPT', skipCustomer: true, documentDate: '2026-11-05', currency: 'ILS', language: 'en', payment: { method: 'BANK', receivedOn: '2026-11-05' }, lines: [{ description: 'Payment', kind: 'SERVICE', quantity: '1', unitPrice: '500.00' }] };
     expect(await w.reason(await w.issue({ ...receipt, transfer: { paymentAccountId: printed.id } }))).toEqual({ status: 422, reason: 'TRANSFER_NOT_FOR_TYPE' });
     expect(await w.reason(await w.issue({ ...receipt, transfer: null }))).toEqual({ status: 422, reason: 'TRANSFER_NOT_FOR_TYPE' });
     expect((await w.issued(receipt)).issuer.transfer).toBeUndefined();

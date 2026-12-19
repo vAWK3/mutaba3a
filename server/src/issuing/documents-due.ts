@@ -53,6 +53,8 @@ export interface DuePaymentInput {
   notForInvoice: boolean;
   /** MUT-481: a receipt issued elsewhere; it settles a receipt only. */
   receiptNumber: string | null;
+  /** MUT-1956 (S3b, ADR-705): the person pressed Skip (a private sale) for this Received with no client. */
+  privateSale?: boolean;
   /**
    * A document for the whole payment is linked to it, or to the payment it corrected (`IssuedDocument.paymentId` with no
    * `shareReceivableId`).
@@ -95,6 +97,8 @@ export interface DueItem {
   linkOnly: boolean;
   /** MUT-85 (ADR-372): a lump sum's per-entry document: the Owed whose share of the Received this item is. */
   shareOf?: string;
+  /** MUT-1956 (S3b): a private sale (Skip already pressed): issuable with no customer, issued with `skipCustomer`. */
+  privateSale?: boolean;
 }
 
 /** The input plus the issuer's pack (MUT-741): only the currencies it issues in are asked. */
@@ -193,14 +197,18 @@ function counted(p: DuePaymentInput): boolean {
 }
 
 /**
- * MUT-1956 (S3a, no migration): an open Received the person recorded (CAPTURE) with no customer still waits in To issue, as one item that can't be
- * issued as it stands (reason NEEDS_CUSTOMER): the person chooses a customer (or presses Skip) in the issue form. Issue
- * all never takes it. The kind is what a Received takes: an exempt dealer's receipt, else an invoice-receipt.
+ * MUT-1956 (S3a): an open Received the person recorded (CAPTURE) with no customer still waits in To issue, as one item
+ * that can't be issued as it stands (reason NEEDS_CUSTOMER): the person chooses a customer (or presses Skip) in the issue
+ * form, and Issue all never takes it. S3b (ADR-705, Basel 2026-12-19): once Skip was pressed (`privateSale`), it is a
+ * private sale: issuable with no customer, Issue all included, issued with `skipCustomer`. The kind is what a Received
+ * takes: an exempt dealer's receipt, else an invoice-receipt.
  */
 function customerlessDue(input: DueContext, p: DuePaymentInput): DueItem[] {
   if (p.customerId !== null || p.origin !== 'CAPTURE' || !openEntry(p) || p.receiptNumber || p.allocations.length > 0) return [];
   const kind: DueKind = input.dealerType === 'EXEMPT' ? 'RECEIPT' : 'TAX_INVOICE_RECEIPT';
-  return [paymentItem(p, kind, p.amountMinor, true, currencyReason(input, p.currency) ?? 'NEEDS_CUSTOMER')];
+  const currency = currencyReason(input, p.currency);
+  if (p.privateSale) return [{ ...paymentItem(p, kind, p.amountMinor, true, currency), privateSale: true }];
+  return [paymentItem(p, kind, p.amountMinor, true, currency ?? 'NEEDS_CUSTOMER')];
 }
 
 function exemptPaymentDue(input: DueContext, p: DuePaymentInput, byId: ReadonlyMap<string, DueReceivableInput>): DueItem[] {

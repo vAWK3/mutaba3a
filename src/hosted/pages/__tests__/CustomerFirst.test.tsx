@@ -22,6 +22,7 @@ const READY: IssuingSetup = { steps: { details: 'done', logo: 'later', defaults:
 const ISSUER = { legalName: 'Studio', vatId: '516123452', country: 'IL', dealerType: 'COMPANY', address: null, city: null, phone: null, email: null, website: null, ink: 'BLACK', documentStyle: 'PROFESSIONAL', pricesIncludeVat: true, defaultLanguage: 'en', paymentTermsDays: 30, bankDetails: null, footerNote: null, version: 1 };
 const E1 = 'e0000000-0000-4000-8000-000000000001';
 const E2 = 'e0000000-0000-4000-8000-000000000002';
+const E3 = 'e0000000-0000-4000-8000-000000000003';
 
 const item = (id: string, over: Partial<DueItem> = {}): DueItem => ({
   kind: 'TAX_INVOICE_RECEIPT',
@@ -43,8 +44,10 @@ const DUE: DocumentsDue = {
   groups: [
     { customerId: null, items: [item(E1, { customerId: null, issuable: false, reason: 'NEEDS_CUSTOMER' })], issueAll: 0 },
     { customerId: C1, items: [item(E2, { amount: '900.00' })], issueAll: 1 },
+    // MUT-1956 (S3b): a sale the person pressed Skip for waits as a private sale, issuable.
+    { customerId: null, privateSale: true, items: [item(E3, { customerId: null, amount: '350.00', privateSale: true })], issueAll: 1 },
   ],
-  counts: { total: 2, byKind: { TAX_INVOICE_RECEIPT: 2 } },
+  counts: { total: 3, byKind: { TAX_INVOICE_RECEIPT: 3 } },
 };
 
 beforeEach(() => {
@@ -204,5 +207,38 @@ describe('a New document asks for the customer too (MUT-1956, Q2)', () => {
     const drawer = await openNew(user);
     await user.click(drawer.getByRole('radio', { name: /^Tax invoice\/receipt/ }));
     expect(drawer.queryByTestId('issue-skip-customer')).toBeNull();
+  });
+});
+
+describe('a stored private sale (MUT-1956, S3b)', () => {
+  it('waits in its own Private sale group, before No client, and Issue all issues it as private sales', async () => {
+    const { user, api } = portal(TO_ISSUE, {
+      'POST /v1/documents-due/issue': (r) => {
+        const body = r.body as { items: Array<{ kind: string; id: string }> };
+        return ok({ results: body.items.map((entry) => ({ entry, status: 'issued', reason: null, document: null })), issued: body.items.length });
+      },
+    });
+    const groups = await screen.findAllByTestId(/^due-group-/);
+    expect(groups.map((g) => within(g).getByRole('heading', { level: 3 }).textContent)).toEqual(['Al-Quds Bakery', 'Private sale', 'No client']);
+    const group = screen.getByTestId('due-group-private');
+    await user.click(within(group).getByTestId('due-issue-all-private'));
+    await user.click(screen.getByRole('button', { name: 'Issue 1' }));
+    await waitFor(() => expect(api.count('POST /v1/documents-due/issue')).toBe(1));
+    const body = api.calls.find((c) => c.method === 'POST' && c.url.pathname === '/v1/documents-due/issue')!.body;
+    expect(body).toEqual({ customerId: null, privateSale: true, items: [{ kind: 'received', id: E3 }] });
+  });
+
+  it('its Issue opens the drawer with Skip already pressed, and the issue says skipCustomer', async () => {
+    const { user, api } = portal(TO_ISSUE);
+    const group = await screen.findByTestId('due-group-private');
+    await user.click(within(group).getByTestId(`due-issue-${E3}`));
+    const drawer = within(await screen.findByRole('dialog', { name: 'Issue a document' }));
+    expect(drawer.getByTestId('issue-private-sale')).toHaveTextContent('Private sale');
+    await waitFor(() => expect(screen.getByTestId('issue-submit')).toBeEnabled());
+    await user.click(screen.getByTestId('issue-submit'));
+    await waitFor(() => expect(api.count('POST /v1/issued-documents')).toBe(1));
+    const sent = api.calls.find((c) => c.method === 'POST' && c.url.pathname === '/v1/issued-documents')!.body as Record<string, unknown>;
+    expect(sent).toMatchObject({ skipCustomer: true, fromEntry: { kind: 'received', id: E3 } });
+    expect(sent).not.toHaveProperty('customerId');
   });
 });

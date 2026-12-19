@@ -202,6 +202,13 @@ describe('documentsDue: payments (Received)', () => {
     expect(documentsDue(input({ dealerType: 'EXEMPT', payments: [paid({ customerId: null })] }), IL_PACK).map((i) => `${i.kind}:${i.reason}`)).toEqual(['RECEIPT:NEEDS_CUSTOMER']);
   });
 
+  it('MUT-1956 (S3b): a no-client Received the person skipped is an issuable private sale', () => {
+    const [item] = documentsDue(input({ payments: [paid({ customerId: null, privateSale: true })] }), IL_PACK);
+    expect(item).toMatchObject({ kind: 'TAX_INVOICE_RECEIPT', customerId: null, issuable: true, privateSale: true, linkOnly: true });
+    expect(item).not.toHaveProperty('reason');
+    expect(documentsDue(input({ dealerType: 'EXEMPT', payments: [paid({ customerId: null, privateSale: true })] }), IL_PACK).map((i) => `${i.kind}:${i.issuable}`)).toEqual(['RECEIPT:true']);
+  });
+
   it('MUT-1956: a no-client Received not for invoice, documented, attached, reversed, carrying a receipt number, or recorded elsewhere is not listed', () => {
     for (const over of [{ notForInvoice: true }, { documented: true }, { externalInvoice: true }, { status: 'REVERSED' as const }, { receiptNumber: '77' }, { origin: 'INTEGRATION' as const }]) {
       expect(documentsDue(input({ payments: [paid({ customerId: null, ...over })] }), IL_PACK)).toEqual([]);

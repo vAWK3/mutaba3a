@@ -387,3 +387,28 @@ features:
     expect:
       - The refusal shows in the drawer; the draft and the chosen client stay
       - The Received keeps Client 1
+  # MUT-1956 round 2 (Basel 2026-12-19, Q5 yes): a Skip is remembered as a private sale; written, not run (sprint).
+  - id: customer-first-private-sale-issue-all
+    title: A sale skipped for its customer waits in To issue as Private sale, and Issue all issues it with no client
+    tier: secondary
+    tickets: [MUT-1956]
+    paths:
+      - src/hosted/pages/views/DocumentsDuePage.tsx
+      - src/hosted/data/documentsDueQueries.ts
+    steps:
+      - Open Documents › To issue
+      - Choose Issue all on the Private sale group and confirm
+    expect:
+      - Private sale is its own group, apart from No client, with Issue all
+      - The call names the private sales (customerId null, privateSale true) and the toast says the documents were issued
+  - id: customer-first-private-sale-row
+    title: Issue on a private sale opens the drawer with Skip already pressed
+    tier: secondary
+    tickets: [MUT-1956]
+    steps:
+      - Open Documents › To issue and choose Issue on the row under Private sale
+      - Issue the tax invoice/receipt
+    expect:
+      - The client field reads Private sale
+      - The issue request carries skipCustomer and no client
+

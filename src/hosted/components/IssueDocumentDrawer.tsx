@@ -85,6 +85,8 @@ import { stepTitleKey } from '../pages/invoicing/setupSteps';
  */
 export interface IssueStart {
   customerId?: string;
+  /** MUT-1956 (S3b): a private sale from To issue: Skip was pressed already, so the drawer opens with it. */
+  skipCustomer?: boolean;
   docType?: IssuedDocType;
   /** A credit note: the tax invoice it credits (its lines come too). */
   originalId?: string;
@@ -202,7 +204,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
 
   const [customerId, setCustomerId] = useState(start.customerId ?? '');
   // MUT-1956: Skip (a private sale) pressed on the customer step; it counts only while the type allows it and no client is chosen.
-  const [skipPressed, setSkipped] = useState(false);
+  const [skipPressed, setSkipped] = useState(start.skipCustomer === true);
   // MUT-727 (ux F3): on a Malafat firm a free-standing document needs a client and a matter; the matter fills the client, and a client change clears a matter of another client.
   const managed = isManagedInMalafat(setup.data);
   const needsMatter = managed && !start.fromEntry && !start.originalId && !start.appliesToDocumentId;

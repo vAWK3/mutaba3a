@@ -2772,7 +2772,7 @@ export class PrismaLedgerStore implements LedgerStore {
         preferencesOf(this.prisma, organizationId),
         this.prisma.$queryRaw<DuePaymentRow[]>`
           SELECT p."id", p."number", p."customerId", p."origin"::text AS "origin", p."status"::text AS "status", p."currency", p."amountMinor", p."receivedOn",
-                 p."notForInvoice", p."receiptNumber",
+                 p."notForInvoice", p."receiptNumber", p."privateSale",
                  EXISTS (SELECT 1 FROM "external_invoices" x WHERE x."organizationId" = p."organizationId" AND x."entryKind" = 'RECEIVED' AND x."entryId" = p."id" AND x."removedAt" IS NULL) AS "externalInvoice"
           FROM "payments" p
           WHERE p."organizationId" = ${organizationId}::uuid AND p."status" = 'POSTED' AND p."origin" <> 'ISSUED_DOCUMENT'
@@ -5653,11 +5653,15 @@ export class PrismaLedgerStore implements LedgerStore {
       ),
     linkCustomer: (organizationId, paymentId, expectedVersion, customerId, at) =>
       this.prisma.$transaction(async (tx): Promise<UpdateResult<PaymentRecord>> => {
-        const { count } = await tx.payment.updateMany({ where: { id: paymentId, organizationId, status: 'POSTED', customerId: null, allocatedMinor: 0n, version: expectedVersion }, data: { customerId, version: { increment: 1 }, updatedAt: at } });
+        // MUT-1956: a client chosen later ends a private sale.
+        const { count } = await tx.payment.updateMany({ where: { id: paymentId, organizationId, status: 'POSTED', customerId: null, allocatedMinor: 0n, version: expectedVersion }, data: { customerId, privateSale: false, version: { increment: 1 }, updatedAt: at } });
         const record = await tx.payment.findFirst({ where: { id: paymentId, organizationId } });
         if (!record) return { kind: 'not_found' };
         return count === 1 ? { kind: 'updated', record } : { kind: 'stale', record };
       }),
+    markPrivateSale: async (organizationId, paymentId, at) => {
+      await this.prisma.payment.updateMany({ where: { id: paymentId, organizationId, status: 'POSTED', customerId: null }, data: { privateSale: true, updatedAt: at } });
+    },
     // One transaction, so the record returned (and audited) is the one this write produced (MUT-481 review 3).
     setReceiptNumber: (organizationId, paymentId, expectedVersion, receiptNumber, at) =>
       this.prisma.$transaction(async (tx): Promise<UpdateResult<PaymentRecord>> => {

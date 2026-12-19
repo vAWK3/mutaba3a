@@ -77904,8 +77904,11 @@ export interface components {
              * @enum {string|null}
              */
             place: "TO_ISSUE" | "WITHOUT_DOCUMENT" | null;
-            /** @enum {string|null} */
-            why: "LATER" | "HELD" | "FAILED" | "SETUP_INCOMPLETE" | "OFFER_OFF" | "TAX_INVOICE_FIRST" | "NO_DOCUMENT" | "NOT_FOR_INVOICE" | "NOT_ISSUABLE" | "NO_CUSTOMER" | null;
+            /**
+             * @description MUT-1956 (S3b, since 1.500.0-mut1956): PRIVATE_SALE = a Skip (private sale) not issued yet waits in To issue; NO_CUSTOMER is no longer answered (older clients still parse it).
+             * @enum {string|null}
+             */
+            why: "LATER" | "HELD" | "FAILED" | "SETUP_INCOMPLETE" | "OFFER_OFF" | "TAX_INVOICE_FIRST" | "NO_DOCUMENT" | "NOT_FOR_INVOICE" | "NOT_ISSUABLE" | "NO_CUSTOMER" | "PRIVATE_SALE" | null;
             /** @description WAITS with HELD, FAILED or NOT_ISSUABLE: the refusal code (ALLOCATION_HELD, ISSUING_SETUP_INCOMPLETE, a DueReason, ...). */
             reason: string | null;
             /** @description NEEDS_CUSTOMER: whether Skip (a private sale) is allowed for the document that would be issued. */
@@ -80767,7 +80770,7 @@ export interface components {
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                 date: string;
             };
-            /** @description MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957. */
+            /** @description MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957. MUT-1956 (S4, since 1.500.0-mut1956): a receipt, or an invoice-receipt from a Received, with neither a customerId nor skipCustomer is 422 CUSTOMER_OR_SKIP_REQUIRED (field customerId); with skipCustomer on a Received the payment is remembered as a private sale (To issue lists it until a document is issued). */
             skipCustomer?: boolean;
             lines: {
                 description: string;
@@ -81768,6 +81771,8 @@ export interface components {
             groups: {
                 /** Format: uuid */
                 customerId: string | null;
+                /** @description MUT-1956 (S3b): with customerId null, true for the private sales group (issuable, Issue all included), false for No client (NEEDS_CUSTOMER items). Since 1.500.0-mut1956. */
+                privateSale?: boolean;
                 items: components["schemas"]["DueItem"][];
                 /** @description MUT-2004: how many of the group’s items Issue all would issue as sent: issuable, with no open hold (`hold` null). An approved hold is sent with its `heldKey`. Since 1.438.0-mut2004. */
                 issueAll?: number;
@@ -81808,6 +81813,8 @@ export interface components {
              * @description A receipt: the tax invoice it pays
              */
             appliesToDocumentId: string | null;
+            /** @description MUT-1956 (S3b, ADR-705): a Received the person pressed Skip for (a private sale): issuable with customerId null, issued with skipCustomer, Issue all included. Absent otherwise. Since 1.500.0-mut1956. */
+            privateSale?: boolean;
             /**
              * Format: uuid
              * @description MUT-85 (ADR-372): one transfer that paid several Owed entries is due one document per entry; this is the Owed whose share of the Received the item is (null otherwise). A Received may then have several items. Since 1.234.0-mut85.
@@ -81904,6 +81911,8 @@ export interface components {
         IssueDueRequest: {
             /** Format: uuid */
             customerId: string | null;
+            /** @description MUT-1956 (S3b, ADR-705): with customerId null, true for the private-sale group (Skip already pressed: issued with no customer), false for No client; an item of the other group answers refused OTHER_CLIENT. Omitted: both, as before. Since 1.500.0-mut1956. */
+            privateSale?: boolean;
             items: components["schemas"]["IssueDueRef"][];
         };
         SettleAndIssueResponse: {

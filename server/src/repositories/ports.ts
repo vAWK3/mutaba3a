@@ -2043,6 +2043,8 @@ export interface PaymentRecord {
   captureSource: string | null;
   /** MUT-660: marked "not for invoice" (due no document, outside Invoice income). */
   notForInvoice: boolean;
+  /** MUT-1956 (S3b, ADR-705): the person pressed Skip (a private sale); absent on older records (reads false). */
+  privateSale?: boolean;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -2301,6 +2303,11 @@ export interface PaymentRepository {
    * `stale` also covers a payment that already has a client or an allocation, so the route re-reads to tell them apart.
    */
   linkCustomer(organizationId: string, paymentId: string, expectedVersion: number, customerId: string, at: Date): Promise<UpdateResult<PaymentRecord>>;
+  /**
+   * MUT-1956 (S3b, ADR-705): remembers that the person pressed Skip (a private sale) for a POSTED Received with no client.
+   * Not a correction of the money: no version bump. A payment with a client, or another organization's, is left as is.
+   */
+  markPrivateSale(organizationId: string, paymentId: string, at: Date): Promise<void>;
   setReceiptNumber(organizationId: string, paymentId: string, expectedVersion: number, receiptNumber: string | null, at: Date): Promise<UpdateResult<PaymentRecord>>;
 }
 

@@ -30,12 +30,14 @@ export function issueOffers(saved: IncomeResponse, defaultLine: string, exempt: 
  * which document (and the payment request it settles); this only carries the entry over, as `issueOffers` does. A Received
  * with no customer starts with none: the drawer opens on its customer step (MUT-1956).
  */
-export function issueStartForNext(saved: IncomeResponse, offer: { docType: NonNullable<IssueStart['docType']>; appliesToDocumentId: string | null }, defaultLine: string): IssueStart {
+export function issueStartForNext(saved: IncomeResponse, offer: { docType: NonNullable<IssueStart['docType']>; appliesToDocumentId: string | null; skipCustomer?: boolean }, defaultLine: string): IssueStart {
   const line = { description: saved.title?.trim() || defaultLine, kind: 'SERVICE' as const, quantity: '1', unitPrice: saved.amount, discount: '', pricesIncludeVat: true };
   const customer = saved.customerId ?? undefined;
   return {
     docType: offer.docType,
     ...(customer ? { customerId: customer } : {}),
+    // MUT-1956 (S3b): an offer for a sale the person already skipped the customer for keeps the Skip.
+    ...(!customer && offer.skipCustomer ? { skipCustomer: true } : {}),
     ...(offer.appliesToDocumentId ? { appliesToDocumentId: offer.appliesToDocumentId } : {}),
     ...(saved.currency !== 'ILS' ? { currency: saved.currency } : {}),
     lines: [line],

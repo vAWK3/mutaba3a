@@ -499,6 +499,8 @@ export const STORE_ACCESS: StoreAccess = {
     setPaymentAccount: { write: 'capture' },
     setReceiptNumber: { write: 'payments' },
     linkCustomer: { write: 'payments' },
+    // MUT-1956 (S3b): Skip on a Received (at capture or at issue) remembered as a private sale; the same write as linking a client.
+    markPrivateSale: { write: 'payments' },
   },
   attachments: {
     create: { write: 'attachments' },

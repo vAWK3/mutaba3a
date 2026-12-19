@@ -52,14 +52,14 @@ export function NextStepResult({ profileId, outcome }: { profileId: string; outc
   };
 
   // Later is not a call: the document is already due, so it is already in To issue (the server answers the same WAITS).
-  // A sale the person skipped the customer for stays customer-less, so it is kept Without document.
+  // MUT-1956 (S3b): a sale the person skipped the customer for is remembered as a private sale and waits there too.
   const later = () =>
     setNext((current) => ({
       state: 'WAITS',
       document: null,
       offers: [],
-      place: current.offers[0]?.skipCustomer ? 'WITHOUT_DOCUMENT' : 'TO_ISSUE',
-      why: current.offers[0]?.skipCustomer ? 'NO_CUSTOMER' : 'LATER',
+      place: 'TO_ISSUE',
+      why: current.offers[0]?.skipCustomer ? 'PRIVATE_SALE' : 'LATER',
       reason: null,
       canSkip: null,
     }));

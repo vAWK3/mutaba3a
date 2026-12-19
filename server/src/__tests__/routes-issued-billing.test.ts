@@ -49,7 +49,7 @@ async function fixtures(h: AccountantHarness, w: World) {
   const dropped = await w.issue({ docType: 'PAYMENT_REQUEST', customerId: w.other.id });
   expect((await h.app.request(`/v1/issued-documents/${dropped.id}/cancel`, json({ reason: 'duplicate' }, { ...w.on, ...idem() }))).status).toBe(200);
   const own = await w.issue({ docType: 'TAX_INVOICE_RECEIPT', customerId: w.other.id, payment: paid, lines: line('200.00') });
-  const loose = await w.issue({ docType: 'RECEIPT', customerId: null, customer: { name: 'Walk-in' }, payment: paid, lines: line('50.00') });
+  const loose = await w.issue({ docType: 'RECEIPT', customerId: null, skipCustomer: true, customer: { name: 'Walk-in' }, payment: paid, lines: line('50.00') });
   return { invoice, receipt, credited, credit, request, settles, dropped, own, loose };
 }
 

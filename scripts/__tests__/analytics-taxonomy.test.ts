@@ -436,6 +436,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.211.0': '00cefa91ff2dd73e8f3676ee25ef52fcddd1c0070bc204d4b619877d4bc637c5',
   // MUT-1956 (epic MUT-566, ADR-558, option A): customer_step_shown|done|closed on the portal and the phone; document_issued.buyer_step gains none and is sent on every issue. The phone's fixture must carry the same bytes.
   '2.212.0': '29c74b3f02a43da2dbc875a826b2eb8bcd8240130a9b871c98654db3d578cd8c',
+  // MUT-1956 round 2 (S4): document_issue_refused and its sibling code lists gain customer_or_skip_required (422 CUSTOMER_OR_SKIP_REQUIRED). The phone's fixture must carry the same bytes.
+  '2.213.0': 'd33e3018924a0bed1b44f1cc76efb105577cfe75a0b153f0f669203314417e7d',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

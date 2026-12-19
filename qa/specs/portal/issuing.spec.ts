@@ -544,3 +544,51 @@ test('When the client was written to the income but the issue is refused, the in
     expect(api.last('PUT', new RegExp(`/v1/payments/${paid.id}/client$`))?.body).toEqual({ customerId: customer(0).id });
   });
 });
+
+const PRIVATE_SALE = () => {
+  const paid = payment(58, { customerId: null, amount: '350.00', receivedOn: daysAgo(1), mine: true });
+  return {
+    paid,
+    api: new FakeApi({
+      profiles: [office(OFFICE_A, 'Nour Studio')],
+      invoicing: 'ready',
+      clients: 1,
+      payments: [paid],
+      documentsDue: [{ kind: 'TAX_INVOICE_RECEIPT', entry: { kind: 'received', id: paid.id, number: paid.number }, customerId: null, amount: '350.00', date: daysAgo(1), privateSale: true }],
+    }),
+  };
+};
+
+test('A sale skipped for its customer waits in To issue as Private sale, and Issue all issues it with no client', { tag: '@portal.issuing.customer-first-private-sale-issue-all' }, async ({ page, step }) => {
+  const { api } = PRIVATE_SALE();
+
+  await step('Open Documents › To issue', async () => {
+    await api.open(page, toIssue);
+    await expect(page.getByTestId('due-group-private').getByRole('heading', { level: 3 })).toHaveText('Private sale');
+  });
+  await step('Choose Issue all on the Private sale group and confirm', async () => {
+    await page.getByTestId('due-issue-all-private').click();
+    await page.getByRole('button', { name: 'Issue 1' }).click();
+    await expect(page.getByText(/issued/)).toBeVisible();
+    expect(api.last('POST', /\/v1\/documents-due\/issue$/)?.body).toMatchObject({ customerId: null, privateSale: true });
+  });
+});
+
+test('Issue on a private sale opens the drawer with Skip already pressed', { tag: '@portal.issuing.customer-first-private-sale-row' }, async ({ page, step }) => {
+  const { api, paid } = PRIVATE_SALE();
+  const drawer = issueDrawer(page);
+
+  await step('Open Documents › To issue and choose Issue on the row under Private sale', async () => {
+    await api.open(page, toIssue);
+    await page.getByTestId(`due-issue-${paid.id}`).click();
+    await expect(drawer.getByTestId('issue-private-sale')).toHaveText('Private sale');
+  });
+  await step('Issue the tax invoice/receipt', async () => {
+    await page.getByTestId('issue-submit').click();
+    await expect(drawer).toHaveCount(0);
+    const body = issueBodies(api).at(-1)!;
+    expect(body).toMatchObject({ skipCustomer: true, fromEntry: { kind: 'received', id: paid.id } });
+    expect(body).not.toHaveProperty('customerId');
+  });
+});
+

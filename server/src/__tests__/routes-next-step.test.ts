@@ -151,7 +151,8 @@ describe('the next step after money (MUT-1957)', () => {
       expect(groups[0]).toMatchObject({ customerId: null, issueAll: 0, items: [{ issuable: false, reason: 'NEEDS_CUSTOMER' }] });
       const skipped = await received(w, { currency: 'ILS', skipCustomer: true });
       expect(skipped.body.next).toMatchObject({ state: 'OFFER', offers: [{ docType: 'TAX_INVOICE_RECEIPT', skipCustomer: true }] });
-      expect((await received(w, { currency: 'ILS', skipCustomer: true, offerAfterSaving: false })).body.next).toMatchObject(waits('WITHOUT_DOCUMENT', 'NO_CUSTOMER'));
+      // MUT-1956 (S3b): the Skip is remembered, so a private sale not issued now waits in To issue.
+      expect((await received(w, { currency: 'ILS', skipCustomer: true, offerAfterSaving: false })).body.next).toMatchObject(waits('TO_ISSUE', 'PRIVATE_SALE'));
     });
 
     it('Skip with a customer is refused (422 SKIP_WITH_CUSTOMER)', async () => {
@@ -185,6 +186,58 @@ describe('the next step after money (MUT-1957)', () => {
       expect((await read(taxInvoice)).error.details).toMatchObject({ field: 'skipCustomer' });
       const withCustomer = await post(base({ skipCustomer: true, customerId: w.onPayment.id, fromEntry: { kind: 'received', id: cash.id } }));
       expect(withCustomer.status).toBe(422);
+    });
+  });
+
+  describe('MUT-1956: a stored private sale (S3b) and the refused bare issue (S4)', () => {
+    const base = (over: Record<string, unknown>) => ({ docType: 'TAX_INVOICE_RECEIPT', documentDate: '2026-11-05', currency: 'ILS', language: 'en', pricesIncludeVat: true, lines: [{ description: 'Sale', kind: 'SERVICE', quantity: '1', unitPrice: '100.00', pricesIncludeVat: true }], ...over });
+    const due = async (w: World) => (await read(await w.h.app.request('/v1/documents-due', { headers: w.on }))).groups as Array<{ customerId: string | null; privateSale?: boolean; issueAll: number; items: Array<Record<string, unknown>> }>;
+
+    it('a Skip waits in To issue as its own private-sale group, apart from No client, and Issue all issues it with no customer', async () => {
+      const w = await world(accountantHarness());
+      const skipped = (await received(w, { amount: '350.00', skipCustomer: true })).body as { id: string };
+      const asked = (await received(w, { amount: '900.00' })).body as { id: string };
+      const groups = await due(w);
+      const privateSales = groups.find((g) => g.customerId === null && g.privateSale === true)!;
+      const noClient = groups.find((g) => g.customerId === null && g.privateSale === false)!;
+      expect(privateSales).toMatchObject({ issueAll: 1, items: [{ entry: { kind: 'received', id: skipped.id }, issuable: true, reason: null, privateSale: true }] });
+      expect(noClient).toMatchObject({ issueAll: 0, items: [{ entry: { kind: 'received', id: asked.id }, issuable: false, reason: 'NEEDS_CUSTOMER' }] });
+      const send = (privateSale: boolean | undefined, id: string) => w.h.app.request('/v1/documents-due/issue', json({ customerId: null, ...(privateSale === undefined ? {} : { privateSale }), items: [{ kind: 'received', id }] }, { ...w.on, ...idem() }));
+      expect((await read(await send(false, skipped.id))).results[0]).toMatchObject({ status: 'refused', reason: 'OTHER_CLIENT' });
+      const result = await read(await send(true, skipped.id));
+      expect(result.results[0]).toMatchObject({ status: 'issued', document: { docType: 'TAX_INVOICE_RECEIPT', customerId: null } });
+      expect((await due(w)).find((g) => g.privateSale === true)).toBeUndefined();
+    });
+
+    it('a Skip sent on the issue request is remembered when the issue does not go through, and a client linked later ends it', async () => {
+      const w = await world(accountantHarness());
+      const cash = (await received(w, { amount: '100.00' })).body as { id: string; version: number };
+      const post = (body: unknown) => w.h.app.request('/v1/issued-documents', json(body, { ...w.on, ...idem() }));
+      // An amount the entry doesn't hold refuses the issue after the Skip was checked; the sale is still remembered as private.
+      const refused = await post(base({ skipCustomer: true, fromEntry: { kind: 'received', id: cash.id }, lines: [{ description: 'Sale', kind: 'SERVICE', quantity: '1', unitPrice: '40.00', pricesIncludeVat: true }] }));
+      expect(refused.status).toBeGreaterThanOrEqual(400);
+      const afterRefusal = (await due(w)).find((g) => g.privateSale === true);
+      expect(afterRefusal?.items[0]).toMatchObject({ entry: { id: cash.id }, issuable: true });
+      const payment = await read(await w.h.app.request(`/v1/payments/${cash.id}`, { headers: w.on }));
+      const linked = await w.h.app.request(`/v1/payments/${cash.id}/client`, json({ customerId: w.onPayment.id }, { ...w.on, 'if-match': String(payment.version) }, 'PUT'));
+      expect(linked.status).toBe(200);
+      const groups = await due(w);
+      expect(groups.find((g) => g.privateSale === true)).toBeUndefined();
+      expect(groups.find((g) => g.customerId === w.onPayment.id)?.items[0]).toMatchObject({ entry: { id: cash.id }, issuable: true });
+    });
+
+    it('S4: a receipt, or an invoice-receipt from a Received, with no customer and no Skip is 422 CUSTOMER_OR_SKIP_REQUIRED', async () => {
+      const w = await world(accountantHarness());
+      const cash = (await received(w, { amount: '100.00' })).body as { id: string };
+      const post = (body: unknown) => w.h.app.request('/v1/issued-documents', json(body, { ...w.on, ...idem() }));
+      const fromEntry = await post(base({ fromEntry: { kind: 'received', id: cash.id } }));
+      expect(fromEntry.status).toBe(422);
+      expect((await read(fromEntry)).error.details).toMatchObject({ field: 'customerId', reason: 'CUSTOMER_OR_SKIP_REQUIRED' });
+      const receipt = await post(base({ docType: 'RECEIPT', payment: { method: 'CASH', reference: null, receivedOn: '2026-11-05' } }));
+      expect(receipt.status).toBe(422);
+      expect((await read(receipt)).error.details).toMatchObject({ reason: 'CUSTOMER_OR_SKIP_REQUIRED' });
+      const skippedReceipt = await post(base({ docType: 'RECEIPT', skipCustomer: true, payment: { method: 'CASH', reference: null, receivedOn: '2026-11-05' } }));
+      expect(skippedReceipt.status, await skippedReceipt.clone().text()).toBe(201);
     });
   });
 

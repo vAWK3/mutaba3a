@@ -83,6 +83,8 @@ const PAYMENT = cols<Omit<PaymentRecord, 'statementConfirmId'>>()({
   id: true, organizationId: true, customerId: true, projectId: true, number: true, currency: true, amountMinor: true, allocatedMinor: true, receivedOn: true,
   method: true, reference: true, receiptNumber: true, notes: true, origin: true, status: true, replacesPaymentId: true, reversedAt: true, reversalReason: true, reversalReasonCode: true, captureSource: true,
   notForInvoice: true, createdByUserId: true, requestId: true, version: true, createdAt: true, updatedAt: true, clientRequestKey: true,
+  // MUT-1956 (S3b): a private sale (Skip pressed); optional in the records file, absent reads false.
+  privateSale: true,
   // MUT-1484: the account the money went into (format 31).
   paymentAccountId: true,
 });

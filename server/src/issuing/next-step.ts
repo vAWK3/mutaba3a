@@ -15,7 +15,7 @@ export const NEXT_STEP_STATES = ['NONE', 'NEEDS_CUSTOMER', 'ISSUED', 'OFFER', 'W
 export type NextStepState = (typeof NEXT_STEP_STATES)[number];
 export const NEXT_STEP_PLACES = ['TO_ISSUE', 'WITHOUT_DOCUMENT'] as const;
 export type NextStepPlace = (typeof NEXT_STEP_PLACES)[number];
-export const NEXT_STEP_WHY = ['LATER', 'HELD', 'FAILED', 'SETUP_INCOMPLETE', 'OFFER_OFF', 'TAX_INVOICE_FIRST', 'NO_DOCUMENT', 'NOT_FOR_INVOICE', 'NOT_ISSUABLE', 'NO_CUSTOMER'] as const;
+export const NEXT_STEP_WHY = ['LATER', 'HELD', 'FAILED', 'SETUP_INCOMPLETE', 'OFFER_OFF', 'TAX_INVOICE_FIRST', 'NO_DOCUMENT', 'NOT_FOR_INVOICE', 'NOT_ISSUABLE', 'NO_CUSTOMER', 'PRIVATE_SALE'] as const;
 export type NextStepWhy = (typeof NEXT_STEP_WHY)[number];
 
 export interface NextStepOffer {
@@ -104,8 +104,8 @@ function noCustomer<D>(input: NextStepInput<D>): NextStep<D> {
   if (!input.skipCustomer) return { ...base(), state: 'NEEDS_CUSTOMER', canSkip: customerSkipAllowed(SKIPPED_OFFER.docType, true) };
   if (input.attempt.status === 'issued') return { ...base(), state: 'ISSUED', document: input.attempt.document };
   if (input.attempt.status === 'held' || input.attempt.status === 'failed') return waits('TO_ISSUE', input.attempt.status === 'held' ? 'HELD' : 'FAILED', input.attempt.reason);
-  // A skipped sale stays customer-less, so it is due nothing by derivation: Later leaves it Without document.
-  if (!input.offerAfterSaving || input.attempt.status === 'not_requested') return waits('WITHOUT_DOCUMENT', 'NO_CUSTOMER');
+  // MUT-1956 (S3b, ADR-705): a skipped sale is remembered as a private sale, so Later leaves it in To issue.
+  if (!input.offerAfterSaving || input.attempt.status === 'not_requested') return waits('TO_ISSUE', 'PRIVATE_SALE');
   return { ...base(), state: 'OFFER', offers: [SKIPPED_OFFER] };
 }
 
