@@ -478,6 +478,16 @@ export function runningHeader(k: LookKit, opts: { left: number; right: number; t
   };
 }
 
+/** The node id of the closing group (styles.ts) that a custom layout keeps whole when it fits. */
+const KEEP_WHOLE_ID = 'closing';
+/** Past this share of the page a split group moves to the next page (at the very top it would only split again). */
+const KEEP_WHOLE_FROM = 0.05;
+
+/** MUT-2106 (AC6): pdfmake's hook: the closing group starts a new page when it would split there. */
+function keepWhole(node: { id?: string; pageNumbers?: number[]; startPosition?: { verticalRatio?: number } }): boolean {
+  return node.id === KEEP_WHOLE_ID && (node.pageNumbers?.length ?? 0) > 1 && (node.startPosition?.verticalRatio ?? 0) > KEEP_WHOLE_FROM;
+}
+
 /** The document-level frame: page, fonts, direction, the draft watermark in the accent, the background and footer. */
 export function lookFrame(k: LookKit, opts: { font: PdfFontFamily; content: Array<Node | null>; margins: [number, number, number, number]; background: ReturnType<typeof background>; footer: ReturnType<typeof footerOverBand>; header: ReturnType<typeof runningHeader> }): Node {
   const { vm, p } = k;
@@ -491,5 +501,6 @@ export function lookFrame(k: LookKit, opts: { font: PdfFontFamily; content: Arra
     header: opts.header,
     footer: opts.footer,
     content: withIqr(opts.content.filter((n): n is Node => n !== null), vm),
+    ...(k.layout.native ? {} : { pageBreakBefore: keepWhole }),
   };
 }
