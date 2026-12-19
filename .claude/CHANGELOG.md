@@ -1,3 +1,11 @@
+## 2026-12-19 - Website analytics (MUT-2265, epic MUT-2248): where each visit came from
+
+- Why: Basel needs to see which page, language and source (search, AI assistant, direct) brings visits and app taps, with no cookie banner.
+- Changed: `ref_kind` (`search|ai|social|site|direct|other`) and `ai_source` (`chatgpt|perplexity|gemini|copilot|claude|other`) on the landing events, computed in the browser from the referrer host and `utm_source` by a pure table-tested function (`src/lib/analytics/refKind.ts`); never the raw referrer or URL (ADR-298); the contract in `docs/analytics/events.json` gains the two properties; operator steps (Search Console, Bing Webmaster, Bing AI Performance) in `docs/operations/before-release.md`; the monthly Search Console report adds the AI referral counts.
+- Files: `src/lib/analytics/refKind.ts` and test, `src/pages/landing/analytics/landingAnalytics.ts` and test, `docs/analytics/events.json`, `scripts/search-console-report.mjs`, `qa/features/web/landing-analytics.yaml`, `qa/specs/web/landing-analytics.spec.ts`.
+- Not done: the PostHog dashboard "Website -> app" and the Confluence "MTB3A AI answer check" page (written after the release, in project 304889 and the MTB3A space).
+- Not verified: tests and QA specs not run when written.
+
 ## 2026-12-19 - Website (MUT-2262, epic MUT-2248): the home is served in Hebrew at /he/ (ADR-695)
 
 - Why: the home should speak Arabic, Hebrew and English; Basel approved the Hebrew wording as final (no native reviewer until January 2027).
