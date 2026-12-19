@@ -1,4 +1,12 @@
 {
+  "0.21.1": {
+    "en": [
+      "A new home page with free calculators and answers to common questions, and a Hebrew version of the home page."
+    ],
+    "ar": [
+      "صفحة رئيسية جديدة فيها حاسبات مجانية وأجوبة عن الأسئلة الشائعة، ونسخة عبرية من الصفحة الرئيسية."
+    ]
+  },
   "0.21.0": {
     "en": [
       "A new home page with free calculators and answers to common questions, and a Hebrew version of the home page."
