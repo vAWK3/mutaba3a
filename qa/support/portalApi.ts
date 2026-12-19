@@ -1322,6 +1322,10 @@ export class FakeApi {
   private readonly conversions;
   /** MUT-665: live statement links as the server keeps them: one live link per client and currency; the token is the id's. */
   readonly statementLinks: StubStatementLink[] = [];
+  /** MUT-2276: what the live page's `pay` carries (the resolved ways to pay); null = none resolve. */
+  publicPay: { methods: Record<string, unknown>[] } | null = null;
+  /** MUT-2276: the page's beacon posts (`opened`, `used`), in order. */
+  readonly payEvents: Record<string, unknown>[] = [];
   private readonly groups: StubGroup[];
   private readonly marks: Map<string, Mark>;
   private readonly today: string;
@@ -2787,6 +2791,10 @@ export class FakeApi {
       this.statementLinks.push(made);
       return json(serialize(made), 201);
     }
+    if (id === 'pay-event') {
+      this.payEvents.push((e.body ?? {}) as Record<string, unknown>);
+      return { status: 204, body: '' };
+    }
     if (id === 'view' || id === 'pdf') {
       const token = String((e.body as { token?: string } | null)?.token ?? '');
       const link = this.statementLinks.find((l) => `tok-${l.id}` === token);
@@ -2830,6 +2838,7 @@ export class FakeApi {
       inCredit: running < 0,
       truncatedBefore: false,
       lines,
+      pay: this.publicPay,
     });
   }
 

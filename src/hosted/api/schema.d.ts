@@ -36312,7 +36312,7 @@ export interface paths {
         put?: never;
         /**
          * Make a live statement link for the client in one currency, or get the one that exists
-         * @description MUT-665 (D23). One live link per client and currency: 201 when made, 200 with the live one when it exists. Anyone with the link can open the statement until the owner turns it off. Owner only.
+         * @description MUT-665 (D23). One live link per client and currency: 201 when made, 200 with the live one when it exists. Anyone with the link can open the statement until the owner turns it off. Owner only. MUT-2275: while HOW_TO_PAY is on (or the owner holds the grant) on a business profile, a call that carries `payMethodIds` (null follows the customer, then the business) is the send: it stores `payMethodIds` (this send’s ticks, else the customer’s, else the business’s ways), the page language and the 60-day window on the link.
          */
         post: {
             parameters: {
@@ -37687,7 +37687,7 @@ export interface paths {
         put?: never;
         /**
          * The facts of a payment reminder: overdue items in one currency, the contact and the statement link (MUT-2006)
-         * @description Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off. Reuses the customer’s live statement link in the currency, or makes one in `language`. 409 NOTHING_OVERDUE when nothing is overdue in that currency. 429 after 30 drafts per person per hour. Writes nothing else; the message is the client’s.
+         * @description Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off. MUT-2275: with HOW_TO_PAY, `payMethods` and `payMethodsSource` say what the link will show for this send (422 PAY_METHOD_UNKNOWN, 409 BANK_SHARE_NOT_CONFIRMED for a bad tick). Reuses the customer’s live statement link in the currency, or makes one in `language`. 409 NOTHING_OVERDUE when nothing is overdue in that currency. 429 after 30 drafts per person per hour. Writes nothing else; the message is the client’s.
          */
         post: {
             parameters: {
@@ -37858,7 +37858,7 @@ export interface paths {
         put?: never;
         /**
          * Record that the person reminded a customer (MUT-2006)
-         * @description Writes one dated history row (who, when, channel, currency, the Owed listed, the message language) and moves the customer’s latest reminder, which Home’s 3-day hide reads. Never the message. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off.
+         * @description Writes one dated history row (who, when, channel, currency, the Owed listed, the message language) and moves the customer’s latest reminder, which Home’s 3-day hide reads. Never the message. MUT-2275: with HOW_TO_PAY, `payMethodIds` (this send’s ticks; null or absent follows the customer, then the business) and the message language are stored on the live link with a 60-day window, and Undo puts the link back; 422 PAY_METHOD_UNKNOWN, 409 BANK_SHARE_NOT_CONFIRMED for a bad tick. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off.
          */
         post: {
             parameters: {
@@ -82339,6 +82339,8 @@ export interface components {
         CreateStatementLinkRequest: {
             currency: components["schemas"]["Currency"];
             language: components["schemas"]["StatementLanguage"];
+            /** @description MUT-2275. This send’s ticked ways to pay (ids from /v1/pay-methods); `[]` shows none, null follows the customer, then the business. Naming the key makes the call a send; absent, it only makes or gets the link. Ignored while HOW_TO_PAY is off. */
+            payMethodIds?: string[] | null;
         };
         LiveStatement: {
             language: components["schemas"]["StatementLanguage"];
@@ -82591,6 +82593,26 @@ export interface components {
             lastChannel: "whatsapp" | "email" | "copy" | "document_email" | null;
             /** @description True when this customer was reminded in this currency in the last 7 days: the client asks before sending another. */
             askFirst: boolean;
+            /** @description MUT-2275. The same ways as objects (kind and a short label: bank name and last 4 of the account, the payment link’s host, the cheque payee, the office’s city; never a full number), what the link will show. Absent while HOW_TO_PAY is off. */
+            payMethods?: components["schemas"]["OwnerPayMethod"][];
+            /**
+             * @description MUT-2275. Where they came from: this send’s ticks, the customer’s own choice, the business’s defaults, or none.
+             * @enum {string}
+             */
+            payMethodsSource?: "request" | "customer" | "business" | "none";
+            /** @description MUT-2275. The ways to pay this send would show (this send’s ticks, else the customer’s, else the business’s), in the business’s order. Absent while HOW_TO_PAY is off and on personal profiles. Non-empty: the message gains its one “View and pay” line. */
+            payMethodIds?: string[];
+        };
+        OwnerPayMethod: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "BANK_TRANSFER" | "PAY_LINK" | "PHONE" | "OFFICE" | "CHEQUE" | "CASH";
+            bankName?: string | null;
+            last4?: string | null;
+            urlHost?: string | null;
+            city?: string | null;
+            payee?: string | null;
         };
         CustomerReminderDraftRequest: {
             currency: components["schemas"]["Currency"];
@@ -82599,6 +82621,8 @@ export interface components {
              * @enum {string}
              */
             language?: "ar" | "he" | "en";
+            /** @description MUT-2275. This send’s ticked ways to pay (ids from /v1/pay-methods); `[]` shows none, null or absent follows the customer, then the business. Ignored while HOW_TO_PAY is off. */
+            payMethodIds?: string[] | null;
         };
         CustomerReminderRecorded: {
             /** Format: uuid */
@@ -82614,6 +82638,8 @@ export interface components {
             language?: "ar" | "he" | "en";
             /** @description The Owed the message listed. Default: everything overdue now in the currency. */
             receivableIds?: string[];
+            /** @description MUT-2275. This send’s ticked ways to pay (ids from /v1/pay-methods); `[]` shows none, null or absent follows the customer, then the business. Ignored while HOW_TO_PAY is off. */
+            payMethodIds?: string[] | null;
             /** @enum {string} */
             surface?: "portal" | "ios" | "android";
         };

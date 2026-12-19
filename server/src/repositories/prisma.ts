@@ -4676,7 +4676,7 @@ export class PrismaLedgerStore implements LedgerStore {
       const customer = await this.prisma.customer.findFirst({ where: { id: input.customerId, organizationId: input.organizationId, status: 'ACTIVE' }, select: { id: true } });
       if (!customer) return null;
       return this.prisma.$transaction(async (tx) => {
-        const row = await tx.customerReminderLog.create({ data: { organizationId: input.organizationId, customerId: input.customerId, currency: input.currency, receivableIds: [...input.receivableIds], channel: input.channel, messageLanguage: input.messageLanguage, remindedAt: input.at, remindedByUserId: input.userId } });
+        const row = await tx.customerReminderLog.create({ data: { organizationId: input.organizationId, customerId: input.customerId, currency: input.currency, receivableIds: [...input.receivableIds], channel: input.channel, messageLanguage: input.messageLanguage, remindedAt: input.at, remindedByUserId: input.userId, ...(input.prevLink ? { prevLinkState: { linkId: input.prevLink.linkId, payMethodIds: input.prevLink.payMethodIds, payDetailsUntil: input.prevLink.payDetailsUntil?.toISOString() ?? null, language: input.prevLink.language } } : {}) } });
         await tx.customerReminder.upsert({ where: { customerId: input.customerId }, create: { customerId: input.customerId, organizationId: input.organizationId, remindedAt: input.at, remindedByUserId: input.userId }, update: { remindedAt: input.at, remindedByUserId: input.userId } });
         return reminderLogOf(row);
       });
@@ -4686,6 +4686,9 @@ export class PrismaLedgerStore implements LedgerStore {
         const row = await tx.customerReminderLog.findFirst({ where: { id, organizationId, remindedByUserId: userId, undoneAt: null } });
         if (!row || at.getTime() - row.remindedAt.getTime() > windowMs) return false;
         await tx.customerReminderLog.update({ where: { id }, data: { undoneAt: at } });
+        // MUT-2275: the link goes back to what it said before this reminder (a revoked link stays revoked).
+        const prev = row.prevLinkState as { linkId: string; payMethodIds: string[] | null; payDetailsUntil: string | null; language: string } | null;
+        if (prev) await tx.statementLink.updateMany({ where: { id: prev.linkId, organizationId, revokedAt: null }, data: { payMethodIds: prev.payMethodIds ?? [], payDetailsUntil: prev.payDetailsUntil ? new Date(prev.payDetailsUntil) : null, language: prev.language } });
         const left = await tx.customerReminderLog.findFirst({ where: { organizationId, customerId: row.customerId, undoneAt: null }, orderBy: { remindedAt: 'desc' } });
         if (left) await tx.customerReminder.update({ where: { customerId: row.customerId }, data: { remindedAt: left.remindedAt, remindedByUserId: left.remindedByUserId ?? userId } });
         else await tx.customerReminder.deleteMany({ where: { customerId: row.customerId } });

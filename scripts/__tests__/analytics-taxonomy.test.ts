@@ -430,6 +430,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.208.0': '3e7f990784b91f2e4d6d86506a0f495f1da34cfb36e7657d1083a00e7724e4eb',
   // MUT-2298 (epic MUT-2105): brand_page_layout_opened|saved|reset on the portal and the phone; letterhead_preview_opened gains source (letterhead | page_layout) and the phone emitters.
   '2.209.0': '80d4402a0afceec6e6fbfee6fde381986d5e57783ada8549d225c3bb69bd948e',
+  // MUT-2275 (epic MUT-2005): has_pay_methods on customer_reminder_sent and server customer_reminded now reads this send's ticks (a descriptive bump; no new property). The phone's fixture must carry the same bytes (MUT-2278).
+  '2.210.0': '3d48c82931be96e0595f0f1d26ef85c55c499538c6f6c6144f298a729ead284c',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

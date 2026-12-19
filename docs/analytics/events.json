@@ -1,5 +1,5 @@
 {
-  "version": "2.209.0",
+  "version": "2.210.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1092,7 +1092,7 @@
         "place": { "type": "enum", "values": ["owed_row", "customer_page", "home_card"], "description": "Where Remind was pressed (not `surface`: the shared ios/android/portal property)." },
         "channel": { "type": "enum", "values": ["whatsapp", "email", "copy", "document_email"], "description": "How it went out." },
         "is_repeat": { "type": "boolean", "description": "The customer had been reminded in this currency before." },
-        "has_pay_methods": { "type": "boolean", "description": "MUT-2274 (contract 2.205.0): the statement link the reminder carries shows at least one way to pay." }
+        "has_pay_methods": { "type": "boolean", "description": "MUT-2274 (contract 2.205.0): the statement link the reminder carries shows at least one way to pay. MUT-2275 (contract 2.210.0): read from what the send stored on the link, so this send's ticks count; false while HOW_TO_PAY is off." }
       }
     },
     "pay_methods_changed": {
@@ -3154,7 +3154,7 @@
         "items_bucket": { "type": "enum", "values": ["one", "two_to_three", "four_plus"], "description": "How many overdue documents the reminder listed." },
         "days_late_bucket": { "type": "enum", "values": ["d1_7", "d8_30", "d31_90", "d91_plus"], "description": "The oldest listed item's days late." },
         "is_repeat": { "type": "boolean", "description": "The customer had been reminded in this currency before." },
-        "has_pay_methods": { "type": "boolean", "description": "MUT-2274 (contract 2.205.0): the statement link the reminder carries shows at least one way to pay." },
+        "has_pay_methods": { "type": "boolean", "description": "MUT-2274 (contract 2.205.0): the statement link the reminder carries shows at least one way to pay. MUT-2275 (contract 2.210.0): read from what the send stored on the link, so this send's ticks count; false while HOW_TO_PAY is off." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },
