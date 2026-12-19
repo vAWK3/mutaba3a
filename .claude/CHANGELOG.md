@@ -1,3 +1,10 @@
+## 2026-12-19 - Website (MUT-2262, epic MUT-2248): structured data v2 (ADR-660)
+
+- Why: the site should describe MTB3A as an entity assistants can trust, from what the page shows.
+- Changed: home gains `SoftwareApplication` (MobileApplication + WebApplication, no rating/review, no offers while the prerendered page shows no price); `Organization` gains `sameAs` (live store listings from `config/store-links.json`), `knowsLanguage` ar/he/en and `areaServed` (IL plus verified places once MUT-2256 lists them). FAQPage unchanged (MUT-2254).
+- Files: `src/pages/landing/seo/jsonLd.ts`, `scripts/prerender/lib.mjs`, `scripts/prerender/__tests__/jsonld.test.mjs`, `qa/features/web-built/seo.yaml` (`jsonld`), `qa/specs/web-built/seo.spec.ts`.
+- Not verified: the spec was not run (queue is priority only for release QA); the schema.org validator was not run (no network step in the build).
+
 ## 2026-12-18 - Website QA (MUT-2020, 2021, 2022, epic MUT-2005): release-QA specs for the tools, feature pages, blog and app call to action; copy approval recorded
 
 - Why: the website tools had no QA feature or spec (sprint, no QA); Basel approved the ar/en/he copy on 2026-12-18.

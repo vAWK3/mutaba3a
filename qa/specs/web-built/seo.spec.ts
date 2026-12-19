@@ -157,3 +157,21 @@ test('robots.txt names the AI bots and each of them gets the home page', { tag: 
     });
   }
 });
+
+test('the home page declares the business and the app, and one FAQ question per visible answer', { tag: '@web-built.seo.jsonld' }, async ({ page, step }) => {
+  for (const path of ['/', '/en/']) {
+    await step(`Open ${path} and read its structured data`, async () => {
+      await page.goto(path);
+      const blocks = (await page.locator('script[type="application/ld+json"]').allTextContents()).map((text) => JSON.parse(text));
+      const types = blocks.flatMap((block) => [block['@type']].flat());
+      for (const type of ['Organization', 'WebSite', 'MobileApplication', 'WebApplication']) expect(types).toContain(type);
+      const organization = blocks.find((block) => block['@type'] === 'Organization');
+      expect(organization.knowsLanguage).toEqual(['ar', 'he', 'en']);
+      expect(organization.areaServed[0]).toEqual({ '@type': 'Country', name: 'IL' });
+      expect(organization.sameAs.length).toBeGreaterThan(0);
+      expect(JSON.stringify(blocks)).not.toMatch(/aggregateRating|"review"/);
+      const faq = blocks.filter((block) => block['@type'] === 'FAQPage').flatMap((block) => block.mainEntity);
+      expect(faq).toHaveLength(await page.locator('[data-part="site-answer"]').count());
+    });
+  }
+});

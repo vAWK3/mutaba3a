@@ -74,3 +74,12 @@ features:
     expect:
       - The answer is 200 plain text in UTF-8, with a title, an Arabic, a Hebrew and an English summary line, and sections of linked pages
       - Every listed address answers 200 and is in the sitemap
+  - id: jsonld
+    title: The home page's structured data describes the app and the business, and nothing the page does not show
+    tier: secondary
+    tickets: [MUT-2262]
+    steps:
+      - Open the home page, then /en/, and read their structured data
+    expect:
+      - Organization, WebSite and the app (iOS, Android and web) are present, with the store listings, the three languages and Israel as the area served
+      - There is no rating or review, and one FAQPage question per answer the page shows

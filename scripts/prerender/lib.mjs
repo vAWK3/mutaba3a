@@ -140,10 +140,16 @@ export function prerenderPlan({ termsVersions, origin, dictionaries, help = [], 
       const urlPath = localizedPath(page.path, language);
       const head = pageHead(page, language, origin, { ...pageText(page, language, dictionaries), imageAlt });
       // A noindex page (a help page in a language it lacks) carries no structured data.
-      if (!head.noindex) head.jsonLd = jsonLdFor(page.structured?.[language], { origin, language, path: page.path, email: SUPPORT_EMAIL });
+      if (!head.noindex) head.jsonLd = jsonLdFor(page.structured?.[language], { origin, language, path: page.path, email: SUPPORT_EMAIL, storeUrls: availableStoreUrls() });
       return { page, language, urlPath, file: outputFile(urlPath), head };
     }),
   );
+}
+
+/** The store listings that are live (`config/store-links.json`, https and available only): the structured data's `sameAs`. */
+export function availableStoreUrls() {
+  const links = JSON.parse(readFileSync(new URL('../../config/store-links.json', import.meta.url), 'utf8'));
+  return [links.ios, links.android].filter((l) => l.available && typeof l.url === 'string' && l.url.startsWith('https://')).map((l) => l.url);
 }
 
 /** The site origin the build used, read back from its robots.txt (written from config/hosts.json by the Vite config). */
