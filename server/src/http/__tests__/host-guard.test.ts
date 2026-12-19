@@ -22,7 +22,7 @@ describe('allowedHostsOf', () => {
 });
 
 describe('hostGuard', () => {
-  it.each(['app.placeholder.example', 'placeholder.example', 'APP.placeholder.example', 'mutaba3a-api-abc-ew.a.run.app'])('lets Host %s through', async (host) => {
+  it.each(['app.placeholder.example', 'placeholder.example', 'APP.placeholder.example', 'service-abc-ew.a.run.app'])('lets Host %s through', async (host) => {
     expect((await call('/v1/me', { host })).status).toBe(200);
   });
 
