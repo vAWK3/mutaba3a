@@ -432,6 +432,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.209.0': '80d4402a0afceec6e6fbfee6fde381986d5e57783ada8549d225c3bb69bd948e',
   // MUT-2275 (epic MUT-2005): has_pay_methods on customer_reminder_sent and server customer_reminded now reads this send's ticks (a descriptive bump; no new property). The phone's fixture must carry the same bytes (MUT-2278).
   '2.210.0': '3d48c82931be96e0595f0f1d26ef85c55c499538c6f6c6144f298a729ead284c',
+  // MUT-2266 (epic MUT-2248, ADR-703): `serverEvents` documents site_signup_attributed (from, tool, lang, ref_kind, ai_source, utm_campaign), once per site-attributed account. MUT-2267: app_first_opened gains optional install_source (site|store|other) and install_from (home|tool|feature|blog|answer). The phone's fixture must carry the same bytes.
+  '2.211.0': '00cefa91ff2dd73e8f3676ee25ef52fcddd1c0070bc204d4b619877d4bc637c5',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

@@ -6986,3 +6986,9 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 ## Pen-test batch B (MUT-2234, 2239, 2240, 2242, 2244; epic MUT-2232)
 - `routes-device-signup.test.ts` (per-domain cap, alert once a day, refused domain spends no global budget); `attachments/__tests__/verify.test.ts` (magic bytes, quarantine, unknown types untouched); `receipts/ai/__tests__/injection.test.ts`; `routes-issuing-send.test.ts` (daily person and account caps, many profiles under one person, inline-consent weight, alert); `auth/__tests__/common-passwords.test.ts`, `usage/__tests__/csv-guard.test.ts`, `issuing/pdf/sign/__tests__/http-redirects.test.ts`, `portal.test.ts` (security.txt, /assets 404, HSTS).
 - Not covered: MUT-2234 phone QA flow with the bot check (phone repo, check not yet on); security.txt on the website.
+## MUT-2266 / MUT-2268: site sign-up attribution and leads
+- Server unit: `server/src/analytics/__tests__/site-acquisition.test.ts` (lists, drops, event properties, summary, pulse line).
+- Server routes: `server/src/__tests__/routes-signup-site-acquisition.test.ts` (stored on the account, event once, bad values dropped, 422 on oversize, newest ask wins, operator view, operator/admin summary, 404 non-operator, 422 bad date); CLI `users-cli.test.ts` (`site-leads`); store contract `store-contract-operator.ts` (memory here, Postgres in CI `test:db`).
+- Portal/site: `src/lib/analytics/__tests__/siteAcquisition.test.ts`, `src/hosted/pages/auth/__tests__/SignupAcquisition.test.tsx`, `src/pages/landing/__tests__/signupDoor.test.ts` (+ LandingPage/PricingSection link expectations), `src/content/__tests__/download-config.test.ts` (Play referrer, MUT-2267); contract pin 2.211.0.
+- Release QA: `@portal-selfservice.signup.site-acquisition` (written, not run).
+

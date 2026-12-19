@@ -139,3 +139,21 @@ features:
     expect:
       - Under the form, the Monthly and Yearly switch, the currency switch, four plan rows (Starter free, Solo recommended, Business, Firm) and «המחירים אינם כוללים מע״מ», right to left, nothing scrolling sideways
       - The button says «המשך עם Solo»
+  - id: site-acquisition
+    title: 'A sign-up opened from a site tool link records the page, the site language and the source on the account, cookieless; the parameters leave the address at once (MUT-2266, MUT-2268)'
+    tier: secondary
+    tickets: [MUT-2266, MUT-2268]
+    paths:
+      - src/lib/analytics/siteAcquisition.ts
+      - src/hosted/main.tsx
+      - server/src/analytics/site-acquisition.ts
+      - server/src/routes/acquisition-summary.ts
+      - server/src/routes/account-setup.ts
+    steps:
+      - Open /signup?lang=en&from=tool&tool=vat&site_lang=ar&ref_kind=ai&ai_source=chatgpt (the VAT calculator's link, visited from ChatGPT)
+      - Ask for the link with a new business address, open the mail's link, choose a business and create the account
+      - Read the week's leads with the admin token (npm run leads:week's endpoint)
+    expect:
+      - The address bar shows /signup?lang=en at most (the acquisition parameters are gone), and no cookie names them
+      - The leads count one more sign-up on "tool vat ar" and one more from chatgpt
+      - site_signup_attributed itself is checked in the server route test (telemetry is off in QA, ADR-236)

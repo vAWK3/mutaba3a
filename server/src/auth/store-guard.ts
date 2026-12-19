@@ -125,6 +125,9 @@ export const STORE_ACCESS: StoreAccess = {
     listLatestTermsVersions: 'operator',
     // MUT-527: the operator console's account list (the console runs on the unguarded store, behind the operator gate).
     listForOperator: 'operator',
+    // MUT-2266/2268 (ADR-703): the site page behind a sign-up, read only by the operator console and the admin token.
+    siteAcquisitionOf: 'operator',
+    siteSignupsSince: 'operator',
   },
   // MUT-373: co-owners are added by the operator; a co-owner leaves, or the creator removes one, from their session (the
   // checks run inside removeOwner's transaction). The owners list is read on /v1/me.

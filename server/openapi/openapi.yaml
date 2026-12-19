@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.497.0-mut2275
+  version: 1.498.0-mut2266
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -2322,9 +2322,32 @@ components:
           maxLength: 32
         wantedPlan:
           $ref: "#/components/schemas/WantedPlan"
+        acquisition:
+          $ref: "#/components/schemas/SiteAcquisitionInput"
       required:
         - email
         - turnstileToken
+    SiteAcquisitionInput:
+      type: object
+      properties:
+        from:
+          type: string
+          maxLength: 64
+        tool:
+          type: string
+          maxLength: 64
+        lang:
+          type: string
+          maxLength: 64
+        ref_kind:
+          type: string
+          maxLength: 64
+        ai_source:
+          type: string
+          maxLength: 64
+        utm_campaign:
+          type: string
+          maxLength: 64
     AccountRecoveryRequest:
       type: object
       properties:
@@ -35536,6 +35559,8 @@ components:
               required:
                 - domainClass
                 - reasons
+            acquisition:
+              $ref: "#/components/schemas/SiteAcquisition"
             planHistory:
               type: array
               items:
@@ -35596,6 +35621,7 @@ components:
             - availableFeatures
             - profiles
             - signupDomain
+            - acquisition
             - planHistory
     BillingEntitlement:
       type: object
@@ -35641,6 +35667,61 @@ components:
         - tier
         - until
         - paused
+    SiteAcquisition:
+      type: object
+      nullable: true
+      properties:
+        from:
+          type: string
+          enum:
+            - home
+            - tool
+            - feature
+            - blog
+            - help
+            - answer
+            - places
+        lang:
+          type: string
+          enum:
+            - ar
+            - en
+            - he
+        ref_kind:
+          type: string
+          enum:
+            - search
+            - ai
+            - social
+            - site
+            - direct
+            - other
+        tool:
+          type: string
+          enum:
+            - vat
+            - due_date
+        ai_source:
+          type: string
+          enum:
+            - chatgpt
+            - perplexity
+            - gemini
+            - copilot
+            - claude
+            - other
+        utm_campaign:
+          type: string
+          enum:
+            - mutaba3a-landing
+            - mutaba3a-portal
+            - mutaba3a-site-tool
+            - mutaba3a-site-feature
+            - mutaba3a-site-blog
+      required:
+        - from
+        - lang
+        - ref_kind
     OperatorAccountStatusResponse:
       allOf:
         - $ref: "#/components/schemas/UserStatusResponse"
@@ -41451,6 +41532,82 @@ components:
         - activeCustomerMonths
         - threadsPerActiveCustomerPerMonth
         - staff
+    SiteSignupSummary:
+      type: object
+      properties:
+        since:
+          type: string
+        signups:
+          type: integer
+          minimum: 0
+        documented:
+          type: integer
+          minimum: 0
+        paying:
+          type: integer
+          minimum: 0
+        by:
+          type: object
+          properties:
+            from:
+              type: array
+              items:
+                $ref: "#/components/schemas/SiteSignupBucket"
+            tool:
+              type: array
+              items:
+                $ref: "#/components/schemas/SiteSignupBucket"
+            lang:
+              type: array
+              items:
+                $ref: "#/components/schemas/SiteSignupBucket"
+            ref_kind:
+              type: array
+              items:
+                $ref: "#/components/schemas/SiteSignupBucket"
+            ai_source:
+              type: array
+              items:
+                $ref: "#/components/schemas/SiteSignupBucket"
+          required:
+            - from
+            - tool
+            - lang
+            - ref_kind
+            - ai_source
+        pages:
+          type: array
+          items:
+            $ref: "#/components/schemas/SiteSignupBucket"
+        line:
+          type: string
+      required:
+        - since
+        - signups
+        - documented
+        - paying
+        - by
+        - pages
+        - line
+    SiteSignupBucket:
+      type: object
+      properties:
+        value:
+          type: string
+        signups:
+          type: integer
+          minimum: 0
+        documented:
+          type: integer
+          minimum: 0
+        paying:
+          type: integer
+          minimum: 0
+      required:
+        - value
+        - signups
+        - documented
+        - paying
     SetReceiptAiRequest:
       type: object
       properties:
@@ -87610,6 +87767,84 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: VALIDATION_FAILED (`from` after `to`, or more than 366 days)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/acquisition/summary:
+    get:
+      tags:
+        - Operator
+      summary: Site-attributed sign-ups since a day, by page, language and source (MUT-2268)
+      description: Accounts created on or after `since` (UTC, default the last 7 days) whose sign-up came from a site page (MUT-2266), counted by `from`, `tool`, `lang`, `ref_kind` and `ai_source`, and per page (kind + tool + language); with how many issued a first document and how many pay (Stripe active or past due). `line` is the weekly Pulse line. Counts only. Additive since 1.498.0-mut2266.
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            description: "YYYY-MM-DD (UTC); accounts created on or after it. Default: 7 days ago."
+            example: 2026-12-14
+          required: false
+          description: "YYYY-MM-DD (UTC); accounts created on or after it. Default: 7 days ago."
+          name: since
+          in: query
+      responses:
+        "200":
+          description: The counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteSignupSummary"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED (`since` is not YYYY-MM-DD)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/v1/acquisition/summary:
+    get:
+      tags:
+        - Admin
+      summary: Site-attributed sign-ups since a day, for the weekly Pulse line (MUT-2268)
+      description: Accounts created on or after `since` (UTC, default the last 7 days) whose sign-up came from a site page (MUT-2266), counted by `from`, `tool`, `lang`, `ref_kind` and `ai_source`, and per page (kind + tool + language); with how many issued a first document and how many pay (Stripe active or past due). `line` is the weekly Pulse line. Counts only. Additive since 1.498.0-mut2266.
+      security:
+        - adminToken: []
+      parameters:
+        - schema:
+            type: string
+            description: "YYYY-MM-DD (UTC); accounts created on or after it. Default: 7 days ago."
+            example: 2026-12-14
+          required: false
+          description: "YYYY-MM-DD (UTC); accounts created on or after it. Default: 7 days ago."
+          name: since
+          in: query
+      responses:
+        "200":
+          description: The counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteSignupSummary"
+        "401":
+          description: Missing or invalid admin token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED (`since` is not YYYY-MM-DD)
           content:
             application/json:
               schema:

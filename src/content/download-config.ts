@@ -41,7 +41,13 @@ export const MOBILE_APP_LINKS: Record<'ios' | 'android', MobileAppLink> = {
  * https URL (MUT-173). A placeholder string, or a URL on an app that is not yet
  * available, never becomes a link, so / can't contradict /hosted or ship a dead one.
  */
-export function storeLinkUrl(link: MobileAppLink, campaign?: StoreCampaign): string | null {
+/**
+ * MUT-2267: the website page a store link sits on. The Play install referrer then reads `utm_source=site&utm_medium=<from>`,
+ * which the phone's first open reports as `app_first_opened` install_source=site, install_from=<from>.
+ */
+export type InstallFrom = 'home' | 'tool' | 'feature' | 'blog' | 'answer';
+
+export function storeLinkUrl(link: MobileAppLink, campaign?: StoreCampaign, from?: InstallFrom): string | null {
   if (!link.available || !link.url) return null;
   let url: URL;
   try {
@@ -55,7 +61,8 @@ export function storeLinkUrl(link: MobileAppLink, campaign?: StoreCampaign): str
     url.searchParams.set('ct', campaign);
     if (APP_STORE_PROVIDER_TOKEN) url.searchParams.set('pt', APP_STORE_PROVIDER_TOKEN);
   } else if (url.hostname === 'play.google.com') {
-    url.searchParams.set('referrer', `utm_source=mutaba3a&utm_medium=web&utm_campaign=${campaign}`);
+    // URLSearchParams encodes the inner = and & (referrer=utm_source%3Dsite%26utm_medium%3Dtool…), as Play expects.
+    url.searchParams.set('referrer', from ? `utm_source=site&utm_medium=${from}&utm_campaign=${campaign}` : `utm_source=mutaba3a&utm_medium=web&utm_campaign=${campaign}`);
   } else {
     return link.url;
   }
@@ -68,6 +75,6 @@ export type StoreCampaign = 'mutaba3a-landing' | 'mutaba3a-portal' | 'mutaba3a-s
 /**
  * App Store Connect's provider token (Analytics › Campaigns), which Apple
  * needs beside `ct` to report a campaign. Not known yet: set it here when
- * Basel copies it from App Store Connect (MUT-154, A6).
+ * Basel copies it from App Store Connect (MUT-154, A6). MUT-2267: read from config/store-links.json.
  */
-export const APP_STORE_PROVIDER_TOKEN: string | null = null;
+export const APP_STORE_PROVIDER_TOKEN: string | null = (storeLinks as { appStoreProviderToken?: string | null }).appStoreProviderToken ?? null;

@@ -1,3 +1,4 @@
+import { sanitizeSiteAcquisition, type SiteAcquisition } from '../analytics/site-acquisition.js';
 import { randomUUID } from 'node:crypto';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
@@ -302,14 +303,14 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       if (screened.kind === 'refused') throw new ApiError('EMAIL_NOT_ACCEPTED', 'Please use a permanent work email address', { reason: screened.reason });
       const domain = { domainClass: screened.domainClass, domainReasons: screened.reasons };
       const floorMs = options.floors.signupMs + (options.floors.screenMs ?? 0);
-      return runBranch(c, startedMs, floorMs, () => signupBranch(c, { email, locale: body.locale, now, domain, partnerCode: body.partnerCode, wantedPlan: body.wantedPlan }));
+      return runBranch(c, startedMs, floorMs, () => signupBranch(c, { email, locale: body.locale, now, domain, partnerCode: body.partnerCode, wantedPlan: body.wantedPlan, acquisition: sanitizeSiteAcquisition(body.acquisition) }));
     },
   );
 
   /** The branch's store work; resolves to its mail, still sending, or null when it mails nothing. */
   async function signupBranch(
     c: Context<AppEnv>,
-    input: { email: string; locale: UserLocale; now: Date; domain: { domainClass: EmailDomainClass; domainReasons: string[] }; partnerCode?: string | undefined; wantedPlan?: WantedPlan | undefined },
+    input: { email: string; locale: UserLocale; now: Date; domain: { domainClass: EmailDomainClass; domainReasons: string[] }; partnerCode?: string | undefined; wantedPlan?: WantedPlan | undefined; acquisition?: SiteAcquisition | null },
   ): Promise<PendingMail | null> {
     // D15: a suppressed address gets nothing, not even a token.
     if (await store.email.isSuppressed(input.email)) return null;
@@ -339,6 +340,8 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       ...input.domain,
       ...(partnerLink ? { partnerLinkId: partnerLink.id } : {}),
       ...(input.wantedPlan ? { wantedPlan: input.wantedPlan } : {}),
+      // MUT-2266 (ADR-703): the site page that brought the ask, enums only; the redeem copies it to the account.
+      ...(input.acquisition ? { acquisition: input.acquisition } : {}),
     });
     return {
       sending: send({

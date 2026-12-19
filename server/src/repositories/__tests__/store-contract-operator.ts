@@ -269,5 +269,33 @@ export function describeLedgerStoreOperatorContract(name: string, makeStore: () 
       const literal = (await store.users.create(marked(marker, 'literal', `50%_off\\ ${marker}`))).user;
       expect(await ids(`50%_off\\ ${marker}`)).toEqual([literal.id]);
     });
+
+    it('MUT-2266/2268: a SIGNUP link keeps its acquisition, the redeem copies it to the account, and the leads read finds it', async () => {
+      const store = await makeStore();
+      const acquisition = { from: 'tool', tool: 'vat', lang: 'ar', ref_kind: 'ai', ai_source: 'chatgpt' } as const;
+      const email = `lead-${unique()}@studio.ps`;
+      const tokenDigest = `digest-${unique()}`;
+      const link = await store.accountSetup.issueSignup({ email, locale: 'ar', domainClass: 'BUSINESS', domainReasons: [], tokenDigest, at: at(0), expiresAt: at(59), acquisition });
+      expect(link.acquisition).toEqual(acquisition);
+      const created = await store.accountSetup.redeemSignup({
+        tokenDigest,
+        passwordHash: 'h',
+        at: at(1),
+        displayName: 'Lead',
+        personal: { name: 'Personal', slug: `personal-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' },
+        status: 'ACTIVE',
+        review: null,
+        trialStartsAt: null,
+        auditFor: () => [],
+      });
+      const userId = created!.user.id;
+      expect(await store.users.siteAcquisitionOf(userId)).toEqual(acquisition);
+      const plain = (await store.users.create(userInput())).user;
+      expect(await store.users.siteAcquisitionOf(plain.id)).toBeNull();
+      const since = await store.users.siteSignupsSince(at(0));
+      expect(since.find((r) => r.userId === userId)).toEqual({ userId, acquisition, paying: false });
+      expect(since.some((r) => r.userId === plain.id)).toBe(false);
+      expect((await store.users.siteSignupsSince(at(2))).some((r) => r.userId === userId)).toBe(false);
+    });
   });
 }

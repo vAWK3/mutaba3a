@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { attachScreenshot, expectNoHorizontalOverflow } from '../../support/brand';
 import { plansBody } from '../../support/signupDoor';
-import { reachHome, address, chooseLanguage, expireSignupLinks, mailTo, operatorAccount, outbox, setupLinkIn, signInThroughForm, skipSetupPasskey } from '../../support/selfService';
+import { reachHome, address, chooseLanguage, siteLeads, expireSignupLinks, mailTo, operatorAccount, outbox, setupLinkIn, signInThroughForm, skipSetupPasskey } from '../../support/selfService';
 import { openYou, youRow } from '../../support/you';
 import { stubTurnstile } from '../../support/turnstile';
 
@@ -354,5 +354,35 @@ test('The /signup plan picker shows in Hebrew at 375 px, right to left, and pick
     await picker.locator('label.hp-signup-plan').filter({ hasText: 'Solo' }).click();
     await expect(page.getByRole('button', { name: 'המשך עם Solo' })).toBeVisible();
     await attachScreenshot(page, 'signup-plans-he-solo');
+  });
+});
+
+test('A sign-up from the VAT tool link (ChatGPT visit) lands on the account as tool vat ar, cookieless (MUT-2266)', { tag: '@portal-selfservice.signup.site-acquisition' }, async ({ page, step }) => {
+  const email = address('mut2266-site');
+  const today = new Date().toISOString().slice(0, 10);
+  const count = (rows: Array<{ value: string; signups: number }>, value: string) => rows.find((r) => r.value === value)?.signups ?? 0;
+  const before = await siteLeads(today);
+  await step('Open the sign-up from the VAT calculator\'s link: the acquisition parameters leave the address at once', async () => {
+    await page.goto('/signup?lang=en&from=tool&tool=vat&site_lang=ar&ref_kind=ai&ai_source=chatgpt');
+    await expect(page.getByRole('heading', { level: 1, name: COPY.en.title })).toBeVisible();
+    expect(new URL(page.url()).search).toBe('');
+    expect((await page.context().cookies()).some((c) => /from|ref_kind|acquisition/i.test(`${c.name}=${c.value}`))).toBe(false);
+  });
+  await step('Ask for the link, open it, choose a business and create the account', async () => {
+    await page.getByLabel(COPY.en.email).fill(email);
+    await page.getByRole('button', { name: COPY.en.continue }).click();
+    await expect(page.getByRole('heading', { level: 1, name: COPY.en.sent })).toBeVisible();
+    await page.goto(setupLinkIn(await mailTo(email, 'finish-signup')));
+    await page.getByRole('button', { name: CHOICE.en.business }).click();
+    await page.getByLabel(COPY.en.password).fill(PASSWORD);
+    await page.getByRole('checkbox', { name: COPY.en.terms }).check();
+    await page.getByRole('button', { name: COPY.en.create }).click();
+    await expectHomeAfterSetup(page, 'en');
+  });
+  await step('The week\'s leads count one more on tool vat ar, and one more from ChatGPT', async () => {
+    const after = await siteLeads(today);
+    expect(after.signups).toBe(before.signups + 1);
+    expect(count(after.pages, 'tool vat ar')).toBe(count(before.pages, 'tool vat ar') + 1);
+    expect(count(after.by.ai_source, 'chatgpt')).toBe(count(before.by.ai_source, 'chatgpt') + 1);
   });
 });

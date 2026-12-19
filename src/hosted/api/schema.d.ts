@@ -61842,6 +61842,135 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/acquisition/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Site-attributed sign-ups since a day, by page, language and source (MUT-2268)
+         * @description Accounts created on or after `since` (UTC, default the last 7 days) whose sign-up came from a site page (MUT-2266), counted by `from`, `tool`, `lang`, `ref_kind` and `ai_source`, and per page (kind + tool + language); with how many issued a first document and how many pay (Stripe active or past due). `line` is the weekly Pulse line. Counts only. Additive since 1.498.0-mut2266.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description YYYY-MM-DD (UTC); accounts created on or after it. Default: 7 days ago. */
+                    since?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteSignupSummary"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED (`since` is not YYYY-MM-DD) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/acquisition/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Site-attributed sign-ups since a day, for the weekly Pulse line (MUT-2268)
+         * @description Accounts created on or after `since` (UTC, default the last 7 days) whose sign-up came from a site page (MUT-2266), counted by `from`, `tool`, `lang`, `ref_kind` and `ai_source`, and per page (kind + tool + language); with how many issued a first document and how many pay (Stripe active or past due). `line` is the weekly Pulse line. Counts only. Additive since 1.498.0-mut2266.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description YYYY-MM-DD (UTC); accounts created on or after it. Default: 7 days ago. */
+                    since?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteSignupSummary"];
+                    };
+                };
+                /** @description Missing or invalid admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED (`since` is not YYYY-MM-DD) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/receipt-ai": {
         parameters: {
             query?: never;
@@ -72877,6 +73006,15 @@ export interface components {
             turnstileToken: string;
             partnerCode?: string;
             wantedPlan?: components["schemas"]["WantedPlan"];
+            acquisition?: components["schemas"]["SiteAcquisitionInput"];
+        };
+        SiteAcquisitionInput: {
+            from?: string;
+            tool?: string;
+            lang?: string;
+            ref_kind?: string;
+            ai_source?: string;
+            utm_campaign?: string;
         };
         AccountRecoveryRequest: {
             /** @description Normalised (trim, NFKC, lower-case) before use. */
@@ -86303,6 +86441,7 @@ export interface components {
                 domainClass: string | null;
                 reasons: string[];
             } | null;
+            acquisition: components["schemas"]["SiteAcquisition"];
             planHistory: {
                 /** Format: uuid */
                 id: string;
@@ -86332,6 +86471,20 @@ export interface components {
             paused: boolean;
             planLimit?: boolean;
         };
+        SiteAcquisition: {
+            /** @enum {string} */
+            from: "home" | "tool" | "feature" | "blog" | "help" | "answer" | "places";
+            /** @enum {string} */
+            lang: "ar" | "en" | "he";
+            /** @enum {string} */
+            ref_kind: "search" | "ai" | "social" | "site" | "direct" | "other";
+            /** @enum {string} */
+            tool?: "vat" | "due_date";
+            /** @enum {string} */
+            ai_source?: "chatgpt" | "perplexity" | "gemini" | "copilot" | "claude" | "other";
+            /** @enum {string} */
+            utm_campaign?: "mutaba3a-landing" | "mutaba3a-portal" | "mutaba3a-site-tool" | "mutaba3a-site-feature" | "mutaba3a-site-blog";
+        } | null;
         OperatorAccountStatusResponse: components["schemas"]["UserStatusResponse"] & {
             sessionsRevoked: number;
             agentGrantsRevoked: number;
@@ -88482,6 +88635,27 @@ export interface components {
                 /** @description Agorot per active customer per month. */
                 costPerActiveCustomerMinor: number | null;
             };
+        };
+        SiteSignupSummary: {
+            since: string;
+            signups: number;
+            documented: number;
+            paying: number;
+            by: {
+                from: components["schemas"]["SiteSignupBucket"][];
+                tool: components["schemas"]["SiteSignupBucket"][];
+                lang: components["schemas"]["SiteSignupBucket"][];
+                ref_kind: components["schemas"]["SiteSignupBucket"][];
+                ai_source: components["schemas"]["SiteSignupBucket"][];
+            };
+            pages: components["schemas"]["SiteSignupBucket"][];
+            line: string;
+        };
+        SiteSignupBucket: {
+            value: string;
+            signups: number;
+            documented: number;
+            paying: number;
         };
         SetReceiptAiRequest: {
             on: boolean;

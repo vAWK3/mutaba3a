@@ -39,8 +39,8 @@ function OptionTile({ href, icon, label, primary = false }: { href: string; icon
 export function GetItSection({ signupUrl = null, starter = false }: { signupUrl?: string | null; starter?: boolean }) {
   const { t, language } = useLanguage();
   const portalUrl = hostedPortalUrl();
-  const iosUrl = storeLinkUrl(MOBILE_APP_LINKS.ios, 'mutaba3a-landing');
-  const androidUrl = storeLinkUrl(MOBILE_APP_LINKS.android, 'mutaba3a-landing');
+  const iosUrl = storeLinkUrl(MOBILE_APP_LINKS.ios, 'mutaba3a-landing', 'home');
+  const androidUrl = storeLinkUrl(MOBILE_APP_LINKS.android, 'mutaba3a-landing', 'home');
   const open = Boolean(signupUrl);
 
   const options = (
