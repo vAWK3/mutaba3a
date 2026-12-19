@@ -12420,7 +12420,7 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 ## ADR-711: Barmajiyat Identity move: one Team service (ADMIN/MEMBER) for every business, accounts linked by proof of control, two-release dual-run, passkeys re-enrolled under brmajiyat.com (BAR-38; amends ADR-541 d2, d4, d5 and ADR-557, ADR-606; overrides BAR-37 decision 5 and BAR-39 acceptance), 2026-12-19
 
-**Status:** Accepted (Basel, 2026-12-19, one by one in the BAR-38 walkthrough). Plan with tickets, sizes, release order and QA scenarios: Confluence PM "BAR-38 Plan: the move to Barmajiyat Identity" (page 45580289, section 13 is the final summary). Nothing is built. Malafat twin: an ADR in `Malafat/dev/web/.claude/DECISIONS.md` (its own numbering).
+**Status:** Accepted (Basel, 2026-12-19, one by one in the BAR-38 walkthrough). Plan with tickets, sizes, release order and QA scenarios: Confluence PM "BAR-38 Plan: the move to Barmajiyat Identity" (page 45580289, section 13 is the final summary). Nothing is built. Malafat twin: ADR-294 in `Malafat/dev/web/crm-platform/.claude/DECISIONS.md` (its own numbering).
 
 **Override log.**
 - *What changes:* ADR-541 d2 (link by verified email only), d4 (passkey credentials copied unchanged) and d5 (both RP IDs, then retire); ADR-541 d1 ("no roles": Identity now holds one generic team role); BAR-37 decision 5 ("one shared team in Identity with per-app roles") in how it is built; BAR-39 acceptance ("revoke refresh tokens on removal"); ADR-557's member push (`PUT /v1/integration/members`) as the long-term member path; the "MFA on at launch for Mthool only" scope of ADR-606.
