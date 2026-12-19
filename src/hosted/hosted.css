@@ -2936,7 +2936,7 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-issue-usage[data-level="near"],
 .hp-issue-usage[data-level="nudge"],
 .hp-issue-usage[data-level="at_cap"] { color: var(--warning); font-weight: var(--weight-medium); }
-.hp-issue-form[data-refused="true"] .hp-issue-field { opacity: 0.5; pointer-events: none; }
+.hp-issue-form[data-refused="true"] .hp-issue-field:not(.hp-issue-type-field) { opacity: 0.5; pointer-events: none; }
 .hp-trial-step { display: grid; gap: var(--space-4); max-inline-size: 30rem; margin-inline: auto; }
 .hp-trial-step h1 { margin: 0; }
 .hp-trial-step p { margin: 0; }
