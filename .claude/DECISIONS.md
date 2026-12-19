@@ -12341,3 +12341,16 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 5. Leads (MUT-2268, recommended definition, pending Basel's confirmation): an account created with a site acquisition. Counted by `GET /v1/operator/acquisition/summary` and `/admin/v1/acquisition/summary` (counts only; first document = a DOCUMENT_ISSUED usage event; paying = a Stripe subscription active or past due). The weekly Pulse line is the summary's `line`, printed by `npm --prefix server run leads:week`; store taps are not leads.
 **Consequences.** A sign-up asked again from a tab without the parameters carries none. Accounts declined in review still counted one event. The phone's first open reads the Play install referrer the badges write (`utm_source=site&utm_medium=<page>`, MUT-2267) and sends `install_source`/`install_from`.
 
+
+## ADR-704: A partner app sets and removes the business logo through MTB3A, as the owner, with no second step (MUT-2304, epic suite platform, 2026-12-19)
+
+**Status:** Accepted (technical, MUT-2304 builder, 2026-12-19, on Basel's Malafat-sprint decision that the wizard keeps its logo step and uploads through MTB3A). **Assumption to confirm: no step-up for images** (Basel to confirm; if he wants one, the PUT/DELETE call `assertPartnerStepUp` as the PATCH does, nothing else changes). The number is re-checked at merge.
+
+**Context.** One business identity across the suite (ADR-557): the logo lives in MTB3A (ADR-542, MUT-1883) and Malafat's token is refused on the issuing logo route (BRANDING_IN_MTB3A). Malafat's wizard still needs a logo step.
+**Decision.**
+1. `PUT /partner/v1/{provider}/profiles/{profileId}/business-identity/images/logo` (raw PNG or JPEG) and `DELETE` on the same path, on the business identity's own door: the owner's delegated token and scope `business:write` exactly as the PATCH (service token or org key alone: 403 OWNER_TOKEN_REQUIRED; not an owner: NOT_OWNER; other profile or connection: 404; flag off: 404).
+2. One shared check and store step with `PUT /v1/issuer/logo` (`business-brand/logo.ts`: 256 KB cap, 413; type read from the file, 422 LOGO_NOT_AN_IMAGE; the PDF engine must be able to draw it; the upload kept unchanged; `business_identity.changed` to every connected app). Audit rows `issuer_logo.saved` / `issuer_logo.removed` carry `via`, never the bytes.
+3. Optional If-Match is the business identity `version` (409 VERSION_MISMATCH). 200 returns `{ logo, version }`, `logo` as `brand.images.logo` reads (null after a delete). A delete with no logo is 200 and records no event.
+4. **No second step for images** (low risk, unlike the printed identity fields). While a brand pack is still kept the write is 409 BRAND_IMPORT_PENDING (the import comes first, as for the portal).
+5. Signature and stamp slots are not opened here.
+**Consequences.** Malafat can set the logo without a person in MTB3A; a delegated token's access to this one image does not widen what it can change in the identity. Contract since API 1.499.0-mut2304.
