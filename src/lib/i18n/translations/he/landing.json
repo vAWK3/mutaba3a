@@ -25,8 +25,6 @@
       "ctaRequest": "בקשת חשבון",
       "ctaCreate": "פתיחת חשבון",
       "ctaSignIn": "התחברות",
-      "ctaIos": "iPhone, ב-App Store",
-      "ctaAndroid": "Android, ב-Google Play",
       "altNoteStarter": "מסלול Starter בחינם.",
       "ctaStarter": "להתחיל בחינם"
     },
@@ -169,8 +167,6 @@
       "requestCtaOpen": "רוצים שנגדיר הכול בשבילכם?",
       "signInCta": "כבר יש חשבון? התחברות",
       "appsLabel": "האפליקציה",
-      "appsIos": "iPhone, ב-App Store",
-      "appsAndroid": "Android, ב-Google Play",
       "leadStarter": "התחילו ב-Starter בחינם. עברו ל-Solo, ל-Business או ל-Firm כשצריך יותר.",
       "starterCta": "להתחיל בחינם"
     },

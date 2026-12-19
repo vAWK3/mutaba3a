@@ -1,5 +1,5 @@
 // MUT-2263: fetch the site as the search and AI bots and fail on a block or a challenge page.
-//   node scripts/check-crawler-access.mjs https://mtb3a.com        (after a deploy, and after any WAF change: MUT-2096)
+//   node scripts/check-crawler-access.mjs <the site URL>        (after a deploy, and after any WAF change: MUT-2096)
 import { CRAWLED_PATHS, CRAWLER_AGENTS, crawlerProblems } from './prerender/crawlerCheck.mjs';
 
 const origin = (process.argv[2] ?? '').replace(/\/$/, '');

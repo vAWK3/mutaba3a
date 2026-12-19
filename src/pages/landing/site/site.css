@@ -11,9 +11,9 @@
 .site-steps { padding-inline-start: var(--space-6); display: grid; gap: var(--space-2); }
 .site-answers { margin-block: var(--space-6); }
 .site-answer { display: grid; gap: var(--space-2); padding-block: var(--space-4); border-block-start: 1px solid var(--border); }
-.site-answer h3 { margin: 0; font-size: 1.125rem; scroll-margin-block-start: var(--space-6); }
+.site-answer h3 { margin: 0; font-size: var(--text-headline); scroll-margin-block-start: var(--space-6); }
 .site-answer p { margin: 0; }
-.site-answer-meta { color: var(--muted); font-size: 0.875rem; }
+.site-answer-meta { color: var(--muted); font-size: var(--text-label); }
 .site-note { color: var(--muted); }
 .site-byline { color: var(--muted); }
 .site-calc { display: grid; gap: var(--space-4); margin-block: var(--space-4); }
@@ -47,5 +47,5 @@
   .help-header-section { display: none; }
 }
 .home-calc { display: grid; gap: var(--space-3); width: 100%; max-width: 500px; margin-inline: auto; text-align: start; }
-.home-calc-title { margin: 0; font-size: var(--text-lg, 1.125rem); font-weight: var(--weight-semibold); }
+.home-calc-title { margin: 0; font-size: var(--text-headline); font-weight: var(--weight-semibold); }
 .home-answers .site-answer { margin-block: var(--space-4); max-width: 46rem; margin-inline: auto; }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { classifyReferral, referralFromBrowser } from '../refKind';
 
-const own = 'mtb3a.com';
+const own = 'site.example';
 const from = (referrerHost: string, utmSource = '') => classifyReferral({ referrerHost, utmSource, ownHost: own });
 
 describe('classifyReferral (MUT-2265)', () => {
@@ -37,8 +37,8 @@ describe('classifyReferral (MUT-2265)', () => {
     expect(from('l.facebook.com')).toEqual({ ref_kind: 'social' });
     expect(from('t.co')).toEqual({ ref_kind: 'social' });
     expect(from('wa.me')).toEqual({ ref_kind: 'social' });
-    expect(from('mtb3a.com')).toEqual({ ref_kind: 'site' });
-    expect(from('app.mtb3a.com')).toEqual({ ref_kind: 'site' });
+    expect(from('site.example')).toEqual({ ref_kind: 'site' });
+    expect(from('app.site.example')).toEqual({ ref_kind: 'site' });
     expect(from('', 'site')).toEqual({ ref_kind: 'site' });
     expect(from('', 'mutaba3a-landing')).toEqual({ ref_kind: 'site' });
     expect(from('')).toEqual({ ref_kind: 'direct' });
@@ -53,8 +53,8 @@ describe('classifyReferral (MUT-2265)', () => {
   });
 
   it('referralFromBrowser reads the referrer host and utm_source only', () => {
-    expect(referralFromBrowser({ referrer: 'https://www.perplexity.ai/search?q=vat+calculator' }, { hostname: 'mtb3a.com', search: '' })).toEqual({ ref_kind: 'ai', ai_source: 'perplexity' });
-    expect(referralFromBrowser({ referrer: '' }, { hostname: 'mtb3a.com', search: '?utm_source=chatgpt.com' })).toEqual({ ref_kind: 'ai', ai_source: 'chatgpt' });
-    expect(referralFromBrowser({ referrer: 'not a url' }, { hostname: 'mtb3a.com', search: '' })).toEqual({ ref_kind: 'direct' });
+    expect(referralFromBrowser({ referrer: 'https://www.perplexity.ai/search?q=vat+calculator' }, { hostname: 'site.example', search: '' })).toEqual({ ref_kind: 'ai', ai_source: 'perplexity' });
+    expect(referralFromBrowser({ referrer: '' }, { hostname: 'site.example', search: '?utm_source=chatgpt.com' })).toEqual({ ref_kind: 'ai', ai_source: 'chatgpt' });
+    expect(referralFromBrowser({ referrer: 'not a url' }, { hostname: 'site.example', search: '' })).toEqual({ ref_kind: 'direct' });
   });
 });

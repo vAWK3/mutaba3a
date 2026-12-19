@@ -25,8 +25,6 @@
       "ctaRequest": "Request an account",
       "ctaCreate": "Create an account",
       "ctaSignIn": "Sign in",
-      "ctaIos": "iPhone, on the App Store",
-      "ctaAndroid": "Android, on Google Play",
       "altNoteStarter": "Starter is free.",
       "ctaStarter": "Start free"
     },
@@ -169,8 +167,6 @@
       "requestCtaOpen": "Want us to set it up for you?",
       "signInCta": "Already have an account? Sign in",
       "appsLabel": "The app",
-      "appsIos": "iPhone, on the App Store",
-      "appsAndroid": "Android, on Google Play",
       "leadStarter": "Start on Starter, free. Move to Solo, Business or Firm when you need more.",
       "starterCta": "Start free"
     },

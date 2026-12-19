@@ -133,7 +133,12 @@ describe('what the surfaces say', () => {
     }
     expect(JSON.stringify(pages.map((p) => p.structured))).not.toContain(draft.text.en.q);
     expect(llmsFullTxt(pages, BANK, ORIGIN)).not.toContain(draft.text.en.q);
-    expect(pages.find((p) => p.path === '/tools/vat-calculator')?.lastmod).toBeUndefined();
+    expect(draft.lastReviewed).toBeNull();
+  });
+
+  it('a published tax answer (reviewer pending) shows its date as Last updated, a reviewed one as Last reviewed', () => {
+    expect(text(renderWebsitePage('/tools/vat-calculator'))).toContain('آخر تحديث 19 كانون الأول 2026');
+    expect(text(renderWebsitePage('/features'))).toContain('آخر مراجعة 18 كانون الأول 2026');
   });
 
   it('a block shows the question as a heading, the answer, and its date, readable without JavaScript', () => {

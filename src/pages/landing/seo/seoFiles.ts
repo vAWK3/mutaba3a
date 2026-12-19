@@ -180,7 +180,7 @@ export function llmsFullTxt(pages: readonly SeoPage[], answers: Pick<AnswersCata
       const { q, a, more } = answer.text[language];
       const lines = [`## ${q}`, '', a, ...(more ? ['', more] : [])];
       if (answer.sources.length > 0) lines.push('', ...answer.sources.map((source) => `Source: ${source.label[language]}, ${source.url}`));
-      if (answer.lastReviewed) lines.push(`${answer.reviewer ? 'Last reviewed' : 'Last updated'}: ${answer.lastReviewed}`);
+      if (answer.lastReviewed) lines.push(`${answer.status === 'published' ? 'Last updated' : 'Last reviewed'}: ${answer.lastReviewed}`);
       lines.push(`URL: ${base}${localizedPath(path, language)}#${answerAnchor(answer.id)}`);
       return lines.join('\n');
     });

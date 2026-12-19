@@ -25,8 +25,6 @@
       "ctaRequest": "اطلب حسابًا",
       "ctaCreate": "أنشئ حسابًا",
       "ctaSignIn": "سجّل الدخول",
-      "ctaIos": "iPhone، على App Store",
-      "ctaAndroid": "Android، على Google Play",
       "altNoteStarter": "برنامج البداية مجاني.",
       "ctaStarter": "ابدأ مجانًا"
     },
@@ -169,8 +167,6 @@
       "requestCtaOpen": "تريد أن نُعدّه لك؟",
       "signInCta": "لديك حساب؟ سجّل الدخول",
       "appsLabel": "التطبيق",
-      "appsIos": "iPhone، على App Store",
-      "appsAndroid": "Android، على Google Play",
       "leadStarter": "ابدأ ببرنامج البداية مجانًا، وانتقل إلى «مستقل» أو «تجاري» أو «مؤسسة» حين تحتاج.",
       "starterCta": "ابدأ مجانًا"
     },

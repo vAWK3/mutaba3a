@@ -19,7 +19,7 @@ import {
 /** MUT-686: the languages each surface offers, the opening-language rule, direction and Intl locales. */
 
 describe('which languages a surface offers', () => {
-  it('the portal offers ar, he, en with the flag on and ar, en with it off; the website's home offers all three and its legal pages ar, en (ADR-695)', () => {
+  it('the portal offers ar, he, en with the flag on and ar, en with it off; the website home offers all three and its legal pages ar, en (ADR-695)', () => {
     expect(portalLanguagesFor(true)).toEqual(['ar', 'he', 'en']);
     expect(portalLanguagesFor(false)).toEqual(['ar', 'en']);
     expect(LANDING_LANGUAGES).toEqual(['ar', 'he', 'en']);
