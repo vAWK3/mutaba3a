@@ -104,6 +104,7 @@ features:
       - Open a client with a charge and a payment, and choose Last 3 months
       - Press Statement (For the client is picked)
       - Pick Hebrew as the statement language, write a note, press Open PDF
+      - With the profile's layout customised (Letter, 3 cm top), open the PDF again: it follows it (MUT-2299)
     expect:
       - The drawer starts on For the client, the card's currency and the UI language
       - A statement-<client>-<from>_<to>.pdf opens and the drawer closes
@@ -114,6 +115,7 @@ features:
     steps:
       - Open a client and press Statement
       - Pick For the accountant, press Open PDF
+      - With the profile's layout customised (Letter, 3 cm top), open the PDF again: it follows it, landscape (MUT-2299)
     expect:
       - The note field goes away
       - The PDF opens

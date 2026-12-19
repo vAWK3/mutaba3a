@@ -11,7 +11,7 @@ import { DOCUMENT_LANGUAGES, type DocumentLanguage } from '../issuing/labels.js'
 import type { Currency } from '../money.js';
 import { notOwner, ownsProfile } from '../personal-profile.js';
 import type { RateLimiter } from '../rate-limit.js';
-import type { CustomerRecord, LedgerStore, Organization, StatementLinkRecord } from '../repositories/ports.js';
+import type { CustomerRecord, LedgerStore, Organization, StatementLinkRecord, BrandPageLayout } from '../repositories/ports.js';
 import { CurrencySchema, CustomerIdParamSchema, ErrorEnvelopeSchema, IsoDateSchema } from '../schemas.js';
 import { buildStatement, type StatementPage, type StatementView } from '../statements/build.js';
 import {
@@ -177,13 +177,20 @@ export function statementRoutes(options: StatementRouteOptions): OpenAPIHono<App
   }
 
   /** MUT-646 (as the issued documents): a logo the engine can't draw costs the logo, never the statement. */
-  async function renderWithLogo(input: StatementPdfInput): Promise<Buffer> {
-    if (!input.logo) return render(input);
+  async function renderWithLogo(input: StatementPdfInput, pageLayout: BrandPageLayout | null): Promise<Buffer> {
+    if (!input.logo) return render(input, pageLayout);
     try {
-      return await render(input);
+      return await render(input, pageLayout);
     } catch {
-      return render({ ...input, logo: null });
+      return render({ ...input, logo: null }, pageLayout);
     }
+  }
+
+  /** MUT-2299 (ADR-700 d1): statements are made on demand, so they read the profile's CURRENT layout (no snapshot); only while PAGE_LAYOUT is on and the profile customised it, else null (today's statement). */
+  async function pageLayoutOf(c: Context<AppEnv>, organizationId: string): Promise<BrandPageLayout | null> {
+    if (!c.get('pageLayout')) return null;
+    const brand = await baseStore.businessBrand.get(organizationId);
+    return brand?.pageLayoutCustomised ? brand.pageLayout : null;
   }
 
   const filenameOf = (customer: CustomerRecord, view: StatementView) => {
@@ -235,7 +242,7 @@ export function statementRoutes(options: StatementRouteOptions): OpenAPIHono<App
         note: body.note ?? null,
         qrUrl: live ? linkUrl(c, live) : null,
         printedAt: now,
-      });
+      }, await pageLayoutOf(c, organization.id));
       return pdf(c, bytes, filenameOf(customer, view));
     },
   );
@@ -504,7 +511,7 @@ export function statementRoutes(options: StatementRouteOptions): OpenAPIHono<App
       const { view, page, tags, cheques } = await liveStatementOf(c, organization, customer, currency, now, MAX_STATEMENT_PDF_LINES + 1);
       if (page.lines.length > MAX_STATEMENT_PDF_LINES) throw new ApiError('STATEMENT_TOO_LONG', 'This statement is too long to print', { limit: MAX_STATEMENT_PDF_LINES });
       const { issuer, logo } = await letterheadOf(organization.id);
-      const bytes = await renderWithLogo({ layout: 'CLIENT', language: link.language as DocumentLanguage, currency, view, page, tags, cheques, customer, organizationName: organization.name, issuer, logo, note: null, qrUrl: null, printedAt: now });
+      const bytes = await renderWithLogo({ layout: 'CLIENT', language: link.language as DocumentLanguage, currency, view, page, tags, cheques, customer, organizationName: organization.name, issuer, logo, note: null, qrUrl: null, printedAt: now }, await pageLayoutOf(c, organization.id));
       return pdf(c, bytes, filenameOf(customer, view));
     },
   );
