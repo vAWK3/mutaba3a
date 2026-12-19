@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.501.0-mut1322
+  version: 1.502.0-mut1955
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -12556,6 +12556,11 @@ components:
               format: uuid
           required:
             - profileId
+        lastCurrency:
+          type: string
+          nullable: true
+          minLength: 3
+          maxLength: 3
       required:
         - id
         - name
@@ -21034,7 +21039,7 @@ components:
                 - kind
                 - bundleId
               description: "MUT-1481 (C3): a receipt for a bundle of cheques (POST /v1/cheque-bundles): it takes over every Received of the bundle (no new Received; their allocations stay) and prints one payment line per cheque, from the cheque rows. Receipt only, with no `payment`, `payments` or `appliesToDocumentId`; the gross is the bundle's total (422 ENTRY_MISMATCH). 404 when the bundle is unknown or a cheque of it already has a document. Needs PAYMENT_LINES and CHEQUES (422 FEATURE_OFF). Since 1.408.0-mut1481."
-          description: "I1-a: the recorded Owed (tax invoice) or Received (invoice-receipt or receipt) this document is for. The document takes it over; no new Owed or Received is posted. Same customer, currency and amount (422 ENTRY_MISMATCH). MUT-1481: or a bundle of cheques (`kind: bundle`)."
+          description: "I1-a: the recorded Owed (tax invoice) or Received (invoice-receipt or receipt) this document is for. The document takes it over; no new Owed or Received is posted. Same customer, currency and amount (422 ENTRY_MISMATCH, `details.mismatch` customer, currency or amount; MUT-1955: the apps show `currency` as the entry's locked currency, never a generic error). MUT-1481: or a bundle of cheques (`kind: bundle`)."
         notes:
           type: string
           nullable: true

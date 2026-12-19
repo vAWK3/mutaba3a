@@ -438,6 +438,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.212.0': '29c74b3f02a43da2dbc875a826b2eb8bcd8240130a9b871c98654db3d578cd8c',
   // MUT-1956 round 2 (S4): document_issue_refused and its sibling code lists gain customer_or_skip_required (422 CUSTOMER_OR_SKIP_REQUIRED). The phone's fixture must carry the same bytes.
   '2.213.0': 'd33e3018924a0bed1b44f1cc76efb105577cfe75a0b153f0f669203314417e7d',
+  // MUT-1955 (epic MUT-566, pick B+C): document_currency_changed (from_kind, to_kind, via, doc_type) and document_currency_locked_shown (source, doc_type) on the portal and the phone; document_issued gains currency_chosen. The phone's fixture must carry the same bytes.
+  '2.214.0': 'f4623cc5925a767689dd3c27ba601b5d7369d9a26feaca07c52d4e8718f46a1e',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -878,6 +880,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       document_issue_refused: ['portal', 'ios', 'android'],
       // MUT-667 (contract 2.138.0): the person's own exchange rate saved in the issue drawer.
       fx_rate_overridden: ['portal', 'ios', 'android'],
+      // MUT-1955 (contract 2.214.0): the currency chosen on the document itself, and a locked one's line.
+      document_currency_changed: ['portal', 'ios', 'android'],
+      document_currency_locked_shown: ['portal', 'ios', 'android'],
       receipt_filed: ['portal', 'ios', 'android'],
       uniform_file_downloaded: ['portal'],
       accountant_messages_pill_tapped: ['portal'],
@@ -1205,6 +1210,8 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
       cash_limit_warned: 'boolean',
       // MUT-667 (2.138.0): a document in a foreign currency, and whose rate it took.
       currency_kind: ['base', 'foreign'],
+      // MUT-1955 (2.214.0): the person changed the currency before issuing.
+      currency_chosen: 'boolean',
       rate_source: ['official', 'issuer'],
       // MUT-1866 (2.139.0): export at 0% VAT.
       vat_treatment: ['standard', 'zero_rated_export'],
@@ -1253,6 +1260,8 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
     expect(shape('document_issue_refused').doc_type).toEqual(DOC_TYPES);
     expect(shape('document_issue_refused').currency_kind).toEqual(['base', 'foreign']);
     expect(shape('fx_rate_overridden')).toEqual({ currency_kind: ['foreign'], direction: ['up', 'down', 'none'], far: 'boolean' });
+    expect(shape('document_currency_changed')).toEqual({ from_kind: ['base', 'foreign'], to_kind: ['base', 'foreign'], via: ['menu', 'offer'], doc_type: ['tax_invoice', 'tax_invoice_receipt', 'receipt', 'payment_request', 'quote'] });
+    expect(shape('document_currency_locked_shown')).toEqual({ source: ['income', 'owed', 'original', 'quote'], doc_type: ['tax_invoice', 'tax_invoice_receipt', 'receipt', 'credit_note', 'payment_request', 'quote'] });
     expect(shape('document_issue_refused').code).toContain('allocation_number_required');
     expect((shape('document_issue_refused').code as string[]).at(-1)).toBe('other');
     expect(shape('receipt_filed')).toEqual({ to: ['review', 'expense'] });

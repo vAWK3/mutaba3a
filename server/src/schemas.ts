@@ -3814,6 +3814,12 @@ export const CustomerSchema = z
     createdBy: OfficeWriterSchema.optional(),
     /** MUT-1726 (design §17.2): on an office's books, the client book this customer is billed for ("Client book ›"); present only then, while ACCOUNTANT_OFFICE is on. Additive since 1.389.0-mut1726. */
     clientBook: z.object({ profileId: uuid }).optional(),
+    /**
+     * MUT-1955 (S2): on GET /v1/customers/{customerId} for a person's session, the currency of this customer's newest issued
+     * document that carries money (a delivery note never counts), or null when it has none. The issue drawer offers it;
+     * nothing changes by itself. Absent from the list and for API keys. Additive since 1.502.0-mut1955.
+     */
+    lastCurrency: z.string().length(3).nullable().optional(),
   })
   .openapi('Customer');
 
@@ -8544,7 +8550,7 @@ export const IssueDocumentRequestSchema = z
           }),
       ])
       .optional()
-      .openapi({ description: 'I1-a: the recorded Owed (tax invoice) or Received (invoice-receipt or receipt) this document is for. The document takes it over; no new Owed or Received is posted. Same customer, currency and amount (422 ENTRY_MISMATCH). MUT-1481: or a bundle of cheques (`kind: bundle`).' }),
+      .openapi({ description: 'I1-a: the recorded Owed (tax invoice) or Received (invoice-receipt or receipt) this document is for. The document takes it over; no new Owed or Received is posted. Same customer, currency and amount (422 ENTRY_MISMATCH, `details.mismatch` customer, currency or amount; MUT-1955: the apps show `currency` as the entry\'s locked currency, never a generic error). MUT-1481: or a bundle of cheques (`kind: bundle`).' }),
     notes: z.string().max(1000).nullable().optional(),
     transfer: z
       .object({

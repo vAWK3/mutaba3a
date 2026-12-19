@@ -40,6 +40,7 @@ import {
 } from '../schemas.js';
 import { percentOfBasisPoints, serializeCustomer } from '../serializers.js';
 import { documentNumberLabel } from '../issuing/labels.js';
+import { lastCurrencyOf } from '../issuing/last-currency.js';
 import { issuingProfileOf } from './issuing.js';
 import {
   conflictResponse,
@@ -236,7 +237,9 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const customer = await mustGet(store, organization.id, c.req.valid('param').customerId);
       const [refs, writers, books] = await Promise.all([referencesByEntity(store, organization.id, 'CUSTOMER', [customer.id]), officeWritersOf(store, organization.id, 'customer', [customer.id]), clientBooksOfCustomers(c, store, organization.id, [customer.id])]);
       const reminded = await remindedFieldOf(store, organization.id, await featureOn(c, store, 'customer_reminders'), [customer.id]);
-      return c.json({ ...serializeCustomer(customer, refs.get(customer.id)), ...officeWriterField(writers, customer.id), ...clientBookField(books, customer.id), ...reminded(customer.id) }, 200);
+      // MUT-1955 (S2): the issue drawer's currency offer; the people's apps only (an API key reads no issued documents through here).
+      const lastCurrency = c.get('auth').kind === 'apiKey' ? undefined : await lastCurrencyOf(store, organization.id, customer.id);
+      return c.json({ ...serializeCustomer(customer, refs.get(customer.id)), ...officeWriterField(writers, customer.id), ...clientBookField(books, customer.id), ...reminded(customer.id), ...(lastCurrency !== undefined ? { lastCurrency } : {}) }, 200);
     },
   );
 
