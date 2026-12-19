@@ -59,7 +59,7 @@ describe('BrandPageLayoutInputSchema', () => {
   });
 
   it('refuses a layout with a key missing or an extra key', () => {
-    const { lineHeight: _drop, ...partial } = LAYOUT;
+    const partial = Object.fromEntries(Object.entries(LAYOUT).filter(([key]) => key !== 'lineHeight'));
     expect(BrandPageLayoutInputSchema.safeParse(partial).success).toBe(false);
     expect(BrandPageLayoutInputSchema.safeParse({ ...LAYOUT, paper: 'A4' }).success).toBe(false);
   });
