@@ -574,6 +574,8 @@ test('Signed out, one payment on a client’s page pays two money-owed entries, 
     const client = income.getByLabel('Client');
     await client.fill('Ramallah Bakery');
     await income.getByRole('option', { name: newClient ? /Add client.*Ramallah Bakery/ : 'Ramallah Bakery' }).first().click();
+    // Add client opens the Add a client form, prefilled with the typed name
+    if (newClient) await page.getByRole('dialog', { name: 'Add a client' }).getByRole('button', { name: 'Add', exact: true }).click();
     await expect(client).toHaveValue('Ramallah Bakery');
     await income.getByLabel('What was it for?').fill(title);
     await income.getByRole('button', { name: 'Save income' }).click();
@@ -625,6 +627,8 @@ test('Signed out, money received earlier is applied to a client’s owed entry f
     if ((await client.inputValue()) === '') {
       await client.fill('Ramallah Bakery');
       await income.getByRole('option', { name: newClient ? /Add client.*Ramallah Bakery/ : 'Ramallah Bakery' }).first().click();
+      // Add client opens the Add a client form, prefilled with the typed name
+      if (newClient) await page.getByRole('dialog', { name: 'Add a client' }).getByRole('button', { name: 'Add', exact: true }).click();
     }
     await expect(client).toHaveValue('Ramallah Bakery');
     if (title) await income.getByLabel('What was it for?').fill(title);
@@ -651,7 +655,7 @@ test('Signed out, money received earlier is applied to a client’s owed entry f
     await page.getByTestId('ledger-loose-apply').click();
     const drawer = page.getByRole('dialog', { name: 'Apply received money' });
     await expect(drawer.getByTestId('settle-apply-amount')).toContainText(/500\.00/);
-    await expect(drawer.getByTestId('settle-client-outcome')).toHaveText([/500\.00.* now · .*400\.00.* still owed/]);
+    await expect(drawer.getByTestId('settle-client-outcome')).toHaveText([/500\.00.* now · .*400\.00.* left/]);
     await drawer.getByRole('button', { name: /^Apply .*500\.00/ }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });

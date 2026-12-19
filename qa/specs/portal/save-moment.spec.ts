@@ -28,7 +28,7 @@ async function startExpense(page: Page, step: Step, profile: StubProfile = offic
 async function fillAndSave(page: Page, step: Step, drawer: ReturnType<Page['getByRole']>, language: 'en' | 'ar' = 'en') {
   await step('Fill an amount and a category, then save', async () => {
     await drawer.getByLabel(language === 'en' ? 'Amount' : 'المبلغ').fill('12.50');
-    await drawer.getByLabel(language === 'en' ? 'Category' : 'الفئة').selectOption({ label: 'Office supplies' });
+    await drawer.getByLabel(language === 'en' ? 'Category' : 'التصنيف').selectOption({ label: 'Office supplies' });
     await drawer.getByRole('button', { name: language === 'en' ? 'Save' : 'حفظ' }).click();
   });
 }

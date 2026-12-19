@@ -190,7 +190,8 @@ test('A file from the computer goes to a large preview with one line for a messa
     await page.getByPlaceholder('Add a message').fill('The March receipt');
     await page.getByTestId('preview-send').click();
     await expect(page.getByTestId('file-preview-step')).toHaveCount(0);
-    const bubble = page.getByTestId('conversation-bubble').filter({ hasText: 'The March receipt' });
+    // A regex, so case counts: a string also matches the accountant's «Please send the March receipt.»
+    const bubble = page.getByTestId('conversation-bubble').filter({ hasText: /The March receipt/ });
     await expect(bubble).toContainText('march.pdf');
     await expect(bubble.getByTestId('conversation-file-checking')).toContainText('Checking this file…');
   });

@@ -141,7 +141,7 @@ test('drop or pick receipts on home: they land in To review with the gallery’s
 
   await step('Add receipt: a PNG is started, PUT to the bucket and completed, and lands in To review', async () => {
     await page.getByTestId('home-receipt-input').setInputFiles({ name: 'taxi.png', mimeType: 'image/png', buffer: Buffer.from('89504e470d0a1a0a', 'hex') });
-    await expect(page.getByText('1 receipt added to To review')).toBeVisible();
+    await expect(page.getByText('1 document added to To review')).toBeVisible();
     expect(api.last('POST', /^\/v1\/receipts\/uploads$/)?.body).toMatchObject({ filename: 'taxi.png', mimeType: 'image/png' });
     expect(api.storage.some((r) => r.method === 'PUT' && r.url.includes('/upload/'))).toBe(true);
     await expect(toReview(page).getByText('2 documents to review')).toBeAttached();
@@ -156,7 +156,7 @@ test('drop or pick receipts on home: they land in To review with the gallery’s
     const zone = addLane(page).getByText('Drop documents here');
     await zone.dispatchEvent('dragover', { dataTransfer: files });
     await zone.dispatchEvent('drop', { dataTransfer: files });
-    await expect(toReview(page).getByText('3 receipts to review')).toBeAttached();
+    await expect(toReview(page).getByText('3 documents to review')).toBeAttached();
     expect(api.calls('POST', /^\/v1\/receipts\/uploads$/)).toHaveLength(2);
   });
 });

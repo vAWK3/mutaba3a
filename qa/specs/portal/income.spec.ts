@@ -1296,7 +1296,8 @@ test('Owed on a profile that charges VAT: Before VAT first, the total shown as t
     await drawer.getByRole('checkbox', { name: 'VAT included' }).uncheck();
     await pickClient(page, /^Client/, 'Client 1');
     await drawer.getByRole('button', { name: 'Save income' }).click();
-    await page.getByTestId('save-moment-confirm').click();
+    // The fixture's save-moment handler (qa.ts) confirms the hold; a second explicit click would wait for a confirm that is gone.
+    await expect.poll(() => api.calls('POST', /^\/v1\/income$/).length, { timeout: 10_000 }).toBe(1);
   });
 
   expect(api.last('POST', /^\/v1\/income$/)?.body).toMatchObject({ kind: 'owed', amount: '1000.00', pricesIncludeVat: false });
@@ -1317,7 +1318,8 @@ test('Owed on an exempt dealer: no VAT choice is shown or sent', { tag: '@portal
   await step('Save', async () => {
     await pickClient(page, /^Client/, 'Client 1');
     await drawer.getByRole('button', { name: 'Save income' }).click();
-    await page.getByTestId('save-moment-confirm').click();
+    // The fixture's save-moment handler (qa.ts) confirms the hold; a second explicit click would wait for a confirm that is gone.
+    await expect.poll(() => api.calls('POST', /^\/v1\/income$/).length, { timeout: 10_000 }).toBe(1);
   });
 
   expect(api.last('POST', /^\/v1\/income$/)?.body).not.toHaveProperty('pricesIncludeVat');

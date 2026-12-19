@@ -246,7 +246,7 @@ test('Bills read right to left in Arabic at 375 px', { tag: '@portal.bills.arabi
     await page.setViewportSize(PHONE);
     await api.open(page, BILLS, 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.getByRole('tablist', { name: 'عروض المصاريف' }).getByRole('tab', { name: 'فواتير' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'صفحات المصاريف' }).getByRole('link', { name: 'فواتير' })).toBeVisible();
     await expect(page.getByRole('group', { name: 'علينا · ILS' })).toBeVisible();
     await expectNoHorizontalOverflow(page, 'Bills, Arabic, 375');
     await page.getByRole('table').getByRole('row').filter({ hasText: 'كهرباء القدس' }).click();
