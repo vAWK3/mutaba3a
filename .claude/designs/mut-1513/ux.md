@@ -1,13 +1,13 @@
 # MUT-1513 planning family: UX, IA and flows (MUT-1514)
 
 **Epics:** MUT-1513 (base + monthly budget), MUT-2292 (cash flow), MUT-2293 (year plan), MUT-2294 (project budgets), MUT-2295 (export), MUT-2296 (phone, later).
-**Author:** epic-ops ux-architect, 2026-12-19. **Status:** Basel picked **A** on 2026-12-19, adding: *"A for one place for editing/creating/managing, and could think about woven in for read-only after a budget is APPROVED or expense is set"*. This document is now the refinement of A. Items marked *pending Basel* need his eye; nothing UI is coded before he approves the refined page.
+**Author:** epic-ops ux-architect, 2026-12-19. **Status:** Basel picked **A** on 2026-12-19, adding: *"A for one place for editing/creating/managing, and could think about woven in for read-only after a budget is APPROVED or expense is set"*. This document is now the refinement of A. Items marked *decided by Basel 2026-12-19* need his eye; nothing UI is coded before he approves the refined page.
 
 ## What changed since the pick
 
 1. **A is the default** on the wireframe page; B and C stay behind the switch for the record. A's card reads "Basel's pick".
 2. **Budget status Draft → Approved (new).** A budget is built and edited only on the Budget page. It starts as a **Draft** (a butter chip beside the year, an **Approve** button as the page's primary action). Approve makes it the profile's live budget, with an Undo toast. Drafts show nowhere else (no glimpses, no Moments, no mail, no Reports). New frame **1b** with four states: owner's draft, draft prepared by the accountant, approved, editing after approval.
-3. **Who approves** (*pending Basel*): anyone who can edit (owner, co-owner, accountant with a write grant). A draft prepared by an accountant says so in one line ("Prepared by accountant Samer · 18 Dec"); the owner gets one notification that it is ready.
+3. **Who approves** (*decided by Basel 2026-12-19*): anyone who can edit (owner, co-owner, accountant with a write grant). A draft prepared by an accountant says so in one line ("Prepared by accountant Samer · 18 Dec"); the owner gets one notification that it is ready.
 4. **Editing an approved budget** edits it in place, applied from the current month, with no re-approval. Earlier months keep what was approved (plan vs actual history doesn't move); "Change earlier months" is one level deeper in the line drawer, and every change lands in the line's History. Reason this over re-approval: the budget is a working tool edited mid-month (an ad push, a new hire); a re-approval gate for each line change is a confirm-in-disguise (Agency: undo over confirm) and would leave the live budget stale. The one case that does make a new draft: building next year, or "Start over", while the approved one stays live until the new one is approved.
 5. **Draft months show the budget only.** A draft built in December for next year had empty Spent and Remaining columns and ₪0 cards; they're gone (apple-design pass, Simplicity). The month view shows Spent/Remaining once a month has started.
 6. **Read-only glimpses woven in (from B), approved budgets only, only where a line exists.** Three glimpse frames (6, 7, 8): Expenses by category, Income › Invoices plus a customer page, the project page. Each is a quiet figure, red only when over, with one link to the right tab in A. List per epic in §3.7.
@@ -28,7 +28,7 @@ These come from the glossary and change what plan.md and the epics call things.
 | Problem | Source | What the wireframes do |
 |---|---|---|
 | **"Plan" is taken.** In English "Plan" is the subscription plan (glossary `plan`, G5); in Arabic «خطة» is a *replaced* word the i18n lint flags. A screen called "Plan" next to "Change plan" reads as billing. | glossary G5, rule 13 | The place and the object are called **Budget / الموازنة / תקציב**. "Plan line" stays a code word; on screen a line is **بند / Line / סעיף**. The year view is **السنة / Year / שנה**. |
-| **Arabic word for budget.** «الميزانية» is also the balance sheet (الميزانية العمومية) to accountants. | plan.md open question 4, research §4 | **«الموازنة»**, marked *pending Basel* in the wireframe legend. Personal profiles use the same word (one wording per term, ADR-567). Fallback if Basel prefers it for personal: «الميزانية الشهرية» on personal only. |
+| **Arabic word for budget.** «الميزانية» is also the balance sheet (الميزانية العمومية) to accountants. | plan.md open question 4, research §4 | **«الموازنة»**, marked *decided by Basel 2026-12-19* in the wireframe legend. Personal profiles use the same word (one wording per term, ADR-567). Fallback if Basel prefers it for personal: «الميزانية الشهرية» on personal only. |
 | **✦ is "More", not "Special features".** Basel renamed it 2026-12-10 (epic cross-ref D5); the glossary lists «ميزات خاصة» / "Special features" as replaced words. The shipped i18n (`hosted.special.label`) still says «ميزات خاصة», so the rename itself is pending a sweep. | glossary row `more` | Entry is **✦ المزيد › الموازنة / ✦ More › Budget / ✦ עוד › תקציב**. plan.md and MUT-1513 still say "✦ Special"; fix them on the next edit. |
 | **"Left" is a replaced word.** MUT-1513 says "budgeted vs spent vs left", "left over this month". | glossary `remaining` | Column is **المتبقي / Remaining / נותר**. |
 | **Transfers.** «تحويل» already means currency conversion and bank transfer (glossary). | glossary `base-currency-amount`, `bank-transfer` | No verb at all: the group is **بين ملفاتك / Between your profiles / בין הפרופילים שלך**, a row reads «إلى: شخصي / To: Personal / אל: אישי». |
@@ -114,11 +114,11 @@ Every amount on a budget page is a door to its records: a line opens its drawer;
 ### 3.0 Draft → Approved (MUT-1513)
 1. The builder's "Add N lines" writes a **Draft** budget for the chosen financial year. The page shows the Draft chip and **Approve** (primary) in the header; Export stays a text link.
 2. While Draft: every Budget tab works as a preview (Month shows budget only until a month has actuals; Year, Cash flow, Projects work). Nothing outside the Budget page reads a draft.
-3. **Approve** (owner, co-owner, or accountant with a write grant; *pending Basel*) → the chip leaves, toast "2027 budget approved" with Undo (10 s). From then: glimpses appear, the monthly mail and Moments use it, cash-flow warnings include its lines.
+3. **Approve** (owner, co-owner, or accountant with a write grant; *decided by Basel 2026-12-19*) → the chip leaves, toast "2027 budget approved" with Undo (10 s). From then: glimpses appear, the monthly mail and Moments use it, cash-flow warnings include its lines.
 4. **Accountant-prepared draft:** a one-line info banner "Prepared by accountant Samer · 18 Dec" on the owner's Budget page; the owner gets one notification ("Samer prepared the 2027 budget") through the existing notification channel. No Home count, no badge on ✦ More.
 5. **Edit after approval:** a line's drawer has **Applies from** (default: the current month), **Earlier months** (read only, with "Change earlier months" one level in), and **History** (approved by, changed by, with dates). Saving changes the live budget at once. Delete confirms in place.
 6. **Next year:** building 2028 creates a 2028 Draft; 2027 stays live. Two budgets of different years can coexist (one draft, one approved); a year has at most one budget.
-Edges: Starter's line cap counts draft lines; Undo after Approve returns it to Draft; a read-only accountant sees the Draft chip but no Approve; export of a draft is allowed and the file says Draft (MUT-2295, *pending Basel*); switching the financial-year start with a draft open re-maps its months (with Undo).
+Edges: Starter's line cap counts draft lines; Undo after Approve returns it to Draft; a read-only accountant sees the Draft chip but no Approve; export of a draft is allowed and the file says Draft (MUT-2295, *decided by Basel 2026-12-19*); switching the financial-year start with a draft open re-maps its months (with Undo).
 
 ### 3.1 Builder (MUT-1513)
 1. Open Budget for a profile with no budget for the current or next financial year → the builder drawer opens over the page (A, B) or the side panel beside the live strip (C). Year defaults: the current financial year if more than 3 months remain, else the next.
@@ -184,11 +184,11 @@ Rules for every glimpse: it exists only when the profile has an **approved** bud
 **Left out, and why:**
 - **Home** (no totals rule; the warnings decision said no Home count).
 - **Cash anywhere outside Budget › Cash flow** (Reports, the Glance, payment accounts): a forecast is a whole picture with its "Included" list; a lone number elsewhere would be the silently wrong forecast research warns about. Moments and the monthly mail carry the warnings.
-- **The expense drawer while logging** ("₪460 left in Fuel"): it would interrupt the logging flow (entity-home rule: flows stay lean). Basel's "or expense is set" may have meant this; *pending Basel*, easy to add to MUT-1513 later as a muted line under the category field.
+- **The expense drawer while logging** ("₪460 left in Fuel"): it would interrupt the logging flow (entity-home rule: flows stay lean). Basel's "or expense is set" may have meant this; *decided by Basel 2026-12-19*, easy to add to MUT-1513 later as a muted line under the category field.
 - **Supplier pages:** plan lines have no supplier, so there is nothing to show.
 - **Income › To collect / Collected:** one income glimpse is enough (G2).
 - **Personal profile's planned transfer** ("From Rana Studio ₪9,000"): the person moves it themselves; no page needs it.
-- **Payment accounts:** the account's balance and as-of date are the account's own data, so they are editable on its home (profile settings › Payment accounts) as well as in Cash flow › Balances (MUT-2292). That's an entity home, not a glimpse; *pending Basel* because it is the one budget-related edit outside the Budget page.
+- **Payment accounts:** the account's balance and as-of date are the account's own data, so they are editable on its home (profile settings › Payment accounts) as well as in Cash flow › Balances (MUT-2292). That's an entity home, not a glimpse; *decided by Basel 2026-12-19* because it is the one budget-related edit outside the Budget page.
 
 ## 4. State inventory (per screen)
 
@@ -213,7 +213,7 @@ Rules for every glimpse: it exists only when the profile has an **approved** bud
 
 | Key | ar | en | he |
 |---|---|---|---|
-| budget | الموازنة *(pending Basel)* | Budget | תקציב |
+| budget | الموازنة *(Basel 2026-12-19)* | Budget | תקציב |
 | view.month | الشهر | Month | חודש |
 | view.year | السنة | Year | שנה |
 | view.cash | التدفق النقدي | Cash flow | תזרים מזומנים |
@@ -401,3 +401,7 @@ Still true from before the pick: tabs and switches respond on press; what-if red
 ---
 
 Memory rules applied: feedback-no-totals-on-home, feedback-no-clutter, feedback-minimal-ui-copy (incl. source notes behind an icon and (i) help on switches), feedback-no-explainer-hints-in-ui, feedback-status-only-when-wrong, feedback-entity-home-nudge-rule, feedback-icons-only-from-custom-set, levantine-arabic-dates-everywhere, feedback-times-always-24h, feedback-arabic-common-words-only, feedback-arabic-zabon-vs-ameel, feedback-arabic-plan-word-barnamej, account-vs-profile-navigation, budget-builder-epic-mut-1513, feedback-ui-approval-before-code.
+
+
+## Basel's answers, 2026-12-19
+Owners (and co-owners) approve; accountants prepare drafts. Approved budgets are edited in place with history. No expense-drawer glimpse. الموازنة is the word.

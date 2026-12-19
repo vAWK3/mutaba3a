@@ -159,3 +159,9 @@ Where MTB3A knows the answer (payroll, VAT periods, recurring expenses), the que
 - Building, editing and approving happen only on the Budget page (A). A budget is DRAFT until Approve; drafts show nowhere else.
 - Editing an approved budget applies in place from the current month. Earlier months keep what was approved; changing them is an explicit action one level in, and every change is kept as a line-history row (`budget_line_changes`: line, months, before, after, by, at). This replaces the "past months refused" line in the MUT-1515 plan.
 - Read-only glimpses, approved budgets only, only where a line exists: G1 Expenses by category (MUT-1513), G2 Income › Invoices target line and G3 customer page card (MUT-2293), G4 Approved project page card (MUT-2294). No cash-flow glimpse, none on Home, none in the expense drawer (pending Basel). Detail in `ux.md` §3.7.
+
+## 7. Basel's answers on the refinement (2026-12-19)
+- **Owners approve** (owners and co-owners). An accountant with write access prepares and edits a draft ("prepared by"); the owner gets one notification to approve. Warnings never go out on a budget the owner hasn't approved.
+- **Edit in place** after approval, from the current month, with line history; earlier months only through "Change earlier months".
+- **No glimpse in the expense drawer.**
+- **الموازنة** is the Arabic word for budget (he תקציב, en Budget): a glossary row in the first build change.
