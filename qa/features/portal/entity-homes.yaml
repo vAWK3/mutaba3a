@@ -3,12 +3,14 @@ area: entity-homes
 title: Every entity has a home - a supplier page, payment accounts in settings, a client's Matters tab (MUT-2251, MUT-2252, MUT-2253)
 tier: secondary
 # Wireframe picks 2026-12-18: vendor A (a page like a client's), payment account A (profile settings), matters A (a tab).
-# Specs not written yet: sprint mode, no QA runs before the next release (Basel 2026-12-18).
+# Specs: qa/specs/portal/entity-homes.spec.ts (Arabic first, then English).
 paths:
   - src/hosted/pages/expenses/VendorPage.tsx
   - src/hosted/components/paymentAccounts/PaymentAccountsSection.tsx
   - src/hosted/pages/views/ClientMatters.tsx
   - src/hosted/data/entityHomes.ts
+  - src/hosted/pages/views/ClientDetailPage.tsx
+  - src/hosted/components/ExpenseDrawer.tsx
 features:
   - id: vendor-page
     title: An expense's supplier opens its page with its ledger, documents and details (No tax ID shown there)
@@ -40,5 +42,5 @@ features:
       - Open a Malafat-linked client with a matter, Matters tab
       - Choose a matter
     expect:
-      - Each matter shows what is left to collect and what was collected
+      - Each matter shows what is outstanding and what was received
       - The drawer shows Agreed, the entries, "Managed in Malafat", and no edit action

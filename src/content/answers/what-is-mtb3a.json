@@ -1,0 +1,22 @@
+{
+  "kind": "product",
+  "status": "reviewed",
+  "ar": {
+    "q": "ما هي متابعة؟",
+    "a": "متابعة تحفظ لك مَن عليه لك مال، وما دخل وما خرج، لكل عملة على حدة. شارك الإيصال من هاتفك أو حوّله بالبريد فيُحفظ في دفاترك، وأصدِر فواتير ضريبية، وادعُ محاسبك ليرى ما يحتاجه. تناسب المستقلين والمكاتب الصغيرة، وتعمل على الهاتف وفي المتصفح."
+  },
+  "en": {
+    "q": "What is MTB3A?",
+    "a": "MTB3A tracks who owes you money, what came in and what went out, per currency. Share a receipt from your phone or forward it by email and it is saved to your books. You can issue tax invoices and invite your accountant to see what they need. It suits freelancers and small firms, on your phone or in a browser."
+  },
+  "he": {
+    "q": "מהי MTB3A?",
+    "a": "MTB3A עוקבת אחרי מי חייב לך כסף, מה נכנס ומה יצא, בנפרד לכל מטבע. משתפים קבלה מהטלפון או מעבירים אותה במייל, והיא נשמרת בספרים שלכם. אפשר להפיק חשבוניות מס ולהזמין את רואה החשבון, כדי שיראה מה שהוא צריך. היא מתאימה לעצמאים ולעסקים קטנים, בטלפון או בדפדפן."
+  },
+  "sources": [],
+  "reviewer": null,
+  "lastReviewed": "2026-12-18",
+  "linksTo": {
+    "section": "features"
+  }
+}

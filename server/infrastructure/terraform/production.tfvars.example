@@ -77,6 +77,7 @@ live_label          = false
 # document_flow = false           # MUT-2152 (ADR-637): each document's next steps and linked documents; stays off until the pilot accountant has reviewed the flow map
 # delivery_notes = false          # MUT-2143 (ADR-639): the delivery note; on in the next release for everyone (Basel 2026-12-18), with the portal (MUT-2171) and the phone build that knows it (MUT-2172)
 # how_to_pay = false                 # MUT-2274 (epic MUT-2005): ways to pay on the statement link for everyone; off = only owners with the `how_to_pay` grant; on with the portal (MUT-2276/2277) and phone (MUT-2278) builds
+# page_layout = false            # MUT-2298 (epic MUT-2105, ADR-700): the page layout is editable (needs document_look_v2); on with the portal (MUT-2107) and phone (MUT-2300) editors
 # customer_reminders = false          # MUT-2006 (epic MUT-2005): `customer_reminders` in /v1/me and its routes; off until the UI tickets ship
 # saved_items = false          # MUT-2007 (epic MUT-2005): `saved_items` in /v1/me and its routes; off until the UI tickets ship
 # quote_accept = false            # MUT-2010 (ADR-655): a customer accepts a quote on its public link; needs quotes

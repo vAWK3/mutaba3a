@@ -1,0 +1,32 @@
+{
+  "kind": "tax",
+  "status": "published",
+  "ar": {
+    "q": "ما رقم التخصيص ومتى يلزم؟",
+    "a": "رقم التخصيص رقم تمنحه سلطة الضرائب لفاتورة ضريبية تصدرها لمشتغل مرخّص آخر، ويظهر عليها. يلزم حين يتجاوز مبلغ الفاتورة قبل الضريبة حدًّا تحدده سلطة الضرائب وتخفضه على مراحل. راجع الحد الحالي في صفحة السلطة، وتطلب متابعة الرقم عند الإصدار حين يلزم."
+  },
+  "en": {
+    "q": "What is an allocation number and when is it needed?",
+    "a": "An allocation number is one the Tax Authority gives a tax invoice you issue to another business, and it appears on the invoice. It is needed when the amount before VAT passes a threshold the Tax Authority sets and lowers in stages. Check the current threshold on the Authority page; MTB3A requests the number when one is needed."
+  },
+  "he": {
+    "q": "מהו מספר הקצאה ומתי הוא נדרש?",
+    "a": "מספר הקצאה הוא מספר שרשות המסים מעניקה לחשבונית מס שמפיקים לעסק אחר, והוא מופיע עליה. הוא נדרש כשסכום החשבונית לפני מע״מ עובר סף שרשות המסים קובעת ומורידה בשלבים. את הסף הנוכחי בודקים בעמוד הרשות, ו-MTB3A מבקשת את המספר בעת ההפקה כשצריך."
+  },
+  "sources": [
+    {
+      "url": "https://www.gov.il/he/service/request-assignment-number-for-tax-invoice",
+      "label": {
+        "ar": "سلطة الضرائب",
+        "en": "Tax Authority",
+        "he": "רשות המסים"
+      }
+    }
+  ],
+  "reviewer": null,
+  "lastReviewed": "2026-12-19",
+  "linksTo": {
+    "section": "features",
+    "slug": "issue-documents"
+  }
+}

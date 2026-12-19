@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ChangeEvent } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { Input, Select } from '../../../components/ui/Input';
 import { useLanguage } from '../../../lib/i18n/core';
@@ -80,18 +80,17 @@ export function PriceItemDrawer({ profileId, item, writable, docLanguage, onClos
       }
     >
       <form className="hp-price-item" onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
-        {[docLanguage, ...LANGS.filter((l) => l !== docLanguage)].map((l) => (
-          <Input
-            key={l}
-            label={t('hosted.priceList.nameIn', { language: t(`hosted.priceList.lang.${l}`) })}
-            id={`hp-price-name-${l}`}
-            value={names[l]}
-            dir={l === 'en' ? 'ltr' : 'rtl'}
-            maxLength={200}
-            onChange={(e) => setNames({ ...names, [l]: e.target.value })}
-            error={tried && Object.keys(typedNames).length === 0 && l === docLanguage ? t('hosted.priceList.nameRequired') : undefined}
-          />
-        ))}
+        {[docLanguage, ...LANGS.filter((l) => l !== docLanguage)].map((l) => {
+          const field = {
+            label: t('hosted.priceList.nameIn', { language: t(`hosted.priceList.lang.${l}`) }),
+            id: `hp-price-name-${l}`,
+            value: names[l],
+            maxLength: 200,
+            onChange: (e: ChangeEvent<HTMLInputElement>) => setNames({ ...names, [l]: e.target.value }),
+            error: tried && Object.keys(typedNames).length === 0 && l === docLanguage ? t('hosted.priceList.nameRequired') : undefined,
+          };
+          return l === 'en' ? <Input key={l} {...field} dir="ltr" /> : <Input key={l} {...field} dir="rtl" />;
+        })}
         <div className="hp-price-item-money">
           <Input label={t('hosted.issue.price')} id="hp-price-item-price" value={price} dir="ltr" inputMode="decimal" onChange={(e) => setPrice(e.target.value)} error={tried && !PRICE.test(price.trim()) ? t('hosted.issue.numberInvalid') : undefined} />
           <Select label={t('hosted.priceList.currency')} id="hp-price-item-currency" value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { hostedPortalUrl } from '../../lib/goHosted';
-import { landingLanguageOf, useLanguage, useT, useTIn } from '../../lib/i18n';
+import { legalLanguageFor, useLanguage, useT, useTIn } from '../../lib/i18n';
 import { legalLanguageOf } from '../../content/legal/language';
 import { LATEST_PARTNER_TERMS_VERSION, loadPartnerTerms, type PartnerTermsText } from '../../content/legal/partnerTerms';
 import { LegalPage } from './LegalPage';
@@ -19,7 +19,7 @@ export function PartnerTermsPage({ search = '' }: { search?: string }) {
   const t = useT();
   const { language } = useLanguage();
   const linked = legalLanguageOf(search);
-  const textLanguage = linked ?? landingLanguageOf(language);
+  const textLanguage = linked ?? legalLanguageFor(language);
   const tText = useTIn(linked);
   const [shown, setShown] = useState<Shown>(null);
   const [status, setStatus] = useState<PartnerTermsStatus>(DRAFT_STATUS);

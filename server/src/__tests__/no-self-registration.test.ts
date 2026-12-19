@@ -157,6 +157,8 @@ describe('no self-registration route exists (MUT-37)', () => {
       // and creates no account.
       'GET /v1/issuing/tax-authority/callback',
       'GET /v1/join/{code}',
+      // MUT-2211 (ADR-672): a list export's file; its credential is the ticket the signed-in POST minted, as a period download. Creates no account.
+      'GET /v1/list-exports/stream',
       'GET /v1/partner-terms',
       'GET /v1/plans', // MUT-950: the plans' limits, public data
       'GET /v1/public/fx-rates',
@@ -178,6 +180,8 @@ describe('no self-registration route exists (MUT-37)', () => {
       // MUT-835: the second step of linking Malafat while two-step sign-in is on.
       'POST /v1/auth/malafat/link/two-factor',
       'POST /v1/billing/stripe/webhook',
+      // MUT-2224: a business paper's public link; the token in the body is the credential, behind its per-address view budget. Creates no account.
+      'POST /v1/business-paper-links/view',
       'POST /v1/device-sessions',
       // MUT-1044 (ADR-378): with DEVICE_SIGNUP on, a create ask's code creates the account here (the mailbox proved it).
       'POST /v1/device-sessions/code',
@@ -209,6 +213,7 @@ describe('no self-registration route exists (MUT-37)', () => {
       'POST /v1/invitations/check',
       'POST /v1/invitations/redeem',
       // MUT-615: the opt-out page of a reminder mail category. It switches one category for the person its token names; no account.
+      'POST /v1/list-exports/stream', // MUT-2211: the same ticket-gated stream, for the phone
       'POST /v1/mail-preferences/accountant-messages',
       'POST /v1/mail-preferences/accountant-messages/unsubscribe',
       'POST /v1/mail-preferences/category',
@@ -225,6 +230,11 @@ describe('no self-registration route exists (MUT-37)', () => {
       'POST /v1/passkey-challenges',
       // MUT-314 (ADR-248): a period download's stream; its credential is the ticket in the body. Creates no account.
       'POST /v1/period-downloads/stream',
+      // MUT-2010 / MUT-2214: a customer's quote page (view, accept and PDF); the link's token in the body is the credential, behind the
+      // token's view budget and the accept budget, same origin only. Accepting records a name on the quote; it creates no account.
+      'POST /v1/quote-links/accept',
+      'POST /v1/quote-links/pdf',
+      'POST /v1/quote-links/view',
       // MUT-1072: a receipts-by-email sender's confirm link (the token in the body, 72 h, single use). Creates no account.
       'POST /v1/receipt-email/verify',
       'POST /v1/sessions',
@@ -244,6 +254,7 @@ describe('no self-registration route exists (MUT-37)', () => {
       // MUT-665 (ADR-364): a client opens a live statement with the link's token in the body; no account, no sign-in.
       // MUT-1436: the SMS provider's delivery receipt, HMAC-signed over the raw body; moves a delivery row, creates no account.
       'POST /v1/sms/dlr',
+      'POST /v1/statement-links/pay-event', // MUT-2274: the statement page's beacon; the link's token, same origin and the address's budget; it records an analytics event and creates no account
       'POST /v1/statement-links/pdf',
       'POST /v1/statement-links/view',
       // MUT-1240 (ADR-470): the signed-out Ask for help (Turnstile, ip limit); it opens a thread, never an account.

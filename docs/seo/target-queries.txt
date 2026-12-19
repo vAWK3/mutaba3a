@@ -7,3 +7,24 @@
 لماذا لم يصدر رقم التخصيص
 מספר הקצאה
 allocation number
+# MUT-2265: the reviewed answers' own questions (src/content/answers), ar and en; add a question here when an answer is reviewed.
+ماذا يعني جاري+60 وكيف يُحسب التاريخ؟
+What does end of month + 60 mean, and how is the date counted?
+كم تكلّف متابعة؟
+How much does MTB3A cost?
+هل يوجد تطبيق فواتير بالعربية؟
+Is there an invoicing app in Arabic?
+هل تعمل متابعة على آيفون وأندرويد والمتصفح؟
+Does MTB3A work on iPhone, Android and the web?
+كيف أحفظ الإيصالات دون أن أكتبها؟
+How do I keep receipts without typing them?
+هل تعمل متابعة بأكثر من عملة؟
+Does MTB3A work in more than one currency?
+هل أستطيع إصدار فاتورة ضريبية من هاتفي؟
+Can I issue a tax invoice from my phone?
+ما هي متابعة؟
+What is MTB3A?
+أين تُحفظ بياناتي؟
+Where is my data stored?
+هل تعمل متابعة مع محاسبي؟
+Does MTB3A work with my accountant?

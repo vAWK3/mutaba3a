@@ -1,0 +1,25 @@
+app: web-built
+area: site-tools
+title: "The website tools as built, prerendered, with their share cards (MUT-2020, MUT-2021, MUT-2022)"
+tier: secondary
+paths:
+  - src/pages/landing/site/**
+  - src/pages/landing/seo/head.ts
+  - src/pages/landing/seo/pages.ts
+  - public/og/**
+  - public/badges/**
+  - src/pages/landing/components/StoreBadge*
+  - scripts/make-og-cards.mjs
+features:
+  - id: prerendered
+    title: A calculator page shows its answer, head tags and share card with JavaScript off, in all three languages
+    tier: secondary
+    tickets: [MUT-2020, MUT-2021, MUT-2022]
+    steps:
+      - With JavaScript off, open /tools/vat-calculator, /en/tools/payment-due-date and /he/tools/vat-calculator
+      - Open /features and /blog
+      - Open /blog/vat-18
+    expect:
+      - Each calculator page shows its heading and the example answer before any script runs, in its own language and direction
+      - The head carries a title, a description, the language alternates and the tool's own share card for that language
+      - The features and blog indexes are real HTML; a post without a named reviewer is a real 404

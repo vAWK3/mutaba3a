@@ -3,7 +3,7 @@
 .hp-papers-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--radius-lg); }
 .hp-paper-row { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); min-height: 56px; }
 .hp-paper-row + .hp-paper-row { border-block-start: 1px solid var(--border-subtle); }
-.hp-paper-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.hp-paper-main { flex: 1; min-width: 0; display: grid; gap: var(--space-1); }
 .hp-paper-name { font-weight: var(--weight-medium); overflow-wrap: anywhere; }
 .hp-paper-name.hp-link-button { text-align: start; }
 .hp-paper-sub { color: var(--muted); font-size: var(--text-label); }

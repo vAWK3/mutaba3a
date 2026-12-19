@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getDirection, intlLocaleFor, ARABIC_LOCALE, HEBREW_LOCALE } from '../core';
 import {
   LANDING_LANGUAGES,
+  LEGAL_LANGUAGES,
   LANGUAGE_NAMES,
   LANGUAGE_SHORT_NAMES,
   browserPrefersHebrew,
@@ -9,6 +10,8 @@ import {
   isPortalLanguage,
   isRtlLanguage,
   landingLanguageOf,
+  legalLanguageFor,
+  portalHandoffLanguage,
   portalLanguagesFor,
   resolvePortalLanguage,
 } from '../languages';
@@ -16,10 +19,11 @@ import {
 /** MUT-686: the languages each surface offers, the opening-language rule, direction and Intl locales. */
 
 describe('which languages a surface offers', () => {
-  it('the portal offers ar, he, en with the flag on and ar, en with it off; the website never offers Hebrew', () => {
+  it('the portal offers ar, he, en with the flag on and ar, en with it off; the website home offers all three and its legal pages ar, en (ADR-695)', () => {
     expect(portalLanguagesFor(true)).toEqual(['ar', 'he', 'en']);
     expect(portalLanguagesFor(false)).toEqual(['ar', 'en']);
-    expect(LANDING_LANGUAGES).toEqual(['ar', 'en']);
+    expect(LANDING_LANGUAGES).toEqual(['ar', 'he', 'en']);
+    expect(LEGAL_LANGUAGES).toEqual(['ar', 'en']);
   });
 
   it('a stored, linked or account he counts as absent while the flag is off', () => {
@@ -28,13 +32,24 @@ describe('which languages a surface offers', () => {
     expect(isPortalLanguage('en', false)).toBe(true);
     expect(isPortalLanguage('fr', true)).toBe(false);
     expect(isPortalLanguage(null, true)).toBe(false);
-    expect(isLandingLanguage('he')).toBe(false);
+    expect(isLandingLanguage('he')).toBe(true);
+    expect(isLandingLanguage('fr')).toBe(false);
   });
 
-  it('the website reads Hebrew as English', () => {
-    expect(landingLanguageOf('he')).toBe('en');
+  it('the website home keeps Hebrew as Hebrew; the legal pages read it as English', () => {
+    expect(landingLanguageOf('he')).toBe('he');
     expect(landingLanguageOf('ar')).toBe('ar');
     expect(landingLanguageOf('en')).toBe('en');
+    expect(legalLanguageFor('he')).toBe('en');
+    expect(legalLanguageFor('ar')).toBe('ar');
+    expect(legalLanguageFor('en')).toBe('en');
+  });
+
+  it('the website hands the portal Hebrew only while the portal offers it', () => {
+    expect(portalHandoffLanguage('he', true)).toBe('he');
+    expect(portalHandoffLanguage('he', false)).toBe('en');
+    expect(portalHandoffLanguage('ar', false)).toBe('ar');
+    expect(portalHandoffLanguage('en', true)).toBe('en');
   });
 
   it('names every language in its own script, with the short labels the switch uses', () => {

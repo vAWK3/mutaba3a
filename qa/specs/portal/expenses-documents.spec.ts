@@ -1,6 +1,6 @@
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, office } from '../../support/portal';
-import { FakeApi, expense, libraryReceipt, todayInJerusalem } from '../../support/portalApi';
+import { FakeApi, category, expense, libraryReceipt, todayInJerusalem } from '../../support/portalApi';
 import { stubBill } from '../../support/billsApi';
 
 /**
@@ -71,8 +71,10 @@ test('Deductible VAT is the figure beside a tax invoice and a dash without one',
 });
 
 test('A Needs receipt row with a supplier tax invoice offers To pay; one tap makes it a bill under To pay', { tag: '@portal.expenses-documents.backing-needs-receipt-to-pay' }, async ({ page, step }) => {
-  const waiting = { ...expense(1, { amount: '585.00', vendor: 'Nablus Print House', title: 'Printing', occurredOn: TODAY }), backing: { state: 'PAID', documents: [doc('TAX_INVOICE')], proof: false, vatDeductible: true, awaiting: 'NEEDS_RECEIPT' } };
-  const api = seed({ expenses: [waiting as never], bills: [] });
+  // The edit drawer saves only with a category (the form requires one), so the expense carries one.
+  const printing = category(1, 'Printing');
+  const waiting = { ...expense(1, { amount: '585.00', vendor: 'Nablus Print House', title: 'Printing', occurredOn: TODAY, categoryId: printing.id }), backing: { state: 'PAID', documents: [doc('TAX_INVOICE')], proof: false, vatDeductible: true, awaiting: 'NEEDS_RECEIPT' } };
+  const api = seed({ expenses: [waiting as never], bills: [], categories: [printing] });
   await step('Open Needs receipt with an expense that has a supplier tax invoice and no proof of payment', async () => {
     await api.open(page, `${EXPENSES}?view=needs`, 'ar');
     await api.open(page, `${EXPENSES}?view=needs`, 'en');

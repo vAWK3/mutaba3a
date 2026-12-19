@@ -84,3 +84,15 @@ describe('MUT-2020 share cards', () => {
     expect(pageHead(index, 'en', 'https://example.com', { title: 't', description: 'd', imageAlt: 'a' }).og.find(([k]) => k === 'og:image')?.[1]).toBe('https://example.com/og-card-ar-1200x630.png');
   });
 });
+
+describe('MUT-2020 share cards', () => {
+  it('each calculator names its own card per language; other pages keep the shared one', async () => {
+    const { siteSeoPages } = await import('../siteSeo');
+    const { pageHead } = await import('../../seo/head');
+    const vat = siteSeoPages().find((p) => p.path === '/tools/vat-calculator')!;
+    const head = pageHead(vat, 'he', 'https://example.com', { title: 't', description: 'd', imageAlt: 'a' });
+    expect(head.og.find(([k]) => k === 'og:image')?.[1]).toBe('https://example.com/og/vat-he.png');
+    const index = siteSeoPages().find((p) => p.path === '/tools')!;
+    expect(pageHead(index, 'en', 'https://example.com', { title: 't', description: 'd', imageAlt: 'a' }).og.find(([k]) => k === 'og:image')?.[1]).toBe('https://example.com/og-card-ar-1200x630.png');
+  });
+});

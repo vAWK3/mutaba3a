@@ -1,6 +1,7 @@
 import { z } from '@hono/zod-openapi';
 import { BusinessTypeSchema } from '../schemas.js';
 import { ACCENT_KEYS, DOCUMENT_STYLES, INK_COLOURS } from '../issuing/types.js';
+import { BrandPageLayoutInputSchema } from './page-layout.js';
 import { ESSENTIAL_ITEMS, RECOMMENDED_ITEMS } from './read.js';
 
 /** MUT-1883 (ADR-542): the business profile as one record, its brand update, and the partner door's `brand` block. */
@@ -34,7 +35,11 @@ export const BrandPageLayoutSchema = z
     lineHeight: z.number(),
     headingScale: z.enum(['COMPACT', 'STANDARD', 'FORMAL']),
   })
-  .openapi('BrandPageLayout', { description: `D3: stored and returned, not editable yet (MUT-2105); MTB3A’s PDFs keep their fixed layout. Malafat’s defaults until then.${SINCE}` });
+  .openapi('BrandPageLayout', {
+    description: `The page layout: Malafat’s defaults until an owner saves one (PUT /v1/business-brand, MUT-2298). Fonts are MTB3A’s family ids (Sans, Serif, Plex) once saved in MTB3A; a layout from Malafat may hold its own font names.${SINCE}`,
+  });
+
+const PAGE_LAYOUT_CUSTOMISED = z.boolean().openapi({ description: 'MUT-2298 (ADR-700): an owner saved the page layout. false (never saved, or reset) = MTB3A prints each document style’s own layout. Since 1.496.0-mut2105.' });
 
 export const BusinessBrandLocaleSchema = z
   .object({ locale: BrandLocaleSchema, firmName: z.string().nullable(), address: z.string().nullable(), tagline: z.string().nullable() })
@@ -76,6 +81,8 @@ export const BusinessBrandSchema = z
     replyToEmail: z.string().nullable().openapi({ description: 'Where replies to the business’s mail go.' }),
     disclaimer: z.string().nullable().openapi({ description: `At most ${DISCLAIMER_MAX} characters.` }),
     pageLayout: BrandPageLayoutSchema,
+    pageLayoutCustomised: PAGE_LAYOUT_CUSTOMISED,
+    effectivePageLayout: BrandPageLayoutSchema.openapi({ description: 'MUT-2298 (ADR-700): what MTB3A prints on the next document: `pageLayout` when customised, else the letterhead style’s own layout (margins in cm rounded to 0.1, 9.5 pt, line height 1.3, the style’s families). Since 1.496.0-mut2105.' }),
     issuerVersion: z.number().int().nullable().openapi({ description: 'The issuer details’ version, for If-Match on PUT /v1/issuer and /v1/issuer/defaults; null before they exist.' }),
     importPending: z.boolean().openapi({ description: 'A brand pack from Malafat’s retired push is still kept: branding writes are 409 BRAND_IMPORT_PENDING until the import moves it (minutes).' }),
     tiers: z
@@ -111,10 +118,13 @@ export const UpdateBusinessBrandRequestSchema = z
       .optional(),
     replyToEmail: z.string().trim().email().max(254).nullable().optional(),
     disclaimer: z.string().trim().max(DISCLAIMER_MAX).nullable().optional(),
+    pageLayout: BrandPageLayoutInputSchema.nullable()
+      .optional()
+      .openapi({ description: 'MUT-2298: the whole layout (saved, `pageLayoutCustomised` true), or null to reset (Malafat’s defaults, `pageLayoutCustomised` false). 422 PAGE_LAYOUT_OFF while the page layout is off.' }),
   })
   .strict()
   .refine((body) => Object.keys(body).length > 0, { message: 'Send at least one field' })
-  .openapi('UpdateBusinessBrandRequest', { description: `A field left out keeps its value; null clears it. \`pageLayout\` is not taken (D3).${SINCE}` });
+  .openapi('UpdateBusinessBrandRequest', { description: `A field left out keeps its value; null clears it (\`pageLayout\`: null resets it).${SINCE}` });
 
 export type UpdateBusinessBrandRequest = z.infer<typeof UpdateBusinessBrandRequestSchema>;
 
@@ -138,6 +148,7 @@ export const PartnerBrandSchema = z
     replyToEmail: z.string().nullable(),
     disclaimer: z.string().nullable(),
     pageLayout: BrandPageLayoutSchema,
+    pageLayoutCustomised: PAGE_LAYOUT_CUSTOMISED,
     images: z.object({ logo: BrandImageRefSchema.nullable(), signature: BrandImageRefSchema.nullable(), stamp: BrandImageRefSchema.nullable() }),
   })
   .openapi('PartnerBrand', { description: `The business’s branding, edited in MTB3A only (ADR-542): contacts, letterhead, colour, document languages with the name, address and tagline per language, social links, mail reply-to, disclaimer, page layout and the images. A change moves the business identity \`version\` and sends \`business_identity.changed\`.${SINCE}` });

@@ -823,6 +823,8 @@ const envSchema = z.object({
    * look is on. Off (default): the first look, black or blue ink. Removed one release after it is turned on.
    */
   DOCUMENT_LOOK_V2: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-2298 (epic MUT-2105, ADR-700): the business profile's page layout is editable (PUT /v1/business-brand `pageLayout`) and `page_layout` is in /v1/me. Needs DOCUMENT_LOOK_V2. Off (the default): a body with `pageLayout` is 422 PAGE_LAYOUT_OFF. */
+  PAGE_LAYOUT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-1002 (ADR-385): the opt-in daily check-in. Off (the default, until MUT-616's privacy text is approved): the
    * sweep answers 404 and period-status says `flags.dailyCheckin: false`, so the apps don't offer it.

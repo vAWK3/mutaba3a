@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 import { useT, useLanguage } from '../../../lib/i18n';
+import { LANDING_LANGUAGES, type LandingLanguage } from '../../../lib/i18n/languages';
 import { Wordmark } from '../../../components/brand/Wordmark';
 import { BrandName } from '../../../components/brand/Logotype';
 import { useInView } from '../../../hooks/useInView';
@@ -21,6 +22,8 @@ interface LandingHeaderProps {
   signupUrl?: string | null;
   /** MUT-731: the free Starter plan is on, so the bar's button says "Start free". */
   starter?: boolean;
+  /** The languages the page is written in, in switch order (Arabic first, ADR-077). The home has all three; the legal pages pass Arabic and English (MUT-2262, ADR-695). */
+  languages?: readonly LandingLanguage[];
 }
 
 /** The hero's primary button, mirrored in the bar once the hero's own has scrolled away. */
@@ -55,16 +58,12 @@ function HeaderCta({ visible, signupUrl, starter }: { visible: boolean; signupUr
  * sentinel at the very top of the page tells the bar when to show its
  * scroll-edge fade, so nothing listens to scroll events.
  */
-export function LandingHeader({ showCta, homeHref = '#top', signupUrl = null, starter = false }: LandingHeaderProps) {
+export function LandingHeader({ showCta, homeHref = '#top', signupUrl = null, starter = false, languages = LANDING_LANGUAGES }: LandingHeaderProps) {
   const t = useT();
   const { language, setLanguage } = useLanguage();
   const topRef = useRef<HTMLDivElement>(null);
   const scrolled = useInView(topRef) === false;
   const portalUrl = hostedPortalUrl();
-
-  const toggleLanguage = useCallback(() => {
-    setLanguage(language === 'en' ? 'ar' : 'en');
-  }, [language, setLanguage]);
 
   useEffect(() => {
     // iOS Safari applies :active only when a touch listener is present, so without this taps get no press state (L10).
@@ -87,7 +86,7 @@ export function LandingHeader({ showCta, homeHref = '#top', signupUrl = null, st
                       The spaces keep the link's name two words for screen readers; flex layout drops them visually */}
                   <BrandName language={language} />{' '}
                   <span className="wordmark-separator wordmark-other" aria-hidden="true" />{' '}
-                  <BrandName language={language === 'en' ? 'ar' : 'en'} className="wordmark-other" />
+                  <BrandName language={language === 'ar' ? 'en' : 'ar'} className="wordmark-other" />
                 </>
               }
               markSize={BAR_MARK_SIZE}
@@ -105,14 +104,21 @@ export function LandingHeader({ showCta, homeHref = '#top', signupUrl = null, st
               )}
               {showCta !== undefined && <HeaderCta visible={showCta} signupUrl={signupUrl} starter={starter} />}
             </span>
-            <button type="button" className="landing-lang-toggle" onClick={toggleLanguage}>
-              <span className={language === 'en' ? 'active' : ''}>{t('landing.langToggle.en')}</span>
-              <span className="landing-lang-divider" aria-hidden="true">
-                |
-              </span>
-              <span className={language === 'ar' ? 'active' : ''}>{t('landing.langToggle.ar')}</span>
-              <span className="sr-only">{t('landing.langToggle.label')}</span>
-            </button>
+            {/* One button per language, the current one marked: a tap goes straight to that language (a cycle would pass through the one not wanted) */}
+            <div role="group" className="landing-lang-toggle" aria-label={t('landing.langToggle.label')}>
+              {languages.map((code, index) => (
+                <Fragment key={code}>
+                  {index > 0 && (
+                    <span className="landing-lang-divider" aria-hidden="true">
+                      |
+                    </span>
+                  )}
+                  <button type="button" className={`landing-lang-option${language === code ? ' active' : ''}`} lang={code} aria-pressed={language === code} onClick={() => setLanguage(code)}>
+                    {t(`landing.langToggle.${code}`)}
+                  </button>
+                </Fragment>
+              ))}
+            </div>
           </div>
         </div>
       </header>

@@ -1,12 +1,12 @@
 import type { Language } from './types';
-import { LANDING_LANGUAGES, portalLanguages } from './languages';
+import { LEGAL_LANGUAGES, portalLanguages } from './languages';
 
 /**
  * The `?lang` a link names (MUT-324 review fix 1, MUT-356, MUT-369): the language of the page or app the person
  * came from. It wins for what the link opens and is never stored. Null when absent or not a language `allowed` offers:
- * the website's (ar, en) by default, the portal's (MUT-686: he too, behind the flag) at its start.
+ * the legal pages' (ar, en) by default, the portal's (MUT-686: he too, behind the flag) at its start.
  */
-export function linkedLanguageOf(search: string, allowed: readonly Language[] = LANDING_LANGUAGES): Language | null {
+export function linkedLanguageOf(search: string, allowed: readonly Language[] = LEGAL_LANGUAGES): Language | null {
   const lang = new URLSearchParams(search).get('lang');
   return allowed.find((l) => l === lang) ?? null;
 }

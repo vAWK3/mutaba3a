@@ -934,6 +934,12 @@ variable "payment_lines" {
   default     = false
 }
 
+variable "page_layout" {
+  description = "MUT-2298 (epic MUT-2105, ADR-700): sets PAGE_LAYOUT=true: the business profile's page layout is editable (PUT /v1/business-brand `pageLayout`, `page_layout` in /v1/me). Needs document_look_v2. false (default) = a body with `pageLayout` is 422 PAGE_LAYOUT_OFF; every PDF prints its style's own layout."
+  type        = bool
+  default     = false
+}
+
 variable "document_look_v2" {
   description = "MUT-1614 (epic MUT-1611): sets DOCUMENT_LOOK_V2=true: issued-document PDFs print in the second look (direction B, colour band: the document's accent, the signature area with signature and stamp images, the footer band). Read at render time, so every copy, already-issued documents included, re-prints in the look that is on. false (default) = the first look (black or blue ink). Turn on after QA of MUT-1614/1615/1616."
   type        = bool

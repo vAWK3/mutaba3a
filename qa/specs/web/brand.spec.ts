@@ -141,7 +141,7 @@ test('the landing header and the public pages name the product MTB3A in English 
   });
 
   await step('Switch to Arabic: متابعة comes first, at the start edge, and the tab title follows', async () => {
-    await page.locator('.landing-lang-toggle').click();
+    await page.locator('.landing-lang-option[lang="ar"]').click();
     await expect(brandLink(page)).toHaveAccessibleName('متابعة MTB3A');
     const [logo, name] = [(await barLogotype(page).boundingBox())!, (await barArabicName(page).boundingBox())!];
     expect(name.x).toBeGreaterThan(logo.x);
@@ -170,7 +170,7 @@ test('the landing header and the public pages name the product MTB3A in English 
 
   await step('In forced colours (high contrast) the logotype, the dot and متابعة share one colour, and the mark has a ring', async () => {
     await page.emulateMedia({ forcedColors: 'active' });
-    await page.locator('.landing-lang-toggle').click();
+    await page.locator('.landing-lang-option[lang="en"]').click();
     await expect(brandLink(page)).toHaveAccessibleName('MTB3A متابعة');
     const colours = await page.getByRole('banner').evaluate((banner) => {
       const read = (selector: string) => getComputedStyle(banner.querySelector(selector)!);
