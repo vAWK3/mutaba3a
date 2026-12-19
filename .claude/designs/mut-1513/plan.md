@@ -61,7 +61,7 @@ Saved scenarios; rollover of unspent amounts; time tracking (Mthool, later); ban
 
 ```
 Plan (one per profile per financial year)
- ├─ profileId, fiscalYear (e.g. 2027 = the year starting in the profile's start month), baseCurrency (profile's main), status DRAFT|ACTIVE
+ ├─ profileId, fiscalYear (e.g. 2027 = the year starting in the profile's start month), baseCurrency (profile's main), status DRAFT|APPROVED, approvedBy, approvedAt, preparedBy
  └─ PlanLine *
      ├─ direction        IN | OUT | TRANSFER
      ├─ kind             CATEGORY (default) | CUSTOMER | UNITS | NEW_CUSTOMERS | ADVANCE   (inputs for later kinds arrive with 2293/2292)
@@ -154,3 +154,8 @@ Where MTB3A knows the answer (payroll, VAT periods, recurring expenses), the que
 - "Left" as a label is **Remaining** / المتبقي / נותר.
 - Every new term gets its glossary row in the same change as its first string (ADR-567); the list is in `ux.md` §5.
 - Starter's 15-line taste is reached by the first rich-history build (13+ suggestions): raise it to 25, or let the builder save all suggestions and cap only typed lines. *Recommend 25.*
+
+## 6. After Basel's pick (A + read-only glimpses, 2026-12-19)
+- Building, editing and approving happen only on the Budget page (A). A budget is DRAFT until Approve; drafts show nowhere else.
+- Editing an approved budget applies in place from the current month. Earlier months keep what was approved; changing them is an explicit action one level in, and every change is kept as a line-history row (`budget_line_changes`: line, months, before, after, by, at). This replaces the "past months refused" line in the MUT-1515 plan.
+- Read-only glimpses, approved budgets only, only where a line exists: G1 Expenses by category (MUT-1513), G2 Income › Invoices target line and G3 customer page card (MUT-2293), G4 Approved project page card (MUT-2294). No cash-flow glimpse, none on Home, none in the expense drawer (pending Basel). Detail in `ux.md` §3.7.

@@ -1,7 +1,19 @@
 # MUT-1513 planning family: UX, IA and flows (MUT-1514)
 
 **Epics:** MUT-1513 (base + monthly budget), MUT-2292 (cash flow), MUT-2293 (year plan), MUT-2294 (project budgets), MUT-2295 (export), MUT-2296 (phone, later).
-**Author:** epic-ops ux-architect, 2026-12-19. **Status:** waiting for Basel's pick of A, B or C. Nothing here is coded before the pick.
+**Author:** epic-ops ux-architect, 2026-12-19. **Status:** Basel picked **A** on 2026-12-19, adding: *"A for one place for editing/creating/managing, and could think about woven in for read-only after a budget is APPROVED or expense is set"*. This document is now the refinement of A. Items marked *pending Basel* need his eye; nothing UI is coded before he approves the refined page.
+
+## What changed since the pick
+
+1. **A is the default** on the wireframe page; B and C stay behind the switch for the record. A's card reads "Basel's pick".
+2. **Budget status Draft → Approved (new).** A budget is built and edited only on the Budget page. It starts as a **Draft** (a butter chip beside the year, an **Approve** button as the page's primary action). Approve makes it the profile's live budget, with an Undo toast. Drafts show nowhere else (no glimpses, no Moments, no mail, no Reports). New frame **1b** with four states: owner's draft, draft prepared by the accountant, approved, editing after approval.
+3. **Who approves** (*pending Basel*): anyone who can edit (owner, co-owner, accountant with a write grant). A draft prepared by an accountant says so in one line ("Prepared by accountant Samer · 18 Dec"); the owner gets one notification that it is ready.
+4. **Editing an approved budget** edits it in place, applied from the current month, with no re-approval. Earlier months keep what was approved (plan vs actual history doesn't move); "Change earlier months" is one level deeper in the line drawer, and every change lands in the line's History. Reason this over re-approval: the budget is a working tool edited mid-month (an ad push, a new hire); a re-approval gate for each line change is a confirm-in-disguise (Agency: undo over confirm) and would leave the live budget stale. The one case that does make a new draft: building next year, or "Start over", while the approved one stays live until the new one is approved.
+5. **Draft months show the budget only.** A draft built in December for next year had empty Spent and Remaining columns and ₪0 cards; they're gone (apple-design pass, Simplicity). The month view shows Spent/Remaining once a month has started.
+6. **Read-only glimpses woven in (from B), approved budgets only, only where a line exists.** Three glimpse frames (6, 7, 8): Expenses by category, Income › Invoices plus a customer page, the project page. Each is a quiet figure, red only when over, with one link to the right tab in A. List per epic in §3.7.
+7. **Project budgets keep their own Study → Approved**; a Study shows only in Budget › Projects, never on the project page.
+8. **Arabic «موازنة المشروع»** replaces the one «ميزانية مشروع» that was on the page, so one word runs through (still pending the word decision).
+9. The `/apple-design` pass over A + glimpses is §9 (13 findings, each naming its principle; two changed the page).
 **Wireframes:** `wireframes/index.html` (one page: alternatives A/B/C, ar/en/he, light/dark, five frames, states per frame). Desktop portal only: the phone is MUT-2296 (Basel, 2026-12-19).
 **Inputs:** `plan.md` (shape, plan-line model, limits, question sets; Basel's decisions are settled and not reopened here), `research.md`, the six Jira epics, `DESIGN.md`, `docs/i18n/glossary.md`, memory rules listed at the end.
 
@@ -33,7 +45,9 @@ New glossary rows this family needs (same change as the first string, ADR-567): 
 
 | Object | ar | en | he | Home (where it is seen and edited whole) |
 |---|---|---|---|---|
-| Budget (the plan for one profile, one financial year) | الموازنة | Budget | תקציב | The Budget page (A, C) or profile settings › Budget (B) |
+| Budget (the plan for one profile, one financial year) | الموازنة | Budget | תקציב | The Budget page (`/p/$id/budget`), the only place it is built, edited or approved |
+| Budget status | مسودة · معتمدة | Draft · Approved | טיוטה · מאושר | The Budget page header (Draft chip + Approve; nothing when approved) |
+| Glimpse (read-only budget figure on another page) | — (no name on screen) | — | — | Not an entity: it has no home of its own; its link opens the line's tab in Budget |
 | Line (plan line) | بند | Line | סעיף | The line drawer (`?budgetLine=<id>`), opened from any row that shows it |
 | Monthly view | الشهر | Month | חודש | Budget › Month |
 | Year view (targets and costs) | السنة | Year | שנה | Budget › Year |
@@ -52,7 +66,11 @@ Note: "project budget" in Arabic follows the same word: **«موازنة الم�
 - Account balance: amount and date required; nothing pops up when missing. A missing or stale balance shows only on Cash flow (one chip on that row, one banner line) and, at most, as one Home to-do count ("1 balance to update") if Basel wants it: *not drawn, pending*, since the warnings decision said no Home count for warnings. Recommendation: no Home count.
 - Project budget: contract value and one phase required; hours, rates and other costs optional.
 
-### 1.2 Where it lives (per alternative)
+### 1.2 Where it lives
+
+**Picked: A.** Everything below for B and C is kept for the record. Glimpses (from B) are read-only and appear only for an approved budget; see §3.7.
+
+#### Per alternative (as shown before the pick)
 
 | | A · One place (recommended) | B · Woven in | C · Money ahead |
 |---|---|---|---|
@@ -92,6 +110,15 @@ Every amount on a budget page is a door to its records: a line opens its drawer;
 ---
 
 ## 3. Flows and edges
+
+### 3.0 Draft → Approved (MUT-1513)
+1. The builder's "Add N lines" writes a **Draft** budget for the chosen financial year. The page shows the Draft chip and **Approve** (primary) in the header; Export stays a text link.
+2. While Draft: every Budget tab works as a preview (Month shows budget only until a month has actuals; Year, Cash flow, Projects work). Nothing outside the Budget page reads a draft.
+3. **Approve** (owner, co-owner, or accountant with a write grant; *pending Basel*) → the chip leaves, toast "2027 budget approved" with Undo (10 s). From then: glimpses appear, the monthly mail and Moments use it, cash-flow warnings include its lines.
+4. **Accountant-prepared draft:** a one-line info banner "Prepared by accountant Samer · 18 Dec" on the owner's Budget page; the owner gets one notification ("Samer prepared the 2027 budget") through the existing notification channel. No Home count, no badge on ✦ More.
+5. **Edit after approval:** a line's drawer has **Applies from** (default: the current month), **Earlier months** (read only, with "Change earlier months" one level in), and **History** (approved by, changed by, with dates). Saving changes the live budget at once. Delete confirms in place.
+6. **Next year:** building 2028 creates a 2028 Draft; 2027 stays live. Two budgets of different years can coexist (one draft, one approved); a year has at most one budget.
+Edges: Starter's line cap counts draft lines; Undo after Approve returns it to Draft; a read-only accountant sees the Draft chip but no Approve; export of a draft is allowed and the file says Draft (MUT-2295, *pending Basel*); switching the financial-year start with a draft open re-maps its months (with Undo).
 
 ### 3.1 Builder (MUT-1513)
 1. Open Budget for a profile with no budget for the current or next financial year → the builder drawer opens over the page (A, B) or the side panel beside the live strip (C). Year defaults: the current financial year if more than 3 months remain, else the next.
@@ -143,11 +170,31 @@ Edges: a study never changes totals outside its profile (Reports' Glance, the mo
 
 ---
 
+### 3.7 Read-only glimpses (approved budgets only)
+
+Rules for every glimpse: it exists only when the profile has an **approved** budget for the month shown and a **line** for that thing; it is read only; it is a quiet figure ("of ₪1,100") next to the number the page already shows, red only when over (status only when wrong); one link per page section to the exact Budget tab and month, never a link or chip per row; no explainer text; never on Home; nothing for drafts or Study projects.
+
+| # | Where | What it shows | Ships in | Notes |
+|---|---|---|---|---|
+| G1 | Expenses › By category (business and personal) | On a category row with a line: muted "of ₪1,100" before the spent amount; over → red chip "Over by ₪320" instead. Header link **Budget ›** → Budget › Month, same month. | **MUT-1513** | Rows with no line are unchanged. Yearly lines show only in their months. |
+| G2 | Income › Invoices | One line above the list: "Target · March ₪22,600 of ₪47,900" + **Year ›**. No emphasis (being under target mid-month isn't wrong; the monthly mail reports a missed month). | **MUT-2293** | Billed is what the target is compared with, so only the Invoices tab carries it. |
+| G3 | Customer page (only with a CUSTOMER line) | One card next to To collect: "Expected 2027 ₪42,000 · Billed ₪10,500 · Year ›". | **MUT-2293** | |
+| G4 | Project page (Approved projects only) | One card: Costs ₪6,300 of ₪31,700 · Expected profit ₪54,300 (63%) · **Edit in Budget ›**. Red chip only when costs pass the budget. | **MUT-2294** | A Study never shows here. |
+
+**Left out, and why:**
+- **Home** (no totals rule; the warnings decision said no Home count).
+- **Cash anywhere outside Budget › Cash flow** (Reports, the Glance, payment accounts): a forecast is a whole picture with its "Included" list; a lone number elsewhere would be the silently wrong forecast research warns about. Moments and the monthly mail carry the warnings.
+- **The expense drawer while logging** ("₪460 left in Fuel"): it would interrupt the logging flow (entity-home rule: flows stay lean). Basel's "or expense is set" may have meant this; *pending Basel*, easy to add to MUT-1513 later as a muted line under the category field.
+- **Supplier pages:** plan lines have no supplier, so there is nothing to show.
+- **Income › To collect / Collected:** one income glimpse is enough (G2).
+- **Personal profile's planned transfer** ("From Rana Studio ₪9,000"): the person moves it themselves; no page needs it.
+- **Payment accounts:** the account's balance and as-of date are the account's own data, so they are editable on its home (profile settings › Payment accounts) as well as in Cash flow › Balances (MUT-2292). That's an entity home, not a glimpse; *pending Basel* because it is the one budget-related edit outside the Budget page.
+
 ## 4. State inventory (per screen)
 
 | Screen | States |
 |---|---|
-| Budget page (A/C) | switch off (absent) · no budget yet (builder open) · normal · read only · Starter near cap (counter) · Starter at cap · loading (skeleton rows) · error (one banner, Retry) · offline/signed out (local mode: works over IndexedDB like the rest of the portal) |
+| Budget page (A) | Draft (chip + Approve) · Draft prepared by accountant (banner) · Approved (no chip) · Approved, Undo toast · next year's draft beside a live year · switch off (absent) · no budget yet (builder open) · normal · read only · Starter near cap (counter) · Starter at cap · loading (skeleton rows) · error (one banner, Retry) · offline/signed out (local mode: works over IndexedDB like the rest of the portal) |
 | Builder | rich · thin · none · personal · Starter at cap · saving (primary busy) · added (toast + Undo) |
 | Month | normal · over on some rows · several currencies (All in ₪ / ₪ / $) · personal · read only · empty month · line removed (toast) |
 | Year | target vs billed · no targets yet (Add sales) · add sales drawer × 5 ways · financial year ≠ January |
@@ -156,6 +203,11 @@ Edges: a study never changes totals outside its profile (Reports' Glance, the mo
 | Line drawer | new · edit · transfer (both profiles named) · read only · delete (in-place confirm) |
 
 ---
+
+| Line drawer (approved) | Applies from · Earlier months (read only) · Change earlier months · History |
+| Glimpse G1 | none (no approved budget or no line) · quiet "of …" · over (red chip) · personal |
+| Glimpse G2 / G3 | none · quiet line or card |
+| Glimpse G4 | none (Study, or no budget) · quiet card · costs over (red chip) |
 
 ## 5. Copy deck (DRAFT, needs arabic-copy-pass and /slopmonster)
 
@@ -235,6 +287,25 @@ Edges: a study never changes totals outside its profile (Reports' Glance, the mo
 | push.shortfall | النقد تحت الصفر في {date} | Cash below 0 on {date} | המזומן מתחת ל-0 ב-{date} |
 | mail.section | الأشهر الثلاثة القادمة | Next 3 months | שלושת החודשים הבאים |
 | export | تصدير | Export | ייצוא |
+| **New since the pick** | | | |
+| status.draft | مسودة | Draft | טיוטה |
+| budget.approve | اعتماد | Approve | אישור |
+| budget.approvedToast | الموازنة {year} معتمدة | {year} budget approved | תקציב {year} אושר |
+| budget.preparedBy | أعدّها المحاسب {name} · {date} | Prepared by accountant {name} · {date} | הוכן ע״י רו״ח {name} · {date} |
+| source.accountantAdded (icon) | أضافه المحاسب {name} | Added by accountant {name} | נוסף ע״י רו״ח {name} |
+| notify.draftReady | {name} أعدّ موازنة {year} | {name} prepared the {year} budget | {name} הכין/ה את תקציב {year} |
+| line.appliesFrom | يُطبَّق من | Applies from | חל מ- |
+| line.earlier | الأشهر السابقة | Earlier months | חודשים קודמים |
+| line.changeEarlier | تعديل الأشهر السابقة | Change earlier months | שינוי חודשים קודמים |
+| line.history | السجل | History | היסטוריה |
+| line.approvedBy | اعتمدها {name} (gender agreement: copy pass) | Approved by {name} | אושר ע״י {name} |
+| glimpse.of | من {amount} | of {amount} | מתוך {amount} |
+| glimpse.budgetLink | الموازنة › | Budget › | תקציב › |
+| glimpse.target | الهدف · {month} | Target · {month} | יעד · {month} |
+| glimpse.yearLink | السنة › | Year › | שנה › |
+| glimpse.expected | متوقع {year} | Expected {year} | צפוי {year} |
+| glimpse.expectedProfit | الربح المتوقع | Expected profit | רווח צפוי |
+| glimpse.editInBudget | تعديل في الموازنة › | Edit in Budget › | עריכה בתקציב › |
 
 Dates: Levantine months with Western digits («13 حزيران»), Hebrew «13 ביוני», 24-hour times wherever a time appears (none on these screens today).
 
@@ -260,6 +331,12 @@ Dates: Levantine months with Western digits («13 حزيران»), Hebrew «13 �
 | D14 | Starter's limits are shown as data at the point they bite (15/15 lines, 3 months hatched), with Change plan. | 8 (limits are data) | MUT-949. |
 | D15 | Undo toasts for adding and removing lines; delete of a line confirms in place. | Agency | DESIGN.md toast + InPlaceConfirm. |
 | D16 | Every chart has its numbers in text (headline + grid / day list) so screen readers and printouts lose nothing. | 9 Accessible | — |
+| D17 | One place edits; everywhere else only reads (Basel's pick). | Familiarity (one home, predictable) | Xero/Rivhit: one budget place |
+| D18 | Draft → Approved with Approve as the page's primary action and an Undo toast, not a confirm dialog. | Agency (forgiveness over confirmation) | — |
+| D19 | Edits after approval apply from the current month; earlier months stay as approved; History on the line. | Agency + Responsibility | Israeli "תקציב מול ביצוע": the approved figure is what actuals are judged against |
+| D20 | Glimpses only for approved budgets and only where a line exists; read only; one link per section. | Purpose (decide what not to build), no-clutter | B's strength without its cost (no second edit surface) |
+| D21 | Glimpse figures are quiet ("of ₪1,100"); red chip only when over; income glimpses never turn red. | 5 Calm, status only when wrong | — |
+| D22 | No cash glimpse outside Budget › Cash flow. | Responsibility (no silently wrong forecast) | research avoid #6 |
 
 ---
 
@@ -271,7 +348,7 @@ Dates: Levantine months with Western digits («13 حزيران»), Hebrew «13 �
 
 **C · Money ahead.** One 12-month strip; Expenses, Sales, Cash and Project are layers on it; pick a month to see its lines or days below. Best at: showing how the year connects (a March sale landing as May cash; a project's phases against the June dip); what-ifs feel direct. Costs: dense, needs chart reading, hard with several currencies, a mostly empty strip for personal profiles, the biggest build. Learns from Float (one chart + table), RiseUp and Pulse.
 
-**Recommendation: A.** It is the only one that gives the budget one home, keeps each screen to one job, and lets the accountant and export point at one place. Two things from C are worth keeping inside A after the pick, if Basel agrees: the Year tab's month bars already behave like C's strip, and the cash chart's lowest-point marker. Neither changes A's structure.
+**Basel picked A (2026-12-19).** My recommendation before the pick was the same: It is the only one that gives the budget one home, keeps each screen to one job, and lets the accountant and export point at one place. Two things from C are worth keeping inside A after the pick, if Basel agrees: the Year tab's month bars already behave like C's strip, and the cash chart's lowest-point marker. Neither changes A's structure.
 
 ---
 
@@ -282,7 +359,27 @@ Dates: Levantine months with Western digits («13 حزيران»), Hebrew «13 �
 - Icons needed from our set (none exist yet, checked against `SpecialIcon`, `InsightsIcon`… in `SpecialCorner.tsx`): **budget** (✦ More row), **source/known** (small, behind-icon text), **accountant-edited** (small), **lock** (read only; check whether the existing readOnly lock icon fits), **close** (drawer ✕, exists). Each missing one is a Claude Design order; builders leave the slot out until then.
 - Haptics/sound: none on the portal.
 
-## 9. apple-design notes (pre-pick, for whichever wins)
+## 9. apple-design pass over A + glimpses (after the pick)
+
+| # | Finding | Principle | Change |
+|---|---|---|---|
+| 1 | A draft built in December showed Spent ₪0 and Remaining columns for months that hadn't started. | Simplicity (hierarchy: every element earns its place) | **Changed:** draft months show Budget only; two cards (income, expenses). |
+| 2 | Glimpses first sketched as bars on each category row (B) add a visual weight to a page whose job is logging. | Simplicity, no-clutter | **Changed:** a muted "of ₪1,100" text, no bar; red chip only when over. |
+| 3 | Every glimpse uses one grammar: muted "of {budget}", the same "Over by" chip, a section-level "Budget ›" / "Year ›" link. | Familiarity (look the same, behave the same) | Kept across G1–G4. |
+| 4 | One link per page section, placed in the header next to the page's own actions, not a link per row. | Grouping & mapping | Kept. |
+| 5 | Approve uses Undo, not "Are you sure?". | Agency (forgiveness) | Kept; a confirm only for deleting a line (in place). |
+| 6 | The Draft chip is the only status on the page; Approved shows nothing. | Feedback (status) + status only when wrong | Kept. |
+| 7 | A glimpse link lands on the exact tab and month (`?view=month&month=2027-03`); Back returns to the Expenses page at its scroll position. | Wayfinding ("how do I get out?") | Specified for the build. |
+| 8 | The line drawer comes from the inline end and returns there; the chip leaves from where it sits on approval. | Spatial consistency | `[D? motion: Draft → Approved]` for the moments pass. |
+| 9 | Approve reacts on press and stays busy with its label while saving. | Response | DESIGN.md button rules. |
+| 10 | Accountant drafts name the preparer; approvals and edits go to History; drafts never reach mail, push or glimpses. | Responsibility | Kept. |
+| 11 | Amounts are end-aligned tabular figures; the muted "of" text sits before the figure and never wraps under it at 1024 px. | Craft | Kept. |
+| 12 | The over chip carries words, not only colour; glimpse link names include the month ("Budget, March"). | Accessibility | Specified for the build. |
+| 13 | The approval moment cross-fades under reduced motion; no morph. | Reduced motion | For the moments pass. |
+
+Still true from before the pick: tabs and switches respond on press; what-if redraws on the same frame; no new translucent layers; body text ≥ 16 px in the build.
+
+### Earlier notes (pre-pick)
 - Response: tabs and segmented controls change on press; what-if switches redraw the curve on the same frame (no debounce).
 - Spatial consistency: drawers spring in from the inline end and leave the same way (DESIGN.md); C's side panel is non-modal (no scrim) because it is a parallel task, not a modal one.
 - Materials: chrome stays the existing glass; no new translucent layers on charts.
@@ -290,6 +387,8 @@ Dates: Levantine months with Western digits («13 حزيران»), Hebrew «13 �
 - Typography: amounts in IBM Plex Mono tabular figures; headline number at `--text-title`-ish 26px with tight tracking; body never below 16px in the build (wireframe text is smaller to fit the frames).
 
 ## 10. Things in plan.md (and the epics) that break a rule
+
+0. **New since the pick:** plan.md's model has `status DRAFT|ACTIVE` on Plan. Name it **DRAFT | APPROVED** to match the screen word and the project budget's Approved, and add `approvedBy`, `approvedAt`, plus `effectiveFrom` per line change (History) for the edit-in-place rule.
 
 1. **"✦ Special" / "✦ Special features › Budget"** (plan.md §1 v1 and Risks, MUT-1513 scope and AC): the corner is **More** (glossary `more`, Basel 2026-12-10 D5); «ميزات خاصة» / "Special features" are listed as replaced words.
 2. **"Plan" as the user-facing name** (plan.md throughout, "Which plans get what", "Plans per profile"): collides with the subscription **Plan** (glossary G5) and Arabic «خطة» is a replaced word. Keep "plan" internal; on screen it is Budget / الموازنة.

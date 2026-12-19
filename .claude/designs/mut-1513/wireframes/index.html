@@ -242,8 +242,8 @@ bdi{unicode-bidi:isolate}
   'use strict';
 
   /* ------------------------------------------------------------------ state */
-  var KEY = 'mut1513-wf-v1';
-  var S = { alt: 'A', lang: 'ar', theme: '', f1: 'rich', f2: 'biz', f3: 'plan', f4: 'base', f5: 'study', sales: 'units',
+  var KEY = 'mut1513-wf-v2';
+  var S = { alt: 'A', lang: 'ar', theme: '', f1: 'rich', f2: 'biz', f3: 'plan', f4: 'base', f5: 'study', fd: 'own', g1: 'biz', g2: 'invoices', g3: 'approved', sales: 'units',
     cur: 'base', wi: { late: false, sales: false, cost: false, buy: false, quotes: false } };
   try {
     var saved = JSON.parse(window.localStorage.getItem(KEY) || 'null');
@@ -320,7 +320,11 @@ bdi{unicode-bidi:isolate}
     cancel: function () { return L('إلغاء', 'Cancel', 'ביטול'); },
     allBase: function () { return L('الكل بالشيكل', 'All in ₪', 'הכול בש״ח'); },
     addLine: function () { return L('+ بند', '+ Line', '+ סעיף'); },
-    export: function () { return L('تصدير', 'Export', 'ייצוא'); }
+    export: function () { return L('تصدير', 'Export', 'ייצוא'); },
+    draft: function () { return L('مسودة', 'Draft', 'טיוטה'); },
+    budgetLink: function () { return L('الموازنة ›', 'Budget ›', 'תקציב ›'); },
+    editInBudget: function () { return L('تعديل في الموازنة ›', 'Edit in Budget ›', 'עריכה בתקציב ›'); },
+    of: function () { return L('من', 'of', 'מתוך'); }
   };
 
   /* -------------------------------------------------------------- data */
@@ -463,29 +467,36 @@ bdi{unicode-bidi:isolate}
   function viewTabs(on) { return tabs([W.month(), W.year(), W.cash(), W.projects()], on); }
 
   /* ------------------------------------------------- shared: monthly table */
+  var NOACT = false; // a draft built in December for next year: no actuals yet
+  function act(lines) { return NOACT ? lines.map(function (l) { var c = {}; Object.keys(l).forEach(function (k) { c[k] = l[k]; }); c.s = 0; return c; }) : lines; }
   function budgetRow(l, cur, inc) {
     var c = l.cur || cur || 'ILS';
     var over = !inc && !l.inn && l.s > l.b;
     var pct = l.b ? Math.min(100, Math.round(l.s / l.b * 100)) : 0;
     var rem = Math.max(0, l.b - l.s);
+    if (NOACT) {
+      return '<div class="bl" style="grid-template-columns:minmax(150px,1fr) 120px"><div class="n"><span>' + l.n + '</span>' + (l.src ? ico(l.src, true) : '') +
+        (l.acct ? ico(L('أضافه المحاسب سامر', 'Added by accountant Samer', 'נוסף ע״י רו״ח סאמר'), true) : '') + '</div><div class="r">' + money(l.b, c) + '</div></div>';
+    }
     return '<div class="bl"><div class="n"><span>' + l.n + '</span>' +
       (l.src ? ico(l.src, true) : '') + (l.acct ? ico(L('عدّله المحاسب سامر · 10 آذار', 'Changed by accountant Samer · Mar 10', 'שונה ע״י רו״ח סאמר · 10 במרץ'), true) : '') +
       (over ? '<span class="bad">' + L('تجاوز ', 'Over by ', 'חריגה ') + money(l.s - l.b, c) + '</span>' : '') + '</div>' +
-      '<div class="bar' + (over ? ' over' : '') + (inc || l.inn ? ' in' : '') + '"><i style="width:' + pct + '%"></i>' + (l.g !== 'some' && l.g !== 'between' ? '<b style="inset-inline-start:' + PACE + '%"></b>' : '') + '</div>' +
+      '<div class="bar' + (over ? ' over' : '') + (inc || l.inn ? ' in' : '') + '"><i style="width:' + pct + '%"></i>' + (!NOACT && l.g !== 'some' && l.g !== 'between' ? '<b style="inset-inline-start:' + PACE + '%"></b>' : '') + '</div>' +
       '<div class="r">' + money(l.b, c) + '</div><div class="r">' + money(l.s, c) + '</div><div class="r">' + (over ? money(0, c) : money(rem, c)) + '</div></div>';
   }
   function budgetHead(inc, personal) {
+    if (NOACT) return '';
     return '<div class="bl hd"><div></div><div></div><div class="r">' + W.budgetCol() + '</div><div class="r">' +
       (inc ? (personal ? W.received() : W.collected()) : W.spent()) + '</div><div class="r">' + W.remaining() + '</div></div>';
   }
   function monthTable(kind, multi) {
     var personal = kind === 'personal';
-    var lines = personal ? personalLines() : bizLines();
+    var lines = act(personal ? personalLines() : bizLines());
     if (!multi && !personal) lines = lines.filter(function (l) { return !l.cur; });
     var groups = [['every', W.every()], ['some', W.some()], ['between', W.between()]];
     var h = '<div class="box">';
     if (!personal) {
-      var ins = bizIn().filter(function (l) { return multi || !l.cur; });
+      var ins = act(bizIn()).filter(function (l) { return multi || !l.cur; });
       h += '<div class="gh">' + W.income() + '</div>' + budgetHead(true) + ins.map(function (l) { return budgetRow(l, 'ILS', true); }).join('');
     }
     groups.forEach(function (g) {
@@ -497,7 +508,7 @@ bdi{unicode-bidi:isolate}
   }
   function monthSummary(kind, multi) {
     var personal = kind === 'personal';
-    var lines = (personal ? personalLines() : bizLines()).filter(function (l) { return l.g !== 'between'; });
+    var lines = act(personal ? personalLines() : bizLines()).filter(function (l) { return l.g !== 'between'; });
     var b = 0, s = 0, bu = 0, su = 0;
     lines.forEach(function (l) { if (l.cur === 'USD') { bu += l.b; su += l.s; } else { b += l.b; s += l.s; } });
     var card = function (k, v, extra) { return '<div class="card"><div class="k">' + k + '</div><div class="v">' + v + '</div>' + (extra || '') + '</div>'; };
@@ -506,6 +517,10 @@ bdi{unicode-bidi:isolate}
       return '<div class="sum">' + card(W.budgetCol() + ' · ' + W.expenses(), money(tb), '<div class="tiny muted">' + money(b) + ' + ' + money(bu, 'USD') + '</div>') +
         card(W.spent(), money(ts), '<div class="tiny muted">' + money(s) + ' + ' + money(su, 'USD') + '</div>') +
         card(W.remaining(), money(tb - ts), '<div>' + rateLine() + '</div>') + '</div>';
+    }
+    if (NOACT) {
+      var ib = personal ? 0 : bizIn().reduce(function (a, l) { return a + (l.cur ? 0 : l.b); }, 0);
+      return '<div class="sum" style="grid-template-columns:repeat(2,1fr)">' + card(W.budgetCol() + ' · ' + W.income(), money(ib)) + card(W.budgetCol() + ' · ' + W.expenses(), money(b)) + '</div>';
     }
     return '<div class="sum">' + card(W.budgetCol() + ' · ' + W.expenses(), money(b)) + card(W.spent(), money(s)) + card(W.remaining(), money(b - s)) + '</div>';
   }
@@ -832,6 +847,87 @@ bdi{unicode-bidi:isolate}
       return win({ nav: null, more: true }, page, ov);
     }
   };
+  /* --- A, refined after Basel's pick (2026-12-19): Draft -> Approved, and read-only glimpses --- */
+  function lineDrawer() {
+    var f = function (label, val, extra) { return '<div class="sr"><span class="grow">' + label + '</span>' + val + (extra || '') + '</div>'; };
+    var body = f(L('الاسم', 'Name', 'שם'), '<span class="fld">' + L('وقود', 'Fuel', 'דלק') + '</span>') +
+      f(L('التصنيف', 'Category', 'קטגוריה'), '<span class="fld">' + L('وقود', 'Fuel', 'דלק') + ' ▾</span>') +
+      f(L('كل شهر', 'Each month', 'כל חודש'), '<span class="fld num">' + money(1300) + '</span>', '<span class="tiny muted">₪ ▾</span>') +
+      f(L('يُطبَّق من', 'Applies from', 'חל מ-'), '<span class="fld">' + mon(2) + ' <bdi class="num">2027</bdi> ▾</span>') +
+      '<div class="sec">' + L('الأشهر السابقة', 'Earlier months', 'חודשים קודמים') + '</div>' +
+      '<div class="sr"><span class="grow muted">' + mon(0) + ' · ' + mon(1) + '</span><span class="num small muted">' + money(1100) + '</span><span class="lnk">' + L('تعديل الأشهر السابقة', 'Change earlier months', 'שינוי חודשים קודמים') + '</span></div>' +
+      '<div class="sec">' + L('السجل', 'History', 'היסטוריה') + '</div>' +
+      '<div class="sr"><span class="grow small">' + L('اعتمدتها رنا', 'Approved by Rana', 'אושר ע״י ראנה') + '</span><span class="tiny muted">' + dt(22, 11) + '</span></div>';
+    return drawer(L('وقود', 'Fuel', 'דלק'), body,
+      '<span class="lnk" style="color:var(--error)">' + L('حذف', 'Delete', 'מחיקה') + '</span><span class="end"><span class="btn s">' + W.cancel() + '</span><span class="btn p">' + L('حفظ', 'Save', 'שמירה') + '</span></span>');
+  }
+  A.fd = function (st) {
+    var draft = st === 'own' || st === 'acct', approved = st === 'approved', edit = st === 'edit';
+    NOACT = draft;
+    var page = '<div class="ph1"><h4>' + W.budget() + '</h4>' + yearSeg(1) + (draft ? '<span class="warn">' + W.draft() + '</span>' : '') +
+      '<span class="end">' + (draft ? '<span class="lnk">' + W.export() + '</span><span class="btn p sm" data-set="fd=approved">' + W.approve() + '</span>' : '<span class="btn s sm">' + W.addLine() + '</span>') + '</span></div>' +
+      viewTabs(0) +
+      (st === 'acct' ? '<div class="banner i">' + ico(L('محاسب', 'Accountant', 'רו״ח'), true) + L('أعدّها المحاسب سامر · ', 'Prepared by accountant Samer · ', 'הוכן ע״י רו״ח סאמר · ') + dt(18, 11) + '</div>' : '') +
+      (approved ? ph('motion: Draft → Approved, the chip leaves and the budget settles (moments pass)', 'height:44px;margin-bottom:8px') : '') +
+      '<div class="ph1" style="margin-bottom:6px"><span class="mon"><i>‹</i>' + (draft ? mon(0) : mon(2)) + ' <bdi class="num">2027</bdi><i>›</i></span></div>' +
+      monthSummary('biz', false) + monthTable('biz', false);
+    NOACT = false;
+    var ov = approved ? '<div class="toast">' + L('الموازنة 2027 معتمدة', '2027 budget approved', 'תקציב 2027 אושר') + ' <b>' + L('تراجع', 'Undo', 'ביטול') + '</b></div>' : edit ? lineDrawer() : '';
+    return win({ nav: null, more: true }, page, ov);
+  };
+  // Glimpse 1 (MUT-1513): Expenses by category, read only, only categories that have a line in the approved budget.
+  function glimpseRow(name, spent, budget, cur) {
+    var c = cur || 'ILS', over = budget && spent > budget;
+    return '<div class="sr" style="padding:9px 14px"><span class="grow">' + name + '</span>' +
+      (budget ? (over ? '<span class="bad">' + L('تجاوز ', 'Over by ', 'חריגה ') + money(spent - budget, c) + '</span>' : '<span class="tiny muted">' + W.of() + ' ' + money(budget, c) + '</span>') : '') +
+      '<span class="num" style="min-width:92px;text-align:end">' + money(spent, c) + '</span><span class="muted">›</span></div>';
+  }
+  A.g1 = function (st) {
+    var personal = st === 'personal';
+    var rows = personal
+      ? [[L('إيجار البيت', 'Home rent', 'שכירות דירה'), 3800, 3800], [L('البقالة', 'Groceries', 'מכולת'), 1940, 2600], [L('الروضة', 'Kindergarten', 'גן ילדים'), 1450, 1450], [L('وقود', 'Fuel', 'דלק'), 710, 900], [L('مطاعم', 'Eating out', 'מסעדות'), 690, 600], [L('ملابس', 'Clothes', 'ביגוד'), 420, 0]]
+      : [[L('الرواتب', 'Payroll', 'שכר'), 14500, 14500], [L('إيجار المكتب', 'Office rent', 'שכירות משרד'), 4200, 4200], [L('إعلانات', 'Ads', 'פרסום'), 1820, 1500], [L('الأرنونا', 'Arnona', 'ארנונה'), 1240, 1240], [L('وقود', 'Fuel', 'דלק'), 640, 1100], [L('صيانة', 'Repairs', 'תיקונים'), 450, 0], [L('هاتف وإنترنت', 'Phone and internet', 'טלפון ואינטרנט'), 380, 380], [L('ضيافة', 'Hospitality', 'אירוח'), 260, 0]];
+    var page = '<div class="ph1"><h4>' + W.expenses() + '</h4><span class="mon" style="margin-inline-start:12px"><i>‹</i>' + mon(2) + ' <bdi class="num">2027</bdi><i>›</i></span><span class="end"><span class="lnk">' + W.budgetLink() + '</span><span class="btn p sm">' + L('+ مصروف', '+ Expense', '+ הוצאה') + '</span></span></div>' +
+      tabs([L('الكل', 'All', 'הכול'), L('حسب التصنيف', 'By category', 'לפי קטגוריה'), L('الإيصالات', 'Receipts', 'קבלות'), L('المجموعات', 'Groups', 'קבוצות')], 1) +
+      '<div class="box" style="max-width:760px">' + rows.map(function (r) { return glimpseRow(r[0], r[1], r[2]); }).join('') + '</div>';
+    return win({ nav: 'expenses', profile: personal ? 'personal' : 'studio' }, page);
+  };
+  // Glimpse 2 (MUT-2293): Income › Invoices, the month's target; and a customer page where a CUSTOMER line exists.
+  A.g2 = function (st) {
+    if (st === 'customer') {
+      var cp = '<div class="ph1"><h4>' + L('مطعم الديوان', 'Al-Diwan Restaurant', 'מסעדת אל-דיואן') + '</h4><span class="end"><span class="btn p sm">' + L('إصدار مستند', 'Issue a document', 'הפקת מסמך') + '</span></span></div>' +
+        tabs([L('نظرة', 'Overview', 'סקירה'), L('المستندات', 'Documents', 'מסמכים'), L('كشف حساب', 'Statement', 'דף חשבון')], 0) +
+        '<div class="cols2" style="max-width:900px"><div class="card"><div class="k small muted">' + L('للتحصيل', 'To collect', 'לגבייה') + '</div><div style="font-size:20px;font-weight:600">' + money(3500) + '</div></div>' +
+        '<div class="card"><div class="k small muted">' + L('متوقع 2027', 'Expected 2027', 'צפוי 2027') + '</div><div style="font-size:20px;font-weight:600">' + money(42000) + '</div><div class="small muted">' + W.billed() + ' ' + money(10500) + ' · <span class="lnk">' + L('السنة ›', 'Year ›', 'שנה ›') + '</span></div></div></div>' +
+        '<div class="box" style="max-width:900px;margin-top:12px"><div class="gh">' + L('المستندات', 'Documents', 'מסמכים') + '</div>' +
+        [['0318', dt(1, 2), 3500], ['0297', dt(1, 1), 3500], ['0276', dt(1, 0), 3500]].map(function (d) { return '<div class="sr" style="padding:8px 14px"><span class="grow">' + L('فاتورة ضريبية/إيصال ', 'Tax invoice/receipt ', 'חשבונית מס/קבלה ') + '<bdi class="num">' + d[0] + '</bdi></span><span class="small muted">' + d[1] + '</span><span class="num">' + money(d[2]) + '</span></div>'; }).join('') + '</div>';
+      return win({ nav: 'customers' }, cp);
+    }
+    var t = sumMonth(salesLines(), 2, 'ILS');
+    var page = '<div class="ph1"><h4>' + W.income() + '</h4><span class="end"><span class="btn p sm">' + L('إصدار مستند', 'Issue a document', 'הפקת מסמך') + '</span></span></div>' +
+      tabs([L('للتحصيل', 'To collect', 'לגבייה'), L('الفواتير', 'Invoices', 'חשבוניות'), W.collected(), L('للإصدار', 'To issue', 'להפקה'), L('المستندات', 'Documents', 'מסמכים')], 1) +
+      '<div class="sr" style="max-width:900px;padding:4px 2px 10px;border:0"><span class="small muted">' + W.target() + ' · ' + mon(2) + '</span><span class="num small">' + money(22600) + '</span><span class="tiny muted">' + W.of() + ' ' + money(t) + '</span><span class="lnk" style="margin-inline-start:auto">' + L('السنة ›', 'Year ›', 'שנה ›') + '</span></div>' +
+      '<div class="box" style="max-width:900px">' + [[L('مطعم الديوان', 'Al-Diwan Restaurant', 'מסעדת אל-דיואן'), '0318', 3500, dt(1, 2)], [L('جمعية الجليل للثقافة', 'Galilee Culture Association', 'עמותת הגליל לתרבות'), '0317', 12600, dt(4, 2)], [L('حزمة شعار · مخبز السلام', 'Logo package · Al-Salam Bakery', 'חבילת לוגו · מאפיית א-סלאם'), '0316', 3800, dt(9, 2)], [L('أعمال طباعة · صيدلية النور', 'Print jobs · Al-Nour Pharmacy', 'עבודות דפוס · בית מרקחת א-נור'), '0315', 2700, dt(11, 2)]].map(function (d) {
+        return '<div class="sr" style="padding:9px 14px"><span class="grow">' + d[0] + '<div class="meta">' + L('فاتورة ضريبية/إيصال ', 'Tax invoice/receipt ', 'חשבונית מס/קבלה ') + '<bdi class="num">' + d[1] + '</bdi></div></span><span class="small muted">' + d[3] + '</span><span class="num">' + money(d[2]) + '</span></div>';
+      }).join('') + '</div>';
+    return win({ nav: 'income' }, page);
+  };
+  // Glimpse 3 (MUT-2294): the project page, Approved projects only. A Study lives only in Budget › Projects.
+  A.g3 = function (st) {
+    var approved = st === 'approved';
+    var title = L('هوية تعاونية زيت الجليل', 'Galilee Oil Co-op identity', 'מיתוג אגודת שמן הגליל');
+    var page = '<div class="ph1"><h4>' + title + '</h4><span class="small muted">' + L('تعاونية زيت الجليل', 'Galilee Oil Co-op', 'אגודת שמן הגליל') + '</span><span class="end"><span class="btn p sm">' + L('إصدار مستند', 'Issue a document', 'הפקת מסמך') + '</span></span></div>' +
+      tabs([L('نظرة', 'Overview', 'סקירה'), L('المستندات', 'Documents', 'מסמכים'), L('المصاريف', 'Expenses', 'הוצאות')], 0) +
+      '<div class="cols2" style="max-width:900px">' +
+      '<div class="card"><div class="small muted">' + L('للتحصيل', 'To collect', 'לגבייה') + '</div><div style="font-size:20px;font-weight:600">' + (approved ? money(25800) : money(0)) + '</div></div>' +
+      (approved ? '<div class="card"><div class="small muted">' + W.budget() + '</div><div class="sr" style="border:0"><span class="grow small">' + L('التكاليف', 'Costs', 'עלויות') + '</span><span class="num">' + money(6300) + '</span><span class="tiny muted">' + W.of() + ' ' + money(31700) + '</span></div>' +
+        '<div class="sr"><span class="grow small">' + L('الربح المتوقع', 'Expected profit', 'רווח צפוי') + '</span><span class="num">' + money(54300) + '</span><span class="tiny muted"><bdi class="num">63%</bdi></span></div>' +
+        '<div class="sr"><span class="lnk">' + W.editInBudget() + '</span></div></div>' : '<div></div>') + '</div>' +
+      '<div class="box" style="max-width:900px;margin-top:12px"><div class="gh">' + L('المراحل', 'Phases', 'שלבים') + '</div>' +
+      [[L('البحث', 'Research', 'מחקר'), mon(3)], [L('التصميم', 'Design', 'עיצוב'), mon(4) + '–' + mon(5)], [L('التسليم', 'Delivery', 'מסירה'), mon(5) + '–' + mon(6)]].map(function (r) { return '<div class="sr" style="padding:8px 14px"><span class="grow">' + r[0] + '</span><span class="small muted">' + r[1] + '</span></div>'; }).join('') + '</div>';
+    return win({ nav: 'customers' }, page);
+  };
+
   function curSegLive() {
     var items = [['base', W.allBase()], ['ILS', '₪'], ['USD', '$']];
     return '<span class="seg">' + items.map(function (it) { return '<button type="button" data-set="cur=' + it[0] + '" class="' + (S.cur === it[0] ? 'on' : '') + '">' + it[1] + '</button>'; }).join('') + '</span>';
@@ -1006,7 +1102,7 @@ bdi{unicode-bidi:isolate}
   function altInfo() {
     var cards = [
       ['A', L('A · مكان واحد', 'A · One place', 'A · מקום אחד'),
-        L('الموازنة صفحة واحدة تحت ✦ المزيد، والمناظر الأربعة تبويبات للخطة نفسها.', 'Budget is one page under ✦ More; the four views are tabs of the same plan.', 'התקציב הוא עמוד אחד תחת ✦ עוד; ארבע התצוגות הן לשוניות של אותה תוכנית.'),
+        L('الموازنة صفحة واحدة تحت ✦ المزيد للبناء والتعديل؛ بعد الاعتماد تظهر لمحات للقراءة فقط في المصاريف والدخل والمشروع.', 'Budget is one page under ✦ More for building and editing; once approved, read-only glimpses show on Expenses, Income and the project.', 'התקציב הוא עמוד אחד תחת ✦ עוד לבנייה ועריכה; אחרי אישור מופיעות הצצות לקריאה בלבד בהוצאות, בהכנסות ובפרויקט.'),
         L('بيت واحد للموازنة، مرتّب، سهل للمحاسب والتصدير.', 'One home for the plan, organised, easy for accountants and export.', 'בית אחד לתקציב, מסודר, נוח לרו״ח ולייצוא.'),
         L('مكان إضافي، ولا ترى الموازنة وأنت تسجّل مصروفًا.', 'One more place; the budget isn’t in view while logging an expense.', 'מקום נוסף; התקציב לא נראה בזמן רישום הוצאה.'),
         'Xero Budget Manager, Rivhit, Float'],
@@ -1022,7 +1118,7 @@ bdi{unicode-bidi:isolate}
         'Float, RiseUp, Pulse']
     ];
     return '<div class="alts">' + cards.map(function (c) {
-      return '<button type="button" class="alt' + (S.alt === c[0] ? ' on' : '') + '" data-set="alt=' + c[0] + '"><h2>' + c[1] + (c[0] === 'A' ? ' <span class="rec">' + L('المقترح', 'Recommended', 'מומלץ') + '</span>' : '') + '</h2>' +
+      return '<button type="button" class="alt' + (S.alt === c[0] ? ' on' : '') + '" data-set="alt=' + c[0] + '"><h2>' + c[1] + (c[0] === 'A' ? ' <span class="rec">' + L('اختيار باسل · 19 كانون الأول', 'Basel’s pick · Dec 19', 'הבחירה של באסל · 19 בדצמבר') + '</span>' : '') + '</h2>' +
         '<p>' + c[2] + '</p><p><b>' + L('الأفضل في: ', 'Best at: ', 'הכי טוב ב: ') + '</b>' + c[3] + '</p><p><b>' + L('الكلفة: ', 'Costs: ', 'מחיר: ') + '</b>' + c[4] + '</p><p><b>' + L('يتعلّم من: ', 'Learns from: ', 'לומד מ: ') + '</b>' + c[5] + '</p></button>';
     }).join('') + '</div>';
   }
@@ -1031,6 +1127,9 @@ bdi{unicode-bidi:isolate}
       states: function () { return [['rich', L('سجل 12 شهرًا', '12 months of history', 'היסטוריה של 12 חודשים')], ['thin', L('سجل قليل', 'Thin history', 'היסטוריה דלה')], ['none', L('بلا سجل', 'No history', 'ללא היסטוריה')], ['starter', L('البداية عند الحد', 'Starter at the cap', 'Starter במכסה')]]; },
       note: function () { return L('19 كانون الأول 2026 · موازنة 2027. الاقتراحات من السجل، والأسئلة تملأ الفراغ.', 'Dec 19, 2026 · building 2027. Suggestions come from history; question sets fill the gaps.', '19 בדצמבר 2026 · תקציב 2027. הצעות מההיסטוריה, השאלות ממלאות פערים.'); },
       entry: function () { return { A: [L('✦ المزيد › الموازنة', '✦ More › Budget', '✦ עוד › תקציב'), L('لحظة (Moment) › التدفق النقدي', 'Moment › Cash flow', 'רגע (Moment) › תזרים'), L('الملخص الشهري › الشهر', 'Monthly summary mail › Month', 'סיכום חודשי › חודש')], B: [L('المصاريف › الموازنة', 'Expenses › Budget', 'הוצאות › תקציב'), L('الدخل › الأهداف', 'Income › Targets', 'הכנסות › יעדים'), L('التقارير › النقد القادم', 'Reports › Cash ahead', 'דוחות › המזומן הצפוי'), L('إعدادات الملف › الموازنة', 'Profile settings › Budget', 'הגדרות פרופיל › תקציב')], C: [L('✦ المزيد › الموازنة', '✦ More › Budget', '✦ עוד › תקציב'), L('لحظة (Moment) › الشهر على الخط', 'Moment › the month on the strip', 'רגע (Moment) › החודש על הציר')] }; } },
+    { id: 'fd', aOnly: true, t: function () { return L('1ب · مسودة ثم اعتماد', '1b · Draft, then Approved', '1ב · טיוטה ואז אישור'); },
+      states: function () { return [['own', L('مسودة المالك', 'Owner’s draft', 'טיוטת הבעלים')], ['acct', L('مسودة أعدّها المحاسب', 'Draft by the accountant', 'טיוטה שהכין רו״ח')], ['approved', W.approved()], ['edit', L('تعديل بعد الاعتماد', 'Editing after approval', 'עריכה אחרי אישור')]]; },
+      note: function () { return L('المسودة تظهر في الموازنة فقط. «معتمد» يجعلها موازنة الملف. التعديل بعد الاعتماد يُطبَّق من الشهر الحالي.', 'A draft shows only in Budget. Approve makes it the profile’s budget. Edits after approval apply from the current month.', 'טיוטה מופיעה רק בתקציב. אישור הופך אותה לתקציב הפרופיל. עריכה אחרי אישור חלה מהחודש הנוכחי.'); } },
     { id: 'f2', t: function () { return L('2 · الموازنة الشهرية مقابل الفعلي', '2 · Monthly budget vs actual', '2 · תקציב חודשי מול ביצוע'); },
       states: function () { return [['biz', L('عمل', 'Business', 'עסק')], ['multi', L('عدة عملات', 'Several currencies', 'כמה מטבעות')], ['personal', L('ملف شخصي', 'Personal profile', 'פרופיל אישי')], ['reader', L('محاسب للقراءة', 'Accountant, read only', 'רו״ח, קריאה בלבד')]]; },
       note: function () { return L('14 آذار 2027. الخط الرفيع = أين يجب أن تكون اليوم.', 'Mar 14, 2027. The thin tick = where you’d be today at an even pace.', '14 במרץ 2027. הקו הדק = איפה היית היום בקצב אחיד.'); } },
@@ -1042,7 +1141,16 @@ bdi{unicode-bidi:isolate}
       note: function () { return L('مفاتيح «ماذا لو» وأزرار العملة تعمل. لا شيء يُحفظ.', 'The what-if switches and currency buttons work. Nothing is saved.', 'מתגי „מה אם” וכפתורי המטבע עובדים. שום דבר לא נשמר.'); } },
     { id: 'f5', t: function () { return L('5 · موازنة مشروع: دراسة ثم اعتماد', '5 · Project budget: Study, then Approved', '5 · תקציב פרויקט: בחינה ואז אישור'); },
       states: function () { return [['study', W.study()], ['approve', W.approve()], ['approved', W.approved()]]; },
-      note: function () { return L('بعد المشاريع (MUT-1462). في الدراسة: معاينة داخل الملف فقط.', 'After Projects (MUT-1462). In Study it previews inside the profile only.', 'אחרי פרויקטים (MUT-1462). בבחינה: תצוגה מקדימה בתוך הפרופיל בלבד.'); } }
+      note: function () { return L('بعد المشاريع (MUT-1462). في الدراسة: معاينة داخل الملف فقط.', 'After Projects (MUT-1462). In Study it previews inside the profile only.', 'אחרי פרויקטים (MUT-1462). בבחינה: תצוגה מקדימה בתוך הפרופיל בלבד.'); } },
+    { id: 'g1', aOnly: true, t: function () { return L('6 · لمحة: المصاريف (MUT-1513)', '6 · Glimpse: Expenses (MUT-1513)', '6 · הצצה: הוצאות (MUT-1513)'); },
+      states: function () { return [['biz', L('عمل', 'Business', 'עסק')], ['personal', L('ملف شخصي', 'Personal profile', 'פרופיל אישי')]]; },
+      note: function () { return L('للقراءة فقط، من موازنة معتمدة، فقط للتصنيفات التي لها بند. رقم هادئ، والأحمر عند التجاوز فقط. الرابط الوحيد: الموازنة ›', 'Read only, from an approved budget, only on categories with a line. A quiet figure; red only when over. One link: Budget ›', 'לקריאה בלבד, מתקציב מאושר, רק בקטגוריות עם סעיף. מספר שקט; אדום רק בחריגה. קישור אחד: תקציב ›'); } },
+    { id: 'g2', aOnly: true, t: function () { return L('7 · لمحة: الدخل والزبون (MUT-2293)', '7 · Glimpse: Income and customer (MUT-2293)', '7 · הצצה: הכנסות ולקוח (MUT-2293)'); },
+      states: function () { return [['invoices', L('الدخل › الفواتير', 'Income › Invoices', 'הכנסות › חשבוניות')], ['customer', L('صفحة زبون', 'Customer page', 'עמוד לקוח')]]; },
+      note: function () { return L('سطر واحد فوق القائمة: هدف الشهر. صفحة الزبون: فقط إذا كان له بند في الموازنة.', 'One line above the list: the month’s target. Customer page: only when the customer has a line.', 'שורה אחת מעל הרשימה: יעד החודש. עמוד לקוח: רק אם יש לו סעיף.'); } },
+    { id: 'g3', aOnly: true, t: function () { return L('8 · لمحة: صفحة المشروع (MUT-2294)', '8 · Glimpse: project page (MUT-2294)', '8 · הצצה: עמוד הפרויקט (MUT-2294)'); },
+      states: function () { return [['approved', W.approved()], ['study', W.study()]]; },
+      note: function () { return L('مشروع معتمد فقط. الدراسة لا تظهر هنا؛ تبقى في الموازنة › المشاريع.', 'Approved projects only. A Study never shows here; it stays in Budget › Projects.', 'פרויקט מאושר בלבד. בחינה לא מופיעה כאן; היא נשארת בתקציב › פרויקטים.'); } }
   ];
   function frameNotes(alt, id) {
     var n = {
@@ -1050,7 +1158,7 @@ bdi{unicode-bidi:isolate}
         f2: L('تبويب الشهر. الشخصي: الشهر فقط، بلا تبويبات.', 'Month tab. Personal: month only, no tabs.', 'לשונית חודש. אישי: חודש בלבד, בלי לשוניות.'),
         f3: L('تبويب السنة: الرسم ثم الشبكة.', 'Year tab: chart, then grid.', 'לשונית שנה: גרף ואז טבלה.'),
         f4: L('تبويب التدفق: الرسم في الوسط، ماذا لو والمحسوب والأرصدة في العمود.', 'Cash tab: chart in the middle; what-ifs, included and balances in the column.', 'לשונית תזרים: הגרף במרכז; מה אם, מה נכלל ויתרות בעמודה.'),
-        f5: L('تبويب المشاريع: قائمة، والمشروع في لوح المستند.', 'Projects tab: a list; the project opens in the document panel.', 'לשונית פרויקטים: רשימה; הפרויקט נפתח בלוח המסמך.') },
+        f5: L('تبويب المشاريع: قائمة، والمشروع في لوح المستند.', 'Projects tab: a list; the project opens in the document panel.', 'לשונית פרויקטים: רשימה; הפרויקט נפתח בלוח המסמך.'), fd: '', g1: '', g2: '', g3: '' },
       B: { f1: L('تبدأ من تبويب الموازنة في المصاريف.', 'Starts from Expenses › Budget.', 'מתחיל בהוצאות › תקציב.'),
         f2: L('صفحة المصاريف نفسها، والموازنة شريط في كل صف.', 'The Expenses page itself; the budget is a bar on each row.', 'עמוד ההוצאות עצמו; התקציב הוא פס בכל שורה.'),
         f3: L('الأهداف تبويب سادس في الدخل. المصاريف حسب الشهر في المصاريف.', 'Targets are a sixth Income tab. Monthly costs stay in Expenses.', 'יעדים הם לשונית שישית בהכנסות. הוצאות חודשיות נשארות בהוצאות.'),
@@ -1062,7 +1170,7 @@ bdi{unicode-bidi:isolate}
         f4: L('طبقة النقد: رصيد آخر كل شهر، وأيام الشهر المختار تحته.', 'Cash layer: each month’s closing balance; the picked month’s days below.', 'שכבת מזומן: יתרת סוף כל חודש; ימי החודש הנבחר מתחת.'),
         f5: L('المشروع طبقة: خطه المتقطع فوق النقد.', 'The project is a layer: its dashed line over cash.', 'הפרויקט הוא שכבה: הקו המקווקו שלו מעל המזומן.') }
     };
-    return n[alt][id];
+    return n[alt][id] || '';
   }
   function controls() {
     var g = function (label, key, items) {
@@ -1092,7 +1200,7 @@ bdi{unicode-bidi:isolate}
       h += '<section class="frame" id="frame-' + f.id + '"><h3>' + f.t() + '</h3><p class="fnote">' + f.note() + ' ' + frameNotes(S.alt, f.id) + '</p>' +
         (f.entry ? '<div class="entry">' + f.entry()[S.alt].map(function (e) { return '<span>' + e + '</span>'; }).join('') + '</div>' : '') +
         '<div class="states">' + L('الحالة', 'State', 'מצב') + ' <span class="seg">' + states.map(function (s) { return '<button type="button" data-set="' + f.id + '=' + s[0] + '" class="' + (st === s[0] ? 'on' : '') + '">' + s[1] + '</button>'; }).join('') + '</span></div>' +
-        alt[f.id](st) + '</section>';
+        (alt[f.id] ? alt[f.id](st) : '<div class="card muted small">' + L('هذا الإطار جزء من تحسين A بعد اختيار باسل.', 'This frame is part of refining A after Basel’s pick.', 'המסגרת הזו היא חלק מליטוש A אחרי הבחירה של באסל.') + '</div>') + '</section>';
     });
     document.getElementById('app').innerHTML = h;
   }
