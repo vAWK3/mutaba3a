@@ -206,6 +206,8 @@ export function accountActions(options: AccountActionOptions) {
     ]);
     const personalProfile = members.find(({ organization }) => organization.personalOwnerUserId === user.id)?.organization ?? null;
     const signupDomain = personalProfile ? await signupDomainOf(store, personalProfile.id, user.id) : null;
+    // MUT-2266 (ADR-703): the site page that brought the sign-up; the operator's only.
+    const acquisition = await store.users.siteAcquisitionOf(user.id);
     // MUT-734 (ADR-291): the person's plan changes, newest first (upgrades, scheduled, undone, applied).
     const planHistory = (await store.billing.planChangesOf(user.id)).map(changeView);
     // One membership read for both the rows and their billing, so every row has its entitlement.
@@ -231,6 +233,7 @@ export function accountActions(options: AccountActionOptions) {
       availableFeatures: [...FEATURES],
       profiles,
       signupDomain,
+      acquisition,
       planHistory,
     };
   }

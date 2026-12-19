@@ -1,3 +1,4 @@
+import { sanitizeSiteAcquisition, type SiteAcquisition } from '../analytics/site-acquisition.js';
 import { randomUUID } from 'node:crypto';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
@@ -91,6 +92,10 @@ export interface SelfServiceOptions {
   deviceSignupMailLimiter?: RateLimiter;
   /** MUT-1044: accounts the code sign-in creates per client address per day (DEVICE_SIGNUP_POLICY.createIpPerDay). Absent = built by createApp. */
   deviceSignupCreateLimiter?: RateLimiter;
+  /** MUT-2234: create-code mails per recipient domain per day (webmail and other domains each have their own cap). Absent = built here. */
+  deviceSignupDomainLimiters?: { webmail: RateLimiter; other: RateLimiter };
+  /** MUT-2234: called once a day per scope when a create-mail cap refuses (the alert); `domain` only for the per-domain cap. */
+  onCreateMailCap?: (scope: 'global' | 'domain', domain?: string) => void;
 }
 
 const HOUR_MS = 3_600_000;
@@ -170,6 +175,10 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
   const fallbackLimiters = options.deviceSignupAskLimiter && options.deviceSignupMailLimiter ? null : deviceSignupLimiters();
   const deviceSignupAskLimiter = options.deviceSignupAskLimiter ?? fallbackLimiters!.deviceSignupAskLimiter;
   const deviceSignupMailLimiter = options.deviceSignupMailLimiter ?? fallbackLimiters!.deviceSignupMailLimiter;
+  const domainLimiters = options.deviceSignupDomainLimiters ?? {
+    webmail: limiterFor('deviceSignupMailWebmail', DEVICE_SIGNUP_POLICY.mailsPerWebmailDomainPerDay, DAY_MS),
+    other: limiterFor('deviceSignupMailDomain', DEVICE_SIGNUP_POLICY.mailsPerOtherDomainPerDay, DAY_MS),
+  };
   const app = new OpenAPIHono<AppEnv>();
 
   // MUT-368 (D1): the doors, before anything else; public, no origin check (a GET changes nothing), never cached.
@@ -294,14 +303,14 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       if (screened.kind === 'refused') throw new ApiError('EMAIL_NOT_ACCEPTED', 'Please use a permanent work email address', { reason: screened.reason });
       const domain = { domainClass: screened.domainClass, domainReasons: screened.reasons };
       const floorMs = options.floors.signupMs + (options.floors.screenMs ?? 0);
-      return runBranch(c, startedMs, floorMs, () => signupBranch(c, { email, locale: body.locale, now, domain, partnerCode: body.partnerCode, wantedPlan: body.wantedPlan }));
+      return runBranch(c, startedMs, floorMs, () => signupBranch(c, { email, locale: body.locale, now, domain, partnerCode: body.partnerCode, wantedPlan: body.wantedPlan, acquisition: sanitizeSiteAcquisition(body.acquisition) }));
     },
   );
 
   /** The branch's store work; resolves to its mail, still sending, or null when it mails nothing. */
   async function signupBranch(
     c: Context<AppEnv>,
-    input: { email: string; locale: UserLocale; now: Date; domain: { domainClass: EmailDomainClass; domainReasons: string[] }; partnerCode?: string | undefined; wantedPlan?: WantedPlan | undefined },
+    input: { email: string; locale: UserLocale; now: Date; domain: { domainClass: EmailDomainClass; domainReasons: string[] }; partnerCode?: string | undefined; wantedPlan?: WantedPlan | undefined; acquisition?: SiteAcquisition | null },
   ): Promise<PendingMail | null> {
     // D15: a suppressed address gets nothing, not even a token.
     if (await store.email.isSuppressed(input.email)) return null;
@@ -331,6 +340,8 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       ...input.domain,
       ...(partnerLink ? { partnerLinkId: partnerLink.id } : {}),
       ...(input.wantedPlan ? { wantedPlan: input.wantedPlan } : {}),
+      // MUT-2266 (ADR-703): the site page that brought the ask, enums only; the redeem copies it to the account.
+      ...(input.acquisition ? { acquisition: input.acquisition } : {}),
     });
     return {
       sending: send({
@@ -505,7 +516,7 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
     const mails = mailsSignInCode(person, input.now) && !suppressed;
     const code = generateSignInCode();
     const expiresAt = new Date(input.now.getTime() + SIGN_IN_CODE_POLICY.validMinutes * MINUTE_MS);
-    const creates = input.create !== undefined && person === null && !suppressed && deviceSignup && (await createMailAllowed(input.now));
+    const creates = input.create !== undefined && person === null && !suppressed && deviceSignup && (await createMailAllowed(input.now, input.email, input.create.domain.domainClass));
     if (creates) await issueDeviceSignupLink({ email: input.email, locale: input.locale ?? 'ar', code, at: input.now, expiresAt, create: input.create! });
     const issued = await store.signInCodes.issue({
       email: input.email,
@@ -541,9 +552,31 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
   }
 
   /** MUT-1044: the server-wide create-mail budget; spent only by an ask that would otherwise mail a create code. */
-  async function createMailAllowed(now: Date): Promise<boolean> {
+  const alertedCaps = new Set<string>();
+  function alertCap(now: Date, scope: 'global' | 'domain', domain?: string): void {
+    const key = `${now.toISOString().slice(0, 10)}:${scope}:${domain ?? ''}`;
+    if (alertedCaps.has(key)) return;
+    alertedCaps.add(key);
+    options.onCreateMailCap?.(scope, domain);
+  }
+
+  /**
+   * MUT-2234: the recipient domain's share of the day first (so a refused domain spends none of the server-wide budget),
+   * then the server-wide budget. Either refusing sends no mail, and raises the alert once a day.
+   */
+  async function createMailAllowed(now: Date, email: string, domainClass: EmailDomainClass): Promise<boolean> {
+    const domain = email.slice(email.lastIndexOf('@') + 1).toLowerCase();
+    const domainDecision = await (domainClass === 'WEBMAIL' ? domainLimiters.webmail : domainLimiters.other).check(`device-signup:mail:${domain}`, now);
+    if (!domainDecision.allowed) {
+      logger.warn({ limit: domainDecision.limit, domain }, 'device_signup.mail_domain_cap_reached');
+      alertCap(now, 'domain', domain);
+      return false;
+    }
     const decision = await deviceSignupMailLimiter.check('device-signup:mail', now);
-    if (!decision.allowed) logger.warn({ limit: decision.limit }, 'device_signup.mail_cap_reached');
+    if (!decision.allowed) {
+      logger.warn({ limit: decision.limit }, 'device_signup.mail_cap_reached');
+      alertCap(now, 'global');
+    }
     return decision.allowed;
   }
 

@@ -1,3 +1,4 @@
+import type { SiteAcquisition } from '../analytics/site-acquisition.js';
 import type { ContactImportRecord, ImportMapping, ImportResult } from '../contact-import/types.js';
 import type { PaidByRef } from '../issuing/billing-documents.js';
 import type { TaxIdentityPlainValues } from '../tax-identity/plan-write.js';
@@ -2601,6 +2602,13 @@ export interface UserRepository {
    * email or display name contains it, ignoring case; `%` and `_` are plain text. `nextCursor` is null on the last page.
    */
   listForOperator(input: { q: string | null; limit: number; cursor: OperatorAccountCursor | null; pilot?: boolean | undefined }): Promise<{ items: OperatorAccountListItem[]; nextCursor: OperatorAccountCursor | null }>;
+  /** MUT-2266 (operator only): the site page that brought the account's sign-up; null for any other account (or none). */
+  siteAcquisitionOf(userId: string): Promise<SiteAcquisition | null>;
+  /**
+   * MUT-2268 (operator only): every account created at or after `since` with a site acquisition, oldest first, and
+   * whether it pays (a Stripe subscription that is active or past due). The caller turns these into counts.
+   */
+  siteSignupsSince(since: Date): Promise<Array<{ userId: string; acquisition: SiteAcquisition; paying: boolean }>>;
 }
 
 /** MUT-787 (ADR-363): the signup choice: "For a business" or "For my own expenses". */
@@ -3085,6 +3093,8 @@ export interface SignupLinkRecord extends SetupLinkFields {
   partnerLinkId: string | null;
   /** MUT-365: the plan chosen with the sign-up (the website or the /signup picker); its check returns it. */
   wantedPlan: WantedPlan | null;
+  /** MUT-2266 (ADR-703): the site page that brought the sign-up (validated enums); the redeem copies it to the account. */
+  acquisition: SiteAcquisition | null;
 }
 
 /** MUT-365: a paid plan and billing period chosen before the account existed. */
@@ -3142,6 +3152,8 @@ export interface IssueSignupLinkInput {
   partnerLinkId?: string | null;
   /** MUT-365: the plan chosen with this ask; never inherited (the newest ask says what the person wants now). */
   wantedPlan?: WantedPlan | null;
+  /** MUT-2266: the site page that brought this ask, already sanitized; never inherited, like `wantedPlan`. */
+  acquisition?: SiteAcquisition | null;
 }
 
 /** MUT-366: redeeming a SIGNUP link creates the account it was for. */

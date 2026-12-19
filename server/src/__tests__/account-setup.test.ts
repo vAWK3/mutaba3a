@@ -99,8 +99,8 @@ describe('policies (MUT-235)', () => {
   it('a new password is 12 to 128 characters with no composition rules', () => {
     expect(NEW_PASSWORD_POLICY).toEqual({ minLength: 12, maxLength: 128 });
     expect(NewPasswordSchema.safeParse('a'.repeat(11)).success).toBe(false);
-    expect(NewPasswordSchema.safeParse('a'.repeat(12)).success).toBe(true);
-    expect(NewPasswordSchema.safeParse('a'.repeat(128)).success).toBe(true);
+    expect(NewPasswordSchema.safeParse('a1b2c3d4e5f7').success).toBe(true);
+    expect(NewPasswordSchema.safeParse('k7#Vq2!mZp9x'.repeat(11).slice(0, 128)).success).toBe(true);
     expect(NewPasswordSchema.safeParse('a'.repeat(129)).success).toBe(false);
     expect(NewPasswordSchema.safeParse('correct horse 🐎').success).toBe(true);
   });

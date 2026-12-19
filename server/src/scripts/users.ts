@@ -62,7 +62,7 @@ export interface UsersCliDeps {
   err: (line: string) => void;
 }
 
-const COMMANDS = ['create', 'grant', 'transfer-owner', 'revoke', 'rotate', 'disable', 'enable', 'revoke-sessions', 'two-factor-reset', 'two-factor-coverage', 'security-incidents', 'security-incident-close', 'terms', 'firm-enable', 'firm-disable', 'billing-grant', 'billing-revoke', 'billing-grants', 'billing-link', 'billing-unlinked', 'billing-reconcile', 'billing-status', 'billing-uncovered', 'billing-trial-mail', 'billing-pilot-end-mail', 'billing-renewal-mail', 'billing-card-failed-mail', 'billing-comeback-mail', 'billing-monthly-summary-mail', 'signup-reviews', 'release-pending-signups', 'accounts-purge', 'feature-grant', 'feature-revoke', 'feature-list', 'operator-grant', 'operator-revoke', 'accountant-create', 'attachments-scan-report', 'attachments-rescan', 'push-test'] as const;
+const COMMANDS = ['create', 'grant', 'transfer-owner', 'revoke', 'rotate', 'disable', 'enable', 'revoke-sessions', 'two-factor-reset', 'two-factor-coverage', 'security-incidents', 'security-incident-close', 'terms', 'firm-enable', 'firm-disable', 'billing-grant', 'billing-revoke', 'billing-grants', 'billing-link', 'billing-unlinked', 'billing-reconcile', 'billing-status', 'billing-uncovered', 'billing-trial-mail', 'billing-pilot-end-mail', 'billing-renewal-mail', 'billing-card-failed-mail', 'billing-comeback-mail', 'billing-monthly-summary-mail', 'signup-reviews', 'release-pending-signups', 'accounts-purge', 'feature-grant', 'feature-revoke', 'feature-list', 'operator-grant', 'operator-revoke', 'accountant-create', 'attachments-scan-report', 'attachments-rescan', 'push-test', 'site-leads'] as const;
 type Command = (typeof COMMANDS)[number];
 
 const USAGE = [
@@ -81,6 +81,7 @@ const USAGE = [
   '  enable  --email <email>',
   '  revoke-sessions --email <email>',
   '  two-factor-reset --email <email>   (MUT-710: after checking who they are; turns two-step sign-in off, signs them out, mails a notice)',
+  '  site-leads [--since YYYY-MM-DD]   (MUT-2268: npm run leads:week; the weekly Pulse line: site-attributed sign-ups since the day (default: the last 7 days), then the counts by page, language and source)',
   '  two-factor-coverage   (MUT-1151: npm run two-factor:coverage; owners of issuing profiles with two-step sign-in off; must print nobody before the issuing gate goes on)',
   '  security-incidents [--open]   (MUT-1151: npm run security:incidents; the incident register, newest first)',
   '  security-incident-close --id <uuid> --note <what was found and done>   (MUT-1151: npm run security:incident-close; closes one; docs/operations/incident-procedure.md)',
@@ -187,6 +188,8 @@ export async function runUsersCommand(argv: string[], deps: UsersCliDeps): Promi
         open: { type: 'boolean' },
         id: { type: 'string' },
         note: { type: 'string' },
+        // MUT-2268: site-leads' first day.
+        since: { type: 'string' },
       },
     }));
   } catch (e) {
@@ -217,6 +220,19 @@ export async function runUsersCommand(argv: string[], deps: UsersCliDeps): Promi
     deps.err(e.message);
     return 1;
   }
+}
+
+/** MUT-2268: what GET /admin/v1/acquisition/summary answers (counts only). */
+interface SiteLeadsBucket {
+  value: string;
+  signups: number;
+  documented: number;
+  paying: number;
+}
+interface SiteLeadsSummary {
+  line: string;
+  pages: SiteLeadsBucket[];
+  by: { ref_kind: SiteLeadsBucket[]; ai_source: SiteLeadsBucket[] };
 }
 
 export interface AdminClient {
@@ -662,6 +678,14 @@ const COMMAND_HANDLERS: Record<Command, (ctx: HandlerContext) => Promise<void>> 
     const user = await client.userByEmail(need('email'));
     const { revoked } = await client.call<{ revoked: number }>('POST', `/admin/v1/users/${user.id}/sessions/revoke`);
     out(`${user.email}: ${revoked} ${revoked === 1 ? 'session' : 'sessions'} revoked`);
+  },
+  'site-leads': async ({ client, optional, out }) => {
+    const since = optional('since');
+    const summary = await client.call<SiteLeadsSummary>('GET', `/admin/v1/acquisition/summary${since ? `?since=${encodeURIComponent(since)}` : ''}`);
+    out(summary.line);
+    for (const [label, buckets] of [['page', summary.pages], ['source', summary.by.ref_kind], ['assistant', summary.by.ai_source]] as const) {
+      for (const b of buckets) out(`  ${label.padEnd(9)} ${b.value.padEnd(16)} ${b.signups}  (first document ${b.documented}, paying ${b.paying})`);
+    }
   },
   'two-factor-coverage': async ({ client, out }) => {
     const { people } = await client.call<{ people: { userId: string; email: string }[] }>('GET', '/admin/v1/two-factor/coverage');

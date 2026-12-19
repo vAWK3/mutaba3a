@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { getLocale, useLanguage, useT } from '../../../lib/i18n';
 import { useTp } from '../../../lib/i18n/plural';
 import { portalHandoffLanguage } from '../../../lib/i18n/languages';
+import { withVisitAcquisition } from '../signupDoor';
 import { useInView } from '../../../hooks/useInView';
 import {
   firstCurrency,
@@ -132,7 +133,8 @@ export function PricingSection({ plans, portalUrl, signupUrl }: { plans: readonl
             const shown = shownPrice(plan, period, currency);
             const recommended = plan.plan === RECOMMENDED_PLAN;
             const planName = t(`landing.pricing.plans.${plan.plan}`);
-            const href = plan.plan === 'starter' ? signupUrl : signupUrl && `${portalUrl}/choose-plan?plan=${plan.plan}&period=${period}&lang=${lang}`;
+            // MUT-2266: a paid plan's link carries the visit's acquisition too (signupUrl already does)
+            const href = plan.plan === 'starter' ? signupUrl : signupUrl && withVisitAcquisition(`${portalUrl}/choose-plan?plan=${plan.plan}&period=${period}&lang=${lang}`, { from: 'home' }, language);
             const { limits } = plan;
             return (
               <article key={plan.plan} className={`landing-pricing-card${recommended ? ' landing-pricing-card--recommended' : ''}`}>

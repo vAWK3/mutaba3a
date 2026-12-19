@@ -734,3 +734,18 @@ describe('accountant-create (accountant channel, MUT-762)', () => {
     expect(h.err.join('\n')).toMatch(/account dana@books\.ps was created but not approved/);
   });
 });
+
+describe('MUT-2268 site-leads (npm run leads:week)', () => {
+  it('prints the weekly Pulse line, then counts only', async () => {
+    const h = harness();
+    const code = await h.run(['site-leads', '--since', '2026-01-01']);
+    expect(code).toBe(0);
+    expect(h.out).toEqual(['Site sign-ups this week: 0']);
+  });
+
+  it('a bad --since is the API’s 422, exit 1', async () => {
+    const h = harness();
+    expect(await h.run(['site-leads', '--since', 'last-week'])).toBe(1);
+    expect(h.err.join('\n')).toContain('VALIDATION_FAILED');
+  });
+});

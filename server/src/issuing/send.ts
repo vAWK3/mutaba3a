@@ -12,7 +12,12 @@ export const DOCUMENT_LINK_TTL_DAYS = 30;
 export const DOCUMENT_LINK_TTL_MS = DOCUMENT_LINK_TTL_DAYS * 24 * 60 * 60 * 1000;
 
 /** Sends one profile may make per hour (a replay of the same Idempotency-Key counts too). */
-export const DOCUMENT_SEND_POLICY = { perProfilePerHour: 60 } as const;
+/**
+ * MUT-2242: on top of the profile's hour, a day's cap per person and per account (payer), so several profiles under one
+ * person do not multiply the reach. A send written with inline consent (an address nobody agreed for yet) counts
+ * `inlineConsentWeight` times against the person's cap.
+ */
+export const DOCUMENT_SEND_POLICY = { perProfilePerHour: 60, perPersonPerDay: 200, perAccountPerDay: 400, inlineConsentWeight: 2 } as const;
 
 const SIGNATURE_LENGTH = 32;
 

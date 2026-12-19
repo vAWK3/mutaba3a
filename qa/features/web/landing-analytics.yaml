@@ -31,7 +31,8 @@ features:
       - On the landing page, press "iPhone, on the App Store" in Get MTB3A
     expect:
       - The App Store listing opens in a new tab
-      - A landing_cta_clicked with cta app_store goes to PostHog  - id: ref-kind
+      - A landing_cta_clicked with cta app_store goes to PostHog
+  - id: ref-kind
     title: A visit says where it came from as two enums, never the referrer (MUT-2265)
     tier: secondary
     paths:

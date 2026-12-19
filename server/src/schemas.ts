@@ -13,6 +13,7 @@ import { z } from '@hono/zod-openapi';
 import { PASSKEY_PROMPT_MAX_OFFERS } from './auth/passkey-prompt.js';
 import { CANCELLATION_COMMENT_MAX, CANCELLATION_REASONS } from './billing/retention.js';
 import { NEW_PASSWORD_POLICY, SETUP_LINK_POLICY, SETUP_TOKEN_PATTERN } from './auth/account-setup.js';
+import { isCommonPassword } from './auth/common-passwords.js';
 import { SHARE_LINK_PERIODS } from './share-links/period.js';
 import { SCOPES } from './auth/scopes.js';
 import { TURNSTILE_TOKEN_MAX_LENGTH } from './auth/turnstile.js';
@@ -45,6 +46,7 @@ import { OPERATOR_LIST_DEFAULT_LIMIT, OPERATOR_LIST_MAX_LIMIT } from './operator
 import { CATEGORY_GROUP_KEYS } from './expenses/category-groups.js';
 import { TEMPLATE_KEYS } from './expenses/templates.js';
 import { GET_STARTED_STEP_IDS } from './get-started/steps.js';
+import { SITE_AI_SOURCES, SITE_CAMPAIGNS, SITE_FROM, SITE_LANGS, SITE_REF_KINDS, SITE_TOOLS } from './analytics/site-acquisition.js';
 
 /**
  * Wire schemas. These are the OpenAPI components; every route references
@@ -2530,7 +2532,9 @@ export const NewPasswordSchema = z
   .string()
   .min(NEW_PASSWORD_POLICY.minLength)
   .max(NEW_PASSWORD_POLICY.maxLength)
-  .openapi('NewPassword', { description: `${NEW_PASSWORD_POLICY.minLength} to ${NEW_PASSWORD_POLICY.maxLength} characters; no composition rules.` });
+  // MUT-2244: a password on the common-password list is refused (VALIDATION_FAILED); no composition rules.
+  .refine((password) => !isCommonPassword(password), 'is a commonly used password')
+  .openapi('NewPassword', { description: `${NEW_PASSWORD_POLICY.minLength} to ${NEW_PASSWORD_POLICY.maxLength} characters; no composition rules; a commonly used password (the breach lists' first guesses) is refused.` });
 
 const SetupTokenSchema = z.string().regex(SETUP_TOKEN_PATTERN, 'must be a setup-link token');
 
@@ -2555,6 +2559,48 @@ export const IssueSetupLinkResponseSchema = z
   .openapi('IssueSetupLinkResponse');
 
 export const SetupLinkCheckRequestSchema = z.object({ token: SetupTokenSchema }).openapi('SetupLinkCheckRequest');
+
+/**
+ * MUT-2266 (ADR-703): the site page that brought a sign-up, as the website's link handed it to the portal. Each value
+ * is a short string checked against its list by `sanitizeSiteAcquisition` (analytics/site-acquisition.ts): an unknown
+ * value is dropped (never stored, never a 422), unknown keys are stripped. Never a referrer, URL, path or free text.
+ */
+const acquisitionValue = z.string().max(64).optional();
+export const SiteAcquisitionInputSchema = z
+  .object({ from: acquisitionValue, tool: acquisitionValue, lang: acquisitionValue, ref_kind: acquisitionValue, ai_source: acquisitionValue, utm_campaign: acquisitionValue })
+  .openapi('SiteAcquisitionInput');
+
+/** MUT-2266: the stored shape (enums only), as the operator reads it. */
+export const SiteAcquisitionSchema = z
+  .object({
+    from: z.enum(SITE_FROM),
+    lang: z.enum(SITE_LANGS),
+    ref_kind: z.enum(SITE_REF_KINDS),
+    tool: z.enum(SITE_TOOLS).optional(),
+    ai_source: z.enum(SITE_AI_SOURCES).optional(),
+    utm_campaign: z.enum(SITE_CAMPAIGNS).optional(),
+  })
+  .openapi('SiteAcquisition');
+
+const SiteSignupBucketSchema = z.object({ value: z.string(), signups: z.number().int().min(0), documented: z.number().int().min(0), paying: z.number().int().min(0) }).openapi('SiteSignupBucket');
+
+/** MUT-2268: site-attributed sign-ups since a day, counts only (no id, name or address). */
+export const SiteSignupSummarySchema = z
+  .object({
+    since: z.string(),
+    signups: z.number().int().min(0),
+    documented: z.number().int().min(0),
+    paying: z.number().int().min(0),
+    by: z.object({ from: z.array(SiteSignupBucketSchema), tool: z.array(SiteSignupBucketSchema), lang: z.array(SiteSignupBucketSchema), ref_kind: z.array(SiteSignupBucketSchema), ai_source: z.array(SiteSignupBucketSchema) }),
+    pages: z.array(SiteSignupBucketSchema),
+    /** The weekly pulse line, e.g. "Site sign-ups this week: 3 (top: tool vat ar 2, chatgpt 1; first document 1, paying 0)". */
+    line: z.string(),
+  })
+  .openapi('SiteSignupSummary');
+
+export const SiteSignupSummaryQuerySchema = z.object({
+  since: z.string().optional().openapi({ param: { name: 'since', in: 'query' }, description: 'YYYY-MM-DD (UTC); accounts created on or after it. Default: 7 days ago.', example: '2026-12-14' }),
+});
 
 /** MUT-365: a paid plan and billing period a person chose before they had an account. */
 export const WantedPlanSchema = z
@@ -3067,6 +3113,12 @@ export const SignupRequestSchema = z
      * portal opens Billing › Subscribe on it after setup. A wish, never a price. Additive since 1.323.0-mut365.
      */
     wantedPlan: WantedPlanSchema.optional(),
+    /**
+     * MUT-2266 (ADR-703): the site page that brought the person (the website's link parameters, kept by the portal for
+     * the sign-up tab). Kept on the link; the account it creates records it and `site_signup_attributed` is sent once.
+     * Unknown values are dropped, never refused. Additive since 1.498.0-mut2266.
+     */
+    acquisition: SiteAcquisitionInputSchema.optional(),
   })
   .openapi('SignupRequest');
 
@@ -3364,6 +3416,8 @@ export const OperatorAccountSchema = UserSummarySchema.extend({
    * made another way. Additive since 1.155.0-mut737.
    */
   signupDomain: z.object({ domainClass: z.string().nullable(), reasons: z.array(z.string()) }).nullable(),
+  /** MUT-2266 (ADR-703): the site page that brought a self-service sign-up; null otherwise. The operator's only. Additive since 1.498.0-mut2266. */
+  acquisition: SiteAcquisitionSchema.nullable(),
   /** MUT-734 (ADR-291): the person's plan changes, newest first. Additive since 1.157.0-mut734. */
   planHistory: z.array(
     z.object({

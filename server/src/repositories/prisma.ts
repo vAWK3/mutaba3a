@@ -1,3 +1,4 @@
+import { PAYING_SUBSCRIPTION_STATUSES, sanitizeSiteAcquisition } from '../analytics/site-acquisition.js';
 import { storageKey } from '../attachments/rules.js';
 import { assertExpenseRowWritable, assertExpensePatchWritable } from '../expenses/row-guard.js';
 import type { IsoDate } from '../dates.js';
@@ -928,6 +929,22 @@ export class PrismaLedgerStore implements LedgerStore {
         })),
         nextCursor: rows.length > limit && last ? { lastSignInAt: last.lastSignInAt, createdAt: last.createdAt, id: last.id } : null,
       };
+    },
+    // MUT-2266/2268 (ADR-703): the site page behind a sign-up; re-sanitized on read, so a hand-edited row never leaks free text.
+    siteAcquisitionOf: async (userId) => {
+      const row = await this.prisma.user.findUnique({ where: { id: userId }, select: { acquisition: true } });
+      return row ? sanitizeSiteAcquisition(row.acquisition) : null;
+    },
+    siteSignupsSince: async (since) => {
+      const rows = await this.prisma.user.findMany({
+        where: { createdAt: { gte: since }, acquisition: { not: Prisma.DbNull } },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: { id: true, acquisition: true, billingAccount: { select: { subscriptions: { where: { status: { in: [...PAYING_SUBSCRIPTION_STATUSES] } }, select: { id: true }, take: 1 } } } },
+      });
+      return rows.flatMap((row) => {
+        const acquisition = sanitizeSiteAcquisition(row.acquisition);
+        return acquisition ? [{ userId: row.id, acquisition, paying: (row.billingAccount?.subscriptions.length ?? 0) > 0 }] : [];
+      });
     },
     acceptTerms: (input) =>
       translate(() =>
@@ -4016,6 +4033,8 @@ export class PrismaLedgerStore implements LedgerStore {
               partnerLinkId: input.partnerLinkId ?? inherited?.partnerLinkId ?? null,
               wantedPlan: input.wantedPlan?.plan ?? null,
               wantedPeriod: input.wantedPlan?.period ?? null,
+              // MUT-2266: never inherited, like the wanted plan.
+              acquisition: input.acquisition ? { ...input.acquisition } : Prisma.DbNull,
             },
           });
           return toSignupLink(row);
@@ -4051,6 +4070,8 @@ export class PrismaLedgerStore implements LedgerStore {
               passwordChosen: input.passwordChosen ?? true,
               signedUpVia: input.signedUpVia ?? null,
             });
+            // MUT-2266: the site page that brought the sign-up, with the account.
+            if (signup.acquisition) await tx.user.update({ where: { id: user.id }, data: { acquisition: { ...signup.acquisition } } });
             // MUT-367: a PENDING_REVIEW account waits on its review row, written with it.
             if (input.review) {
               await tx.signupReview.create({ data: { userId: user.id, domain: input.review.domain, classification: input.review.classification, reasons: input.review.reasons, createdAt: input.at } });
@@ -10414,7 +10435,7 @@ function toPersonSetupLink(row: Prisma.AccountSetupTokenGetPayload<object>): Per
 
 function toSignupLink(row: Prisma.AccountSetupTokenGetPayload<object>): SignupLinkRecord {
   if (row.purpose !== 'SIGNUP' || row.email === null || row.locale === null) throw new Error(`account_setup_tokens ${row.id} is not a signup link`);
-  return { ...setupLinkFields(row), purpose: 'SIGNUP', userId: null, email: row.email, locale: row.locale as UserLocale, domainClass: row.domainClass, domainReasons: row.domainReasons ?? [], partnerLinkId: row.partnerLinkId, wantedPlan: wantedPlanOf(row) };
+  return { ...setupLinkFields(row), purpose: 'SIGNUP', userId: null, email: row.email, locale: row.locale as UserLocale, domainClass: row.domainClass, domainReasons: row.domainReasons ?? [], partnerLinkId: row.partnerLinkId, wantedPlan: wantedPlanOf(row), acquisition: sanitizeSiteAcquisition(row.acquisition) };
 }
 
 /** MUT-365: the CHECK keeps plan and period both set or both null, each from its list. */

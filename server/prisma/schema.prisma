@@ -518,6 +518,9 @@ model User {
   /// MUT-762 (desk v2): the person's own phone number, as typed (digits, spaces, dashes, parentheses, a leading +); NULL = none.
   /// Shown only to an accountant with an active grant on one of their profiles. Never logged, never in analytics.
   phone                           String?    @db.VarChar(32)
+  /// MUT-2266 (ADR-703): the site page that brought a self-service sign-up (copied from its SIGNUP link at the redeem):
+  /// `{ from, lang, ref_kind, tool?, ai_source?, utm_campaign? }`, enums only. Read only by the operator. NULL = none.
+  acquisition                     Json?
   /// MUT-752 (ADR-296, eng review D2): when the pilot Welcome was closed; NULL = not yet. On the person, not the grant,
   /// so an extension (revoke + new grant) never shows it again.
   pilotWelcomeSeenAt              DateTime?
@@ -911,6 +914,9 @@ model AccountSetupToken {
   /// sign-up; both or neither (CHECK). The link's check returns them so the portal opens Billing › Subscribe on them.
   wantedPlan        String?           @db.VarChar(16)
   wantedPeriod      String?           @db.VarChar(8)
+  /// MUT-2266 (ADR-703): SIGNUP only: the site page that brought the sign-up, `{ from, lang, ref_kind, tool?, ai_source?,
+  /// utm_campaign? }`, enums only (analytics/site-acquisition.ts); never a referrer, URL or free text. NULL = none.
+  acquisition       Json?
 
   @@index([userId])
   @@index([email])

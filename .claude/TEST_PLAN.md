@@ -1,3 +1,5 @@
+## MUT-2245 (pen-test account script, server)
+- Unit: `server/src/scripts/__tests__/pentest-accounts.test.ts` (dry run by default and calls nothing; sandbox domain only, free-mail refused; `--apply` needs `--url`, retyped host, `--allow-production` for a production host, the admin token; accountant via `accountant-create`; relations phase needs ids and ends with `firm-enable`; teardown disables and signs out every account). No live run: the script was not pointed at any API.
 ## MUT-2277 (set ways to pay, portal)
 - Unit: `src/hosted/data/__tests__/payMethodRules.test.ts` (flag, roles, https rule, rows and order, PUT inputs, choosable ways). Pane: `src/hosted/components/payMethods/__tests__/PayMethodsPane.test.tsx` (row summary, six rows, On with If-Match and Undo, Off, bank consent preview and Cancel, no printed account, https refusal, missing phone/address, hours, reorder, refused save, read-only roles, ar, he key parity, flag off). Flows: `src/hosted/pages/__tests__/PayMethodsFlows.test.tsx` (customer Default/Different/reset/read-only/flag off, Remind chips, untick payload, unchanged send, + Ways to pay pane swap, flag off, statement Copy link names the ticks). QA: `qa/features/portal/how-to-pay.yaml` (`settings`, `customer-override`, `remind-untick`), `qa/specs/portal/how-to-pay.spec.ts` (written, not run).
 ## MUT-2276 (Ways to pay on the statement page, portal)
@@ -6982,3 +6984,13 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 ## MUT-2275: reminders and statement sends carry ways to pay (server)
 - `server/src/__tests__/routes-pay-methods.test.ts` (MUT-2275 block): reminder stores default ways + language and the window starts at the send; ticks > customer > business, `[]` none; the draft's `payMethods` labels (no full account number) and `payMethodsSource`; bad ticks 422 `PAY_METHOD_UNKNOWN` / 409 `BANK_SHARE_NOT_CONFIRMED` write nothing; Undo restores ways, window, language (and a second send's Undo returns to the first's state); accountant refused; statement send; flag off / personal profile leave links alone.
 - Not run: Postgres Undo restore (`test:db`).
+
+## Pen-test batch B (MUT-2234, 2239, 2240, 2242, 2244; epic MUT-2232)
+- `routes-device-signup.test.ts` (per-domain cap, alert once a day, refused domain spends no global budget); `attachments/__tests__/verify.test.ts` (magic bytes, quarantine, unknown types untouched); `receipts/ai/__tests__/injection.test.ts`; `routes-issuing-send.test.ts` (daily person and account caps, many profiles under one person, inline-consent weight, alert); `auth/__tests__/common-passwords.test.ts`, `usage/__tests__/csv-guard.test.ts`, `issuing/pdf/sign/__tests__/http-redirects.test.ts`, `portal.test.ts` (security.txt, /assets 404, HSTS).
+- Not covered: MUT-2234 phone QA flow with the bot check (phone repo, check not yet on); security.txt on the website.
+## MUT-2266 / MUT-2268: site sign-up attribution and leads
+- Server unit: `server/src/analytics/__tests__/site-acquisition.test.ts` (lists, drops, event properties, summary, pulse line).
+- Server routes: `server/src/__tests__/routes-signup-site-acquisition.test.ts` (stored on the account, event once, bad values dropped, 422 on oversize, newest ask wins, operator view, operator/admin summary, 404 non-operator, 422 bad date); CLI `users-cli.test.ts` (`site-leads`); store contract `store-contract-operator.ts` (memory here, Postgres in CI `test:db`).
+- Portal/site: `src/lib/analytics/__tests__/siteAcquisition.test.ts`, `src/hosted/pages/auth/__tests__/SignupAcquisition.test.tsx`, `src/pages/landing/__tests__/signupDoor.test.ts` (+ LandingPage/PricingSection link expectations), `src/content/__tests__/download-config.test.ts` (Play referrer, MUT-2267); contract pin 2.211.0.
+- Release QA: `@portal-selfservice.signup.site-acquisition` (written, not run).
+

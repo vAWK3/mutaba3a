@@ -75,7 +75,10 @@ const DECIMAL = z
   .pipe(z.string().regex(/^\d{1,13}(\.\d{1,3})?$/));
 const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d);
 const CODE = z.string().trim().toUpperCase().pipe(z.string().regex(/^[A-Z]{3}$/));
-const VENDOR = z.string().trim().min(1).max(200);
+/** MUT-2240: control and bidi-format characters (C0/C1, zero-width, LRE..RLO, LRI..PDI, BOM) never reach a suggested name. */
+// eslint-disable-next-line no-control-regex
+const HIDDEN_CHARACTERS = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
+const VENDOR = z.string().transform((v) => v.replace(HIDDEN_CHARACTERS, ' ').replace(/\s+/g, ' ')).pipe(z.string().trim().min(1).max(200));
 const TIME = z.string().trim().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const DOCUMENT_NUMBER = z.string().trim().min(2).max(40).regex(/^(?=.*\d)[\p{L}\p{N}\-/_.]+$/u);
 const KIND = z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'CREDIT_NOTE']);
