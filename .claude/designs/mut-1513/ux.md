@@ -1,13 +1,13 @@
 # MUT-1513 planning family: UX, IA and flows (MUT-1514)
 
 **Epics:** MUT-1513 (base + monthly budget), MUT-2292 (cash flow), MUT-2293 (year plan), MUT-2294 (project budgets), MUT-2295 (export), MUT-2296 (phone, later).
-**Author:** epic-ops ux-architect, 2026-12-19. **Status:** Basel picked **A** on 2026-12-19, adding: *"A for one place for editing/creating/managing, and could think about woven in for read-only after a budget is APPROVED or expense is set"*. This document is now the refinement of A. Items marked *decided by Basel 2026-12-19* need his eye; nothing UI is coded before he approves the refined page.
+**Author:** epic-ops ux-architect, 2026-12-19. **Status:** Basel picked **A** on 2026-12-19, adding: *"A for one place for editing/creating/managing, and could think about woven in for read-only after a budget is APPROVED or expense is set"*. This document is now the refinement of A. Items marked *pending Basel* need his eye; nothing UI is coded before he approves the refined page.
 
 ## What changed since the pick
 
 1. **A is the default** on the wireframe page; B and C stay behind the switch for the record. A's card reads "Basel's pick".
 2. **Budget status Draft → Approved (new).** A budget is built and edited only on the Budget page. It starts as a **Draft** (a butter chip beside the year, an **Approve** button as the page's primary action). Approve makes it the profile's live budget, with an Undo toast. Drafts show nowhere else (no glimpses, no Moments, no mail, no Reports). New frame **1b** with four states: owner's draft, draft prepared by the accountant, approved, editing after approval.
-3. **Who approves** (*decided by Basel 2026-12-19*): anyone who can edit (owner, co-owner, accountant with a write grant). A draft prepared by an accountant says so in one line ("Prepared by accountant Samer · 18 Dec"); the owner gets one notification that it is ready.
+3. **Who approves** (*decided by Basel 2026-12-19*): owners and co-owners only. Accountants with a write grant and bookkeepers prepare and edit drafts. A draft prepared by an accountant says so in one line ("Prepared by accountant Samer · 18 Dec"); the owner gets one notification that it is ready.
 4. **Editing an approved budget** edits it in place, applied from the current month, with no re-approval. Earlier months keep what was approved (plan vs actual history doesn't move); "Change earlier months" is one level deeper in the line drawer, and every change lands in the line's History. Reason this over re-approval: the budget is a working tool edited mid-month (an ad push, a new hire); a re-approval gate for each line change is a confirm-in-disguise (Agency: undo over confirm) and would leave the live budget stale. The one case that does make a new draft: building next year, or "Start over", while the approved one stays live until the new one is approved.
 5. **Draft months show the budget only.** A draft built in December for next year had empty Spent and Remaining columns and ₪0 cards; they're gone (apple-design pass, Simplicity). The month view shows Spent/Remaining once a month has started.
 6. **Read-only glimpses woven in (from B), approved budgets only, only where a line exists.** Three glimpse frames (6, 7, 8): Expenses by category, Income › Invoices plus a customer page, the project page. Each is a quiet figure, red only when over, with one link to the right tab in A. List per epic in §3.7.
@@ -114,11 +114,11 @@ Every amount on a budget page is a door to its records: a line opens its drawer;
 ### 3.0 Draft → Approved (MUT-1513)
 1. The builder's "Add N lines" writes a **Draft** budget for the chosen financial year. The page shows the Draft chip and **Approve** (primary) in the header; Export stays a text link.
 2. While Draft: every Budget tab works as a preview (Month shows budget only until a month has actuals; Year, Cash flow, Projects work). Nothing outside the Budget page reads a draft.
-3. **Approve** (owner, co-owner, or accountant with a write grant; *decided by Basel 2026-12-19*) → the chip leaves, toast "2027 budget approved" with Undo (10 s). From then: glimpses appear, the monthly mail and Moments use it, cash-flow warnings include its lines.
+3. **Approve** (owners and co-owners only; *decided by Basel 2026-12-19*) → the chip leaves, toast "2027 budget approved" with Undo (10 s). From then: glimpses appear, the monthly mail and Moments use it, cash-flow warnings include its lines.
 4. **Accountant-prepared draft:** a one-line info banner "Prepared by accountant Samer · 18 Dec" on the owner's Budget page; the owner gets one notification ("Samer prepared the 2027 budget") through the existing notification channel. No Home count, no badge on ✦ More.
 5. **Edit after approval:** a line's drawer has **Applies from** (default: the current month), **Earlier months** (read only, with "Change earlier months" one level in), and **History** (approved by, changed by, with dates). Saving changes the live budget at once. Delete confirms in place.
 6. **Next year:** building 2028 creates a 2028 Draft; 2027 stays live. Two budgets of different years can coexist (one draft, one approved); a year has at most one budget.
-Edges: Starter's line cap counts draft lines; Undo after Approve returns it to Draft; a read-only accountant sees the Draft chip but no Approve; export of a draft is allowed and the file says Draft (MUT-2295, *decided by Basel 2026-12-19*); switching the financial-year start with a draft open re-maps its months (with Undo).
+Edges: Starter's line cap counts draft lines; Undo after Approve returns it to Draft; an accountant (read-only or writing) sees the Draft chip but no Approve; export of a draft is allowed and the file says Draft (MUT-2295, *pending Basel*); switching the financial-year start with a draft open re-maps its months (with Undo).
 
 ### 3.1 Builder (MUT-1513)
 1. Open Budget for a profile with no budget for the current or next financial year → the builder drawer opens over the page (A, B) or the side panel beside the live strip (C). Year defaults: the current financial year if more than 3 months remain, else the next.
@@ -356,7 +356,7 @@ Dates: Levantine months with Western digits («13 حزيران»), Hebrew «13 �
 
 - `[D? still: empty budget, profile with no history]` (builder, no-history state; may be cut if Basel wants no art there).
 - `[D? motion: Study → Approved, the preview line becomes the plan line]` (approve drawer).
-- Icons needed from our set (none exist yet, checked against `SpecialIcon`, `InsightsIcon`… in `SpecialCorner.tsx`): **budget** (✦ More row), **source/known** (small, behind-icon text), **accountant-edited** (small), **lock** (read only; check whether the existing readOnly lock icon fits), **close** (drawer ✕, exists). Each missing one is a Claude Design order; builders leave the slot out until then.
+- Icons (moments pass 2026-12-19): only **budget** is new (Claude Design D1, ✦ More row, desk row, notice art). Reused from the set: `suggested` (source/known), `office-wrote` (accountant-edited; copy `office-wrote-rtl.svg` from the phone set), `lock` (read only), `close`. Assets D1–D5: `~/Work/tools/epic-ops/state/claude-design/MUT-1513-budget/`.
 - Haptics/sound: none on the portal.
 
 ## 9. apple-design pass over A + glimpses (after the pick)
