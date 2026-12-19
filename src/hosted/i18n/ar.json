@@ -9752,6 +9752,13 @@
       "none": "—"
     },
     "review": {
+      "agent": {
+        "group": "مصاريف من {app}",
+        "confirm": "تأكيد",
+        "confirmAll": "تأكيد الكل",
+        "deleteAsk": "حذف هذا المصروف؟",
+        "confirmed": { "zero": "{count} مصروف مؤكد", "one": "مصروف واحد مؤكد", "two": "مصروفان مؤكدان", "few": "{count} مصاريف مؤكدة", "many": "{count} مصروفًا مؤكدًا", "other": "{count} مصروف مؤكد" }
+      },
         "title": "للمراجعة",
         "tab": "للمراجعة",
         "tabCount": "للمراجعة · {count}",

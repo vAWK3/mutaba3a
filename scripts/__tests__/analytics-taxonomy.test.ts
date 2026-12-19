@@ -440,6 +440,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.213.0': 'd33e3018924a0bed1b44f1cc76efb105577cfe75a0b153f0f669203314417e7d',
   // MUT-1955 (epic MUT-566, pick B+C): document_currency_changed (from_kind, to_kind, via, doc_type) and document_currency_locked_shown (source, doc_type) on the portal and the phone; document_issued gains currency_chosen. The phone's fixture must carry the same bytes.
   '2.214.0': 'f4623cc5925a767689dd3c27ba601b5d7369d9a26feaca07c52d4e8718f46a1e',
+  // MUT-2236 (epic MUT-2232, ADR-708): agent_expense_reviewed (confirm, confirm_all, delete; count) and home_review_group_opened gains group agent and the phone as an emitter.
+  '2.215.0': '7d3be1afbe40f46b498bf173968110660f44e28a4da72867e6109479e0debef7',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -661,7 +663,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       document_next_step_taken: ['portal', 'ios', 'android'],
       document_chain_opened: ['portal', 'ios', 'android'],
       // MUT-2135 (contract 2.184.0): a Home review group opened.
-      home_review_group_opened: ['portal'],
+      home_review_group_opened: ['portal', 'ios', 'android'],
       // MUT-2121 (contract 2.183.0): the default profile and Hide Personal.
       personal_hidden: ['portal', 'ios', 'android'],
       personal_shown: ['portal', 'ios', 'android'],
@@ -688,6 +690,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       review_opened: ['portal', 'ios', 'android'],
       review_item_opened: ['portal', 'ios', 'android'],
       review_also_in_opened: ['portal', 'ios', 'android'],
+      agent_expense_reviewed: ['portal', 'ios', 'android'],
       review_item_confirmed: ['portal', 'ios', 'android'],
       review_item_rerouted: ['portal', 'ios', 'android'],
       review_item_dismissed: ['portal', 'ios', 'android'],

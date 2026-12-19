@@ -12400,3 +12400,20 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 7. Q5 (overrides MUT-2217's "never copies the price"): the price-list picker lists every item, the document's currency first and Other currencies under their own heading; picking an other-currency item copies its number unchanged, as a price in the document's currency; its chip shows its own currency.
 **Consequences.** Analytics 2.214.0 (`document_currency_changed`, `document_currency_locked_shown`, `document_issued.currency_chosen`). The phone follows the same contract (design §11). A JOD item (3 decimals) picked onto a 2-decimal document shows the price as invalid until edited.
 
+## ADR-708: An agent's expenses wait To review as TO_REVIEW and count nowhere until their person confirms them (MUT-2236, epic MUT-2232, 2026-12-19)
+
+**Status:** Accepted (Basel, 2026-12-19: review wireframe A, relayed from the orchestrator chat, with an amendment: no «مسجّلة» mark on phone rows, and the portal rows are bare too). Copy approval pending. Number re-checked at merge (ADR-707 is named by MUT-2266 on main without an entry).
+
+**Context.** Pen-test finding (MUT-2236): an MCP agent under a planted instruction could write expenses straight into the books. ADR-701 caps writes at 50 per grant per day (D6, kept). D5 asked where those writes wait and what counts.
+
+**Decision.**
+1. `ExpenseApproval` gains `TO_REVIEW` (additive migration `20261219180000_mut2236_expense_to_review`). MCP `add_expense` to a profile and `file_inbox_entry` write it (`AGENT_EXPENSE_APPROVAL`); the tool answers `toReview: true` and its description says the person confirms it in MTB3A.
+2. Counts nowhere: every money total already reads `COUNTED` (APPROVED); an `ExpenseFilter` with no state now leaves TO_REVIEW out (lists, counts, totals, exports, the accountant desk), and Needs receipt, Without receipt, supplier summaries, the period pack estimate and Books check (with the receipts on such an expense) skip it. Only To review asks for it; the look-alike check includes it (`includeToReview`), so a purchase is still one expense. `GET /v1/expenses?approval=` cannot ask for it.
+3. To review source `expense:` (`review/sources/agent-expenses.ts`): source CLAUDE, kind ENTRY, opens EXPENSE, `categoryId`; only the person who connected the agent (`createdByUserId`) sees, confirms or deletes their own. `GET /v1/review/counts` gains `fromAgent` (Home's «Expenses from Claude» line).
+4. Confirm is `POST /v1/review/confirm` with `expense:<id>`: session only (PERSON; MCP tokens never reach it; a delegated call is refused PERSON_ONLY); the row enters the books as it is under the confirming person's approval rule (MUT-307 §5.1); audit `expense.review_confirmed`. No MCP tool confirms.
+5. Delete is `DELETE /v1/expenses/{id}`: a waiting expense goes with its receipts and files even where the receipts library is on. Editing before Confirm is the usual PATCH; it keeps the state.
+6. No expiry (D5): it waits, and the Home count is the reminder.
+7. Clients: one group «Expenses from {app}» (app = Claude) with Confirm all, Confirm and Delete per row; rows are bare (no «مسجّلة», no per-row «أضافها Claude»); kept out of the generic bulk confirm and the review drawer's walk. Analytics 2.215.0: `agent_expense_reviewed {action, count}`; `home_review_group_opened.group` gains `agent` and the phone as an emitter.
+
+**Consequences.** Migration before the API (old code never writes TO_REVIEW; during a rolling deploy an old instance could list a new waiting row in Expenses lists, never in totals). The records-file backup still writes no approval column, so a restored waiting (or PENDING/REJECTED) row reads APPROVED, as before (MUT-307's existing gap). Phone builds before this one show the rows in To review as rows that open nothing; the counts already include them.
+

@@ -25,7 +25,7 @@ import { decodeExpenseCursor, encodeExpenseCursor } from '../expenses/cursor.js'
 import { groupFilter } from '../expenses/groups.js';
 import { computeStreak, loggedAtOf } from '../expenses/streak.js';
 import { summarizeExpenses } from '../expenses/summary.js';
-import { assertSubmitterMayChange, COUNTED, decisionAuditAction, decisionPatch, decisionRefusal, initialApprovalFor, resubmitPatch } from '../expenses/approval.js';
+import { AGENT_EXPENSE_APPROVAL, approvalOf, assertSubmitterMayChange, COUNTED, decisionAuditAction, decisionPatch, decisionRefusal, initialApprovalFor, resubmitPatch } from '../expenses/approval.js';
 import { firmRoleOf, roleNotPermitted } from '../auth/firm-roles.js';
 import { teamFeaturesOn } from '../firm.js';
 import { ownsProfile, profileTypeOf } from '../personal-profile.js';
@@ -394,7 +394,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       path: '/v1/expenses/{expenseId}',
       tags: ['Expenses'],
       summary: 'Delete an expense (soft)',
-      description: '204 again for an expense already deleted; 404 for an id this profile never had. Where the receipts library is on (RECEIPTS_LIBRARY, MUT-255/389), its READY receipts stay, back under To review in the library, and an unfinished upload is deleted with its file. Where it is off (the production default until MUT-260/258) and in the signed-out portal, every receipt is deleted with its file.',
+      description: '204 again for an expense already deleted; 404 for an id this profile never had. Where the receipts library is on (RECEIPTS_LIBRARY, MUT-255/389), its READY receipts stay, back under To review in the library, and an unfinished upload is deleted with its file. Where it is off (the production default until MUT-260/258) and in the signed-out portal, every receipt is deleted with its file. An expense an agent added that still waits To review (MUT-2236) is deleted with every receipt and its file.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:write')] as const,
       request: { params: ExpenseIdParamSchema },
@@ -408,7 +408,9 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       if (live) assertNotPostedByBill(live);
       // MUT-307 (§4.2 own, DR9): a submitter deletes their waiting or rejected rows, not an approved one.
       if (live) assertSubmitterMayChange(live, firmRoleOf(organization, membershipRole), organization);
-      const deleted = await store.expenses.softDelete(organization.id, c.req.valid('param').expenseId, now, options.receiptsLibrary ? 'unlink' : 'remove');
+      // MUT-2236 (D5): an agent's expense still waiting To review goes with its receipts; nothing of it was ever in the books.
+      const waiting = live ? approvalOf(live) === AGENT_EXPENSE_APPROVAL : false;
+      const deleted = await store.expenses.softDelete(organization.id, c.req.valid('param').expenseId, now, options.receiptsLibrary && !waiting ? 'unlink' : 'remove');
       if (!deleted) throw new ApiError('NOT_FOUND', 'No such expense');
       if (deleted.changed) {
         if (options.storage) for (const r of deleted.removedReceipts) if (r.storageKey) await options.storage.remove(r.storageKey).then(() => removeThumbnail(options.storage!, r));

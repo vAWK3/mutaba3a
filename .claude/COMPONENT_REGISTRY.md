@@ -3190,3 +3190,5 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 ## WithholdingField, WithholdingCard (MUT-1322)
 - `src/hosted/components/WithholdingField.tsx`: Withholding tax on a payment (None, 5%, 10%, Other %) with the Collected line; rules in `components/withholding.ts`. `pages/views/WithholdingCard.tsx`: Reports' withholding per client (`data/withholdingQueries.ts`).
 
+
+- **AgentExpenses** (`src/hosted/pages/review/AgentExpenses.tsx`, MUT-2236, ADR-708): To review's «Expenses from {app}» group: title · count with Confirm all, bare rows (name opens the expense drawer, date · category, amount) with Confirm and Delete (InPlaceConfirm row). Page-specific; reuse only for another before-the-books group with its own actions.

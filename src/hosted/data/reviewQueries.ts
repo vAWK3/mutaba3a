@@ -106,3 +106,12 @@ export function useRemoveItem(profileId: string) {
     onSettled: refresh,
   });
 }
+
+/** MUT-2236 (ADR-708): Delete on an agent's waiting expense: the expense goes with its receipts (nothing of it was counted). */
+export function useDeleteAgentExpense(profileId: string) {
+  const refresh = useRefresh(profileId);
+  return useMutation({
+    mutationFn: (item: ReviewItem) => api.deleteExpense(profileId, item.opens.id),
+    onSettled: refresh,
+  });
+}

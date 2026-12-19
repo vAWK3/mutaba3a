@@ -51,10 +51,12 @@ export class MemoryBooksCheck implements BooksCheckRepository {
   constructor(private readonly sources: MemoryBooksCheckSources) {}
 
   snapshot: BooksCheckRepository['snapshot'] = async (organizationId, bounds) => {
-    const expenses = [...this.sources.expenses()].filter((e) => e.organizationId === organizationId && e.deletedAt === null && e.occurredOn >= bounds.expensesFrom).map((e) => ({ ...e }));
+    // MUT-2236: an agent's expense waiting To review, and its receipts, are not in the books yet.
+    const waiting = this.#waitingIds(organizationId);
+    const expenses = [...this.sources.expenses()].filter((e) => e.organizationId === organizationId && e.deletedAt === null && e.approval !== 'TO_REVIEW' && e.occurredOn >= bounds.expensesFrom).map((e) => ({ ...e }));
     const inWindow = new Set(expenses.map((e) => e.id));
     const receipts = [...this.sources.receipts()]
-      .filter((r) => r.organizationId === organizationId && r.deletedAt === null && r.status === 'READY')
+      .filter((r) => r.organizationId === organizationId && r.deletedAt === null && r.status === 'READY' && !(r.expenseId !== null && waiting.has(r.expenseId)))
       .filter((r) => r.filingStatus === 'TO_REVIEW' || r.createdAt >= bounds.receiptsCreatedSince || (r.expenseId !== null && inWindow.has(r.expenseId)))
       .map((r) => ({ ...r }));
     const conversions = [...this.sources.conversions()].filter((c) => c.organizationId === organizationId && c.deletedAt === null && c.occurredOn >= bounds.conversionsFrom).map((c) => ({ ...c }));
@@ -91,10 +93,11 @@ export class MemoryBooksCheck implements BooksCheckRepository {
     const amounts = new Set(filter.amounts);
     const out: Awaited<ReturnType<BooksCheckRepository['siblingRows']>> = [];
     for (const organizationId of organizationIds) {
-      const expenses = amounts.size === 0 ? [] : [...this.sources.expenses()].filter((e) => e.organizationId === organizationId && e.deletedAt === null && e.occurredOn >= filter.bounds.expensesFrom && amounts.has(e.amountMinor)).map((e) => ({ ...e }));
+      const waiting = this.#waitingIds(organizationId);
+      const expenses = amounts.size === 0 ? [] : [...this.sources.expenses()].filter((e) => e.organizationId === organizationId && e.deletedAt === null && e.approval !== 'TO_REVIEW' && e.occurredOn >= filter.bounds.expensesFrom && amounts.has(e.amountMinor)).map((e) => ({ ...e }));
       const inWindow = new Set([...this.sources.expenses()].filter((e) => e.organizationId === organizationId && e.deletedAt === null && e.occurredOn >= filter.bounds.expensesFrom).map((e) => e.id));
       const ids = new Set(expenses.map((e) => e.id));
-      const live = [...this.sources.receipts()].filter((r) => r.organizationId === organizationId && r.deletedAt === null && r.status === 'READY');
+      const live = [...this.sources.receipts()].filter((r) => r.organizationId === organizationId && r.deletedAt === null && r.status === 'READY' && !(r.expenseId !== null && waiting.has(r.expenseId)));
       const receipts = hashes.size === 0 ? [] : live
         .filter((r) => r.contentSha256 && hashes.has(r.contentSha256))
         .filter((r) => r.filingStatus === 'TO_REVIEW' || r.createdAt >= filter.bounds.receiptsCreatedSince || (r.expenseId !== null && inWindow.has(r.expenseId)))
@@ -238,6 +241,11 @@ export class MemoryBooksCheck implements BooksCheckRepository {
 
   #receipt(organizationId: string, id: string): ExpenseReceiptRecord | undefined {
     return [...this.sources.receipts()].find((r) => r.id === id && r.organizationId === organizationId);
+  }
+
+  /** MUT-2236: the ids of the profile's live expenses an agent added that wait To review. */
+  #waitingIds(organizationId: string): Set<string> {
+    return new Set([...this.sources.expenses()].filter((e) => e.organizationId === organizationId && e.deletedAt === null && e.approval === 'TO_REVIEW').map((e) => e.id));
   }
 
   #expense(organizationId: string, id: string): ExpenseRecord | undefined {

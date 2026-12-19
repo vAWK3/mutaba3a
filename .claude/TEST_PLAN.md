@@ -1,3 +1,9 @@
+## MUT-2236 (an agent's expenses wait To review)
+- Server: `server/src/__tests__/mcp-pending-review.test.ts` (TO_REVIEW stored; not in Expenses, count=only, totals; To review row and `fromAgent`; no expiry; app expense never waits; MCP filing waits; Confirm, Confirm all, stale, edit keeps waiting, Delete; no MCP tool confirms; bearer cannot confirm; another member cannot). Updated: `mcp-write-tools.test.ts` (reads waiting rows by id), `mcp-write-cap.test.ts`, `routes-review.test.ts` (`fromAgent: 0`).
+- Not run here: `test:db` (Postgres) for the Prisma filters (`expenseWhere` default, Needs receipt SQL, Books check `NOT expense.is`); CI runs it.
+- Portal: `src/hosted/data/__tests__/reviewAgentRows.test.ts`, `src/hosted/pages/__tests__/ReviewAgentExpenses.test.tsx` (group, bare rows, Confirm, Confirm all, Delete asks, events); `src/hosted/local/__tests__/review.test.ts` (`fromAgent: 0`); `scripts/__tests__/analytics-taxonomy.test.ts` (2.215.0 pin, emitters).
+- Release-QA (not run, sprint): `qa/features/portal/review.yaml` `agent-expenses-confirm`, `agent-expenses-delete`, `agent-expenses-home`.
+
 ## MUT-1955 (the currency on the document, server + portal)
 - Server: `server/src/__tests__/routes-issuing-document-currency.test.ts` (every money type in USD with no entry; Owed, Received and cheque in USD; foreign card/cheque lines; a quote reads no rate, own rate refused; ENTRY_MISMATCH mismatch=currency; currency outside the rules; `lastCurrency` null then newest, absent from the list).
 - Portal unit: `src/hosted/data/__tests__/documentCurrency.test.ts` (lock sources, control shown, offer rules, labels, refusal match); `priceList.test.ts` (an other-currency item keeps its number).

@@ -3,7 +3,7 @@ import { todayFor } from '../agreements/compose.js';
 import { ApiError } from '../errors.js';
 import { assertCategoryChoosable, expenseOccurredOn, learnedFromNew, resolveLinks, touchExpenseVendor, withCategoryForeignKey, withResolvedVendor } from '../expenses/compose.js';
 import { NO_EXPENSE_VAT } from '../expenses/vat.js';
-import type { CreateExpenseInput, ExpenseRecord, InboxEntryRecord, LedgerStore, Organization } from '../repositories/ports.js';
+import type { ExpenseApproval, CreateExpenseInput, ExpenseRecord, InboxEntryRecord, LedgerStore, Organization } from '../repositories/ports.js';
 import type { VendorDetails } from '../schemas.js';
 import { assertFilableCurrency, assertKind } from './compose.js';
 
@@ -33,7 +33,7 @@ export interface PreparedInboxExpenseFiling {
 
 export async function prepareInboxExpenseFiling(
   store: LedgerStore,
-  params: { organization: Organization; userId: string; entry: InboxEntryRecord; body: InboxExpenseFilingBody; now: Date },
+  params: { organization: Organization; userId: string; entry: InboxEntryRecord; body: InboxExpenseFilingBody; now: Date; approval?: ExpenseApproval },
 ): Promise<PreparedInboxExpenseFiling> {
   const { organization, userId, entry, body, now } = params;
   assertKind(entry, 'EXPENSE');
@@ -65,8 +65,8 @@ export async function prepareInboxExpenseFiling(
       ...NO_EXPENSE_VAT,
       // MUT-557: nor an allocation number.
       allocationNumber: null,
-      // MUT-307 (§5.1): filed by a submitter of a firm that requires approval, it waits.
-      approval: await initialApprovalOf(store, organization, userId),
+      // MUT-307 (§5.1): filed by a submitter of a firm that requires approval, it waits. MUT-2236: an agent's filing waits To review.
+      approval: params.approval ?? (await initialApprovalOf(store, organization, userId)),
     },
   };
 }

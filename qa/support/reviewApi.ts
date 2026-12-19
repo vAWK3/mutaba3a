@@ -16,6 +16,8 @@ type Item = Record<string, unknown> & { id: string; direction: string; version: 
 
 export const PARTIES = ['Al-Quds Stationery', 'Shufersal', 'Pharma Plus', 'Haddad Café'] as const;
 export const CLAUDE_PARTY = 'Nablus Garage';
+/** MUT-2236: the suppliers of the expenses Claude added that wait for the person (the `agent` option). */
+export const AGENT_PARTIES = ['Al-Rawda Café', 'Super-Pharm', 'Electric Co'] as const;
 /** MUT-1799: the supplier whose credit note the `creditNote` option adds. */
 export const CREDIT_PARTY = 'Alpha Print';
 /** MUT-1365: the other profile that already holds the second receipt's file. */
@@ -54,7 +56,7 @@ export class ReviewApi {
   /** MUT-1809: `credits` turns on supplier credits (the server switch, bills on the profile) and adds the credit note with a bill it names. */
   private credit: { exists: boolean; applied: boolean; appliedMinor: number; liveApplication: boolean} = { exists: false, applied: false, appliedMinor: 0, liveApplication: false };
   /** MUT-1826: `askSupplier` makes the scan's read lack the supplier (the drawer asks for it first); `otherBill` adds a second open bill of the supplier. */
-  constructor(private readonly options: { off?: boolean; claude?: boolean; alsoIn?: boolean; creditNote?: boolean; credits?: boolean; askSupplier?: boolean; otherBill?: boolean; reconcile?: boolean; statement?: boolean } = {}) {
+  constructor(private readonly options: { off?: boolean; claude?: boolean; alsoIn?: boolean; creditNote?: boolean; credits?: boolean; askSupplier?: boolean; otherBill?: boolean; reconcile?: boolean; statement?: boolean; agent?: boolean } = {}) {
     if (options.credits) options = { ...options, creditNote: true };
     // MUT-1799: a supplier's credit note the reader recognised: its row opens, never confirms.
     if (options.creditNote) this.items.push(receipt(6, CREDIT_PARTY, { kind: 'CREDIT_NOTE', documentKind: 'CREDIT_NOTE', read: { party: CREDIT_PARTY, amountMinor: '23400', currency: 'ILS', date: '2026-12-03' } }));
@@ -67,6 +69,17 @@ export class ReviewApi {
     // MUT-2135: a statement read waiting: it holds both directions, so it counts in the total only. MUT-2090: the server sends no party for it, only its linked account.
     if (options.statement) this.items.push({ id: `statement:${uuid(5)}`, source: 'STATEMENT', kind: 'STATEMENT', direction: 'UNKNOWN', profileId: PROFILE, read: { party: null, amountMinor: null, currency: 'ILS', date: null }, account: { kind: 'CARD', label: 'Isracard', tail: '4821' }, readState: 'READ', missing: [], alsoIn: null, rows: 12, expiresOn: '2026-12-16', arrivedAt: STAMP, opens: { kind: 'STATEMENT', id: uuid(5) }, documentKind: null, version: 1 } as Item);
     if (options.alsoIn) this.items[1] = { ...this.items[1]!, alsoIn: ALSO_IN } as Item;
+    // MUT-2236 (ADR-708): three expenses Claude added through MCP, waiting for the person: their own group, Confirm, Confirm all, Delete.
+    if (options.agent) {
+      AGENT_PARTIES.forEach((party, n) => {
+        const id = uuid(n + 1).replace(/^./, 'e');
+        this.items.push({
+          id: `expense:${id}`, source: 'CLAUDE', kind: 'ENTRY', direction: 'OUT', profileId: PROFILE,
+          read: { party, amountMinor: String(8600 + n * 100), currency: 'ILS', date: '2026-12-1' + (n + 2) }, readState: 'READ', missing: [], alsoIn: null, rows: null,
+          expiresOn: null, arrivedAt: STAMP, opens: { kind: 'EXPENSE', id }, documentKind: null, categoryId: null, version: 1,
+        } as Item);
+      });
+    }
     if (options.claude) {
       this.items.push({
         id: `entry:${uuid(5)}`, source: 'CLAUDE', kind: 'ENTRY', direction: 'OUT', profileId: PROFILE,
@@ -89,7 +102,7 @@ export class ReviewApi {
         let body: Record<string, unknown> | null = null;
         try { body = request.postDataJSON() as Record<string, unknown> | null; } catch { body = null; }
         const method = request.method();
-        if (url.pathname.startsWith('/v1/review') || url.pathname.startsWith('/v1/books-check') || url.pathname.startsWith('/v1/inbox') || url.pathname.startsWith('/v1/supplier-credits') || url.pathname.startsWith('/v1/receipts') || url.pathname === '/v1/me') this.log.push({ method, path: url.pathname, body });
+        if (url.pathname.startsWith('/v1/review') || url.pathname.startsWith('/v1/expenses/') || url.pathname.startsWith('/v1/books-check') || url.pathname.startsWith('/v1/inbox') || url.pathname.startsWith('/v1/supplier-credits') || url.pathname.startsWith('/v1/receipts') || url.pathname === '/v1/me') this.log.push({ method, path: url.pathname, body });
         if (method === 'GET' && url.pathname === '/v1/me') {
           const me = meBody(profiles, 'en');
           me.user.features = this.options.off ? [] : this.options.credits ? ['review_inbox', 'supplier_credits'] : ['review_inbox'];
@@ -106,7 +119,8 @@ export class ReviewApi {
 
   private counts() {
     const rows = this.items.filter((i) => i.kind !== 'STATEMENT');
-    return { total: this.items.length, unknownDirection: rows.filter((i) => i.direction === 'UNKNOWN').length, byDirection: { IN: rows.filter((i) => i.direction === 'IN').length, OUT: rows.filter((i) => i.direction === 'OUT').length } };
+    const fromAgent = this.items.filter((i) => (i.opens as { kind: string }).kind === 'EXPENSE').length;
+    return { total: this.items.length, unknownDirection: rows.filter((i) => i.direction === 'UNKNOWN').length, byDirection: { IN: rows.filter((i) => i.direction === 'IN').length, OUT: rows.filter((i) => i.direction === 'OUT').length }, fromAgent };
   }
 
   private creditBody() {
@@ -216,6 +230,12 @@ export class ReviewApi {
       const ids = ((body?.items ?? []) as { id: string }[]).map((i) => i.id);
       this.items = this.items.filter((i) => !ids.includes(i.id));
       return json({ results: ids.map((id) => ({ id, status: 'confirmed', reason: null, entry: { kind: 'EXPENSE', id: uuid(9) } })), confirmed: ids.length });
+    }
+    // MUT-2236: Delete on an expense Claude added that still waits.
+    const gone = url.pathname.match(/^\/v1\/expenses\/([^/]+)$/);
+    if (method === 'DELETE' && gone) {
+      this.items = this.items.filter((i) => (i.opens as { id: string }).id !== gone[1]);
+      return { status: 204, contentType: 'application/json', body: '' };
     }
     const filed = url.pathname.match(/^\/v1\/inbox\/([^/]+)\/file-as-(expense|income)$/);
     if (method === 'POST' && filed) {

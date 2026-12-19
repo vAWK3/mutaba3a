@@ -88,7 +88,7 @@ describe('To review: one list, one count', () => {
     expect(byId[`invoice:${i1}`]).toMatchObject({ kind: 'INVOICE_COPY', direction: 'IN', source: 'POS' });
     expect(byId[`inbox:${e1.id}`]).toMatchObject({ kind: 'ENTRY', direction: 'OUT', profileId: null, missing: ['PROFILE'], source: 'CAPTURE' });
 
-    expect(await read(await get(h, owner, profileId, '/v1/review/counts'))).toEqual({ total: 4, unknownDirection: 0, byDirection: { IN: 1, OUT: 3 } });
+    expect(await read(await get(h, owner, profileId, '/v1/review/counts'))).toEqual({ total: 4, unknownDirection: 0, byDirection: { IN: 1, OUT: 3 }, fromAgent: 0 });
   });
 
   it('pages interleaved sources without a gap or a repeat, even when rows share an instant', async () => {
@@ -140,7 +140,7 @@ describe('To review: one list, one count', () => {
     const closed = issuingHarness({ store: h.store as MemoryLedgerStore, reviewInbox: true });
     const p = await read(await closed.app.request('/v1/review', { headers: owner.on(profileId) }));
     expect(p.items).toEqual([]);
-    expect(await read(await closed.app.request('/v1/review/counts', { headers: owner.on(profileId) }))).toEqual({ total: 0, unknownDirection: 0, byDirection: { IN: 0, OUT: 0 } });
+    expect(await read(await closed.app.request('/v1/review/counts', { headers: owner.on(profileId) }))).toEqual({ total: 0, unknownDirection: 0, byDirection: { IN: 0, OUT: 0 }, fromAgent: 0 });
   });
 });
 

@@ -1,5 +1,5 @@
 import { test, expect } from '../../support/qa';
-import { CLAUDE_PARTY, CREDIT_PARTY, PARTIES, PROFILE, REVIEW, ReviewApi } from '../../support/reviewApi';
+import { AGENT_PARTIES, CLAUDE_PARTY, CREDIT_PARTY, PARTIES, PROFILE, REVIEW, ReviewApi } from '../../support/reviewApi';
 
 /** To review (MUT-1491, MUT-1630, epic MUT-1402): the wide drawer and its walk, the route strip, the Home dot, the Invoices redirect. */
 
@@ -209,3 +209,64 @@ test('Ignore dismisses the finding the Books check holds too, with Undo', { tag:
     await expect(page.getByTestId('toast-live')).toHaveText(/Ignored/);
   });
 });
+
+// MUT-2236 (epic MUT-2232, ADR-708, wireframe A): written in sprint mode, not yet run (one QA pass runs before the release).
+test('Expenses Claude added wait as their own group; Confirm one, then Confirm all', { tag: '@portal.review.agent-expenses-confirm' }, async ({ page, step }) => {
+  const api = new ReviewApi({ agent: true });
+  const group = page.getByRole('region', { name: 'Expenses from Claude' });
+  await step('Open To review with three expenses Claude added', async () => {
+    await api.open(page);
+    await expect(group.getByRole('heading', { name: 'Expenses from Claude · 3' })).toBeVisible();
+    await expect(group.getByText(AGENT_PARTIES[0])).toBeVisible();
+    await expect(group.getByRole('checkbox')).toHaveCount(0);
+    await expect(group.getByText(/Added by|Recorded/)).toHaveCount(0);
+  });
+  await step('Press Confirm on the first row', async () => {
+    await group.getByRole('button', { name: 'Confirm', exact: true }).first().click();
+    await expect.poll(() => api.calls('POST', /\/review\/confirm$/).length).toBe(1);
+    expect((api.calls('POST', /\/review\/confirm$/)[0]!.body as { items: unknown[] }).items).toHaveLength(1);
+    await expect(page.getByText('1 expense confirmed')).toBeVisible();
+    await expect(group.getByRole('heading', { name: 'Expenses from Claude · 2' })).toBeVisible();
+  });
+  await step('Press Confirm all', async () => {
+    await group.getByRole('button', { name: 'Confirm all' }).click();
+    await expect.poll(() => api.calls('POST', /\/review\/confirm$/).length).toBe(2);
+    expect((api.calls('POST', /\/review\/confirm$/)[1]!.body as { items: unknown[] }).items).toHaveLength(2);
+    await expect(page.getByText('2 expenses confirmed')).toBeVisible();
+    await expect(group).toHaveCount(0);
+  });
+});
+
+test('Delete on an expense Claude added asks first, then removes it', { tag: '@portal.review.agent-expenses-delete' }, async ({ page, step }) => {
+  const api = new ReviewApi({ agent: true });
+  const group = page.getByRole('region', { name: 'Expenses from Claude' });
+  await step('Open To review with three expenses Claude added', async () => {
+    await api.open(page);
+    await expect(group.getByRole('heading', { name: 'Expenses from Claude · 3' })).toBeVisible();
+  });
+  await step('Press Delete on the first row, then Delete in «Delete this expense?»', async () => {
+    await group.getByRole('button', { name: 'Delete' }).first().click();
+    const ask = page.getByRole('group', { name: 'Delete this expense?' });
+    await expect(ask).toBeVisible();
+    expect(api.calls('DELETE', /^\/v1\/expenses\//)).toHaveLength(0);
+    await ask.getByRole('button', { name: 'Delete' }).click();
+    await expect.poll(() => api.calls('DELETE', /^\/v1\/expenses\//).length).toBe(1);
+    await expect(group.getByRole('heading', { name: 'Expenses from Claude · 2' })).toBeVisible();
+  });
+});
+
+test('Home’s Needs you shows «Expenses from Claude» with its count and opens To review', { tag: '@portal.review.agent-expenses-home' }, async ({ page, step }) => {
+  const api = new ReviewApi({ agent: true });
+  await step('Open Home with three expenses Claude added and four other items', async () => {
+    await api.open(page, `/p/${PROFILE}`);
+    const agent = page.getByRole('region', { name: 'Expenses from Claude' });
+    await expect(agent).toBeVisible();
+    await expect(agent).toContainText('3');
+  });
+  await step('Press Show all beside «Expenses from Claude»', async () => {
+    await page.getByRole('region', { name: 'Expenses from Claude' }).getByRole('link').first().click();
+    await expect(page).toHaveURL(new RegExp(`/p/${PROFILE}/review`));
+    await expect(page.getByRole('heading', { name: 'Expenses from Claude · 3' })).toBeVisible();
+  });
+});
+

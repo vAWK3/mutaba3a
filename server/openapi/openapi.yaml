@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.502.0-mut1955
+  version: 1.503.0-mut2236
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -10746,7 +10746,8 @@ components:
         - APPROVED
         - PENDING
         - REJECTED
-      description: "MUT-307: APPROVED counts in money totals; PENDING waits for an owner or bookkeeper; REJECTED stays with its submitter. Every row of a profile that never required approval is APPROVED. Since 1.290.0-mut307."
+        - TO_REVIEW
+      description: "MUT-307: APPROVED counts in money totals; PENDING waits for an owner or bookkeeper; REJECTED stays with its submitter. Every row of a profile that never required approval is APPROVED. MUT-2236: TO_REVIEW is an expense an agent added, waiting To review for its person (never listed; read by id only, e.g. its drawer). Clients that do not know it read APPROVED. Since 1.290.0-mut307."
     ChequeDirection:
       type: string
       enum:
@@ -25289,13 +25290,14 @@ components:
                 - INVOICE_COPY
                 - STATEMENT
                 - INBOX_ENTRY
+                - EXPENSE
             id:
               type: string
               format: uuid
           required:
             - kind
             - id
-          description: The existing review the client opens for the row.
+          description: "The existing review the client opens for the row. EXPENSE (MUT-2236, since 1.503.0-mut2236): an expense an agent added, waiting for its person; it confirms through POST /v1/review/confirm and is deleted with DELETE /v1/expenses/{id}. A client that does not know EXPENSE can leave the row out."
         documentKind:
           allOf:
             - $ref: "#/components/schemas/ReceiptDocumentKind"
@@ -25328,6 +25330,11 @@ components:
             - label
             - tail
           description: "MUT-2090: a statement's linked card or bank account (kind, its name, last four digits); null while none is linked; absent for every other row. Since 1.470.0-mut2090."
+        categoryId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-2236: an agent's waiting expense's category (null = none); absent for every other row. Since 1.503.0-mut2236."
         version:
           type: integer
           minimum: 0
@@ -25411,6 +25418,10 @@ components:
           required:
             - IN
             - OUT
+        fromAgent:
+          type: integer
+          minimum: 0
+          description: "MUT-2236: of `total`, the expenses an agent (MCP) added that wait for the caller to confirm (Home's Needs you line). Since 1.503.0-mut2236."
       required:
         - total
         - unknownDirection
@@ -60979,11 +60990,14 @@ paths:
           name: groupMembership
           in: query
         - schema:
-            allOf:
-              - $ref: "#/components/schemas/ExpenseApproval"
-              - description: "MUT-307: only expenses in this approval state (PENDING = the To approve queue). Absent = every state. Since 1.290.0-mut307."
+            type: string
+            enum:
+              - APPROVED
+              - PENDING
+              - REJECTED
+            description: "MUT-307: only expenses in this approval state (PENDING = the To approve queue). Absent = every state but an agent's expense waiting To review (MUT-2236), which only GET /v1/review lists. Since 1.290.0-mut307."
           required: false
-          description: "MUT-307: only expenses in this approval state (PENDING = the To approve queue). Absent = every state. Since 1.290.0-mut307."
+          description: "MUT-307: only expenses in this approval state (PENDING = the To approve queue). Absent = every state but an agent's expense waiting To review (MUT-2236), which only GET /v1/review lists. Since 1.290.0-mut307."
           name: approval
           in: query
         - schema:
@@ -61324,7 +61338,7 @@ paths:
       tags:
         - Expenses
       summary: Delete an expense (soft)
-      description: 204 again for an expense already deleted; 404 for an id this profile never had. Where the receipts library is on (RECEIPTS_LIBRARY, MUT-255/389), its READY receipts stay, back under To review in the library, and an unfinished upload is deleted with its file. Where it is off (the production default until MUT-260/258) and in the signed-out portal, every receipt is deleted with its file.
+      description: 204 again for an expense already deleted; 404 for an id this profile never had. Where the receipts library is on (RECEIPTS_LIBRARY, MUT-255/389), its READY receipts stay, back under To review in the library, and an unfinished upload is deleted with its file. Where it is off (the production default until MUT-260/258) and in the signed-out portal, every receipt is deleted with its file. An expense an agent added that still waits To review (MUT-2236) is deleted with every receipt and its file.
       security:
         - session: []
         - deviceSession: []
@@ -77060,7 +77074,7 @@ paths:
       tags:
         - To review
       summary: Confirm clean To-review items together, each through its own approval
-      description: "At most 50 items `{id, version}`. Each is its own transaction and answers on its own: a receipt is approved into an expense from what it read; an invoice copy is approved the way its suggestion says (add, attach or settle) with no choice left to make. A row whose `missing` is not empty is refused REVIEW_ITEM_INCOMPLETE (`details.missing`); a stale version REVIEW_ITEM_CHANGED; statements, unsorted entries, batches and copies that need a choice REVIEW_ITEM_OPENS_ONLY. The same Idempotency-Key answers the same."
+      description: "At most 50 items `{id, version}`. Each is its own transaction and answers on its own: a receipt is approved into an expense from what it read; an expense an agent added (MUT-2236) enters the books as it is, for its own person only and never on a delegated call; an invoice copy is approved the way its suggestion says (add, attach or settle) with no choice left to make. A row whose `missing` is not empty is refused REVIEW_ITEM_INCOMPLETE (`details.missing`); a stale version REVIEW_ITEM_CHANGED; statements, unsorted entries, batches and copies that need a choice REVIEW_ITEM_OPENS_ONLY. The same Idempotency-Key answers the same."
       security:
         - session: []
         - deviceSession: []

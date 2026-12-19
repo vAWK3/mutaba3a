@@ -92,7 +92,7 @@ describe('MCP daily write cap per grant (MUT-2236)', () => {
     await tool(h, bearer, 'add_expense', args(p.personalId, { notes: injected }));
     await tool(h, bearer, 'add_expense', args(p.personalId, { notes: injected }));
     for (let i = 0; i < 5; i++) await toolError(h, bearer, 'add_expense', args(p.personalId, { notes: injected }));
-    expect((await h.store.expenses.list(p.personalId, {}, { limit: 100, cursor: null })).items).toHaveLength(2);
+    expect((await h.store.expenses.list(p.personalId, { approval: 'TO_REVIEW' }, { limit: 100, cursor: null })).items).toHaveLength(2);
     expect(await countedRows(h, p)).toHaveLength(2);
   });
 

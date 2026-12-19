@@ -9262,6 +9262,13 @@
       "none": "—"
     },
     "review": {
+      "agent": {
+        "group": "הוצאות מ-{app}",
+        "confirm": "אישור",
+        "confirmAll": "אישור הכול",
+        "deleteAsk": "למחוק את ההוצאה?",
+        "confirmed": { "one": "הוצאה אחת אושרה", "two": "שתי הוצאות אושרו", "other": "{count} הוצאות אושרו" }
+      },
         "title": "לבדיקה",
         "tab": "לבדיקה",
         "tabCount": "לבדיקה · {count}",

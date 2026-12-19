@@ -16,6 +16,13 @@ import type { ExpenseApproval, ExpenseApprovalPatch, ExpenseFilter, ExpenseRecor
 
 type ApprovalOrganization = Parameters<typeof teamFeaturesOn>[0] & Pick<Organization, 'requireApproval'>;
 
+/**
+ * MUT-2236 (ADR-708): the state an agent's expense starts in (MCP add_expense and file_inbox_entry into a profile). It
+ * waits To review for the person who connected the agent and counts nowhere: every money total passes `COUNTED`, and a
+ * filter without a state leaves it out. Only that person's session confirms it (`confirmAgentExpensePatch`), never MCP.
+ */
+export const AGENT_EXPENSE_APPROVAL = 'TO_REVIEW' as const satisfies ExpenseApproval;
+
 /** The filter fragment every money total passes (§5.2). */
 export const COUNTED: Pick<ExpenseFilter, 'approval'> = { approval: 'APPROVED' };
 
@@ -98,4 +105,14 @@ export function assertSubmitterMayChange(expense: Pick<ExpenseRecord, 'approval'
 /** The audit action a decision writes. */
 export function decisionAuditAction(decision: ExpenseDecision): 'expense.approved' | 'expense.rejected' {
   return decision === 'APPROVED' ? 'expense.approved' : 'expense.rejected';
+}
+
+/**
+ * MUT-2236 (ADR-708): Confirm on an agent's waiting expense: it enters the books as it is, under the approval rule that
+ * applies to the person who confirms it (MUT-307 §5.1; a firm submitter's row then waits for an owner). A row in any
+ * other state is not waiting (null: the route answers REVIEW_ITEM_CHANGED).
+ */
+export async function confirmAgentExpensePatch(store: Pick<LedgerStore, 'memberships'>, expense: Pick<ExpenseRecord, 'approval'>, organization: ApprovalOrganization & Pick<Organization, 'id'>, userId: string): Promise<ExpenseApprovalPatch | null> {
+  if (approvalOf(expense) !== AGENT_EXPENSE_APPROVAL) return null;
+  return { approval: await initialApprovalOf(store, organization, userId) };
 }

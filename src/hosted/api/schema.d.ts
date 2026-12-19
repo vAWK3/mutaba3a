@@ -21815,8 +21815,8 @@ export interface paths {
                     groupId?: string;
                     /** @description Requires groupId (422 GROUP_ID_REQUIRED without it). Default `member`. */
                     groupMembership?: "member" | "excluded";
-                    /** @description MUT-307: only expenses in this approval state (PENDING = the To approve queue). Absent = every state. Since 1.290.0-mut307. */
-                    approval?: components["schemas"]["ExpenseApproval"] & unknown;
+                    /** @description MUT-307: only expenses in this approval state (PENDING = the To approve queue). Absent = every state but an agent's expense waiting To review (MUT-2236), which only GET /v1/review lists. Since 1.290.0-mut307. */
+                    approval?: "APPROVED" | "PENDING" | "REJECTED";
                     /** @description MUT-1652 (MUT-1650 D1): `with` lists only expenses with a READY, live receipt or bill document on them: the document-first Expenses list of a business profile. Absent = every expense. Since 1.364.0-mut1652. */
                     receipt?: "with";
                     /** @description MUT-1988: search the full history. Matches the title, notes, the vendor as typed, the linked supplier's name and aliases (case-insensitive, any script, diacritics ignored for suppliers), or an amount equal to the expense (typed with or without separators, Western or Arabic-Indic digits). `%` and `_` are literal. Combines with every other filter. Since 1.434.0-mut1988. */
@@ -22124,7 +22124,7 @@ export interface paths {
         post?: never;
         /**
          * Delete an expense (soft)
-         * @description 204 again for an expense already deleted; 404 for an id this profile never had. Where the receipts library is on (RECEIPTS_LIBRARY, MUT-255/389), its READY receipts stay, back under To review in the library, and an unfinished upload is deleted with its file. Where it is off (the production default until MUT-260/258) and in the signed-out portal, every receipt is deleted with its file.
+         * @description 204 again for an expense already deleted; 404 for an id this profile never had. Where the receipts library is on (RECEIPTS_LIBRARY, MUT-255/389), its READY receipts stay, back under To review in the library, and an unfinished upload is deleted with its file. Where it is off (the production default until MUT-260/258) and in the signed-out portal, every receipt is deleted with its file. An expense an agent added that still waits To review (MUT-2236) is deleted with every receipt and its file.
          */
         delete: {
             parameters: {
@@ -45181,7 +45181,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm clean To-review items together, each through its own approval
-         * @description At most 50 items `{id, version}`. Each is its own transaction and answers on its own: a receipt is approved into an expense from what it read; an invoice copy is approved the way its suggestion says (add, attach or settle) with no choice left to make. A row whose `missing` is not empty is refused REVIEW_ITEM_INCOMPLETE (`details.missing`); a stale version REVIEW_ITEM_CHANGED; statements, unsorted entries, batches and copies that need a choice REVIEW_ITEM_OPENS_ONLY. The same Idempotency-Key answers the same.
+         * @description At most 50 items `{id, version}`. Each is its own transaction and answers on its own: a receipt is approved into an expense from what it read; an expense an agent added (MUT-2236) enters the books as it is, for its own person only and never on a delegated call; an invoice copy is approved the way its suggestion says (add, attach or settle) with no choice left to make. A row whose `missing` is not empty is refused REVIEW_ITEM_INCOMPLETE (`details.missing`); a stale version REVIEW_ITEM_CHANGED; statements, unsorted entries, batches and copies that need a choice REVIEW_ITEM_OPENS_ONLY. The same Idempotency-Key answers the same.
          */
         post: {
             parameters: {
@@ -76611,10 +76611,10 @@ export interface components {
             gross: string;
         } | null;
         /**
-         * @description MUT-307: APPROVED counts in money totals; PENDING waits for an owner or bookkeeper; REJECTED stays with its submitter. Every row of a profile that never required approval is APPROVED. Since 1.290.0-mut307.
+         * @description MUT-307: APPROVED counts in money totals; PENDING waits for an owner or bookkeeper; REJECTED stays with its submitter. Every row of a profile that never required approval is APPROVED. MUT-2236: TO_REVIEW is an expense an agent added, waiting To review for its person (never listed; read by id only, e.g. its drawer). Clients that do not know it read APPROVED. Since 1.290.0-mut307.
          * @enum {string}
          */
-        ExpenseApproval: "APPROVED" | "PENDING" | "REJECTED";
+        ExpenseApproval: "APPROVED" | "PENDING" | "REJECTED" | "TO_REVIEW";
         /** @enum {string} */
         ChequeDirection: "RECEIVED" | "ISSUED";
         /** @enum {string} */
@@ -82586,10 +82586,10 @@ export interface components {
             expiresOn: string | null;
             /** Format: date-time */
             arrivedAt: string;
-            /** @description The existing review the client opens for the row. */
+            /** @description The existing review the client opens for the row. EXPENSE (MUT-2236, since 1.503.0-mut2236): an expense an agent added, waiting for its person; it confirms through POST /v1/review/confirm and is deleted with DELETE /v1/expenses/{id}. A client that does not know EXPENSE can leave the row out. */
             opens: {
                 /** @enum {string} */
-                kind: "RECEIPT" | "INVOICE_COPY" | "STATEMENT" | "INBOX_ENTRY";
+                kind: "RECEIPT" | "INVOICE_COPY" | "STATEMENT" | "INBOX_ENTRY" | "EXPENSE";
                 /** Format: uuid */
                 id: string;
             };
@@ -82605,6 +82605,11 @@ export interface components {
                 label: string | null;
                 tail: string;
             } | null;
+            /**
+             * Format: uuid
+             * @description MUT-2236: an agent's waiting expense's category (null = none); absent for every other row. Since 1.503.0-mut2236.
+             */
+            categoryId?: string | null;
             /** @description The record's version, the If-Match of route and confirm. */
             version: number;
             /** @description MUT-1804 (BOOKS_RECONCILE_ENABLED): on GET /v1/review only (absent on the route and confirm answers). The Books check’s reconciliation findings (R18-R21) about this receipt’s expense, from the newest run: the same findings, ids and dismissals as Books check (apply and dismiss them there). Empty when none, for every other source, and while off: show nothing then. */
@@ -82629,6 +82634,8 @@ export interface components {
                 IN: number;
                 OUT: number;
             };
+            /** @description MUT-2236: of `total`, the expenses an agent (MCP) added that wait for the caller to confirm (Home's Needs you line). Since 1.503.0-mut2236. */
+            fromAgent?: number;
         };
         ProfilePreferences: {
             /** Format: uuid */
