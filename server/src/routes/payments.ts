@@ -11,7 +11,7 @@ import { idempotent, paymentRequestKey } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
 import { writeRefusal } from '../auth/writability.js';
 import { incomeCaptureRulesFor, isOwnCapture, isOwnProfile, mayCorrectMoney, redateTo, resolveIncomeLinks } from '../income/compose.js';
-import { notOwner } from '../personal-profile.js';
+import { canIssueOn, notOwner } from '../personal-profile.js';
 import { formatMoney, type Currency } from '../money.js';
 import { eligibleFor, resultingBalances, suggestAllocations, validateAllocations, type AllocationRequest, type AllocationStrategy } from '../payments/allocate.js';
 import { allocationFailure } from '../payments/allocation-error.js';
@@ -460,7 +460,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Payments'],
       summary: 'Link a payment saved with no client to a client (optimistic, If-Match)',
       description:
-        'For a Received saved unsorted on a Malafat firm (MUT-712): a Partner or Bookkeeper sets its client, to one Malafat has linked (422 CUSTOMER_NOT_LINKED). Only a POSTED, unallocated payment with no client: one that already has a client or an allocation is 409 CONFLICT (reason ALREADY_LINKED or ALREADY_ALLOCATED); a payment with an issued receipt is 409 HAS_DOCUMENT. Send the version you read in If-Match; another version is 409 VERSION_MISMATCH. Malafat reaches it as the person with its delegated token.',
+        'MUT-1956 (ADR-558): on the person\'s own profile, an owner or a Bookkeeper sets the client of a Received recorded with no client (the issue form\'s «Update the income too»; a document for the entry must name the entry\'s client, 409 ENTRY_MISMATCH otherwise); any client of the profile. For a Received saved unsorted on a Malafat firm (MUT-712): a Partner or Bookkeeper sets its client, to one Malafat has linked (422 CUSTOMER_NOT_LINKED). Only a POSTED, unallocated payment with no client: one that already has a client or an allocation is 409 CONFLICT (reason ALREADY_LINKED or ALREADY_ALLOCATED); a payment with an issued receipt is 409 HAS_DOCUMENT. Send the version you read in If-Match; another version is 409 VERSION_MISMATCH. Malafat reaches it as the person with its delegated token.',
       security: [{ session: [] }, { deviceSession: [] }, { delegated: [] }],
       middleware: [requireScope('payments:write'), ifMatch()] as const,
       request: { params: PaymentIdParamSchema, headers: IfMatchHeaderSchema, body: jsonBody(LinkPaymentClientRequestSchema) },
@@ -469,7 +469,10 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     async (c) => {
       const { organization, user, membershipRole, writerOfRecord } = sessionAuth(c);
       const now = c.get('now')();
-      if (!mayCorrectMoney(organization, user.id, membershipRole, writerOfRecord, 'received')) {
+      // MUT-1956 (ADR-558): on a profile of the person's own, whoever may issue (owners and a Bookkeeper) may set it, as
+      // the issue form's «Update the income too» does before issuing for the entry.
+      const mayLink = writerOfRecord === 'MALAFAT' ? mayCorrectMoney(organization, user.id, membershipRole, writerOfRecord, 'received') : canIssueOn(organization, user.id, membershipRole);
+      if (!mayLink) {
         if (writerOfRecord === 'MALAFAT') throw writeRefusal('payments', writerOfRecord, membershipRole);
         throw notOwner();
       }

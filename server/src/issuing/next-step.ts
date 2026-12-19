@@ -119,7 +119,7 @@ export interface NextStepDocument {
 export const nextStepDocumentOf = (d: NextStepDocument): NextStepDocument => ({ id: d.id, docType: d.docType, number: d.number, documentDate: d.documentDate });
 
 const NOT_DUE_REFUSALS: ReadonlySet<string> = new Set(['NOT_DUE', 'OTHER_CLIENT']);
-const DUE_REASONS: ReadonlySet<string> = new Set(['NOT_ISSUABLE', 'CURRENCY_NOT_ILS', 'MIXED_ALLOCATION', 'RECORDED_ELSEWHERE', 'PAYMENT_REQUEST_PENDING']);
+const DUE_REASONS: ReadonlySet<string> = new Set(['NOT_ISSUABLE', 'CURRENCY_NOT_ILS', 'MIXED_ALLOCATION', 'RECORDED_ELSEWHERE', 'PAYMENT_REQUEST_PENDING', 'NEEDS_CUSTOMER']);
 
 /**
  * Issue all's item (the money is already recorded): issued names the document, held and refused wait in To issue with the

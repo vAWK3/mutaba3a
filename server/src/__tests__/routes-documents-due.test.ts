@@ -103,13 +103,15 @@ describe('documents due routes (MUT-660)', () => {
 
   // MUT-660 N1 (money received with no client is due an invoice-receipt, issued without asking) is SUPERSEDED by ADR-558
   // (MUT-1957): customer first, and a document with no customer only after an explicit Skip.
-  it('ADR-558 (supersedes N1): money received with no client is due nothing, and Issue all will not issue it', async () => {
+  it('ADR-558 / MUT-1956: money received with no client waits in To issue as NEEDS_CUSTOMER, and Issue all will not issue it', async () => {
     const h = accountantHarness();
     const w = await invoicing(h);
     const cash = await income(h, w, 'received', '450.00', null);
-    expect(items(await due(h, w))).toEqual([]);
+    const listed = await due(h, w);
+    expect(listed.groups).toEqual([expect.objectContaining({ customerId: null, issueAll: 0 })]);
+    expect(listed.groups[0].items).toEqual([expect.objectContaining({ kind: 'TAX_INVOICE_RECEIPT', issuable: false, reason: 'NEEDS_CUSTOMER', entry: expect.objectContaining({ kind: 'received', id: cash.id }) })]);
     const result = await read(await issueAll(h, w, null, [{ kind: 'received', id: cash.id }]));
-    expect(result.results[0]).toMatchObject({ status: 'refused', reason: 'NOT_DUE', document: null, next: { state: 'NONE' } });
+    expect(result.results[0]).toMatchObject({ status: 'refused', reason: 'NEEDS_CUSTOMER', document: null, next: { state: 'WAITS', place: 'TO_ISSUE', why: 'NOT_ISSUABLE', reason: 'NEEDS_CUSTOMER' } });
   });
 
   it('Issue all refuses what isn’t due, another client’s item and what can’t be issued here, and a replay issues nothing new', async () => {

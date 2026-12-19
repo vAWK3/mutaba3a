@@ -1130,6 +1130,62 @@ describe('MUT-712: an invoiced record changes only through a credit note, by any
   });
 });
 
+describe('MUT-1956 (ADR-558): the chosen client is written to a Received recorded with no client', () => {
+  const link = (h: Harness, headers: Record<string, string>, id: string, customerId: string, version = 1) =>
+    h.app.request(`/v1/payments/${id}/client`, json({ customerId }, { ...headers, 'if-match': String(version) }, 'PUT'));
+
+  /** A business profile the person creates, so they own it (MUT-373). */
+  async function ownShop(h: Harness, u: Awaited<ReturnType<typeof person>>, at: string) {
+    const res = await h.app.request('/v1/profiles', json({ name: `Shop ${++seq}`, type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, { ...u.as(at), ...idem() }));
+    expect(res.status).toBe(201);
+    return (await read(res)) as { id: string };
+  }
+
+  it('links any client of the profile, once; a stale version and a client of another profile are refused', async () => {
+    const { h, p, u, create } = await setup();
+    const shop = await ownShop(h, u, p.id);
+    const rami = await customer(h, u, shop.id, 'Rami');
+    const elsewhere = await customer(h, u, p.id, 'Elsewhere');
+    const saved = await read(await create(BASE_RECEIVED, shop.id));
+    expect(saved.customerId).toBeNull();
+
+    const foreign = await link(h, u.as(shop.id), saved.id, elsewhere.id, saved.version);
+    expect(foreign.status).toBeGreaterThanOrEqual(400);
+    const stale = await link(h, u.as(shop.id), saved.id, rami.id, saved.version + 5);
+    expect(stale.status).toBe(409);
+
+    const ok = await link(h, u.as(shop.id), saved.id, rami.id, saved.version);
+    expect(ok.status).toBe(200);
+    const linked = await read(ok);
+    expect(linked).toMatchObject({ customerId: rami.id });
+    const again = await link(h, u.as(shop.id), saved.id, rami.id, linked.version);
+    expect(again.status).toBe(409);
+    expect((await read(again)).error.details).toMatchObject({ reason: 'ALREADY_LINKED' });
+  });
+
+  it('a Bookkeeper may link (they issue there); a Submitter may not', async () => {
+    const { h, p, u, create } = await setup();
+    const rami = await customer(h, u, p.id, 'Rami');
+    const first = await read(await create(BASE_RECEIVED));
+    const second = await read(await create({ ...BASE_RECEIVED, amount: '75.00' }));
+    await reroleMember(h.store, u.userId, p.id, 'BOOKKEEPER');
+    expect((await link(h, u.as(p.id), first.id, rami.id, first.version)).status).toBe(200);
+    await reroleMember(h.store, u.userId, p.id, 'SUBMITTER');
+    expect((await link(h, u.as(p.id), second.id, rami.id, second.version)).status).toBe(403);
+  });
+
+  it('a Received that already has a client is refused ALREADY_LINKED', async () => {
+    const { h, p, u, create } = await setup();
+    const shop = await ownShop(h, u, p.id);
+    const rami = await customer(h, u, shop.id, 'Rami');
+    const nour = await customer(h, u, shop.id, 'Nour');
+    const saved = await read(await create({ ...BASE_RECEIVED, customerId: rami.id }, shop.id));
+    const res = await link(h, u.as(shop.id), saved.id, nour.id, saved.version);
+    expect(res.status).toBe(409);
+    expect((await read(res)).error.details).toMatchObject({ reason: 'ALREADY_LINKED' });
+  });
+});
+
 describe('MUT-712: an unsorted payment is linked to a client later', () => {
   const link = (h: Harness, headers: Record<string, string>, id: string, customerId: string, version = 1) =>
     h.app.request(`/v1/payments/${id}/client`, json({ customerId }, { ...headers, 'if-match': String(version) }, 'PUT'));

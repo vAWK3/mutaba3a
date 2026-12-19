@@ -145,7 +145,10 @@ describe('the next step after money (MUT-1957)', () => {
       const asked = await received(w, { currency: 'ILS' });
       expect(asked.status).toBe(201);
       expect(asked.body.next).toMatchObject({ state: 'NEEDS_CUSTOMER', canSkip: true, offers: [], document: null });
-      expect((await read(await w.h.app.request('/v1/documents-due', { headers: w.on }))).groups).toEqual([]);
+      // MUT-1956 (S3a): it waits in To issue under no client, as an item the issue form asks a customer for.
+      const groups = (await read(await w.h.app.request('/v1/documents-due', { headers: w.on }))).groups;
+      expect(groups).toHaveLength(1);
+      expect(groups[0]).toMatchObject({ customerId: null, issueAll: 0, items: [{ issuable: false, reason: 'NEEDS_CUSTOMER' }] });
       const skipped = await received(w, { currency: 'ILS', skipCustomer: true });
       expect(skipped.body.next).toMatchObject({ state: 'OFFER', offers: [{ docType: 'TAX_INVOICE_RECEIPT', skipCustomer: true }] });
       expect((await received(w, { currency: 'ILS', skipCustomer: true, offerAfterSaving: false })).body.next).toMatchObject(waits('WITHOUT_DOCUMENT', 'NO_CUSTOMER'));

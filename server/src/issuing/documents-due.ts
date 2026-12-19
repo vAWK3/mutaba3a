@@ -17,7 +17,7 @@ export type DueKind = 'TAX_INVOICE' | 'PAYMENT_REQUEST' | 'RECEIPT' | 'TAX_INVOI
  * Why a due item can't be issued in MTB3A; it can still be attached (MUT-647) or marked not for invoice.
  * PAYMENT_REQUEST_PENDING is no longer produced (MUT-662 issues payment requests); old clients keep reading it.
  */
-export type DueReason = 'PAYMENT_REQUEST_PENDING' | 'CURRENCY_NOT_ILS' | 'MIXED_ALLOCATION' | 'RECORDED_ELSEWHERE';
+export type DueReason = 'PAYMENT_REQUEST_PENDING' | 'CURRENCY_NOT_ILS' | 'MIXED_ALLOCATION' | 'RECORDED_ELSEWHERE' | 'NEEDS_CUSTOMER';
 
 export interface DueReceivableInput {
   id: string;
@@ -116,6 +116,7 @@ export function documentsDue(base: DocumentsDueInput, pack: Pick<JurisdictionPac
   const items = [
     ...(exempt ? [] : input.receivables.flatMap((r) => receivableDue(input, r))),
     ...input.payments.flatMap((p) => byEntry(p).flatMap(({ part, shareOf }) => (exempt ? exemptPaymentDue(input, part, byId) : paymentDue(input, part, byId)).map((item) => (shareOf ? { ...item, shareOf } : item)))),
+    ...input.payments.flatMap((p) => customerlessDue(input, p)),
   ];
   return items.sort(byClientThenDate);
 }
@@ -180,12 +181,26 @@ function receivableDue(input: DueContext, r: DueReceivableInput): DueItem[] {
 }
 
 /**
- * MUT-1957 (ADR-558, overrides MUT-660 N1): money received with no customer is due nothing. Recording it asks for the
- * customer first; a document with no customer happens only after an explicit Skip, on the request that issues it
- * (`skipCustomer`), never from this derived list.
+ * MUT-1957 (ADR-558, overrides MUT-660 N1): money received with no customer is never issued from this derived list. A
+ * document with no customer happens only after an explicit Skip, on the request that issues it (`skipCustomer`).
  */
+function openEntry(p: DuePaymentInput): boolean {
+  return p.status === 'POSTED' && p.origin !== 'ISSUED_DOCUMENT' && !p.notForInvoice && !p.documented && !p.externalInvoice;
+}
+
 function counted(p: DuePaymentInput): boolean {
-  return p.customerId !== null && p.status === 'POSTED' && p.origin !== 'ISSUED_DOCUMENT' && !p.notForInvoice && !p.documented && !p.externalInvoice;
+  return p.customerId !== null && openEntry(p);
+}
+
+/**
+ * MUT-1956 (S3a, no migration): an open Received the person recorded (CAPTURE) with no customer still waits in To issue, as one item that can't be
+ * issued as it stands (reason NEEDS_CUSTOMER): the person chooses a customer (or presses Skip) in the issue form. Issue
+ * all never takes it. The kind is what a Received takes: an exempt dealer's receipt, else an invoice-receipt.
+ */
+function customerlessDue(input: DueContext, p: DuePaymentInput): DueItem[] {
+  if (p.customerId !== null || p.origin !== 'CAPTURE' || !openEntry(p) || p.receiptNumber || p.allocations.length > 0) return [];
+  const kind: DueKind = input.dealerType === 'EXEMPT' ? 'RECEIPT' : 'TAX_INVOICE_RECEIPT';
+  return [paymentItem(p, kind, p.amountMinor, true, currencyReason(input, p.currency) ?? 'NEEDS_CUSTOMER')];
 }
 
 function exemptPaymentDue(input: DueContext, p: DuePaymentInput, byId: ReadonlyMap<string, DueReceivableInput>): DueItem[] {
