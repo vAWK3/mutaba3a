@@ -8,6 +8,7 @@ paths:
   - src/pages/landing/seo/pages.ts
   - public/og/**
   - public/badges/**
+  - src/pages/landing/components/StoreBadge*
   - scripts/make-og-cards.mjs
 features:
   - id: prerendered

@@ -823,6 +823,8 @@ const envSchema = z.object({
    * look is on. Off (default): the first look, black or blue ink. Removed one release after it is turned on.
    */
   DOCUMENT_LOOK_V2: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-2298 (epic MUT-2105, ADR-700): the business profile's page layout is editable (PUT /v1/business-brand `pageLayout`) and `page_layout` is in /v1/me. Needs DOCUMENT_LOOK_V2. Off (the default): a body with `pageLayout` is 422 PAGE_LAYOUT_OFF. */
+  PAGE_LAYOUT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-1002 (ADR-385): the opt-in daily check-in. Off (the default, until MUT-616's privacy text is approved): the
    * sweep answers 404 and period-status says `flags.dailyCheckin: false`, so the apps don't offer it.
@@ -1100,6 +1102,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   // silently serving assetlinks.json with an empty fingerprint list.
   if (config.ANDROID_SHA256_FINGERPRINTS && !config.ANDROID_SHA256_FINGERPRINTS.split(',').some((fp) => fp.trim().length > 0)) {
     throw new ConfigError('Invalid configuration:\n  ANDROID_SHA256_FINGERPRINTS: must contain at least one non-blank fingerprint');
+  }
+  // MUT-2243 (pen-test hardening, MUT-2232): without PORTAL_ORIGIN every link, CSRF check and OAuth issuer falls back to the
+  // request's own Host header, which a caller chooses. Deployed servers must name their origin, over https.
+  if (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') {
+    if (!config.PORTAL_ORIGIN) {
+      throw new ConfigError(`Invalid configuration:\n  PORTAL_ORIGIN: required on ${config.NODE_ENV}, the origin links and the same-origin check point at (not taken from the request's Host header)`);
+    }
+    if (!isBareHttpsOrigin(config.PORTAL_ORIGIN)) {
+      throw new ConfigError(`Invalid configuration:\n  PORTAL_ORIGIN: must be a bare https origin on ${config.NODE_ENV} (scheme and host, no path), got "${config.PORTAL_ORIGIN}"`);
+    }
   }
   if (config.FRONT_DOOR_TOKEN && !config.PORTAL_ORIGIN) {
     throw new ConfigError('Invalid configuration:\n  FRONT_DOOR_TOKEN: needs PORTAL_ORIGIN, the origin the front door serves the portal on');
@@ -1381,4 +1393,13 @@ function mailConfig(config: z.infer<typeof envSchema>): { MAIL_DAILY_CAP: number
   const reserve = config.MAIL_SECURITY_RESERVE ?? Math.min(Math.ceil(daily / 10), daily - 1);
   if (reserve >= daily) refuse('MAIL_SECURITY_RESERVE', `must be below MAIL_DAILY_CAP (${reserve} >= ${daily})`);
   return { MAIL_DAILY_CAP: daily, MAIL_SECURITY_RESERVE: reserve };
+}
+
+function isBareHttpsOrigin(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && url.origin === value.replace(/\/$/, '');
+  } catch {
+    return false;
+  }
 }

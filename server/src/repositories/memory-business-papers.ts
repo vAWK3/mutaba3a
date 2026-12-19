@@ -1,4 +1,3 @@
-import type { IsoDate } from '../dates.js';
 import { ForeignKeyViolation, UniqueViolation } from './memory.js';
 import type { AttachmentRecord, BusinessPaperLinkRecord, BusinessPaperRecord, BusinessPaperRepository, Organization } from './ports.js';
 
@@ -31,7 +30,7 @@ export class MemoryBusinessPapers implements BusinessPaperRepository {
     for (const l of this.#links.values()) if (l.createdByUserId === userId) l.createdByUserId = null;
   }
 
-  async startFile(input: Parameters<BusinessPaperRepository['startFile']>[0]): Promise<AttachmentRecord> {
+  startFile: BusinessPaperRepository['startFile'] = async (input) => {
     if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('attachments.organizationId');
     const row = {
       id: input.id,
@@ -55,14 +54,14 @@ export class MemoryBusinessPapers implements BusinessPaperRepository {
     } as AttachmentRecord;
     this.files.set(row.id, row);
     return { ...row };
-  }
+  };
 
-  async getFile(organizationId: string, fileId: string): Promise<AttachmentRecord | null> {
+  getFile: BusinessPaperRepository['getFile'] = async (organizationId, fileId) => {
     const f = this.files.get(fileId);
     return isPaperFile(f) && f.organizationId === organizationId && !f.deletedAt ? { ...f } : null;
-  }
+  };
 
-  async completeFile(organizationId: string, fileId: string, at: Date, generation: string | null): Promise<AttachmentRecord | null> {
+  completeFile: BusinessPaperRepository['completeFile'] = async (organizationId, fileId, at, generation) => {
     const f = this.files.get(fileId);
     if (!isPaperFile(f) || f.organizationId !== organizationId || f.deletedAt) return null;
     if (f.status !== 'READY') {
@@ -71,39 +70,39 @@ export class MemoryBusinessPapers implements BusinessPaperRepository {
       if (generation) Object.assign(f, { objectGeneration: generation });
     }
     return { ...f };
-  }
+  };
 
-  async current(organizationId: string): Promise<BusinessPaperRecord[]> {
+  current: BusinessPaperRepository['current'] = async (organizationId) => {
     return [...this.#papers.values()].filter((p) => p.organizationId === organizationId && live(p)).map((p) => ({ ...p }));
-  }
+  };
 
-  async getById(organizationId: string, id: string): Promise<BusinessPaperRecord | null> {
+  getById: BusinessPaperRepository['getById'] = async (organizationId, id) => {
     const p = this.#papers.get(id);
     return p && p.organizationId === organizationId && live(p) ? { ...p } : null;
-  }
+  };
 
-  async versionOf(organizationId: string, paperId: string): Promise<BusinessPaperRecord | null> {
+  versionOf: BusinessPaperRepository['versionOf'] = async (organizationId, paperId) => {
     const p = this.#papers.get(paperId);
     return p && p.organizationId === organizationId ? { ...p } : null;
-  }
+  };
 
-  async fileOf(organizationId: string, attachmentId: string): Promise<AttachmentRecord | null> {
+  fileOf: BusinessPaperRepository['fileOf'] = async (organizationId, attachmentId) => {
     return this.getFile(organizationId, attachmentId);
-  }
+  };
 
-  async history(organizationId: string, kind: string): Promise<BusinessPaperRecord[]> {
+  history: BusinessPaperRepository['history'] = async (organizationId, kind) => {
     const at = (p: BusinessPaperRecord) => (p.replacedAt ?? p.deletedAt ?? p.createdAt).getTime();
     return [...this.#papers.values()]
       .filter((p) => p.organizationId === organizationId && p.kind === kind && !live(p))
       .sort((a, b) => at(b) - at(a))
       .map((p) => ({ ...p }));
-  }
+  };
 
   #currentOf(organizationId: string, kind: string): BusinessPaperRecord | undefined {
     return [...this.#papers.values()].find((p) => p.organizationId === organizationId && p.kind === kind && live(p));
   }
 
-  async put(input: Parameters<BusinessPaperRepository['put']>[0]): ReturnType<BusinessPaperRepository['put']> {
+  put: BusinessPaperRepository['put'] = async (input) => {
     const file = this.files.get(input.attachmentId);
     if (!isPaperFile(file) || file.organizationId !== input.organizationId || file.deletedAt || file.status !== 'READY') return { kind: 'file_not_found' };
     if ([...this.#papers.values()].some((p) => p.attachmentId === input.attachmentId)) return { kind: 'file_not_found' };
@@ -115,9 +114,9 @@ export class MemoryBusinessPapers implements BusinessPaperRepository {
     const paper: BusinessPaperRecord = { id: input.id, organizationId: input.organizationId, kind: input.kind, attachmentId: input.attachmentId, issuedOn: input.issuedOn, expiresOn: input.expiresOn, replacedAt: null, deletedAt: null, reminderThreshold: null, createdByUserId: input.userId, createdAt: input.at, updatedAt: input.at };
     this.#papers.set(paper.id, paper);
     return { kind: 'put', paper: { ...paper }, replaced: before !== undefined };
-  }
+  };
 
-  async patch(input: Parameters<BusinessPaperRepository['patch']>[0]): Promise<BusinessPaperRecord | null> {
+  patch: BusinessPaperRepository['patch'] = async (input) => {
     const p = this.#currentOf(input.organizationId, input.kind);
     if (!p) return null;
     if (input.issuedOn !== undefined) p.issuedOn = input.issuedOn;
@@ -127,17 +126,17 @@ export class MemoryBusinessPapers implements BusinessPaperRepository {
     }
     p.updatedAt = input.at;
     return { ...p };
-  }
+  };
 
-  async remove(input: { organizationId: string; kind: string; at: Date }): Promise<BusinessPaperRecord | null> {
+  remove: BusinessPaperRepository['remove'] = async (input) => {
     const p = this.#currentOf(input.organizationId, input.kind);
     if (!p) return null;
     p.deletedAt = input.at;
     p.updatedAt = input.at;
     return { ...p };
-  }
+  };
 
-  async restore(input: { organizationId: string; kind: string; since: Date; at: Date }): ReturnType<BusinessPaperRepository['restore']> {
+  restore: BusinessPaperRepository['restore'] = async (input) => {
     if (this.#currentOf(input.organizationId, input.kind)) return { kind: 'conflict' };
     const removed = [...this.#papers.values()]
       .filter((p) => p.organizationId === input.organizationId && p.kind === input.kind && p.deletedAt !== null && p.replacedAt === null && p.deletedAt >= input.since)
@@ -146,21 +145,21 @@ export class MemoryBusinessPapers implements BusinessPaperRepository {
     removed.deletedAt = null;
     removed.updatedAt = input.at;
     return { kind: 'restored', paper: { ...removed } };
-  }
+  };
 
-  async expiringBy(expiresBy: IsoDate): Promise<BusinessPaperRecord[]> {
+  expiringBy: BusinessPaperRepository['expiringBy'] = async (expiresBy) => {
     return [...this.#papers.values()].filter((p) => live(p) && p.expiresOn !== null && p.expiresOn <= expiresBy).map((p) => ({ ...p }));
-  }
+  };
 
-  async markReminded(input: { id: string; threshold: number; expiresOn: IsoDate }): Promise<boolean> {
+  markReminded: BusinessPaperRepository['markReminded'] = async (input) => {
     const p = this.#papers.get(input.id);
     if (!p || !live(p) || p.expiresOn !== input.expiresOn) return false;
     if (p.reminderThreshold !== null && p.reminderThreshold <= input.threshold) return false;
     p.reminderThreshold = input.threshold;
     return true;
-  }
+  };
 
-  async purgeOld(before: Date, at: Date): Promise<string[]> {
+  purgeOld: BusinessPaperRepository['purgeOld'] = async (before, at) => {
     const keys: string[] = [];
     for (const [id, p] of this.#papers) {
       const ended = p.replacedAt ?? p.deletedAt;
@@ -174,42 +173,42 @@ export class MemoryBusinessPapers implements BusinessPaperRepository {
       }
     }
     return keys;
-  }
+  };
 
   #liveLinks(organizationId: string, at: Date): BusinessPaperLinkRecord[] {
     return [...this.#links.values()].filter((l) => l.organizationId === organizationId && l.revokedAt === null && l.expiresAt > at);
   }
 
-  async createLink(input: Parameters<BusinessPaperRepository['createLink']>[0], max: number): ReturnType<BusinessPaperRepository['createLink']> {
+  createLink: BusinessPaperRepository['createLink'] = async (input, max) => {
     if (this.#liveLinks(input.organizationId, input.at).length >= max) return { kind: 'cap' };
     if ([...this.#links.values()].some((l) => l.tokenDigest === input.tokenDigest)) throw new UniqueViolation('business_paper_links.tokenDigest');
     const link: BusinessPaperLinkRecord = { id: input.id, organizationId: input.organizationId, paperId: input.paperId, kind: input.kind, tokenDigest: input.tokenDigest, expiresAt: input.expiresAt, revokedAt: null, openCount: 0, lastOpenedAt: null, createdByUserId: input.createdByUserId, createdAt: input.at };
     this.#links.set(link.id, link);
     return { kind: 'created', link: { ...link } };
-  }
+  };
 
-  async liveLinks(organizationId: string, at: Date): Promise<BusinessPaperLinkRecord[]> {
+  liveLinks: BusinessPaperRepository['liveLinks'] = async (organizationId, at) => {
     return this.#liveLinks(organizationId, at)
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
       .map((l) => ({ ...l }));
-  }
+  };
 
-  async revokeLink(input: { organizationId: string; id: string; at: Date }): Promise<BusinessPaperLinkRecord | null> {
+  revokeLink: BusinessPaperRepository['revokeLink'] = async (input) => {
     const l = this.#links.get(input.id);
     if (!l || l.organizationId !== input.organizationId || l.revokedAt !== null) return null;
     l.revokedAt = input.at;
     return { ...l };
-  }
+  };
 
-  async findLinkByDigest(tokenDigest: string): Promise<BusinessPaperLinkRecord | null> {
+  findLinkByDigest: BusinessPaperRepository['findLinkByDigest'] = async (tokenDigest) => {
     const l = [...this.#links.values()].find((x) => x.tokenDigest === tokenDigest);
     return l ? { ...l } : null;
-  }
+  };
 
-  async recordLinkOpen(input: { id: string; at: Date }): Promise<void> {
+  recordLinkOpen: BusinessPaperRepository['recordLinkOpen'] = async (input) => {
     const l = this.#links.get(input.id);
     if (!l) return;
     l.openCount += 1;
     l.lastOpenedAt = input.at;
-  }
+  };
 }

@@ -186,7 +186,9 @@ describe('leaving the page while reading the code (MUT-1627)', () => {
   it('keeps nothing typed: the code field comes back empty', async () => {
     const first = page();
     await first.user.type(await toCodeStep(first), '123');
-    expect(sessionStorage.getItem(KEY)).not.toContain('123');
+    // Only the saved strings: the timestamps are numbers and may contain the digits 123 by chance.
+    const saved = JSON.parse(sessionStorage.getItem(KEY) ?? '{}') as { value?: Record<string, unknown> };
+    expect(Object.values(saved.value ?? {}).filter((v) => typeof v === 'string').join(' ')).not.toContain('123');
     first.unmount();
     page();
     expect(await screen.findByLabelText('Sign-in code')).toHaveValue('');

@@ -32,7 +32,7 @@ test('An owner turns approval on; a bookkeeper approves from To approve', { tag:
 
   await step('To approve lists the waiting rows oldest first, with who and when', async () => {
     await expect(page).toHaveURL(new RegExp(`/p/${FIRM}/expenses/approve$`));
-    await expect(page.getByRole('link', { name: 'To approve · 2' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^To approve\D*2$/ })).toBeVisible();
     const rows = page.getByTestId('approval-row');
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toContainText('Court fee');

@@ -1,0 +1,23 @@
+{
+  "kind": "product",
+  "status": "reviewed",
+  "ar": {
+    "q": "ماذا يعني جاري+60 وكيف يُحسب التاريخ؟",
+    "a": "جاري+60 يعني أن يُدفع المبلغ بعد 60 يومًا تُحسب من آخر يوم في شهر الفاتورة، لا من تاريخها. فالفاتورة الصادرة في 10 آذار 2027 تستحق في 30 أيار 2027. وكذلك جاري+30 وجاري+90، يتغيّر عدد الأيام فقط. وتحسبها لك حاسبة تاريخ الدفع في هذه الصفحة."
+  },
+  "en": {
+    "q": "What does end of month + 60 mean, and how is the date counted?",
+    "a": "End of month + 60 means payment is due 60 days after the last day of the invoice month, not after the invoice date. An invoice issued on 10 March 2027 falls due on 30 May 2027. The payment due date calculator on this page counts it for you."
+  },
+  "he": {
+    "q": "מה פירוש שוטף+60 ואיך סופרים את התאריך?",
+    "a": "שוטף+60 פירושו שהתשלום מגיע 60 ימים אחרי היום האחרון בחודש החשבונית, ולא אחרי תאריך החשבונית. חשבונית שהופקה ב-10 במרץ 2027 לתשלום ב-30 במאי 2027. שוטף+30 ושוטף+90 עובדים באותו אופן, ורק מספר הימים משתנה. מחשבון מועד התשלום בעמוד הזה סופר את זה בשבילכם."
+  },
+  "sources": [],
+  "reviewer": null,
+  "lastReviewed": "2026-12-18",
+  "linksTo": {
+    "section": "tools",
+    "slug": "payment-due-date"
+  }
+}

@@ -8,7 +8,7 @@ import type { HelpFeature } from './features';
 /** Where a guide is shown: the portal's drawer, the phone app, the public website's help pages. */
 export type GuideSurface = 'portal' | 'phone' | 'web';
 
-/** A line in each language. Arabic and English are required; Hebrew is for the website's pages only (MUT-689). */
+/** A line in each language. Arabic and English are required; Hebrew is for the website's pages only (MUT-689, MUT-2262). */
 export interface LocalizedText {
   ar: string;
   en: string;

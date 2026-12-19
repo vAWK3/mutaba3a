@@ -5,13 +5,18 @@ import { isLandingLanguage, landingLanguageOf, type LandingLanguage } from './la
 import { I18nProvider, createTranslator, detectSystemLanguage, useT, type Dictionary, type TranslationVars } from './core';
 import enTranslations from './translations/en';
 import arTranslations from './translations/ar';
+import heTranslations from './translations/he';
 
 export { useLanguage, useT, useDirection, getLocale, DEFAULT_LANGUAGE } from './core';
 
-/** The website and the free-app shell carry Arabic and English only (MUT-689 adds Hebrew to the landing). */
+/**
+ * The website's dictionaries (MUT-2262, ADR-695). Hebrew holds the home's strings only (the legal texts have none), so
+ * a key it lacks reads as the key, with the console warning; no page that renders in Hebrew uses a key it lacks.
+ */
 const translations: Record<LandingLanguage, Dictionary> = {
   en: enTranslations,
   ar: arTranslations,
+  he: heTranslations,
 };
 
 /** The language last used, shared by the landing and the app; written only when a person chooses (MUT-209). */
@@ -46,20 +51,20 @@ interface InitialLanguage {
   chosen: boolean;
 }
 
-function initialLanguage(defaultLanguage: LandingLanguage | undefined, pathLanguage: LandingLanguage | undefined): InitialLanguage {
+function initialLanguage(defaultLanguage: LandingLanguage | undefined, pathLanguage: LandingLanguage | undefined, offered?: readonly LandingLanguage[]): InitialLanguage {
   // MUT-691 (D2): a URL that names its language wins over a stored choice and is never stored
   if (pathLanguage !== undefined) return { language: pathLanguage, chosen: false };
   if (typeof window === 'undefined') return { language: defaultLanguage ?? 'en', chosen: false };
   const value = readStorage(LANGUAGE_STORAGE_KEY);
-  const stored = isLandingLanguage(value) ? value : null;
+  const stored = isLandingLanguage(value) && (offered === undefined || offered.includes(value)) ? value : null;
   if (defaultLanguage === undefined) return { language: stored ?? detectSystemLanguage(), chosen: true };
   const madeByAPerson = stored !== null && readStorage(LANGUAGE_CHOSEN_KEY) !== null;
   return madeByAPerson ? { language: stored, chosen: true } : { language: defaultLanguage, chosen: false };
 }
 
 /** The language a `LanguageProvider` opens in on this device; the website hydrates only when it is the prerendered one (MUT-1043). */
-export function startingLanguage(defaultLanguage: LandingLanguage | undefined, pathLanguage: LandingLanguage | undefined): LandingLanguage {
-  return initialLanguage(defaultLanguage, pathLanguage).language;
+export function startingLanguage(defaultLanguage: LandingLanguage | undefined, pathLanguage: LandingLanguage | undefined, offered?: readonly LandingLanguage[]): LandingLanguage {
+  return initialLanguage(defaultLanguage, pathLanguage, offered).language;
 }
 
 // Provider Props
@@ -73,6 +78,8 @@ interface LanguageProviderProps {
    * app), and a language some surface stored by detection does not beat it.
    */
   defaultLanguage?: LandingLanguage;
+  /** The languages this page is written in (default: all). A stored choice outside them is not used: Hebrew on /privacy opens the default (MUT-2262). */
+  languages?: readonly LandingLanguage[];
   /**
    * The language the page's URL names (the website's `/en/…`, MUT-691 D2). It wins over a stored choice
    * and is not stored; a person's switch afterwards is stored as usual.
@@ -89,8 +96,8 @@ interface LanguageProviderProps {
  * - Updates <html> lang and dir attributes (via I18nProvider)
  * - Provides t() function for translations with interpolation
  */
-export function LanguageProvider({ children, defaultLanguage, pathLanguage }: LanguageProviderProps) {
-  const [initial] = useState(() => initialLanguage(defaultLanguage, pathLanguage));
+export function LanguageProvider({ children, defaultLanguage, languages, pathLanguage }: LanguageProviderProps) {
+  const [initial] = useState(() => initialLanguage(defaultLanguage, pathLanguage, languages));
   const [language, setLanguageState] = useState<LandingLanguage>(initial.language);
   const [chosen, setChosen] = useState(initial.chosen);
 

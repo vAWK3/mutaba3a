@@ -50,6 +50,7 @@ import { GcsAttachmentStorage } from './attachments/storage.js';
 import { runSweep } from './attachments/scan/scan-sweep.js';
 import { CloudRunScanner, FakeScanner } from './attachments/scan/scanner-client.js';
 import { LocalAttachmentStorage, requestOrigin } from './attachments/local-storage.js';
+import { allowedHostsOf } from './http/host-guard.js';
 import { SIGN_IN_POLICY, SignInThrottle, sessionDigest } from './auth/sessions.js';
 import { createArgon2Hasher } from './auth/users.js';
 import { CachedFxRates, FrankfurterSource } from './fx-rates.js';
@@ -355,6 +356,8 @@ const app = createApp({
   // SIGNING_NOT_CONFIGURED. A kms signer whose chain is wrong stops the boot here (documentSignerFrom).
   documentSigner,
   documentLookV2: config.DOCUMENT_LOOK_V2,
+  // MUT-2298 (epic MUT-2105): dark unless PAGE_LAYOUT (and DOCUMENT_LOOK_V2).
+  pageLayout: config.PAGE_LAYOUT,
   adminToken: config.MUTABA3A_ADMIN_TOKEN,
   keyEnvironment: config.API_KEY_ENVIRONMENT,
   version: config.SERVICE_VERSION,
@@ -563,6 +566,7 @@ const app = createApp({
     timeCost: config.ARGON2_TIME_COST,
     parallelism: config.ARGON2_PARALLELISM,
   }),
+  ...(config.NODE_ENV === 'production' || config.NODE_ENV === 'staging' ? { allowedHosts: [...allowedHostsOf([config.PORTAL_ORIGIN, ...(webauthn?.origins ?? [])])] } : {}),
   sessions: {
     pepper: config.SESSION_TOKEN_PEPPER,
     idleMinutes: config.SESSION_IDLE_MINUTES,

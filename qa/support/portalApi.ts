@@ -571,6 +571,11 @@ export interface StubVatPeriod {
 export interface FakeApiSeed {
   profiles: StubProfile[];
   /**
+   * MUT-2124/2134: the person's default profile. Left out, an account with two or more profiles answers with its first one, so the
+   * first-entry question (WhereLoggingStartsDialog) stays out of every other flow; pass `null` to see that question.
+   */
+  defaultProfileId?: string | null;
+  /**
    * MUT-1099: the `/owner-invite` page. `check` answers POST /v1/owner-invites/check (absent: 404 INVITE_NOT_FOUND);
    * `joins` is the shared profile an accept or a signup adds to /v1/me; `refuse` makes the accept answer that error.
    */
@@ -1538,6 +1543,7 @@ export class FakeApi {
     this.starter = seed.starter && !seed.paid ? { ...seed.starter, documents: seed.starter.documents ?? 0, scans: seed.starter.scans ?? 0 } : null;
     this.paid = seed.paid ? { ...seed.paid, documents: seed.paid.documents ?? 0, scans: seed.paid.scans ?? 0, periodEnd: PAID_PERIOD_END() } : null;
     this.profiles = seed.profiles.map((stub) => ({ stub, defaultCurrency: 'ILS', version: 1 }));
+    this.defaultProfileId = seed.defaultProfileId !== undefined ? seed.defaultProfileId : seed.profiles.length >= 2 ? (seed.profiles.find((p) => !p.personalDefault) ?? seed.profiles[0]).id : null;
     this.ownerInviteSeed = seed.ownerInvite ?? null;
     this.handoverOffers = seed.handoverOffers ? [...seed.handoverOffers] : null;
     this.customers = Array.from({ length: seed.clients ?? 0 }, (_, i) => ({ ...customer(i), ...(seed.clientNames?.[i] ? { name: seed.clientNames[i] } : {}), ...(seed.clientPreference ? { documentsPreference: seed.clientPreference } : {}), ...(seed.clientTaxIds?.[i] ? { taxId: seed.clientTaxIds[i], noTaxId: false } : {}), country: seed.clientCountries?.[i] ?? null, ...(seed.clientKinds?.[i] ? { kind: seed.clientKinds[i] } : {}) }));
@@ -3403,6 +3409,8 @@ export class FakeApi {
       replyToEmail: brand.replyToEmail,
       disclaimer: brand.disclaimer,
       pageLayout: { pageSize: 'A4', marginTop: 2.5, marginBottom: 2.5, marginLeft: 2, marginRight: 2, bodyFont: 'Noto Sans', headingFont: 'Noto Sans', baseFontSize: 11, lineHeight: 1.6, headingScale: 'STANDARD' },
+      pageLayoutCustomised: false,
+      effectivePageLayout: { pageSize: 'A4', marginTop: 1.2, marginBottom: 1.8, marginLeft: 1.4, marginRight: 1.4, bodyFont: 'Plex', headingFont: 'Serif', baseFontSize: 9.5, lineHeight: 1.3, headingScale: 'STANDARD' },
       issuerVersion: issuer?.version ?? null,
       importPending: false,
       tiers: { essential, recommended, next: recommended[0] ?? null },
@@ -4641,7 +4649,7 @@ export class FakeApi {
     const unprint = () => {
       for (const a of this.accounts) if (a.onDocuments) Object.assign(a, { onDocuments: false, branchCode: null, accountNumber: null, holderName: null, iban: null });
     };
-    if (!id && e.method === 'GET') return json({ items: this.accounts.filter((a) => !a.archived && (!e.query.get('kind') || a.kind === e.query.get('kind'))).map(wire) });
+    if (!id && e.method === 'GET') return json({ items: this.accounts.filter((a) => (!a.archived || e.query.get('includeArchived') === 'true') && (!e.query.get('kind') || a.kind === e.query.get('kind'))).map(wire) });
     if (!id && e.method === 'POST') {
       const b = e.body as Write & { kind: 'CARD' | 'BANK' };
       const tail = b.tail ?? b.accountNumber?.slice(-4) ?? '';

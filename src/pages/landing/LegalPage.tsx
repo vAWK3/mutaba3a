@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import './LandingPage.css';
 import './PrivacyPolicyPage.css';
-import { useT, type Language } from '../../lib/i18n';
+import { LEGAL_LANGUAGES, useT, type Language } from '../../lib/i18n';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useLandingAnalytics } from './analytics/landingAnalytics';
 import { LandingHeader, LandingFooter } from './components';
@@ -41,7 +41,7 @@ export function LegalPage({ title, updated, loading = false, intro, sections, af
       <a href="#main-content" className="landing-skip-link">
         {t('landing.skipToContent')}
       </a>
-      <LandingHeader homeHref="/" />
+      <LandingHeader homeHref="/" languages={LEGAL_LANGUAGES} />
       <main id="main-content" aria-busy={loading}>
         <article className="landing-section privacy-policy" aria-labelledby="legal-page-title">
           <div className="landing-container privacy-policy-container">

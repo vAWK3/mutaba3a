@@ -8,9 +8,11 @@
  */
 /** Valid in shape, never a real project key: QA builds run the analytics code, and qa/support/posthog.ts answers it. */
 /** support/selfservice-live.mjs's API port; QA_SELFSERVICE_API_PORT moves both off another session's 8791. */
-/** QA_PORTAL_PORT moves the stubbed portal's dev server off another session's 5175. */
-const PORTAL_PORT = Number(process.env.QA_PORTAL_PORT ?? 5175);
+/** The portal-live portal's port; QA_LIVE_PORTAL_PORT moves it (and the API's QA_LIVE_API_PORT) off another session's live run. */
+const LIVE_PORTAL_PORT = Number(process.env.QA_LIVE_PORTAL_PORT ?? 5176);
 const SELFSERVICE_API_PORT = Number(process.env.QA_SELFSERVICE_API_PORT ?? 8791);
+/** The portal app's dev-server port; QA_PORTAL_PORT moves it off another session's 5175. */
+const PORTAL_PORT = Number(process.env.QA_PORTAL_PORT ?? 5175);
 export const QA_POSTHOG_KEY = 'phc_releaseQaDummyKeyNeverSent000000';
 /**
  * MUT-149: a dummy key on the org's real ingest host (the build refuses any other host): the portal's crash
@@ -211,10 +213,10 @@ export default {
       ],
       // support/billing-live.mjs: the Keychain sandbox key, a migrated QA database, the sandbox catalog,
       // `stripe listen`, the API on :8790 and the portal on :5176 (8787-8789 are other sessions' dev APIs).
-      baseURL: 'http://127.0.0.1:5176',
-      attachURL: 'http://127.0.0.1:5176',
+      baseURL: `http://127.0.0.1:${LIVE_PORTAL_PORT}`,
+      attachURL: `http://127.0.0.1:${LIVE_PORTAL_PORT}`,
       start: { cmd: `${HEAP_CAPPED} node qa/support/billing-live.mjs` },
-      ready: 'http://127.0.0.1:5176',
+      ready: `http://127.0.0.1:${LIVE_PORTAL_PORT}`,
       personas: {},
     },
     'portal-selfservice': {

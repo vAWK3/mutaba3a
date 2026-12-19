@@ -10,8 +10,9 @@ import { fileURLToPath } from 'node:url';
 const translations = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src/lib/i18n/translations');
 
 /** A language's per-feature files joined into one dictionary, as the app's barrel does (MUT-24). */
-function dictionary(language: 'en' | 'ar') {
+function dictionary(language: 'en' | 'ar' | 'he') {
   const dir = path.join(translations, language);
+  if (!fs.existsSync(dir)) return {};
   const files = fs.readdirSync(dir).filter((file) => file.endsWith('.json'));
   return Object.assign({}, ...files.map((file) => JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'))));
 }
@@ -19,6 +20,8 @@ function dictionary(language: 'en' | 'ar') {
 export const ar = dictionary('ar');
 /** The English dictionary, for specs that assert copy in both languages (MUT-172). */
 export const en = dictionary('en');
+/** The Hebrew dictionary: the website home's strings only (MUT-2262). */
+export const he = dictionary('he');
 
 /**
  * A language as a person chose it, the way the EN/AR switch or Settings leaves it (MUT-202). Without the

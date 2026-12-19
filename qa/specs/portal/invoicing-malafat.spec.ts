@@ -106,7 +106,11 @@ test("A Bookkeeper reads the firm's Branding and can change nothing", { tag: '@p
     await api.open(page, `/p/${OFFICE_A}/profiles/${OFFICE_A}/brand`);
     await expect(brand.getByTestId('brand-read-only')).toHaveText('Only a partner can edit');
     await expect(brand.getByLabel('Phone')).toBeDisabled();
-    await expect(brand.getByRole('textbox', { name: 'Brand colour' })).toBeDisabled();
+    // The colour became swatches plus Other colour (branding record, MUT-1883): every one is read-only.
+    const colour = brand.getByRole('group', { name: 'Brand colour' });
+    await expect(colour.getByRole('button')).not.toHaveCount(0);
+    for (const swatch of await colour.getByRole('button').all()) await expect(swatch).toBeDisabled();
+    await expect(colour.getByRole('textbox', { name: 'Other colour' })).toBeDisabled();
     await expect(brand.getByTestId('brand-save')).toBeDisabled();
   });
   await step('Open the Documents and Mail tabs', async () => {

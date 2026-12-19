@@ -214,7 +214,7 @@ test('a tool or feature page ends with one app action: a QR on a desktop, the ph
     const cta = page.locator('.site-cta[data-cta-placement="tool_result"]');
     await cta.scrollIntoViewIfNeeded();
     await expect(cta.locator('.site-cta-qr svg')).toBeVisible();
-    await expect(cta.locator('.site-cta-phone')).toBeHidden();
+    await expect(cta.locator('.site-cta-phone img.site-badge')).toHaveCount(2);
     await attachScreenshot(page, 'cta desktop');
   });
   await step('Open a feature page: the same action at the end of the page', async () => {
@@ -242,7 +242,7 @@ test('a tool or feature page ends with one app action: a QR on a desktop, the ph
         expect(await store.getAttribute('href')).toMatch(/mutaba3a-site-tool/);
         const badge = store.locator('img.site-badge');
         await expect(badge).toHaveAttribute('src', phone.os === 'ios' ? '/badges/app-store-en.svg' : '/badges/google-play-en.svg');
-        await expect(badge).toHaveAttribute('alt', new RegExp(SITE_COPY.en.cta.getApp));
+        await expect(badge).toHaveAttribute('alt', phone.os === 'ios' ? 'App Store' : 'Google Play');
         expect(await badge.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
         expect(await badge.evaluate((img: HTMLImageElement) => img.getBoundingClientRect().height)).toBeGreaterThanOrEqual(40);
         await expectNoHorizontalOverflow(mobile);

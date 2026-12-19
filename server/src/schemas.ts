@@ -8,6 +8,7 @@ import { OPT_OUT_MAILS } from './email/unsubscribe.js';
 import { NEWS_BODY_MAX, NEWS_SUBJECT_MAX } from './email/product-news.js';
 import { FEATURE_PROMPT_IDS } from './prompts/feature-catalog.js';
 import { readPhone } from './phone.js';
+import { BrandPageLayoutInputSchema } from './business-brand/page-layout.js';
 import { z } from '@hono/zod-openapi';
 import { PASSKEY_PROMPT_MAX_OFFERS } from './auth/passkey-prompt.js';
 import { CANCELLATION_COMMENT_MAX, CANCELLATION_REASONS } from './billing/retention.js';
@@ -8315,6 +8316,9 @@ export const LetterheadPreviewRequestSchema = z
     logo: z.enum(['current', 'none']).optional().openapi({ description: 'current (default) prints the saved logo' }),
     signature: z.enum(['current', 'none']).optional().openapi({ description: 'current (default) prints the saved signature image, under the signer name' }),
     stamp: z.enum(['current', 'none']).optional().openapi({ description: 'current (default) prints the saved stamp image' }),
+    pageLayout: BrandPageLayoutInputSchema.nullable()
+      .optional()
+      .openapi({ description: 'MUT-2106 (PAGE_LAYOUT; 422 PAGE_LAYOUT_OFF while it is off): an unsaved page layout to draw; null = the style’s own layout; absent = the profile’s saved one. The answer’s X-Page-Count is the sample’s page count. Since 1.496.0-mut2105.' }),
   })
   .openapi('LetterheadPreviewRequest');
 

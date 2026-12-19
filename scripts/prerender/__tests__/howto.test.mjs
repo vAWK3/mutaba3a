@@ -48,7 +48,9 @@ test('guide schema: Hebrew is all or nothing', () => {
 
 const WEB_GUIDES = [
   'accountant-access',
+  'add-a-client-and-read-a-statement',
   'add-a-co-owner',
+  'attach-a-receipt-on-the-portal',
   'books-check-after-upload',
   'connect-claude',
   'convert-between-currencies',
@@ -57,12 +59,14 @@ const WEB_GUIDES = [
   'issue-first-invoice',
   'owed-and-payments',
   'receipts-by-email',
+  'record-and-pay-a-bill',
   'record-income-and-expenses',
   'scan-a-receipt',
   'see-what-you-kept',
   'see-where-your-money-went',
   'share-a-bank-text',
   'tax-authority',
+  'use-mtb3a-on-the-web',
 ];
 
 test('the shipped guides parse, and the web guides (the three first ones and the thirteen promoted in MUT-672) are how-to pages (registry: only web guides)', () => {
