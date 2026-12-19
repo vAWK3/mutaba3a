@@ -1,3 +1,9 @@
+## 2026-12-19 - Website (MUT-2256, epic MUT-2248): places data file and build check
+
+- Why: the places module (MUT-2273) may state only sourced facts; the door and the 14 files come first.
+- Changed: `src/content/places/placeSchema.ts` (official hosts gov.il / muni.il, population only from cbs.gov.il, 12-month freshness, neutral wording, a place is listed only with 3 fresh facts), 14 place files (names ar/he/en and authority, `facts: {}`, `listed: false`), `structuredPlaces` in the prerender feeds Organization `areaServed` once a place is listed. Test: `scripts/prerender/__tests__/places.test.mjs`.
+- Not done: the official-source lookups (gov.il office finder returns 403 to plain requests; a real-browser pass per town is still owed), so no fact is stated and no place is listed.
+
 ## 2026-12-19 - Website (MUT-2262, epic MUT-2248): structured data v2 (ADR-660)
 
 - Why: the site should describe MTB3A as an entity assistants can trust, from what the page shows.
