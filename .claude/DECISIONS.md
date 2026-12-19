@@ -12257,7 +12257,7 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 ## ADR-694: Tax Answers Publish Without a Named Reviewer Until the Accountant Is Named (MUT-2254, MUT-2255, 2026-12-19)
 
-**Decision.** Basel decided to publish the five tax answers (VAT rate, end of month + 60 is a product answer and unaffected, allocation number, licensed or exempt dealer, exempt ceiling, receipt or tax invoice) before a reviewer is named, so the new home can go live. Status `published` (tax kind only): shown with its official source and "Last updated {date}", no reviewer line, in FAQPage and `llms-full.txt` as "Last updated". The place answer (which tax office) stays `draft` until the places lookup (MUT-2261) is built.
+**Decision.** Basel decided to publish the five tax answers (VAT rate, allocation number, licensed or exempt dealer, exempt dealer ceiling, receipt or tax invoice) before a reviewer is named, so the new home can go live. Status `published` (tax kind only): shown with its official source and "Last updated {date}", no reviewer line, in FAQPage and `llms-full.txt` as "Last updated". The place answer (which tax office) stays `draft` until the places lookup (MUT-2261) is built.
 **Overrides.** ADR-660's rule that a tax answer without a named reviewer is not built. Everything else in ADR-660 stands.
 **Ends.** Tuesday 2026-12-22, after Monday's accountant meeting: name the reviewer, set each answer to `reviewed` with `reviewer` and the review date, and drop `published` if no answer uses it. Tracked as a Jira tech-debt Task under MUT-804.
 **Why it is acceptable.** The five answers cite the Tax Authority, and print no figure that can age (the exempt ceiling and the allocation threshold point to the Authority's page).
