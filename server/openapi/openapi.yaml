@@ -22520,6 +22520,76 @@ components:
             - current
             - none
           description: current (default) prints the saved stamp image
+        pageLayout:
+          type: object
+          nullable: true
+          properties:
+            pageSize:
+              type: string
+              enum:
+                - A4
+                - LETTER
+            marginTop:
+              type: number
+              minimum: 0.5
+              maximum: 5
+              description: cm, 0.5–5, rounded to 0.1
+            marginBottom:
+              type: number
+              minimum: 0.5
+              maximum: 5
+              description: cm, 0.5–5, rounded to 0.1
+            marginLeft:
+              type: number
+              minimum: 0.5
+              maximum: 5
+              description: cm, 0.5–5, rounded to 0.1
+            marginRight:
+              type: number
+              minimum: 0.5
+              maximum: 5
+              description: cm, 0.5–5, rounded to 0.1
+            bodyFont:
+              type: string
+              enum:
+                - Sans
+                - Serif
+                - Plex
+            headingFont:
+              type: string
+              enum:
+                - Sans
+                - Serif
+                - Plex
+            baseFontSize:
+              type: number
+              minimum: 8
+              maximum: 16
+              description: pt, 8–16, rounded to 0.5
+            lineHeight:
+              type: number
+              minimum: 1
+              maximum: 2
+              description: line height, 1–2, rounded to 0.1
+            headingScale:
+              type: string
+              enum:
+                - COMPACT
+                - STANDARD
+                - FORMAL
+          required:
+            - pageSize
+            - marginTop
+            - marginBottom
+            - marginLeft
+            - marginRight
+            - bodyFont
+            - headingFont
+            - baseFontSize
+            - lineHeight
+            - headingScale
+          additionalProperties: false
+          description: "MUT-2106 (PAGE_LAYOUT; 422 PAGE_LAYOUT_OFF while it is off): an unsaved page layout to draw; null = the style’s own layout; absent = the profile’s saved one. The answer’s X-Page-Count is the sample’s page count. Since 1.496.0-mut2105."
       required:
         - style
         - language
@@ -66064,7 +66134,7 @@ paths:
       tags:
         - Issuing
       summary: The PDF a sample document prints like with these unsaved letterhead choices
-      description: "MUT-1615 (DOCUMENT_LOOK_V2; 404 while it is off). A fixed sample, marked as a draft: the profile's saved business details (or a neutral sample), the posted style, accent, language, signer name and sign-by-hand line, and its saved logo, signature and stamp unless `none`. It takes no number, counts no copy and is never signed. Since 1.374.0-mut1615."
+      description: "MUT-1615 (DOCUMENT_LOOK_V2; 404 while it is off). A fixed sample, marked as a draft: the profile's saved business details (or a neutral sample), the posted style, accent, language, signer name and sign-by-hand line, and its saved logo, signature and stamp unless `none`. It takes no number, counts no copy and is never signed. Since 1.374.0-mut1615. MUT-2106: in the posted `pageLayout` (unsaved; null = the style’s own; absent = the saved one); `X-Page-Count` is its page count."
       security:
         - session: []
         - deviceSession: []
@@ -66078,6 +66148,13 @@ paths:
       responses:
         "200":
           description: The PDF
+          headers:
+            x-page-count:
+              schema:
+                type: string
+                description: "MUT-2106: the sample’s page count"
+              required: true
+              description: "MUT-2106: the sample’s page count"
           content:
             application/pdf:
               schema:

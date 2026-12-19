@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cmToPt, nativeLayoutOf, nativePageLayout, ptToCm } from '../native.js';
+import { cmToPt, ptToCm } from '../geometry.js';
+import { nativeLayoutOf, nativePageLayout } from '../native.js';
 
 /** MUT-2298 (ADR-700 d2): each style's own layout, as data and as the page layout record GET /v1/business-brand shows. */
 

@@ -1,3 +1,4 @@
+import { scaled, type ResolvedLayout } from '../../doc-layout/resolve.js';
 import { fontRuns, type PdfFontFamily } from '../../pdf/fonts.js';
 import { withIqr } from './iqr-block.js';
 import { ACCENTS, type AccentKey } from '../types.js';
@@ -68,6 +69,16 @@ export interface LookKit {
   label(value: string, style?: Node): Node;
   /** Cells in logical order, laid out start to end. */
   row(cells: Node[], gap?: number, style?: Node): Node;
+  /** MUT-2106 (ADR-700): the page the document prints on. */
+  layout: ResolvedLayout;
+  /** The first font of the body chain (the document's default font). */
+  bodyFont: PdfFontFamily;
+  /** A text size of the style scaled to the layout's base (to a quarter point); untouched on the native layout. */
+  sz(n: number): number;
+  /** A heading, title or name size: `sz` times the heading factor. */
+  hz(n: number): number;
+  /** A fixed column width scaled with the text, never past `max`. */
+  wz(n: number, max?: number): number;
 }
 
 /**
@@ -83,7 +94,7 @@ export const isolateNeutrals = (text: string): string[] => text.split(NEUTRAL_MA
 /** Hebrew or Arabic letters: a value printed as words in the document's direction, not as a left-to-right run. */
 export const hasRtlLetters = (value: string): boolean => /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]/u.test(value);
 
-export function lookKit(vm: PdfViewModel, accent: AccentKey, fonts: LookFonts): LookKit {
+export function lookKit(vm: PdfViewModel, accent: AccentKey, fonts: LookFonts, layout: ResolvedLayout): LookKit {
   const p = palette(accent);
   const rtl = vm.rtl;
   const start = rtl ? 'right' : 'left';
@@ -100,8 +111,13 @@ export function lookKit(vm: PdfViewModel, accent: AccentKey, fonts: LookFonts): 
     text: (value, style = {}) => ({ text: runs(value, fonts.body), alignment: start, baseDirection: dir, color: p.ink, ...style }),
     head: (value, style = {}) => ({ text: runs(value, fonts.head), alignment: start, baseDirection: dir, color: p.ink, bold: true, ...style }),
     num: (value, style = {}) => ({ text: runs(value, numChain), alignment: start, baseDirection: 'ltr', color: p.ink, ...style }),
-    label: (value, style = {}) => k.text(value, { fontSize: 7.5, color: p.muted, ...style }),
+    label: (value, style = {}) => k.text(value, { fontSize: k.sz(7.5), color: p.muted, ...style }),
     row: (cells, gap = 12, style = {}) => ({ columns: rtl ? [...cells].reverse() : cells, columnGap: gap, ...style }),
+    layout,
+    bodyFont: fonts.body[0]!,
+    sz: (n) => scaled(n, layout.k),
+    hz: (n) => scaled(n, layout.k * layout.heading),
+    wz: (n, max = Number.POSITIVE_INFINITY) => Math.min(scaled(n, layout.k), max),
   };
   return k;
 }
@@ -132,7 +148,7 @@ export function panel(k: LookKit, stack: Node[], opts: { fill?: string; outline?
 export function tag(k: LookKit, opts: { fill: string; color: string; size?: number }): Node {
   return {
     width: 'auto',
-    table: { body: [[k.text(k.vm.mark, { bold: true, fontSize: opts.size ?? 8, color: opts.color, noWrap: true, alignment: 'center' })]] },
+    table: { body: [[k.text(k.vm.mark, { bold: true, fontSize: k.sz(opts.size ?? 8), color: opts.color, noWrap: true, alignment: 'center' })]] },
     rtl: k.rtl,
     layout: { ...NO_LINES, fillColor: () => opts.fill, paddingLeft: () => 6, paddingRight: () => 6, paddingTop: () => 1, paddingBottom: () => 1 },
   };
@@ -151,7 +167,7 @@ export function heading(k: LookKit, opts: { size: number; color?: string; tag: N
     ],
     opts.size * 0.3,
   );
-  return { stack: [title, ...(vm.legalTitle ? [k.text(vm.legalTitle, { fontSize: 9, color: opts.legalColor ?? k.p.muted })] : [])] };
+  return { stack: [title, ...(vm.legalTitle ? [k.text(vm.legalTitle, { fontSize: k.sz(9), color: opts.legalColor ?? k.p.muted })] : [])] };
 }
 
 /** The business's name, id, address and contact lines. */
@@ -174,8 +190,8 @@ export function customerBlock(k: LookKit): Node {
   if (!c) return { text: '' };
   return {
     stack: [
-      k.text(k.vm.labels.billTo, { bold: true, fontSize: 8, color: k.p.accent, margin: [0, 0, 0, 3] }),
-      k.text(c.name, { bold: true, fontSize: 11 }),
+      k.text(k.vm.labels.billTo, { bold: true, fontSize: k.hz(8), color: k.p.accent, margin: [0, 0, 0, 3] }),
+      k.text(c.name, { bold: true, fontSize: k.hz(11) }),
       ...(c.attn ? [k.text(c.attn)] : []),
       ...(c.idLine ? [k.text(c.idLine)] : []),
       ...(c.address ? [k.text(c.address)] : []),
@@ -185,13 +201,13 @@ export function customerBlock(k: LookKit): Node {
 
 /** Modern's "From": the business with every contact line (spike gap 9). */
 export function fromBlock(k: LookKit): Node {
-  return { stack: [k.text(k.vm.labels.from, { bold: true, fontSize: 8, color: k.p.accent, margin: [0, 0, 0, 3] }), businessBlock(k, { nameSize: 10.5 })] };
+  return { stack: [k.text(k.vm.labels.from, { bold: true, fontSize: k.hz(8), color: k.p.accent, margin: [0, 0, 0, 3] }), businessBlock(k, { nameSize: k.hz(10.5) })] };
 }
 
 /** Date, due date, allocation number, the original it refers to: label at the start, value at the end of the column. */
 export function metaTable(k: LookKit): Node {
   return {
-    table: { widths: ['auto', '*'], body: k.vm.meta.map((m) => [k.label(m.label, { fontSize: 8.5 }), k.num(m.value, { bold: true, alignment: k.end })]) },
+    table: { widths: ['auto', '*'], body: k.vm.meta.map((m) => [k.label(m.label, { fontSize: k.sz(8.5) }), k.num(m.value, { bold: true, alignment: k.end })]) },
     rtl: k.rtl,
     layout: { ...NO_LINES, paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 1, paddingBottom: () => 1 },
   };
@@ -201,7 +217,7 @@ export function metaTable(k: LookKit): Node {
 export function figuresStrip(k: LookKit): Node {
   const cells = [...k.vm.meta, ...(k.vm.grand ? [k.vm.grand] : [])].slice(-4);
   return {
-    table: { widths: cells.map(() => '*'), body: [cells.map((m) => ({ stack: [k.label(m.label), k.num(m.value, { bold: true, fontSize: 11 })] }))] },
+    table: { widths: cells.map(() => '*'), body: [cells.map((m) => ({ stack: [k.label(m.label), k.num(m.value, { bold: true, fontSize: k.sz(11) })] }))] },
     rtl: k.rtl,
     layout: { hLineWidth: () => 0, vLineWidth: (i: number, node: { table: { widths: unknown[] } }) => (i === 0 || i === node.table.widths.length ? 0 : 0.5), vLineColor: () => k.p.hair, fillColor: () => k.p.tint, paddingLeft: () => 8, paddingRight: () => 8, paddingTop: () => 6, paddingBottom: () => 6 },
   };
@@ -218,7 +234,7 @@ export function linesTable(k: LookKit, look: TableLook): Node | null {
   if (!vm.lines.length) return null;
   const l = vm.labels;
   const headColor = look.header === 'solid' ? p.white : p.ink;
-  const th = (value: string, numeric: boolean) => k.text(value, { bold: true, fontSize: 8, color: headColor, ...(numeric ? { alignment: 'right' } : {}) });
+  const th = (value: string, numeric: boolean) => k.text(value, { bold: true, fontSize: k.sz(8), color: headColor, ...(numeric ? { alignment: 'right' } : {}) });
   // MUT-2143 (ADR-639): a delivery note: # · description · qty · unit, and the price columns only when it has prices.
   const unit = vm.delivery !== null;
   const prices = !vm.delivery || vm.delivery.pricesShown;
@@ -231,7 +247,7 @@ export function linesTable(k: LookKit, look: TableLook): Node | null {
     ...(prices ? [k.num(line.unitPrice, { alignment: 'right' }), k.num(line.amount, { alignment: 'right' })] : []),
   ]);
   const padding = look.rows === 'airy' ? 6 : 5;
-  const widths = [18, '*', 40, ...(unit ? [56] : []), ...(prices ? [70, 78] : [])];
+  const widths = fixedWidths(k, [18, '*', 40, ...(unit ? [56] : []), ...(prices ? [70, 78] : [])]);
   return {
     table: { headerRows: 1, dontBreakRows: true, widths, body: [head, ...body] },
     rtl: k.rtl,
@@ -249,7 +265,22 @@ export function linesTable(k: LookKit, look: TableLook): Node | null {
   };
 }
 
+/** Share of the content width the lines table's fixed columns may take, so the description keeps room at any size. */
+const FIXED_COLUMNS_MAX_SHARE = 0.62;
+
+/** The fixed columns scaled with the text, shrunk together when they would leave the description too little room. */
+function fixedWidths(k: LookKit, widths: Array<number | '*'>): Array<number | '*'> {
+  if (k.layout.native) return widths;
+  const grown = widths.map((w) => (w === '*' ? w : k.wz(w)));
+  const fixed = grown.reduce<number>((sum, w) => sum + (w === '*' ? 0 : w), 0);
+  const room = k.layout.contentWidth * FIXED_COLUMNS_MAX_SHARE;
+  return fixed <= room ? grown : grown.map((w) => (w === '*' ? w : Math.floor((w * room) / fixed)));
+}
+
 export type TotalsLook = 'tint' | 'solid';
+
+/** Share of the content width the totals panel may take at a large text size. */
+const TOTALS_MAX_SHARE = 0.8;
 
 /** The totals panel at the end side: net, VAT, the grand total emphasised with its currency. */
 export function totalsPanel(k: LookKit, look: TotalsLook, width = 220): Node | null {
@@ -258,10 +289,10 @@ export function totalsPanel(k: LookKit, look: TotalsLook, width = 220): Node | n
   if (!vm.grand) return null;
   const rows = vm.totals.map((t) => [k.text(t.label), k.num(t.value, { alignment: k.end })]);
   const grandColor = look === 'solid' ? p.white : p.ink;
-  const grand = [k.text(vm.grand.label, { bold: true, fontSize: 12, color: grandColor }), k.num(vm.grand.value, { bold: true, fontSize: 12.5, color: grandColor, alignment: k.end })];
+  const grand = [k.text(vm.grand.label, { bold: true, fontSize: k.sz(12), color: grandColor }), k.num(vm.grand.value, { bold: true, fontSize: k.sz(12.5), color: grandColor, alignment: k.end })];
   const g = rows.length;
   const table = {
-    width,
+    width: k.layout.native ? width : Math.min(k.wz(width), k.layout.contentWidth * TOTALS_MAX_SHARE),
     stack: [
       {
         table: { widths: ['*', 'auto'], body: [...rows, grand] },
@@ -307,7 +338,7 @@ export type PanelLook = 'tint' | 'plain';
 export function transferPanel(k: LookKit, look: PanelLook): Node | null {
   const t = k.vm.transfer;
   if (!t) return null;
-  const stack = [k.text(t.heading, { bold: true, fontSize: 8, color: k.p.accent, margin: [0, 0, 0, 4] }), labelledGrid(k, t.rows)];
+  const stack = [k.text(t.heading, { bold: true, fontSize: k.hz(8), color: k.p.accent, margin: [0, 0, 0, 4] }), labelledGrid(k, t.rows)];
   return { unbreakable: true, ...panel(k, stack, look === 'tint' ? { fill: k.p.tint } : { padding: 1 }) };
 }
 
@@ -321,13 +352,13 @@ export function paymentPanel(k: LookKit, look: PanelLook): Node | null {
 
 export function notesBlock(k: LookKit): Node | null {
   if (!k.vm.notes) return null;
-  return { stack: [k.text(k.vm.labels.notes, { bold: true, fontSize: 8, color: k.p.muted, margin: [0, 0, 0, 2] }), k.text(k.vm.notes)] };
+  return { stack: [k.text(k.vm.labels.notes, { bold: true, fontSize: k.hz(8), color: k.p.muted, margin: [0, 0, 0, 2] }), k.text(k.vm.notes)] };
 }
 
 /** MUT-662: a payment request's framed "not a tax invoice" line, right under the heading. */
 export function noticeBox(k: LookKit): Node | null {
   if (!k.vm.notice) return null;
-  return panel(k, [k.text(k.vm.notice, { bold: true, fontSize: 10, alignment: 'center', color: k.p.accent })], { outline: k.p.accent, padding: 5 });
+  return panel(k, [k.text(k.vm.notice, { bold: true, fontSize: k.sz(10), alignment: 'center', color: k.p.accent })], { outline: k.p.accent, padding: 5 });
 }
 
 const SIGNATURE_FIT: [number, number] = [120, 40];
@@ -349,8 +380,8 @@ export function signatureArea(k: LookKit, sig: PdfSignature): Node {
         [
           {
             stack: [
-              k.text(sig.digital.state === 'signed' ? `${sig.digital.label} · ${sig.digital.date}` : sig.digital.label, { bold: true, fontSize: 8.5, color: p.accent }),
-              ...(sig.digital.state === 'signed' && sig.digital.name ? [k.text(sig.digital.name, { fontSize: 8, color: p.muted })] : []),
+              k.text(sig.digital.state === 'signed' ? `${sig.digital.label} · ${sig.digital.date}` : sig.digital.label, { bold: true, fontSize: k.sz(8.5), color: p.accent }),
+              ...(sig.digital.state === 'signed' && sig.digital.name ? [k.text(sig.digital.name, { fontSize: k.sz(8), color: p.muted })] : []),
             ],
           },
         ],
@@ -361,7 +392,7 @@ export function signatureArea(k: LookKit, sig: PdfSignature): Node {
   };
   const parts: Array<{ node: Node; width: number; height: number }> = [];
   const image = imageNode(sig.image, SIGNATURE_FIT, { alignment: 'center' });
-  if (image) parts.push({ width: SIGNATURE_WIDTH, height: SIGNATURE_FIT[1] + (sig.signerName ? 13 : 0), node: { stack: [image, ...(sig.signerName ? [k.text(sig.signerName, { bold: true, fontSize: 8.5, alignment: 'center', margin: [0, 2, 0, 0] })] : [])] } });
+  if (image) parts.push({ width: SIGNATURE_WIDTH, height: SIGNATURE_FIT[1] + (sig.signerName ? 13 : 0), node: { stack: [image, ...(sig.signerName ? [k.text(sig.signerName, { bold: true, fontSize: k.sz(8.5), alignment: 'center', margin: [0, 2, 0, 0] })] : [])] } });
   const stamp = imageNode(sig.stamp, STAMP_FIT, { alignment: 'center' });
   if (stamp) parts.push({ width: STAMP_FIT[0], height: STAMP_FIT[1], node: stamp });
   const hand = (label: string) => ({ width: HAND_WIDTH, height: 46, node: { stack: [{ canvas: [{ type: 'line', x1: 0, y1: 34, x2: HAND_WIDTH, y2: 34, lineWidth: 0.75, lineColor: p.ink }] }, k.label(label, { alignment: 'center', margin: [0, 3, 0, 0] })] } });
@@ -375,7 +406,7 @@ export function signatureArea(k: LookKit, sig: PdfSignature): Node {
     { width: '*', stack: [markTable], margin: [0, tallest - MARK_HEIGHT, 0, 0] },
     ...parts.map((x) => ({ width: x.width, stack: [x.node], margin: [0, tallest - x.height, 0, 0] })),
   ];
-  return { unbreakable: true, ...k.row(cells, 14), margin: [0, 6, 0, 0] };
+  return { unbreakable: true, ...k.row(cells, 14), margin: [0, 6, 0, 0], ...(k.layout.native ? {} : { id: KEEP_WHOLE_END_ID }) };
 }
 
 /** The registration line every footer and Minimal's footer band carries: name · id · address · contact, as filled. */
@@ -400,6 +431,13 @@ export function background(spec: FurnitureSpec) {
   };
 }
 
+/**
+ * MUT-2106: the furniture's text keeps its size at any layout, so it always fits its band (the footer) or the top
+ * margin (the running header).
+ */
+export const BAND_TEXT = 7;
+const RUNNING_HEADER_TEXT = 8.5;
+
 /** Room for "Issued with MTB3A" and "page x of y", one under the other. */
 const FOOTER_END_WIDTH = 90;
 
@@ -407,51 +445,80 @@ const FOOTER_END_WIDTH = 90;
  * The footer over its band: the registration line (or Minimal's full details) at the start, "Issued with MTB3A · page
  * x of y" at the end. `bottom` is the page's bottom margin; the band is the last `band` points of it.
  */
-export function footerOverBand(k: LookKit, opts: { bottom: number; band: number; side: number; accentColor: string; lines: Node[] }) {
+export function footerOverBand(k: LookKit, opts: { bottom: number; band: number; left: number; right: number; accentColor: string; lines: Node[] }) {
   return (page: number, of: number): Node => ({
     ...k.row(
       [
         { width: '*', stack: opts.lines },
-        { width: FOOTER_END_WIDTH, stack: [k.text(k.vm.footer, { fontSize: 7, color: opts.accentColor, alignment: k.end }), k.text(k.vm.labels.page(page, of), { fontSize: 7, color: opts.accentColor, alignment: k.end })] },
+        { width: FOOTER_END_WIDTH, stack: [k.text(k.vm.footer, { fontSize: BAND_TEXT, color: opts.accentColor, alignment: k.end }), k.text(k.vm.labels.page(page, of), { fontSize: BAND_TEXT, color: opts.accentColor, alignment: k.end })] },
       ],
       16,
     ),
-    margin: [opts.side, opts.bottom - opts.band + 9, opts.side, 0],
+    margin: [opts.left, opts.bottom - opts.band + 9, opts.right, 0],
   });
 }
 
 /** Page 2 onwards: a compact running header (business name, title + number, "continued") in the top margin. */
-export function runningHeader(k: LookKit, opts: { side: number; top: number; color: string }) {
+export function runningHeader(k: LookKit, opts: { left: number; right: number; top: number; color: string }) {
   return (page: number): Node | null => {
     if (page === 1) return null;
     const { vm } = k;
     return {
       ...k.row(
         [
-          { ...k.text(vm.issuer.name, { bold: true, fontSize: 8.5, color: opts.color }), width: '*' },
-          { ...k.text(vm.title, { bold: true, fontSize: 8.5, color: opts.color }), width: 'auto' },
-          { ...k.num(vm.number, { bold: true, fontSize: 8.5, color: opts.color }), width: 'auto' },
-          { ...k.text(vm.labels.continued, { fontSize: 8.5, color: opts.color }), width: 'auto' },
+          { ...k.text(vm.issuer.name, { bold: true, fontSize: RUNNING_HEADER_TEXT, color: opts.color }), width: '*' },
+          { ...k.text(vm.title, { bold: true, fontSize: RUNNING_HEADER_TEXT, color: opts.color }), width: 'auto' },
+          { ...k.num(vm.number, { bold: true, fontSize: RUNNING_HEADER_TEXT, color: opts.color }), width: 'auto' },
+          { ...k.text(vm.labels.continued, { fontSize: RUNNING_HEADER_TEXT, color: opts.color }), width: 'auto' },
         ],
         6,
       ),
-      margin: [opts.side, opts.top, opts.side, 0],
+      margin: [opts.left, opts.top, opts.right, 0],
     };
   };
+}
+
+/** The node id of the closing group (styles.ts) that a custom layout keeps whole when it fits, and of its last row. */
+const KEEP_WHOLE_ID = 'closing';
+const KEEP_WHOLE_END_ID = 'closing-end';
+/** Past this share of the page a split group moves to the next page (at the very top it would only split again). */
+const KEEP_WHOLE_FROM = 0.05;
+
+interface BreakNode {
+  id?: string;
+  pageNumbers?: number[];
+  startPosition?: { verticalRatio?: number; pageInnerHeight?: number };
+}
+
+/** The signature row's height at most (the 80 pt stamp, its margin and the label under a hand line). */
+const SIGNATURE_ROW_MAX = 100;
+
+/**
+ * MUT-2106 (AC6): pdfmake's hook: the closing group starts a new page when it would split there. pdfmake-rtl passes
+ * the node and a query object, and records the unbreakable signature row where it began before moving it on, so a
+ * row that starts too low to fit (or already on the next page) means the group splits.
+ */
+function keepWhole(node: BreakNode, nodes: { getFollowingNodesOnPage: () => BreakNode[]; getNodesOnNextPage: () => BreakNode[] }): boolean {
+  if (node.id !== KEEP_WHOLE_ID || (node.startPosition?.verticalRatio ?? 0) <= KEEP_WHOLE_FROM) return false;
+  if ((node.pageNumbers?.length ?? 0) > 1 || nodes.getNodesOnNextPage().some((n) => n.id === KEEP_WHOLE_END_ID)) return true;
+  const end = nodes.getFollowingNodesOnPage().find((n) => n.id === KEEP_WHOLE_END_ID);
+  const inner = end?.startPosition?.pageInnerHeight ?? 0;
+  return end !== undefined && inner > 0 && (end.startPosition?.verticalRatio ?? 0) * inner + SIGNATURE_ROW_MAX > inner;
 }
 
 /** The document-level frame: page, fonts, direction, the draft watermark in the accent, the background and footer. */
 export function lookFrame(k: LookKit, opts: { font: PdfFontFamily; content: Array<Node | null>; margins: [number, number, number, number]; background: ReturnType<typeof background>; footer: ReturnType<typeof footerOverBand>; header: ReturnType<typeof runningHeader> }): Node {
   const { vm, p } = k;
   return {
-    pageSize: 'A4',
+    pageSize: k.layout.pageSize,
     pageMargins: opts.margins,
-    defaultStyle: { font: opts.font, fontSize: 9.5, baseDirection: vm.rtl ? 'rtl' : 'ltr', color: p.ink, lineHeight: 1.3 },
+    defaultStyle: { font: opts.font, fontSize: k.layout.base, baseDirection: vm.rtl ? 'rtl' : 'ltr', color: p.ink, lineHeight: k.layout.lineHeight },
     ...(vm.isDraft ? { watermark: { text: vm.mark, color: p.accent, opacity: 0.06, bold: true, font: opts.font } } : {}),
     info: { title: `${vm.title} ${vm.number}`, creator: 'MTB3A', producer: 'MTB3A' },
     background: opts.background,
     header: opts.header,
     footer: opts.footer,
     content: withIqr(opts.content.filter((n): n is Node => n !== null), vm),
+    ...(k.layout.native ? {} : { pageBreakBefore: keepWhole }),
   };
 }
