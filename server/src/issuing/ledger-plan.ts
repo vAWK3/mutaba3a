@@ -175,8 +175,11 @@ export function fromEntryMode(entry: EntryState | null, docType: IssueDocumentIn
     if (entry.origin === 'ADJUSTMENT' && entry.creditedMinor === 0n) return 'take';
     return docType === 'TAX_INVOICE' ? 'link' : null;
   }
-  if (!entry.posted || entry.origin !== 'CAPTURE') return null;
+  if (!entry.posted || (entry.origin !== 'CAPTURE' && entry.origin !== 'INTEGRATION')) return null;
   if (docType !== 'TAX_INVOICE_RECEIPT' && docType !== 'RECEIPT') return null;
+  // MUT-668 (ADR-270 d5): money the API or a connected app recorded keeps its origin: the document is linked, never takes it
+  // over, so the app that owns it still reads it as its own (and, with a document on it, can no longer change it: HAS_DOCUMENT).
+  if (entry.origin === 'INTEGRATION') return 'link';
   if (entry.allocatedMinor === 0n && (entry.customerId || docType === 'RECEIPT')) return 'take';
   return 'link';
 }

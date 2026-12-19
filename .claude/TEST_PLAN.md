@@ -7015,3 +7015,4 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Portal: `components/__tests__/{withholding.test.ts,RecordPaymentDrawer.withholding.test.tsx}`, `pages/views/__tests__/WithholdingCard.test.tsx`.
 - Release QA: `@portal.withholding.settle-owed`, `@portal.withholding.report`, phone `ios.recent.withholding` (written, not run).
 
+- MUT-668: `server/src/__tests__/routes-issuing-api-payment.test.ts` (API payment listed issuable, receipt and invoice-receipt issue, origin kept, reverse/correct 409 HAS_DOCUMENT, no second document); `fromEntryMode` and `documentsDue` unit cases for INTEGRATION. QA `@portal.documents-due.api-payment-issuable` (written, not run).

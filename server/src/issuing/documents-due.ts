@@ -288,13 +288,14 @@ function paymentItem(p: DuePaymentInput, kind: DueKind, amountMinor: bigint, lin
     amountMinor,
     currency: p.currency,
     date: p.receivedOn,
-    linkOnly,
+    // MUT-668: money an app recorded (INTEGRATION) is only ever linked to its document, never taken over.
+    linkOnly: linkOnly || p.origin === 'INTEGRATION',
     ...outcome(reason),
   };
 }
 
 function paymentReason(input: DueContext, p: DuePaymentInput): DueReason | null {
-  return currencyReason(input, p.currency) ?? (p.origin === 'CAPTURE' ? null : 'RECORDED_ELSEWHERE');
+  return currencyReason(input, p.currency) ?? (p.origin === 'CAPTURE' || p.origin === 'INTEGRATION' ? null : 'RECORDED_ELSEWHERE');
 }
 
 /**
