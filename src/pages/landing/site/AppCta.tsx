@@ -22,8 +22,9 @@ export function AppCta({ kind, placement, tool }: { kind: SiteKind; placement: C
   const copy = SITE_COPY[language].cta;
   const [os, setOs] = useState<Os>(null);
   const seen = useRef<HTMLDivElement>(null);
-  const ios = storeLinkUrl(MOBILE_APP_LINKS.ios, CAMPAIGN[kind]);
-  const android = storeLinkUrl(MOBILE_APP_LINKS.android, CAMPAIGN[kind]);
+  // MUT-2267: the Play referrer names this page (utm_source=site, utm_medium=<kind>); the App Store link carries ct (and pt once set)
+  const ios = storeLinkUrl(MOBILE_APP_LINKS.ios, CAMPAIGN[kind], kind);
+  const android = storeLinkUrl(MOBILE_APP_LINKS.android, CAMPAIGN[kind], kind);
   const portalUrl = hostedPortalUrl();
   const qr = useMemo(() => renderSVG(qrTarget(kind), { border: 1 }), [kind]);
 

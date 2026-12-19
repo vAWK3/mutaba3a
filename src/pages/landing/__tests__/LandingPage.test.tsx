@@ -240,7 +240,7 @@ describe('LandingPage phone and portal (MUT-173)', () => {
     expect(ios.getAttribute('rel')).toContain('noopener');
     expect(within(stores()).getByRole('link', { name: 'Google Play' })).toHaveAttribute(
       'href',
-      'https://play.google.com/store/apps/details?id=com.barmajiyat.mutaba3a&referrer=utm_source%3Dmutaba3a%26utm_medium%3Dweb%26utm_campaign%3Dmutaba3a-landing',
+      'https://play.google.com/store/apps/details?id=com.barmajiyat.mutaba3a&referrer=utm_source%3Dsite%26utm_medium%3Dhome%26utm_campaign%3Dmutaba3a-landing',
     );
     expect(within(stores()).getAllByRole('link')).toHaveLength(2);
     expect(stores().textContent).not.toMatch(/coming soon/);

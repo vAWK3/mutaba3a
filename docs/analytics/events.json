@@ -180,7 +180,11 @@
     },
     "app_first_opened": {
       "emitters": ["ios", "android"],
-      "description": "Sent once per signed-in person on this phone, right after their first opt-in (which may come later, from Settings). The 'already sent' flag is cleared with the other flags on sign-out or account switch. Nothing is sent before a person opts in, so earlier opens are never counted."
+      "description": "Sent once per signed-in person on this phone, right after their first opt-in (which may come later, from Settings). The 'already sent' flag is cleared with the other flags on sign-out or account switch. Nothing is sent before a person opts in, so earlier opens are never counted. MUT-2267 (contract 2.211.0): optional install_source and install_from from the install's campaign (Android: the Play install referrer the website's badges write, utm_source=site&utm_medium=<page>); absent when the phone cannot tell.",
+      "properties": {
+        "install_source": { "type": "enum", "values": ["site", "store", "other"], "description": "MUT-2267: where the install came from: a website store badge (site), the store's own search or listing (store), anything else (other). Optional." },
+        "install_from": { "type": "enum", "values": ["home", "tool", "feature", "blog", "answer"], "description": "MUT-2267: the website page kind whose badge led to the install; only with install_source=site. Optional." }
+      }
     },
     "quick_surface_opened": {
       "emitters": ["ios", "android"],

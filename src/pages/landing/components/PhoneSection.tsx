@@ -25,7 +25,7 @@ function StoreEntry({ platform }: { platform: Platform }) {
   const link = MOBILE_APP_LINKS[platform];
   const Icon = ICONS[platform];
   const name = t(`${T}.platform.${platform}`);
-  const url = storeLinkUrl(link, 'mutaba3a-landing');
+  const url = storeLinkUrl(link, 'mutaba3a-landing', 'home');
 
   if (url) {
     return (
