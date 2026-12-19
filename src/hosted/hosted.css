@@ -1635,6 +1635,19 @@ a.hp-glance-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-consent-name { font-weight: var(--weight-semibold); }
 .hp-consent-scopes { margin: 0; padding-inline-start: var(--space-5); display: grid; gap: var(--space-1); }
 .hp-consent-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+/* MUT-2237 (wireframe B): the unverified app's own first step, the step count, the app mark placeholder and the access choice. */
+.hp-consent-step { justify-self: end; font-size: var(--text-label); color: var(--muted); font-variant-numeric: tabular-nums; }
+.hp-consent-warn { display: grid; justify-items: center; text-align: center; gap: var(--space-2); }
+.hp-consent-warn > * { margin: 0; }
+.hp-consent-warn-icon { inline-size: 40px; block-size: 40px; color: var(--warning); }
+.hp-consent-who { display: flex; gap: var(--space-2); align-items: center; margin: 0; }
+.hp-consent-who > p { margin: 0; }
+.hp-consent-app-mark { flex: none; inline-size: 40px; block-size: 40px; border-radius: var(--radius-md); border: 1.5px dashed var(--border-strong); }
+.hp-consent-ask { font-weight: var(--weight-semibold); text-align: center; }
+.hp-consent-badge { justify-self: start; }
+.hp-consent-legend { margin: 0 0 var(--space-2); font-size: var(--text-label); font-weight: var(--weight-semibold); color: var(--muted); }
+.hp-consent-actions-even .btn { flex: 1; }
+.hp-consent h1:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
 .hp-owner-action { flex: none; min-height: 44px; padding-inline: var(--space-2); justify-self: start; }
 .hp-owner-confirm { margin-block: var(--space-2); }
 .hp-owner-add { margin: 0; }

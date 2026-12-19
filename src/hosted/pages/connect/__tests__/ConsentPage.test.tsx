@@ -36,8 +36,9 @@ describe('consent page (MUT-434)', () => {
     expect(await screen.findByRole('heading', { name: 'Connect an app' })).toBeInTheDocument();
     expect(screen.getByText('Claude')).toHaveAttribute('dir', 'auto');
     expect(screen.getByText('This is Claude, by Anthropic.')).toBeInTheDocument();
-    expect(screen.getByText(/See your profiles, clients/)).toBeInTheDocument();
-    expect(screen.getByText(/Add expenses to your inbox/)).toBeInTheDocument();
+    expect(screen.getByText('Sees your profiles, customers, categories, suppliers and expenses')).toBeInTheDocument();
+    expect(screen.getByText('Adds expenses to review')).toBeInTheDocument();
+    expect(screen.queryByText(/approve them in the chat/)).toBeNull();
   });
 
   it('Allow sends the browser to the agent with its code (AC1)', async () => {
@@ -45,7 +46,7 @@ describe('consent page (MUT-434)', () => {
     const { user, api } = portal(`/connect/approve?request=${REQUEST_ID}`);
     await user.click(await screen.findByRole('button', { name: 'Allow' }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith(CODE_REDIRECT));
-    expect(calls(api.calls, 'POST', `${PATH}/decision`).map((c) => c.body)).toEqual([{ decision: 'approve' }]);
+    expect(calls(api.calls, 'POST', `${PATH}/decision`).map((c) => c.body)).toEqual([{ decision: 'approve', scopes: ['read', 'write'] }]);
   });
 
   it('Deny sends access_denied back, and both buttons lock while deciding', async () => {
@@ -56,11 +57,92 @@ describe('consent page (MUT-434)', () => {
     expect(screen.getByRole('button', { name: 'Allow' })).toBeDisabled();
   });
 
-  it('warns about an unverified app and names where it sends you', async () => {
-    portal(`/connect/approve?request=${REQUEST_ID}`, { [`GET ${PATH}`]: () => ok(request({ client: { name: 'Claude', kind: 'DCR', trust: 'UNVERIFIED', redirectHost: 'evil.example' } })) });
-    const note = await screen.findByRole('note');
-    expect(note).toHaveTextContent('We couldn’t verify this app');
-    expect(note).toHaveTextContent('evil.example');
+  it('MUT-2237: Claude starts on Can read and add, and Can read narrows the grant to read only', async () => {
+    vi.spyOn(consentNavigation, 'assign').mockImplementation(() => undefined);
+    const { user, api } = portal(`/connect/approve?request=${REQUEST_ID}`);
+    expect(await screen.findByRole('radiogroup', { name: 'Access' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /Can read and add/ })).toBeChecked();
+    expect(screen.queryByText('Did you start this connection?')).toBeNull();
+    await user.click(screen.getByRole('radio', { name: /^Can read(?! and add)/ }));
+    await user.click(screen.getByRole('button', { name: 'Allow' }));
+    await waitFor(() => expect(calls(api.calls, 'POST', `${PATH}/decision`)).toHaveLength(1));
+    expect(calls(api.calls, 'POST', `${PATH}/decision`)[0]?.body).toEqual({ decision: 'approve', scopes: ['read'] });
+  });
+
+  it('MUT-2237: an app on this computer has no extra step, starts on Can read and add, and never sends acknowledgeUnverified', async () => {
+    vi.spyOn(consentNavigation, 'assign').mockImplementation(() => undefined);
+    const { user, api } = portal(`/connect/approve?request=${REQUEST_ID}`, { [`GET ${PATH}`]: () => ok(request({ client: { name: 'Claude Code', kind: 'DCR', trust: 'LOOPBACK', redirectHost: '127.0.0.1' } })) });
+    expect(await screen.findByText('This is an app on your own computer, such as Claude Code.')).toBeInTheDocument();
+    expect(screen.queryByText('Did you start this connection?')).toBeNull();
+    expect(screen.getByRole('radio', { name: /Can read and add/ })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Allow' }));
+    await waitFor(() => expect(calls(api.calls, 'POST', `${PATH}/decision`)).toHaveLength(1));
+    expect(calls(api.calls, 'POST', `${PATH}/decision`)[0]?.body).toEqual({ decision: 'approve', scopes: ['read', 'write'] });
+  });
+
+  it('MUT-2237: an app that asks only to read shows the read line, with no choice', async () => {
+    portal(`/connect/approve?request=${REQUEST_ID}`, { [`GET ${PATH}`]: () => ok(request({ scopes: ['read'] })) });
+    expect(await screen.findByText('Sees your profiles, customers, categories, suppliers and expenses')).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Access' })).toBeNull();
+  });
+
+  describe('an unverified app (MUT-2237, wireframe B)', () => {
+    const unverified = () => ok(request({ client: { name: 'Expense Helper', kind: 'DCR', trust: 'UNVERIFIED', redirectHost: 'evil.example' } }));
+
+    it('opens on its own step: the warning, where it sends you, and one question; no Allow yet', async () => {
+      portal(`/connect/approve?request=${REQUEST_ID}`, { [`GET ${PATH}`]: unverified });
+      expect(await screen.findByRole('heading', { name: 'Unverified app' })).toBeInTheDocument();
+      expect(screen.getByText('We couldn’t verify this app.')).toBeInTheDocument();
+      expect(screen.getByText(/Sends you back to/)).toHaveTextContent(/Sends you back to \u2068?evil\.example/);
+      expect(screen.getByText('Expense Helper')).toHaveAttribute('dir', 'auto');
+      expect(screen.getByText('Did you start this connection?')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull();
+    });
+
+    it('No, cancel denies', async () => {
+      const assign = vi.spyOn(consentNavigation, 'assign').mockImplementation(() => undefined);
+      const { user, api } = portal(`/connect/approve?request=${REQUEST_ID}`, { [`GET ${PATH}`]: unverified });
+      await user.click(await screen.findByRole('button', { name: 'No, cancel' }));
+      await waitFor(() => expect(assign).toHaveBeenCalledWith(DENY_REDIRECT));
+      expect(calls(api.calls, 'POST', `${PATH}/decision`).map((c) => c.body)).toEqual([{ decision: 'deny' }]);
+    });
+
+    it('Yes, next shows the consent card, still marked unverified, starting on Can read; Allow acknowledges', async () => {
+      const assign = vi.spyOn(consentNavigation, 'assign').mockImplementation(() => undefined);
+      const { user, api } = portal(`/connect/approve?request=${REQUEST_ID}`, { [`GET ${PATH}`]: unverified });
+      await user.click(await screen.findByRole('button', { name: 'Yes, next' }));
+      expect(await screen.findByRole('heading', { name: 'Connect an app' })).toBeInTheDocument();
+      expect(screen.getByText('Unverified app')).toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: /^Can read(?! and add)/ })).toBeChecked();
+      await user.click(screen.getByRole('button', { name: 'Allow' }));
+      await waitFor(() => expect(assign).toHaveBeenCalledWith(CODE_REDIRECT));
+      expect(calls(api.calls, 'POST', `${PATH}/decision`).map((c) => c.body)).toEqual([{ decision: 'approve', scopes: ['read'], acknowledgeUnverified: true }]);
+    });
+
+    it('can still choose Can read and add after the step', async () => {
+      vi.spyOn(consentNavigation, 'assign').mockImplementation(() => undefined);
+      const { user, api } = portal(`/connect/approve?request=${REQUEST_ID}`, { [`GET ${PATH}`]: unverified });
+      await user.click(await screen.findByRole('button', { name: 'Yes, next' }));
+      await user.click(await screen.findByRole('radio', { name: /Can read and add/ }));
+      await user.click(screen.getByRole('button', { name: 'Allow' }));
+      await waitFor(() => expect(calls(api.calls, 'POST', `${PATH}/decision`)).toHaveLength(1));
+      expect(calls(api.calls, 'POST', `${PATH}/decision`)[0]?.body).toEqual({ decision: 'approve', scopes: ['read', 'write'], acknowledgeUnverified: true });
+    });
+
+    it('Deny on the second step never acknowledges', async () => {
+      vi.spyOn(consentNavigation, 'assign').mockImplementation(() => undefined);
+      const { user, api } = portal(`/connect/approve?request=${REQUEST_ID}`, { [`GET ${PATH}`]: unverified });
+      await user.click(await screen.findByRole('button', { name: 'Yes, next' }));
+      await user.click(await screen.findByRole('button', { name: 'Deny' }));
+      await waitFor(() => expect(calls(api.calls, 'POST', `${PATH}/decision`)).toHaveLength(1));
+      expect(calls(api.calls, 'POST', `${PATH}/decision`)[0]?.body).toEqual({ decision: 'deny' });
+    });
+
+    it('an app MTB3A registered itself (Malafat) skips the step even on an unverified address', async () => {
+      portal(`/connect/approve?request=${REQUEST_ID}`, { [`GET ${PATH}`]: () => ok(request({ client: { name: 'Malafat', kind: 'CONFIDENTIAL', trust: 'UNVERIFIED', redirectHost: 'malafat.example' } })) });
+      expect(await screen.findByRole('heading', { name: 'Connect an app' })).toBeInTheDocument();
+      expect(screen.queryByText('Did you start this connection?')).toBeNull();
+    });
   });
 
   it('with Claude off for the account refuses plainly, and Back to Claude denies (AC2)', async () => {

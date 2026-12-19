@@ -33,9 +33,47 @@ features:
       - Sign in, and on Connect an app press Allow
       - The agent exchanges its code and calls /mcp
     expect:
-      - The consent page names Claude as "an app on your own computer" and lists read and write
+      - The consent page names Claude as "an app on your own computer" and Access starts on Can read and add
       - The browser lands on the agent's redirect with a code and MTB3A's issuer
       - /mcp answers the agent's initialize as mtb3a
+  - id: read-only
+    title: Can read connects an agent that can only read
+    tier: secondary
+    paths:
+      - src/hosted/pages/connect/ConsentPage.tsx
+      - src/hosted/pages/connect/consentRules.ts
+      - src/hosted/components/RadioCards.tsx
+    steps:
+      - The agent opens the sign-in link
+      - Under Access choose Can read and press Allow
+      - The agent exchanges its code and lists its tools
+    expect:
+      - Access starts on Can read and add for an app on this computer
+      - The agent's tools include list_profiles and not add_expense
+  - id: unverified-step
+    title: An unverified app asks whether you started the connection before the consent
+    tier: core
+    paths:
+      - src/hosted/pages/connect/ConsentPage.tsx
+      - src/hosted/pages/connect/consentRules.ts
+    steps:
+      - An app on an unknown https address opens the sign-in link
+      - Press Yes, next
+      - Press Allow
+    expect:
+      - The first step shows "Unverified app", "Sends you back to expense-helper.example" and "Did you start this connection?", with no Allow
+      - The consent card is still marked Unverified app and Access starts on Can read
+      - The app receives a code (the page sent acknowledgeUnverified) and has no add_expense tool
+  - id: unverified-cancel
+    title: No, cancel on the unverified step sends the app access_denied
+    tier: secondary
+    paths:
+      - src/hosted/pages/connect/ConsentPage.tsx
+    steps:
+      - An app on an unknown https address opens the sign-in link
+      - Press No, cancel
+    expect:
+      - The app's redirect receives error=access_denied
   - id: refused
     title: With Claude switched off, the consent page refuses and sends the person back to the agent
     tier: secondary

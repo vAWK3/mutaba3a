@@ -3560,12 +3560,22 @@
       "wants": "wants to connect to your MTB3A account.",
       "trust": {
         "VERIFIED": "This is Claude, by Anthropic.",
-        "LOOPBACK": "This is an app on your own computer, such as Claude Code.",
-        "UNVERIFIED": "We couldn’t verify this app. Allow it only if you started this connection yourself. It will send you back to"
+        "LOOPBACK": "This is an app on your own computer, such as Claude Code."
       },
-      "scope": {
-        "read": "See your profiles, clients, categories, suppliers and expenses",
-        "write": "Add expenses to your inbox or to a profile you choose, after you approve them in the chat"
+      "access": "Access",
+      "choice": {
+        "read": "Can read",
+        "readLine": "Sees your profiles, customers, categories, suppliers and expenses",
+        "write": "Can read and add",
+        "writeLine": "Adds expenses to review"
+      },
+      "unverified": {
+        "title": "Unverified app",
+        "line": "We couldn’t verify this app.",
+        "returnsTo": "Sends you back to {host}",
+        "ask": "Did you start this connection?",
+        "no": "No, cancel",
+        "yes": "Yes, next"
       },
       "allow": "Allow",
       "deny": "Deny",

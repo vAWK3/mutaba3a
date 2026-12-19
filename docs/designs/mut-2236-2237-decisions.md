@@ -42,6 +42,8 @@ Recommendation: same release; if the page is late, release the API anyway (the s
 | ★ B. An unverified app gets its own first step («هل بدأت هذا الربط بنفسك؟»), then the usual card | The extra step the ticket asks for, impossible to miss. Claude and local apps never see it. About half a day more than A. |
 | C. Read by default, adding is a switch; unverified apps read only | Strictest, but Claude connects read-only by default (see D3) and needs a server rule beyond ADR-702. |
 
+**Picked: B** (Basel typed this in the orchestrator chat, 2026-12-19, relayed by the orchestrator). Built on `feature/mut-2237-consent-b` with D3's ★ choice (Read and add by default for Claude and apps on this computer, Read only for an unverified app). The D8 copy is still a draft until approved on the Review Desk (`docs/i18n/mut-2237-copy-review.md`).
+
 ## D5. Pending review for agent-created records (MUT-2236)
 
 What waits: expenses an agent adds to a profile (`add_expense` with a profile) and the receipts it attaches to them. Inbox entries (`file_inbox_entry`) already wait in To review as unsorted entries; no change.

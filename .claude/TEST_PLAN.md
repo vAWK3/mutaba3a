@@ -7023,3 +7023,12 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Release QA: `@portal.withholding.settle-owed`, `@portal.withholding.report`, phone `ios.recent.withholding` (written, not run).
 
 - MUT-668: `server/src/__tests__/routes-issuing-api-payment.test.ts` (API payment listed issuable, receipt and invoice-receipt issue, origin kept, reverse/correct 409 HAS_DOCUMENT, no second document); `fromEntryMode` and `documentsDue` unit cases for INTEGRATION. QA `@portal.documents-due.api-payment-issuable` (written, not run).
+
+## MUT-2237: consent page wireframe B (epic MUT-2232)
+
+| File | Layer | Tests | Covers |
+|---|---|---|---|
+| `src/hosted/pages/connect/__tests__/consentRules.test.ts` | Unit | 5 | extra step only for UNVERIFIED non-CONFIDENTIAL; default access (read for unverified, else read and add); choice only when read+write asked; approve body narrows scopes and acknowledges only on the unverified path; deny carries the decision alone |
+| `src/hosted/pages/connect/__tests__/ConsentPage.test.tsx` | Portal | 21 (+8, 1 replaced) | new read/write lines, no "approve in the chat"; Claude starts on Read and add and Can read sends `["read"]`; loopback has no step and never acknowledges; read-only app shows lines, no choice; unverified step (warning, host, question, no Allow), No, cancel denies, Yes, next → card marked unverified on Can read, Allow sends `acknowledgeUnverified: true`, Read and add still choosable, Deny never acknowledges; CONFIDENTIAL skips the step |
+| QA `portal-selfservice.connect.read-only`, `.unverified-step`, `.unverified-cancel` | E2E (live API) | 3 | written, not run (sprint mode) |
+
