@@ -13,7 +13,7 @@ import { z } from '@hono/zod-openapi';
 import { PASSKEY_PROMPT_MAX_OFFERS } from './auth/passkey-prompt.js';
 import { CANCELLATION_COMMENT_MAX, CANCELLATION_REASONS } from './billing/retention.js';
 import { NEW_PASSWORD_POLICY, SETUP_LINK_POLICY, SETUP_TOKEN_PATTERN } from './auth/account-setup.js';
-import { isCommonPassword } from './auth/common-passwords.js';
+import { COMMON_PASSWORD_REASON, isCommonPassword } from './auth/common-passwords.js';
 import { SHARE_LINK_PERIODS } from './share-links/period.js';
 import { SCOPES } from './auth/scopes.js';
 import { TURNSTILE_TOKEN_MAX_LENGTH } from './auth/turnstile.js';
@@ -2532,8 +2532,8 @@ export const NewPasswordSchema = z
   .string()
   .min(NEW_PASSWORD_POLICY.minLength)
   .max(NEW_PASSWORD_POLICY.maxLength)
-  // MUT-2244: a password on the common-password list is refused (VALIDATION_FAILED); no composition rules.
-  .refine((password) => !isCommonPassword(password), 'is a commonly used password')
+  // MUT-2244: a password on the common-password list is refused (422 VALIDATION_FAILED, details.reason PASSWORD_COMMON); no composition rules.
+  .refine((password) => !isCommonPassword(password), { message: 'is a commonly used password', params: { reason: COMMON_PASSWORD_REASON } })
   .openapi('NewPassword', { description: `${NEW_PASSWORD_POLICY.minLength} to ${NEW_PASSWORD_POLICY.maxLength} characters; no composition rules; a commonly used password (the breach lists' first guesses) is refused.` });
 
 const SetupTokenSchema = z.string().regex(SETUP_TOKEN_PATTERN, 'must be a setup-link token');
@@ -4136,6 +4136,7 @@ export type ConflictReason = (typeof CONFLICT_REASONS)[number];
 
 /** Published `details.reason` values for 422 VALIDATION_FAILED responses raised by business rules (M3). */
 export const VALIDATION_REASONS = [
+  'PASSWORD_COMMON',
   'AMOUNT_INVALID',
   'VAT_RATE_MISSING',
   'INSTALLMENTS_DO_NOT_SUM',

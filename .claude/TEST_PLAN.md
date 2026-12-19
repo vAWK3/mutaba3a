@@ -7016,3 +7016,7 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Release QA: `@portal.withholding.settle-owed`, `@portal.withholding.report`, phone `ios.recent.withholding` (written, not run).
 
 - MUT-668: `server/src/__tests__/routes-issuing-api-payment.test.ts` (API payment listed issuable, receipt and invoice-receipt issue, origin kept, reverse/correct 409 HAS_DOCUMENT, no second document); `fromEntryMode` and `documentsDue` unit cases for INTEGRATION. QA `@portal.documents-due.api-payment-issuable` (written, not run).
+
+### MUT-2244 (2026-12-19): a common password has its own reason and message
+- `server/src/__tests__/routes-common-password.test.ts` (+3): `POST /v1/me/password` with a common password is 422 `VALIDATION_FAILED` with `details.reason` `PASSWORD_COMMON` and `fields ['newPassword']`; too short keeps the issues list; a short common password is told its length (no reason).
+- `setupLink.test.ts` (+1), `SetupPage.test.tsx` (+1), `ChangePasswordDrawer.test.tsx` (+1): the portal says "Choose a less common password." and not the length rule.

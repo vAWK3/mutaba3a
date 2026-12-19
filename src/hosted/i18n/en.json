@@ -745,6 +745,7 @@
       "rule": "Use {min} to {max} characters.",
       "tooShort": "Use at least {min} characters.",
       "tooLong": "Use {max} characters or fewer.",
+      "common": "Choose a less common password.",
       "submit": "Save and sign in",
       "saving": "Saving…",
       "signingIn": "Signing in…",

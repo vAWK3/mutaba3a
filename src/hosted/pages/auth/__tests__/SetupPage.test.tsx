@@ -123,6 +123,14 @@ describe('a valid link', () => {
 });
 
 describe('the password rule', () => {
+  it('says a common password is too common (422 PASSWORD_COMMON), under the field (MUT-2244)', async () => {
+    chooseEnglish();
+    const { user, password } = await openForm({ [REDEEM]: () => fail(422, 'VALIDATION_FAILED', { reason: 'PASSWORD_COMMON', fields: ['password'], issues: [] }) });
+    await save(user, password, 'Password1234');
+    expect(await screen.findByText('Choose a less common password.')).toBeInTheDocument();
+    expect(screen.queryByText('Use at least 12 characters.')).toBeNull();
+  });
+
   it('refuses a short or a long password inline and sends nothing', async () => {
     const { api, user, password } = await openForm();
     await save(user, password, 'a'.repeat(11));

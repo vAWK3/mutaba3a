@@ -1,3 +1,4 @@
+import { validationDetails } from './auth/common-passwords.js';
 import { PeriodClosed } from './close/period.js';
 import { randomUUID } from 'node:crypto';
 import { OpenAPIHono } from '@hono/zod-openapi';
@@ -164,7 +165,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
   const app = new OpenAPIHono<AppEnv>({
     defaultHook: (result, c) => {
       if (!result.success) {
-        const err = new ApiError('VALIDATION_FAILED', 'Request validation failed', result.error.issues);
+        const err = new ApiError('VALIDATION_FAILED', 'Request validation failed', validationDetails(result.error.issues));
         return c.json(err.toEnvelope(c.get('requestId')), err.status);
       }
       return undefined;

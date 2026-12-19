@@ -235,7 +235,7 @@ function CheckFailed({ error, onRetry, retrying }: { error: Error; onRetry: () =
   );
 }
 
-type FieldError = PasswordProblem | 'rule';
+type FieldError = PasswordProblem | 'rule' | 'common';
 type Banner = { kind: 'rateLimited'; minutes: number } | { kind: 'unreachable' };
 /** Where the page goes once signed in (and, MUT-619, once the passkey step is answered). */
 type NextPlace = Parameters<ReturnType<typeof useNavigate>>[0];
@@ -475,6 +475,7 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
       if (failure.kind === 'refused') onOutcome({ kind: 'refused', state: failure.state, purpose, ...provisioned });
       else if (rechecked?.kind === 'refused') onOutcome({ kind: 'refused', state: rechecked.state, purpose, ...provisioned });
       else if (failure.kind === 'policy') refuseInline('rule');
+      else if (failure.kind === 'commonPassword') refuseInline('common');
       else if (failure.kind === 'timezone') setZoneRefused(true);
       else if (failure.kind === 'termsChanged') {
         // MUT-324: what was ticked is no longer what would be recorded, so the person reads and ticks again.
