@@ -584,6 +584,7 @@ describe('the MCP agent guard (MUT-435)', () => {
     expect([...AGENT_STORE_METHODS].sort()).toEqual([
       'agentWriteLock.run',
       'audit.append',
+      'audit.countSince',
       'customers.getById',
       'customers.list',
       'expenseCategories.getById',

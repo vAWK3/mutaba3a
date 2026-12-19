@@ -4539,7 +4539,7 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(r, { decidedAt: at, userId });
       let grant: OAuthGrantRecord | null = null;
       if (approve) {
-        grant = { id: randomUUID(), userId, clientId: r.clientId, redirectUri: r.redirectUri, scopes: [...r.scopes], resource: r.resource, tenantId: r.tenantId, createdAt: at, expiresAt: approve.grantExpiresAt, lastUsedAt: null, revokedAt: null, revokedReason: null };
+        grant = { id: randomUUID(), userId, clientId: r.clientId, redirectUri: r.redirectUri, scopes: [...(approve.scopes ?? r.scopes)], resource: r.resource, tenantId: r.tenantId, createdAt: at, expiresAt: approve.grantExpiresAt, lastUsedAt: null, revokedAt: null, revokedReason: null };
         this.oauthGrants.set(grant.id, grant);
         this.oauthCodes.set(approve.code.digest, { id: randomUUID(), grantId: grant.id, codeChallenge: r.codeChallenge, redirectUri: r.redirectUri, resource: r.resource, expiresAt: approve.code.expiresAt, consumedAt: null });
         const client = this.oauthClients.get(r.clientId);
@@ -5206,6 +5206,8 @@ export class MemoryLedgerStore implements LedgerStore {
         ),
         page,
       ),
+    countSince: async (filter, since) =>
+      this.events.filter((e) => e.entityType === filter.entityType && e.entityId === filter.entityId && e.action === filter.action && e.createdAt.getTime() >= since.getTime()).length,
   };
 
   readonly attachments: AttachmentRepository = {

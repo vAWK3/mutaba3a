@@ -3,6 +3,7 @@ import type { GateStore } from '../auth/billing-gate.js';
 import type { AgentIdentity } from '../auth/middleware.js';
 import type { ErrorReporter } from '../observability/reporter.js';
 import type { LedgerStore } from '../repositories/ports.js';
+import type { McpCallTrace } from './context.js';
 import type { McpTelemetry } from './telemetry.js';
 import { registerReceiptTools, type ReceiptToolOptions } from './receipt-tools.js';
 import { registerHelpTools, type HelpToolOptions } from './help-tools.js';
@@ -18,7 +19,7 @@ export const MCP_SERVER_NAME = 'mtb3a';
  */
 export interface McpToolOptions extends WriteToolOptions, ReceiptToolOptions, HelpToolOptions {}
 
-export function createMcpServer(context: { agent: AgentIdentity; store: LedgerStore; gateStore: GateStore; billingGate: boolean; reporter: ErrorReporter; now: () => Date; requestId: string; version: string; tools: McpToolOptions; telemetry?: McpTelemetry | undefined }): McpServer {
+export function createMcpServer(context: { agent: AgentIdentity; store: LedgerStore; gateStore: GateStore; billingGate: boolean; reporter: ErrorReporter; now: () => Date; requestId: string; version: string; tools: McpToolOptions; telemetry?: McpTelemetry | undefined; trace?: McpCallTrace | undefined }): McpServer {
   const server = new McpServer(
     { name: MCP_SERVER_NAME, version: context.version },
     {
@@ -31,8 +32,8 @@ export function createMcpServer(context: { agent: AgentIdentity; store: LedgerSt
         'Never write without the person’s go-ahead for that entry, and never choose where it goes for them.',
     },
   );
-  const { agent, store, gateStore, billingGate, reporter, now, requestId, tools, telemetry } = context;
-  const toolContext = { agent, store, gateStore, billingGate, reporter, now, requestId, telemetry };
+  const { agent, store, gateStore, billingGate, reporter, now, requestId, tools, telemetry, trace } = context;
+  const toolContext = { agent, store, gateStore, billingGate, reporter, now, requestId, telemetry, trace };
   registerReadTools(server, toolContext);
   registerHelpTools(server, toolContext, tools);
   registerWriteTools(server, toolContext, tools);

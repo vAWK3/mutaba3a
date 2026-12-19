@@ -7,6 +7,7 @@ import type { OAuthService } from '../oauth/service.js';
 import type { RateLimiter } from '../rate-limit.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import type { AppEnv } from './middleware.js';
+import { requestClientIp, type RequestPathSettings } from './sessions.js';
 import { agentStoreGuard } from './store-guard.js';
 import { delegatedFirm, type DelegatedVia } from './delegation.js';
 import type { OAuthGrantRecord } from '../repositories/ports.js';
@@ -25,7 +26,14 @@ export interface AgentAuthOptions {
   personRateLimiter: RateLimiter;
   /** MUT-1158 (AGENT_ACCESS_FOR_ALL): no operator grant needed; the person's own switch (`agent_access_off`) still stops it. */
   agentAccessForAll?: boolean;
+  /** MUT-2237: failed token lookups per address; once spent, the address is refused before the token table is read. */
+  badTokenLimiter: RateLimiter;
+  /** MUT-2237: where the caller's address comes from (front door, forwarded-for hops). */
+  paths: RequestPathSettings;
 }
+
+/** MUT-2237: bad access tokens one address may present per minute before /mcp stops looking them up. Good calls never use it. */
+export const BAD_TOKEN_LOOKUPS_PER_MINUTE = 30;
 
 function bearerOf(c: Context): string | null {
   const [scheme, token] = (c.req.header('authorization') ?? '').split(' ', 2);
@@ -63,8 +71,19 @@ export function authenticateAgent(options: AgentAuthOptions): MiddlewareHandler<
       return new ApiError('UNAUTHENTICATED', error ? 'The access token is invalid or has expired' : 'Sign in to MTB3A to connect this agent');
     };
     if (!token) throw challenge();
+    // MUT-2237: an address that has presented too many bad tokens is refused before the token table is read, a good
+    // token included until its window clears. Only failures use the budget, so a shared address's good calls are free.
+    const strikeKey = `mcp-bad-token:${requestClientIp((name) => c.req.header(name), options.paths)}`;
+    const standing = options.badTokenLimiter.peek ? await options.badTokenLimiter.peek(strikeKey, now) : { allowed: true, retryAfterSeconds: 0 };
+    if (!standing.allowed) {
+      c.header('Retry-After', String(standing.retryAfterSeconds));
+      throw new ApiError('RATE_LIMITED', 'Too many requests from this address', { retryAfterSeconds: standing.retryAfterSeconds });
+    }
     const found = await service.authenticateAccess(token, now);
-    if (!found) throw challenge('invalid_token');
+    if (!found) {
+      await options.badTokenLimiter.check(strikeKey, now);
+      throw challenge('invalid_token');
+    }
 
     const { grant } = found;
     // MUT-598 (ADR-254 D11, §4.7): Malafat's connector, as the person on one tenant: the same checks as on /v1.

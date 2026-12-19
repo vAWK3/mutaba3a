@@ -892,6 +892,8 @@ export interface AuditRepository {
   listByOrganization(organizationId: string, limit: number): Promise<AuditEventRecord[]>;
   /** M6: the organization's history filtered by entity / action, oldest first, keyset-paginated. */
   list(organizationId: string, filter: AuditFilter, page: PageRequest): Promise<Page<AuditEventRecord>>;
+  /** MUT-2236: rows of one action on one entity created at or after `since`, across profiles (a grant's daily write count). */
+  countSince(filter: { entityType: string; entityId: string; action: string }, since: Date): Promise<number>;
 }
 
 // ---- Milestone 6: attachments ----------------------------------------------------
@@ -6177,7 +6179,8 @@ export interface OAuthRepository {
     requestId: string;
     userId: string;
     at: Date;
-    approve: { grantExpiresAt: Date; code: { digest: string; expiresAt: Date } } | null;
+    /** MUT-2237: `scopes` narrows the request's (never widens; the service checks); absent = the request's. */
+    approve: { grantExpiresAt: Date; code: { digest: string; expiresAt: Date }; scopes?: string[] } | null;
     audit: AuditEventInput[];
   }): Promise<{ decided: false } | { decided: true; request: OAuthAuthorizationRequestRecord; grant: OAuthGrantRecord | null }>;
   /**
