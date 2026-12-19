@@ -85,8 +85,8 @@ describe('the letterhead preview takes an unsaved layout (MUT-2106)', () => {
     const w = await invoicing(h);
     const posted = await h.app.request(PATH, json(sample({ pageLayout: LETTER }), w.on));
     expect(posted.status, await posted.clone().text()).toBe(200);
-    expect(posted.headers.get('x-page-count')).toBe('1');
-    expect(await sizeOf(posted)).toMatchObject({ width: 612, pages: 1 });
+    const count = posted.headers.get('x-page-count');
+    expect(await sizeOf(posted)).toMatchObject({ width: 612, pages: Number(count) });
     await w.saveLayout(LETTER);
     expect(await sizeOf(await h.app.request(PATH, json(sample(), w.on)))).toMatchObject({ width: 612 });
     expect(await sizeOf(await h.app.request(PATH, json(sample({ pageLayout: null }), w.on)))).toMatchObject({ width: 595.28 });

@@ -280,7 +280,7 @@ function fixedWidths(k: LookKit, widths: Array<number | '*'>): Array<number | '*
 export type TotalsLook = 'tint' | 'solid';
 
 /** Share of the content width the totals panel may take at a large text size. */
-const TOTALS_MAX_SHARE = 0.6;
+const TOTALS_MAX_SHARE = 0.8;
 
 /** The totals panel at the end side: net, VAT, the grand total emphasised with its currency. */
 export function totalsPanel(k: LookKit, look: TotalsLook, width = 220): Node | null {
@@ -406,7 +406,7 @@ export function signatureArea(k: LookKit, sig: PdfSignature): Node {
     { width: '*', stack: [markTable], margin: [0, tallest - MARK_HEIGHT, 0, 0] },
     ...parts.map((x) => ({ width: x.width, stack: [x.node], margin: [0, tallest - x.height, 0, 0] })),
   ];
-  return { unbreakable: true, ...k.row(cells, 14), margin: [0, 6, 0, 0] };
+  return { unbreakable: true, ...k.row(cells, 14), margin: [0, 6, 0, 0], ...(k.layout.native ? {} : { id: KEEP_WHOLE_END_ID }) };
 }
 
 /** The registration line every footer and Minimal's footer band carries: name · id · address · contact, as filled. */
@@ -478,6 +478,34 @@ export function runningHeader(k: LookKit, opts: { left: number; right: number; t
   };
 }
 
+/** The node id of the closing group (styles.ts) that a custom layout keeps whole when it fits, and of its last row. */
+const KEEP_WHOLE_ID = 'closing';
+const KEEP_WHOLE_END_ID = 'closing-end';
+/** Past this share of the page a split group moves to the next page (at the very top it would only split again). */
+const KEEP_WHOLE_FROM = 0.05;
+
+interface BreakNode {
+  id?: string;
+  pageNumbers?: number[];
+  startPosition?: { verticalRatio?: number; pageInnerHeight?: number };
+}
+
+/** The signature row's height at most (the 80 pt stamp, its margin and the label under a hand line). */
+const SIGNATURE_ROW_MAX = 100;
+
+/**
+ * MUT-2106 (AC6): pdfmake's hook: the closing group starts a new page when it would split there. pdfmake-rtl passes
+ * the node and a query object, and records the unbreakable signature row where it began before moving it on, so a
+ * row that starts too low to fit (or already on the next page) means the group splits.
+ */
+function keepWhole(node: BreakNode, nodes: { getFollowingNodesOnPage: () => BreakNode[]; getNodesOnNextPage: () => BreakNode[] }): boolean {
+  if (node.id !== KEEP_WHOLE_ID || (node.startPosition?.verticalRatio ?? 0) <= KEEP_WHOLE_FROM) return false;
+  if ((node.pageNumbers?.length ?? 0) > 1 || nodes.getNodesOnNextPage().some((n) => n.id === KEEP_WHOLE_END_ID)) return true;
+  const end = nodes.getFollowingNodesOnPage().find((n) => n.id === KEEP_WHOLE_END_ID);
+  const inner = end?.startPosition?.pageInnerHeight ?? 0;
+  return end !== undefined && inner > 0 && (end.startPosition?.verticalRatio ?? 0) * inner + SIGNATURE_ROW_MAX > inner;
+}
+
 /** The document-level frame: page, fonts, direction, the draft watermark in the accent, the background and footer. */
 export function lookFrame(k: LookKit, opts: { font: PdfFontFamily; content: Array<Node | null>; margins: [number, number, number, number]; background: ReturnType<typeof background>; footer: ReturnType<typeof footerOverBand>; header: ReturnType<typeof runningHeader> }): Node {
   const { vm, p } = k;
@@ -491,5 +519,6 @@ export function lookFrame(k: LookKit, opts: { font: PdfFontFamily; content: Arra
     header: opts.header,
     footer: opts.footer,
     content: withIqr(opts.content.filter((n): n is Node => n !== null), vm),
+    ...(k.layout.native ? {} : { pageBreakBefore: keepWhole }),
   };
 }

@@ -65,6 +65,10 @@ function spaced(nodes: Array<Node | null>, gap: number): Node[] {
 /** Notes longer than this print before the closing group, so the group still fits on one page. */
 const NOTES_IN_CLOSING_MAX = 600;
 const CLOSING_GAP = 11;
+/** look.ts keeps the node with this id whole on a custom layout when it fits a page. */
+const CLOSING_ID = 'closing';
+/** The closing group's panels and tables keep the look's own leading at any line height, so the group fits a page. */
+const CLOSING_LINE_HEIGHT = 1.3;
 
 /**
  * What every style prints after the parties: the table, then the closing (totals, payment, transfer, notes, signature)
@@ -74,33 +78,11 @@ function body(k: LookKit, look: { table: Parameters<typeof linesTable>[1]; total
   const notes = notesBlock(k);
   const longNotes = (k.vm.notes?.length ?? 0) > NOTES_IN_CLOSING_MAX;
   const closing = spaced([totalsPanel(k, look.totals), paymentPanel(k, look.panels), transferPanel(k, look.panels), longNotes ? null : notes, signatureArea(k, k.vm.signature)], CLOSING_GAP);
-  return [linesTable(k, look.table), longNotes ? notes : null, { unbreakable: k.layout.native || closingFits(k, closing.length, longNotes), stack: closing }];
+  // MUT-2106 (AC6): on a custom layout the group may be taller than a page, and pdfmake drops an unbreakable block that
+  // is: there it moves to a new page when it would split (lookFrame's pageBreakBefore), and splits only if it can't fit.
+  return [linesTable(k, look.table), longNotes ? notes : null, k.layout.native ? { unbreakable: true, stack: closing } : { id: CLOSING_ID, stack: closing, lineHeight: Math.min(k.layout.lineHeight, CLOSING_LINE_HEIGHT) }];
 }
 
-/** Room a line of text takes beyond its size (pdfmake's leading and the panels' padding, rounded up). */
-const LINE_ALLOWANCE = 1.2;
-/** The tallest signature part (the stamp) with its row's margin. */
-const SIGNATURE_ROOM = 92;
-const PANEL_ROOM = 16;
-
-/**
- * MUT-2106 (AC6): whether the closing group fits on one page, so it may be kept whole. pdfmake can't measure a node
- * before laying it out, so this over-estimates from line counts; a group that doesn't fit may split instead of running
- * off the page. The native layout keeps today's rule (always whole).
- */
-function closingFits(k: LookKit, blocks: number, longNotes: boolean): boolean {
-  const { vm, layout } = k;
-  const line = layout.base * layout.lineHeight * LINE_ALLOWANCE;
-  const charsPerLine = Math.max(20, Math.floor(layout.contentWidth / (layout.base * 0.5)));
-  const grid = (rows: number) => Math.ceil(rows / 3) * 2;
-  const lines =
-    (vm.grand ? vm.totals.length + 2 + (vm.shekel ? vm.shekel.rows.length + 2 : 0) + (vm.legend ? 1 : 0) + (vm.pricesIncludeVat ? 1 : 0) : 0) +
-    (vm.payment.length ? grid(vm.payment.length) : 0) +
-    (vm.transfer ? grid(vm.transfer.rows.length) + 1 : 0) +
-    (vm.notes && !longNotes ? Math.ceil(vm.notes.length / charsPerLine) + 1 : 0);
-  const height = lines * line + blocks * (CLOSING_GAP + PANEL_ROOM) + SIGNATURE_ROOM;
-  return height <= layout.contentHeight;
-}
 
 /** The footer band's height at the foot of every page; a bottom margin is never less than the band plus its gap. */
 const BAND = 40;

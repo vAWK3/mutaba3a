@@ -26,7 +26,7 @@ const BOUNDS = { pageSize: 'LETTER', marginTop: 5, marginBottom: 5, marginLeft: 
 const ON = { lookV2: true, pageLayout: true };
 
 const withIssuer = (doc: IssuedDocumentRecord, issuer: Record<string, unknown>): IssuedDocumentRecord => ({ ...doc, issuer: { ...doc.issuer, ...issuer } as IssuedDocumentRecord['issuer'] });
-const render = (doc: IssuedDocumentRecord, look = ON) => renderIssuedDocumentPdf(doc, { mark: 'ORIGINAL', originalNumber: null, logo: null, ...IMAGES }, look);
+const render = (doc: IssuedDocumentRecord, look = ON) => renderIssuedDocumentPdf(doc, { mark: 'ORIGINAL', originalNumber: null, ...IMAGES }, look);
 /** The document definition without its functions (header, footer, background, table layouts). */
 const definition = (doc: IssuedDocumentRecord, style: (typeof DOCUMENT_STYLES)[number], look: { lookV2: boolean; pageLayout?: boolean }) =>
   JSON.stringify(layoutDocument(buildViewModel(doc, INKS.BLACK, { mark: 'ORIGINAL', originalNumber: null, logo: PNG, signatureImage: PNG, stampImage: PNG }), style, look));
