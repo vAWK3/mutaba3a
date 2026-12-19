@@ -2197,6 +2197,8 @@ export const api = {
   restoreStatementLink: (profileId: string, linkId: string) => request<Schemas['StatementLink']>('POST', `/v1/statement-links/${encodeURIComponent(linkId)}/restore`, { profileId, body: {} }),
   // MUT-665: a live statement link's visitor. The token travels in the body only; no profile, no session needed.
   viewStatementLink: (token: string, signal?: AbortSignal) => request<Schemas['LiveStatement']>('POST', '/v1/statement-links/view', { body: { token }, signal }),
+  // MUT-2274/2276: the public page's beacon (opened, or a way to pay used). No profile, no session; 204.
+  statementPayEvent: (body: Schemas['StatementPayEventRequest']) => request<void>('POST', '/v1/statement-links/pay-event', { body }),
   statementLinkPdf: async (token: string) => (await send('POST', '/v1/statement-links/pdf', { body: { token }, accept: 'application/pdf' })).blob(),
 
   // MUT-2224 (epic MUT-2005, server MUT-2012): the business papers, one row per kind; the public page's view needs no profile or session.

@@ -1,3 +1,5 @@
+## MUT-2276 (Ways to pay on the statement page, portal)
+- Page: `src/hosted/pages/statement-link/__tests__/StatementPayMethods.test.tsx` (absent when pay is null/empty/missing, every method in the business order, bank fields + Copy + Copy all with the exact block, no empty IBAN, https-only pay link with `rel`, tel/Maps/hours/cheque copy/cash, beacon `opened` once and each `used`, failing beacon, ar RTL and he, jump scroll). QA: `qa/features/portal/client-statement.yaml` `pay-methods`, `pay-methods-none`; specs in `qa/specs/portal/client-statement.spec.ts` (written, not run).
 ## MUT-2212 (Remind, portal)
 - Unit: `src/hosted/data/__tests__/reminderRules.test.ts` (message deck, ticked ids, wa.me/mailto, marks, Sunday-week card state). Page: `src/hosted/pages/__tests__/OwedRemind.test.tsx` (drawer, record body, ask-first, flag off). QA: `qa/features/portal/owed.yaml`, `qa/specs/portal/owed.spec.ts` (written, not run).
 ## MUT-2224 (Business papers, portal)
