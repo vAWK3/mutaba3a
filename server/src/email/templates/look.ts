@@ -155,8 +155,7 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'invoice-copies-held': { mood: 'trial', header: 'receipts-band', chip: 'calendar' },
   'receipt-email-no-plan': { mood: 'hello', header: 'receipts-band', chip: 'email' },
   // MUT-1088: Gmail's forwarding request; the existing email art only.
-  // MUT-1144: the paid trial's welcome and the upgrade's confirmation carry the D3 band too.
-  'paid-trial-welcome': { mood: 'hello', header: 'receipts-band', chip: 'success' },
+  // MUT-1144: the upgrade's confirmation carries the D3 band too.
   'upgrade-confirmed': { mood: 'hello', header: 'receipts-band', chip: 'success' },
   'receipt-email-gmail-confirm': { mood: 'hello', header: 'receipts-band', chip: 'email' },
   // MUT-981: a message from the person's accountant; the existing email art only.

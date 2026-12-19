@@ -17,7 +17,7 @@ const PLAN_EN = { freelancer: 'Freelancer', solo: 'Solo', business: 'Business', 
 const PLAN_AR = { freelancer: 'المستقل', solo: 'مستقل', business: 'تجاري', firm: 'مؤسسة' } as const;
 const PLAN_HE = { freelancer: 'Freelancer', solo: 'Solo', business: 'Business', firm: 'Firm' } as const;
 
-function planName(plan: OfferMailPlan, locale: UserLocale): string {
+export function planName(plan: OfferMailPlan, locale: UserLocale): string {
   return locale === 'ar' ? PLAN_AR[plan] : locale === 'he' ? PLAN_HE[plan] : PLAN_EN[plan];
 }
 
