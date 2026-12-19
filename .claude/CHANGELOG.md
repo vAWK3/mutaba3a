@@ -1,3 +1,10 @@
+## 2026-12-19 - Docs + script (MUT-2245, epic MUT-2232): pen-test prep for Infoguard
+- Why: the test window opens 2027-01-11; accounts, scope answers, a runbook and retest handling must reach Infoguard before the kickoff.
+- Added: `docs/operations/pen-test/` (`runbook.md` one page before/during/after, `scope-answers.md`, `test-accounts.md`, `findings-and-retest.md`, `pre-test-checklist.md` cross-referencing MUT-2233..2244 and their before-release warnings); `server/src/scripts/pentest-accounts.ts` + `npm --prefix server run pentest:accounts`: plans the test accounts (owner, co-owner, bookkeeper, limited, accountant, second org, personal, firm) through the existing `users.ts` commands; dry run by default, no default target, host must be retyped, production host needs `--allow-production`, free-mail domains refused, teardown phase.
+- Facts recorded: the API has no per-IP rate-limit exemption (answer Q4); `docs/admin-panel/06-SECURITY.md` does not exist.
+- Not done (operator steps): create the accounts, name the sandbox domain and the deputy, send answers to Infoguard, decide production vs test copy, signing items.
+- Files: the above plus `server/package.json`, `server/src/scripts/__tests__/pentest-accounts.test.ts`.
+
 ## 2026-12-19 - Integration (pen-test batch B, MUT-2234, 2239, 2240, 2242, 2244; epic MUT-2232)
 - Why: five built tickets merged as one branch `feature/pen-test-batch-b` from mac-main.
 - Fixed at integration: the portal's on-device `LocalAttachmentStorage` gets `readHead` (MUT-2239 added it to the interface; root typecheck failed); operator CSV guard imported via `period-pack/index.js` (lint rule); openapi and hosted types regenerated (password description). No migration, no new env var.
