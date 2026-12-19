@@ -1,18 +1,13 @@
 import { PAGE_LAYOUT_BOUNDS, roundToStep, type FontFamily } from '../business-brand/page-layout.js';
 import type { BrandPageLayout } from '../repositories/ports.js';
+import { ptToCm } from './geometry.js';
 
 /**
  * MUT-2298 (epic MUT-2105, ADR-700 d1, d2): what each document style of look V2 prints while a profile's layout was never
  * customised, as data. Pure, no imports from routes, stores or the renderer: `GET /v1/business-brand` shows it as
  * `effectivePageLayout`, and the layout core (MUT-2106) takes it as each style's native layout, so `layout = null`
- * prints exactly today's PDF. Keep it equal to `issuing/pdf/styles.ts` and `lookFrame` until MUT-2106 reads it there.
+ * prints exactly today's PDF. `issuing/pdf/styles.ts` reads its margins from here (MUT-2106).
  */
-
-/** Points per centimetre (72 pt to the inch, 2.54 cm to the inch). */
-export const PT_PER_CM = 72 / 2.54;
-
-export const cmToPt = (cm: number): number => cm * PT_PER_CM;
-export const ptToCm = (pt: number): number => pt / PT_PER_CM;
 
 /** One style's own layout: pdfmake's physical margins `[left, top, right, bottom]` in pt, the base text and its families. */
 export interface NativeLayout {

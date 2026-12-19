@@ -18,6 +18,8 @@ import { delegatedIssuingStepUp } from '../auth/malafat-step-up-gate.js';
 import { brandedIssuer, missingItems, withFixUrls, type MissingItem } from '../issuing/malafat-brand.js';
 import { assertBrandUnchanged, assertUnchanged, BRAND_DEFAULT_FIELDS, brandImportPending, brandingInMtb3a, issuerFieldSources, managedByOf, managedInMalafat, type ManagedBy } from '../issuing/managed-by.js';
 import { countIssuingRefusals, logIssuingRefusals, SILENT_ISSUING_EVENTS, surfaceOf, type IssuingEvents, type SetupChangeField } from '../issuing/issuing-events.js';
+import { PDFDocument } from 'pdf-lib';
+import { familyOf } from '../business-brand/page-layout.js';
 import { ApiError, signingFailureCause } from '../errors.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { assertLive, DEFAULT_COUNTRY } from '../issuing/jurisdictions.js';
@@ -170,7 +172,7 @@ const customerSnapshot = (customer: CustomerRecord | null): JsonObject =>
  * (ADR-495): with its accent (always, resolved), its signature and stamp images (by id), the signer's name and the
  * sign-by-hand line. A document from before has none of these keys; its accent follows its ink (`accentOf`).
  */
-const issuerSnapshot = (issuer: IssuerDetailsRecord, setup: Pick<IssuingSetupRecord, 'logoId' | 'signatureId' | 'stampId'> | null, transfer: JsonObject | null = null): JsonObject => ({
+const issuerSnapshot = (issuer: IssuerDetailsRecord, setup: Pick<IssuingSetupRecord, 'logoId' | 'signatureId' | 'stampId'> | null, transfer: JsonObject | null = null, pageLayout: JsonObject | null = null): JsonObject => ({
   legalName: issuer.legalName,
   vatId: issuer.vatId,
   // MUT-742: the country and the tax ID's scheme, frozen with it (a snapshot from before reads as IL and IL_TAX_ID).
@@ -192,7 +194,20 @@ const issuerSnapshot = (issuer: IssuerDetailsRecord, setup: Pick<IssuingSetupRec
   ...(setup?.signatureId ? { signatureId: setup.signatureId } : {}),
   ...(setup?.signatureId && issuer.signerName ? { signerName: issuer.signerName } : {}),
   ...(setup?.stampId ? { stampId: setup.stampId } : {}),
+  // MUT-2106 (ADR-700 d5): the customised page layout it prints in; absent = the style's own.
+  ...(pageLayout ? { pageLayout } : {}),
 });
+
+/**
+ * MUT-2106 (ADR-700 d1, d5): the profile's page layout to freeze on a document, with its families resolved: only while
+ * PAGE_LAYOUT is on and an owner customised it; else null (the style's own layout).
+ */
+export async function pageLayoutSnapshot(store: Pick<LedgerStore, 'businessBrand'>, organizationId: string, on: boolean): Promise<JsonObject | null> {
+  if (!on) return null;
+  const brand = await store.businessBrand.get(organizationId);
+  if (!brand?.pageLayoutCustomised) return null;
+  return { ...brand.pageLayout, bodyFamily: familyOf(brand.pageLayout.bodyFont), headingFamily: familyOf(brand.pageLayout.headingFont) };
+}
 
 /**
  * MUT-646: a document always prints. The logo is the one its snapshot names (else, a draft, none); a logo the PDF engine
@@ -754,7 +769,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         documentDate,
         currency: body.currency,
         composed,
-        issuer: issuerSnapshot(issuer, setup, transfer),
+        issuer: issuerSnapshot(issuer, setup, transfer, await pageLayoutSnapshot(store, organization.id, c.get('pageLayout'))),
         customerId: customer?.id ?? null,
         customer: matter ? { ...customerSnapshot(customer), matter: matter.name } : customerSnapshot(customer),
         projectId: matter?.id ?? null,
@@ -2391,7 +2406,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           vatMinor: composed.vatMinor,
           grossMinor: composed.grossMinor,
           pricesIncludeVat: composed.pricesIncludeVat,
-          issuer: issuerSnapshot(issuer, await store.issuing.getSetup(organization.id), transfer),
+          issuer: issuerSnapshot(issuer, await store.issuing.getSetup(organization.id), transfer, await pageLayoutSnapshot(store, organization.id, c.get('pageLayout'))),
           customerId: customer?.id ?? null,
           customer: customerSnapshot(customer),
           language: body.language,
@@ -2432,18 +2447,21 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         path: '/v1/issuing/letterhead/preview/pdf',
         tags: ['Issuing'],
         summary: 'The PDF a sample document prints like with these unsaved letterhead choices',
-        description: 'MUT-1615 (DOCUMENT_LOOK_V2; 404 while it is off). A fixed sample, marked as a draft: the profile\'s saved business details (or a neutral sample), the posted style, accent, language, signer name and sign-by-hand line, and its saved logo, signature and stamp unless `none`. It takes no number, counts no copy and is never signed. Since 1.374.0-mut1615.',
+        description: 'MUT-1615 (DOCUMENT_LOOK_V2; 404 while it is off). A fixed sample, marked as a draft: the profile\'s saved business details (or a neutral sample), the posted style, accent, language, signer name and sign-by-hand line, and its saved logo, signature and stamp unless `none`. It takes no number, counts no copy and is never signed. Since 1.374.0-mut1615. MUT-2106: in the posted `pageLayout` (unsaved; null = the style’s own; absent = the saved one); `X-Page-Count` is its page count.',
         security: PERSON_OR_MALAFAT,
         middleware: [requireScope('issuing:read')] as const,
         request: { body: jsonBody(LetterheadPreviewRequestSchema) },
-        responses: { 200: pdfResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
+        responses: { 200: { ...pdfResponse, headers: z.object({ 'x-page-count': z.string().openapi({ description: 'MUT-2106: the sample’s page count' }) }) }, ...validationResponse, ...notFoundResponse, ...errorResponses },
       }),
       async (c) => {
         if (!c.get('documentLook')) throw new ApiError('NOT_FOUND', 'Not found');
         const organization = await issuingProfile(c, 'read');
         const body = c.req.valid('json');
+        if (body.pageLayout !== undefined && !c.get('pageLayout')) throw new ApiError('VALIDATION_FAILED', 'The page layout is not available yet', { reason: 'PAGE_LAYOUT_OFF', field: 'pageLayout' });
+        // MUT-2106: the unsaved layout (null: the style's own), else the saved one.
+        const layout = body.pageLayout === undefined ? await pageLayoutSnapshot(store, organization.id, c.get('pageLayout')) : body.pageLayout && { ...body.pageLayout, bodyFamily: familyOf(body.pageLayout.bodyFont), headingFamily: familyOf(body.pageLayout.headingFont) };
         const setup = await store.issuing.getSetup(organization.id);
-        const draft = sampleDocument({
+        const sample = sampleDocument({
           docType: body.sample ?? 'TAX_INVOICE',
           language: body.language,
           style: body.style,
@@ -2457,7 +2475,10 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           organizationId: organization.id,
           now: c.get('now')(),
         });
-        return pdf(c, await renderPdf(renderIssuedDocumentPdf, draft, { mark: 'DRAFT', originalNumber: null }), 'preview.pdf');
+        const draft = layout ? { ...sample, issuer: { ...sample.issuer, pageLayout: layout } } : sample;
+        const bytes = await renderPdf(renderIssuedDocumentPdf, draft, { mark: 'DRAFT', originalNumber: null });
+        c.header('x-page-count', String((await PDFDocument.load(bytes, { updateMetadata: false })).getPageCount()));
+        return pdf(c, bytes, 'preview.pdf');
       },
     );
 
