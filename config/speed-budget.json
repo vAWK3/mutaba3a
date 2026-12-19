@@ -1,0 +1,5 @@
+{
+  "$comment": "MUT-2264 (epic MUT-2248): the website's phone budget, checked by scripts/speed-budget.mjs against a Lighthouse mobile JSON report of the preview build (home, one tool, one answer page). Run through the heavy queue.",
+  "pages": ["/", "/tools/vat-calculator", "/features"],
+  "metrics": { "largest-contentful-paint": 2500, "cumulative-layout-shift": 0.1, "total-blocking-time": 200 }
+}

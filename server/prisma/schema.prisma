@@ -3911,20 +3911,22 @@ model IssuerBrandLocale {
 /// profile, absent until the first save (the read answers the defaults). Every app reads it; only MTB3A writes it.
 /// Purged with the profile (prisma-purge-tables.ts); no foreign key, as the brand pack.
 model BusinessBrand {
-  organizationId    String   @id @db.Uuid
+  organizationId       String   @id @db.Uuid
   /// `#rrggbb`; null = the letterhead's accent.
-  brandColor        String?  @db.VarChar(7)
+  brandColor           String?  @db.VarChar(7)
   /// ar | he | en, in the owner's order.
-  documentLanguages String[]
+  documentLanguages    String[]
   /// {linkedin, instagram, facebook, x}: https URLs or null.
-  socialLinks       Json
-  replyToEmail      String?  @db.VarChar(254)
-  disclaimer        String?  @db.VarChar(5000)
-  /// D3: Malafat's page layout, stored and not shown (MTB3A's PDFs keep their fixed layout until MUT-2105).
-  pageLayout        Json
+  socialLinks          Json
+  replyToEmail         String?  @db.VarChar(254)
+  disclaimer           String?  @db.VarChar(5000)
+  /// D3: the page layout; Malafat's defaults until an owner saves one.
+  pageLayout           Json
+  /// MUT-2298 (ADR-700 d1): an owner saved the layout; false = MTB3A prints each style's own layout.
+  pageLayoutCustomised Boolean  @default(false)
   /// If-Match for PUT /v1/business-brand; 1 after the first save.
-  version           Int
-  updatedAt         DateTime
+  version              Int
+  updatedAt            DateTime
 
   @@map("business_brand")
 }
@@ -4284,6 +4286,8 @@ model CustomerReminderLog {
   /// A plain id, no foreign key: the row outlives the person's account.
   remindedByUserId String?   @db.Uuid
   undoneAt         DateTime?
+  /// MUT-2275: the live link's { linkId, payMethodIds, payDetailsUntil, language } before this send; Undo restores it. Null = the send left the link alone.
+  prevLinkState    Json?
 
   /// Named: the default name is 71 characters and Postgres keeps 63 (Prisma would report drift).
   @@index([organizationId, customerId, currency, remindedAt(sort: Desc)], map: "customer_reminder_log_org_customer_currency_at_idx")

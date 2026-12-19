@@ -1,0 +1,23 @@
+{
+  "kind": "product",
+  "status": "reviewed",
+  "ar": {
+    "q": "كيف أحفظ الإيصالات دون أن أكتبها؟",
+    "a": "شارك الإيصال إلى متابعة من واتساب أو الصور، أو حوّل رسالته إلى عنوانك في متابعة، أو صوّره بهاتفك. نقرأ ما نستطيع من الإيصال ونملأ المصروف، وتراجعه أنت قبل الحفظ. ويمكنك مشاركة عدة إيصالات دفعة واحدة."
+  },
+  "en": {
+    "q": "How do I keep receipts without typing them?",
+    "a": "Share the receipt to MTB3A from WhatsApp or Photos, forward the email to your MTB3A address, or photograph it with your phone. We read what we can and fill in the expense, and you check it before saving. You can share several receipts at once."
+  },
+  "he": {
+    "q": "איך שומרים קבלות בלי להקליד?",
+    "a": "משתפים את הקבלה ל-MTB3A מוואטסאפ או מהתמונות, מעבירים את המייל לכתובת שלכם ב-MTB3A, או מצלמים אותה בטלפון. אנחנו קוראים את מה שאפשר וממלאים את ההוצאה, ואתם בודקים לפני השמירה. אפשר לשתף כמה קבלות בבת אחת."
+  },
+  "sources": [],
+  "reviewer": null,
+  "lastReviewed": "2026-12-18",
+  "linksTo": {
+    "section": "features",
+    "slug": "receipts-by-sharing"
+  }
+}

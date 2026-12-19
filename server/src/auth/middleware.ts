@@ -241,6 +241,8 @@ export type AppEnv = {
     paymentLines: boolean;
     /** MUT-1615 (app-shell.ts, from DOCUMENT_LOOK_V2): /v1/me names `document_look`; the letterhead preview PDF answers. */
     documentLook: boolean;
+    /** MUT-2298 (app-shell.ts, from PAGE_LAYOUT with DOCUMENT_LOOK_V2): PUT /v1/business-brand takes `pageLayout`; /v1/me names `page_layout`. */
+    pageLayout: boolean;
     /** MUT-1711 (app-shell.ts, from ACCOUNTANT_THREADS): /v1/me names `accountant_threads`, carries `accountantUnread`, and its unread count reads the threads. */
     accountantThreads: boolean;
     /** MUT-1547 (app-shell.ts, from ACCOUNTANT_OFFICE, ADR-512): client records and numbering ranges are keyed by the accountant's office. */

@@ -1,5 +1,7 @@
-import { HELP_LANGUAGES, LANDING_LANGUAGES, type SiteLanguage } from './languages.ts';
+import { HELP_LANGUAGES, LEGAL_LANGUAGES, type SiteLanguage } from './languages.ts';
 import type { PageStructured } from './jsonLd.ts';
+import type { Answer } from '../../../content/answers/answerSchema.ts';
+import { homeAnswers } from '../../../content/answers/homeGates.ts';
 
 /**
  * MUT-691 (D4): the one registry of website pages. The prerender, the head tags, the sitemap and the
@@ -33,6 +35,8 @@ export interface SeoPage {
    * in the sitemap (MUT-692: /he/help/<page> for a page without Hebrew offers Arabic or English, no redirect).
    */
   noindexLanguages?: readonly SiteLanguage[];
+  /** MUT-2254: YYYY-MM-DD, the page's newest content date (its answers' latest review); the sitemap's `lastmod`. */
+  lastmod?: string;
   /** Listed in sitemap.xml. Frozen terms versions are prerendered but not listed. */
   inSitemap: boolean;
   /**
@@ -70,24 +74,48 @@ export interface PageSources {
   help?: readonly SeoPage[];
   /** The Tools, Features and Blog pages (`siteSeoPages`, MUT-2020, 2021, 2022). */
   site?: readonly SeoPage[];
+  /** MUT-2260: the answers the bank builds; the home shows every one, so its FAQPage and `lastmod` come from them. */
+  answers?: { readonly built: readonly Answer[] };
 }
 
-const LANDING = { languages: LANDING_LANGUAGES, inSitemap: true } as const;
+/** The legal pages' shape; the home lists its own languages (MUT-2262: Hebrew too, the legal pages stay Arabic and English). */
+const LANDING = { languages: LEGAL_LANGUAGES, inSitemap: true } as const;
+
+/**
+ * MUT-2260: the home shows every built answer (after the features), so its FAQPage carries exactly those, in each of
+ * its languages, and its `lastmod` is their newest review. Only the answers that always show (`homeGates.ts`). Same data as the visible blocks (`HomeAnswers`).
+ */
+function withHomeAnswers(pages: SeoPage[], all: readonly Answer[]): SeoPage[] {
+  const built = homeAnswers(all, { starter: false, prices: false });
+  if (built.length === 0) return pages;
+  const reviews = built.map((answer) => answer.lastReviewed).filter((date): date is string => date !== null);
+  const lastmod = reviews.length > 0 ? reviews.reduce((a, b) => (a > b ? a : b)) : null;
+  return pages.map((page) => {
+    if (page.path !== '/') return page;
+    const structured: Partial<Record<SiteLanguage, PageStructured>> = {};
+    for (const language of page.languages) {
+      structured[language] = { ...(page.structured?.[language] ?? { kind: 'home' as const }), faq: built.map((answer) => ({ q: answer.text[language].q, a: answer.text[language].a })) };
+    }
+    return { ...page, structured, ...(lastmod ? { lastmod } : {}) };
+  });
+}
 
 /** The landing and legal pages (MUT-691). */
-export function landingPages({ termsVersions }: PageSources): SeoPage[] {
-  return [
+export function landingPages({ termsVersions, answers }: PageSources): SeoPage[] {
+  return withHomeAnswers([
     {
       ...LANDING,
+      languages: HELP_LANGUAGES,
       path: '/',
       titleKey: 'landing.meta.title',
       descriptionKey: 'landing.hero.subheadline',
-      structured: { ar: { kind: 'home' }, en: { kind: 'home' } },
+      structured: { ar: { kind: 'home' }, en: { kind: 'home' }, he: { kind: 'home' } },
       llms: {
         section: 'product',
         text: {
           ar: { title: 'متابعة', note: 'من عليه لك مال، وما دخل وما خرج، لكل عملة' },
           en: { title: 'MTB3A', note: 'who owes you money, what came in and what went out, per currency' },
+          he: { title: 'MTB3A', note: 'מי חייב לך כסף, מה נכנס ומה יצא, לכל מטבע' },
         },
       },
     },
@@ -123,7 +151,7 @@ export function landingPages({ termsVersions }: PageSources): SeoPage[] {
       vars: { version },
       inSitemap: false,
     })),
-  ];
+  ], answers?.built ?? []);
 }
 
 /** Every website page, from every source. Throws on a path listed twice or a page with no languages. */
@@ -157,11 +185,12 @@ export function templateOf(path: string): PageTemplate | null {
 
 /** The languages each template exists in, for routing without the terms manifest. */
 export const TEMPLATE_LANGUAGES: Readonly<Record<PageTemplate, readonly SiteLanguage[]>> = {
-  '/': LANDING_LANGUAGES,
-  '/privacy': LANDING_LANGUAGES,
-  '/terms': LANDING_LANGUAGES,
-  '/terms/:version': LANDING_LANGUAGES,
-  '/partner-terms': LANDING_LANGUAGES,
+  // The home has Hebrew (MUT-2262); the legal pages stay Arabic and English
+  '/': HELP_LANGUAGES,
+  '/privacy': LEGAL_LANGUAGES,
+  '/terms': LEGAL_LANGUAGES,
+  '/terms/:version': LEGAL_LANGUAGES,
+  '/partner-terms': LEGAL_LANGUAGES,
   // A help page that lacks the URL's language renders its "in Arabic and English" page; an unknown slug its 404
   '/help': HELP_LANGUAGES,
   '/help/:slug': HELP_LANGUAGES,

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.495.0-mut2252
+  version: 1.497.0-mut2275
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -22520,6 +22520,76 @@ components:
             - current
             - none
           description: current (default) prints the saved stamp image
+        pageLayout:
+          type: object
+          nullable: true
+          properties:
+            pageSize:
+              type: string
+              enum:
+                - A4
+                - LETTER
+            marginTop:
+              type: number
+              minimum: 0.5
+              maximum: 5
+              description: cm, 0.5–5, rounded to 0.1
+            marginBottom:
+              type: number
+              minimum: 0.5
+              maximum: 5
+              description: cm, 0.5–5, rounded to 0.1
+            marginLeft:
+              type: number
+              minimum: 0.5
+              maximum: 5
+              description: cm, 0.5–5, rounded to 0.1
+            marginRight:
+              type: number
+              minimum: 0.5
+              maximum: 5
+              description: cm, 0.5–5, rounded to 0.1
+            bodyFont:
+              type: string
+              enum:
+                - Sans
+                - Serif
+                - Plex
+            headingFont:
+              type: string
+              enum:
+                - Sans
+                - Serif
+                - Plex
+            baseFontSize:
+              type: number
+              minimum: 8
+              maximum: 16
+              description: pt, 8–16, rounded to 0.5
+            lineHeight:
+              type: number
+              minimum: 1
+              maximum: 2
+              description: line height, 1–2, rounded to 0.1
+            headingScale:
+              type: string
+              enum:
+                - COMPACT
+                - STANDARD
+                - FORMAL
+          required:
+            - pageSize
+            - marginTop
+            - marginBottom
+            - marginLeft
+            - marginRight
+            - bodyFont
+            - headingFont
+            - baseFontSize
+            - lineHeight
+            - headingScale
+          additionalProperties: false
+          description: "MUT-2106 (PAGE_LAYOUT; 422 PAGE_LAYOUT_OFF while it is off): an unsaved page layout to draw; null = the style’s own layout; absent = the profile’s saved one. The answer’s X-Page-Count is the sample’s page count. Since 1.496.0-mut2105."
       required:
         - style
         - language
@@ -25541,6 +25611,14 @@ components:
           $ref: "#/components/schemas/Currency"
         language:
           $ref: "#/components/schemas/StatementLanguage"
+        payMethodIds:
+          type: array
+          nullable: true
+          items:
+            type: string
+            format: uuid
+          maxItems: 6
+          description: MUT-2275. This send’s ticked ways to pay (ids from /v1/pay-methods); `[]` shows none, null follows the customer, then the business. Naming the key makes the call a send; absent, it only makes or gets the link. Ignored while HOW_TO_PAY is off.
       required:
         - currency
         - language
@@ -26196,6 +26274,25 @@ components:
         askFirst:
           type: boolean
           description: "True when this customer was reminded in this currency in the last 7 days: the client asks before sending another."
+        payMethods:
+          type: array
+          items:
+            $ref: "#/components/schemas/OwnerPayMethod"
+          description: "MUT-2275. The same ways as objects (kind and a short label: bank name and last 4 of the account, the payment link’s host, the cheque payee, the office’s city; never a full number), what the link will show. Absent while HOW_TO_PAY is off."
+        payMethodsSource:
+          type: string
+          enum:
+            - request
+            - customer
+            - business
+            - none
+          description: "MUT-2275. Where they came from: this send’s ticks, the customer’s own choice, the business’s defaults, or none."
+        payMethodIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: "MUT-2275. The ways to pay this send would show (this send’s ticks, else the customer’s, else the business’s), in the business’s order. Absent while HOW_TO_PAY is off and on personal profiles. Non-empty: the message gains its one “View and pay” line."
       required:
         - customerName
         - contact
@@ -26206,6 +26303,39 @@ components:
         - lastRemindedAt
         - lastChannel
         - askFirst
+    OwnerPayMethod:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - BANK_TRANSFER
+            - PAY_LINK
+            - PHONE
+            - OFFICE
+            - CHEQUE
+            - CASH
+        bankName:
+          type: string
+          nullable: true
+        last4:
+          type: string
+          nullable: true
+        urlHost:
+          type: string
+          nullable: true
+        city:
+          type: string
+          nullable: true
+        payee:
+          type: string
+          nullable: true
+      required:
+        - id
+        - kind
     CustomerReminderDraftRequest:
       type: object
       properties:
@@ -26218,6 +26348,14 @@ components:
             - he
             - en
           description: "The language of the message and of the statement link the draft makes. Default: ar."
+        payMethodIds:
+          type: array
+          nullable: true
+          items:
+            type: string
+            format: uuid
+          maxItems: 6
+          description: MUT-2275. This send’s ticked ways to pay (ids from /v1/pay-methods); `[]` shows none, null or absent follows the customer, then the business. Ignored while HOW_TO_PAY is off.
       required:
         - currency
     CustomerReminderRecorded:
@@ -26257,6 +26395,14 @@ components:
             format: uuid
           maxItems: 50
           description: "The Owed the message listed. Default: everything overdue now in the currency."
+        payMethodIds:
+          type: array
+          nullable: true
+          items:
+            type: string
+            format: uuid
+          maxItems: 6
+          description: MUT-2275. This send’s ticked ways to pay (ids from /v1/pay-methods); `[]` shows none, null or absent follows the customer, then the business. Ignored while HOW_TO_PAY is off.
         surface:
           type: string
           enum:
@@ -34894,6 +35040,9 @@ components:
           nullable: true
         pageLayout:
           $ref: "#/components/schemas/BrandPageLayout"
+        pageLayoutCustomised:
+          type: boolean
+          description: "MUT-2298 (ADR-700): an owner saved the page layout. false (never saved, or reset) = MTB3A prints each document style’s own layout. Since 1.496.0-mut2105."
         images:
           type: object
           properties:
@@ -34917,6 +35066,7 @@ components:
         - replyToEmail
         - disclaimer
         - pageLayout
+        - pageLayoutCustomised
         - images
       description: "MUT-1883 (ADR-542): the business’s branding. Since 1.457.0-mut1883."
     BrandContacts:
@@ -35068,7 +35218,7 @@ components:
         - baseFontSize
         - lineHeight
         - headingScale
-      description: "D3: stored and returned, not editable yet (MUT-2105); MTB3A’s PDFs keep their fixed layout. Malafat’s defaults until then. MUT-1883 (ADR-542). Since 1.457.0-mut1883."
+      description: "The page layout: Malafat’s defaults until an owner saves one (PUT /v1/business-brand, MUT-2298). Fonts are MTB3A’s family ids (Sans, Serif, Plex) once saved in MTB3A; a layout from Malafat may hold its own font names. MUT-1883 (ADR-542). Since 1.457.0-mut1883."
     BrandImageRef:
       type: object
       nullable: true
@@ -43899,6 +44049,13 @@ components:
           description: At most 5000 characters.
         pageLayout:
           $ref: "#/components/schemas/BrandPageLayout"
+        pageLayoutCustomised:
+          type: boolean
+          description: "MUT-2298 (ADR-700): an owner saved the page layout. false (never saved, or reset) = MTB3A prints each document style’s own layout. Since 1.496.0-mut2105."
+        effectivePageLayout:
+          allOf:
+            - $ref: "#/components/schemas/BrandPageLayout"
+            - description: "MUT-2298 (ADR-700): what MTB3A prints on the next document: `pageLayout` when customised, else the letterhead style’s own layout (margins in cm rounded to 0.1, 9.5 pt, line height 1.3, the style’s families). Since 1.496.0-mut2105."
         issuerVersion:
           type: integer
           nullable: true
@@ -43922,6 +44079,8 @@ components:
         - replyToEmail
         - disclaimer
         - pageLayout
+        - pageLayoutCustomised
+        - effectivePageLayout
         - issuerVersion
         - importPending
         - tiers
@@ -44073,8 +44232,78 @@ components:
           type: string
           nullable: true
           maxLength: 5000
+        pageLayout:
+          type: object
+          nullable: true
+          properties:
+            pageSize:
+              type: string
+              enum:
+                - A4
+                - LETTER
+            marginTop:
+              type: number
+              minimum: 0.5
+              maximum: 5
+              description: cm, 0.5–5, rounded to 0.1
+            marginBottom:
+              type: number
+              minimum: 0.5
+              maximum: 5
+              description: cm, 0.5–5, rounded to 0.1
+            marginLeft:
+              type: number
+              minimum: 0.5
+              maximum: 5
+              description: cm, 0.5–5, rounded to 0.1
+            marginRight:
+              type: number
+              minimum: 0.5
+              maximum: 5
+              description: cm, 0.5–5, rounded to 0.1
+            bodyFont:
+              type: string
+              enum:
+                - Sans
+                - Serif
+                - Plex
+            headingFont:
+              type: string
+              enum:
+                - Sans
+                - Serif
+                - Plex
+            baseFontSize:
+              type: number
+              minimum: 8
+              maximum: 16
+              description: pt, 8–16, rounded to 0.5
+            lineHeight:
+              type: number
+              minimum: 1
+              maximum: 2
+              description: line height, 1–2, rounded to 0.1
+            headingScale:
+              type: string
+              enum:
+                - COMPACT
+                - STANDARD
+                - FORMAL
+          required:
+            - pageSize
+            - marginTop
+            - marginBottom
+            - marginLeft
+            - marginRight
+            - bodyFont
+            - headingFont
+            - baseFontSize
+            - lineHeight
+            - headingScale
+          additionalProperties: false
+          description: "MUT-2298: the whole layout (saved, `pageLayoutCustomised` true), or null to reset (Malafat’s defaults, `pageLayoutCustomised` false). 422 PAGE_LAYOUT_OFF while the page layout is off."
       additionalProperties: false
-      description: A field left out keeps its value; null clears it. `pageLayout` is not taken (D3). MUT-1883 (ADR-542). Since 1.457.0-mut1883.
+      description: "A field left out keeps its value; null clears it (`pageLayout`: null resets it). MUT-1883 (ADR-542). Since 1.457.0-mut1883."
     ClientNumbering:
       type: object
       properties:
@@ -65981,7 +66210,7 @@ paths:
       tags:
         - Issuing
       summary: The PDF a sample document prints like with these unsaved letterhead choices
-      description: "MUT-1615 (DOCUMENT_LOOK_V2; 404 while it is off). A fixed sample, marked as a draft: the profile's saved business details (or a neutral sample), the posted style, accent, language, signer name and sign-by-hand line, and its saved logo, signature and stamp unless `none`. It takes no number, counts no copy and is never signed. Since 1.374.0-mut1615."
+      description: "MUT-1615 (DOCUMENT_LOOK_V2; 404 while it is off). A fixed sample, marked as a draft: the profile's saved business details (or a neutral sample), the posted style, accent, language, signer name and sign-by-hand line, and its saved logo, signature and stamp unless `none`. It takes no number, counts no copy and is never signed. Since 1.374.0-mut1615. MUT-2106: in the posted `pageLayout` (unsaved; null = the style’s own; absent = the saved one); `X-Page-Count` is its page count."
       security:
         - session: []
         - deviceSession: []
@@ -65995,6 +66224,13 @@ paths:
       responses:
         "200":
           description: The PDF
+          headers:
+            x-page-count:
+              schema:
+                type: string
+                description: "MUT-2106: the sample’s page count"
+              required: true
+              description: "MUT-2106: the sample’s page count"
           content:
             application/pdf:
               schema:
@@ -70798,7 +71034,7 @@ paths:
       tags:
         - Customers
       summary: Make a live statement link for the client in one currency, or get the one that exists
-      description: "MUT-665 (D23). One live link per client and currency: 201 when made, 200 with the live one when it exists. Anyone with the link can open the statement until the owner turns it off. Owner only."
+      description: "MUT-665 (D23). One live link per client and currency: 201 when made, 200 with the live one when it exists. Anyone with the link can open the statement until the owner turns it off. Owner only. MUT-2275: while HOW_TO_PAY is on (or the owner holds the grant) on a business profile, a call that carries `payMethodIds` (null follows the customer, then the business) is the send: it stores `payMethodIds` (this send’s ticks, else the customer’s, else the business’s ways), the page language and the 60-day window on the link."
       security:
         - session: []
         - deviceSession: []
@@ -71701,7 +71937,7 @@ paths:
       tags:
         - Customers
       summary: "The facts of a payment reminder: overdue items in one currency, the contact and the statement link (MUT-2006)"
-      description: Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off. Reuses the customer’s live statement link in the currency, or makes one in `language`. 409 NOTHING_OVERDUE when nothing is overdue in that currency. 429 after 30 drafts per person per hour. Writes nothing else; the message is the client’s.
+      description: "Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off. MUT-2275: with HOW_TO_PAY, `payMethods` and `payMethodsSource` say what the link will show for this send (422 PAY_METHOD_UNKNOWN, 409 BANK_SHARE_NOT_CONFIRMED for a bad tick). Reuses the customer’s live statement link in the currency, or makes one in `language`. 409 NOTHING_OVERDUE when nothing is overdue in that currency. 429 after 30 drafts per person per hour. Writes nothing else; the message is the client’s."
       security:
         - session: []
         - deviceSession: []
@@ -71766,7 +72002,7 @@ paths:
       tags:
         - Customers
       summary: Record that the person reminded a customer (MUT-2006)
-      description: Writes one dated history row (who, when, channel, currency, the Owed listed, the message language) and moves the customer’s latest reminder, which Home’s 3-day hide reads. Never the message. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off.
+      description: "Writes one dated history row (who, when, channel, currency, the Owed listed, the message language) and moves the customer’s latest reminder, which Home’s 3-day hide reads. Never the message. MUT-2275: with HOW_TO_PAY, `payMethodIds` (this send’s ticks; null or absent follows the customer, then the business) and the message language are stored on the live link with a 60-day window, and Undo puts the link back; 422 PAY_METHOD_UNKNOWN, 409 BANK_SHARE_NOT_CONFIRMED for a bad tick. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off."
       security:
         - session: []
         - deviceSession: []
@@ -91379,7 +91615,7 @@ paths:
       tags:
         - Issuing
       summary: Change the business profile’s brand (MUT-1883)
-      description: "A partial update of the brand’s own fields (a field left out keeps its value; null clears it): `brandColor`, `documentLanguages`, `locales`, `socialLinks`, `replyToEmail`, `disclaimer`. Contacts, letterhead and images have their own routes; `pageLayout` is not taken (D3). If-Match is the `version` read (0 before the first save): a stale one is 409 VERSION_MISMATCH. The profile’s owners only (a Malafat firm’s Partners): anyone else is 403 READ_ONLY_PROFILE. While a brand pack from Malafat’s retired push is kept: 409 BRAND_IMPORT_PENDING. Audited (`business_brand.saved`); every connected partner app gets `business_identity.changed`. Since 1.457.0-mut1883."
+      description: "A partial update of the brand’s own fields (a field left out keeps its value; null clears it): `brandColor`, `documentLanguages`, `locales`, `socialLinks`, `replyToEmail`, `disclaimer`, `pageLayout` (MUT-2298: the whole layout marks it customised; null resets it to the defaults; 422 PAGE_LAYOUT_OFF while the page layout is off). Contacts, letterhead and images have their own routes. If-Match is the `version` read (0 before the first save): a stale one is 409 VERSION_MISMATCH. The profile’s owners only (a Malafat firm’s Partners): anyone else is 403 READ_ONLY_PROFILE. While a brand pack from Malafat’s retired push is kept: 409 BRAND_IMPORT_PENDING. Audited (`business_brand.saved`); every connected partner app gets `business_identity.changed`. Since 1.457.0-mut1883."
       security:
         - session: []
         - deviceSession: []
@@ -91415,7 +91651,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
-          description: "VALIDATION_FAILED: If-Match, or a field (details.field)"
+          description: "VALIDATION_FAILED: If-Match, or a field (details.field); PAGE_LAYOUT_OFF"
           content:
             application/json:
               schema:

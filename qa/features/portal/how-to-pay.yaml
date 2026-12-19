@@ -1,0 +1,54 @@
+app: portal
+area: how-to-pay
+title: Ways to pay customers see, set for the business, a customer and one send
+tier: secondary
+# MUT-2277 (epic MUT-2274, Basel's pick B, 2026-12-19). Needs HOW_TO_PAY on (the `how_to_pay` feature). Specs are written with the build and not run (sprint mode).
+paths:
+  - src/hosted/components/payMethods/**
+  - src/hosted/data/payMethodRules.ts
+  - src/hosted/data/payMethodQueries.ts
+  - src/hosted/analytics/payMethodsAnalytics.ts
+features:
+  - id: settings
+    title: The owner turns on ways to pay in Business details, confirms what customers will see for the bank, and orders them
+    tier: secondary
+    paths:
+      - src/hosted/components/payMethods/PayMethodsPane.tsx
+      - src/hosted/components/payMethods/PayMethodsDrawer.tsx
+      - src/hosted/pages/profile/ProfilePage.tsx
+    steps:
+      - Open Business details and press the Ways to pay row
+      - Turn on Phone
+      - Turn on Bank transfer, read what customers will see and press Show
+      - Move Phone below Bank transfer
+    expect:
+      - Phone is on and a "Phone on" toast offers Undo
+      - Bank transfer shows the printed account's bank, branch, account number and holder before anything is saved; Show saves it
+      - The saved set lists Bank transfer before Phone
+  - id: customer-override
+    title: The owner gives one customer a different set of ways to pay, then returns them to Default
+    tier: secondary
+    paths:
+      - src/hosted/components/payMethods/CustomerPayMethods.tsx
+      - src/hosted/pages/views/ClientDetailPage.tsx
+    steps:
+      - Open a customer and press the Ways to pay row
+      - Choose Different for this customer and untick Phone
+      - Choose Default
+    expect:
+      - The customer's own choice holds only Bank transfer
+      - Default clears it and offers Undo
+  - id: remind-untick
+    title: The owner unticks bank transfer in the Remind drawer for this send only
+    tier: secondary
+    paths:
+      - src/hosted/components/reminders/RemindDrawer.tsx
+      - src/hosted/components/payMethods/RequestPayMethods.tsx
+      - src/hosted/components/ledger/StatementLinkSection.tsx
+    steps:
+      - Press Remind on a late row
+      - Untick Bank transfer in the Ways to pay row
+      - Press Copy
+    expect:
+      - The message says "View and pay" while any way is ticked
+      - The reminder is recorded with payMethodIds that leave out Bank transfer

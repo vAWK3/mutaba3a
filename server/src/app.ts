@@ -103,6 +103,8 @@ import { SCOPES } from './auth/scopes.js';
 import { requestScopedStore } from './auth/store-guard.js';
 import { ARGON2_MINIMUMS, createArgon2Hasher, type PasswordHasher } from './auth/users.js';
 import { ApiError, ERROR_CODES } from './errors.js';
+import { jsonBodyCap } from './http/json-body-cap.js';
+import { hostGuard } from './http/host-guard.js';
 import { CURRENT_TERMS, type CurrentTerms } from './legal.js';
 import type { CachedFxRates } from './fx-rates.js';
 import type { Logger } from './logger.js';
@@ -297,6 +299,8 @@ import { CaptureSourceSchema, CONFLICT_REASONS, TermsStatusSchema, VALIDATION_RE
 import { DAYS_IN_PAST_LIMIT } from './agreements/compose.js';
 
 export interface AppDependencies {
+  /** MUT-2243: the host names a deployed server answers to (besides run.app); unset = no Host check. */
+  allowedHosts?: readonly string[];
   store: LedgerStore;
   logger: Logger;
   rateLimiter: RateLimiter;
@@ -460,6 +464,8 @@ export interface AppDependencies {
   documentSigner?: DocumentSigner | null;
   /** MUT-1614 (DOCUMENT_LOOK_V2): issued-document PDFs print in the second look. Absent = the first look. */
   documentLookV2?: boolean;
+  /** MUT-2298 (PAGE_LAYOUT, ADR-700): the page layout is editable and `page_layout` is in /v1/me; only with documentLookV2. Absent = off. */
+  pageLayout?: boolean;
   /** MUT-569: the uniform file's software fields; absent = the placeholders (zeros, "MTB3A"). */
   uniformFileSoftware?: UniformFileHouse | null;
   /** MUT-667 (ADR-544): the Bank of Israel rates endpoint (BOI_RATES_URL). Absent = the stored rates only (tests). */
@@ -954,7 +960,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.495.0-mut2252';
+export const API_VERSION = '1.497.0-mut2275';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -985,7 +991,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const accountantRequestsOn = Boolean(deps.accountantRequests && accountantAccess);
   // MUT-2088: the one test for "statements are on" (the routes, To review's source and Home's schedule).
   const statementsOn = Boolean(deps.bankStatements && deps.receiptReading && deps.attachments);
-  const { app } = createApiShell({ now, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, agentAccessForAll: deps.agentAccessForAll ?? false, malafatFirmIssuing: deps.malafatFirmIssuing ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), form101: Boolean(deps.payroll?.form101), form101SignInApp: Boolean(deps.payroll?.form101) && deps.payroll?.form101Signing?.kind === 'inApp', clientIdentity: Boolean(deps.clientIdentity), booksCheck: Boolean(deps.booksCheck), moments: deps.moments?.engine ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off', invoiceCopies: invoiceCopiesOn, supportDesk: deps.supportDesk ?? false, projectsV2: deps.projectsV2 ?? false, documentActions: deps.documentActions ?? false, documentSend: deps.documentSend ?? false, documentSms: Boolean(deps.documentSend && deps.documentSms), cheques: deps.cheques ?? false, supplierCredits: deps.supplierCredits ?? false, quotes: deps.quotes ?? false, writeOff: deps.writeOff ?? true, paymentLines: deps.paymentLines ?? false, documentLook: deps.documentLookV2 ?? false, accountantThreads: accountantThreadsOn, accountantOffice: deps.accountantOffice ?? false, accountantWrite: deps.accountantWrite ?? false, accountantRequests: accountantRequestsOn, reviewInbox: deps.reviewInbox ?? false, businessDetails: deps.businessDetails ?? false, taxDetailsRequired: deps.taxDetailsRequired ?? false, sectionTools: deps.sectionTools ?? false, businessTerms: deps.businessTerms ?? false, businessHome: deps.businessHome ?? false, statements: statementsOn, issueFirst: deps.issueFirst ?? false, documentFlow: deps.documentFlow ?? false, deliveryNotes: deps.deliveryNotes ?? false, linkedPapers: deps.linkedPapers ?? false, categorySetup: deps.categorySetup ?? false, savedItems: deps.savedItems ?? false, customerReminders: deps.customerReminders ?? false, quoteAccept: deps.quoteAccept ?? false, businessPapers: deps.businessPapers ?? false, repeatDocuments: deps.repeatDocuments ?? false, contactImport: deps.contactImport ?? false, listExport: deps.listExport ?? false, issuedIqr: deps.issuedIqr ?? false, howToPay: deps.howToPay ?? false, oneBusinessIdentity: Boolean(deps.oneBusinessIdentity && deps.clientIdentity), accountantPlan, partnerProgram: partnerProgram.on });
+  const { app } = createApiShell({ now, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, agentAccessForAll: deps.agentAccessForAll ?? false, malafatFirmIssuing: deps.malafatFirmIssuing ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), form101: Boolean(deps.payroll?.form101), form101SignInApp: Boolean(deps.payroll?.form101) && deps.payroll?.form101Signing?.kind === 'inApp', clientIdentity: Boolean(deps.clientIdentity), booksCheck: Boolean(deps.booksCheck), moments: deps.moments?.engine ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off', invoiceCopies: invoiceCopiesOn, supportDesk: deps.supportDesk ?? false, projectsV2: deps.projectsV2 ?? false, documentActions: deps.documentActions ?? false, documentSend: deps.documentSend ?? false, documentSms: Boolean(deps.documentSend && deps.documentSms), cheques: deps.cheques ?? false, supplierCredits: deps.supplierCredits ?? false, quotes: deps.quotes ?? false, writeOff: deps.writeOff ?? true, paymentLines: deps.paymentLines ?? false, documentLook: deps.documentLookV2 ?? false, pageLayout: Boolean(deps.pageLayout && deps.documentLookV2), accountantThreads: accountantThreadsOn, accountantOffice: deps.accountantOffice ?? false, accountantWrite: deps.accountantWrite ?? false, accountantRequests: accountantRequestsOn, reviewInbox: deps.reviewInbox ?? false, businessDetails: deps.businessDetails ?? false, taxDetailsRequired: deps.taxDetailsRequired ?? false, sectionTools: deps.sectionTools ?? false, businessTerms: deps.businessTerms ?? false, businessHome: deps.businessHome ?? false, statements: statementsOn, issueFirst: deps.issueFirst ?? false, documentFlow: deps.documentFlow ?? false, deliveryNotes: deps.deliveryNotes ?? false, linkedPapers: deps.linkedPapers ?? false, categorySetup: deps.categorySetup ?? false, savedItems: deps.savedItems ?? false, customerReminders: deps.customerReminders ?? false, quoteAccept: deps.quoteAccept ?? false, businessPapers: deps.businessPapers ?? false, repeatDocuments: deps.repeatDocuments ?? false, contactImport: deps.contactImport ?? false, listExport: deps.listExport ?? false, issuedIqr: deps.issuedIqr ?? false, howToPay: deps.howToPay ?? false, oneBusinessIdentity: Boolean(deps.oneBusinessIdentity && deps.clientIdentity), accountantPlan, partnerProgram: partnerProgram.on });
   // MUT-1224: one switch cache per instance, shared by the arbiter and the operator's switch (a change here is seen at once).
   const momentSettings = deps.moments ?? MOMENTS_OFF;
   const supportEvents = deps.supportEvents ?? loggedSupportEvents(deps.logger);
@@ -995,6 +1001,10 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
 
   // The store guard reads the request it runs in from here (store-guard.ts).
   app.use('*', contextStorage());
+  // MUT-2241: a JSON body is at most 1 MiB (per-route overrides in http/json-body-cap.ts).
+  app.use('*', jsonBodyCap());
+  // MUT-2243: deployed servers answer only to their own host names (index.ts passes the set; unset = off, as in tests and dev).
+  if (deps.allowedHosts) app.use('*', hostGuard(new Set(deps.allowedHosts)));
   // MUT-56: whether responses report `scanStatus` (the serializers read it from the request's context).
   app.use('*', (_c, next) => runWithScanFlag(scanOn, next));
   app.use('*', async (c, next) => {
@@ -1472,7 +1482,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     representativeRates: deps.representativeRates ?? null,
     // MUT-640: hosted only; the signed-out portal's local app passes none.
     issuedPdf: {
-      render: (doc, options) => renderIssuedDocumentPdf(doc, { ...options, iqr: { appRegId: deps.uniformFileSoftware?.registrationNumber ?? null } }, { lookV2: deps.documentLookV2 === true }),
+      render: (doc, options) => renderIssuedDocumentPdf(doc, { ...options, iqr: { appRegId: deps.uniformFileSoftware?.registrationNumber ?? null } }, { lookV2: deps.documentLookV2 === true, pageLayout: deps.documentLookV2 === true && deps.pageLayout === true }),
       sign: deps.documentSigner ? (doc, pdf, signedAt, options) => deps.documentSigner!.sign(pdf, signatureDetailsOf(doc, signedAt), options) : null,
       signingFailed: ({ organizationId, documentId, error }) => deps.logger.error({ organizationId, documentId, err: error, signer: deps.documentSigner?.kind }, 'issued document could not be signed; nothing was sent'),
       logoPrints,

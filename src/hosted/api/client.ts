@@ -52,6 +52,12 @@ export type ContactImportResult = Schemas['ContactImportResult'];
 export type ListExportRequest = Schemas['ListExportRequest'];
 export type ListExportStarted = Schemas['ListExportStarted'];
 export type ChequeAction = 'deposit' | 'undo-deposit' | 'clear' | 'undo-clear' | 'bounce' | 'undo-bounce' | 'return' | 'undo-return';
+/** MUT-2274/2277: ways to pay. */
+export type PayMethod = Schemas['PayMethod'];
+export type PayMethodList = Schemas['PayMethodList'];
+export type PayMethodInput = Schemas['PayMethodInput'];
+export type CustomerPayMethods = Schemas['CustomerPayMethods'];
+
 /** MUT-2006/2212 (epic MUT-2005): payment reminders to a customer. */
 export type ReminderDraft = Schemas['CustomerReminderDraft'];
 export type ReminderDraftRequest = Schemas['CustomerReminderDraftRequest'];
@@ -2197,7 +2203,19 @@ export const api = {
   restoreStatementLink: (profileId: string, linkId: string) => request<Schemas['StatementLink']>('POST', `/v1/statement-links/${encodeURIComponent(linkId)}/restore`, { profileId, body: {} }),
   // MUT-665: a live statement link's visitor. The token travels in the body only; no profile, no session needed.
   viewStatementLink: (token: string, signal?: AbortSignal) => request<Schemas['LiveStatement']>('POST', '/v1/statement-links/view', { body: { token }, signal }),
+  // MUT-2274/2276: the public page's beacon (opened, or a way to pay used). No profile, no session; 204.
+  statementPayEvent: (body: Schemas['StatementPayEventRequest']) => request<void>('POST', '/v1/statement-links/pay-event', { body }),
   statementLinkPdf: async (token: string) => (await send('POST', '/v1/statement-links/pdf', { body: { token }, accept: 'application/pdf' })).blob(),
+
+  // MUT-2274/2277: ways to pay. The business's ordered set (PUT replaces it, If-Match the read version), a customer's own choice (DELETE = follow the business).
+  payMethods: (profileId: string, signal?: AbortSignal) => request<Schemas['PayMethodList']>('GET', '/v1/pay-methods', { profileId, signal }),
+  putPayMethods: (profileId: string, version: number, body: Schemas['PutPayMethodsRequest']) =>
+    request<Schemas['PayMethodList']>('PUT', '/v1/pay-methods', { profileId, body, ifMatchVersion: String(version) }),
+  customerPayMethods: (profileId: string, customerId: string, signal?: AbortSignal) =>
+    request<Schemas['CustomerPayMethods']>('GET', `/v1/customers/${encodeURIComponent(customerId)}/pay-methods`, { profileId, signal }),
+  putCustomerPayMethods: (profileId: string, customerId: string, payMethodIds: string[]) =>
+    request<Schemas['CustomerPayMethods']>('PUT', `/v1/customers/${encodeURIComponent(customerId)}/pay-methods`, { profileId, body: { payMethodIds } }),
+  clearCustomerPayMethods: (profileId: string, customerId: string) => request<void>('DELETE', `/v1/customers/${encodeURIComponent(customerId)}/pay-methods`, { profileId }),
 
   // MUT-2224 (epic MUT-2005, server MUT-2012): the business papers, one row per kind; the public page's view needs no profile or session.
   businessPapers: (profileId: string, signal?: AbortSignal) => request<BusinessPapers>('GET', '/v1/business-papers', { profileId, signal }),

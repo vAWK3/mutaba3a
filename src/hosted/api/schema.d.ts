@@ -29299,7 +29299,7 @@ export interface paths {
         put?: never;
         /**
          * The PDF a sample document prints like with these unsaved letterhead choices
-         * @description MUT-1615 (DOCUMENT_LOOK_V2; 404 while it is off). A fixed sample, marked as a draft: the profile's saved business details (or a neutral sample), the posted style, accent, language, signer name and sign-by-hand line, and its saved logo, signature and stamp unless `none`. It takes no number, counts no copy and is never signed. Since 1.374.0-mut1615.
+         * @description MUT-1615 (DOCUMENT_LOOK_V2; 404 while it is off). A fixed sample, marked as a draft: the profile's saved business details (or a neutral sample), the posted style, accent, language, signer name and sign-by-hand line, and its saved logo, signature and stamp unless `none`. It takes no number, counts no copy and is never signed. Since 1.374.0-mut1615. MUT-2106: in the posted `pageLayout` (unsaved; null = the style’s own; absent = the saved one); `X-Page-Count` is its page count.
          */
         post: {
             parameters: {
@@ -29317,6 +29317,8 @@ export interface paths {
                 /** @description The PDF */
                 200: {
                     headers: {
+                        /** @description MUT-2106: the sample’s page count */
+                        "x-page-count": string;
                         [name: string]: unknown;
                     };
                     content: {
@@ -36310,7 +36312,7 @@ export interface paths {
         put?: never;
         /**
          * Make a live statement link for the client in one currency, or get the one that exists
-         * @description MUT-665 (D23). One live link per client and currency: 201 when made, 200 with the live one when it exists. Anyone with the link can open the statement until the owner turns it off. Owner only.
+         * @description MUT-665 (D23). One live link per client and currency: 201 when made, 200 with the live one when it exists. Anyone with the link can open the statement until the owner turns it off. Owner only. MUT-2275: while HOW_TO_PAY is on (or the owner holds the grant) on a business profile, a call that carries `payMethodIds` (null follows the customer, then the business) is the send: it stores `payMethodIds` (this send’s ticks, else the customer’s, else the business’s ways), the page language and the 60-day window on the link.
          */
         post: {
             parameters: {
@@ -37685,7 +37687,7 @@ export interface paths {
         put?: never;
         /**
          * The facts of a payment reminder: overdue items in one currency, the contact and the statement link (MUT-2006)
-         * @description Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off. Reuses the customer’s live statement link in the currency, or makes one in `language`. 409 NOTHING_OVERDUE when nothing is overdue in that currency. 429 after 30 drafts per person per hour. Writes nothing else; the message is the client’s.
+         * @description Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off. MUT-2275: with HOW_TO_PAY, `payMethods` and `payMethodsSource` say what the link will show for this send (422 PAY_METHOD_UNKNOWN, 409 BANK_SHARE_NOT_CONFIRMED for a bad tick). Reuses the customer’s live statement link in the currency, or makes one in `language`. 409 NOTHING_OVERDUE when nothing is overdue in that currency. 429 after 30 drafts per person per hour. Writes nothing else; the message is the client’s.
          */
         post: {
             parameters: {
@@ -37856,7 +37858,7 @@ export interface paths {
         put?: never;
         /**
          * Record that the person reminded a customer (MUT-2006)
-         * @description Writes one dated history row (who, when, channel, currency, the Owed listed, the message language) and moves the customer’s latest reminder, which Home’s 3-day hide reads. Never the message. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off.
+         * @description Writes one dated history row (who, when, channel, currency, the Owed listed, the message language) and moves the customer’s latest reminder, which Home’s 3-day hide reads. Never the message. MUT-2275: with HOW_TO_PAY, `payMethodIds` (this send’s ticks; null or absent follows the customer, then the business) and the message language are stored on the live link with a 60-day window, and Undo puts the link back; 422 PAY_METHOD_UNKNOWN, 409 BANK_SHARE_NOT_CONFIRMED for a bad tick. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off.
          */
         post: {
             parameters: {
@@ -67620,7 +67622,7 @@ export interface paths {
         };
         /**
          * Change the business profile’s brand (MUT-1883)
-         * @description A partial update of the brand’s own fields (a field left out keeps its value; null clears it): `brandColor`, `documentLanguages`, `locales`, `socialLinks`, `replyToEmail`, `disclaimer`. Contacts, letterhead and images have their own routes; `pageLayout` is not taken (D3). If-Match is the `version` read (0 before the first save): a stale one is 409 VERSION_MISMATCH. The profile’s owners only (a Malafat firm’s Partners): anyone else is 403 READ_ONLY_PROFILE. While a brand pack from Malafat’s retired push is kept: 409 BRAND_IMPORT_PENDING. Audited (`business_brand.saved`); every connected partner app gets `business_identity.changed`. Since 1.457.0-mut1883.
+         * @description A partial update of the brand’s own fields (a field left out keeps its value; null clears it): `brandColor`, `documentLanguages`, `locales`, `socialLinks`, `replyToEmail`, `disclaimer`, `pageLayout` (MUT-2298: the whole layout marks it customised; null resets it to the defaults; 422 PAGE_LAYOUT_OFF while the page layout is off). Contacts, letterhead and images have their own routes. If-Match is the `version` read (0 before the first save): a stale one is 409 VERSION_MISMATCH. The profile’s owners only (a Malafat firm’s Partners): anyone else is 403 READ_ONLY_PROFILE. While a brand pack from Malafat’s retired push is kept: 409 BRAND_IMPORT_PENDING. Audited (`business_brand.saved`); every connected partner app gets `business_identity.changed`. Since 1.457.0-mut1883.
          */
         put: {
             parameters: {
@@ -67671,7 +67673,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VALIDATION_FAILED: If-Match, or a field (details.field) */
+                /** @description VALIDATION_FAILED: If-Match, or a field (details.field); PAGE_LAYOUT_OFF */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -81080,6 +81082,29 @@ export interface components {
              * @enum {string}
              */
             stamp?: "current" | "none";
+            /** @description MUT-2106 (PAGE_LAYOUT; 422 PAGE_LAYOUT_OFF while it is off): an unsaved page layout to draw; null = the style’s own layout; absent = the profile’s saved one. The answer’s X-Page-Count is the sample’s page count. Since 1.496.0-mut2105. */
+            pageLayout?: {
+                /** @enum {string} */
+                pageSize: "A4" | "LETTER";
+                /** @description cm, 0.5–5, rounded to 0.1 */
+                marginTop: number;
+                /** @description cm, 0.5–5, rounded to 0.1 */
+                marginBottom: number;
+                /** @description cm, 0.5–5, rounded to 0.1 */
+                marginLeft: number;
+                /** @description cm, 0.5–5, rounded to 0.1 */
+                marginRight: number;
+                /** @enum {string} */
+                bodyFont: "Sans" | "Serif" | "Plex";
+                /** @enum {string} */
+                headingFont: "Sans" | "Serif" | "Plex";
+                /** @description pt, 8–16, rounded to 0.5 */
+                baseFontSize: number;
+                /** @description line height, 1–2, rounded to 0.1 */
+                lineHeight: number;
+                /** @enum {string} */
+                headingScale: "COMPACT" | "STANDARD" | "FORMAL";
+            } | null;
         };
         IssuedDocumentViewLink: {
             /**
@@ -82314,6 +82339,8 @@ export interface components {
         CreateStatementLinkRequest: {
             currency: components["schemas"]["Currency"];
             language: components["schemas"]["StatementLanguage"];
+            /** @description MUT-2275. This send’s ticked ways to pay (ids from /v1/pay-methods); `[]` shows none, null follows the customer, then the business. Naming the key makes the call a send; absent, it only makes or gets the link. Ignored while HOW_TO_PAY is off. */
+            payMethodIds?: string[] | null;
         };
         LiveStatement: {
             language: components["schemas"]["StatementLanguage"];
@@ -82566,6 +82593,26 @@ export interface components {
             lastChannel: "whatsapp" | "email" | "copy" | "document_email" | null;
             /** @description True when this customer was reminded in this currency in the last 7 days: the client asks before sending another. */
             askFirst: boolean;
+            /** @description MUT-2275. The same ways as objects (kind and a short label: bank name and last 4 of the account, the payment link’s host, the cheque payee, the office’s city; never a full number), what the link will show. Absent while HOW_TO_PAY is off. */
+            payMethods?: components["schemas"]["OwnerPayMethod"][];
+            /**
+             * @description MUT-2275. Where they came from: this send’s ticks, the customer’s own choice, the business’s defaults, or none.
+             * @enum {string}
+             */
+            payMethodsSource?: "request" | "customer" | "business" | "none";
+            /** @description MUT-2275. The ways to pay this send would show (this send’s ticks, else the customer’s, else the business’s), in the business’s order. Absent while HOW_TO_PAY is off and on personal profiles. Non-empty: the message gains its one “View and pay” line. */
+            payMethodIds?: string[];
+        };
+        OwnerPayMethod: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "BANK_TRANSFER" | "PAY_LINK" | "PHONE" | "OFFICE" | "CHEQUE" | "CASH";
+            bankName?: string | null;
+            last4?: string | null;
+            urlHost?: string | null;
+            city?: string | null;
+            payee?: string | null;
         };
         CustomerReminderDraftRequest: {
             currency: components["schemas"]["Currency"];
@@ -82574,6 +82621,8 @@ export interface components {
              * @enum {string}
              */
             language?: "ar" | "he" | "en";
+            /** @description MUT-2275. This send’s ticked ways to pay (ids from /v1/pay-methods); `[]` shows none, null or absent follows the customer, then the business. Ignored while HOW_TO_PAY is off. */
+            payMethodIds?: string[] | null;
         };
         CustomerReminderRecorded: {
             /** Format: uuid */
@@ -82589,6 +82638,8 @@ export interface components {
             language?: "ar" | "he" | "en";
             /** @description The Owed the message listed. Default: everything overdue now in the currency. */
             receivableIds?: string[];
+            /** @description MUT-2275. This send’s ticked ways to pay (ids from /v1/pay-methods); `[]` shows none, null or absent follows the customer, then the business. Ignored while HOW_TO_PAY is off. */
+            payMethodIds?: string[] | null;
             /** @enum {string} */
             surface?: "portal" | "ios" | "android";
         };
@@ -86066,6 +86117,8 @@ export interface components {
             replyToEmail: string | null;
             disclaimer: string | null;
             pageLayout: components["schemas"]["BrandPageLayout"];
+            /** @description MUT-2298 (ADR-700): an owner saved the page layout. false (never saved, or reset) = MTB3A prints each document style’s own layout. Since 1.496.0-mut2105. */
+            pageLayoutCustomised: boolean;
             images: {
                 logo: components["schemas"]["BrandImageRef"];
                 signature: components["schemas"]["BrandImageRef"];
@@ -86104,7 +86157,7 @@ export interface components {
             facebook: string | null;
             x: string | null;
         };
-        /** @description D3: stored and returned, not editable yet (MUT-2105); MTB3A’s PDFs keep their fixed layout. Malafat’s defaults until then. MUT-1883 (ADR-542). Since 1.457.0-mut1883. */
+        /** @description The page layout: Malafat’s defaults until an owner saves one (PUT /v1/business-brand, MUT-2298). Fonts are MTB3A’s family ids (Sans, Serif, Plex) once saved in MTB3A; a layout from Malafat may hold its own font names. MUT-1883 (ADR-542). Since 1.457.0-mut1883. */
         BrandPageLayout: {
             /** @enum {string} */
             pageSize: "A4" | "LETTER";
@@ -89526,6 +89579,9 @@ export interface components {
             /** @description At most 5000 characters. */
             disclaimer: string | null;
             pageLayout: components["schemas"]["BrandPageLayout"];
+            /** @description MUT-2298 (ADR-700): an owner saved the page layout. false (never saved, or reset) = MTB3A prints each document style’s own layout. Since 1.496.0-mut2105. */
+            pageLayoutCustomised: boolean;
+            effectivePageLayout: components["schemas"]["BrandPageLayout"] & unknown;
             /** @description The issuer details’ version, for If-Match on PUT /v1/issuer and /v1/issuer/defaults; null before they exist. */
             issuerVersion: number | null;
             /** @description A brand pack from Malafat’s retired push is still kept: branding writes are 409 BRAND_IMPORT_PENDING until the import moves it (minutes). */
@@ -89543,7 +89599,7 @@ export interface components {
              */
             next: "logo" | "brandColor" | "languages" | "signature" | "stamp" | "letterhead" | null;
         };
-        /** @description A field left out keeps its value; null clears it. `pageLayout` is not taken (D3). MUT-1883 (ADR-542). Since 1.457.0-mut1883. */
+        /** @description A field left out keeps its value; null clears it (`pageLayout`: null resets it). MUT-1883 (ADR-542). Since 1.457.0-mut1883. */
         UpdateBusinessBrandRequest: {
             brandColor?: string | null;
             documentLanguages?: ("ar" | "he" | "en")[];
@@ -89578,6 +89634,29 @@ export interface components {
             /** Format: email */
             replyToEmail?: string | null;
             disclaimer?: string | null;
+            /** @description MUT-2298: the whole layout (saved, `pageLayoutCustomised` true), or null to reset (Malafat’s defaults, `pageLayoutCustomised` false). 422 PAGE_LAYOUT_OFF while the page layout is off. */
+            pageLayout?: {
+                /** @enum {string} */
+                pageSize: "A4" | "LETTER";
+                /** @description cm, 0.5–5, rounded to 0.1 */
+                marginTop: number;
+                /** @description cm, 0.5–5, rounded to 0.1 */
+                marginBottom: number;
+                /** @description cm, 0.5–5, rounded to 0.1 */
+                marginLeft: number;
+                /** @description cm, 0.5–5, rounded to 0.1 */
+                marginRight: number;
+                /** @enum {string} */
+                bodyFont: "Sans" | "Serif" | "Plex";
+                /** @enum {string} */
+                headingFont: "Sans" | "Serif" | "Plex";
+                /** @description pt, 8–16, rounded to 0.5 */
+                baseFontSize: number;
+                /** @description line height, 1–2, rounded to 0.1 */
+                lineHeight: number;
+                /** @enum {string} */
+                headingScale: "COMPACT" | "STANDARD" | "FORMAL";
+            } | null;
         };
         ClientNumbering: {
             ranges: components["schemas"]["NumberingRanges"];

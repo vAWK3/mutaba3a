@@ -571,6 +571,11 @@ export interface StubVatPeriod {
 export interface FakeApiSeed {
   profiles: StubProfile[];
   /**
+   * MUT-2124/2134: the person's default profile. Left out, an account with two or more profiles answers with its first one, so the
+   * first-entry question (WhereLoggingStartsDialog) stays out of every other flow; pass `null` to see that question.
+   */
+  defaultProfileId?: string | null;
+  /**
    * MUT-1099: the `/owner-invite` page. `check` answers POST /v1/owner-invites/check (absent: 404 INVITE_NOT_FOUND);
    * `joins` is the shared profile an accept or a signup adds to /v1/me; `refuse` makes the accept answer that error.
    */
@@ -1317,6 +1322,10 @@ export class FakeApi {
   private readonly conversions;
   /** MUT-665: live statement links as the server keeps them: one live link per client and currency; the token is the id's. */
   readonly statementLinks: StubStatementLink[] = [];
+  /** MUT-2276: what the live page's `pay` carries (the resolved ways to pay); null = none resolve. */
+  publicPay: { methods: Record<string, unknown>[] } | null = null;
+  /** MUT-2276: the page's beacon posts (`opened`, `used`), in order. */
+  readonly payEvents: Record<string, unknown>[] = [];
   private readonly groups: StubGroup[];
   private readonly marks: Map<string, Mark>;
   private readonly today: string;
@@ -1538,6 +1547,7 @@ export class FakeApi {
     this.starter = seed.starter && !seed.paid ? { ...seed.starter, documents: seed.starter.documents ?? 0, scans: seed.starter.scans ?? 0 } : null;
     this.paid = seed.paid ? { ...seed.paid, documents: seed.paid.documents ?? 0, scans: seed.paid.scans ?? 0, periodEnd: PAID_PERIOD_END() } : null;
     this.profiles = seed.profiles.map((stub) => ({ stub, defaultCurrency: 'ILS', version: 1 }));
+    this.defaultProfileId = seed.defaultProfileId !== undefined ? seed.defaultProfileId : seed.profiles.length >= 2 ? (seed.profiles.find((p) => !p.personalDefault) ?? seed.profiles[0]).id : null;
     this.ownerInviteSeed = seed.ownerInvite ?? null;
     this.handoverOffers = seed.handoverOffers ? [...seed.handoverOffers] : null;
     this.customers = Array.from({ length: seed.clients ?? 0 }, (_, i) => ({ ...customer(i), ...(seed.clientNames?.[i] ? { name: seed.clientNames[i] } : {}), ...(seed.clientPreference ? { documentsPreference: seed.clientPreference } : {}), ...(seed.clientTaxIds?.[i] ? { taxId: seed.clientTaxIds[i], noTaxId: false } : {}), country: seed.clientCountries?.[i] ?? null, ...(seed.clientKinds?.[i] ? { kind: seed.clientKinds[i] } : {}) }));
@@ -2781,6 +2791,10 @@ export class FakeApi {
       this.statementLinks.push(made);
       return json(serialize(made), 201);
     }
+    if (id === 'pay-event') {
+      this.payEvents.push((e.body ?? {}) as Record<string, unknown>);
+      return { status: 204, body: '' };
+    }
     if (id === 'view' || id === 'pdf') {
       const token = String((e.body as { token?: string } | null)?.token ?? '');
       const link = this.statementLinks.find((l) => `tok-${l.id}` === token);
@@ -2824,6 +2838,7 @@ export class FakeApi {
       inCredit: running < 0,
       truncatedBefore: false,
       lines,
+      pay: this.publicPay,
     });
   }
 
@@ -3403,6 +3418,8 @@ export class FakeApi {
       replyToEmail: brand.replyToEmail,
       disclaimer: brand.disclaimer,
       pageLayout: { pageSize: 'A4', marginTop: 2.5, marginBottom: 2.5, marginLeft: 2, marginRight: 2, bodyFont: 'Noto Sans', headingFont: 'Noto Sans', baseFontSize: 11, lineHeight: 1.6, headingScale: 'STANDARD' },
+      pageLayoutCustomised: false,
+      effectivePageLayout: { pageSize: 'A4', marginTop: 1.2, marginBottom: 1.8, marginLeft: 1.4, marginRight: 1.4, bodyFont: 'Plex', headingFont: 'Serif', baseFontSize: 9.5, lineHeight: 1.3, headingScale: 'STANDARD' },
       issuerVersion: issuer?.version ?? null,
       importPending: false,
       tiers: { essential, recommended, next: recommended[0] ?? null },

@@ -1,0 +1,23 @@
+{
+  "kind": "product",
+  "status": "reviewed",
+  "ar": {
+    "q": "هل يوجد تطبيق فواتير بالعربية؟",
+    "a": "نعم، متابعة تصدر المستندات بالعربية أو العبرية أو الإنجليزية: فاتورة ضريبية، وإيصال، وفاتورة ضريبية/إيصال، وإشعار دائن. تظهر الواجهة بالعربية من اليمين إلى اليسار، ويحمل المستند شعار عملك، وتصدره من هاتفك وتشاركه مع زبونك في دقائق."
+  },
+  "en": {
+    "q": "Is there an invoicing app in Arabic?",
+    "a": "Yes. MTB3A issues documents in Arabic, Hebrew or English: tax invoices, receipts, tax invoice/receipt documents and credit notes. The app opens in Arabic, laid out right to left, and each document carries your business logo. You issue it from your phone and share it with your customer within minutes."
+  },
+  "he": {
+    "q": "האם יש אפליקציית חשבוניות בערבית?",
+    "a": "כן. MTB3A מפיקה מסמכים בערבית, בעברית או באנגלית: חשבונית מס, קבלה, חשבונית מס/קבלה וחשבונית זיכוי. האפליקציה נפתחת בערבית, מימין לשמאל, וכל מסמך נושא את הלוגו של העסק שלכם. מפיקים אותו מהטלפון ומשתפים אותו עם הלקוח תוך דקות."
+  },
+  "sources": [],
+  "reviewer": null,
+  "lastReviewed": "2026-12-18",
+  "linksTo": {
+    "section": "features",
+    "slug": "issue-documents"
+  }
+}

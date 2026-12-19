@@ -292,13 +292,14 @@ test('While the business issues its invoices elsewhere, Home shows Invoices to r
     await expect(page.getByRole('region', { name: 'To issue' })).toHaveCount(0);
   });
 
-  await step('Choose Income: it opens on Invoices, whose tab comes first, before Owed', async () => {
+  // ADR-603 (MUT-2073) superseded ADR-457 d7: the pill's Income no longer opens the invoice inbox; the Invoices tab stays first.
+  await step('Choose Income: it opens on Owed, and the Invoices tab comes first, before Owed', async () => {
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income' }).click();
-    await expect(page).toHaveURL(new RegExp(`${INVOICES}$`));
+    await expect(page).toHaveURL(new RegExp(`/p/${PROFILE}/owed$`));
     const tabs = page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab'); // MUT-1413: Income's views are tabs
     await expect(tabs.first()).toHaveText(/^Invoices · \d+$/);
-    await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
     await expect(tabs.nth(1)).toHaveText('Owed');
+    await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
   });
 });
 

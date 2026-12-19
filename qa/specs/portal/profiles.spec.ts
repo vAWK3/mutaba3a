@@ -379,6 +379,7 @@ test('A co-owner adds a client, records a payment and an expense, and renames th
     await drawer.getByRole('radio', { name: 'Owed' }).click();
     await drawer.getByLabel('Client').fill('Ramallah Bakery');
     await drawer.getByRole('option', { name: /Add client.*Ramallah Bakery/ }).click();
+    await page.getByRole('dialog', { name: 'Add a client' }).getByRole('button', { name: 'Add', exact: true }).click();
     await drawer.getByLabel('Amount').fill('900');
     await drawer.getByRole('button', { name: 'Save income' }).click();
     await expect(drawer).toHaveCount(0);

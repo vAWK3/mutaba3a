@@ -39,7 +39,7 @@ import { MemoryBillingInvoices } from './memory-billing-invoices.js';
 import { MemoryBooksCheck } from './memory-books-check.js';
 import { MemoryConsents } from './memory-consents.js';
 import { MemoryStepUp } from './memory-step-up.js';
-import type { BrandPackRecord, BrandPackRepository, BusinessBrandRecord, BusinessBrandRepository, CustomerReminderLogRecord, CustomerReminderRepository, FixLinkTemplates, SavedItemRecord, SavedItemRepository, NotificationEventRecord, NotificationRepository } from './ports.js';
+import type { BrandPackRecord, BrandPackRepository, BusinessBrandRecord, BusinessBrandRepository, CustomerReminderLogRecord, CustomerReminderRepository, PrevLinkState, FixLinkTemplates, SavedItemRecord, SavedItemRepository, NotificationEventRecord, NotificationRepository } from './ports.js';
 import type { CustomerPayMethodsRecord, CustomerPayMethodsRepository, PayMethodRecord, PayMethodRepository } from './ports.js';
 import type { AccountantClientRequestRecord, AccountantRequestRepository } from './ports.js';
 import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditTarget, SupplierCreditView } from './ports.js';
@@ -858,7 +858,8 @@ export class MemoryLedgerStore implements LedgerStore {
       if (org.personalOwnerUserId && patch.profileType && patch.profileType !== 'PERSONAL') {
         throw new StateConflict('organizations', 'the built-in personal profile is always PERSONAL');
       }
-      const from = profileTypeOf(org);
+      // MUT-2301: a Malafat firm has no stored type, yet the server counts it as a business (`isBusinessProfile`).
+      const from = profileTypeOf(org) ?? (isBusinessProfile(org) ? 'BUSINESS' : null);
       const retype = patch.profileType !== undefined && patch.profileType !== from;
       // MUT-373 (OV3): a shared profile stays BUSINESS.
       if (retype && patch.profileType === 'PERSONAL' && [...this.members.values()].filter((m) => m.organizationId === id && m.role === 'OWNER').length > 1) {
@@ -877,7 +878,8 @@ export class MemoryLedgerStore implements LedgerStore {
       if (patch.address !== undefined && (patch.profileType ?? from) !== 'BUSINESS') return { kind: 'not_business' };
       const typeChange = retype ? this.replaceCategories(id, preset ?? [], at) : null;
       // qa-reconcile D1: a MUT-120 profile the old revision wrote without an owner gets stamped on its first update.
-      if (org.ownerUserId === null) Object.assign(org, { ownerUserId, profileType: from });
+      // MUT-2301: never on a Malafat firm: Malafat names its owners, and a creator-owner would turn it into a co-ownable profile.
+      if (org.ownerUserId === null && org.memberSyncAt === null) Object.assign(org, { ownerUserId, profileType: from });
       if (patch.name !== undefined) org.name = patch.name;
       if (patch.defaultCurrency !== undefined) org.defaultCurrency = patch.defaultCurrency;
       if (patch.profileType !== undefined) org.profileType = patch.profileType;
@@ -5510,12 +5512,12 @@ export class MemoryLedgerStore implements LedgerStore {
   };
 
   /** MUT-2006: the reminders' history, with the undone ones kept apart. */
-  private readonly reminderLog: Array<CustomerReminderLogRecord & { undoneAt: Date | null }> = [];
+  private readonly reminderLog: Array<CustomerReminderLogRecord & { undoneAt: Date | null; prevLink?: PrevLinkState | null }> = [];
   readonly customerReminders: CustomerReminderRepository = {
     record: async (input) => {
       const customer = this.custs.get(input.customerId);
       if (!customer || customer.organizationId !== input.organizationId || customer.status !== 'ACTIVE') return null;
-      const row = { id: randomUUID(), organizationId: input.organizationId, customerId: input.customerId, currency: input.currency, receivableIds: [...input.receivableIds], channel: input.channel, messageLanguage: input.messageLanguage, remindedAt: input.at, remindedByUserId: input.userId, undoneAt: null };
+      const row = { id: randomUUID(), organizationId: input.organizationId, customerId: input.customerId, currency: input.currency, receivableIds: [...input.receivableIds], channel: input.channel, messageLanguage: input.messageLanguage, remindedAt: input.at, remindedByUserId: input.userId, undoneAt: null, prevLink: input.prevLink ?? null };
       this.reminderLog.push(row);
       this.reminded.set(input.customerId, { organizationId: input.organizationId, at: input.at, userId: input.userId });
       return logRecordOf(row);
@@ -5524,6 +5526,13 @@ export class MemoryLedgerStore implements LedgerStore {
       const row = this.reminderLog.find((r) => r.id === id && r.organizationId === organizationId);
       if (!row || row.undoneAt || row.remindedByUserId !== userId || at.getTime() - row.remindedAt.getTime() > windowMs) return false;
       row.undoneAt = at;
+      // MUT-2275: the link goes back to what it said before this reminder (a revoked link stays revoked).
+      const prev = row.prevLink ? this.statementLinkMap.get(row.prevLink.linkId) : undefined;
+      if (row.prevLink && prev && prev.organizationId === organizationId && prev.revokedAt === null) {
+        prev.payMethodIds = row.prevLink.payMethodIds ? [...row.prevLink.payMethodIds] : null;
+        prev.payDetailsUntil = row.prevLink.payDetailsUntil;
+        prev.language = row.prevLink.language;
+      }
       const left = this.reminderLog.filter((r) => r.customerId === row.customerId && !r.undoneAt).sort((a, b) => b.remindedAt.getTime() - a.remindedAt.getTime())[0];
       if (left) this.reminded.set(row.customerId, { organizationId, at: left.remindedAt, userId: left.remindedByUserId ?? userId });
       else this.reminded.delete(row.customerId);

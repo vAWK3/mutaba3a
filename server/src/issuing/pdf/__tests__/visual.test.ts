@@ -18,6 +18,13 @@ import { contrastOf, expectMatchesBaseline, greyOf, MAX_DIFFERENT_SHARE, renderP
  */
 const BASELINES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '__visual__');
 const V2 = { lookV2: true };
+/** MUT-2106: PAGE_LAYOUT on, so the snapshot's `pageLayout` prints. */
+const LAYOUT_ON = { lookV2: true, pageLayout: true };
+/** MUT-2106: one custom layout per page size (18 baselines: 3 styles × A4/Letter × he/ar/en). */
+const CUSTOM = {
+  a4: { pageSize: 'A4', marginTop: 3, marginBottom: 2.5, marginLeft: 2.5, marginRight: 2.5, bodyFont: 'Sans', headingFont: 'Serif', baseFontSize: 10.5, lineHeight: 1.5, headingScale: 'FORMAL' },
+  letter: { pageSize: 'LETTER', marginTop: 2, marginBottom: 2, marginLeft: 1.5, marginRight: 1.5, bodyFont: 'Plex', headingFont: 'Plex', baseFontSize: 9, lineHeight: 1.2, headingScale: 'COMPACT' },
+} as const;
 const LANGS = ['he', 'ar', 'en'] as const;
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c63606060f80f00010401005fe5c34b0000000049454e44ae426082', 'hex');
 // A visible stamp and signature: a solid block is easier to see in a baseline than a 1×1 dot.
@@ -26,7 +33,7 @@ const FULL = { logoId: 'l', signatureId: 's', stampId: 't', signerName: 'Noor Kh
 const IMAGES = { logo: PNG, signatureImage: BLOCK, stampImage: BLOCK };
 
 type Options = Partial<Parameters<typeof renderIssuedDocumentPdf>[1]>;
-const render = (doc: IssuedDocumentRecord, options: Options = {}, lookV2 = true) => renderIssuedDocumentPdf(doc, { mark: 'ORIGINAL', originalNumber: null, logo: null, ...options }, lookV2 ? V2 : { lookV2: false });
+const render = (doc: IssuedDocumentRecord, options: Options = {}, lookV2: boolean | typeof LAYOUT_ON = true) => renderIssuedDocumentPdf(doc, { mark: 'ORIGINAL', originalNumber: null, logo: null, ...options }, lookV2 === true ? V2 : lookV2 === false ? { lookV2: false } : lookV2);
 const withIssuer = (doc: IssuedDocumentRecord, issuer: Record<string, unknown>): IssuedDocumentRecord => ({ ...doc, issuer: { ...doc.issuer, ...issuer } as IssuedDocumentRecord['issuer'] });
 const full = (lang: (typeof LANGS)[number], style: string) => withIssuer(fixture(lang, style, 'BLACK'), FULL);
 const manyLines = (doc: IssuedDocumentRecord, n: number): IssuedDocumentRecord => ({ ...doc, lines: Array.from({ length: n }, (_, i) => ({ ...doc.lines[i % 2]!, index: i + 1 })) });
@@ -37,6 +44,7 @@ interface Case {
   doc: () => IssuedDocumentRecord;
   options?: Options;
   pages?: number[];
+  look?: typeof LAYOUT_ON;
 }
 const CASES: Case[] = [
   ...DOCUMENT_STYLES.flatMap((style) => LANGS.map((lang) => ({ name: `${style.toLowerCase()}-${lang}`, doc: () => full(lang, style), options: IMAGES }))),
@@ -47,12 +55,15 @@ const CASES: Case[] = [
   { name: 'no-logo', doc: () => full('ar', 'PROFESSIONAL'), options: { signatureImage: BLOCK, stampImage: BLOCK } },
   { name: 'two-pages', doc: () => manyLines(full('he', 'PROFESSIONAL'), 40), options: IMAGES, pages: [1, 2] },
   { name: 'old-snapshot-blue', doc: () => fixture('he', 'MODERN', 'BLUE') },
+  ...DOCUMENT_STYLES.flatMap((style) =>
+    (['a4', 'letter'] as const).flatMap((size) => LANGS.map((lang) => ({ name: `layout-${style.toLowerCase()}-${size}-${lang}`, doc: () => withIssuer(full(lang, style), { pageLayout: CUSTOM[size] }), options: IMAGES, look: LAYOUT_ON }))),
+  ),
 ];
 
 describe('visual baselines (direction B)', () => {
   for (const c of CASES) {
     it(`${c.name} matches its baseline`, async () => {
-      const bytes = await render(c.doc(), c.options);
+      const bytes = await render(c.doc(), c.options, c.look ?? true);
       for (const pageNumber of c.pages ?? [1]) {
         const name = c.pages ? `${c.name}-p${pageNumber}` : c.name;
         const { share } = await expectMatchesBaseline(BASELINES, name, await renderPage(bytes, pageNumber));

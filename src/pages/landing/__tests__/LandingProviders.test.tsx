@@ -64,7 +64,7 @@ describe('LandingProviders path language', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  function Switch({ to }: { to: 'ar' | 'en' }) {
+  function Switch({ to }: { to: 'ar' | 'en' | 'he' }) {
     const { setLanguage } = useLanguage();
     return <button onClick={() => setLanguage(to)}>switch</button>;
   }
@@ -173,5 +173,56 @@ describe('LandingProviders path language', () => {
     fireEvent.click(screen.getByRole('button'));
     await waitFor(() => expect(screen.getByTestId('probe')).toHaveTextContent('ar rtl'));
     expect(`${window.location.pathname}${window.location.search}`).toBe('/terms?lang=en');
+  });
+
+  // MUT-2262 (ADR-695): the home speaks Hebrew; the legal pages stay Arabic and English
+  it('opens /he/ in Hebrew, right to left, without storing it', () => {
+    window.history.replaceState(null, '', '/he/');
+    render(
+      <LandingProviders page={{ path: '/', language: 'he' }}>
+        <Probe />
+      </LandingProviders>,
+    );
+    expect(screen.getByTestId('probe')).toHaveTextContent('he rtl');
+    expect(document.documentElement.lang).toBe('he');
+    expect(document.documentElement.dir).toBe('rtl');
+    expect(localStorage.getItem('mutaba3a-language')).toBeNull();
+    expect(window.location.pathname).toBe('/he/');
+  });
+
+  it('the root keeps a visitor\'s Hebrew choice and moves the address to /he/', async () => {
+    chooseLanguage('he');
+    window.history.replaceState(null, '', '/');
+    render(
+      <LandingProviders page={{ path: '/', language: 'ar' }}>
+        <Probe />
+      </LandingProviders>,
+    );
+    expect(screen.getByTestId('probe')).toHaveTextContent('he rtl');
+    await waitFor(() => expect(window.location.pathname).toBe('/he/'));
+  });
+
+  it('a visitor who chose Hebrew still reads /privacy in Arabic: there is no Hebrew legal page, and the address stays', async () => {
+    chooseLanguage('he');
+    window.history.replaceState(null, '', '/privacy');
+    render(
+      <LandingProviders page={{ path: '/privacy', language: 'ar' }}>
+        <Probe />
+      </LandingProviders>,
+    );
+    expect(screen.getByTestId('probe')).toHaveTextContent('ar rtl');
+    expect(window.location.pathname).toBe('/privacy');
+  });
+
+  it('switching the home to Hebrew moves the address to /he/', async () => {
+    window.history.replaceState(null, '', '/');
+    render(
+      <LandingProviders page={{ path: '/', language: 'ar' }}>
+        <Probe />
+        <Switch to="he" />
+      </LandingProviders>,
+    );
+    fireEvent.click(screen.getByRole('button'));
+    await waitFor(() => expect(window.location.pathname).toBe('/he/'));
   });
 });

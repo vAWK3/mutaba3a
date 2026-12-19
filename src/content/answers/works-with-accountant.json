@@ -1,0 +1,23 @@
+{
+  "kind": "product",
+  "status": "reviewed",
+  "ar": {
+    "q": "هل تعمل متابعة مع محاسبي؟",
+    "a": "نعم. ادعُ محاسبك بالبريد الإلكتروني ليطّلع على ملفك التجاري، دون إرسال ملفات ولا جداول. يرى سجلاتك وإيصالاتك ومستنداتك كما أنت تراها، وتنهي الوصول متى شئت. ويمكنك أيضًا إنشاء رابط برمز PIN للأشهر التي تختارها."
+  },
+  "en": {
+    "q": "Does MTB3A work with my accountant?",
+    "a": "Yes. Invite your accountant by email to see your business profile, with no files or spreadsheets to send. They see your records, receipts and documents as you do, and you can end their access whenever you like. You can also create a PIN link for the months you choose."
+  },
+  "he": {
+    "q": "האם MTB3A עובדת עם רואה החשבון שלי?",
+    "a": "כן. מזמינים את רואה החשבון במייל לצפות בפרופיל העסק, בלי לשלוח קבצים או גיליונות. הוא רואה את הרשומות, הקבלות והמסמכים כמוכם, ואפשר לסיים את הגישה בכל עת. אפשר גם ליצור קישור עם קוד PIN לחודשים שבוחרים."
+  },
+  "sources": [],
+  "reviewer": null,
+  "lastReviewed": "2026-12-18",
+  "linksTo": {
+    "section": "features",
+    "slug": "your-accountant"
+  }
+}

@@ -90,7 +90,7 @@ import { applyPromptAnswer } from '../prompts/policy.js';
 import { mergeReminderPrefs, resolveReminderPrefs } from '../reminders/prefs.js';
 import type { TermsLocale } from '../legal.js';
 import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
-import { issuesElsewhereWrite, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
+import { isBusinessProfile, issuesElsewhereWrite, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
 import { firmAuditRow, invitationDeadState, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, TEAM_SWITCH_GRANTED_BY, teamEnableRefusal, teamOwnersOf, teamRefusal, withOwnerTeamAccessOne } from '../firm.js';
 import { grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
@@ -600,10 +600,12 @@ export class PrismaLedgerStore implements LedgerStore {
           await lockOrganization(tx, id);
           // MUT-373: its creator, or a co-owner — whose branch demands an owned BUSINESS profile (outside voice OV2), so an
           // OWNER-role member of an operator firm never matches, and the D1 stamp below only ever runs for the creator.
-          const current = await tx.organization.findFirst({ where: { id, OR: [ownedBy(ownerUserId), coOwnedBy(ownerUserId)] } });
+          // MUT-2301: a Malafat firm's Partner (an OWNER member of a firm with `memberSyncAt`) matches through `malafatFirmOwnedBy`; no stamp for them.
+          const current = await tx.organization.findFirst({ where: { id, OR: [ownedBy(ownerUserId), coOwnedBy(ownerUserId), malafatFirmOwnedBy(ownerUserId)] } });
           if (!current) return { kind: 'not_found' as const };
           if (current.version !== expectedVersion) return { kind: 'stale' as const, record: current };
-          const from = profileTypeOf(current);
+          // MUT-2301: a Malafat firm has no stored type, yet the server counts it as a business (`isBusinessProfile`).
+          const from = profileTypeOf(current) ?? (isBusinessProfile(current) ? 'BUSINESS' : null);
           const retype = patch.profileType !== undefined && patch.profileType !== from;
           // MUT-373 (OV3): under the same lock a co-owner grant takes, so a profile can't be retyped PERSONAL while shared.
           if (retype && patch.profileType === 'PERSONAL' && (await tx.membership.count({ where: { organizationId: id, role: 'OWNER' } })) > 1) {
@@ -623,7 +625,7 @@ export class PrismaLedgerStore implements LedgerStore {
           const typeChange = retype ? await replaceCategories(tx, id, preset ?? [], at) : null;
           const data: Prisma.OrganizationUncheckedUpdateInput = { version: { increment: 1 } };
           // qa-reconcile D1: a MUT-120 profile the old revision wrote without an owner gets stamped on its first update.
-          if (current.ownerUserId === null) Object.assign(data, { ownerUserId, profileType: from });
+          if (current.ownerUserId === null && current.memberSyncAt === null) Object.assign(data, { ownerUserId, profileType: from });
           if (patch.name !== undefined) data.name = patch.name;
           if (patch.defaultCurrency !== undefined) data.defaultCurrency = patch.defaultCurrency;
           if (patch.profileType !== undefined) data.profileType = patch.profileType;
@@ -4674,7 +4676,7 @@ export class PrismaLedgerStore implements LedgerStore {
       const customer = await this.prisma.customer.findFirst({ where: { id: input.customerId, organizationId: input.organizationId, status: 'ACTIVE' }, select: { id: true } });
       if (!customer) return null;
       return this.prisma.$transaction(async (tx) => {
-        const row = await tx.customerReminderLog.create({ data: { organizationId: input.organizationId, customerId: input.customerId, currency: input.currency, receivableIds: [...input.receivableIds], channel: input.channel, messageLanguage: input.messageLanguage, remindedAt: input.at, remindedByUserId: input.userId } });
+        const row = await tx.customerReminderLog.create({ data: { organizationId: input.organizationId, customerId: input.customerId, currency: input.currency, receivableIds: [...input.receivableIds], channel: input.channel, messageLanguage: input.messageLanguage, remindedAt: input.at, remindedByUserId: input.userId, ...(input.prevLink ? { prevLinkState: { linkId: input.prevLink.linkId, payMethodIds: input.prevLink.payMethodIds, payDetailsUntil: input.prevLink.payDetailsUntil?.toISOString() ?? null, language: input.prevLink.language } } : {}) } });
         await tx.customerReminder.upsert({ where: { customerId: input.customerId }, create: { customerId: input.customerId, organizationId: input.organizationId, remindedAt: input.at, remindedByUserId: input.userId }, update: { remindedAt: input.at, remindedByUserId: input.userId } });
         return reminderLogOf(row);
       });
@@ -4684,6 +4686,9 @@ export class PrismaLedgerStore implements LedgerStore {
         const row = await tx.customerReminderLog.findFirst({ where: { id, organizationId, remindedByUserId: userId, undoneAt: null } });
         if (!row || at.getTime() - row.remindedAt.getTime() > windowMs) return false;
         await tx.customerReminderLog.update({ where: { id }, data: { undoneAt: at } });
+        // MUT-2275: the link goes back to what it said before this reminder (a revoked link stays revoked).
+        const prev = row.prevLinkState as { linkId: string; payMethodIds: string[] | null; payDetailsUntil: string | null; language: string } | null;
+        if (prev) await tx.statementLink.updateMany({ where: { id: prev.linkId, organizationId, revokedAt: null }, data: { payMethodIds: prev.payMethodIds ?? [], payDetailsUntil: prev.payDetailsUntil ? new Date(prev.payDetailsUntil) : null, language: prev.language } });
         const left = await tx.customerReminderLog.findFirst({ where: { organizationId, customerId: row.customerId, undoneAt: null }, orderBy: { remindedAt: 'desc' } });
         if (left) await tx.customerReminder.update({ where: { customerId: row.customerId }, data: { remindedAt: left.remindedAt, remindedByUserId: left.remindedByUserId ?? userId } });
         else await tx.customerReminder.deleteMany({ where: { customerId: row.customerId } });
@@ -9159,6 +9164,11 @@ export async function lockOrganization(tx: Tx, organizationId: string): Promise<
 /** A profile `userId` owns, an unstamped MUT-120 one included (qa-reconcile D1; `profileOwnerOf` in SQL). */
 function ownedBy(userId: string): Prisma.OrganizationWhereInput {
   return { OR: [{ ownerUserId: userId }, { ownerUserId: null, personalOwnerUserId: userId }] };
+}
+
+/** MUT-2301: a Malafat firm `userId` owns as its Partner (`ownsProfile`'s `isMalafatFirm` branch in SQL): an OWNER member of a firm Malafat syncs. */
+function malafatFirmOwnedBy(userId: string): Prisma.OrganizationWhereInput {
+  return { memberSyncAt: { not: null }, memberships: { some: { userId, role: 'OWNER' } } };
 }
 
 /** MUT-373: a profile `userId` co-owns — `canCoOwn` and an OWNER membership (`ownsProfile`'s second branch in SQL). */

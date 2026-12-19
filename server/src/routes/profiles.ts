@@ -49,6 +49,9 @@ export const PROFILE_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new 
   'DELETE /v1/profiles/:profileId/owners/:userId',
 ]);
 
+/** MUT-2301: what a Malafat firm's Partner cannot change on the profile from MTB3A; everything else in PATCH is the business's own. */
+const MALAFAT_OWNED_PROFILE_FIELDS = ['name', 'type', 'defaultCurrency', 'issuesInvoicesElsewhere'] as const;
+
 const SESSION_ONLY = [{ session: [] }, { deviceSession: [] }];
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
 const forbiddenResponse = { 403: { description: 'READ_ONLY_PROFILE with details.reason NOT_OWNER: a profile the caller belongs to but does not own', content: errorResponses[403].content } } as const;
@@ -68,12 +71,18 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
    * they cannot see it at all, 403 when it is a firm they only belong to.
    */
   async function ownedBy(user: UserRecord, profileId: string): Promise<Organization> {
+    const organization = await ownedWithManaged(user, profileId);
+    // MUT-594 (ADR-254 D2): a Malafat firm's partners own it, but its name, type and members are Malafat's.
+    if (isMalafatFirm(organization)) throw managedInMalafat();
+    return organization;
+  }
+
+  /** The profile the caller owns, a Malafat firm included: for the writes a firm's Partner makes in MTB3A (Business details). */
+  async function ownedWithManaged(user: UserRecord, profileId: string): Promise<Organization> {
     const organization = await store.organizations.getById(profileId);
     const membership = organization ? await store.memberships.find(user.id, profileId) : null;
     if (!organization || !membership) throw new ApiError('NOT_FOUND', 'Profile not found');
     if (!ownsProfile(organization, user.id, membership.role)) throw notOwner();
-    // MUT-594 (ADR-254 D2): a Malafat firm's partners own it, but its name, type and members are Malafat's.
-    if (isMalafatFirm(organization)) throw managedInMalafat();
     return organization;
   }
 
@@ -205,7 +214,10 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const { user } = c.get('identity');
       const body = c.req.valid('json');
       assertBusinessDetailsOn(c, body.customersPayByTransfer !== undefined, 'customersPayByTransfer');
-      const current = await ownedBy(user, c.req.valid('param').profileId);
+      // MUT-2301 (ADR-542, ADR-557): on a Malafat firm the Partner saves the Business details (the address, the business's
+      // own money settings) here; the name, type, currency and the issues-elsewhere switch stay Malafat's (MUT-594 D2).
+      const current = await ownedWithManaged(user, c.req.valid('param').profileId);
+      if (isMalafatFirm(current) && MALAFAT_OWNED_PROFILE_FIELDS.some((field) => body[field] !== undefined)) throw managedInMalafat();
       assertRetypable(current, body.type);
       const issuerCopy = await addressCopy(c, current, body.address);
       const target = body.type ? presetFor({ writerOfRecord: null, profileType: body.type }, user.locale) : null;

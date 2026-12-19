@@ -1,4 +1,4 @@
-import type { IssuedDocumentRecord, IssuedPaymentLine } from '../../repositories/ports.js';
+import type { BrandPageLayout, IssuedDocumentRecord, IssuedPaymentLine } from '../../repositories/ports.js';
 import { israeliBankByCode } from '../../banking/israeli-banks.js';
 import { roundHalfUpDiv } from '../../vat.js';
 import { HOME_COUNTRY } from '../export.js';
@@ -71,6 +71,8 @@ export interface PdfViewModel {
   ink: string;
   /** MUT-1614: the accent the document prints in (its snapshot; else its ink, BLACK → graphite, BLUE → blue). */
   accent: AccentKey;
+  /** MUT-2106 (ADR-700 d5): the page layout frozen at issue; null = each style's own (never customised, or issued before). */
+  pageLayout: BrandPageLayout | null;
   title: string;
   /** D-PDF1: the Hebrew legal title on Arabic and English documents. */
   legalTitle: string | null;
@@ -226,6 +228,18 @@ function signatureBlock(doc: IssuedDocumentRecord, l: PdfLabels, options: PdfRen
   };
 }
 
+const LAYOUT_NUMBERS = ['marginTop', 'marginBottom', 'marginLeft', 'marginRight', 'baseFontSize', 'lineHeight'] as const;
+const LAYOUT_STRINGS = ['pageSize', 'bodyFont', 'headingFont', 'headingScale'] as const;
+
+/** MUT-2106: the snapshot's `pageLayout`, whole, or null (absent or damaged: the document prints its style's own layout). */
+export function snapshotPageLayout(raw: unknown): BrandPageLayout | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (!LAYOUT_NUMBERS.every((key) => typeof r[key] === 'number' && Number.isFinite(r[key])) || !LAYOUT_STRINGS.every((key) => typeof r[key] === 'string')) return null;
+  if (r['pageSize'] !== 'A4' && r['pageSize'] !== 'LETTER') return null;
+  return Object.fromEntries([...LAYOUT_NUMBERS, ...LAYOUT_STRINGS].map((key) => [key, r[key]])) as unknown as BrandPageLayout;
+}
+
 export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: PdfRenderOptions): PdfViewModel {
   const language: DocumentLanguage = (DOCUMENT_LANGUAGES as readonly string[]).includes(doc.language) ? (doc.language as DocumentLanguage) : 'he';
   const l = PDF_LABELS[language];
@@ -294,6 +308,7 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
     labels: l,
     ink,
     accent: accentOf(issuer['accent'], doc.ink, doc.style),
+    pageLayout: snapshotPageLayout(issuer['pageLayout']),
     title: docTypeTitle(language, doc.docType, doc.jurisdictionPackVersion),
     legalTitle: language === 'he' ? null : docTypeTitle('he', doc.docType, doc.jurisdictionPackVersion),
     number: documentNumberLabel(doc.docType, doc.number),

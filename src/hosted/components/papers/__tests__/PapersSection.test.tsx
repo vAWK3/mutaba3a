@@ -11,7 +11,9 @@ const LINK_ID = '11111111-1111-4111-8111-111111111111';
 const FILE_ID = '22222222-2222-4222-8222-222222222222';
 const version = (expiresOn: string | null, ready = true) => ({ id: 'v1', issuedOn: null, expiresOn, savedAt: '2026-12-01T00:00:00.000Z', endedAt: null, file: { name: 'cert.pdf', mimeType: 'application/pdf', sizeBytes: 100, ready } });
 const row = (kind: string, name: string, state: string, paper: unknown = null) => ({ kind, labels: labels(name), expires: 'typical', state, paper });
-const ROWS = () => [row('books_approval', 'Books management approval', 'expiring', version('2026-12-28')), row('withholding_certificate', 'Withholding tax certificate', 'missing'), row('owner_id', "Owner's ID", 'ok', version(null))];
+/** A local calendar day `n` days from today, so the badge's count does not depend on the day the suite runs. */
+const inDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const ROWS = () => [row('books_approval', 'Books management approval', 'expiring', version(inDays(10))), row('withholding_certificate', 'Withholding tax certificate', 'missing'), row('owner_id', "Owner's ID", 'ok', version(null))];
 
 function portal(options: { owned?: boolean; on?: boolean; routes?: Record<string, Handler> } = {}) {
   const person = me([profile({ writerOfRecord: null, owned: options.owned ?? true, type: 'BUSINESS', income: { received: true, owed: true, customer: 'required', owedNeedsMatter: false } })]);
