@@ -8,7 +8,11 @@
  */
 /** Valid in shape, never a real project key: QA builds run the analytics code, and qa/support/posthog.ts answers it. */
 /** support/selfservice-live.mjs's API port; QA_SELFSERVICE_API_PORT moves both off another session's 8791. */
+/** The portal-live portal's port; QA_LIVE_PORTAL_PORT moves it (and the API's QA_LIVE_API_PORT) off another session's live run. */
+const LIVE_PORTAL_PORT = Number(process.env.QA_LIVE_PORTAL_PORT ?? 5176);
 const SELFSERVICE_API_PORT = Number(process.env.QA_SELFSERVICE_API_PORT ?? 8791);
+/** The portal app's dev-server port; QA_PORTAL_PORT moves it off another session's 5175. */
+const PORTAL_PORT = Number(process.env.QA_PORTAL_PORT ?? 5175);
 export const QA_POSTHOG_KEY = 'phc_releaseQaDummyKeyNeverSent000000';
 /**
  * MUT-149: a dummy key on the org's real ingest host (the build refuses any other host): the portal's crash
@@ -139,10 +143,10 @@ export default {
       // MUT-686: VITE_HEBREW_UI=true shows Hebrew in the portal's picker and rules; the production build sets it too (MUT-1033).
       // `vite --mode hosted` (MUT-43). Specs stub every /v1 call with page.route, so no API runs:
       // a 401 from /v1/me is the signed-out portal, which is all the sign-in specs need.
-      baseURL: 'http://127.0.0.1:5175',
-      attachURL: 'http://127.0.0.1:5175',
-      start: { cmd: `${HEAP_CAPPED} npx vite --config qa/support/qa.vite.ts --mode hosted`, env: { QA_VITE_ROLE: 'portal', VITE_HEBREW_UI: 'true', MUTABA3A_POSTHOG_KEY: QA_POSTHOG_KEY, MUTABA3A_SENTRY_DSN: QA_SENTRY_DSN, ...TELEMETRY_CHECKED_LOCALLY } },
-      ready: 'http://127.0.0.1:5175',
+      baseURL: `http://127.0.0.1:${PORTAL_PORT}`,
+      attachURL: `http://127.0.0.1:${PORTAL_PORT}`,
+      start: { cmd: `${HEAP_CAPPED} npx vite --config qa/support/qa.vite.ts --mode hosted --port ${PORTAL_PORT} --strictPort`, env: { QA_VITE_ROLE: 'portal', VITE_HEBREW_UI: 'true', MUTABA3A_POSTHOG_KEY: QA_POSTHOG_KEY, MUTABA3A_SENTRY_DSN: QA_SENTRY_DSN, ...TELEMETRY_CHECKED_LOCALLY } },
+      ready: `http://127.0.0.1:${PORTAL_PORT}`,
       personas: {},
     },
     'portal-live': {
@@ -209,10 +213,10 @@ export default {
       ],
       // support/billing-live.mjs: the Keychain sandbox key, a migrated QA database, the sandbox catalog,
       // `stripe listen`, the API on :8790 and the portal on :5176 (8787-8789 are other sessions' dev APIs).
-      baseURL: 'http://127.0.0.1:5176',
-      attachURL: 'http://127.0.0.1:5176',
+      baseURL: `http://127.0.0.1:${LIVE_PORTAL_PORT}`,
+      attachURL: `http://127.0.0.1:${LIVE_PORTAL_PORT}`,
       start: { cmd: `${HEAP_CAPPED} node qa/support/billing-live.mjs` },
-      ready: 'http://127.0.0.1:5176',
+      ready: `http://127.0.0.1:${LIVE_PORTAL_PORT}`,
       personas: {},
     },
     'portal-selfservice': {
@@ -377,6 +381,10 @@ export default {
         'scripts/prerender/**',
         'src/pages/landing/help/**',
         'src/content/help/**',
+        // MUT-2020, 2021, 2022: the tools, features and blog pages, their share cards and store badges
+        'src/pages/landing/site/**',
+        'public/og/**',
+        'public/badges/**',
         '!scripts/prerender/__tests__/**',
         '!src/**/__tests__/**',
       ],
