@@ -84,6 +84,16 @@ describe('Change password drawer (MUT-237)', () => {
     expect(changeCalls(api.calls)).toHaveLength(0);
   });
 
+  it('says a common password is too common (422 PASSWORD_COMMON), not that it is too short (MUT-2244)', async () => {
+    const { user } = portal(`/p/${ORG_A}?changePassword=true`, { 'POST /v1/me/password': () => fail(422, 'VALIDATION_FAILED', { reason: 'PASSWORD_COMMON', fields: ['newPassword'], issues: [] }) });
+    const dialog = await screen.findByRole('dialog', { name: 'Change password' });
+    await user.type(within(dialog).getByLabelText('Current password'), 'the old one');
+    await user.type(within(dialog).getByLabelText('New password'), 'Password1234');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog).findByText('Choose a less common password.')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Use at least 12 characters.')).toBeNull();
+  });
+
   it('shows a banner and keeps the drawer open when the current password is wrong', async () => {
     const { user } = portal(`/p/${ORG_A}?changePassword=true`, { 'POST /v1/me/password': () => fail(403, 'CURRENT_PASSWORD_WRONG') });
     const dialog = await screen.findByRole('dialog', { name: 'Change password' });

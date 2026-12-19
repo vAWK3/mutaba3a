@@ -5,7 +5,7 @@ import { useT } from '../../lib/i18n/core';
 import { api, ApiError } from '../api/client';
 import { passkeysToReview } from '../passkeys/review';
 import { useMe } from '../session/me';
-import { NEW_PASSWORD_POLICY, passwordProblem, type PasswordProblem } from '../pages/auth/setupLink';
+import { NEW_PASSWORD_POLICY, isCommonPasswordRefusal, passwordProblem, type PasswordProblem } from '../pages/auth/setupLink';
 import { ErrorIcon } from '../../components/icons/generated';
 import { Drawer } from './Drawer';
 import { useToast } from './Toast';
@@ -30,7 +30,7 @@ import { useToast } from './Toast';
 const POLICY_VARS = { min: NEW_PASSWORD_POLICY.minLength, max: NEW_PASSWORD_POLICY.maxLength };
 const FORM_ID = 'hosted-change-password-form';
 
-type FieldError = PasswordProblem;
+type FieldError = PasswordProblem | 'common';
 type Banner = { kind: 'wrongCurrent' } | { kind: 'unreachable' } | { kind: 'signInAgain' };
 
 export function ChangePasswordDrawer({ onClose, onReviewPasskeys }: { onClose: () => void; onReviewPasskeys?: () => void }) {
@@ -79,7 +79,7 @@ export function ChangePasswordDrawer({ onClose, onReviewPasskeys }: { onClose: (
         setBanner({ kind: 'wrongCurrent' });
         currentRef.current?.focus();
       } else if (error instanceof ApiError && error.status === 422) {
-        setFieldError('tooShort');
+        setFieldError(isCommonPasswordRefusal(error) ? 'common' : 'tooShort');
       } else {
         setBanner({ kind: 'unreachable' });
       }
