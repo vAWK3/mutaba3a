@@ -79,7 +79,8 @@ const RETAINER_VERSION = cols<RetainerVersionRecord>()({
   grossMinor: true, pricingBasis: true, vatTreatment: true, rateBasisPoints: true, billingDay: true, paymentTerms: true, reason: true, requestId: true, createdAt: true,
 });
 // MUT-1135: the statement Confirm that recorded a payment stays on the server (the local records format is unchanged).
-const PAYMENT = cols<Omit<PaymentRecord, 'statementConfirmId'>>()({
+// MUT-1322: so does its withholding until the records format carries it (MUT-2307).
+const PAYMENT = cols<Omit<PaymentRecord, 'statementConfirmId' | 'withheldMinor' | 'withholdingRateBp'>>()({
   id: true, organizationId: true, customerId: true, projectId: true, number: true, currency: true, amountMinor: true, allocatedMinor: true, receivedOn: true,
   method: true, reference: true, receiptNumber: true, notes: true, origin: true, status: true, replacesPaymentId: true, reversedAt: true, reversalReason: true, reversalReasonCode: true, captureSource: true,
   notForInvoice: true, createdByUserId: true, requestId: true, version: true, createdAt: true, updatedAt: true, clientRequestKey: true,

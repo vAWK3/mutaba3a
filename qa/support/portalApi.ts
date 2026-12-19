@@ -2638,6 +2638,7 @@ export class FakeApi {
       if (id === 'organization') return json({ asOf: '2026-10-15', currencies: this.summary });
       if (id === 'activity') return this.activityAnswer(named, q);
       if (id === 'verdict') return this.verdictAnswer(q);
+      if (id === 'withholding') return this.withholdingAnswer(q);
       if (id === 'customers' && sub) return this.customerSummaries.has(sub) ? json(this.customerSummaries.get(sub)) : notFound();
     }
     if (resource === 'customers' && method === 'POST' && !id) {
@@ -4372,7 +4373,7 @@ export class FakeApi {
     if (e.method === 'POST' && sub === 'write-off') return this.writeOff(found, e.body as { date?: string; reason?: string });
     if (e.method === 'POST' && sub === 'undo-write-off') return this.undoWriteOff(found);
     if (e.method === 'POST' && (sub === 'settle' || sub === 'settle-and-issue')) {
-      const body = e.body as { amount: string; paidAt: string; method: 'CASH' | 'BANK'; issue?: boolean };
+      const body = e.body as { amount: string; paidAt: string; method: 'CASH' | 'BANK'; issue?: boolean; withholding?: { percent: string } };
       const paid = toMinor(found.paid) + toMinor(body.amount);
       found.paid = toDecimal(paid);
       found.outstanding = toDecimal(toMinor(found.gross) - paid);
@@ -4387,6 +4388,10 @@ export class FakeApi {
         allocations: [allocation(this.serial++, { receivableId: found.id, projectId: found.projectId ?? uid(0xa, 0), amount: body.amount, left: found.outstanding })],
         mine: true,
       });
+      // MUT-1322: the part withheld at source, of the amount (half up), as the server keeps it on the payment.
+      const percent = body.withholding?.percent;
+      const withheld = percent ? Math.floor((toMinor(body.amount) * Math.round(Number(percent) * 100) + 5_000) / 10_000) : 0;
+      Object.assign(made, { withheld: toDecimal(withheld), withholdingPercent: percent ?? null });
       this.payments.unshift(made);
       // MUT-661: settle-and-issue also answers what happened to the payment's document (the fake issues no real document).
       const offerAfterSaving = (e.body as { offerAfterSaving?: boolean }).offerAfterSaving;
@@ -4411,6 +4416,26 @@ export class FakeApi {
    * none more than it owes (422, nothing written), then ONE payment with one allocation each. The fake profile issues
    * nothing, so `issues` is empty (invoicing off), as the server says for such a profile.
    */
+  /** MUT-1322: GET /v1/summaries/withholding in miniature: what each client withheld, from the payments in the range. */
+  private withholdingAnswer(q: (key: string) => string | undefined) {
+    const from = q('from') ?? `${new Date().getFullYear()}-01-01`;
+    const to = q('to') ?? `${from.slice(0, 4)}-12-31`;
+    const rows = new Map<string, { customerId: string | null; customerName: string | null; currency: string; withheld: number; settled: number; payments: number }>();
+    for (const p of this.payments as Array<Record<string, unknown>>) {
+      const withheld = toMinor(String(p.withheld ?? '0.00'));
+      const on = String(p.receivedOn);
+      if (withheld <= 0 || p.status === 'REVERSED' || on < from || on > to) continue;
+      const customerId = (p.customerId as string | null) ?? null;
+      const key = `${customerId}-${String(p.currency)}`;
+      const row = rows.get(key) ?? { customerId, customerName: this.customers.find((c) => c.id === customerId)?.name ?? null, currency: String(p.currency), withheld: 0, settled: 0, payments: 0 };
+      row.withheld += withheld;
+      row.settled += toMinor(String(p.amount));
+      row.payments += 1;
+      rows.set(key, row);
+    }
+    return json({ from, to, rows: [...rows.values()].map((r) => ({ ...r, withheld: toDecimal(r.withheld), settled: toDecimal(r.settled) })) });
+  }
+
   private settleBatch(body: SettleBatchBody) {
     const touched = body.allocations.map((a) => ({ a, r: this.receivables.find((r) => r.id === a.receivableId) }));
     if (touched.some(({ r }) => !r || r.origin !== 'ADJUSTMENT' || r.customerId !== body.customerId || r.currency !== body.currency)) return notFound();

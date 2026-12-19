@@ -153,6 +153,8 @@ const ALLOWED_GETS = [
   'GET /v1/summaries/payables',
   'GET /v1/summaries/period',
   'GET /v1/summaries/projects/{projectId}',
+  // MUT-1322: withholding tax per client for the annual return (summaries:read).
+  'GET /v1/summaries/withholding',
   // MUT-313: the VAT summary an owner hands the accountant (bills:read and summaries:read, both theirs).
   'GET /v1/summaries/vat',
   'GET /v1/summaries/vat/rows',

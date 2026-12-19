@@ -1722,6 +1722,18 @@
       "clientInMalafat": "العميل غير موجود؟ أضفه في Malafat.",
       "clientInMalafatReceived": "العميل غير موجود؟ أضفه في Malafat، أو اتركه فارغًا واربطه لاحقًا."
     },
+    "withholding": {
+      "label": "اقتطاع الضريبة من المصدر",
+      "none": "بدون",
+      "other": "نسبة أخرى",
+      "percent": "نسبة الاقتطاع من المصدر",
+      "received": "محصَّل {amount}",
+      "invalid": "أدخل نسبة أكبر من 0 وأقل من 100",
+      "report": {
+        "title": "اقتطاع الضريبة من المصدر",
+        "noClient": "بدون زبون"
+      }
+    },
     "settle": {
       "record": "تسجيل دفعة",
       "titleLeft": "تسجيل دفعة · {amount} متبقٍ",

@@ -33,6 +33,9 @@ import { ChequeBlock } from './cheques/ChequeBlock';
 import { bundleOfferStart, bundleReceiptStart } from './cheques/bundleReceipt';
 import { trackChequesSaved } from './cheques/chequeAnalytics';
 import { chequeReasonKey, chequesTotal, draftErrors, emptyDraft, hasErrors, toBundleRequest, toChequeInput, type ChequeDraft } from './cheques/chequeForm';
+import { WithholdingField } from './WithholdingField';
+import { withholdingPercent, type WithholdingOption } from './withholding';
+import { isBusinessProfile } from '../data/profileKind';
 
 /**
  * Record payment against an open Owed entry (MUT-133; POST
@@ -182,6 +185,9 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
   const receiptEmail = useReceiptEmail(profile.id, !local);
   const [submitted, setSubmitted] = useState(false);
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
+  // MUT-1322 (ADR-705): withholding tax the client kept; the whole amount still settles. Not on a bundle of cheques.
+  const [withholdingOption, setWithholdingOption] = useState<WithholdingOption>('NONE');
+  const [withholdingTyped, setWithholdingTyped] = useState('');
   // MUT-661: one control, on by default, issues this payment's document in the same step. Absent where the client takes
   // no document (No document), the entry is marked not for invoice, or the setup can't issue; the currency is the pack's call (MUT-1957). On a tax
   // invoice's own Owed the receipt IS the payment (ADR-280), so it is shown on and can't be turned off.
@@ -195,6 +201,8 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
   const recordAsPayment = useRecordAsPayment(profile, currency, true);
   const chequeMode = method === 'CHEQUE' && methods.includes('CHEQUE');
   const bundleMode = chequeMode && drafts.length > 1;
+  // Business profiles only: a personal profile's Received keeps its words (ADR-644).
+  const takesWithholding = isBusinessProfile(profile) && !bundleMode;
   const chequeSum = chequeMode ? chequesTotal(drafts, currency) : null;
   const hasPhotos = drafts.some((d) => d.photoUrl);
   // The amount is the sum of the cheques while there are any; the drawer widens while their photos are on it.
@@ -237,12 +245,15 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
     setChequeBlockError(null);
     if (chequeMode && drafts.length === 0) return setChequeBlockError('hosted.cheques.errors.none');
     if (parsed.kind !== 'ok' || line?.tone === 'over' || !paidAt || paidAt > today || !chequesValid) return;
+    const percent = takesWithholding ? withholdingPercent(withholdingOption, withholdingTyped) : null;
+    if (percent === 'invalid') return;
     const body = {
       amount: parsed.canonical,
       paidAt,
       method,
       ...(chequeMode && drafts.length === 1 ? { cheque: toChequeInput(drafts[0]!) } : {}),
       ...(methodTakesAccount(method) && accountId ? { paymentAccountId: accountId } : {}),
+      ...(percent ? { withholding: { percent } } : {}),
       // MUT-1957: untouched, the control sends nothing and the server's rule decides (issue, or an offer where the client
       // asks first); only a person's No, or a tax invoice's own receipt, is said out loud.
       ...(offersDocument && (documentRequired || !issueNow) ? { issue: issueNow } : {}),
@@ -381,6 +392,18 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
           forwardTo={receiptEmail.data?.enabled ? receiptEmail.data.address : null}
           customerKnown
           {...recordAsPayment.props}
+        />
+      )}
+      {takesWithholding && (
+        <WithholdingField
+          idPrefix="hosted-settle"
+          currency={currency}
+          amountMinor={parsed.kind === 'ok' ? parsed.minor : null}
+          option={withholdingOption}
+          onOptionChange={setWithholdingOption}
+          typed={withholdingTyped}
+          onTypedChange={setWithholdingTyped}
+          submitted={submitted}
         />
       )}
       {methodTakesAccount(method) && <PaymentAccountLine profileId={profile.id} kind="BANK" value={accountId} onChange={setAccountId} canManage={mayManageAccounts(profile)} surface="income" into />}

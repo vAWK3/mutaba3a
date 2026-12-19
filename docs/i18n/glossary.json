@@ -3790,6 +3790,48 @@
     "note": "With a passport: رقم الهوية أو جواز السفر / מספר זהות או דרכון."
   },
   {
+    "id": "withholding-tax",
+    "en": "Withholding tax",
+    "ar": "اقتطاع الضريبة من المصدر",
+    "he": "ניכוי במקור",
+    "register": "common",
+    "official": "Income Tax Ordinance s.164; uniform file 1.31 C100 1224",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "VAT and tax",
+    "personal": "business",
+    "note": "MUT-1322 (ADR-705): the part of a payment the client kept and paid to the Tax Authority. A percent: 5%, 10% or another. Arabic «اقتطاع» as Jordan's income tax law (T3); «خصم» is the credit word (ruled out). Needs a Kol Zchut check. Draft until Basel approves."
+  },
+  {
+    "id": "withholding-certificate",
+    "en": "Withholding tax certificate",
+    "ar": "شهادة اقتطاع الضريبة من المصدر",
+    "he": "אישור ניכוי מס במקור",
+    "register": "common",
+    "official": "Tax Authority (Basel, 2026-12-08)",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "VAT and tax",
+    "personal": "business",
+    "note": "MUT-1322: the certificate a client gives with the rate it withholds. Arabic common usage (T4). Draft until Basel approves."
+  },
+  {
     "id": "business-type",
     "en": "Business type",
     "ar": "نوع المصلحة",

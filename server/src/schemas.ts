@@ -5331,6 +5331,17 @@ export const ChequeReadResponseSchema = z
     description: `MUT-1478: what a cheque photo says, for the person to confirm. Nothing but the photo is saved. Since 1.399.0-mut1478, while CHEQUES is on.`,
   });
 
+/** MUT-1322 (ADR-705): withholding tax (ניכוי במקור) on a payment: a percent of its amount, or an amount. */
+export const WithholdingInputSchema = z
+  .union([
+    z.object({ percent: z.string().max(6).openapi({ description: 'Above 0 and below 100, at most two decimals ("5", "10", "7.5"); of the payment\'s amount, half up to the minor unit.' }) }).strict(),
+    z.object({ amount: AmountSchema.openapi({ description: 'The amount withheld, above 0 and below the payment\'s amount.' }) }).strict(),
+  ])
+  .openapi('WithholdingInput', {
+    description: `MUT-1322 (ADR-705): what the payer withheld at source and paid to the Tax Authority (ניכוי במקור). The payment's whole amount settles; the money that came in is amount − withheld. 422 WITHHOLDING_INVALID (bad percent, nothing, or all of it). Since 1.501.0-mut1322.`,
+  });
+const withholdingInput = WithholdingInputSchema.optional();
+
 const chequeInput = ChequeInputSchema.optional().openapi({ description: `MUT-1443: method CHEQUE only: its details, saved with the payment in one write. ${CHEQUES_SINCE}` });
 const chequeOutput = ChequeObject.nullable().optional().openapi({ description: `MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. ${CHEQUES_SINCE}` });
 
@@ -5382,6 +5393,8 @@ export const PaymentSchema = z
     capturedBy: z.object({ userId: uuid, displayName: z.string() }).nullable().openapi({ description: 'Who captured it: null for payments recorded through the API key, and once that person\'s account is gone.' }),
     currency: CurrencySchema,
     amount: AmountSchema,
+    withheld: AmountSchema.openapi({ description: 'MUT-1322 (ADR-705): the part of `amount` the payer withheld at source; the money that came in is amount − withheld. "0.00" when none. Since 1.501.0-mut1322.' }),
+    withholdingPercent: z.string().nullable().openapi({ description: 'MUT-1322: the percent chosen ("5"); null when none, or an amount was given. Since 1.501.0-mut1322.' }),
     allocated: AmountSchema.openapi({ description: 'Applied to receivables, plus (MUT-643) what credit notes refunded from it' }),
     refunded: AmountSchema.openapi({ description: 'MUT-643: what credit notes gave back to the client from this payment (counted in allocated). Since 1.137.0-mut643.' }),
     unallocated: AmountSchema,
@@ -5703,6 +5716,7 @@ export const SettleReceivableRequestSchema = z
     paymentAccountId: paymentAccountIdInput.openapi({ description: 'MUT-1476: the bank account the money went into (BANK and CARD methods; card income settles into a bank account). Absent takes the BANK default for those methods; null names none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.338.0-mut1476.' }),
     cheque: chequeInput,
     offerAfterSaving: offerAfterSavingInput,
+    withholding: withholdingInput,
   })
   .strict()
   .openapi('SettleReceivableRequest');
@@ -7043,6 +7057,29 @@ export const PeriodSummaryQuerySchema = z.object({
   }),
   currency: CurrencySchema.optional().openapi({ description: 'One block for this currency, all zeros if it has nothing. Omitted: a block per currency with a line in the period or a balance at either end.' }),
 });
+
+/** MUT-1322 (ADR-705): the withholding tax report's range. */
+export const WithholdingSummaryQuerySchema = z.object({
+  from: IsoDateSchema.optional().openapi({ description: 'Inclusive; defaults to 1 January of this year (organization timezone). A real date (422 DATE_INVALID).' }),
+  to: IsoDateSchema.optional().openapi({ description: `Inclusive; defaults to 31 December of from's year. Not before from (422 END_BEFORE_START); within ${ACTIVITY_RANGE_MAX_MONTHS} calendar months of from's month (422 RANGE_TOO_LONG).` }),
+});
+
+export const WithholdingSummarySchema = z
+  .object({
+    from: IsoDateSchema,
+    to: IsoDateSchema,
+    rows: z.array(
+      z.object({
+        customerId: uuid.nullable(),
+        customerName: z.string().nullable().openapi({ description: 'The client\'s name now; null with no client.' }),
+        currency: CurrencySchema,
+        withheld: AmountSchema.openapi({ description: 'What the client withheld at source over the range.' }),
+        settled: AmountSchema.openapi({ description: 'The gross those payments settled (withheld included).' }),
+        payments: z.number().int(),
+      }),
+    ),
+  })
+  .openapi('WithholdingSummary', { description: 'MUT-1322 (ADR-705): withholding tax (ניכוי במקור) per client and currency, from the POSTED payments dated in the range; for the annual return. Since 1.501.0-mut1322.' });
 
 const signedAmount = (description: string) => AmountSchema.openapi({ description });
 
@@ -8480,6 +8517,7 @@ export const IssueDocumentRequestSchema = z
       })
       .optional()
       .openapi({ description: 'An invoice-receipt or a receipt: how the money came in, as one line for the whole amount. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED without `cheque` (MUT-1443); issuing from a Received paid by cheque takes the cheque recorded with it. MUT-1481: send `payments` instead for several lines (not both: 422 PAYMENT_OR_PAYMENTS).' }),
+    withholding: withholdingInput.openapi({ description: `MUT-1322 (ADR-705): an invoice-receipt or receipt: the withholding tax the client kept, of the document's gross. The payment lines (or the one \`payment\`) then hold gross − withheld (422 PAYMENT_LINES_TOTAL). Only on 320/400, not with a \`fromEntry\` (the Received's own withholding is used) nor a cheque bundle: else 422 FIELD_NOT_ALLOWED_FOR_TYPE, field withholding. Since 1.501.0-mut1322.` }),
     payments: z
       .array(IssuePaymentLineRequestSchema)
       .min(1)
@@ -8742,6 +8780,8 @@ export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
     })
     .nullable()
     .openapi({ deprecated: true, description: 'Deprecated since 1.408.0-mut1481: the first of `paymentLines`, kept for older readers.' }),
+  withheld: AmountSchema.openapi({ description: 'MUT-1322 (ADR-705): a 320/400\'s withholding tax; its payment lines hold gross − withheld. "0.00" when none, and on other types. Since 1.501.0-mut1322.' }),
+  withholdingPercent: z.string().nullable().openapi({ description: 'MUT-1322: the percent chosen ("5"); null when none, or an amount was given. Since 1.501.0-mut1322.' }),
   paymentLines: z.array(IssuedPaymentLineSchema).openapi({ description: 'MUT-1481 (ADR-534): how an invoice-receipt or receipt was paid, one line per Received, adding up to the gross; empty on other types. Documents issued before read back one line. Since 1.408.0-mut1481.' }),
   allocationNumber: z.string().nullable(),
   allocationSource: z.enum(['API', 'MANUAL']).nullable().openapi({ description: 'MUT-711: where the allocation number came from: requested by MTB3A (API) or entered by the business (MANUAL). Null when there is none. Since 1.133.0-mut711.' }),

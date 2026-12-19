@@ -1656,6 +1656,18 @@
       "clientInMalafat": "הלקוח לא מופיע? הוסיפו אותו ב-Malafat.",
       "clientInMalafatReceived": "הלקוח לא מופיע? הוסיפו אותו ב-Malafat, או השאירו ריק וקשרו אותו אחר כך."
     },
+    "withholding": {
+      "label": "ניכוי במקור",
+      "none": "ללא",
+      "other": "אחר",
+      "percent": "אחוז ניכוי במקור",
+      "received": "התקבל {amount}",
+      "invalid": "יש להזין אחוז גדול מ-0 וקטן מ-100",
+      "report": {
+        "title": "ניכוי במקור",
+        "noClient": "ללא לקוח"
+      }
+    },
     "settle": {
       "record": "רישום תשלום",
       "titleLeft": "רישום תשלום · נותרו {amount}",

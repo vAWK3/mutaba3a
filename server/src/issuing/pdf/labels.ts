@@ -67,6 +67,11 @@ export interface PdfLabels {
   received: string;
   /** MUT-662: a payment request's grand total. */
   totalRequested: string;
+  /**
+   * MUT-1322 (ADR-705; drafts until Basel approves the copy): a 320/400 with withholding tax: the gross as the grand
+   * total, then what the client withheld (with its percent) and the money that came in.
+   */
+  withholding: { gross: string; withheld: (percent: string | null) => string; net: string };
   paymentHeading: string;
   /** MUT-1607 (drafts until the Arabic copy pass): the transfer block's heading and its parts. */
   transfer: { heading: string; bank: string; branch: string; account: string; holder: string; iban: string };
@@ -143,6 +148,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     totalCredit: 'סה״כ זיכוי',
     received: 'סה״כ שהתקבל',
     totalRequested: 'סה״כ לתשלום',
+    withholding: { gross: 'סה״כ לפני ניכוי במקור', withheld: (p) => (p ? `ניכוי במקור (${p}%)` : 'ניכוי במקור'), net: 'התקבל' },
     paymentHeading: 'פרטי התשלום',
     transfer: { heading: 'פרטי העברה בנקאית', bank: 'בנק', branch: 'סניף', account: 'חשבון', holder: 'שם בעל החשבון', iban: 'IBAN' },
     cheque: { number: 'מספר שיק', maturityOn: 'תאריך פירעון' },
@@ -211,6 +217,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     totalCredit: 'مجموع الإشعار الدائن',
     received: 'المبلغ المستلم',
     totalRequested: 'المبلغ المطلوب',
+    withholding: { gross: 'المجموع قبل الاقتطاع من المصدر', withheld: (p) => (p ? `اقتطاع الضريبة من المصدر (${p}%)` : 'اقتطاع الضريبة من المصدر'), net: 'المبلغ المستلم' },
     paymentHeading: 'تفاصيل الدفع',
     transfer: { heading: 'بيانات التحويل البنكي', bank: 'البنك', branch: 'الفرع', account: 'رقم الحساب', holder: 'اسم صاحب الحساب', iban: 'IBAN' },
     cheque: { number: 'رقم الشيك', maturityOn: 'تاريخ الاستحقاق' },
@@ -279,6 +286,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     totalCredit: 'Total credited',
     received: 'Total received',
     totalRequested: 'Total requested',
+    withholding: { gross: 'Total before withholding tax', withheld: (p) => (p ? `Withholding tax (${p}%)` : 'Withholding tax'), net: 'Received' },
     paymentHeading: 'Payment',
     transfer: { heading: 'Transfer details', bank: 'Bank', branch: 'Branch', account: 'Account', holder: 'Account holder', iban: 'IBAN' },
     cheque: { number: 'Cheque no.', maturityOn: 'Cheque date' },

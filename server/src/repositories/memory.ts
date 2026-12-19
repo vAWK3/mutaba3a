@@ -3773,6 +3773,8 @@ export class MemoryLedgerStore implements LedgerStore {
       originalId: input.originalId ?? input.appliesToDocumentId,
       paymentDetails: input.payment ? { ...input.payment } : null,
       paymentLines: paymentLineRows(lineInputsOf(input), this.lineLinksOf(links)),
+      // MUT-1322 (ADR-705): set only when there is some (records before it read absent as none).
+      ...((input.withheldMinor ?? 0n) > 0n ? { withheldMinor: input.withheldMinor!, withholdingRateBp: input.withholdingRateBp ?? null } : {}),
       allocationNumber: input.allocationNumber,
       allocationSource: input.allocationNumber ? (input.allocationSource ?? 'API') : null,
       receivableId,
@@ -6700,7 +6702,8 @@ export class MemoryLedgerStore implements LedgerStore {
     const payment: PaymentRecord = { id: randomUUID(), ...rest, clientRequestKey: rest.clientRequestKey ?? null, number: paymentNumber(year, seq), allocatedMinor: 0n, status: 'POSTED', reversedAt: null, reversalReason: null, reversalReasonCode: null, notForInvoice: false, version: 1, createdAt: at, updatedAt: at };
     this.pays.set(payment.id, payment);
     // MUT-1443: its cheque, with it (the same write in Postgres's transaction).
-    if (cheque) this.insertCheque({ organizationId: payment.organizationId, direction: 'RECEIVED', owner: { paymentId: payment.id }, amountMinor: payment.amountMinor, currency: payment.currency, createdByUserId: payment.createdByUserId }, cheque, at);
+    // MUT-1322: a cheque is for the money handed over, never the part withheld at source.
+    if (cheque) this.insertCheque({ organizationId: payment.organizationId, direction: 'RECEIVED', owner: { paymentId: payment.id }, amountMinor: payment.amountMinor - (payment.withheldMinor ?? 0n), currency: payment.currency, createdByUserId: payment.createdByUserId }, cheque, at);
     const allocations = this.applyAllocations(payment, requested, at, allowDocumentOwned);
     return { payment: { ...payment }, allocations };
   }

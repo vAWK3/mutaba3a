@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.500.0-mut1956
+  version: 1.501.0-mut1322
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -13801,6 +13801,14 @@ components:
           type: string
           pattern: ^-?\d+(\.\d+)?$
           description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        withheld:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: 'MUT-1322 (ADR-705): the part of `amount` the payer withheld at source; the money that came in is amount − withheld. "0.00" when none. Since 1.501.0-mut1322.'
+        withholdingPercent:
+          type: string
+          nullable: true
+          description: 'MUT-1322: the percent chosen ("5"); null when none, or an amount was given. Since 1.501.0-mut1322.'
         allocated:
           type: string
           pattern: ^-?\d+(\.\d+)?$
@@ -14072,6 +14080,8 @@ components:
         - capturedBy
         - currency
         - amount
+        - withheld
+        - withholdingPercent
         - allocated
         - refunded
         - unallocated
@@ -14284,6 +14294,8 @@ components:
         offerAfterSaving:
           type: boolean
           description: 'MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true.'
+        withholding:
+          $ref: "#/components/schemas/WithholdingInput"
       additionalProperties: false
     ChequeInput:
       type: object
@@ -14349,6 +14361,27 @@ components:
         - maturityOn
       additionalProperties: false
       description: "MUT-1443: method CHEQUE only: its details, saved with the payment in one write. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
+    WithholdingInput:
+      anyOf:
+        - type: object
+          properties:
+            percent:
+              type: string
+              maxLength: 6
+              description: Above 0 and below 100, at most two decimals ("5", "10", "7.5"); of the payment's amount, half up to the minor unit.
+          required:
+            - percent
+          additionalProperties: false
+        - type: object
+          properties:
+            amount:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: The amount withheld, above 0 and below the payment's amount.
+          required:
+            - amount
+          additionalProperties: false
+      description: "MUT-1322 (ADR-705): what the payer withheld at source and paid to the Tax Authority (ניכוי במקור). The payment's whole amount settles; the money that came in is amount − withheld. 422 WITHHOLDING_INVALID (bad percent, nothing, or all of it). Since 1.501.0-mut1322."
     AllocationPreviewResponse:
       type: object
       properties:
@@ -15075,6 +15108,54 @@ components:
         - refunds
         - change
         - closingBalance
+    WithholdingSummary:
+      type: object
+      properties:
+        from:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        to:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        rows:
+          type: array
+          items:
+            type: object
+            properties:
+              customerId:
+                type: string
+                nullable: true
+                format: uuid
+              customerName:
+                type: string
+                nullable: true
+                description: The client's name now; null with no client.
+              currency:
+                $ref: "#/components/schemas/Currency"
+              withheld:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: What the client withheld at source over the range.
+              settled:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: The gross those payments settled (withheld included).
+              payments:
+                type: integer
+            required:
+              - customerId
+              - customerName
+              - currency
+              - withheld
+              - settled
+              - payments
+      required:
+        - from
+        - to
+        - rows
+      description: "MUT-1322 (ADR-705): withholding tax (ניכוי במקור) per client and currency, from the POSTED payments dated in the range; for the annual return. Since 1.501.0-mut1322."
     CustomerSummary:
       type: object
       properties:
@@ -20903,6 +20984,10 @@ components:
             - method
             - receivedOn
           description: "An invoice-receipt or a receipt: how the money came in, as one line for the whole amount. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED without `cheque` (MUT-1443); issuing from a Received paid by cheque takes the cheque recorded with it. MUT-1481: send `payments` instead for several lines (not both: 422 PAYMENT_OR_PAYMENTS)."
+        withholding:
+          allOf:
+            - $ref: "#/components/schemas/WithholdingInput"
+            - description: "MUT-1322 (ADR-705): an invoice-receipt or receipt: the withholding tax the client kept, of the document's gross. The payment lines (or the one `payment`) then hold gross − withheld (422 PAYMENT_LINES_TOTAL). Only on 320/400, not with a `fromEntry` (the Received's own withholding is used) nor a cheque bundle: else 422 FIELD_NOT_ALLOWED_FOR_TYPE, field withholding. Since 1.501.0-mut1322."
         payments:
           type: array
           items:
@@ -22007,6 +22092,14 @@ components:
             - receivedOn
           deprecated: true
           description: "Deprecated since 1.408.0-mut1481: the first of `paymentLines`, kept for older readers."
+        withheld:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: "MUT-1322 (ADR-705): a 320/400's withholding tax; its payment lines hold gross − withheld. \"0.00\" when none, and on other types. Since 1.501.0-mut1322."
+        withholdingPercent:
+          type: string
+          nullable: true
+          description: 'MUT-1322: the percent chosen ("5"); null when none, or an amount was given. Since 1.501.0-mut1322.'
         paymentLines:
           type: array
           items:
@@ -22161,6 +22254,8 @@ components:
         - notes
         - originalId
         - paymentDetails
+        - withheld
+        - withholdingPercent
         - paymentLines
         - allocationNumber
         - allocationSource
@@ -23809,6 +23904,8 @@ components:
         offerAfterSaving:
           type: boolean
           description: 'MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true.'
+        withholding:
+          $ref: "#/components/schemas/WithholdingInput"
         issue:
           type: boolean
           description: Issue the payment’s document in the same step (default true). false records the payment only; the document waits in To issue.
@@ -60141,6 +60238,65 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PeriodSummary"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/summaries/withholding:
+    get:
+      tags:
+        - Summaries
+      summary: Withholding tax (ניכוי במקור) per client over a period
+      description: "MUT-1322 (ADR-705): what each client withheld at source from its payments, per currency (never summed across currencies), with the gross those payments settled; POSTED payments dated in the range. Defaults to this calendar year. For the annual return: withheld tax is a credit against income tax."
+      security:
+        - apiKey: []
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Inclusive; defaults to 1 January of this year (organization timezone). A real date (422 DATE_INVALID).
+          required: false
+          description: Inclusive; defaults to 1 January of this year (organization timezone). A real date (422 DATE_INVALID).
+          name: from
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Inclusive; defaults to 31 December of from's year. Not before from (422 END_BEFORE_START); within 13 calendar months of from's month (422 RANGE_TOO_LONG).
+          required: false
+          description: Inclusive; defaults to 31 December of from's year. Not before from (422 END_BEFORE_START); within 13 calendar months of from's month (422 RANGE_TOO_LONG).
+          name: to
+          in: query
+      responses:
+        "200":
+          description: Withholding per client
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WithholdingSummary"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:

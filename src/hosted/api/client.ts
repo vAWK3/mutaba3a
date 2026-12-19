@@ -324,6 +324,8 @@ export type CurrencySummary = Schemas['CurrencySummary'];
 export type CustomerSummaryRow = Schemas['CustomerSummaryRow'];
 export type CustomerSummary = Schemas['CustomerSummary'];
 export type ActivitySummary = Schemas['ActivitySummary'];
+/** MUT-1322 (ADR-705): withholding tax per client over a range. */
+export type WithholdingSummary = Schemas['WithholdingSummary'];
 export type ProjectSummary = Schemas['ProjectSummary'];
 export type ItemStatus = Schemas['ItemStatus'];
 export type CustomerSummaryStatus = Schemas['CustomerSummaryStatus'];
@@ -1710,6 +1712,8 @@ export const api = {
   // MUT-175: Reports — what came in and went out over a period, with a 12-month history.
   activitySummary: (profileId: string, query: Query<'/v1/summaries/activity'>) =>
     request<Get<'/v1/summaries/activity'>>('GET', '/v1/summaries/activity', { profileId, query }),
+  withholdingSummary: (profileId: string, query: Query<'/v1/summaries/withholding'>) =>
+    request<Get<'/v1/summaries/withholding'>>('GET', '/v1/summaries/withholding', { profileId, query }),
 
   // MUT-448: the Reports Glance's one read across the person's profiles (MUT-447): no X-Mutaba3a-Profile. With no
   // from/to the server picks this month in the base profile's timezone (eng D4).

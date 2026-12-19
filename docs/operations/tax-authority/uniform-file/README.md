@@ -68,3 +68,25 @@ cd server && UNIFORM_FILE_FIXTURE_FX_OUT="$PWD/../docs/operations/tax-authority/
 Run the simulator as above with `fixture-fx/INI.TXT` and `fixture-fx/BKMVDATA.TXT`, and save its result here as
 `simulator-report-fx-YYYY-MM-DD.<ext>`.
 
+
+## Withholding tax (MUT-1322, ADR-705)
+
+`fixture-withholding/` holds a small month (2026-11) of the same sample business with withholding tax (ניכוי במקור): a
+₪10,000 tax invoice paid by a receipt of ₪9,500 by bank with ₪500 withheld (5%), an invoice-receipt of ₪2,360 with 10%
+withheld (paid in cash and by bank), a USD invoice-receipt with 5% withheld, and a plain cash receipt.
+
+- **C100 1224** (סכום הניכוי במקור) holds what was withheld, in shekels; **1223** stays the document's total and **D120**
+  lists the money only (9,500 for the receipt).
+- **B100**: the withheld part is debited to **WHTREC "ניכוי במקור מלקוחות"** (trial-balance group 130 "מקדמות וניכויים")
+  beside the money; the credit side is the document's total as before. The account key and group are the documented
+  default until the accountant confirms them (MUT-2306).
+
+To make it again:
+
+```bash
+cd server && UNIFORM_FILE_FIXTURE_WHT_OUT="$PWD/../docs/operations/tax-authority/uniform-file/fixture-withholding" SOFTWARE_HOUSE_VAT_ID=517108775 SOFTWARE_HOUSE_NAME='נאראבנד סטודיו בע"מ' npx vitest run src/__tests__/uniform-file-fixture-withholding.test.ts
+```
+
+Run the simulator as above with `fixture-withholding/INI.TXT` and `fixture-withholding/BKMVDATA.TXT`, and save its result
+here as `simulator-report-withholding-YYYY-MM-DD.<ext>`. Until that run, the 1224 placement is checked against the field
+list in `layout.ts` only.
