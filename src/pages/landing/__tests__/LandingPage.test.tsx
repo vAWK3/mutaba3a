@@ -77,7 +77,7 @@ function pageParts(): (string | null)[] {
 }
 
 describe('LandingPage structure', () => {
-  it('renders the parts in order (MUT-2260: the tools band after the hero, the answers after the features), then the footer', () => {
+  it('renders the parts in order (MUT-2260: the tools band after the hero, the answers after the features, pricing and platforms), then the footer', () => {
     renderLanding('en');
     expect(pageParts()).toEqual([
       'hero',
@@ -88,11 +88,11 @@ describe('LandingPage structure', () => {
       'chapter-payment',
       'chapter-cheques',
       'chapter-businesses',
-      'answers',
       'privacy',
       'get-it',
       'phone',
       'malafat',
+      'answers',
       'faq',
     ]);
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();

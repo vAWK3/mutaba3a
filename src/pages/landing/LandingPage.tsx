@@ -132,12 +132,12 @@ export function LandingPage() {
           visual={<ProfileSwitcherMock />}
         />
         {plans && portalUrl && <PricingSection plans={plans} portalUrl={portalUrl} signupUrl={signupUrl} />}
-        {/* MUT-2260: the answers (one source, MUT-2254) come after the features */}
-        <HomeAnswers starter={starter} prices={plans !== null} />
         <PrivacyBand />
         <GetItSection signupUrl={signupUrl} starter={starter} />
         <PhoneSection />
         <MalafatSection />
+        {/* MUT-2260 (Basel's pick, 2026-12-19): the answers (one source, MUT-2254) close the page, after the features, pricing and platforms */}
+        <HomeAnswers starter={starter} prices={plans !== null} />
         {/* MUT-2260 deviation: the plan-aware questions (free plan, signup) stay here until they move into the answers bank */}
         <FAQSection signupUrl={signupUrl} starter={starter} prices={plans !== null} />
       </main>
