@@ -1,5 +1,5 @@
 {
-  "version": "2.211.0",
+  "version": "2.212.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1157,7 +1157,7 @@
         "type_source": { "type": "enum", "values": ["preference", "last_to_client", "last_by_business", "profile_preference", "default", "preset", "chosen", "next_step"], "description": "MUT-2151 (contract 2.181.0, epic MUT-2132): how the document's type was set: the form opened on it from the client's preference, the client's last document, the business's last or the pack default (the server's suggestion); preset = a place that fixes the type (a To issue row, a Received entry); chosen = the person picked it; next_step = it came from a document's next step. Absent from older senders." },
         "type_kept": { "type": "boolean", "description": "MUT-2151 (contract 2.181.0): the person issued the type the form opened on (true), or changed it first (false). The measure of the suggestion: at least 80% kept. Absent from older senders." },
         "suggested_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt", "receipt", "credit_note", "payment_request", "quote", "delivery_note", "none"], "description": "MUT-2151 (contract 2.181.0): the type the server suggested when the form opened; none when it was not read. Absent from older senders." },
-        "buyer_step": { "type": "enum", "values": ["chosen", "added", "skipped", "preset"], "description": "MUT-2151 (contract 2.181.0, with MUT-1956): how the document's customer was set on the customer step: chosen from the list, added on the spot, skipped (a private sale), or preset by the place that started it. Never the customer. Absent from older senders." },
+        "buyer_step": { "type": "enum", "values": ["chosen", "added", "skipped", "preset", "none"], "description": "MUT-2151 (contract 2.181.0, with MUT-1956): how the document's customer was set on the customer step: chosen from the list, added on the spot, skipped (a private sale), or preset by the place that started it. Never the customer. Absent from older senders. MUT-1956 (contract 2.212.0, ADR-558): sent on every issue, not only with issue first; none = issued with no customer and no Skip (an older path; the bug's measure, which must reach zero for a Received)." },
         "applies_to_type": { "type": "enum", "values": ["receipt", "transaction_invoice"], "description": "MUT-2167/MUT-2168 (contract 2.185.0, epic MUT-2132, ADR-642): a tax invoice issued for an earlier document: a receipt's amount (receipt) or a transaction invoice's open amount (transaction_invoice). Absent on every other document and from older senders." },
         "has_order_ref": { "type": "boolean", "description": "MUT-2056 (contract 2.202.0, epic MUT-2005): the document carries the customer's own order number (the value is never sent). Absent on a receipt and from older senders." },
         "lines_from_saved": { "type": "enum", "values": ["none", "one", "two_to_three", "four_plus"], "description": "MUT-2007 (contract 2.204.0, epic MUT-2005): how many of the document's lines were filled from a saved item (a bucket, never which). Absent from older senders." },
@@ -2642,6 +2642,34 @@
       "properties": {
         "doc_type": { "type": "enum", "values": ["tax_invoice", "tax_invoice_receipt"], "description": "The document type." },
         "opened_link": { "type": "boolean", "description": "true when the person opened the Tax Authority's allocation page from the step." }
+      }
+    },
+    "customer_step_shown": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1956 (contract 2.212.0, epic MUT-566, ADR-558, option A): the customer step showed in the issue form for a document with no customer yet (once per draft). Never a name, a number or an amount.",
+      "properties": {
+        "place": { "type": "enum", "values": ["issue_drawer", "to_issue"], "description": "issue_drawer = the issue form (portal drawer, phone issue flow), opened from the result card, an entry or New document; to_issue = opened from a No client row in To issue." },
+        "entry": { "type": "enum", "values": ["received", "none"], "description": "received = the document is for a recorded Received with no customer; none = a free-standing document." },
+        "can_skip": { "type": "boolean", "description": "Skip (private sale) was offered: a receipt, or an invoice-receipt from a Received." },
+        "doc_type": { "type": "enum", "values": ["tax_invoice_receipt", "receipt", "tax_invoice", "payment_request", "credit_note", "quote", "delivery_note"], "description": "The document type when the step showed." }
+      }
+    },
+    "customer_step_done": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1956 (contract 2.212.0): the customer step ended with a document issued: how the customer was settled. Never a name, a number or an amount.",
+      "properties": {
+        "how": { "type": "enum", "values": ["chosen", "added", "skipped"], "description": "chosen from the list, added with the full Add client form, or skipped (a private sale)." },
+        "updated_income": { "type": "boolean", "description": "The person tapped Update the income too, writing the customer to the recorded Received." },
+        "over_threshold": { "type": "boolean", "description": "With skipped: the no-allocation line (no customer) showed, so the document was above the allocation threshold." },
+        "doc_type": { "type": "enum", "values": ["tax_invoice_receipt", "receipt", "tax_invoice", "payment_request", "credit_note", "quote", "delivery_note"], "description": "The document issued." }
+      }
+    },
+    "customer_step_closed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1956 (contract 2.212.0): the issue form was closed while the customer step was still open (no customer, no Skip).",
+      "properties": {
+        "place": { "type": "enum", "values": ["issue_drawer", "to_issue"], "description": "As in customer_step_shown." },
+        "had_input": { "type": "boolean", "description": "Something was typed in the customer search." }
       }
     },
     "allocation_skipped_shown": {

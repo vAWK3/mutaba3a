@@ -434,6 +434,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.210.0': '3d48c82931be96e0595f0f1d26ef85c55c499538c6f6c6144f298a729ead284c',
   // MUT-2266 (epic MUT-2248, ADR-703): `serverEvents` documents site_signup_attributed (from, tool, lang, ref_kind, ai_source, utm_campaign), once per site-attributed account. MUT-2267: app_first_opened gains optional install_source (site|store|other) and install_from (home|tool|feature|blog|answer). The phone's fixture must carry the same bytes.
   '2.211.0': '00cefa91ff2dd73e8f3676ee25ef52fcddd1c0070bc204d4b619877d4bc637c5',
+  // MUT-1956 (epic MUT-566, ADR-558, option A): customer_step_shown|done|closed on the portal and the phone; document_issued.buyer_step gains none and is sent on every issue. The phone's fixture must carry the same bytes.
+  '2.212.0': '29c74b3f02a43da2dbc875a826b2eb8bcd8240130a9b871c98654db3d578cd8c',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
