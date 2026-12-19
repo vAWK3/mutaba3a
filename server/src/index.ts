@@ -355,6 +355,8 @@ const app = createApp({
   // SIGNING_NOT_CONFIGURED. A kms signer whose chain is wrong stops the boot here (documentSignerFrom).
   documentSigner,
   documentLookV2: config.DOCUMENT_LOOK_V2,
+  // MUT-2298 (epic MUT-2105): dark unless PAGE_LAYOUT (and DOCUMENT_LOOK_V2).
+  pageLayout: config.PAGE_LAYOUT,
   adminToken: config.MUTABA3A_ADMIN_TOKEN,
   keyEnvironment: config.API_KEY_ENVIRONMENT,
   version: config.SERVICE_VERSION,

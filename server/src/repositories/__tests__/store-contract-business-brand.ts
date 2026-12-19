@@ -36,6 +36,18 @@ export function describeBusinessBrandStoreContract(name: string, makeStore: () =
       expect(await store.businessBrand.changed(organizationId, at(4))).toBe(identity + 3);
     });
 
+    it('stores whether the page layout was customised (MUT-2298), false when never saved', async () => {
+      const store = await makeStore();
+      const organizationId = await profile(store);
+      const brand = defaultBusinessBrand(organizationId, 'ar');
+      const layout = { ...brand.pageLayout, pageSize: 'LETTER' as const, marginTop: 4, bodyFont: 'Serif' };
+      expect(await store.businessBrand.save({ brand, expectedVersion: 0, at: at(1), audit: [] })).toMatchObject({ kind: 'saved', record: { pageLayoutCustomised: false } });
+      expect(await store.businessBrand.save({ brand: { ...brand, pageLayout: layout, pageLayoutCustomised: true }, expectedVersion: 1, at: at(2), audit: [] })).toMatchObject({ kind: 'saved', record: { pageLayout: layout, pageLayoutCustomised: true } });
+      expect(await store.businessBrand.get(organizationId)).toMatchObject({ pageLayout: layout, pageLayoutCustomised: true });
+      await store.businessBrand.save({ brand, expectedVersion: 2, at: at(3), audit: [] });
+      expect(await store.businessBrand.get(organizationId)).toMatchObject({ pageLayout: brand.pageLayout, pageLayoutCustomised: false });
+    });
+
     it('keeps Malafat’s link templates on the profile’s Malafat connection', async () => {
       const store = await makeStore();
       const organizationId = await profile(store);

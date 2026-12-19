@@ -428,6 +428,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.207.0': '9f36d7416f27aacf8eacd09fee94a40d70018d5a79e8b6c0fc241fe77e4fec16',
   // MUT-2265 (epic MUT-2248): landing_page_viewed, landing_tool_result_shown, landing_store_tapped and landing_cta_clicked gain ref_kind and ai_source (referrer class, never the referrer).
   '2.208.0': '3e7f990784b91f2e4d6d86506a0f495f1da34cfb36e7657d1083a00e7724e4eb',
+  // MUT-2298 (epic MUT-2105): brand_page_layout_opened|saved|reset on the portal and the phone; letterhead_preview_opened gains source (letterhead | page_layout) and the phone emitters.
+  '2.209.0': '80d4402a0afceec6e6fbfee6fde381986d5e57783ada8549d225c3bb69bd948e',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -707,7 +709,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       letterhead_style_changed: ['portal'],
       letterhead_accent_changed: ['portal'],
       letterhead_signature_set: ['portal'],
-      letterhead_preview_opened: ['portal'],
+      letterhead_preview_opened: ['portal', 'ios', 'android'],
       // MUT-1711 (contract 2.107.0): client-accountant conversations.
       accountant_thread_opened: ['portal', 'ios', 'android'],
       accountant_thread_message_sent: ['portal', 'ios', 'android'],
@@ -795,6 +797,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       malafat_setup_returned: ['portal', 'ios', 'android'],
       // MUT-1883: a Save on the business's Branding page.
       brand_saved: ['portal'],
+      brand_page_layout_opened: ['portal', 'ios', 'android'],
+      brand_page_layout_saved: ['portal', 'ios', 'android'],
+      brand_page_layout_reset: ['portal', 'ios', 'android'],
       member_invited: ['portal'],
       invite_accepted: ['portal', 'ios', 'android'],
       // MUT-1099 / MUT-1100: co-owners and the handover (portal and phone).

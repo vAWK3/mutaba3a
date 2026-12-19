@@ -67620,7 +67620,7 @@ export interface paths {
         };
         /**
          * Change the business profile’s brand (MUT-1883)
-         * @description A partial update of the brand’s own fields (a field left out keeps its value; null clears it): `brandColor`, `documentLanguages`, `locales`, `socialLinks`, `replyToEmail`, `disclaimer`. Contacts, letterhead and images have their own routes; `pageLayout` is not taken (D3). If-Match is the `version` read (0 before the first save): a stale one is 409 VERSION_MISMATCH. The profile’s owners only (a Malafat firm’s Partners): anyone else is 403 READ_ONLY_PROFILE. While a brand pack from Malafat’s retired push is kept: 409 BRAND_IMPORT_PENDING. Audited (`business_brand.saved`); every connected partner app gets `business_identity.changed`. Since 1.457.0-mut1883.
+         * @description A partial update of the brand’s own fields (a field left out keeps its value; null clears it): `brandColor`, `documentLanguages`, `locales`, `socialLinks`, `replyToEmail`, `disclaimer`, `pageLayout` (MUT-2298: the whole layout marks it customised; null resets it to the defaults; 422 PAGE_LAYOUT_OFF while the page layout is off). Contacts, letterhead and images have their own routes. If-Match is the `version` read (0 before the first save): a stale one is 409 VERSION_MISMATCH. The profile’s owners only (a Malafat firm’s Partners): anyone else is 403 READ_ONLY_PROFILE. While a brand pack from Malafat’s retired push is kept: 409 BRAND_IMPORT_PENDING. Audited (`business_brand.saved`); every connected partner app gets `business_identity.changed`. Since 1.457.0-mut1883.
          */
         put: {
             parameters: {
@@ -67671,7 +67671,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VALIDATION_FAILED: If-Match, or a field (details.field) */
+                /** @description VALIDATION_FAILED: If-Match, or a field (details.field); PAGE_LAYOUT_OFF */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -86066,6 +86066,8 @@ export interface components {
             replyToEmail: string | null;
             disclaimer: string | null;
             pageLayout: components["schemas"]["BrandPageLayout"];
+            /** @description MUT-2298 (ADR-700): an owner saved the page layout. false (never saved, or reset) = MTB3A prints each document style’s own layout. Since 1.496.0-mut2105. */
+            pageLayoutCustomised: boolean;
             images: {
                 logo: components["schemas"]["BrandImageRef"];
                 signature: components["schemas"]["BrandImageRef"];
@@ -86104,7 +86106,7 @@ export interface components {
             facebook: string | null;
             x: string | null;
         };
-        /** @description D3: stored and returned, not editable yet (MUT-2105); MTB3A’s PDFs keep their fixed layout. Malafat’s defaults until then. MUT-1883 (ADR-542). Since 1.457.0-mut1883. */
+        /** @description The page layout: Malafat’s defaults until an owner saves one (PUT /v1/business-brand, MUT-2298). Fonts are MTB3A’s family ids (Sans, Serif, Plex) once saved in MTB3A; a layout from Malafat may hold its own font names. MUT-1883 (ADR-542). Since 1.457.0-mut1883. */
         BrandPageLayout: {
             /** @enum {string} */
             pageSize: "A4" | "LETTER";
@@ -89526,6 +89528,9 @@ export interface components {
             /** @description At most 5000 characters. */
             disclaimer: string | null;
             pageLayout: components["schemas"]["BrandPageLayout"];
+            /** @description MUT-2298 (ADR-700): an owner saved the page layout. false (never saved, or reset) = MTB3A prints each document style’s own layout. Since 1.496.0-mut2105. */
+            pageLayoutCustomised: boolean;
+            effectivePageLayout: components["schemas"]["BrandPageLayout"] & unknown;
             /** @description The issuer details’ version, for If-Match on PUT /v1/issuer and /v1/issuer/defaults; null before they exist. */
             issuerVersion: number | null;
             /** @description A brand pack from Malafat’s retired push is still kept: branding writes are 409 BRAND_IMPORT_PENDING until the import moves it (minutes). */
@@ -89543,7 +89548,7 @@ export interface components {
              */
             next: "logo" | "brandColor" | "languages" | "signature" | "stamp" | "letterhead" | null;
         };
-        /** @description A field left out keeps its value; null clears it. `pageLayout` is not taken (D3). MUT-1883 (ADR-542). Since 1.457.0-mut1883. */
+        /** @description A field left out keeps its value; null clears it (`pageLayout`: null resets it). MUT-1883 (ADR-542). Since 1.457.0-mut1883. */
         UpdateBusinessBrandRequest: {
             brandColor?: string | null;
             documentLanguages?: ("ar" | "he" | "en")[];
@@ -89578,6 +89583,29 @@ export interface components {
             /** Format: email */
             replyToEmail?: string | null;
             disclaimer?: string | null;
+            /** @description MUT-2298: the whole layout (saved, `pageLayoutCustomised` true), or null to reset (Malafat’s defaults, `pageLayoutCustomised` false). 422 PAGE_LAYOUT_OFF while the page layout is off. */
+            pageLayout?: {
+                /** @enum {string} */
+                pageSize: "A4" | "LETTER";
+                /** @description cm, 0.5–5, rounded to 0.1 */
+                marginTop: number;
+                /** @description cm, 0.5–5, rounded to 0.1 */
+                marginBottom: number;
+                /** @description cm, 0.5–5, rounded to 0.1 */
+                marginLeft: number;
+                /** @description cm, 0.5–5, rounded to 0.1 */
+                marginRight: number;
+                /** @enum {string} */
+                bodyFont: "Sans" | "Serif" | "Plex";
+                /** @enum {string} */
+                headingFont: "Sans" | "Serif" | "Plex";
+                /** @description pt, 8–16, rounded to 0.5 */
+                baseFontSize: number;
+                /** @description line height, 1–2, rounded to 0.1 */
+                lineHeight: number;
+                /** @enum {string} */
+                headingScale: "COMPACT" | "STANDARD" | "FORMAL";
+            } | null;
         };
         ClientNumbering: {
             ranges: components["schemas"]["NumberingRanges"];

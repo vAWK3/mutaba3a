@@ -8483,7 +8483,7 @@ export interface BrandPackRepository {
 export type BrandPageSize = 'A4' | 'LETTER';
 export type BrandHeadingScale = 'COMPACT' | 'STANDARD' | 'FORMAL';
 
-/** D3: Malafat's page layout, stored and returned, never edited in MTB3A yet (MUT-2105). Margins in cm, sizes in pt. */
+/** D3: the business's page layout (Malafat's defaults until an owner saves one, MUT-2298). Margins in cm (physical), sizes in pt. */
 export interface BrandPageLayout {
   pageSize: BrandPageSize;
   marginTop: number;
@@ -8521,6 +8521,8 @@ export interface BusinessBrandRecord {
   replyToEmail: string | null;
   disclaimer: string | null;
   pageLayout: BrandPageLayout;
+  /** MUT-2298 (ADR-700 d1): an owner saved the layout; false (never saved, or reset) = MTB3A prints each style's own layout. */
+  pageLayoutCustomised: boolean;
   locales: BusinessBrandLocaleRecord[];
   version: number;
   updatedAt: Date | null;

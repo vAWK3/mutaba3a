@@ -110,6 +110,8 @@ export interface ApiShellDependencies {
   paymentLines?: boolean;
   /** MUT-1615 (DOCUMENT_LOOK_V2): whether /v1/me names `document_look` in features and the letterhead preview answers. Absent = off. */
   documentLook?: boolean;
+  /** MUT-2298 (PAGE_LAYOUT with DOCUMENT_LOOK_V2): the page layout is editable and /v1/me names `page_layout`. Absent = off. */
+  pageLayout?: boolean;
   /** MUT-1711 (ACCOUNTANT_THREADS, ADR-508): /v1/me names `accountant_threads` and carries `accountantUnread`. Absent = off. */
   accountantThreads?: boolean;
   /** MUT-1547 (ACCOUNTANT_OFFICE, ADR-512): an accountant's client records and ranges are read by their office. Absent = off. */
@@ -232,6 +234,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('serverEvents', logger);
     c.set('paymentLines', deps.paymentLines ?? false);
     c.set('documentLook', deps.documentLook ?? false);
+    c.set('pageLayout', deps.pageLayout ?? false);
     c.set('accountantThreads', deps.accountantThreads ?? false);
     c.set('accountantPlan', deps.accountantPlan ?? ACCOUNTANT_PLAN_OFF);
     // MUT-447 (review): a handled failure inside a partial answer is logged and reported like an unhandled one, so it
