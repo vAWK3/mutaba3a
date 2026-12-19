@@ -57,10 +57,10 @@ const DUE = {
   counts: { total: 1, byKind: { TAX_INVOICE: 1 } },
 };
 
-function portal(options: { foreign?: string[]; lastCurrency?: string | null; routes?: Record<string, Handler>; path?: string } = {}) {
+function portal(options: { foreign?: string[]; lastCurrency?: string | null; routes?: Record<string, Handler>; path?: string; savedItems?: unknown[] } = {}) {
   const shop = profile({ writerOfRecord: null, owned: true, type: 'BUSINESS', issuesInvoicesElsewhere: false });
   const m = me([shop]);
-  m.user.features = [...m.user.features, 'invoicing'];
+  m.user.features = [...m.user.features, 'invoicing', ...(options.savedItems ? ['saved_items'] : [])];
   const previews: Array<Record<string, unknown>> = [];
   const api = stubApi({
     'GET /v1/me': () => ok(m),
@@ -71,6 +71,7 @@ function portal(options: { foreign?: string[]; lastCurrency?: string | null; rou
     'GET /v1/issuing/due-suggestion': () => ok({ days: 14, source: 'CUSTOMER' }),
     'GET /v1/customers': () => ok({ items: [customer(options.lastCurrency ?? null)], nextCursor: null }),
     [`GET /v1/customers/${CLIENT_ID}`]: () => ok(customer(options.lastCurrency ?? null)),
+    ...(options.savedItems ? { 'GET /v1/saved-items': () => ok({ items: options.savedItems }) } : {}),
     'GET /v1/documents-due': () => ok(DUE),
     'GET /v1/documents-due/count': () => ok({ total: 1 }),
     'POST /v1/issued-documents/preview': (r) => {
@@ -186,6 +187,33 @@ describe('the currency on the document (MUT-1955)', () => {
     expect(trackPortal).toHaveBeenCalledWith('document_currency_locked_shown', { source: 'owed', doc_type: 'tax_invoice' });
   });
 
+  it('Q5 follow-up: a JOD price with three decimals picked onto a USD document keeps its number and says the currency cannot hold it; editing the price clears the line', async () => {
+    const item = { id: 'a3333333-1111-4111-8111-111111111111', names: { en: 'Survey day' }, kind: 'SERVICE', unitPrice: '12.345', currency: 'JOD', pricesIncludeVat: false, vatExempt: false, unit: null, archivedAt: null, useCount: 1, lastUsedAt: null, version: 1 };
+    const { user } = portal({ savedItems: [item] });
+    const drawer = await openNew(user);
+    await user.selectOptions(await drawer.findByTestId('issue-currency-lines'), 'USD');
+    await user.type(drawer.getByLabelText('Description'), 'Survey');
+    await user.click((await drawer.findAllByTestId('line-picker-option'))[0]!);
+    expect(drawer.getByLabelText('Price')).toHaveValue('12.345');
+    expect(await drawer.findByText('Up to 2 decimals in USD.')).toBeInTheDocument();
+    await user.clear(drawer.getByLabelText('Price'));
+    await user.type(drawer.getByLabelText('Price'), '12.35');
+    expect(drawer.queryByText('Up to 2 decimals in USD.')).toBeNull();
+  });
+
+  it('Q5 follow-up: the same JOD price on a JOD document is fine, three decimals sent as typed', async () => {
+    const item = { id: 'a3333333-1111-4111-8111-111111111111', names: { en: 'Survey day' }, kind: 'SERVICE', unitPrice: '12.345', currency: 'JOD', pricesIncludeVat: false, vatExempt: false, unit: null, archivedAt: null, useCount: 1, lastUsedAt: null, version: 1 };
+    const { user, previews } = portal({ savedItems: [item] });
+    const drawer = await openNew(user);
+    await user.selectOptions(await drawer.findByTestId('issue-currency-lines'), 'JOD');
+    await user.type(drawer.getByLabelText('Client'), 'Mira');
+    await user.click(await drawer.findByRole('option', { name: /Mira Export/ }));
+    await user.type(drawer.getByLabelText('Description'), 'Survey');
+    await user.click((await drawer.findAllByTestId('line-picker-option'))[0]!);
+    expect(drawer.queryByText(/decimals in JOD/)).toBeNull();
+    await waitFor(() => expect(lastPreview(previews)).toMatchObject({ currency: 'JOD', lines: [expect.objectContaining({ unitPrice: '12.345' })] }));
+  });
+
   it('option C: a client last billed in USD is offered USD under the client; taking it changes the currency and counts the offer', async () => {
     const { user, previews } = portal({ lastCurrency: 'USD' });
     const drawer = await openNew(user);
@@ -218,5 +246,18 @@ describe('the currency on the document (MUT-1955)', () => {
     await waitFor(() => expect(drawer.getByTestId('issue-submit')).toBeEnabled());
     await user.click(drawer.getByTestId('issue-submit'));
     await waitFor(() => expect(trackPortal).toHaveBeenCalledWith('document_issued', expect.objectContaining({ currency_kind: 'foreign', currency_chosen: true })));
+  });
+});
+
+describe('one locked-currency line per source (MUT-1955 follow-up, Basel 2026-12-19)', () => {
+  const sources = ['income', 'owed', 'original', 'quote'] as const;
+  it.each(['ar', 'en', 'he'] as const)('%s: every source has its own label and its own tip, and no two tips match', async (lang) => {
+    const json = (await import(`../../i18n/${lang}.json`)).default as { hosted: { issue: { currency: { locked: Record<string, string>; lockedTip: Record<string, string> } } } };
+    const { locked, lockedTip } = json.hosted.issue.currency;
+    for (const source of sources) {
+      expect(locked[source]).toBeTruthy();
+      expect(lockedTip[source]).toBeTruthy();
+    }
+    expect(new Set(sources.map((x) => lockedTip[x])).size).toBe(sources.length);
   });
 });

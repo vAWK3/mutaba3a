@@ -507,3 +507,46 @@ features:
       - Open a USD tax invoice and choose Credit note
     expect:
       - The pill reads USD $ with a lock and Original’s currency; a tap says A document keeps its original’s currency.
+  # MUT-1955 follow-up (Basel, 2026-12-19). Sprint mode: written with the build, not run yet. Texts are read by key from the portal's i18n files, so each runs in en, ar and he.
+  - id: currency-price-decimals
+    title: A price with more decimals than the document's currency holds is refused on the line, and editing the price clears it
+    tier: secondary
+    tickets: [MUT-1955]
+    steps:
+      - Open Owed and choose Issue a document, choose USD in the pill
+      - Type 12.345 as the price
+      - Edit the price to 12.35
+      - Choose JOD and type 12.345
+    expect:
+      - The price field says the most decimals USD takes (2)
+      - After 12.35 the line goes
+      - JOD takes three decimals, so no line shows
+  - id: currency-locked-tip-owed
+    title: Issuing for a USD amount to collect names that source in its label and its one line, in each language
+    tier: secondary
+    tickets: [MUT-1955]
+    steps:
+      - Open To issue and choose Issue on the USD amount to collect
+      - Choose the locked pill
+    expect:
+      - The label and the line are the amount-to-collect ones, not the income, original or quote ones
+  - id: currency-locked-tip-other-sources
+    title: The income, original and quote locks each show their own line; a cheque bundle shows the income one
+    tier: secondary
+    tickets: [MUT-1955]
+    # The fake API seeds no received entry, credit-note original or quote conversion for the drawer; each mapping is the unit test documentCurrency.test.ts and the per-source copy test in IssueDocumentCurrency.test.tsx.
+    manual: true
+    steps:
+      - Issue from a Received, a cheque bundle, a credit note and a quote conversion, and choose the locked pill each time
+    expect:
+      - Each pill shows its own source's label and line; the cheque bundle shows the income's
+  - id: currency-picked-price-too-precise
+    title: A price picked from Other currencies keeps its number; when the document's currency cannot hold it the line says so and the price can be edited
+    tier: secondary
+    tickets: [MUT-1955]
+    # The fake API has no price list; the same line is checked in IssueDocumentCurrency.test.tsx (Q5 follow-up) and, by typing the number, in currency-price-decimals.
+    manual: true
+    steps:
+      - Open a USD document and pick a JOD item with 3 decimals from Other currencies
+    expect:
+      - The price keeps its number and the line says the most decimals USD takes; editing the price clears it

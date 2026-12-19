@@ -36,7 +36,7 @@ import { useCustomer } from '../data/queries';
 import { ClientCountryAsk, VatTreatmentChip, type Treatment } from './issuing/ClientCountry';
 import { ShekelEquivalent } from './issuing/ShekelEquivalent';
 import { CurrencyPill } from './issuing/CurrencyPill';
-import { currencyControlShown, currencyKind, currencyLockOf, entryCurrencyRefused, issuingCurrenciesOf, offeredCurrency } from '../data/documentCurrency';
+import { currencyControlShown, currencyKind, currencyLockOf, entryCurrencyRefused, issuingCurrenciesOf, offeredCurrency, priceDecimalsOf, priceTooPrecise } from '../data/documentCurrency';
 import type { RateReference } from './issuing/RateOverridePopover';
 import { useCreatePaymentAccount, usePaymentAccounts, useUpdatePaymentAccount } from '../data/paymentAccountQueries';
 import { useUpdateProfile } from '../data/profileQueries';
@@ -157,11 +157,14 @@ export interface Line {
 
 const EMPTY_NOTE_LINE: NoteLine = { description: '', quantity: '', unit: '', unitPrice: '' };
 const EMPTY_LINE: Line = { description: '', kind: 'SERVICE', quantity: '1', unitPrice: '', discount: '' };
-const DECIMAL = /^\d{1,13}(\.\d{1,2})?$/;
 const QUANTITY = /^\d{1,9}(\.\d{1,3})?$/;
 const positiveQuantity = (q: string) => QUANTITY.test(q.trim()) && /[1-9]/.test(q);
 const DESCRIPTION_MAX = 300;
-const money = (v: string) => (DECIMAL.test(v.trim()) ? (v.includes('.') ? v.trim().padEnd(v.trim().indexOf('.') + 3, '0') : `${v.trim()}.00`) : null);
+/** A price or discount as the API takes it: two decimals, three for JOD (the document's currency, MUT-1955). */
+const money = (v: string, decimals = 2) => {
+  const text = v.trim();
+  return new RegExp(`^\\d{1,13}(\\.\\d{1,${decimals}})?$`).test(text) ? (text.includes('.') ? text.padEnd(text.indexOf('.') + 3, '0') : `${text}.00`) : null;
+};
 
 /** A document type's own word for the button and the heading. */
 const TYPES: IssuedDocType[] = ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE'];
@@ -444,8 +447,9 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const updateAccount = useUpdatePaymentAccount(profile.id);
   const answerProfile = useUpdateProfile(profile.id);
 
-  const discountInvalid = (l: Line) => !!l.discount.trim() && money(l.discount) === null;
-  const linesValid = isDelivery ? noteValid : lines.length > 0 && lines.every((l) => l.description.trim() && positiveQuantity(l.quantity) && money(l.unitPrice) !== null && !discountInvalid(l));
+  const moneyIn = (v: string) => money(v, priceDecimalsOf(currency));
+  const discountInvalid = (l: Line) => !!l.discount.trim() && moneyIn(l.discount) === null;
+  const linesValid = isDelivery ? noteValid : lines.length > 0 && lines.every((l) => l.description.trim() && positiveQuantity(l.quantity) && moneyIn(l.unitPrice) !== null && !discountInvalid(l));
   const body: IssueDocumentRequest | null =
     linesValid && customerSettled && !asksCountry && startReady && !validInvalid
       ? {
@@ -488,8 +492,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                 description: l.description.trim(),
                 kind: l.kind,
                 quantity: l.quantity.trim(),
-                unitPrice: money(l.unitPrice)!,
-                ...(l.discount.trim() ? { discount: money(l.discount)! } : {}),
+                unitPrice: moneyIn(l.unitPrice)!,
+                ...(l.discount.trim() ? { discount: moneyIn(l.discount)! } : {}),
                 ...(l.pricesIncludeVat !== undefined ? { pricesIncludeVat: l.pricesIncludeVat } : {}),
                 ...(l.vatExempt ? { vatExempt: true } : {}),
               })),
@@ -1166,7 +1170,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               docType: language === 'en' ? typeLabel(docType).toLowerCase() : typeLabel(docType),
               customerName: customer && customer.id === customerId ? customer.name : null,
               amount: preview.data ? formatDecimal(preview.data.gross, currency, language) : null,
-              lines: lines.flatMap((l) => (l.description.trim() && money(l.unitPrice) !== null ? [{ description: l.description.trim(), amount: formatDecimal(money(l.unitPrice)!, currency, language) }] : [])),
+              lines: lines.flatMap((l) => (l.description.trim() && moneyIn(l.unitPrice) !== null ? [{ description: l.description.trim(), amount: formatDecimal(moneyIn(l.unitPrice)!, currency, language) }] : [])),
             }}
             formId={helpFormId}
             title={t('hosted.issue.title')}
@@ -1449,7 +1453,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                     inputMode="decimal"
                     readOnly={linked}
                     onChange={(e) => setLine(i, { unitPrice: e.target.value })}
-                    error={tried && money(line.unitPrice) === null ? t('hosted.issue.numberInvalid') : undefined}
+                    error={priceTooPrecise(line.unitPrice, currency) ? t('hosted.issue.currency.priceDecimals', { code: currency, digits: String(priceDecimalsOf(currency)) }) : tried && moneyIn(line.unitPrice) === null ? t('hosted.issue.numberInvalid') : undefined}
                   />
                   <span className="hp-issue-line-net" aria-live="polite">
                     {preview.data?.lines[i] ? formatDecimal(preview.data.lines[i].net, currency, language) : ''}

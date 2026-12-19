@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { currencyControlShown, currencyKind, currencyLockOf, currencyOptionLabel, entryCurrencyRefused, issuingCurrenciesOf, offeredCurrency } from '../documentCurrency';
+import { currencyControlShown, currencyKind, currencyLockOf, currencyOptionLabel, entryCurrencyRefused, issuingCurrenciesOf, offeredCurrency, priceDecimalsOf, priceTooPrecise } from '../documentCurrency';
 import type { IssuingRules } from '../../api/client';
 
 /** MUT-1955 (pick B+C): the rules behind the issue drawer's currency pill and offer. */
@@ -47,5 +47,21 @@ describe('documentCurrency (MUT-1955)', () => {
     expect(entryCurrencyRefused({ reason: 'ENTRY_MISMATCH', mismatch: 'currency' })).toBe(true);
     expect(entryCurrencyRefused({ reason: 'ENTRY_MISMATCH', mismatch: 'amount' })).toBe(false);
     expect(entryCurrencyRefused(null)).toBe(false);
+  });
+});
+
+describe('price decimals (MUT-1955 follow-up)', () => {
+  it('JOD holds three decimals, the rest two', () => {
+    expect(priceDecimalsOf('JOD')).toBe(3);
+    expect(priceDecimalsOf('USD')).toBe(2);
+    expect(priceDecimalsOf('ILS')).toBe(2);
+  });
+  it('flags a number with more decimals than the currency holds; never a plain or short number', () => {
+    expect(priceTooPrecise('1.234', 'USD')).toBe(true);
+    expect(priceTooPrecise('1.234', 'ILS')).toBe(true);
+    expect(priceTooPrecise('1.234', 'JOD')).toBe(false);
+    expect(priceTooPrecise('1.23', 'USD')).toBe(false);
+    expect(priceTooPrecise('300', 'USD')).toBe(false);
+    expect(priceTooPrecise('abc', 'USD')).toBe(false);
   });
 });

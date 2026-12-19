@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
 import { FakeApi, payment } from '../../support/portalApi';
@@ -751,4 +753,66 @@ test('with foreign currencies off there is no currency control anywhere', { tag:
     await expect(drawer.getByTestId('issue-currency-totals')).toHaveCount(0);
     await expect.poll(() => issuePreviews(api).at(-1)).toMatchObject({ currency: 'ILS' });
   });
+});
+
+/**
+ * MUT-1955 follow-up (Basel, 2026-12-19): one locked-currency line per source and a clear error on a price the document's
+ * currency cannot hold. Texts come from the portal's own i18n files by key, so the same scenario runs in en, ar and he.
+ * Sprint mode: written, not run yet.
+ */
+type Lang = 'en' | 'ar' | 'he';
+const LANGS: readonly Lang[] = ['en', 'ar', 'he'];
+const copyOf = (lang: Lang) => {
+  const json = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'src/hosted/i18n', `${lang}.json`), 'utf8')) as Record<string, unknown>;
+  return (key: string, vars: Record<string, string> = {}): string => {
+    const text = key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], json);
+    if (typeof text !== 'string') throw new Error(`missing copy ${lang}:${key}`);
+    return Object.entries(vars).reduce((out, [k, v]) => out.replaceAll(`{${k}}`, v), text);
+  };
+};
+
+test('a price with more decimals than the currency holds is refused on the line, in every language', { tag: '@portal.issuing.currency-price-decimals' }, async ({ page, step }) => {
+  for (const lang of LANGS) {
+    const copy = copyOf(lang);
+    const api = currencyWorld();
+    let drawer!: import('@playwright/test').Locator;
+    await step(`Open a new document (${lang})`, async () => {
+      await api.open(page, owedPage, lang);
+      await page.getByTestId('issue-open').click();
+      drawer = page.getByRole('dialog');
+      await expect(drawer).toBeVisible();
+    });
+    await step('Choose USD and type 12.345 as the price', async () => {
+      await drawer.getByTestId('issue-currency-lines').selectOption('USD');
+      await drawer.getByLabel(copy('hosted.issue.price'), { exact: true }).fill('12.345');
+      await expect(drawer.getByText(copy('hosted.issue.currency.priceDecimals', { code: 'USD', digits: '2' }))).toBeVisible();
+    });
+    await step('Edit the price to 12.35', async () => {
+      await drawer.getByLabel(copy('hosted.issue.price'), { exact: true }).fill('12.35');
+      await expect(drawer.getByText(copy('hosted.issue.currency.priceDecimals', { code: 'USD', digits: '2' }))).toHaveCount(0);
+    });
+    await step('Choose JOD and type 12.345', async () => {
+      await drawer.getByTestId('issue-currency-lines').selectOption('JOD');
+      await drawer.getByLabel(copy('hosted.issue.price'), { exact: true }).fill('12.345');
+      await expect(drawer.getByText(copy('hosted.issue.currency.priceDecimals', { code: 'JOD', digits: '3' }))).toHaveCount(0);
+    });
+  }
+});
+
+test('issuing for a USD amount to collect shows the owed line and label, in every language', { tag: '@portal.issuing.currency-locked-tip-owed' }, async ({ page, step }) => {
+  for (const lang of LANGS) {
+    const copy = copyOf(lang);
+    const api = currencyWorld();
+    const drawer = page.getByRole('dialog');
+    await step(`Open To issue and choose Issue on the USD amount to collect (${lang})`, async () => {
+      await api.open(page, toIssue, lang);
+      await page.getByTestId(`due-issue-${ENTRY}`).click();
+      await expect(drawer.getByTestId('issue-currency-lines')).toHaveAttribute('data-locked', 'owed');
+      await expect(drawer.getByText(copy('hosted.issue.currency.locked.owed'), { exact: true })).toBeVisible();
+    });
+    await step('Choose the locked pill', async () => {
+      await drawer.getByTestId('issue-currency-lines').click();
+      await expect(drawer.getByTestId('issue-currency-locked-tip')).toHaveText(copy('hosted.issue.currency.lockedTip.owed'));
+    });
+  }
 });

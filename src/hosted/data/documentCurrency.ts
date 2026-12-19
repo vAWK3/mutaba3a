@@ -58,3 +58,15 @@ export const entryCurrencyRefused = (details: unknown): boolean => {
   const d = details as { reason?: unknown; mismatch?: unknown } | null | undefined;
   return d?.reason === 'ENTRY_MISMATCH' && d.mismatch === 'currency';
 };
+
+/**
+ * MUT-1955 follow-up (Basel, 2026-12-19, Q5): a price picked from the other-currencies list keeps its own number. The
+ * decimals a currency holds: JOD three, the rest two (the server's parseMoney reads the same exponent).
+ */
+export const priceDecimalsOf = (currency: string): number => (currency === 'JOD' ? 3 : 2);
+
+/** A number that has more decimals than the document's currency holds (a JOD price on a USD or ILS document). */
+export function priceTooPrecise(raw: string, currency: string): boolean {
+  const m = /^\d{1,13}\.(\d+)$/.exec(raw.trim());
+  return m !== null && m[1]!.length > priceDecimalsOf(currency);
+}
