@@ -193,6 +193,8 @@ export type AppEnv = {
     businessTerms: boolean;
     /** MUT-1322 (app-shell.ts, from WITHHOLDING_TAX, ADR-710): /v1/me names `withholding_tax`; `withholding` input is refused while off. */
     withholdingTax: boolean;
+    /** MUT-2305 (app-shell.ts, from CUSTOMER_FIRST_STRICT, ADR-712): the S4 refusal is on. */
+    customerFirstStrict: boolean;
     /** MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): /v1/me names `business_home`; the Home payload route answers. */
     businessHome: boolean;
     /** MUT-2088 (app.ts, `statementsOn`): statements are on on this deployment; the Home read carries `statements`. */

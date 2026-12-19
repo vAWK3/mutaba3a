@@ -520,6 +520,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-706 | The currency is chosen on the document: a pill where the amounts are, the client's last currency offered, the start's currency locked (MUT-1955, epic MUT-566, 2026-12-19) | Accepted (Basel, 2026-12-19: layout B+C, Q2-Q8 answered). Number re-checked at merge (ADR-705 is used twice on main). | 2026-12-19 |
 | ADR-708 | An agent's expenses wait To review as TO_REVIEW and count nowhere until their person confirms them (MUT-2236, epic MUT-2232, 2026-12-19) | Accepted (Basel, 2026-12-19: review wireframe A, relayed from the orchestrator chat, with an amendment: no «مسجّلة» mark on phone rows, and the portal rows are… | 2026-12-19 |
 | ADR-710 | Withholding tax is hidden behind a server flag, WITHHOLDING_TAX, so the phone can ship before the API (MUT-1322, 2026-12-19) | Accepted (Basel, 2026-12-19, pre-release decision for phone 0.14.0). Number re-checked at merge (ADR-709 is unused here; ADR-705 is used twice). | 2026-12-19 |
+| ADR-712 | The S4 refusal of a receipt with no customer and no Skip is hidden behind a server flag, CUSTOMER_FIRST_STRICT, off until the phone floors are 50 (MUT-2305, MUT-1956, 2026-12-19; amends ADR-705 d6 "no flag") | Accepted (Basel, 2026-12-19). Number re-checked at merge (ADR-709 is unused here; ADR-705 is used twice). | 2026-12-19 |
 | ADR-711 | Barmajiyat Identity move: one Team service (ADMIN/MEMBER) for every business, accounts linked by proof of control, two-release dual-run, passkeys re-enrolled under brmajiyat.com (BAR-38; amends ADR-541 d2, d4, d5 and ADR-557, ADR-606; overrides BAR-37 decision 5 and BAR-39 acceptance), 2026-12-19 | Accepted (Basel, 2026-12-19, BAR-38 walkthrough of 15 decisions). Plan: Confluence PM page 45580289. Nothing built. | 2026-12-19 |
 <!-- index:end -->
 
@@ -12467,3 +12468,14 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 - `memberSyncAt` (read by `isMalafatFirm` and `ownsProfile`) can only be deleted after a replacement marker exists; MUT-1893 owns that.
 - Malafat's 5-minute claim cache must drop to the one-minute budget (the plan page, section 5).
 - Open and not verified: production counts, Malafat's passkey RP ID, whether Malafat has Google sign-in, current Identity Platform prices, which of Basel's two MTB3A accounts holds data.
+
+## ADR-712: The S4 refusal of a receipt with no customer and no Skip is hidden behind a server flag, CUSTOMER_FIRST_STRICT (MUT-2305, MUT-1956, 2026-12-19)
+
+**Status:** Accepted (Basel, 2026-12-19). **Amends ADR-705 (customer first, MUT-1956) decision 6, "S4 on now, no flag".**
+
+**Context.** S4 refuses the bare issue request older phones send. Basel wants the floors raised to 50 and the refusal turned on together, after iOS 0.14.0 is live and Android is at 100%, not at the API release.
+**Decision.**
+1. `CUSTOMER_FIRST_STRICT` (terraform `customer_first_strict`), default off in code and in production. Off: the issue route accepts the bare request as in api-v0.37.0 (a customer-less receipt). On: ADR-705 d6 as written (422 VALIDATION_FAILED, reason CUSTOMER_OR_SKIP_REQUIRED, field customerId; a receipt with `appliesToDocumentId` is exempt).
+2. Turn it on in the same apply that raises `ios_min_build` / `android_min_build` to 50. Local and QA mirror production, so off; the portal and phone send a customer or `skipCustomer` and are unaffected.
+3. Not in `/v1/me` features: no client reads it.
+**Consequences.** Everything else of ADR-705 (To issue, private sales, NEEDS_CUSTOMER) is unchanged and not gated.

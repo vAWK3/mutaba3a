@@ -1250,6 +1250,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2305 (ADR-712): the S4 refusal of a receipt with no customer and no Skip; off = the bare request issues.
+        dynamic "env" {
+          for_each = var.customer_first_strict ? { CUSTOMER_FIRST_STRICT = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1322 (ADR-710): withholding tax controls and input; off = hidden in the clients, `withholding` input answers 422.
         dynamic "env" {
           for_each = var.withholding_tax ? { WITHHOLDING_TAX = "true" } : {}
