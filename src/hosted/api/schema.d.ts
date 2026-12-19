@@ -29299,7 +29299,7 @@ export interface paths {
         put?: never;
         /**
          * The PDF a sample document prints like with these unsaved letterhead choices
-         * @description MUT-1615 (DOCUMENT_LOOK_V2; 404 while it is off). A fixed sample, marked as a draft: the profile's saved business details (or a neutral sample), the posted style, accent, language, signer name and sign-by-hand line, and its saved logo, signature and stamp unless `none`. It takes no number, counts no copy and is never signed. Since 1.374.0-mut1615.
+         * @description MUT-1615 (DOCUMENT_LOOK_V2; 404 while it is off). A fixed sample, marked as a draft: the profile's saved business details (or a neutral sample), the posted style, accent, language, signer name and sign-by-hand line, and its saved logo, signature and stamp unless `none`. It takes no number, counts no copy and is never signed. Since 1.374.0-mut1615. MUT-2106: in the posted `pageLayout` (unsaved; null = the style’s own; absent = the saved one); `X-Page-Count` is its page count.
          */
         post: {
             parameters: {
@@ -29317,6 +29317,8 @@ export interface paths {
                 /** @description The PDF */
                 200: {
                     headers: {
+                        /** @description MUT-2106: the sample’s page count */
+                        "x-page-count": string;
                         [name: string]: unknown;
                     };
                     content: {
@@ -81080,6 +81082,29 @@ export interface components {
              * @enum {string}
              */
             stamp?: "current" | "none";
+            /** @description MUT-2106 (PAGE_LAYOUT; 422 PAGE_LAYOUT_OFF while it is off): an unsaved page layout to draw; null = the style’s own layout; absent = the profile’s saved one. The answer’s X-Page-Count is the sample’s page count. Since 1.496.0-mut2105. */
+            pageLayout?: {
+                /** @enum {string} */
+                pageSize: "A4" | "LETTER";
+                /** @description cm, 0.5–5, rounded to 0.1 */
+                marginTop: number;
+                /** @description cm, 0.5–5, rounded to 0.1 */
+                marginBottom: number;
+                /** @description cm, 0.5–5, rounded to 0.1 */
+                marginLeft: number;
+                /** @description cm, 0.5–5, rounded to 0.1 */
+                marginRight: number;
+                /** @enum {string} */
+                bodyFont: "Sans" | "Serif" | "Plex";
+                /** @enum {string} */
+                headingFont: "Sans" | "Serif" | "Plex";
+                /** @description pt, 8–16, rounded to 0.5 */
+                baseFontSize: number;
+                /** @description line height, 1–2, rounded to 0.1 */
+                lineHeight: number;
+                /** @enum {string} */
+                headingScale: "COMPACT" | "STANDARD" | "FORMAL";
+            } | null;
         };
         IssuedDocumentViewLink: {
             /**
