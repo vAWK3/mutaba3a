@@ -142,10 +142,13 @@ describe('pagination at the bounds (5 cm margins, 16 pt, line height 2.0)', () =
     expect(pdf.notdefGlyphs).toEqual([]);
     const l = STATEMENT_LABELS.en;
     expect(pdf.pageCount).toBeGreaterThan(1);
+    const pagesWithRows = pdf.pages.filter((items) => norm(pageText(items)).includes(norm('Monthly work'))).length;
+    expect(pagesWithRows).toBeGreaterThan(1);
     pdf.pages.forEach((items, i) => {
       const text = norm(pageText(items));
       expect(text).toContain(norm(`Page ${i + 1} of ${pdf.pageCount}`));
-      expect(text).toContain(norm(layout === 'CLIENT' ? l.clientColumns[5] : l.accountantColumns[8]));
+      // Every page that carries rows repeats the table header (a last page may hold only the closing box).
+      if (text.includes(norm('Monthly work'))) expect(text).toContain(norm(layout === 'CLIENT' ? l.clientColumns[5] : l.accountantColumns[8]));
     });
     const size = (await PDFDocument.load(bytes)).getPage(0).getSize();
     expect(layout === 'CLIENT' ? size.height > size.width : size.width > size.height).toBe(true);
