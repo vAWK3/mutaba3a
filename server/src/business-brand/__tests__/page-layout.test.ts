@@ -38,12 +38,14 @@ describe('BrandPageLayoutInputSchema', () => {
   });
 
   it('takes the bounds themselves', () => {
-    const { margin, baseFontSize, lineHeight } = PAGE_LAYOUT_BOUNDS;
-    expect(BrandPageLayoutInputSchema.safeParse({ ...LAYOUT, marginTop: margin.min, marginBottom: margin.max, baseFontSize: baseFontSize.max, lineHeight: lineHeight.min }).success).toBe(true);
+    const { marginTop, marginBottom, baseFontSize, lineHeight } = PAGE_LAYOUT_BOUNDS;
+    expect(BrandPageLayoutInputSchema.safeParse({ ...LAYOUT, marginTop: marginTop.min, marginBottom: marginBottom.max, baseFontSize: baseFontSize.max, lineHeight: lineHeight.min }).success).toBe(true);
   });
 
   it.each([
-    ['marginTop', 0.4],
+    ['marginTop', 0.8],
+    ['marginBottom', 1.7],
+    ['marginRight', 0.4],
     ['marginLeft', 5.1],
     ['baseFontSize', 7.5],
     ['baseFontSize', 16.5],

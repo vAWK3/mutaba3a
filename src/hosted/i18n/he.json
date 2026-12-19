@@ -2002,7 +2002,7 @@
       "save": "שמירה",
       "saved": "נשמר",
       "importPending": "מעדכנים מ-Malafat. נסו שוב בעוד כמה דקות.",
-      "readOnly": "עריכה לשותפים בלבד"
+      "readOnly": "רק בעלים יכולים לערוך"
     },
     "malafat": {
       "label": "הצעה למשרדי עורכי דין ולמשרדי רואי חשבון",
@@ -9465,6 +9465,53 @@
       "prompt": {
         "choose": "בחרו אחד",
         "save": "שמירה"
+      }
+    },
+    "pageLayout": {
+      "title": "עמוד וגופן",
+      "default": "ברירת מחדל",
+      "pageSize": "גודל עמוד",
+      "a4": "A4",
+      "letter": "Letter",
+      "margins": "שוליים",
+      "top": "עליון",
+      "bottom": "תחתון",
+      "right": "ימין",
+      "left": "שמאל",
+      "marginTopA11y": "שוליים עליונים, ס״מ",
+      "marginBottomA11y": "שוליים תחתונים, ס״מ",
+      "marginRightA11y": "שוליים ימניים, ס״מ",
+      "marginLeftA11y": "שוליים שמאליים, ס״מ",
+      "cm": "ס״מ",
+      "rangeCm": "בין {min} ל-{max} ס״מ",
+      "range": "בין {min} ל-{max}",
+      "bodyFont": "גופן הטקסט",
+      "headingFont": "גופן הכותרות",
+      "fontSample": "متابعة · מעקב · Invoice 1,250",
+      "textSize": "גודל גופן",
+      "pt": "pt",
+      "lineSpacing": "מרווח שורות",
+      "headingSize": "גודל כותרות",
+      "reset": "איפוס",
+      "resetDone": "חזר לברירת המחדל",
+      "undo": "ביטול",
+      "save": "שמירה",
+      "saved": "נשמר",
+      "cancel": "ביטול",
+      "readOnly": "רק בעלים יכולים לערוך",
+      "conflict": "מישהו אחר שמר שינויים הרגע.",
+      "keepMine": "לשמור את שלי",
+      "showSaved": "להציג את השמור",
+      "saveFailed": "השמירה נכשלה.",
+      "previewFailed": "לא ניתן להציג תצוגה מקדימה.",
+      "retry": "נסו שוב",
+      "scale": {
+        "COMPACT": "קומפקטי",
+        "STANDARD": "רגיל",
+        "FORMAL": "רשמי"
+      },
+      "pages": {
+        "other": "{count} עמודים"
       }
     },
     "pdfPages": {

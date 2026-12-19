@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
+import { LOADER_DELAY_MS } from '../../../components/brand/BrandLoader';
 import { Button } from '../../../components/ui/Button';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import { CloseIcon } from '../../../components/icons/generated';
 import { useT } from '../../../lib/i18n/core';
 import { useMediaQuery } from '../../../lib/motion/mediaQuery';
-import { api } from '../../api/client';
+import { api, type LetterheadPreviewRequest } from '../../api/client';
 import { trackLetterhead } from '../../analytics/portalAnalytics';
 import { PdfPages } from '../../components/PdfPages';
 import { accentOfChoice, previewBodyOf, SAMPLES, useDebounced, PREVIEW_DEBOUNCE_MS, type LetterheadChoice, type Sample } from './letterheadAccents';
@@ -19,13 +20,29 @@ const SAMPLE_KEY: Record<Sample, 'inv' | 'rcpt' | 'req'> = { TAX_INVOICE: 'inv',
  * `imagesKey` changes when the logo, signature or stamp changes, so the saved images are drawn again. At phone width a
  * tap opens it full screen.
  */
-export function LetterheadPreview({ profileId, choice, imagesKey }: { profileId: string; choice: LetterheadChoice; imagesKey: string }) {
+export function LetterheadPreview({
+  profileId,
+  choice,
+  imagesKey,
+  pageLayout,
+  onPageCount,
+}: {
+  profileId: string;
+  choice: LetterheadChoice;
+  imagesKey: string;
+  /** MUT-2107: the unsaved page layout to draw (the Page and font editor); absent = the saved one. Changes the words and the events of the preview. */
+  pageLayout?: NonNullable<LetterheadPreviewRequest['pageLayout']>;
+  onPageCount?: (pages: number | null) => void;
+}) {
   const t = useT();
   const phone = useMediaQuery(PHONE_QUERY);
   const [sample, setSample] = useState<Sample>('TAX_INVOICE');
   const [full, setFull] = useState(false);
+  const settledLayout = useDebounced(pageLayout, PREVIEW_DEBOUNCE_MS);
   const settled = useDebounced(choice, PREVIEW_DEBOUNCE_MS);
-  const body = previewBodyOf(settled, sample);
+  const body: LetterheadPreviewRequest = { ...previewBodyOf(settled, sample), ...(settledLayout ? { pageLayout: settledLayout } : {}) };
+  const messages = pageLayout ? { failed: 'hosted.pageLayout.previewFailed', retry: 'hosted.pageLayout.retry' } : undefined;
+  const staleDelayMs = pageLayout ? LOADER_DELAY_MS : 0;
   const label = t('hosted.invoicing.design.previewLabel', {
     style: t(`hosted.invoicing.defaults.styles.${settled.style}`),
     colour: t(`hosted.invoicing.design.colours.${accentOfChoice(settled.style, settled.accent)}`),
@@ -45,7 +62,8 @@ export function LetterheadPreview({ profileId, choice, imagesKey }: { profileId:
 
   const open = phone
     ? () => {
-        trackLetterhead('letterhead_preview_opened');
+        if (pageLayout) trackLetterhead('letterhead_preview_opened', { source: 'page_layout' });
+        else trackLetterhead('letterhead_preview_opened');
         setFull(true);
       }
     : undefined;
@@ -59,7 +77,7 @@ export function LetterheadPreview({ profileId, choice, imagesKey }: { profileId:
         onChange={setSample}
       />
       <div className="hp-design-preview-card">
-        <PdfPages queryKey={queryKey} fetchPdf={fetchPdf} label={label} onOpen={open} keepPrevious />
+        <PdfPages queryKey={queryKey} fetchPdf={fetchPdf} label={label} onOpen={open} keepPrevious staleDelayMs={staleDelayMs} onPageCount={onPageCount} messages={messages} />
       </div>
       {full && (
         <div className="hp-preview-full" role="dialog" aria-modal="true" aria-label={label} data-testid="letterhead-preview-full">
@@ -69,7 +87,7 @@ export function LetterheadPreview({ profileId, choice, imagesKey }: { profileId:
             </Button>
           </div>
           <div className="hp-preview-full-body">
-            <PdfPages queryKey={queryKey} fetchPdf={fetchPdf} label={label} keepPrevious />
+            <PdfPages queryKey={queryKey} fetchPdf={fetchPdf} label={label} keepPrevious staleDelayMs={staleDelayMs} messages={messages} />
           </div>
         </div>
       )}

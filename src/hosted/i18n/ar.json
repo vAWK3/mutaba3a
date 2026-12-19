@@ -2070,7 +2070,7 @@
       "save": "حفظ",
       "saved": "حُفظ",
       "importPending": "جارٍ النقل من Malafat. حاول مجددًا بعد دقائق.",
-      "readOnly": "التعديل للشريك فقط"
+      "readOnly": "التعديل للمالك فقط"
     },
     "malafat": {
       "label": "اقتراح لمكاتب المحاماة والمحاسبة",
@@ -9970,6 +9970,56 @@
       "prompt": {
         "choose": "اختر واحدًا",
         "save": "حفظ"
+      }
+    },
+    "pageLayout": {
+      "title": "الصفحة والخط",
+      "default": "افتراضي",
+      "pageSize": "حجم الصفحة",
+      "a4": "A4",
+      "letter": "Letter",
+      "margins": "الهوامش",
+      "top": "أعلى",
+      "bottom": "أسفل",
+      "right": "يمين",
+      "left": "يسار",
+      "marginTopA11y": "الهامش العلوي، سم",
+      "marginBottomA11y": "الهامش السفلي، سم",
+      "marginRightA11y": "الهامش الأيمن، سم",
+      "marginLeftA11y": "الهامش الأيسر، سم",
+      "cm": "سم",
+      "rangeCm": "من {min} إلى {max} سم",
+      "range": "من {min} إلى {max}",
+      "bodyFont": "خط النص",
+      "headingFont": "خط العناوين",
+      "fontSample": "متابعة · מעקב · Invoice 1,250",
+      "textSize": "حجم الخط",
+      "pt": "pt",
+      "lineSpacing": "تباعد الأسطر",
+      "headingSize": "حجم العناوين",
+      "reset": "إعادة الضبط",
+      "resetDone": "عاد إلى الافتراضي",
+      "undo": "تراجع",
+      "save": "حفظ",
+      "saved": "حُفظ",
+      "cancel": "إلغاء",
+      "readOnly": "التعديل للمالك فقط",
+      "conflict": "حفظ شخص آخر تغييرات قبل قليل.",
+      "keepMine": "حفظ تغييراتي",
+      "showSaved": "عرض المحفوظ",
+      "saveFailed": "تعذّر الحفظ.",
+      "previewFailed": "تعذّر عرض المعاينة.",
+      "retry": "حاول مجددًا",
+      "scale": {
+        "COMPACT": "مدمج",
+        "STANDARD": "قياسي",
+        "FORMAL": "رسمي"
+      },
+      "pages": {
+        "two": "صفحتان",
+        "few": "{count} صفحات",
+        "many": "{count} صفحة",
+        "other": "{count} صفحة"
       }
     },
     "pdfPages": {

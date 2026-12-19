@@ -17,6 +17,8 @@ import { LetterheadDesign } from '../invoicing/LetterheadDesign';
 import { LetterheadPreview } from '../invoicing/LetterheadPreview';
 import { ACCENT_HEX, ACCENT_KEYS, documentLookOn, isAccentKey, type LetterheadChoice } from '../invoicing/letterheadAccents';
 import { DEFAULT_INK, INKS, type PaperModel } from '../invoicing/setupSteps';
+import { PageLayoutRow } from './PageLayoutDrawer';
+import { pageLayoutOn } from './pageLayout';
 import { BRAND_LANGUAGES, changedFields, normalizeHex, normalizeHttps, orNull, type BrandLanguage } from './brandRules';
 import '../invoicing/letterheadDesign.css';
 
@@ -300,7 +302,9 @@ function defaultsBody(issuer: IssuerDetails, look: LetterheadChoice & { ink: Pap
 /** Documents: the letterhead (style, colour, signature, signer, stamp, sign line) beside its live preview, the footer, the disclaimer. */
 export function DocumentsPanel({ profile, brand, issuer, locked }: BrandPanelProps) {
   const t = useT();
-  const lookOn = documentLookOn(useMeOrNull());
+  const me = useMeOrNull();
+  const lookOn = documentLookOn(me);
+  const layoutOn = lookOn && pageLayoutOn(me);
   const saveDefaults = useSaveIssuerDefaults(profile.id);
   const saveBrand = useSaveBusinessBrand(profile.id);
   const refresh = useBrandRefresh(profile.id);
@@ -366,10 +370,14 @@ export function DocumentsPanel({ profile, brand, issuer, locked }: BrandPanelPro
   );
 
   if (!issuer || !lookOn) return form;
+  const layoutRow = layoutOn ? <PageLayoutRow brand={brand} /> : null;
   return (
     <div className="hp-setup-columns hp-setup-columns--look">
       <LetterheadPreview profileId={profile.id} choice={look} imagesKey={imagesKey} />
-      <section className="hp-setup-panel">{form}</section>
+      <section className="hp-setup-panel">
+        {form}
+        {layoutRow}
+      </section>
     </div>
   );
 }

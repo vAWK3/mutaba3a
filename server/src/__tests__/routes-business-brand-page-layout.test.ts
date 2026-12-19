@@ -30,6 +30,24 @@ const putBrand = (h: AccountantHarness, on: Record<string, string>, body: Record
 const features = async (h: AccountantHarness, on: Record<string, string>) => (await read(await h.app.request('/v1/me', { headers: on }))).user.features as string[];
 
 describe('PUT /v1/business-brand pageLayout (MUT-2298)', () => {
+  it('GET reads pageLayoutBounds with a minimum per side (MUT-2107), and the PUT refuses below it', async () => {
+    const h = accountantHarness(ON);
+    const w = await business(h);
+    expect(await getBrand(h, w.on)).toMatchObject({
+      pageLayoutBounds: {
+        marginTop: { min: 0.9, max: 5, step: 0.1 },
+        marginBottom: { min: 1.8, max: 5, step: 0.1 },
+        marginLeft: { min: 0.5, max: 5, step: 0.1 },
+        marginRight: { min: 0.5, max: 5, step: 0.1 },
+        baseFontSize: { min: 8, max: 16, step: 0.5 },
+        lineHeight: { min: 1, max: 2, step: 0.1 },
+      },
+    });
+    expect((await putBrand(h, w.on, { pageLayout: { ...LAYOUT, marginTop: 0.8 } }, 0)).status).toBe(422);
+    expect((await putBrand(h, w.on, { pageLayout: { ...LAYOUT, marginBottom: 1.7 } }, 0)).status).toBe(422);
+    expect((await putBrand(h, w.on, { pageLayout: { ...LAYOUT, marginTop: 0.9, marginBottom: 1.8, marginLeft: 0.5, marginRight: 0.5 } }, 0)).status).toBe(200);
+  });
+
   it('a new profile reads the defaults, not customised; effectivePageLayout is the style’s own (Professional before any issuer details)', async () => {
     const h = accountantHarness(ON);
     const w = await business(h);
