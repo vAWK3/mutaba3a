@@ -168,6 +168,7 @@
     "vitest": "^4.0.16"
   },
   "overrides": {
-    "fast-xml-parser": "5.12.1"
+    "fast-xml-parser": "5.12.1",
+    "unzipper": "^0.12.5"
   }
 }
