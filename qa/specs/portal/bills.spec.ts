@@ -20,14 +20,14 @@ test('An owner adds a bill by hand; it is listed unpaid and We owe counts it', {
 
   await step('Open Spent › Bills on a firm profile with no bills', async () => {
     await api.open(page, BILLS);
-    await expect(page.getByRole('tablist', { name: 'Expenses views' }).getByRole('tab', { name: 'Bills' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: 'Bills' })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByText('No bills yet')).toBeVisible();
   });
 
   await step('Add bill with a vendor and ₪1,170, keeping the due date 30 days after the bill date', async () => {
     await page.getByRole('button', { name: 'Add bill' }).first().click();
     const drawer = drawerOf(page, 'New bill');
-    await drawer.getByLabel(/^Vendor(?!['’])/).fill('Nablus Print House');
+    await drawer.getByLabel(/^Supplier(?!['’])/).fill('Nablus Print House');
     await drawer.getByLabel(/^Amount\b/).fill('1170');
     await drawer.getByRole('button', { name: 'Save bill' }).click();
     await expect(drawerOf(page, 'Nablus Print House')).toBeVisible();
@@ -52,7 +52,7 @@ test('A To-review receipt becomes a bill in one step and leaves To review', { ta
   await step('Open a To-review receipt and answer Not paid yet', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses/receipts/${receipt.id}`);
     await page.getByRole('group', { name: 'How was it paid?' }).getByRole('button', { name: 'Not paid yet' }).click();
-    await expect(page.getByLabel(/^Vendor(?!['’])/)).toHaveValue('Al-Quds Office Supplies');
+    await expect(page.getByLabel(/^Supplier(?!['’])/)).toHaveValue('Al-Quds Office Supplies');
     await expect(page.getByLabel(/^Amount\b/)).toHaveValue('1170.00');
     await expect(page.getByLabel(/^Bill date/)).toHaveValue(dmy(TODAY));
   });
@@ -226,8 +226,8 @@ test('A profile that is not a firm shows nothing of bills', { tag: '@portal.bill
 
   await step('Open Spent, Owed and home on a business profile that is not a firm', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses`);
-    await expect(page.getByRole('tablist', { name: 'Expenses views' })).toBeVisible();
-    await expect(page.getByRole('tablist', { name: 'Expenses views' }).getByRole('tab', { name: 'Bills' })).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'Expenses pages' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: 'Bills' })).toHaveCount(0);
     await page.goto(`/p/${OFFICE_A}/owed`);
     await expect(page.getByText('We owe')).toHaveCount(0);
     await page.goto(`/p/${OFFICE_A}`);
@@ -246,7 +246,7 @@ test('Bills read right to left in Arabic at 375 px', { tag: '@portal.bills.arabi
     await page.setViewportSize(PHONE);
     await api.open(page, BILLS, 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.getByRole('tablist', { name: 'عروض المصاريف' }).getByRole('tab', { name: 'فواتير' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'صفحات المصاريف' }).getByRole('link', { name: 'فواتير' })).toBeVisible();
     await expect(page.getByRole('group', { name: 'علينا · ILS' })).toBeVisible();
     await expectNoHorizontalOverflow(page, 'Bills, Arabic, 375');
     await page.getByRole('table').getByRole('row').filter({ hasText: 'كهرباء القدس' }).click();
@@ -310,7 +310,7 @@ test('A business profile that is not a firm shows Bills and its payables', { tag
 
   await step('Open Expenses on a business profile that is not a firm, with one open bill', async () => {
     await api.open(page, BILLS);
-    await expect(page.getByRole('tablist', { name: 'Expenses views' }).getByRole('tab', { name: 'Bills' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: 'Bills' })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('table', { name: 'Bills' }).getByRole('row').filter({ hasText: 'Al-Quds Office Supplies' })).toBeVisible();
   });
 });
@@ -340,8 +340,8 @@ test('Paying a bill by Card with a receipt files it, and the expense never reach
 
   await step('Open Needs receipt', async () => {
     await page.goto(`/p/${OFFICE_A}/expenses`);
-    await expect(page.getByRole('tab', { name: 'Documents' })).toBeVisible();
-    await expect(page.getByRole('tab', { name: /Needs receipt/ })).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: 'Documents' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: /Needs receipt/ })).toHaveCount(0);
   });
 });
 
@@ -362,7 +362,7 @@ test('Paying a bill with no receipt leaves its expense in Needs receipt', { tag:
     const row = page.getByTestId('needs-receipt-row');
     await expect(row).toHaveCount(1);
     await expect(row.getByRole('button', { name: 'Attach' })).toBeVisible();
-    await expect(row.getByRole('button', { name: 'No receipt' })).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Without receipt', exact: true })).toBeVisible();
   });
 });
 
