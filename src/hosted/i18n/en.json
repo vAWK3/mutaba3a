@@ -193,6 +193,7 @@
         "openErr": "The file did not open"
       },
       "priceList": {
+        "otherCurrencies": "Other currencies",
         "title": "Price list",
         "noName": "No {language} name",
         "lang": {
@@ -5628,6 +5629,22 @@
       "issueAs": "Issue the {type}",
       "failed": "Something went wrong on our side. Trying again won't issue it twice.",
       "openSetup": "Open the invoicing setup",
+      "currency": {
+        "label": "Currency",
+        "locked": {
+          "income": "Income’s currency",
+          "owed": "Currency of the amount to collect",
+          "original": "Original’s currency",
+          "quote": "Quote’s currency"
+        },
+        "lockedTip": {
+          "income": "A document keeps its income’s currency.",
+          "owed": "A document keeps the currency of the amount to collect.",
+          "original": "A document keeps its original’s currency.",
+          "quote": "A document keeps its quote’s currency."
+        },
+        "offer": "Issue in {code}?"
+      },
       "fx": {
         "currency": "Currency",
         "shekelEquivalent": "Shekel equivalent",

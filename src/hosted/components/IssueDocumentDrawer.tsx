@@ -35,6 +35,8 @@ import { foreignCurrenciesOf, homeCountryOf, offersExport, rateDistance, useIssu
 import { useCustomer } from '../data/queries';
 import { ClientCountryAsk, VatTreatmentChip, type Treatment } from './issuing/ClientCountry';
 import { ShekelEquivalent } from './issuing/ShekelEquivalent';
+import { CurrencyPill } from './issuing/CurrencyPill';
+import { currencyControlShown, currencyKind, currencyLockOf, entryCurrencyRefused, issuingCurrenciesOf, offeredCurrency } from '../data/documentCurrency';
 import type { RateReference } from './issuing/RateOverridePopover';
 import { useCreatePaymentAccount, usePaymentAccounts, useUpdatePaymentAccount } from '../data/paymentAccountQueries';
 import { useUpdateProfile } from '../data/profileQueries';
@@ -111,7 +113,11 @@ export interface IssueStart {
   transfer?: IssueDocumentRequest['transfer'];
   /** MUT-1580: the due date a similar document starts with, as days after its date (its printed due date's offset). */
   dueDays?: number;
-  /** MUT-1868: the currency of the entry or the original this document is for (default ILS); the drawer has no currency control. */
+  /**
+   * MUT-1868: the currency of the entry, the original or the quote this document is for (default ILS). MUT-1955: the
+   * drawer's currency pill starts from it; an entry, an original or a quote locks it (`currencyLockOf`), a similar
+   * document or a repeat may change it.
+   */
   currency?: string;
   /** MUT-1868: a credit note: the number of the tax invoice whose rate it keeps. */
   originalNumber?: string;
@@ -192,15 +198,12 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const exempt = issuer.data?.dealerType === 'EXEMPT';
   const me = useMeOrNull();
   const priceList = priceListOn(me?.user.features);
-  // MUT-1868 (ADR-544): the document's currency is the entry's (or the original's); the pack's rules say whether foreign ones are on.
+  // MUT-1868 (ADR-544): the pack's rules say whether foreign currencies are on.
   const rules = useIssuingRules(profile.id);
   const foreignOn = foreignCurrenciesOf(rules.data).length > 0;
-  const currency = (start.currency ?? 'ILS') as Currency;
-  const foreign = currency !== 'ILS';
   // MUT-1975 (ADR-627): converting a quote: its targets come from the rules for this business type, never a list of ours.
   const quote = start.quote ?? null;
   const targets = quote ? quoteTargetsOf(rules.data, issuer.data?.dealerType) : [];
-  const exponent = isoExponent(currency) ?? 2;
 
   const [customerId, setCustomerId] = useState(start.customerId ?? '');
   // MUT-1956: Skip (a private sale) pressed on the customer step; it counts only while the type allows it and no client is chosen.
@@ -242,6 +245,17 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const fallbackType = issueFirst ? (defaultTypeOf(allowedTypes, defaultTypeFor(rules.data, issuer.data?.dealerType)) ?? baseType) : baseType;
   const openedType = start.docType ?? suggestedType ?? fallbackType;
   const docType = chosenType ?? openedType;
+  // MUT-1955 (pick B+C): the currency is chosen on the document; the start's (an entry's, an original's, a quote's) locks it.
+  // Changing it keeps the typed numbers (Q3); the pill and the offer show only while foreign currencies are on (Q8).
+  const issuing = issuingCurrenciesOf(rules.data);
+  const startCurrency = start.currency ?? 'ILS';
+  const [chosenCurrency, setChosenCurrency] = useState<string | null>(null);
+  const currencyLock = currencyLockOf(start, docType);
+  const currency = (currencyLock || chosenCurrency === null || !issuing.includes(chosenCurrency) ? startCurrency : chosenCurrency) as Currency;
+  const foreign = currency !== 'ILS';
+  const exponent = isoExponent(currency) ?? 2;
+  const currencyShown = foreignOn && currencyControlShown(docType, issuing);
+  const [offerKept, setOfferKept] = useState<string | null>(null);
   const openedSource: TypeSource = start.docType ? (start.typeSource ?? 'preset') : suggestedType && typeSuggestion.data ? sourceOf(typeSuggestion.data) : 'default';
   const suggestedTypeProp = suggestedType && !start.docType ? typeProp(suggestedType) : 'none';
   const buyerHow = useRef<'chosen' | 'added'>('chosen');
@@ -389,7 +403,24 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const [committedRate, setCommittedRate] = useState<string | null>(null);
   const [rateDraft, setRateDraft] = useState<string | null>(null);
   const [rateOpen, setRateOpen] = useState(false);
-  const ownRate = foreign && docType !== 'CREDIT_NOTE' ? (rateDraft ?? committedRate) : null;
+  // MUT-1955: a quote carries no shekel figures (the server reads no rate for it), so it takes no rate either.
+  const ratesApply = foreign && !isQuote;
+  const ownRate = ratesApply && docType !== 'CREDIT_NOTE' ? (rateDraft ?? committedRate) : null;
+  // MUT-1955 (Q3, plan §2.3): a change keeps the typed numbers, never converts; the rate and the treatment belonged to the other currency.
+  const changeCurrency = (next: string, via: 'menu' | 'offer') => {
+    if (next === currency || currencyLock) return;
+    void trackPortal('document_currency_changed', { from_kind: currencyKind(currency), to_kind: currencyKind(next), via, doc_type: docType.toLowerCase() });
+    setChosenCurrency(next);
+    setCommittedRate(null);
+    setRateDraft(null);
+    setRateOpen(false);
+    setTreatmentOf(null);
+  };
+  const lockedShown = () => {
+    if (currencyLock) void trackPortal('document_currency_locked_shown', { source: currencyLock, doc_type: docType.toLowerCase() });
+  };
+  // Option C: the client's last document's currency, offered once per client until the person chooses or keeps the current one.
+  const offer = currencyShown && customer?.id === customerId && offerKept !== customerId ? offeredCurrency({ lastCurrency: customer.lastCurrency, current: currency, issuing, locked: currencyLock !== null, chosen: chosenCurrency !== null }) : null;
 
   const suggestion = useDueSuggestion(profile.id, customerId || null, hasDueDate);
   const suggestedDays = start.dueDays ?? suggestion.data?.days ?? null;
@@ -485,7 +516,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   if (preview.data && preview.data.vatTreatment === 'STANDARD' && preview.data.vatRateBasisPoints > 0 && standardRate !== String(preview.data.vatRateBasisPoints / 100)) setStandardRate(String(preview.data.vatRateBasisPoints / 100));
   const shownTreatment: Treatment = treatment ?? preview.data?.vatTreatment ?? 'ZERO_RATED_EXPORT';
   const fxUnavailable = [preview.error, issue.error].some((e) => e instanceof ApiError && apiErrorReason(e) === 'FX_RATE_UNAVAILABLE');
-  const awaitingRate = foreign && !fx;
+  const awaitingRate = ratesApply && !fx;
   const [drafting, setDrafting] = useState(false);
   // MUT-643 (ADR-276): the preview says how much of this credit note the client already paid; that part needs a choice.
   const paidPart = docType === 'CREDIT_NOTE' ? (preview.data?.creditNote?.paid ?? null) : null;
@@ -793,7 +824,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             // MUT-1966 (contract 2.152.0): why no allocation number was requested, from the preview the person saw.
             allocation_skipped: allocationSkipped === null || doc.allocationSource ? 'none' : allocationSkipped.reason === 'NO_CUSTOMER' ? 'no_customer' : 'customer_no_number',
             // MUT-1868 (contract 2.138.0/2.139.0): only where foreign currencies are on; never the currency, the rate or an amount.
-            ...(foreignOn ? { currency_kind: foreign ? 'foreign' : 'base', vat_treatment: doc.vatTreatment === 'ZERO_RATED_EXPORT' ? 'zero_rated_export' : 'standard', ...(doc.fx ? { rate_source: doc.fx.source === 'ISSUER' ? 'issuer' : 'official' } : {}) } : {}),
+            // MUT-1955 (contract 2.214.0): currency_chosen = the person left the currency the drawer opened with.
+            ...(foreignOn ? { currency_kind: foreign ? 'foreign' : 'base', currency_chosen: !currencyLock && currency !== startCurrency, vat_treatment: doc.vatTreatment === 'ZERO_RATED_EXPORT' ? 'zero_rated_export' : 'standard', ...(doc.fx ? { rate_source: doc.fx.source === 'ISSUER' ? 'issuer' : 'official' } : {}) } : {}),
             // MUT-1975 (contract 2.161.0): buckets and codes only, never the note, a number or an amount.
             ...(doc.docType === 'QUOTE' && doc.validUntil ? { valid_days: validDaysBucket(doc.documentDate, doc.validUntil) } : {}),
             // MUT-2171 (contract 2.189.0): a delivery note's own facts; buckets and booleans only, never a line, a quantity or a price.
@@ -840,6 +872,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
         onError: (error) => {
           if (via) void trackPortal('issue_allocation_decision', { choice: via, by: 'owner', result: 'failed', where: 'drawer' });
           if ((managed || taxIdentityRefusal(error)) && error instanceof ApiError && apiErrorReason(error) === 'ISSUING_SETUP_INCOMPLETE') void queryClient.invalidateQueries({ queryKey: setupKey(profile.id) });
+          // MUT-1955 (S3): the entry keeps its currency; the refusal reads as the lock's own line.
+          if (error instanceof ApiError && entryCurrencyRefused(error.details)) lockedShown();
           if (error instanceof ApiError) void trackPortal('document_issue_refused', { doc_type: docType.toLowerCase(), code: issueRefusalCode(taxIdentityRefusal(error) ? 'profile_tax_details_required' : (apiErrorReason(error) ?? error.code)), ...(foreignOn ? { currency_kind: foreign ? 'foreign' : 'base', vat_treatment: sent.vatTreatment === 'ZERO_RATED_EXPORT' ? 'zero_rated_export' : 'standard' } : {}) });
           // MUT-1967 (MUT-1855): a business client without its number opens the fix view; the draft stays.
           if (error instanceof ApiError && apiErrorReason(error) === 'CUSTOMER_TAX_ID_REQUIRED' && customer) openFix(customer, 'fix');
@@ -911,7 +945,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const refusalCode = refusalError ? issueRefusalCodeOf(refusalError) : 'UNKNOWN';
   const refusalDetails = (refusalError?.details ?? {}) as { heldKey?: unknown; authorityMessage?: unknown };
   const refusedHeld = refusalError !== null && isHeldRefusal(refusalError);
-  const refusalText = ownPrompt ? null : refusalError ? refusalMessage(refusalError, t, language) : refusal ? t('hosted.issue.failed') : null;
+  const entryCurrencyLine = refusalError !== null && currencyLock !== null && entryCurrencyRefused(refusalError.details) ? t(`hosted.issue.currency.lockedTip.${currencyLock}`) : null;
+  const refusalText = ownPrompt ? null : (entryCurrencyLine ?? (refusalError ? refusalMessage(refusalError, t, language) : refusal ? t('hosted.issue.failed') : null));
   const original = typeof refusalDetails.authorityMessage === 'string' && refusalDetails.authorityMessage !== '' ? refusalDetails.authorityMessage : null;
 
   // MUT-1952 (ADR-560): a held allocation number is the accountant's to decide. The owner may cancel, ask the accountant, or
@@ -1261,6 +1296,18 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             {tried && !customerSettled && <p className="input-error-message">{t('hosted.issue.clientRequired')}</p>}
             {allocationSkipped && !awaitingIncomeLink && <AllocationSkippedLine reason={allocationSkipped.reason} onAddNumber={canAdd && customer && customer.id === customerId ? () => openFix(customer, 'allocation_line') : null} />}
             {needsMatter && !customerId && <p className="hp-muted">{t('hosted.malafat.clientNotListed')}</p>}
+            {offer && (
+              // MUT-1955 (option C): the client's last currency, one tap; the other button keeps the current one.
+              <p className="hp-issue-allocation-skipped" role="status" data-testid="issue-currency-offer">
+                <span>{t('hosted.issue.currency.offer', { code: `\u2066${offer}\u2069` })}</span>
+                <Button type="button" size="sm" onClick={() => changeCurrency(offer, 'offer')} data-testid="issue-currency-offer-take">
+                  <bdi dir="ltr">{offer}</bdi>
+                </Button>
+                <Button type="button" size="sm" variant="secondary" onClick={() => setOfferKept(customerId)} data-testid="issue-currency-offer-keep">
+                  <bdi dir="ltr">{currency}</bdi>
+                </Button>
+              </p>
+            )}
           </div>
           {needsMatter && (
             <div className="hp-issue-field">
@@ -1350,6 +1397,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           <section className="hp-issue-lines" aria-labelledby={`${formId}-lines`}>
             <div className="hp-issue-lines-head">
               <h3 id={`${formId}-lines`}>{t('hosted.issue.lines')}</h3>
+              {currencyShown && <CurrencyPill place="lines" withLabel currency={currency} options={issuing} lock={currencyLock} onChange={(next) => changeCurrency(next, 'menu')} onLockedTap={lockedShown} />}
               <label className="hp-issue-switch">
                 <input type="checkbox" checked={pricesIncludeVat} disabled={linked} onChange={(e) => setVatIncluded(e.target.checked)} />
                 <span>{t('hosted.issue.pricesIncludeVat')}</span>
@@ -1614,12 +1662,15 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               <dd>{preview.data ? formatDecimal(preview.data.vat, currency, language) : '—'}</dd>
             </div>
             <div className="hp-issue-gross">
-              <dt>{foreign ? t('hosted.issue.fx.grossIn', { currency }) : t('hosted.issue.gross')}</dt>
+              <dt>
+                {foreign ? t('hosted.issue.fx.grossIn', { currency }) : t('hosted.issue.gross')}
+                {currencyShown && <CurrencyPill place="totals" currency={currency} options={issuing} lock={currencyLock} onChange={(next) => changeCurrency(next, 'menu')} onLockedTap={lockedShown} />}
+              </dt>
               <dd>{preview.data ? formatDecimal(preview.data.gross, currency, language) : '—'}</dd>
             </div>
           </dl>
           )}
-          {foreign && (
+          {ratesApply && (
             <ShekelEquivalent
               fx={fx}
               vatRateBasisPoints={preview.data?.vatRateBasisPoints ?? null}

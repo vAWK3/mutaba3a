@@ -77356,6 +77356,7 @@ export interface components {
                 /** Format: uuid */
                 profileId: string;
             };
+            lastCurrency?: string | null;
         };
         /**
          * @description TAX_INVOICE_FIRST: a tax invoice when owed, then a receipt per payment. PAYMENT_REQUEST_FIRST: a payment request when owed, then an invoice-receipt per payment. ON_PAYMENT: an invoice-receipt per payment. NO_DOCUMENT: nothing is due (the income still counts, as Not for invoice).
@@ -80806,7 +80807,7 @@ export interface components {
             discount?: string;
             /** @description V1-a: whether the prices typed include VAT; default from the business details */
             pricesIncludeVat?: boolean;
-            /** @description I1-a: the recorded Owed (tax invoice) or Received (invoice-receipt or receipt) this document is for. The document takes it over; no new Owed or Received is posted. Same customer, currency and amount (422 ENTRY_MISMATCH). MUT-1481: or a bundle of cheques (`kind: bundle`). */
+            /** @description I1-a: the recorded Owed (tax invoice) or Received (invoice-receipt or receipt) this document is for. The document takes it over; no new Owed or Received is posted. Same customer, currency and amount (422 ENTRY_MISMATCH, `details.mismatch` customer, currency or amount; MUT-1955: the apps show `currency` as the entry's locked currency, never a generic error). MUT-1481: or a bundle of cheques (`kind: bundle`). */
             fromEntry?: {
                 /** @enum {string} */
                 kind: "owed" | "received";

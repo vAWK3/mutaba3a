@@ -1,3 +1,10 @@
+## MUT-1955 (the currency on the document, server + portal)
+- Server: `server/src/__tests__/routes-issuing-document-currency.test.ts` (every money type in USD with no entry; Owed, Received and cheque in USD; foreign card/cheque lines; a quote reads no rate, own rate refused; ENTRY_MISMATCH mismatch=currency; currency outside the rules; `lastCurrency` null then newest, absent from the list).
+- Portal unit: `src/hosted/data/__tests__/documentCurrency.test.ts` (lock sources, control shown, offer rules, labels, refusal match); `priceList.test.ts` (an other-currency item keeps its number).
+- Portal: `src/hosted/components/__tests__/IssueDocumentCurrency.test.tsx` (gate off no control; ILS default with ILS-first list; USD keeps numbers, shows the shekel group, back to ILS; own rate dropped on change; locked owed with label, tap line, event; ENTRY_MISMATCH line; offer take/keep; currency_chosen); `IssuePriceList.test.tsx` (Other currencies heading, price copied); `IssueForeignCurrency.test.tsx` AC11 carries currency_chosen.
+- Analytics: `scripts/__tests__/analytics-taxonomy.test.ts` (2.214.0 pin, the two events' shapes, currency_chosen).
+- Release-QA (not run, sprint): `qa/features/portal/issuing.yaml` `currency-*` with specs in `qa/specs/portal/issuing.spec.ts`; `currency-usd-allocation` and `currency-credit-note-locked` manual.
+
 ## MUT-2264 (technical SEO pass, website)
 - Node: `scripts/prerender/__tests__/seo.test.mjs` (registry-wide hreflang and canonical, lastmod from content dates, font preload, calculators lazy, no visitor-based redirects in `netlify/**`, IndexNow key and docs, speed budget) and the earlier IndexNow, budget and netlify.toml tests; `npm run seo:test`.
 - Vitest: `src/pages/landing/__tests__/linkGraph.test.tsx` (ar, en, he: every sitemap page within 3 clicks, back-links, no link to a missing legal page), `src/pages/landing/site/__tests__/SitePages.test.tsx` (RTL isolation), `refKind.test.ts`, landing analytics, `scripts/__tests__/analytics-taxonomy.test.ts`.
