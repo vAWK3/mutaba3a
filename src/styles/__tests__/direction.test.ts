@@ -221,7 +221,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/auth/malafat/MalafatReturnPage.tsx': { ltr: 1, auto: 1 },
   'src/hosted/components/ConnectedAppsDrawer.tsx': { auto: 1 },
   'src/hosted/components/MalafatMembersSection.tsx': { auto: 1 },
-  'src/hosted/pages/connect/ConsentPage.tsx': { ltr: 1, auto: 2 }, // the redirect host; the client's name
+  'src/hosted/pages/connect/ConsentPage.tsx': { ltr: 1, auto: 2 }, // MUT-2237: the step count (the host is FSI-isolated in its sentence); the client's name on each step
   'src/hosted/pages/firm-invite/JoinFirmPage.tsx': { auto: 1, ltr: 2 }, // MUT-1130: the invitee's name; the invited email and the password fields
   'src/hosted/pages/members/InviteDrawer.tsx': { ltr: 1 }, // MUT-1130: the invited email
   'src/hosted/pages/members/MemberRow.tsx': { auto: 1 }, // MUT-1130: a member's name

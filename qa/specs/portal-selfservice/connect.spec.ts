@@ -1,7 +1,7 @@
 import { test, expect } from '../../support/qa';
 import { chooseLanguage, liveState } from '../../support/selfService';
 import { openYou, youRow } from '../../support/you';
-import { catchCallback, connect, exchange, mcpInitialize, person, registerAgent, switchClaude } from '../../support/agent';
+import { catchCallback, connect, exchange, mcpCall, mcpInitialize, person, registerAgent, switchClaude, UNVERIFIED_CALLBACK } from '../../support/agent';
 
 /**
  * MUT-434: an MCP agent signs in with OAuth 2.1, against the live dev API (support/selfservice-live.mjs, with
@@ -24,8 +24,8 @@ test('An agent signs in through the consent page and initializes /mcp', { tag: '
   });
   await step('On Connect an app, the agent is named and its reach is listed; press Allow', async () => {
     await expect(page.getByText('This is an app on your own computer, such as Claude Code.')).toBeVisible();
-    await expect(page.getByText(/See your profiles, clients/)).toBeVisible();
-    await expect(page.getByText(/Add expenses to your inbox/)).toBeVisible();
+    await expect(page.getByText('Sees your profiles, customers, categories, suppliers and expenses')).toBeVisible();
+    await expect(page.getByRole('radio', { name: /Can read and add/ })).toBeChecked();
     await page.getByRole('button', { name: 'Allow' }).click();
   });
   let accessToken = '';
@@ -146,5 +146,65 @@ test('Switching Claude back on allows a fresh connect', { tag: '@portal-selfserv
   await step('The agent connects again and /mcp answers', async () => {
     const accessToken = await connect(page);
     expect((await mcpInitialize(accessToken)).status).toBe(200);
+  });
+});
+
+const toolNames = async (accessToken: string) => ((await mcpCall(accessToken, 'tools/list')).result?.tools as Array<{ name: string }>).map((t) => t.name);
+
+test('Can read connects an agent that can only read', { tag: '@portal-selfservice.connect.read-only' }, async ({ page, step }) => {
+  await person(page, { agentAccess: true });
+  const agent = await registerAgent();
+  const landed = await catchCallback(page);
+  await step('The agent opens the sign-in link; Access starts on Can read and add', async () => {
+    await page.goto(agent.authorizeUrl);
+    await expect(page.getByRole('radiogroup', { name: 'Access' })).toBeVisible();
+    await expect(page.getByRole('radio', { name: /Can read and add/ })).toBeChecked();
+  });
+  await step('Choose Can read and press Allow', async () => {
+    await page.getByRole('radio', { name: /^Can read(?! and add)/ }).check();
+    await page.getByRole('button', { name: 'Allow' }).click();
+  });
+  await step('The agent connects and has only the read tools', async () => {
+    const accessToken = await exchange(agent, (await landed()).searchParams.get('code') ?? '');
+    const names = await toolNames(accessToken);
+    expect(names).toContain('list_profiles');
+    expect(names).not.toContain('add_expense');
+  });
+});
+
+test('An unverified app asks whether you started the connection before the consent', { tag: '@portal-selfservice.connect.unverified-step' }, async ({ page, step }) => {
+  await person(page, { agentAccess: true });
+  const agent = await registerAgent({ name: 'Expense Helper', redirect: UNVERIFIED_CALLBACK });
+  const landed = await catchCallback(page, UNVERIFIED_CALLBACK);
+  await step('Open the unverified app’s sign-in link: its own step, with no Allow', async () => {
+    await page.goto(agent.authorizeUrl);
+    await expect(page.getByRole('heading', { name: 'Unverified app' })).toBeVisible();
+    await expect(page.getByText(/Sends you back to .?expense-helper\.example/)).toBeVisible();
+    await expect(page.getByText('Did you start this connection?')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Allow' })).toHaveCount(0);
+  });
+  await step('Press Yes, next: the consent card, still marked unverified, starting on Can read', async () => {
+    await page.getByRole('button', { name: 'Yes, next' }).click();
+    await expect(page.getByRole('heading', { name: 'Connect an app' })).toBeVisible();
+    await expect(page.getByText('Unverified app')).toBeVisible();
+    await expect(page.getByRole('radio', { name: /^Can read(?! and add)/ })).toBeChecked();
+  });
+  await step('Press Allow: the app gets its code and can only read', async () => {
+    await page.getByRole('button', { name: 'Allow' }).click();
+    const accessToken = await exchange(agent, (await landed()).searchParams.get('code') ?? '');
+    expect(await toolNames(accessToken)).not.toContain('add_expense');
+  });
+});
+
+test('No, cancel on the unverified step sends the app access_denied', { tag: '@portal-selfservice.connect.unverified-cancel' }, async ({ page, step }) => {
+  await person(page, { agentAccess: true });
+  const agent = await registerAgent({ name: 'Expense Helper', redirect: UNVERIFIED_CALLBACK });
+  const landed = await catchCallback(page, UNVERIFIED_CALLBACK);
+  await step('Open the unverified app’s sign-in link and press No, cancel', async () => {
+    await page.goto(agent.authorizeUrl);
+    await page.getByRole('button', { name: 'No, cancel' }).click();
+  });
+  await step('The app receives access_denied', async () => {
+    expect((await landed()).searchParams.get('error')).toBe('access_denied');
   });
 });

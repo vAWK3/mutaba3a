@@ -1147,9 +1147,9 @@ export const api = {
   operatorStepUp: (body: Schemas['PasskeySignInRequest']) => request<Schemas['OperatorStepUp']>('POST', '/v1/operator/step-up', { body }),
   /** MUT-434: the agent asking to connect, for the consent page (404 once answered or expired). */
   oauthRequest: (requestId: string, signal?: AbortSignal) => request<Schemas['OAuthAuthorizationRequest']>('GET', `/v1/oauth/requests/${encodeURIComponent(requestId)}`, { signal }),
-  /** MUT-434: allow or deny; either way the answer is where to send the browser (409 when already answered). */
-  decideOauthRequest: (requestId: string, decision: Schemas['OAuthDecisionRequest']['decision']) =>
-    request<Schemas['OAuthDecision']>('POST', `/v1/oauth/requests/${encodeURIComponent(requestId)}/decision`, { body: { decision } }),
+  /** MUT-434: allow or deny; either way the answer is where to send the browser (409 when already answered). MUT-2237: an approve may narrow `scopes` and carry `acknowledgeUnverified`. */
+  decideOauthRequest: (requestId: string, body: Schemas['OAuthDecisionRequest']) =>
+    request<Schemas['OAuthDecision']>('POST', `/v1/oauth/requests/${encodeURIComponent(requestId)}/decision`, { body }),
   /** MUT-434: connected agents and the MCP address (403 FEATURE_NOT_ENABLED without agent_access). */
   listOauthGrants: (signal?: AbortSignal) => request<Schemas['OAuthGrantList']>('GET', '/v1/oauth/grants', { signal }),
   /** MUT-434: the agent loses access on its next call. */

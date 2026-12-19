@@ -7027,3 +7027,12 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 ### MUT-2244 (2026-12-19): a common password has its own reason and message
 - `server/src/__tests__/routes-common-password.test.ts` (+3): `POST /v1/me/password` with a common password is 422 `VALIDATION_FAILED` with `details.reason` `PASSWORD_COMMON` and `fields ['newPassword']`; too short keeps the issues list; a short common password is told its length (no reason).
 - `setupLink.test.ts` (+1), `SetupPage.test.tsx` (+1), `ChangePasswordDrawer.test.tsx` (+1): the portal says "Choose a less common password." and not the length rule.
+
+## MUT-2237: consent page wireframe B (epic MUT-2232)
+
+| File | Layer | Tests | Covers |
+|---|---|---|---|
+| `src/hosted/pages/connect/__tests__/consentRules.test.ts` | Unit | 5 | extra step only for UNVERIFIED non-CONFIDENTIAL; default access (read for unverified, else read and add); choice only when read+write asked; approve body narrows scopes and acknowledges only on the unverified path; deny carries the decision alone |
+| `src/hosted/pages/connect/__tests__/ConsentPage.test.tsx` | Portal | 21 (+8, 1 replaced) | new read/write lines, no "approve in the chat"; Claude starts on Read and add and Can read sends `["read"]`; loopback has no step and never acknowledges; read-only app shows lines, no choice; unverified step (warning, host, question, no Allow), No, cancel denies, Yes, next → card marked unverified on Can read, Allow sends `acknowledgeUnverified: true`, Read and add still choosable, Deny never acknowledges; CONFIDENTIAL skips the step |
+| QA `portal-selfservice.connect.read-only`, `.unverified-step`, `.unverified-cancel` | E2E (live API) | 3 | written, not run (sprint mode) |
+
