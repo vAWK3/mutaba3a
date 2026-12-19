@@ -10,3 +10,9 @@ export function useSitePath(): (path: string) => string {
   const { language } = useLanguage();
   return (path) => localizedPath(path, language);
 }
+
+/** A legal page's address (MUT-2264): English has its own, every other language reads the Arabic page (no Hebrew legal pages, ADR-695). */
+export function useLegalPath(): (path: string) => string {
+  const { language } = useLanguage();
+  return (path) => localizedPath(path, language === 'en' ? 'en' : 'ar');
+}
