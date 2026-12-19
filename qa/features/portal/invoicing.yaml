@@ -136,7 +136,7 @@ features:
       - Cancel is not offered while an invoice-receipt refers to it; the panel says to credit the invoice-receipt first
       - The request reads Paid in full and offers no further payment
       - The second request reads Cancelled with CX-0001, and the list shows Cancelled
-      - In Arabic the list reads right to left with "طلب دفع PR-0001"
+      - In Arabic the list reads right to left with "فاتورة صفقة PR-0001"
   - id: issue-gate
     title: Issuing waits for the setup; a client page issues for that client; no issuing, no Issued tab (MUT-570)
     tier: secondary
