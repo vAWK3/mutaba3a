@@ -3,14 +3,14 @@
     "id": "brand",
     "en": "MTB3A",
     "ar": "متابعة",
-    "he": "מתאבעה",
+    "he": "MTB3A",
     "register": "common",
     "official": "none: ADR-173, ADR-459",
     "replaces": {
       "en": [],
       "ar": [],
       "he": [
-        "MTB3A (in Hebrew text)"
+        "מתאבעה"
       ]
     },
     "avoid": {
@@ -24,7 +24,7 @@
     },
     "section": "Brand and places",
     "personal": "shared",
-    "note": "ADR-459 named the Hebrew מתאבעה. It ships 0 times, the sweep (MUT-2032) moves it in."
+    "note": "Basel 2026-12-19 overrides ADR-459: MTB3A in Latin letters in every language, never a Hebrew name."
   },
   {
     "id": "malafat",
