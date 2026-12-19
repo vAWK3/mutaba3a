@@ -76,7 +76,7 @@ Each conflict the housekeeper reported, and the ones the widened inventory added
 | G9 | Arabic تحميل for upload, download and loading | **رفع** upload, **تنزيل** download, **إرفاق** attach; تحميل only in «جارٍ التحميل» | Three meanings in one word. |
 | G10 | «متابعة» as the Continue button | **التالي** (Next) | «متابعة» is the Arabic brand name. |
 | G11 | Category: فئة (portal) vs تصنيف (phone, Categories page) | **تصنيف** | The page title is already التصنيفات. |
-| G12 | Brand in Hebrew: מתאבעה (ADR-459) found 0 times; MTB3A ships | **מתאבעה** | Basel's decision (ADR-459); the sweep brings it in. |
+| G12 | Brand in Hebrew: MTB3A in Latin letters, never מתאבעה (Basel 2026-12-19, overrides ADR-459) | **MTB3A** | Basel's decision, 2026-12-19. |
 | G13 | Notification: he פוש (portal 17) vs התראה; en Push / Alert | **إشعار / התראה / Notification** | Plain word; פוש is jargon. |
 | G14 | Recent vs Latest; Report he סיכום vs דוחות | **Recent / الأخيرة / אחרונים**; **Reports / التقارير / דוחות** (a summary is its own thing) | Phone and portal differ. |
 | G15 | Owner and co-owner: شريك / مالك مشارك / صاحب; he שותף vs בעלים; en co-owner / partner | **Owner / مالك / בעלים**; **Co-owner / شريك / שותף** | Partner stays for the partner programme. |
@@ -125,7 +125,7 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 
 | id | en | ar | he | register | ar source | official source | replaces (ships today) | avoid | note |
 |---|---|---|---|---|---|---|---|---|---|
-| brand (P) | MTB3A | متابعة | מתאבעה | common | - | none: ADR-173, ADR-459 | he: MTB3A (in Hebrew text) | ar: MTB3A (in Arabic text) · en: Mutaba3a | ADR-459 named the Hebrew מתאבעה. It ships 0 times, the sweep (MUT-2032) moves it in. |
+| brand (P) | MTB3A | متابعة | MTB3A | common | - | none: ADR-173 | he: מתאבעה | ar: MTB3A (in Arabic text) · en: Mutaba3a | Basel 2026-12-19 overrides ADR-459: MTB3A in Latin letters in Hebrew, never a Hebrew name. |
 | malafat (P) | Malafat | Malafat | Malafat | common | - | none: MUT-1050 | - | ar: ملفات (for the product) | Latin in plain text. Its own mark where images render. |
 | home (P) | Home | الرئيسية | ראשי | common | - | none: product word | he: בית | - | Portal pill word. The phone help label בית follows it. |
 | needs-you | Needs you | يحتاجك | לטיפולך | common | - | none: product word | - | - | Home's first section on a business profile: what only the owner can move. Not Waiting (someone else's answer) and not To-dos (MUT-2047, draft). |
@@ -534,3 +534,7 @@ Template entries (wholesale, services, farm) are listed with their three names i
 |---|---|---|---|---|---|---|---|---|---|
 | price-list | Price list | قائمة الأسعار | מחירון | common | - | none: MUT-2217 | - | - | The page of saved items (name, price, currency, VAT). Draft until Basel approves. |
 | end-of-month | End of month | آخر الشهر (جاري) | סוף החודש (שוטף) | common | - | Commercial term | - | ar: شوطف | A payment term counted from the last day of the invoice month: جاري+60 / End of month + 60 / שוטף+60. The Hebrew loanword never appears in Arabic or English (MUT-2020). Draft until Basel approves. |
+| portal (P) | Portal | البوابة | פורטל | common | - | none: product word | - | - | The web app at app.mtb3a.com, beside the phone app. Hebrew added for the website home (MUT-2262). Draft until Basel approves. |
+| two-step-sign-in (P) | Two-step sign-in | الدخول بخطوتين | אימות דו-שלבי | common | - | none: product word | - | - | The portal already ships this Hebrew. Used on the website home (MUT-2262). Draft until Basel approves. |
+| create-account (P) | Create an account | إنشاء حساب | פתיחת חשבון | common | - | none: product word | - | - | The signup action. Hebrew follows the help centre (MUT-692). The portal still ships יצירת חשבון, which the copy sweep aligns. Website home (MUT-2262). Draft until Basel approves. |
+| request-account (P) | Request an account | طلب حساب | בקשת חשבון | common | - | none: product word | - | - | Asks us for an offer when signup is closed. Hebrew follows the help centre (MUT-692). Website home (MUT-2262). Draft until Basel approves. |

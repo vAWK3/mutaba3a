@@ -112,6 +112,8 @@ export function renderReport({ month, site, summary, limit = 25, dryRun = false 
   if (summary.targetsWithoutImpressions.length > 0) {
     lines.push('## Target queries with no impressions', '', ...summary.targetsWithoutImpressions.map((t) => `- ${t}`), '');
   }
+  // MUT-2265: AI assistants send no Search Console rows; their visits are counted in PostHog (cookieless)
+  lines.push('## AI assistant visits', '', 'Not in Search Console: read PostHog project 304889, dashboard "Website → app", `landing_page_viewed` filtered `ref_kind = ai`, split by `ai_source`.', '');
   return lines.join('\n');
 }
 

@@ -4,8 +4,12 @@ import { localizedPath, type SiteLanguage } from './languages.ts';
 /**
  * MUT-693: structured data per page type, as plain objects for the head's `jsonLd` slot (MUT-691). Organization and
  * WebSite on the home page; BreadcrumbList on every help page; Article on explainers, Q and A pages and how-tos.
- * Never FAQPage or HowTo (no rich result for either, research.md) and never SoftwareApplication (it needs a price
- * and ratings). Pure and dependency-free (type imports only), so the prerender and `node --test` load it as is.
+ * ADR-660 (MUT-2248, MUT-2262) amends the MUT-693 "never FAQPage/SoftwareApplication" rule: FAQPage only over the
+ * answer blocks the page itself shows (`faq`, built from the same answers bank, MUT-2254); SoftwareApplication on the
+ * home page, never with a rating or review, and with `offers` only when the page shows a price (none is prerendered
+ * today, so none is emitted). Organization carries the store listings, the languages and the places served
+ * (MUT-2256), each only when it is also on the site. Never HowTo (retired, research.md). Pure and dependency-free
+ * (type imports only), so the prerender and `node --test` load it as is.
  */
 
 /** What a page declares about itself; the registry carries it, `jsonLdFor` turns it into objects. */
@@ -20,6 +24,8 @@ export interface PageStructured {
   dateModified?: string;
   /** Breadcrumb names in the page's language, each with its root-language path; the last item is the page itself. */
   trail?: ReadonlyArray<{ name: string; path: string }>;
+  /** MUT-2254: the answer blocks the page shows, question and answer text exactly as visible; FAQPage. */
+  faq?: ReadonlyArray<{ q: string; a: string }>;
 }
 
 export interface JsonLdContext {
@@ -29,13 +35,19 @@ export interface JsonLdContext {
   path: string;
   /** The support address, the Organization's contact. */
   email: string;
+  /** The store listing URLs (`config/store-links.json`, available ones only): Organization `sameAs` and the app's `installUrl`. */
+  storeUrls?: readonly string[];
+  /** Places with a verified entry (MUT-2256): `areaServed` next to `IL`. Empty until a place is listed. */
+  places?: ReadonlyArray<{ name: string; type: 'City' | 'AdministrativeArea' }>;
 }
 
 const CONTEXT = 'https://schema.org';
 const LOGO_PATH = '/apple-touch-icon.png';
+const LANGUAGES = ['ar', 'he', 'en'] as const;
+const COUNTRY = 'IL';
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-function organization(origin: string, email: string) {
+function organization(origin: string, email: string, storeUrls: readonly string[], places: NonNullable<JsonLdContext['places']>) {
   return {
     '@type': 'Organization',
     '@id': `${origin}/#organization`,
@@ -44,18 +56,41 @@ function organization(origin: string, email: string) {
     url: `${origin}/`,
     logo: `${origin}${LOGO_PATH}`,
     email,
+    ...(storeUrls.length > 0 ? { sameAs: [...storeUrls] } : {}),
+    knowsLanguage: [...LANGUAGES],
+    areaServed: [
+      { '@type': 'Country', name: COUNTRY },
+      ...places.map(({ name, type }) => ({ '@type': type, name })),
+    ],
+  };
+}
+
+/** The app, one entity for the phone apps and the web: no rating, no review (ADR-660). */
+function softwareApplication(origin: string, storeUrls: readonly string[]) {
+  return {
+    '@type': ['MobileApplication', 'WebApplication'],
+    '@id': `${origin}/#app`,
+    name: SITE_NAME.en,
+    alternateName: SITE_NAME.ar,
+    url: `${origin}/`,
+    applicationCategory: 'BusinessApplication',
+    operatingSystem: 'iOS, Android, Web',
+    inLanguage: [...LANGUAGES],
+    ...(storeUrls.length > 0 ? { installUrl: storeUrls[0], sameAs: [...storeUrls] } : {}),
+    publisher: { '@id': `${origin}/#organization` },
   };
 }
 
 /** The structured-data objects for one page in one language; throws on an invalid date or a trail under two items. */
-export function jsonLdFor(structured: PageStructured | undefined, { origin, language, path, email }: JsonLdContext): object[] {
+export function jsonLdFor(structured: PageStructured | undefined, { origin, language, path, email, storeUrls = [], places = [] }: JsonLdContext): object[] {
   if (!structured) return [];
   const base = httpsOrigin(origin);
   const url = `${base}${localizedPath(path, language)}`;
   const blocks: object[] = [];
 
   if (structured.kind === 'home') {
-    blocks.push({ '@context': CONTEXT, ...organization(base, email) });
+    blocks.push({ '@context': CONTEXT, ...organization(base, email, storeUrls, places) });
+    blocks.push({ '@context': CONTEXT, ...softwareApplication(base, storeUrls) });
     blocks.push({
       '@context': CONTEXT,
       '@type': 'WebSite',
@@ -79,6 +114,15 @@ export function jsonLdFor(structured: PageStructured | undefined, { origin, lang
         name: item.name,
         item: `${base}${localizedPath(item.path, language)}`,
       })),
+    });
+  }
+
+  if (structured.faq !== undefined && structured.faq.length > 0) {
+    blocks.push({
+      '@context': CONTEXT,
+      '@type': 'FAQPage',
+      inLanguage: language,
+      mainEntity: structured.faq.map(({ q, a }) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
     });
   }
 

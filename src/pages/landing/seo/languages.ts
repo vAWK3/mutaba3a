@@ -10,10 +10,10 @@
 export const SITE_LANGUAGES = ['ar', 'en', 'he'] as const;
 export type SiteLanguage = (typeof SITE_LANGUAGES)[number];
 
-/** The landing and legal pages (MUT-686 keeps the landing at these two; Hebrew arrives with the help pages). */
-export const LANDING_LANGUAGES = ['ar', 'en'] as const satisfies readonly SiteLanguage[];
+/** The legal pages (privacy, terms, partner terms): Arabic and English only; there is no /he/privacy (MUT-686 D10, ADR-695). */
+export const LEGAL_LANGUAGES = ['ar', 'en'] as const satisfies readonly SiteLanguage[];
 
-/** The help centre (MUT-692): the only website pages with Hebrew, under /he/help. Each page lists its own subset. */
+/** The help centre (MUT-692), the tools, features and blog pages, and the home (MUT-2262, ADR-695): all three. Each page lists its own subset. */
 export const HELP_LANGUAGES = ['ar', 'en', 'he'] as const satisfies readonly SiteLanguage[];
 
 /** The root's language and hreflang x-default. */

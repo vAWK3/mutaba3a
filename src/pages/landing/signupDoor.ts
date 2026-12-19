@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { hostedPortalUrl } from '../../lib/goHosted';
-import { landingLanguageOf } from '../../lib/i18n/languages';
+import { portalHandoffLanguage } from '../../lib/i18n/languages';
 import type { Language } from '../../lib/i18n/types';
 
 /**
@@ -66,8 +66,8 @@ export function resetSignupDoorForTests() {
 
 /** The portal's signup page in the page's language (MUT-369 AC1; the portal reads `?lang`, D5). */
 export function signupHref(portalUrl: string, language: Language): string {
-  // The website carries Arabic and English only (MUT-686, MUT-689): a Hebrew value reads as English here
-  return `${portalUrl}/signup?lang=${landingLanguageOf(language)}`;
+  // Hebrew only where the portal offers it (MUT-686 flag); otherwise the portal would drop it, so English is handed
+  return `${portalUrl}/signup?lang=${portalHandoffLanguage(language)}`;
 }
 
 /**

@@ -5,7 +5,6 @@ import { useLanguage, useT } from '../../lib/i18n';
 import { useInView } from '../../hooks/useInView';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useMetaDescription } from '../../hooks/useMetaDescription';
-import { useLandingAnalytics } from './analytics/landingAnalytics';
 import { useLandingDoors } from './signupDoor';
 import { usePlans } from './usePlans';
 import { hostedPortalUrl } from '../../lib/goHosted';
@@ -23,6 +22,8 @@ import {
 } from './components';
 import { BooksCheckSection } from './components/BooksCheckSection';
 import { ForwardSection } from './components/ForwardSection';
+import { HomeAnswers, HomeCalculator, HomeToolsBand } from './site/HomeSections';
+import { captureLandingEvent, useLandingAnalytics } from './analytics/landingAnalytics';
 import { LandingScene } from './components/LandingScene';
 import { PhoneCapture } from './components/PhoneCapture';
 import { PricingSection } from './components/PricingSection';
@@ -42,7 +43,7 @@ const HERO_CTA_ROOT_MARGIN = '-72px 0px 0px 0px';
  * in, receipts by email, the Books check, invoices (only while the free Starter plan is on: MUT-736), the
  * accountant card), then the client page, recording a payment, many businesses, the plans and prices (MUT-365, once
  * GET /v1/plans answers), privacy said once, how to get it, the phone and the portal (MUT-173), Malafat (MUT-174),
- * FAQ. No "Soon" strip: nothing is announced before it is live.
+ * the answers (MUT-2260: after the features) and the plan-aware FAQ. No "Soon" strip: nothing is announced before it is live.
  */
 export function LandingPage() {
   const t = useT();
@@ -53,7 +54,7 @@ export function LandingPage() {
   const heroCtaGone = useInView(heroCtaRef, { rootMargin: HERO_CTA_ROOT_MARGIN }) === false;
   useDocumentTitle(t('landing.meta.title'));
   useMetaDescription(t('landing.meta.description'));
-  useLandingAnalytics();
+  useLandingAnalytics(() => captureLandingEvent('landing_page_viewed', { page_kind: 'home' }));
   // MUT-369: null (today's page) until the portal says signup is open; then every way in leads to /signup.
   // MUT-731: `starter` once the portal also says the free Starter plan is on.
   const { language } = useLanguage();
@@ -69,7 +70,8 @@ export function LandingPage() {
       </a>
       <LandingHeader showCta={heroCtaGone} signupUrl={signupUrl} starter={starter} />
       <main id="main-content">
-        <HeroSection ctaRef={heroCtaRef} signupUrl={signupUrl} starter={starter} />
+        <HeroSection ctaRef={heroCtaRef} signupUrl={signupUrl} starter={starter} visual={<HomeCalculator />} />
+        <HomeToolsBand />
         <ChapterSection
           part="chapter-receipts"
           title={t('landing.chapters.receipts.title')}
@@ -134,6 +136,9 @@ export function LandingPage() {
         <GetItSection signupUrl={signupUrl} starter={starter} />
         <PhoneSection />
         <MalafatSection />
+        {/* MUT-2260 (Basel's pick, 2026-12-19): the answers (one source, MUT-2254) close the page, after the features, pricing and platforms */}
+        <HomeAnswers starter={starter} prices={plans !== null} />
+        {/* MUT-2260 deviation: the plan-aware questions (free plan, signup) stay here until they move into the answers bank */}
         <FAQSection signupUrl={signupUrl} starter={starter} prices={plans !== null} />
       </main>
       <LandingFooter />

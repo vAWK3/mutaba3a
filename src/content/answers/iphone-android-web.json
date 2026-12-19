@@ -1,0 +1,22 @@
+{
+  "kind": "product",
+  "status": "reviewed",
+  "ar": {
+    "q": "هل تعمل متابعة على آيفون وأندرويد والمتصفح؟",
+    "a": "نعم. تتوفر تطبيقات للآيفون من App Store وللأندرويد من Google Play، وتعمل البوابة في أي متصفح على الحاسوب. يسجّل تطبيق الهاتف وأنت غير متصل، ويرفع ما سجّلته حين يعود الاتصال، وتجد كل شيء نفسه في الحساب أينما فتحته."
+  },
+  "en": {
+    "q": "Does MTB3A work on iPhone, Android and the web?",
+    "a": "Yes. There is an iPhone app on the App Store, an Android app on Google Play, and a web portal that opens in any browser on a computer. The phone app logs offline and uploads what you recorded when the connection returns. You find the same account and records wherever you open it."
+  },
+  "he": {
+    "q": "האם MTB3A עובדת באייפון, באנדרואיד ובדפדפן?",
+    "a": "כן. יש אפליקציה לאייפון ב-App Store, אפליקציה לאנדרואיד ב-Google Play, ופורטל שנפתח בכל דפדפן במחשב. אפליקציית הטלפון רושמת גם בלי חיבור, ומעלה את מה שנרשם כשהחיבור חוזר. אותו חשבון ואותן רשומות מחכים לכם בכל מקום שבו פותחים אותו."
+  },
+  "sources": [],
+  "reviewer": null,
+  "lastReviewed": "2026-12-18",
+  "linksTo": {
+    "section": "features"
+  }
+}
