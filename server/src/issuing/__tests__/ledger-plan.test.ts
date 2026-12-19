@@ -50,10 +50,18 @@ describe('fromEntryMode', () => {
     expect(fromEntryMode(received({ customerId: null }), 'TAX_INVOICE_RECEIPT')).toBe('link');
   });
 
+  it('MUT-668: money an app recorded (INTEGRATION) is always linked, never taken over; a posted one only, and only by a receipt', () => {
+    expect(fromEntryMode(received({ origin: 'INTEGRATION' }), 'TAX_INVOICE_RECEIPT')).toBe('link');
+    expect(fromEntryMode(received({ origin: 'INTEGRATION' }), 'RECEIPT')).toBe('link');
+    expect(fromEntryMode(received({ origin: 'INTEGRATION', allocatedMinor: 100_000n }), 'RECEIPT')).toBe('link');
+    expect(fromEntryMode(received({ origin: 'INTEGRATION' }), 'TAX_INVOICE')).toBeNull();
+    expect(fromEntryMode(received({ origin: 'INTEGRATION', posted: false }), 'RECEIPT')).toBeNull();
+    expect(fromEntryMode(received({ origin: 'INTEGRATION', documented: true }), 'RECEIPT')).toBeNull();
+  });
+
   it('a Received that is reversed, document-made, recorded elsewhere or already documented takes no document', () => {
     expect(fromEntryMode(received({ posted: false }), 'RECEIPT')).toBeNull();
     expect(fromEntryMode(received({ origin: 'ISSUED_DOCUMENT' }), 'RECEIPT')).toBeNull();
-    expect(fromEntryMode(received({ origin: 'INTEGRATION' }), 'RECEIPT')).toBeNull();
     expect(fromEntryMode(received({ documented: true, allocatedMinor: 1n }), 'RECEIPT')).toBeNull();
     expect(fromEntryMode(received(), 'TAX_INVOICE')).toBeNull();
     expect(fromEntryMode(null, 'RECEIPT')).toBeNull();

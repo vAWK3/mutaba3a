@@ -311,11 +311,19 @@ describe('documentsDue: payments (Received)', () => {
   it('a split recorded through a connected app stays one item', () => {
     const rs = [owed({ customerId: 'nour' }), owed({ id: 'r2', customerId: 'nour' })];
     const items = documentsDue(input({ receivables: rs, payments: [paid({ customerId: 'nour', origin: 'INTEGRATION', allocations: [{ receivableId: 'r1', amountMinor: ils(400) }, { receivableId: 'r2', amountMinor: ils(600) }] })] }), IL_PACK);
-    expect(items).toMatchObject([{ amountMinor: ils(1000), issuable: false, reason: 'RECORDED_ELSEWHERE' }]);
+    // MUT-668: issuable now, linked only.
+    expect(items).toMatchObject([{ amountMinor: ils(1000), issuable: true, linkOnly: true }]);
   });
 
-  it('a payment recorded through the API or a connected app is listed, not issuable here', () => {
-    expect(documentsDue(input({ payments: [paid({ customerId: 'nour', origin: 'INTEGRATION' })] }), IL_PACK)[0]).toMatchObject({ issuable: false, reason: 'RECORDED_ELSEWHERE' });
+  it('MUT-668: a payment recorded through the API or a connected app is issuable, link only', () => {
+    const [item] = documentsDue(input({ payments: [paid({ customerId: 'nour', origin: 'INTEGRATION' })] }), IL_PACK);
+    expect(item).toMatchObject({ kind: 'TAX_INVOICE_RECEIPT', issuable: true, linkOnly: true });
+    expect(item).not.toHaveProperty('reason');
+  });
+
+  it('MUT-668: an API-recorded payment already documented, or in a currency the pack cannot issue, keeps its answer', () => {
+    expect(documentsDue(input({ payments: [paid({ customerId: 'nour', origin: 'INTEGRATION', documented: true })] }), IL_PACK)).toEqual([]);
+    expect(documentsDue(input({ payments: [paid({ customerId: 'nour', origin: 'INTEGRATION', currency: 'USD' })] }), IL_PACK)[0]).toMatchObject({ issuable: false, reason: 'CURRENCY_NOT_ILS' });
   });
 
   it('a non-shekel payment is listed, not issuable', () => {
