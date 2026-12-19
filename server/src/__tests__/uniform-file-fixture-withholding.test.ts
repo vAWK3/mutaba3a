@@ -54,7 +54,7 @@ describe('uniform file simulator fixture with withholding tax (MUT-1322, AC3)', 
     await issue({ docType: 'TAX_INVOICE_RECEIPT', customerId: agency, pricesIncludeVat: true, lines: [line('حملة تسويق رقمية', '2360.00')], withholding: { percent: '10' }, payments: [{ method: 'CASH', amount: '124.00', receivedOn: '2026-11-05' }, { method: 'BANK', amount: '2000.00', receivedOn: '2026-11-05' }] });
     await issue({ docType: 'TAX_INVOICE_RECEIPT', currency: 'USD', customerId: dealer, pricesIncludeVat: true, lines: [line('Cloud consulting', '1180.00')], withholding: { percent: '5' }, payment: { method: 'BANK', receivedOn: '2026-11-05' } });
     // Plain documents beside them.
-    await issue({ docType: 'RECEIPT', documentDate: '2026-11-06', payment: { method: 'CASH', receivedOn: '2026-11-06' }, lines: [line('תשלום', '350.00')] });
+    await issue({ docType: 'RECEIPT', documentDate: '2026-11-06', skipCustomer: true, payment: { method: 'CASH', receivedOn: '2026-11-06' }, lines: [line('תשלום', '350.00')] });
 
     const res = await h.app.request('/v1/issuing/uniform-file?from=2026-11-01&to=2026-11-06&lang=he', { headers: on });
     expect(res.status, await res.clone().text()).toBe(200);
