@@ -17,6 +17,9 @@ import { HELP_COPY, type HelpCopy } from './copy';
 
 const HelpLanguageContext = createContext<HelpLanguage>('ar');
 
+/** The site's language context for components that sit on a page outside the help shell (the home). */
+export const HelpLanguageProvider = HelpLanguageContext.Provider;
+
 export function useHelpLanguage(): HelpLanguage {
   return useContext(HelpLanguageContext);
 }

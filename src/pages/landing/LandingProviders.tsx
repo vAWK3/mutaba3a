@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { DEFAULT_LANGUAGE, LanguageProvider, landingLanguageOf, useLanguage, type LandingLanguage } from '../../lib/i18n';
+import { DEFAULT_LANGUAGE, LANDING_LANGUAGES, LEGAL_LANGUAGES, LanguageProvider, landingLanguageOf, useLanguage, type LandingLanguage } from '../../lib/i18n';
 import { ThemeProvider } from '../../lib/theme';
 import { ROOT_LANGUAGE, localizedPath, type SiteLanguage } from './seo/languages';
 
@@ -10,9 +10,15 @@ import { ROOT_LANGUAGE, localizedPath, type SiteLanguage } from './seo/languages
  */
 export const LANDING_DEFAULT_LANGUAGE: LandingLanguage = landingLanguageOf(DEFAULT_LANGUAGE);
 
-/** A site language the landing's dictionaries hold; Hebrew pages are help pages (MUT-692), never landing ones. */
+/** A site language the landing's dictionaries hold: all three since MUT-2262 (Hebrew is the home's, ADR-695). */
 function landingLanguage(language: SiteLanguage): LandingLanguage {
-  return language === 'en' || language === 'ar' ? language : LANDING_DEFAULT_LANGUAGE;
+  return language;
+}
+
+/** The languages a page is written in: the home has Hebrew, the legal pages do not (ADR-695). */
+function languagesOf(page: LandingPathContext | undefined): readonly LandingLanguage[] | undefined {
+  if (!page) return undefined;
+  return page.path === '/' ? LANDING_LANGUAGES : LEGAL_LANGUAGES;
 }
 
 /** Where the page is, for keeping its URL in step with the language (MUT-691 D2). */
@@ -90,7 +96,7 @@ function prefixLanguage(page: LandingPathContext | undefined): LandingLanguage |
 export function LandingProviders({ children, page }: { children: ReactNode; page?: LandingPathContext }) {
   return (
     <ThemeProvider>
-      <LanguageProvider defaultLanguage={LANDING_DEFAULT_LANGUAGE} pathLanguage={prefixLanguage(page)}>
+      <LanguageProvider defaultLanguage={LANDING_DEFAULT_LANGUAGE} languages={languagesOf(page)} pathLanguage={prefixLanguage(page)}>
         {page ? <UrlFollowsLanguage path={page.path} /> : null}
         {children}
       </LanguageProvider>

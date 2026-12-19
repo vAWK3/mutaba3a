@@ -4,6 +4,7 @@ title: The website as search engines see it (MUT-691)
 tier: secondary
 paths:
   - src/pages/landing/seo/**
+  - src/content/entity.ts
   - src/pages/landing/marketingPath.ts
   - src/pages/landing/LandingProviders.tsx
   - src/main.tsx
@@ -11,6 +12,8 @@ paths:
   - netlify.toml
   - scripts/prerender-web.mjs
   - scripts/prerender/**
+  - scripts/indexnow.mjs
+  - config/speed-budget.json
 features:
   - id: rendered-without-js
     title: A website page shows its real text with JavaScript off, in its own language, with its head tags
@@ -43,6 +46,16 @@ features:
     expect:
       - robots.txt allows crawling and names the sitemap
       - Every listed page answers, with Arabic, English and default alternates
+  - id: robots-ai
+    title: robots.txt names the AI and search bots, and the home page answers each of them
+    tier: secondary
+    tickets: [MUT-2263]
+    steps:
+      - Open /robots.txt
+      - Open the home page, /en/ and /llms.txt as OAI-SearchBot, PerplexityBot, Claude-SearchBot and Bingbot
+    expect:
+      - robots.txt names each bot in a group that allows everything
+      - Every page answers 200 with the site's own content, never a challenge page
   - id: unknown-404
     title: An unknown address answers a real 404 page with a link home
     tier: secondary
@@ -63,3 +76,31 @@ features:
     expect:
       - The answer is 200 plain text in UTF-8, with a title, an Arabic, a Hebrew and an English summary line, and sections of linked pages
       - Every listed address answers 200 and is in the sitemap
+  - id: jsonld
+    title: The home page's structured data describes the app and the business, and nothing the page does not show
+    tier: secondary
+    tickets: [MUT-2262]
+    steps:
+      - Open the home page, then /en/, and read their structured data
+    expect:
+      - Organization, WebSite and the app (iOS, Android and web) are present, with the store listings, the three languages and Israel as the area served
+      - There is no rating or review, and FAQPage questions only for answers the page shows
+  - id: hreflang-he
+    title: A Hebrew page lists its Arabic, Hebrew and English versions, and the other versions list it back
+    tier: secondary
+    tickets: [MUT-2264]
+    steps:
+      - Open /he/tools/vat-calculator, then its Arabic and English versions
+    expect:
+      - The Hebrew page is right to left, names ar, he, en and the default as alternates, and its canonical is its own address
+      - The Arabic and English versions name the same four alternates
+      - A page without Hebrew names no /he/ alternate
+  - id: links
+    title: Every page of the site is reachable by links from the home within three clicks
+    tier: secondary
+    tickets: [MUT-2264]
+    steps:
+      - From the home, follow the Tools, Features and Blog links and the links on those pages
+    expect:
+      - Every address in the sitemap is reached within three clicks
+      - The tools, features and blog pages link back to the home

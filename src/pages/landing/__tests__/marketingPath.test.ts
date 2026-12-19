@@ -46,6 +46,8 @@ describe('landingPage (MUT-691 D2: the language is in the path)', () => {
     ['/', '/', 'ar', '/'],
     ['/en/', '/', 'en', '/'],
     ['/en', '/', 'en', '/'],
+    ['/he/', '/', 'he', '/'],
+    ['/he', '/', 'he', '/'],
     ['/privacy', '/privacy', 'ar', '/privacy'],
     ['/en/privacy', '/privacy', 'en', '/privacy'],
     ['/en/privacy/', '/privacy', 'en', '/privacy'],
@@ -54,7 +56,7 @@ describe('landingPage (MUT-691 D2: the language is in the path)', () => {
     expect(landingPage(pathname)).toEqual({ route, language, path });
   });
 
-  it.each(['/he/', '/he/privacy', '/ar/privacy', '/en/app', '/en/unknown', '/fr/'])('is null for %s: no page in that language', (pathname) => {
+  it.each(['/he/privacy', '/he/terms', '/he/terms/2026-10-26', '/he/partner-terms', '/ar/privacy', '/en/app', '/en/unknown', '/fr/'])('is null for %s: no page in that language', (pathname) => {
     expect(landingPage(pathname)).toBeNull();
     expect(landingRoute(pathname)).toBeNull();
   });

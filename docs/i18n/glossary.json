@@ -3,14 +3,14 @@
     "id": "brand",
     "en": "MTB3A",
     "ar": "متابعة",
-    "he": "מתאבעה",
+    "he": "MTB3A",
     "register": "common",
     "official": "none: ADR-173, ADR-459",
     "replaces": {
       "en": [],
       "ar": [],
       "he": [
-        "MTB3A (in Hebrew text)"
+        "מתאבעה"
       ]
     },
     "avoid": {
@@ -24,7 +24,7 @@
     },
     "section": "Brand and places",
     "personal": "shared",
-    "note": "ADR-459 named the Hebrew מתאבעה. It ships 0 times, the sweep (MUT-2032) moves it in."
+    "note": "Basel 2026-12-19 overrides ADR-459: MTB3A in Latin letters in every language, never a Hebrew name."
   },
   {
     "id": "malafat",
@@ -6951,5 +6951,89 @@
     "section": "Website and saved items (MUT-2005)",
     "personal": "shared",
     "note": "Payment term counted from the last day of the invoice month: جاري+60 / End of month + 60 / שוטף+60. The Hebrew loanword never appears in Arabic or English. Draft until Basel approves (MUT-2020)."
+  },
+  {
+    "id": "portal",
+    "en": "Portal",
+    "ar": "البوابة",
+    "he": "פורטל",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Website and saved items (MUT-2005)",
+    "personal": "shared",
+    "note": "The web app at app.mtb3a.com, beside the phone app. Hebrew added for the website home (MUT-2262). Draft until Basel approves."
+  },
+  {
+    "id": "two-step-sign-in",
+    "en": "Two-step sign-in",
+    "ar": "الدخول بخطوتين",
+    "he": "אימות דו-שלבי",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Website and saved items (MUT-2005)",
+    "personal": "shared",
+    "note": "The portal already ships this Hebrew. Used on the website home (MUT-2262). Draft until Basel approves."
+  },
+  {
+    "id": "create-account",
+    "en": "Create an account",
+    "ar": "إنشاء حساب",
+    "he": "פתיחת חשבון",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Website and saved items (MUT-2005)",
+    "personal": "shared",
+    "note": "The signup action. Hebrew follows the help centre (MUT-692). The portal still ships יצירת חשבון, which the copy sweep aligns. Website home (MUT-2262). Draft until Basel approves."
+  },
+  {
+    "id": "request-account",
+    "en": "Request an account",
+    "ar": "طلب حساب",
+    "he": "בקשת חשבון",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Website and saved items (MUT-2005)",
+    "personal": "shared",
+    "note": "Asks us for an offer when signup is closed. Hebrew follows the help centre (MUT-692). Website home (MUT-2262). Draft until Basel approves."
   }
 ]

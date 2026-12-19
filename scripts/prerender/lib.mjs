@@ -13,6 +13,8 @@ import { HELP_DRAFTS_ENV, helpCatalog } from '../../src/content/help/catalog.ts'
 import { checkAll, parseDate } from '../../src/content/help/reviewRules.ts';
 import { helpSeoPages } from '../../src/pages/landing/help/helpSeo.ts';
 import { siteSeoPages } from '../../src/pages/landing/site/siteSeo.ts';
+import { listedPlaces } from '../../src/content/places/placeSchema.ts';
+import { answersCatalog } from '../../src/content/answers/catalog.ts';
 
 export { outputFile };
 
@@ -98,6 +100,22 @@ export function readHelpSeoPages(contentDir, env = process.env) {
   return helpSeoPages(readHelpCatalog(contentDir, env));
 }
 
+/**
+ * MUT-2254: the answers bank (`src/content/answers/*.json`) as the build sees it. Throws on a file with a problem, so
+ * the build never skips an answer silently; `today` (YYYY-MM-DD) is the clock of the 12-month review window.
+ */
+export function readAnswersCatalog(answersDir, { today } = {}) {
+  const files = existsSync(answersDir)
+    ? readdirSync(answersDir)
+        .filter((name) => name.endsWith('.json'))
+        .sort()
+        .map((name) => ({ name, json: JSON.parse(readFileSync(join(answersDir, name), 'utf8')) }))
+    : [];
+  const catalog = answersCatalog({ files, ...(today ? { today } : {}) });
+  if (catalog.problems.length > 0) throw new Error(`answers:\n  - ${catalog.problems.join('\n  - ')}`);
+  return catalog;
+}
+
 /** A page's head title and description in `language`: its own text (help pages), else its i18n keys. */
 function pageText(page, language, dictionaries) {
   const own = page.text?.[language];
@@ -114,19 +132,33 @@ function pageText(page, language, dictionaries) {
  * Every page × each of its own languages (and its noindex languages, MUT-692), with its URL, output file and head.
  * Throws when a page lists a language with no dictionary and no text of its own, or a text is missing.
  */
-export function prerenderPlan({ termsVersions, origin, dictionaries, help = [], site = siteSeoPages() }) {
+export function prerenderPlan({ termsVersions, origin, dictionaries, help = [], answers = { built: [] }, site = siteSeoPages({ answers }) }) {
   const arabic = dictionaries.ar;
   if (!arabic) throw new Error('the Arabic dictionary is missing');
   const imageAlt = homeCardAlt(arabic);
-  return sitePages({ termsVersions, help, site }).flatMap((page) =>
+  return sitePages({ termsVersions, help, site, answers }).flatMap((page) =>
     [...page.languages, ...(page.noindexLanguages ?? [])].map((language) => {
       const urlPath = localizedPath(page.path, language);
       const head = pageHead(page, language, origin, { ...pageText(page, language, dictionaries), imageAlt });
       // A noindex page (a help page in a language it lacks) carries no structured data.
-      if (!head.noindex) head.jsonLd = jsonLdFor(page.structured?.[language], { origin, language, path: page.path, email: SUPPORT_EMAIL });
+      if (!head.noindex) head.jsonLd = jsonLdFor(page.structured?.[language], { origin, language, path: page.path, email: SUPPORT_EMAIL, storeUrls: availableStoreUrls(), places: structuredPlaces(language) });
       return { page, language, urlPath, file: outputFile(urlPath), head };
     }),
   );
+}
+
+/** The store listings that are live (`config/store-links.json`, https and available only): the structured data's `sameAs`. */
+export function availableStoreUrls() {
+  const links = JSON.parse(readFileSync(new URL('../../config/store-links.json', import.meta.url), 'utf8'));
+  return [links.ios, links.android].filter((l) => l.available && typeof l.url === 'string' && l.url.startsWith('https://')).map((l) => l.url);
+}
+
+/** The listed places (MUT-2256) as `areaServed` entries in the page's language; none until a place has 3 verified facts. */
+export function structuredPlaces(language) {
+  const dir = new URL('../../src/content/places/', import.meta.url);
+  const today = new Date().toISOString().slice(0, 10);
+  const all = readdirSync(dir).filter((n) => n.endsWith('.json')).map((n) => ({ id: n.slice(0, -5), ...JSON.parse(readFileSync(new URL(n, dir), 'utf8')) }));
+  return listedPlaces(all, today).map((p) => ({ name: p.names[language], type: 'City' }));
 }
 
 /** The site origin the build used, read back from its robots.txt (written from config/hosts.json by the Vite config). */
