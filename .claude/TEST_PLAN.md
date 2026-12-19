@@ -7026,7 +7026,8 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Server unit: `issuing/__tests__/withholding.test.ts`, `ledger-plan.test.ts`, `payment-lines.test.ts`, `pdf/__tests__/payment-lines.test.ts` (MUT-1322 block), `uniform-file/__tests__/{journal,export}.test.ts`, `summaries/__tests__/withholding.test.ts`.
 - Server routes: `__tests__/routes-withholding.test.ts` (AC1 10,000 / 500 / 9,500 settled, settle, settle-and-issue 320, lines total, refusals, AC2 report); `__tests__/uniform-file-fixture-withholding.test.ts` (AC3 fixture, writes the simulator files).
 - Portal: `components/__tests__/{withholding.test.ts,RecordPaymentDrawer.withholding.test.tsx}`, `pages/views/__tests__/WithholdingCard.test.tsx`.
-- Release QA: `@portal.withholding.settle-owed`, `@portal.withholding.report`, phone `ios.recent.withholding` (written, not run).
+- Release QA: `@portal.withholding.settle-owed`, `@portal.withholding.report`, `@portal.withholding.hidden-off`, phone `ios.recent.withholding` (written, not run).
+- WITHHOLDING_TAX gate (ADR-710): `routes-withholding.test.ts` (names `withholding_tax` in /v1/me only when on; off: 422 WITHHOLDING_UNAVAILABLE on settle, settle-and-issue and issue, a plain payment still settles), `RecordPaymentDrawer.withholding.test.tsx` (hidden without the name), `data/__tests__/withholdingQueries.test.ts`. Phone: `withholding_gate_test.dart`, `reports_withholding_test.dart`.
 
 - MUT-668: `server/src/__tests__/routes-issuing-api-payment.test.ts` (API payment listed issuable, receipt and invoice-receipt issue, origin kept, reverse/correct 409 HAS_DOCUMENT, no second document); `fromEntryMode` and `documentsDue` unit cases for INTEGRATION. QA `@portal.documents-due.api-payment-issuable` (written, not run).
 

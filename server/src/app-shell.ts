@@ -63,6 +63,8 @@ export interface ApiShellDependencies {
   sectionTools?: boolean;
   /** MUT-2035 (BUSINESS_TERMS, epic MUT-2025, ADR-567): `business_terms` in /v1/me features. Absent = off. */
   businessTerms?: boolean;
+  /** MUT-1322 (WITHHOLDING_TAX, ADR-710): `withholding_tax` in /v1/me features; `withholding` input answers 422 while off. Absent = off. */
+  withholdingTax?: boolean;
   /** MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): `business_home` in /v1/me features and GET /v1/profiles/{id}/home. Absent = off. */
   businessHome?: boolean;
   /** MUT-2088 (ADR-640): statements are on here (BANK_STATEMENTS with OCR and attachments): Home carries the statement schedule. Absent = off. */
@@ -210,6 +212,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('taxDetailsRequired', deps.taxDetailsRequired ?? false);
     c.set('sectionTools', deps.sectionTools ?? false);
     c.set('businessTerms', deps.businessTerms ?? false);
+    c.set('withholdingTax', deps.withholdingTax ?? false);
     c.set('businessHome', deps.businessHome ?? false);
     c.set('statements', deps.statements ?? false);
     c.set('issueFirst', deps.issueFirst ?? false);

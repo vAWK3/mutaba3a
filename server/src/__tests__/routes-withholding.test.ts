@@ -31,7 +31,7 @@ const issue = (h: AccountantHarness, w: World, body: Record<string, unknown>) =>
 
 describe('withholding tax (MUT-1322)', () => {
   it('AC1: a 10,000 tax invoice paid 9,500 with 500 withheld (5%) is settled; the receipt shows 10,000 / 500 / 9,500', async () => {
-    const h = accountantHarness();
+    const h = accountantHarness({ withholdingTax: true });
     const w = await world(h);
     const owed = await owedOf(h, w, '10000.00', w.rami.id);
     const invoice = await invoiceFor(h, w, owed.id, w.rami.id, '10000.00');
@@ -46,7 +46,7 @@ describe('withholding tax (MUT-1322)', () => {
   });
 
   it('settle (record only) on an Owed a person recorded: an amount withheld settles in full', async () => {
-    const h = accountantHarness();
+    const h = accountantHarness({ withholdingTax: true });
     const w = await world(h);
     const owed = await owedOf(h, w, '2000.00', w.nour.id);
     const res = await h.app.request(`/v1/receivables/${owed.id}/settle`, json({ method: 'BANK', withholding: { amount: '200.00' } }, { ...w.on, ...idem() }));
@@ -55,7 +55,7 @@ describe('withholding tax (MUT-1322)', () => {
   });
 
   it('settle and issue on an On payment client: the invoice-receipt takes the payment’s withholding', async () => {
-    const h = accountantHarness();
+    const h = accountantHarness({ withholdingTax: true });
     const w = await world(h);
     const owed = await owedOf(h, w, '1180.00', w.nour.id);
     const body = await read(await settleAndIssue(h, w, owed.id, { method: 'CASH', withholding: { percent: '10' } }));
@@ -63,7 +63,7 @@ describe('withholding tax (MUT-1322)', () => {
   });
 
   it('issuing a receipt with lines: they hold gross − withheld; else 422 PAYMENT_LINES_TOTAL', async () => {
-    const h = accountantHarness();
+    const h = accountantHarness({ withholdingTax: true });
     const w = await world(h);
     const lines = [{ description: 'Payment', kind: 'SERVICE', quantity: '1', unitPrice: '1000.00', pricesIncludeVat: true }];
     const ok = await issue(h, w, { docType: 'RECEIPT', customerId: w.nour.id, lines, withholding: { percent: '5' }, payment: { method: 'BANK', receivedOn: '2026-11-06' } });
@@ -76,7 +76,7 @@ describe('withholding tax (MUT-1322)', () => {
   });
 
   it('refuses withholding on other document types, with an entry, or out of range', async () => {
-    const h = accountantHarness();
+    const h = accountantHarness({ withholdingTax: true });
     const w = await world(h);
     const lines = [{ description: 'Work', kind: 'SERVICE', quantity: '1', unitPrice: '1000.00', pricesIncludeVat: true }];
     const reason = async (res: Response) => ((await read(res)).error?.details as { reason?: string } | undefined)?.reason;
@@ -90,7 +90,7 @@ describe('withholding tax (MUT-1322)', () => {
   });
 
   it('AC2: the period report lists the withheld total per client', async () => {
-    const h = accountantHarness();
+    const h = accountantHarness({ withholdingTax: true });
     const w = await world(h);
     const a = await owedOf(h, w, '10000.00', w.nour.id);
     const b = await owedOf(h, w, '2000.00', w.nour.id);
@@ -104,5 +104,32 @@ describe('withholding tax (MUT-1322)', () => {
     expect(await read(res)).toEqual({ from: '2026-01-01', to: '2026-12-31', rows: [{ customerId: w.nour.id, customerName: 'Nour Design', currency: 'ILS', withheld: '600.00', settled: '12000.00', payments: 2 }] });
     // Defaults to this year.
     expect((await read(await h.app.request('/v1/summaries/withholding', { headers: w.on }))).from).toBe('2026-01-01');
+  });
+
+  it('WITHHOLDING_TAX on names withholding_tax in /v1/me; off (the default) does not', async () => {
+    const on = accountantHarness({ withholdingTax: true });
+    expect((await read(await on.app.request('/v1/me', { headers: (await world(on)).on }))).user.features).toContain('withholding_tax');
+    const off = accountantHarness();
+    expect((await read(await off.app.request('/v1/me', { headers: (await world(off)).on }))).user.features).not.toContain('withholding_tax');
+  });
+
+  it('while WITHHOLDING_TAX is off, `withholding` on settle, settle-and-issue and issue is 422 WITHHOLDING_UNAVAILABLE and records nothing; no withholding still works', async () => {
+    const h = accountantHarness();
+    const w = await world(h);
+    const owed = await owedOf(h, w, '2000.00', w.nour.id);
+    const refused = await h.app.request(`/v1/receivables/${owed.id}/settle`, json({ method: 'BANK', withholding: { percent: '5' } }, { ...w.on, ...idem() }));
+    expect(refused.status).toBe(422);
+    expect((await read(refused)).error).toMatchObject({ code: 'VALIDATION_FAILED', details: { reason: 'WITHHOLDING_UNAVAILABLE', field: 'withholding' } });
+    const settled = await settleAndIssue(h, w, owed.id, { method: 'BANK', withholding: { amount: '100.00' } });
+    expect(settled.status).toBe(422);
+    expect((await read(settled)).error.details.reason).toBe('WITHHOLDING_UNAVAILABLE');
+    const lines = [{ description: 'Work', kind: 'SERVICE', quantity: '1', unitPrice: '1000.00', pricesIncludeVat: true }];
+    const issued = await issue(h, w, { docType: 'RECEIPT', customerId: w.nour.id, lines, withholding: { percent: '5' }, payment: { method: 'CASH', receivedOn: '2026-11-06' } });
+    expect(issued.status).toBe(422);
+    expect((await read(issued)).error.details.reason).toBe('WITHHOLDING_UNAVAILABLE');
+    // The owed is still open, and a payment without withholding still settles.
+    const plain = await h.app.request(`/v1/receivables/${owed.id}/settle`, json({ method: 'BANK' }, { ...w.on, ...idem() }));
+    expect(plain.status, await plain.clone().text()).toBe(201);
+    expect(await read(plain)).toMatchObject({ payment: { amount: '2000.00', withheld: '0.00' } });
   });
 });

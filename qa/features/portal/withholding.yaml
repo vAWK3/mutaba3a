@@ -10,6 +10,7 @@ paths:
   - src/hosted/components/withholding.ts
   - src/hosted/components/RecordPaymentDrawer.tsx
   - src/hosted/pages/views/WithholdingCard.tsx
+  - src/hosted/pages/views/ReportsPage.tsx
   - src/hosted/data/withholdingQueries.ts
 features:
   - id: settle-owed
@@ -32,3 +33,13 @@ features:
       - Open Reports for this year
     expect:
       - The Withholding tax card lists Client 1 with 500
+  - id: hidden-off
+    title: Withholding tax stays hidden while the API does not name it
+    tier: secondary
+    tickets: [MUT-1322]
+    steps:
+      - Open Record payment on a business 10,000 entry
+      - Open Reports for this year
+    expect:
+      - Record payment has no Withholding tax control
+      - Reports has no Withholding tax card

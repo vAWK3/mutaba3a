@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { InvoiceSplitCard } from './InvoiceSplitCard';
 import { WithholdingCard } from './WithholdingCard';
 import { isBusinessProfile } from '../../data/profileKind';
+import { withholdingTaxOn } from '../../data/withholdingQueries';
 import { Link } from '@tanstack/react-router';
 import { getLocale, useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
@@ -242,7 +243,7 @@ export function ReportsPage({ search, setSearch }: ReportsPageProps) {
         {/* MUT-660: one profile at a time, where invoicing is on (the server sends the split only there). */}
         {!all && view[0]?.data?.invoiceSplit && <InvoiceSplitCard rows={view[0].data.invoiceSplit} />}
         {/* MUT-1322: what clients withheld at source in the period, per client; one business profile at a time. */}
-        {!all && isBusinessProfile(profile) && <WithholdingCard profileId={profile.id} range={range} />}
+        {!all && isBusinessProfile(profile) && withholdingTaxOn(me.user.features) && <WithholdingCard profileId={profile.id} range={range} />}
         {insights.length > 0 && <InsightList insights={insights} unit={unit.currency} singleCurrency={unit.singleCurrency} today={today} teaser={teaser} />}
         {empty ? (
           <div className="hp-empty">

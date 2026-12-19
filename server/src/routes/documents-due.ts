@@ -3,6 +3,7 @@ import { featureOn } from '../feature-grants.js';
 import { createRoute, z, type OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { requireScope, type AppEnv } from '../auth/middleware.js';
+import { assertWithholdingAvailable } from '../issuing/withholding.js';
 import { ApiError } from '../errors.js';
 import type { PlanLimitDetails } from '../billing/plan-limit.js';
 import { idempotent } from '../idempotency.js';
@@ -353,6 +354,7 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
    * (issue false is 422 PAYMENT_NEEDS_DOCUMENT), and a refused issue records nothing (the error is the issue's own).
    */
   async function payTaxInvoice(c: Context<AppEnv>, organization: Organization, owed: ReceivableRecord, body: z.infer<typeof SettleReceivableRequestSchema>, issue: boolean | undefined, key: string) {
+    assertWithholdingAvailable(c.get('withholdingTax'), body.withholding);
     const document = owed.originId ? await store.issuing.getById(organization.id, owed.originId) : null;
     const base = (await issuerPackOf(store, organization.id)).currency.base as Currency;
     if (!document || document.docType !== 'TAX_INVOICE' || owed.currency !== base) throw new ApiError('NOT_FOUND', 'No such receivable');

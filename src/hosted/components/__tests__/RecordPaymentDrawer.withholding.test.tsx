@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { HostedProfile, Receivable } from '../../api/client';
 import { HostedLanguageProvider, PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
-import { profile, type StubRequest } from '../../__tests__/harness';
+import { me, profile, type StubRequest } from '../../__tests__/harness';
+import { MeProvider } from '../../session/me';
 import { CUSTOMERS, PROJECTS, receivable } from '../../pages/__tests__/fixtures';
 import { ToastProvider } from '../Toast';
 import { RecordPaymentDrawer } from '../RecordPaymentDrawer';
@@ -43,15 +44,19 @@ function stub() {
   return { posted: () => calls.filter((c) => c.method === 'POST').map((c) => c.body as Record<string, unknown>) };
 }
 
-function renderDrawer(p: HostedProfile) {
+function renderDrawer(p: HostedProfile, features: string[] = ['withholding_tax']) {
+  const person = me([p]);
+  person.user.features = features;
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const onSettled = vi.fn();
   render(
     <QueryClientProvider client={queryClient}>
       <HostedLanguageProvider>
-        <ToastProvider>
-          <RecordPaymentDrawer profile={p} receivableId={R} onClose={vi.fn()} onSettled={onSettled} />
-        </ToastProvider>
+        <MeProvider me={person}>
+          <ToastProvider>
+            <RecordPaymentDrawer profile={p} receivableId={R} onClose={vi.fn()} onSettled={onSettled} />
+          </ToastProvider>
+        </MeProvider>
       </HostedLanguageProvider>
     </QueryClientProvider>,
   );
@@ -115,5 +120,15 @@ describe('Record payment: withholding tax (MUT-1322)', () => {
     renderDrawer(PERSONAL);
     await screen.findByLabelText('Amount (ILS)');
     expect(screen.queryByTestId('withholding-field')).toBeNull();
+  });
+
+  it('without withholding_tax in /v1/me (flag off, or an older API) the control is hidden and nothing is sent', async () => {
+    const api = stub();
+    const { onSettled, user } = renderDrawer(BUSINESS, []);
+    await screen.findByLabelText('Amount (ILS)');
+    expect(screen.queryByTestId('withholding-field')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Record payment' }));
+    await waitFor(() => expect(onSettled).toHaveBeenCalled());
+    expect(api.posted()[0]).not.toHaveProperty('withholding');
   });
 });

@@ -528,6 +528,13 @@ const envSchema = z.object({
    */
   BUSINESS_TERMS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1322 (WITHHOLDING_TAX, ADR-705, phone 0.14.0 gate): withholding tax (ניכוי במקור) on a payment or receipt: the control on Record payment
+   * and issue, and the withholding report. On, /v1/me names `withholding_tax` and the portal and the phone show them; `withholding` input is
+   * accepted. Off (the default): both clients hide them (a missing name reads as off) and a request that carries `withholding` answers 422
+   * VALIDATION_FAILED (details.reason WITHHOLDING_UNAVAILABLE, field `withholding`). Reading what was already recorded is never gated.
+   */
+  WITHHOLDING_TAX: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): the phone's business Home. On, /v1/me names `business_home` and
    * GET /v1/profiles/{profileId}/home answers; off (the default), that route is 404 and the apps keep today's bar.
    */

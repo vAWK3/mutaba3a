@@ -766,6 +766,12 @@ variable "tax_details_required" {
   default     = false
 }
 
+variable "withholding_tax" {
+  description = "MUT-1322 (ADR-705, ADR-710): sets WITHHOLDING_TAX=true: `withholding_tax` in /v1/me features; the portal and the phone show the Withholding tax control on Record payment and the Reports withholding section, and `withholding` input is accepted. false (default) = hidden in both and a request carrying `withholding` answers 422 WITHHOLDING_UNAVAILABLE. Turn on with the API release that has MUT-1322 (docs/operations/before-release.md)."
+  type        = bool
+  default     = false
+}
+
 variable "business_terms" {
   description = "MUT-2035 (epic MUT-2025, ADR-567): sets BUSINESS_TERMS=true: `business_terms` in /v1/me features; business profiles read the amount state as To collect / Collected / Partly collected and To pay / Paid / Partly paid in the portal and the phone. No migration. false (default) = every profile keeps today's words. Turn on with the web build that has MUT-2035 and the phone build that has MUT-2036 (docs/operations/before-release.md)."
   type        = bool
