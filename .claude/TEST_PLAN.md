@@ -1,3 +1,9 @@
+## MUT-2264 (technical SEO pass, website)
+- Node: `scripts/prerender/__tests__/seo.test.mjs` (registry-wide hreflang and canonical, lastmod from content dates, font preload, calculators lazy, no visitor-based redirects in `netlify/**`, IndexNow key and docs, speed budget) and the earlier IndexNow, budget and netlify.toml tests; `npm run seo:test`.
+- Vitest: `src/pages/landing/__tests__/linkGraph.test.tsx` (ar, en, he: every sitemap page within 3 clicks, back-links, no link to a missing legal page), `src/pages/landing/site/__tests__/SitePages.test.tsx` (RTL isolation), `refKind.test.ts`, landing analytics, `scripts/__tests__/analytics-taxonomy.test.ts`.
+- Manual/tool: Lighthouse mobile through the heavy queue, then `node scripts/speed-budget.mjs <reports>`; currently failing on LCP (MUT-2309).
+- Release-QA (not run, no recording this sprint): `qa/features/web-built/seo.yaml` `hreflang-he`, `links`; `qa/features/web/landing-analytics.yaml` `ref-kind`. Read against the build: consistent.
+
 ## MUT-1956 (customer first, server + portal + local)
 - Server unit: `server/src/issuing/__tests__/documents-due.test.ts` (NEEDS_CUSTOMER item per preference and dealer type; not listed when not for invoice, documented, attached, reversed, receipt number, integration; currency reason kept; No client last). Routes: `server/src/__tests__/income-routes.test.ts` (own-profile link once, stale version, other profile's client, Bookkeeper yes / Submitter no, ALREADY_LINKED), `routes-documents-due.test.ts` (No client group, Issue all refuses NEEDS_CUSTOMER with WAITS NOT_ISSUABLE), `routes-next-step.test.ts` (the no-client Received waits in To issue).
 - Local mode: `src/hosted/local/__tests__/customerFirst.test.ts` (the link route signed out).

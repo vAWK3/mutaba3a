@@ -25,9 +25,9 @@ const BAR_MARK_SIZE = 32;
 /** A help path (`/help`, `/help/<slug>`) in `language`. */
 export const helpHref = (path: string, language: HelpLanguage) => localizedPath(path, language);
 
-/** The landing and legal pages are Arabic and English only: a Hebrew reader goes to the Hebrew help centre (ux.md 14). */
+/** The home in the page's own language, Hebrew included since MUT-2262 (ADR-695), so every page links back to its own language's home (MUT-2264). */
 function homeHref(language: HelpLanguage): string {
-  return language === 'he' ? helpHref('/help', 'he') : localizedPath('/', language);
+  return localizedPath('/', language);
 }
 
 const siteLanguage = (language: HelpLanguage): 'ar' | 'en' => (language === 'en' ? 'en' : 'ar');
