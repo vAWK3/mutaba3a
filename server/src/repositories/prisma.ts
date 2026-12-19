@@ -9949,7 +9949,8 @@ async function insertPaymentTx(tx: Tx, input: CreatePaymentInput, number: string
   const { allocations: requested, cheque, ...rest } = input;
   const payment = await tx.payment.create({ data: { ...rest, number, allocatedMinor: 0n, status: 'POSTED', createdAt: at, updatedAt: at } });
   // MUT-1443: its cheque, in the same transaction.
-  if (cheque) await insertChequeTx(tx, { organizationId: payment.organizationId, direction: 'RECEIVED', owner: { paymentId: payment.id }, amountMinor: payment.amountMinor, currency: payment.currency, createdByUserId: payment.createdByUserId }, cheque, at);
+  // MUT-1322: a cheque is for the money handed over, never the part withheld at source.
+  if (cheque) await insertChequeTx(tx, { organizationId: payment.organizationId, direction: 'RECEIVED', owner: { paymentId: payment.id }, amountMinor: payment.amountMinor - payment.withheldMinor, currency: payment.currency, createdByUserId: payment.createdByUserId }, cheque, at);
   const allocations = await applyAllocations(tx, payment, requested, at, allowDocumentOwned);
   const fresh = await tx.payment.findUniqueOrThrow({ where: { id: payment.id } });
   return { payment: fresh, allocations };
@@ -11311,6 +11312,9 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
       // Review fix 5: a receipt keeps the invoice it pays.
       originalId: input.originalId ?? input.appliesToDocumentId,
       paymentDetails: input.payment ? ({ ...input.payment } as unknown as Prisma.InputJsonObject) : Prisma.DbNull,
+      // MUT-1322 (ADR-705): a 320/400's withholding (CHECK issued_documents_withheld_money_docs).
+      withheldMinor: input.withheldMinor ?? 0n,
+      withholdingRateBp: (input.withheldMinor ?? 0n) > 0n ? (input.withholdingRateBp ?? null) : null,
       allocationNumber,
       allocationSource,
       receivableId,

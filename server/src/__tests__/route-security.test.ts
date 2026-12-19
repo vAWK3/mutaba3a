@@ -915,6 +915,8 @@ const SESSION_OPERATIONS = [
   // MUT-483: a period's billed, received and credited.
   'GET /v1/summaries/period',
   'GET /v1/summaries/projects/{projectId}',
+  // MUT-1322: withholding tax per client (summaries:read, as the period).
+  'GET /v1/summaries/withholding',
   'GET /v1/vat-rates',
   // MUT-65: a session may now create a customer or a project on its own personal profile.
   'POST /v1/customers',

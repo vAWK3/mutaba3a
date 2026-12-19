@@ -2054,6 +2054,10 @@ export interface PaymentRecord {
   statementConfirmId?: string | null;
   /** MUT-1472 (ADR-482): the bank account the money went into (card income settles into one); absent or null = none named. */
   paymentAccountId?: string | null;
+  /** MUT-1322 (ADR-705): the part of the amount withheld at source; money in = amount − withheld. Absent = 0 (records before it). */
+  withheldMinor?: bigint;
+  /** MUT-1322: the withholding percent chosen, in basis points; absent or null = none, or an amount was given. */
+  withholdingRateBp?: number | null;
 }
 
 export interface AllocationRecord {
@@ -2104,6 +2108,9 @@ export interface CreatePaymentInput {
   paymentAccountId?: string | null;
   /** MUT-1443 (ADR-493): method CHEQUE only: its cheque, written in the same transaction (direction RECEIVED). */
   cheque?: NewCheque | null;
+  /** MUT-1322 (ADR-705): the part of `amountMinor` withheld at source (0 < withheld < amount); absent = none. */
+  withheldMinor?: bigint;
+  withholdingRateBp?: number | null;
 }
 
 /**
@@ -8808,6 +8815,10 @@ export interface IssuedDocumentRecord {
   paymentDetails: IssuedPaymentDetails | null;
   /** MUT-1481 (ADR-534): how a 320/400 was paid, one line per Payment; empty on other types. */
   paymentLines: IssuedPaymentLine[];
+  /** MUT-1322 (ADR-705): a 320/400's withholding tax; its lines hold gross − withheld. Absent = 0 (records before it). */
+  withheldMinor?: bigint;
+  /** MUT-1322: the percent chosen, in basis points; absent or null = none, or an amount was given. */
+  withholdingRateBp?: number | null;
   allocationNumber: string | null;
   /** MUT-711 (ADR-273): requested by MTB3A or entered by the business; null with no number. */
   allocationSource: AllocationSource | null;
@@ -8944,6 +8955,12 @@ export interface IssueDocumentInput {
   paidPart?: CreditPaidPart | null;
   /** 320 and 400: how the money came in (MUT-1481: line 0's details, the `paymentDetails` mirror). */
   payment: IssuedPaymentDetails | null;
+  /**
+   * MUT-1322 (ADR-705): 320 and 400: the withholding tax kept by the payer. The payment lines then add up to gross −
+   * withheld; the store posts the withheld part on the first line's Payment, so the gross settles. Absent = none.
+   */
+  withheldMinor?: bigint;
+  withholdingRateBp?: number | null;
   /**
    * MUT-1481 (ADR-534): 320 and 400: every line, adding up to the gross; one Payment each. Absent: one line for the
    * gross from `payment` (what every caller before MUT-1481 sends).

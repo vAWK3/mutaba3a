@@ -1717,6 +1717,11 @@ model Payment {
   /// MUT-1472 (ADR-482): the bank account the money went into (card income settles into one). RESTRICT: accounts are archived, never deleted.
   paymentAccountId   String?         @db.Uuid
   paymentAccount     PaymentAccount? @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)
+  /// MUT-1322 (ADR-705): the part of amountMinor the payer withheld at source (ניכוי במקור) and paid to the Tax
+  /// Authority. The whole amount settles; money in = amount − withheld. 0 = none (CHECK payments_withheld_range).
+  withheldMinor      BigInt          @default(0)
+  /// MUT-1322: the percent chosen, in basis points (500 = 5%); null when none, or an amount was typed.
+  withholdingRateBp  Int?
 
   allocations PaymentAllocation[]
   /// MUT-1443 (ADR-493): its cheque's details, when the method is CHEQUE and they were given.
@@ -4024,6 +4029,10 @@ model IssuedDocument {
   originalId              String?       @db.Uuid
   /// 320/400: how the money came in.
   paymentDetails          Json?
+  /// MUT-1322 (ADR-705): a 320/400's withholding tax: gross − withheld is the money its payment lines hold. 0 = none.
+  withheldMinor           BigInt        @default(0)
+  /// MUT-1322: the percent chosen, in basis points; null when none or an amount was given.
+  withholdingRateBp       Int?
   /// MUT-572 fills it before the document is written.
   allocationNumber        String?       @db.VarChar(9)
   /// MUT-711 (ADR-273): API (requested by MTB3A) or MANUAL (requested by hand); null with no number.

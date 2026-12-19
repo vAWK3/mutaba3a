@@ -4,7 +4,8 @@ import type { CashLimits } from '../jurisdictions/pack.js';
 /**
  * MUT-1481 (ADR-534): how a receipt (400) or invoice-receipt (320) was paid, as lines. One module both stores, the
  * route, the uniform file and the PDF read, so a line means the same everywhere:
- *  - the lines add up to the document's gross, all in its currency; VAT stays on the document;
+ *  - the lines add up to the document's gross, all in its currency; VAT stays on the document; MUT-1322 (ADR-705): with
+ *    withholding they add up to gross − withheld, and the first line's Payment carries the withheld part;
  *  - each line is one Payment with the line's method;
  *  - change on cash (tendered − amount) is printed and returned, never money in, never in D120 or the ledger.
  */
@@ -12,12 +13,15 @@ import type { CashLimits } from '../jurisdictions/pack.js';
 /** The most lines one document takes (L2). */
 export const PAYMENT_LINES_MAX = 24;
 
-/** The lines an issue writes: the request's own, or one line for the gross from `payment` (every older caller). */
-export function lineInputsOf(input: Pick<IssueDocumentInput, 'payment' | 'paymentLines' | 'composed'>): IssuedPaymentLineInput[] {
+/**
+ * The lines an issue writes: the request's own, or one line for the gross from `payment` (every older caller). MUT-1322
+ * (ADR-705): with withholding the lines are the money that came in, gross − withheld.
+ */
+export function lineInputsOf(input: Pick<IssueDocumentInput, 'payment' | 'paymentLines' | 'composed' | 'withheldMinor'>): IssuedPaymentLineInput[] {
   if (input.paymentLines && input.paymentLines.length > 0) return input.paymentLines;
   if (!input.payment) return [];
   const { method, reference, receivedOn, cheque } = input.payment;
-  return [{ method, reference, receivedOn, cheque: cheque ?? null, cardLast4: null, cardIssuer: null, tenderedMinor: null, amountMinor: input.composed.grossMinor }];
+  return [{ method, reference, receivedOn, cheque: cheque ?? null, cardLast4: null, cardIssuer: null, tenderedMinor: null, amountMinor: input.composed.grossMinor - (input.withheldMinor ?? 0n) }];
 }
 
 /** The rows a document keeps: numbered from 0, each with the Payment (and cheque) the store linked it to. */
@@ -41,14 +45,15 @@ export function paymentLineRows(lines: readonly IssuedPaymentLineInput[], links:
  * A document issued before MUT-1481 (or a signed-out record saved before it): the one line its `paymentDetails` says,
  * for its gross. The Postgres backfill writes exactly this row (migration 20261212160100).
  */
-export function legacyPaymentLines(doc: Pick<IssuedDocumentRecord, 'paymentDetails' | 'grossMinor' | 'paymentId'>): IssuedPaymentLine[] {
+export function legacyPaymentLines(doc: Pick<IssuedDocumentRecord, 'paymentDetails' | 'grossMinor' | 'paymentId'> & Partial<Pick<IssuedDocumentRecord, 'withheldMinor'>>): IssuedPaymentLine[] {
   const p = doc.paymentDetails;
   if (!p) return [];
-  return [{ index: 0, method: p.method, amountMinor: doc.grossMinor, receivedOn: p.receivedOn, reference: p.reference || null, cheque: p.cheque ? { ...p.cheque } : null, cardLast4: null, cardIssuer: null, tenderedMinor: null, paymentId: doc.paymentId, chequeId: null }];
+  // MUT-1322: the one line is the money; what was withheld at source is not.
+  return [{ index: 0, method: p.method, amountMinor: doc.grossMinor - (doc.withheldMinor ?? 0n), receivedOn: p.receivedOn, reference: p.reference || null, cheque: p.cheque ? { ...p.cheque } : null, cardLast4: null, cardIssuer: null, tenderedMinor: null, paymentId: doc.paymentId, chequeId: null }];
 }
 
 /** A document's lines as every reader takes them: its own, or (a record built without them) the one `paymentDetails` says. */
-export function linesOfDocument(doc: Pick<IssuedDocumentRecord, 'paymentDetails' | 'grossMinor' | 'paymentId' | 'paymentLines'>): IssuedPaymentLine[] {
+export function linesOfDocument(doc: Pick<IssuedDocumentRecord, 'paymentDetails' | 'grossMinor' | 'paymentId' | 'paymentLines'> & Partial<Pick<IssuedDocumentRecord, 'withheldMinor'>>): IssuedPaymentLine[] {
   // A record built by hand (a test, an older caller) may come without the field.
   const own = doc.paymentLines as IssuedPaymentLine[] | undefined;
   return own && own.length > 0 ? own : legacyPaymentLines(doc);

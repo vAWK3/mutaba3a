@@ -120,3 +120,32 @@ describe('MUT-1975: a quote posts nothing', () => {
     expect(postsNewOwed(note)).toBe(false);
   });
 });
+
+describe('MUT-1322 (ADR-705): withholding tax on a 320 or 400', () => {
+  const composed = { lines: [], subtotalMinor: 1_000_000n, discountMinor: 0n, netMinor: 1_000_000n, vatRateBasisPoints: 0, vatMinor: 0n, grossMinor: 1_000_000n, pricesIncludeVat: false };
+  const receipt = (over: Partial<IssueDocumentInput> = {}) =>
+    ({ docType: 'RECEIPT', customerId: 'c1', currency: 'ILS', composed, titlePrefix: 'קבלה', documentDate: '2026-12-19', dueDate: null, payment: { method: 'BANK', reference: null, receivedOn: '2026-12-19' }, appliesToDocumentId: 'inv1', fromEntry: null, withheldMinor: 50_000n, withholdingRateBp: 500, ...over }) as IssueDocumentInput;
+
+  it('one line from `payment`: the line is the money (gross − withheld); its Payment carries the withheld part and the gross', () => {
+    const plan = ledgerPlan(receipt(), 12);
+    expect(plan.payments).toEqual([expect.objectContaining({ amountMinor: 1_000_000n, withheldMinor: 50_000n, withholdingRateBp: 500, allocate: 'applies' })]);
+  });
+
+  it('several lines: only the first Payment carries the withheld part', () => {
+    const paymentLines = [
+      { method: 'BANK' as const, reference: null, receivedOn: '2026-12-19', cheque: null, cardLast4: null, cardIssuer: null, tenderedMinor: null, amountMinor: 900_000n },
+      { method: 'CASH' as const, reference: null, receivedOn: '2026-12-19', cheque: null, cardLast4: null, cardIssuer: null, tenderedMinor: null, amountMinor: 50_000n },
+    ];
+    const plan = ledgerPlan(receipt({ paymentLines }), 12);
+    expect(plan.payments.map((p) => [p.amountMinor, p.withheldMinor ?? 0n])).toEqual([[950_000n, 50_000n], [50_000n, 0n]]);
+  });
+
+  it('no withholding: the plan is as before (no withheld fields)', () => {
+    const plain = receipt();
+    delete plain.withheldMinor;
+    delete plain.withholdingRateBp;
+    const plan = ledgerPlan(plain, 12);
+    expect(plan.payments).toEqual([expect.objectContaining({ amountMinor: 1_000_000n })]);
+    expect(plan.payments[0]).not.toHaveProperty('withheldMinor');
+  });
+});

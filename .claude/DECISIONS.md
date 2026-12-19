@@ -12371,3 +12371,16 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 4. **No second step for images** (low risk, unlike the printed identity fields). While a brand pack is still kept the write is 409 BRAND_IMPORT_PENDING (the import comes first, as for the portal).
 5. Signature and stamp slots are not opened here.
 **Consequences.** Malafat can set the logo without a person in MTB3A; a delegated token's access to this one image does not widen what it can change in the identity. Contract since API 1.499.0-mut2304.
+## ADR-705: Withholding tax is part of a payment: the whole amount settles, the lines hold the money (MUT-1322, epic MUT-1401, 2026-12-19)
+
+**Status:** Accepted (technical, MUT-1322 builder, 2026-12-19, on Basel's 2026-12-08 comment: a percent 0/5/10/other; receipts show gross, withheld, net). Number re-checked at merge.
+
+**Context.** Israeli clients often pay net of ניכוי במקור and hand over an אישור ניכוי מס במקור. The withheld part was left as Owed.
+**Decision.**
+1. `Payment.withheldMinor` (0 ≤ withheld < amount) is the part of the amount the payer withheld; money in = amount − withheld. Allocations are unchanged: the whole amount settles. `withholdingRateBp` keeps the % chosen.
+2. A 320/400 keeps `withheldMinor`; its gross is what it settles, its payment lines add up to gross − withheld, and the store posts the withheld part on the first line's Payment.
+3. A document for a captured Received takes that Received's withholding; cheque bundles and the lump sum take none (follow-up).
+4. Uniform file 1.31: C100 1224 = withheld (shekels; a foreign document's is its base gross less its base money); D120 lists money only; B100 debits WHTREC "ניכוי במקור מלקוחות" (trial-balance group 130) beside the money. Key and group are the default until the accountant confirms (MUT-2306).
+5. `GET /v1/summaries/withholding` sums POSTED payments with withholding by client and currency over a range (default this year).
+**Consequences.** The records file (local mode download) does not carry withholding yet (MUT-2307). The certificate, the issue drawer field, bundles and the lump sum are MUT-2308. Every Payment answer gains `withheld` ("0.00") and `withholdingPercent` (null), on personal profiles too: an additive API field the personal UI never shows (portal and phone offer withholding on business profiles only), so MUT-2031's personal pin takes the two fields (snapshot updated by this decision).
+

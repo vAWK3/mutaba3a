@@ -2,7 +2,8 @@
  * MUT-1156 (ADR-397): the chart of accounts the uniform file's B110 records and B100 journal share. Keys are unique per
  * profile (1403, 15 wide); none of the fixed keys can collide with a customer key (hex digits or "0"), because each
  * holds a letter beyond f. Trial-balance codes (1405) are this file's own until the accountant confirms the plan
- * (MUT-567 Q2): customers 100, money 110, expense payments 120, VAT 200/210, equity 300, income 400, expenses 500.
+ * (MUT-567 Q2): customers 100, money 110, expense payments 120, withholding 130 (MUT-1322), VAT 200/210, equity 300,
+ * income 400, expenses 500.
  */
 export interface AccountGroup {
   code: string;
@@ -21,6 +22,8 @@ export const GROUPS = {
   customers: { code: '100', name: 'לקוחות' },
   money: { code: '110', name: 'מזומן ובנק' },
   expensePayments: { code: '120', name: 'תשלומי הוצאות' },
+  /** MUT-1322 (ADR-705): tax withheld at source by clients, credited against income tax (default until the accountant confirms). */
+  withholding: { code: '130', name: 'מקדמות וניכויים' },
   vatOut: { code: '200', name: 'מע״מ עסקאות' },
   vatIn: { code: '210', name: 'מע״מ תשומות' },
   equity: { code: '300', name: 'רווח צבור' },
@@ -45,6 +48,8 @@ export const VAT_OUT = fixed('VATOUT', 'מע״מ עסקאות', GROUPS.vatOut);
 export const VAT_IN = fixed('VATIN', 'מע״מ תשומות', GROUPS.vatIn);
 export const EXPENSE_PAYMENTS = fixed('EXPPAY', 'תשלומי הוצאות', GROUPS.expensePayments);
 export const RETAINED = fixed('RETAINED', 'רווח צבור', GROUPS.equity);
+/** MUT-1322 (ADR-705): ניכוי במקור a client withheld from a payment (an asset: a credit against income tax). */
+export const WITHHOLDING_RECEIVABLE = fixed('WHTREC', 'ניכוי במקור מלקוחות', GROUPS.withholding);
 export const UNCATEGORIZED_EXPENSE = fixed('EXPNOCAT', 'הוצאות ללא סיווג', GROUPS.expenses, true);
 
 /** Income per VAT rate: INC1800 for 18%, INC0 for exempt income. */

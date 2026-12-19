@@ -1,0 +1,55 @@
+import { test, expect } from '../../support/qa';
+import { OFFICE_A, customer, office } from '../../support/portal';
+import { FakeApi, receivable } from '../../support/portalApi';
+
+/** MUT-1322 (ADR-705): withholding tax. Written with the build in sprint mode (2026-12-19), not run yet: QA runs it before the release. */
+const C1 = customer(0).id;
+const world = () =>
+  new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    clients: 1,
+    receivables: [receivable(1, { customerId: C1, gross: '10000.00', dueDate: '2026-12-30' })],
+  });
+
+async function recordWithFivePercent(api: FakeApi, page: import('@playwright/test').Page, step: (title: string, body: () => Promise<void>) => Promise<void>) {
+  const table = page.getByRole('table', { name: 'Owed' });
+  const drawer = page.getByRole('dialog', { name: /Record payment · .*10,000\.00.* left/ });
+
+  await step('Open the Owed list on a business and choose Record payment on a 10,000 entry', async () => {
+    await api.open(page, `/p/${OFFICE_A}/receivables`);
+    await table.getByRole('button', { name: /^Record payment for Client 1/ }).click();
+    await expect(drawer.getByLabel('Amount (ILS)')).toHaveValue('10000.00');
+  });
+
+  await step('Choose 5% under Withholding tax', async () => {
+    await drawer.getByRole('radio', { name: '5%' }).click();
+    await expect(drawer.getByTestId('withholding-received')).toHaveText(/Collected .*9,500\.00/);
+  });
+
+  await step('Record the payment', async () => {
+    await drawer.getByRole('button', { name: 'Record payment' }).click();
+    await expect(drawer).toHaveCount(0);
+  });
+}
+
+test('Record payment with 5% withheld settles a 10,000 Owed in full', { tag: '@portal.withholding.settle-owed' }, async ({ page, step }) => {
+  const api = world();
+  await recordWithFivePercent(api, page, step);
+  const [sent] = api.calls('POST', /^\/v1\/receivables\/[^/]+\/settle(-and-issue)?$/);
+  expect(sent!.body).toMatchObject({ amount: '10000.00', withholding: { percent: '5' } });
+  await expect(page.getByRole('table', { name: 'Owed' }).getByRole('button', { name: /^Record payment for Client 1/ })).toHaveCount(0);
+});
+
+test('Reports lists what each client withheld in the period', { tag: '@portal.withholding.report' }, async ({ page, step }) => {
+  const api = world();
+  await step('Record a payment with 5% withheld from Client 1', async () => {
+    await recordWithFivePercent(api, page, async (_title, body) => body());
+  });
+
+  await step('Open Reports for this year', async () => {
+    await api.open(page, `/p/${OFFICE_A}/reports?period=year`);
+    const card = page.getByTestId('withholding-report');
+    await expect(card.getByRole('heading', { name: 'Withholding tax' })).toBeVisible();
+    await expect(card.getByTestId('withholding-row')).toHaveText(/Client 1.*500\.00/);
+  });
+});

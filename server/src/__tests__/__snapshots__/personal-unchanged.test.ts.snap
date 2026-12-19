@@ -273,6 +273,8 @@ exports[`a personal profile reads as it did before MUT-2025 (MUT-2031) > income 
     "unallocated": "80.00",
     "updatedAt": "<at>",
     "version": 1,
+    "withheld": "0.00",
+    "withholdingPercent": null,
   },
   "payments": {
     "items": [
@@ -314,6 +316,8 @@ exports[`a personal profile reads as it did before MUT-2025 (MUT-2031) > income 
         "unallocated": "80.00",
         "updatedAt": "<at>",
         "version": 1,
+        "withheld": "0.00",
+        "withholdingPercent": null,
       },
       {
         "allocated": "20.00",
@@ -364,6 +368,8 @@ exports[`a personal profile reads as it did before MUT-2025 (MUT-2031) > income 
         "unallocated": "0.00",
         "updatedAt": "<at>",
         "version": 2,
+        "withheld": "0.00",
+        "withholdingPercent": null,
       },
     ],
     "nextCursor": null,

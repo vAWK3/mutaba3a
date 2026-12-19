@@ -94,6 +94,18 @@ describe('buildUniformFile', () => {
     expect([...file.bkmv].every((b) => b === 0x0d || b === 0x0a || (b >= 0x20 && b < 0x7f) || (b >= 0xe0 && b <= 0xfa))).toBe(true);
   });
 
+  it('MUT-1322 (ADR-705): a receipt with withholding: C100 1224 holds what was withheld, D120 the money, 1223 the gross', () => {
+    const receipt = doc('RECEIPT', 11, { lines: [line('תשלום', 1_000n, 10_000)] });
+    const withheld = { ...receipt, withheldMinor: shekels(500), paymentLines: [{ index: 0, method: 'BANK' as const, amountMinor: shekels(9_500), receivedOn: '2026-03-10', reference: null, cheque: null, cardLast4: null, cardIssuer: null, tenderedMinor: null, paymentId: null, chequeId: null }] };
+    const bkmv = lines(buildUniformFile(input([withheld, doc('RECEIPT', 12)])).bkmv);
+    const [c100, plain] = bkmv.filter((l) => code(l) === 'C100');
+    expect(signed(field(c100!, 348, 15))).toBe(shekels(10_000));
+    expect(signed(field(c100!, 363, 12))).toBe(shekels(500));
+    expect(signed(field(plain!, 363, 12))).toBe(0n);
+    const d120 = bkmv.find((l) => code(l) === 'D120')!;
+    expect(signed(field(d120, 104, 15))).toBe(shekels(9_500));
+  });
+
   it('AC2: INI counts match BKMVDATA, record numbers run from 1, and the primary id is the same in three places', () => {
     const file = buildUniformFile(
       input([

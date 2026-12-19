@@ -73,6 +73,8 @@ export type UniformFileDocument = Pick<
   | 'id' | 'docType' | 'number' | 'documentDate' | 'issuedAt' | 'subtotalMinor' | 'discountMinor' | 'netMinor'
   | 'vatRateBasisPoints' | 'vatMinor' | 'grossMinor' | 'customerId' | 'customer' | 'originalId' | 'paymentDetails' | 'lines' | 'paymentLines' | 'paymentId'
 > &
+  // MUT-1322 (ADR-705): a 320/400's withholding tax (absent on documents built by hand and before it).
+  Partial<Pick<IssuedDocumentRecord, 'withheldMinor'>> &
   // MUT-1867 (MUT-667): a foreign-currency document's frozen shekel figures (absent on documents built by hand).
   Partial<Pick<IssuedDocumentRecord, 'currency' | 'baseCurrency' | 'fxRate' | 'netBaseMinor' | 'vatBaseMinor' | 'grossBaseMinor'>> & {
   /** MUT-1156: a credit note's refund, whose money went back. */
@@ -104,6 +106,7 @@ export function withoutAmounts(doc: UniformFileDocument): UniformFileDocument {
     subtotalMinor: 0n, discountMinor: 0n, netMinor: 0n, vatRateBasisPoints: 0, vatMinor: 0n, grossMinor: 0n,
     netBaseMinor: null, vatBaseMinor: null, grossBaseMinor: null, baseCurrency: null, fxRate: null,
     lines: doc.lines.map((l) => ({ ...l, unitPriceMinor: 0n, discountMinor: 0n, netMinor: 0n, pricesIncludeVat: false, vatRateBasisPoints: 0, vatMinor: 0n, netBaseMinor: null })),
+    withheldMinor: 0n,
   };
 }
 
@@ -470,7 +473,8 @@ export function writeDocument(out: RecordSink, doc: UniformFileDocument, input: 
       // MUT-1867 (MUT-667): a foreign-currency document's own total (two implied decimals) and its ISO code; the shekel
       // fields below hold the frozen shekel figures. [unverified against the 1.31 PDF: the simulator run is the proof]
       ...(doc.foreign ? { 1217: twoDecimals(doc.foreign.grossMinor, doc.foreign.currency), 1218: doc.foreign.currency } : {}),
-      1219: doc.subtotalMinor, 1220: -doc.discountMinor, 1221: doc.netMinor, 1222: doc.vatMinor, 1223: doc.grossMinor, 1224: 0n,
+      // MUT-1322 (ADR-705): 1224 is the withholding tax (סכום הניכוי במקור); 1223 stays the document's gross and D120 the money.
+      1219: doc.subtotalMinor, 1220: -doc.discountMinor, 1221: doc.netMinor, 1222: doc.vatMinor, 1223: doc.grossMinor, 1224: doc.withheldMinor ?? 0n,
       // MUT-1925: no allocation number here; 1.31 has no field for it (see the C100 note in layout.ts).
       1225: customerKey(doc), 1230: date,
     },

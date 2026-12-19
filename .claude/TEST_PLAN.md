@@ -7002,3 +7002,10 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Portal/site: `src/lib/analytics/__tests__/siteAcquisition.test.ts`, `src/hosted/pages/auth/__tests__/SignupAcquisition.test.tsx`, `src/pages/landing/__tests__/signupDoor.test.ts` (+ LandingPage/PricingSection link expectations), `src/content/__tests__/download-config.test.ts` (Play referrer, MUT-2267); contract pin 2.211.0.
 - Release QA: `@portal-selfservice.signup.site-acquisition` (written, not run).
 - MUT-2075 (one welcome for a card-trial sign-up): `server/src/email/__tests__/trial-welcome.test.ts` (one welcome with the trial, none when already welcomed, replay, flag off, non-trial changes, Stripe unreadable, never the webhook's failure), `welcome-template.test.ts` (trial rows in ar/en/he, absent without a trial), `receipts-address-mail.test.ts` (a trial sends nothing there; upgrade-confirmed unchanged), template tests no longer list `paid-trial-welcome`. Release QA: `@portal-selfservice.mail.welcome-card-trial` (manual, written, not run).
+
+## MUT-1322 withholding tax
+- Server unit: `issuing/__tests__/withholding.test.ts`, `ledger-plan.test.ts`, `payment-lines.test.ts`, `pdf/__tests__/payment-lines.test.ts` (MUT-1322 block), `uniform-file/__tests__/{journal,export}.test.ts`, `summaries/__tests__/withholding.test.ts`.
+- Server routes: `__tests__/routes-withholding.test.ts` (AC1 10,000 / 500 / 9,500 settled, settle, settle-and-issue 320, lines total, refusals, AC2 report); `__tests__/uniform-file-fixture-withholding.test.ts` (AC3 fixture, writes the simulator files).
+- Portal: `components/__tests__/{withholding.test.ts,RecordPaymentDrawer.withholding.test.tsx}`, `pages/views/__tests__/WithholdingCard.test.tsx`.
+- Release QA: `@portal.withholding.settle-owed`, `@portal.withholding.report`, phone `ios.recent.withholding` (written, not run).
+

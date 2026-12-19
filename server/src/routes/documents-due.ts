@@ -374,6 +374,8 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
       // MUT-1443: a cheque prints on the receipt (and is recorded with the payment it posts).
       payment: { method: body.method ?? 'CASH', receivedOn: body.paidAt ? pastMoneyDate(body.paidAt, today, 'paidAt') : today, ...(body.cheque ? { cheque: { number: body.cheque.number, bankCode: body.cheque.bankCode, branch: body.cheque.branch, account: body.cheque.account, maturityOn: body.cheque.maturityOn } } : {}) },
       pricesIncludeVat: true,
+      // MUT-1322 (ADR-705): the receipt carries what the client withheld at source; its payment line is the rest.
+      ...(body.withholding ? { withholding: body.withholding } : {}),
       lines: [{ description: owed.title?.trim() || DEFAULT_LINE_DESCRIPTION[language], kind: 'SERVICE', quantity: '1', unitPrice: formatMoney({ minor: amountMinor, currency: base }), pricesIncludeVat: true }],
     } as IssueRequest;
     const { document: receipt } = await issueOne(c, organization, request, paymentDocumentKey(key, owed.id));

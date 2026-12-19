@@ -1634,6 +1634,18 @@
       "clientInMalafat": "Not listed? Add the client in Malafat.",
       "clientInMalafatReceived": "Not listed? Add the client in Malafat, or leave it empty and link it later."
     },
+    "withholding": {
+      "label": "Withholding tax",
+      "none": "None",
+      "other": "Other",
+      "percent": "Withholding tax percent",
+      "received": "Collected {amount}",
+      "invalid": "Enter a percent above 0 and below 100",
+      "report": {
+        "title": "Withholding tax",
+        "noClient": "No client"
+      }
+    },
     "settle": {
       "record": "Record payment",
       "titleLeft": "Record payment · {amount} left",

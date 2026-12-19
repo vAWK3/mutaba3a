@@ -3187,3 +3187,6 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 - Entity homes. `pages/expenses/VendorPage.tsx`: a supplier's page (Ledger, Documents, Details). `components/paymentAccounts/PaymentAccountsSection.tsx`: the Payment accounts settings section and one account's page (reuses `AccountPane` from `PaymentAccountLine.tsx`). `pages/views/ClientMatters.tsx`: the client's Matters tab and its read-only matter drawer. Pure parts in `data/entityHomes.ts`; `useEntityExpenses` in `data/expenseQueries.ts`.
 ## Customer step (MUT-1956, ADR-705)
 - No new component: the step is `IssueDocumentDrawer`'s client field (Skip, folded «Private sale», Add the client to the income row). Rules and analytics values in `src/hosted/data/customerStep.ts` (`customerSkipAllowed`, `customerStepDocType`, `buyerStepOf`). `ClientPicker` gains `onTyped(hasText)` (analytics only, never the text). `api.linkPaymentClient` writes the chosen client to a no-client Received.
+## WithholdingField, WithholdingCard (MUT-1322)
+- `src/hosted/components/WithholdingField.tsx`: Withholding tax on a payment (None, 5%, 10%, Other %) with the Collected line; rules in `components/withholding.ts`. `pages/views/WithholdingCard.tsx`: Reports' withholding per client (`data/withholdingQueries.ts`).
+

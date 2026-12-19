@@ -36,7 +36,7 @@ Sources: planner settlements (`.claude/designs/mut-2025/settlements.md`), offici
 | Income on a business profile (S6, S7) | 13 |
 | Expenses and bills (S8) | 14 |
 | Documents (official names: S1 to S5) | 27 |
-| VAT and tax | 19 |
+| VAT and tax | 21 |
 | Business types | 6 |
 | Accountant register (accountant surfaces only: S9) | 13 |
 | Accountant desk and sharing | 14 |
@@ -292,7 +292,7 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | quote-issued | Issued | صدر | הופקה | common | - | none: product word | ar: حُوِّل · he: הומרה, הומרו · en: Converted | - | A quote with nothing left to issue. Hebrew filter chips take the plural: הופקו. |
 | purchase-tax-invoice | Purchase tax invoice | فاتورة ضريبية للمشتريات | חשבונית מס רכש | accountant | - | uniform file code 700 <https://www.gov.il/BlobFolder/service/registration-software-designed-managing-computerized-accounting-system/he/Service_Pages_Income_tax_horaot-131.pdf> | - | - | Accountant exports only (S8). |
 
-### VAT and tax (19)
+### VAT and tax (21)
 
 | id | en | ar | he | register | ar source | official source | replaces (ships today) | avoid | note |
 |---|---|---|---|---|---|---|---|---|---|
@@ -315,6 +315,8 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | vat-file-number | VAT file number | رقم ملف ضريبة القيمة المضافة | מספר תיק מע״מ | common | - | gov.il | - | - |  |
 | dealer-or-company-number | VAT file or company number | رقم المشتغل أو رقم الشركة | מספר עוסק או ח.פ. | common | - | none: product word | ar: رقم الملف الضريبي أو الشركة · he: מספר עוסק או תאגיד, מספר עוסק או חברה, מספר עוסק או מספר תאגיד, מספר עוסק או ח״פ | - | Five wordings for one field (open item mut-1406). |
 | id-number (P) | ID number | رقم الهوية | מספר זהות | common | - | Population registry | - | - | With a passport: رقم الهوية أو جواز السفر / מספר זהות או דרכון. |
+| withholding-tax | Withholding tax | اقتطاع الضريبة من المصدر | ניכוי במקור | common | T3 | Income Tax Ordinance s.164; uniform file 1.31 C100 1224 | - | - | MUT-1322 (ADR-705): the part of a payment the client kept and paid to the Tax Authority; a percent (5%, 10% or another). Arabic «اقتطاع» as Jordan's income tax law; «خصم» stays the credit word. Draft until Basel approves. |
+| withholding-certificate | Withholding tax certificate | شهادة اقتطاع الضريبة من المصدر | אישור ניכוי מס במקור | common | T4 | Tax Authority (Basel, 2026-12-08) | - | - | MUT-1322: what a client gives with the rate it withholds. Draft until Basel approves. |
 
 ### Business types (6)
 

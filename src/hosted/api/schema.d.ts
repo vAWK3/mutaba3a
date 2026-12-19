@@ -20906,6 +20906,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/summaries/withholding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Withholding tax (ניכוי במקור) per client over a period
+         * @description MUT-1322 (ADR-705): what each client withheld at source from its payments, per currency (never summed across currencies), with the gross those payments settled; POSTED payments dated in the range. Defaults to this calendar year. For the annual return: withheld tax is a credit against income tax.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Inclusive; defaults to 1 January of this year (organization timezone). A real date (422 DATE_INVALID). */
+                    from?: string;
+                    /** @description Inclusive; defaults to 31 December of from's year. Not before from (422 END_BEFORE_START); within 13 calendar months of from's month (422 RANGE_TOO_LONG). */
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Withholding per client */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WithholdingSummary"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/summaries/customers/{customerId}": {
         parameters: {
             query?: never;
@@ -77730,6 +77810,10 @@ export interface components {
             currency: components["schemas"]["Currency"];
             /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
             amount: string;
+            /** @description MUT-1322 (ADR-705): the part of `amount` the payer withheld at source; the money that came in is amount − withheld. "0.00" when none. Since 1.501.0-mut1322. */
+            withheld: string;
+            /** @description MUT-1322: the percent chosen ("5"); null when none, or an amount was given. Since 1.501.0-mut1322. */
+            withholdingPercent: string | null;
             /** @description Applied to receivables, plus (MUT-643) what credit notes refunded from it */
             allocated: string;
             /** @description MUT-643: what credit notes gave back to the client from this payment (counted in allocated). Since 1.137.0-mut643. */
@@ -77929,6 +78013,7 @@ export interface components {
             cheque?: components["schemas"]["ChequeInput"];
             /** @description MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true. */
             offerAfterSaving?: boolean;
+            withholding?: components["schemas"]["WithholdingInput"];
         };
         /** @description MUT-1443: method CHEQUE only: its details, saved with the payment in one write. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
         ChequeInput: {
@@ -77970,6 +78055,14 @@ export interface components {
              * @description The reading that filled the fields (MUT-1478), for accuracy counts.
              */
             readId?: string | null;
+        };
+        /** @description MUT-1322 (ADR-705): what the payer withheld at source and paid to the Tax Authority (ניכוי במקור). The payment's whole amount settles; the money that came in is amount − withheld. 422 WITHHOLDING_INVALID (bad percent, nothing, or all of it). Since 1.501.0-mut1322. */
+        WithholdingInput: {
+            /** @description Above 0 and below 100, at most two decimals ("5", "10", "7.5"); of the payment's amount, half up to the minor unit. */
+            percent: string;
+        } | {
+            /** @description The amount withheld, above 0 and below the payment's amount. */
+            amount: string;
         };
         AllocationPreviewResponse: {
             /** Format: uuid */
@@ -78251,6 +78344,25 @@ export interface components {
             change: string;
             /** @description What clients owed at the end of `to`, on the same terms as openingBalance. */
             closingBalance: string;
+        };
+        /** @description MUT-1322 (ADR-705): withholding tax (ניכוי במקור) per client and currency, from the POSTED payments dated in the range; for the annual return. Since 1.501.0-mut1322. */
+        WithholdingSummary: {
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            from: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            to: string;
+            rows: {
+                /** Format: uuid */
+                customerId: string | null;
+                /** @description The client's name now; null with no client. */
+                customerName: string | null;
+                currency: components["schemas"]["Currency"];
+                /** @description What the client withheld at source over the range. */
+                withheld: string;
+                /** @description The gross those payments settled (withheld included). */
+                settled: string;
+                payments: number;
+            }[];
         };
         CustomerSummary: {
             /** Format: uuid */
@@ -80687,6 +80799,7 @@ export interface components {
                     maturityOn: string;
                 };
             };
+            withholding?: components["schemas"]["WithholdingInput"] & unknown;
             /** @description MUT-1481 (ADR-534): an invoice-receipt or a receipt paid in several ways: 1–24 lines, each its own Received with its own method. Not with `payment` (422 PAYMENT_OR_PAYMENTS) nor with a `fromEntry` (the entry says how it was paid). The amounts add up to the document's gross (422 PAYMENT_LINES_TOTAL, `details.gross`); VAT stays on the document. More than one line is 422 PAYMENT_LINES_OFF while PAYMENT_LINES is off. Per line (`field` payments[i].…): CHEQUE needs its `cheque` (422 CHEQUE_DETAILS_REQUIRED), OTHER its `reference` (422 REFERENCE_REQUIRED), only CARD takes `cardLast4`/`cardIssuer` and only CASH `tendered` (422 FIELD_NOT_ALLOWED_FOR_METHOD), `tendered` is at least the amount (422 TENDERED_BELOW_AMOUNT). Since 1.408.0-mut1481. */
             payments?: components["schemas"]["IssuePaymentLine"][];
             /** @description A discount on the whole document, in the document's terms (VAT included or not) */
@@ -81186,6 +81299,10 @@ export interface components {
                     maturityOn: string;
                 };
             } | null;
+            /** @description MUT-1322 (ADR-705): a 320/400's withholding tax; its payment lines hold gross − withheld. "0.00" when none, and on other types. Since 1.501.0-mut1322. */
+            withheld: string;
+            /** @description MUT-1322: the percent chosen ("5"); null when none, or an amount was given. Since 1.501.0-mut1322. */
+            withholdingPercent: string | null;
             /** @description MUT-1481 (ADR-534): how an invoice-receipt or receipt was paid, one line per Received, adding up to the gross; empty on other types. Documents issued before read back one line. Since 1.408.0-mut1481. */
             paymentLines: components["schemas"]["IssuedPaymentLine"][];
             allocationNumber: string | null;
@@ -81940,6 +82057,7 @@ export interface components {
             cheque?: components["schemas"]["ChequeInput"];
             /** @description MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true. */
             offerAfterSaving?: boolean;
+            withholding?: components["schemas"]["WithholdingInput"];
             /** @description Issue the payment’s document in the same step (default true). false records the payment only; the document waits in To issue. */
             issue?: boolean;
         };

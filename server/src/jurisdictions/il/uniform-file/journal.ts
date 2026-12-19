@@ -2,7 +2,7 @@ import type { PaymentMethod } from '../../../repositories/ports.js';
 import { isNoMoneyDocType, type DealerType, type StatutoryDocType } from '../../../issuing/types.js';
 import { ilStatutoryCode as statutoryCode } from '../documents.js';
 import {
-  BANK, CASH, EXPENSE_PAYMENTS, UNCATEGORIZED_EXPENSE, VAT_IN, VAT_OUT, customerKeyOf, expenseAccount, incomeAccount,
+  BANK, CASH, EXPENSE_PAYMENTS, UNCATEGORIZED_EXPENSE, VAT_IN, VAT_OUT, WITHHOLDING_RECEIVABLE, customerKeyOf, expenseAccount, incomeAccount,
   type BookAccount,
 } from './accounts.js';
 import type { UniformFileDocument } from './export.js';
@@ -18,6 +18,8 @@ import { linesOfDocument } from '../../../issuing/payment-lines.js';
  *                          receipt stands on no Owed and is settled; with the receipt's Dr cash / Cr customer the income
  *                          is counted once, by the 305.
  *  - 400 receipt:          Dr cash or bank / Cr customer; an exempt dealer (no invoices) Cr exempt income instead.
+ *  - MUT-1322 (ADR-705):   on a 320 or 400, what the client withheld at source is Dr the withholding account (WHTREC) beside
+ *                          the money; the credit side is the document's gross as before.
  *  - 330 credit note:      the income and VAT reversed against the customer (nothing when its tax invoice never posted income);
  *                          a refund (`refunds`) then Dr customer / Cr cash or bank.
  *  - 300 payment request:  nothing.
@@ -160,11 +162,19 @@ function documentEntry(doc: UniformFileDocument, input: JournalInput, accounts: 
     accounts.set(account.key, account);
     lines.push({ account: account.key, side, minor });
   };
-  /** MUT-1481: a 320's or 400's money, one debit per payment line on its method's account (change on cash never counts). */
+  /**
+   * MUT-1481: a 320's or 400's money, one debit per payment line on its method's account (change on cash never counts).
+   * MUT-1322 (ADR-705): what the client withheld at source is debited to the withholding account beside the money.
+   */
   const paidLines = (side: Side) => {
-    const lines = linesOfDocument(doc);
-    if (lines.length === 0) return moneyLine(side, doc.grossMinor, undefined);
-    for (const line of lines) moneyLine(side, line.amountMinor, line.method);
+    const withheld = doc.withheldMinor ?? 0n;
+    const paid = linesOfDocument(doc);
+    if (paid.length === 0) moneyLine(side, doc.grossMinor - withheld, undefined);
+    for (const line of paid) moneyLine(side, line.amountMinor, line.method);
+    if (withheld > 0n) {
+      accounts.set(WITHHOLDING_RECEIVABLE.key, WITHHOLDING_RECEIVABLE);
+      lines.push({ account: WITHHOLDING_RECEIVABLE.key, side, minor: withheld });
+    }
   };
   const vatLine = (side: Side) => {
     accounts.set(VAT_OUT.key, VAT_OUT);
