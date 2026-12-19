@@ -8517,7 +8517,7 @@ export const IssueDocumentRequestSchema = z
       })
       .optional()
       .openapi({ description: 'An invoice-receipt or a receipt: how the money came in, as one line for the whole amount. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED without `cheque` (MUT-1443); issuing from a Received paid by cheque takes the cheque recorded with it. MUT-1481: send `payments` instead for several lines (not both: 422 PAYMENT_OR_PAYMENTS).' }),
-    withholding: withholdingInput.openapi({ description: `MUT-1322 (ADR-705): an invoice-receipt or receipt: the withholding tax the client kept, of the document's gross. The payment lines (or the one \`payment\`) then hold gross − withheld (422 PAYMENT_LINES_TOTAL). Only on 320/400 (422 WITHHOLDING_NOT_ALLOWED); not with a \`fromEntry\` (the Received's own withholding is used: 422 WITHHOLDING_FROM_ENTRY) nor a cheque bundle. Since 1.501.0-mut1322.` }),
+    withholding: withholdingInput.openapi({ description: `MUT-1322 (ADR-705): an invoice-receipt or receipt: the withholding tax the client kept, of the document's gross. The payment lines (or the one \`payment\`) then hold gross − withheld (422 PAYMENT_LINES_TOTAL). Only on 320/400, not with a \`fromEntry\` (the Received's own withholding is used) nor a cheque bundle: else 422 FIELD_NOT_ALLOWED_FOR_TYPE, field withholding. Since 1.501.0-mut1322.` }),
     payments: z
       .array(IssuePaymentLineRequestSchema)
       .min(1)

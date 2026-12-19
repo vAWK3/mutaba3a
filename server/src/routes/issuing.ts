@@ -929,13 +929,13 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
 
   /**
    * MUT-1322 (ADR-705): a 320/400's withholding tax, of its gross. From a captured Received: that Received's own (a lump
-   * sum's share takes none). Refused: on another type (WITHHOLDING_NOT_ALLOWED), with an entry or a bundle
-   * (WITHHOLDING_FROM_ENTRY), or a bad percent or amount (WITHHOLDING_INVALID).
+   * sum's share takes none). Refused: on another type, with an entry or a bundle (FIELD_NOT_ALLOWED_FOR_TYPE, field
+   * `withholding`), or a bad percent or amount (WITHHOLDING_INVALID).
    */
   function withholdingOfIssue(body: IssueBody, grossMinor: bigint, fromPayment: PaymentRecord | null): Withholding | null {
     if (body.withholding) {
-      if (!withholdingAllowedOn(body.docType)) throw validationError('WITHHOLDING_NOT_ALLOWED', 'Only a receipt or a tax invoice/receipt carries withholding tax', { field: 'withholding' });
-      if (body.fromEntry || body.fromBundle) throw validationError('WITHHOLDING_FROM_ENTRY', 'A document for a recorded payment takes that payment’s withholding', { field: 'withholding' });
+      if (!withholdingAllowedOn(body.docType)) throw validationError('FIELD_NOT_ALLOWED_FOR_TYPE', 'Only a receipt or a tax invoice/receipt carries withholding tax', { field: 'withholding' });
+      if (body.fromEntry || body.fromBundle) throw validationError('FIELD_NOT_ALLOWED_FOR_TYPE', 'A document for a recorded payment takes that payment’s withholding', { field: 'withholding' });
       return withholdingFromBody(body.withholding, grossMinor, (text) => parseAmount(text, body.currency as Currency, 'withholding.amount'), withholdingInvalid);
     }
     const withheldMinor = fromPayment?.withheldMinor ?? 0n;

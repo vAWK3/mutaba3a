@@ -80,7 +80,7 @@ describe('withholding tax (MUT-1322)', () => {
     const w = await world(h);
     const lines = [{ description: 'Work', kind: 'SERVICE', quantity: '1', unitPrice: '1000.00', pricesIncludeVat: true }];
     const reason = async (res: Response) => ((await read(res)).error?.details as { reason?: string } | undefined)?.reason;
-    expect(await reason(await issue(h, w, { docType: 'TAX_INVOICE', customerId: w.nour.id, lines, withholding: { percent: '5' } }))).toBe('WITHHOLDING_NOT_ALLOWED');
+    expect(await reason(await issue(h, w, { docType: 'TAX_INVOICE', customerId: w.nour.id, lines, withholding: { percent: '5' } }))).toBe('FIELD_NOT_ALLOWED_FOR_TYPE');
     for (const withholding of [{ percent: '0' }, { percent: '100' }, { percent: '5.555' }, { amount: '1000.00' }]) {
       expect(await reason(await issue(h, w, { docType: 'RECEIPT', customerId: w.nour.id, lines, withholding, payment: { method: 'CASH', receivedOn: '2026-11-06' } }))).toBe('WITHHOLDING_INVALID');
     }
