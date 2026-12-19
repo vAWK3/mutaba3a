@@ -70,7 +70,7 @@ describe('landing CSS', () => {
   it.each([
     ['.hero-cta-primary:active', 'HeroSection.css'],
     ['.landing-header-cta[data-visible="true"]:active', 'LandingPage.css'],
-    ['.landing-lang-toggle:active', 'LandingPage.css'],
+    ['.landing-lang-option:active', 'LandingPage.css'],
     ['a.landing-get-it-option:active', 'LandingPage.css'],
     ['a.landing-phone-store:active', 'LandingPage.css'],
   ])('presses %s in with the brand press tokens', (selector, fileName) => {

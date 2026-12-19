@@ -50,14 +50,15 @@ describe('prerendered pages (MUT-691)', () => {
     expect(prerenderedPageProblems(page.replace(/<html[^>]*>/, '<html>'), ORIGIN)).toContain('<html> has no lang and dir');
   });
 
-  it('structured data (MUT-693): a help page needs one Article and one BreadcrumbList, never FAQPage or HowTo', () => {
+  it('structured data (MUT-693): a help page needs one Article and one BreadcrumbList, never HowTo (FAQPage is allowed over visible answers, ADR-660)', () => {
     const block = (type: string) => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': type })}</script>`;
     const helpHead = { ...pageHead({ ...PAGE, path: '/help/x' }, 'en', ORIGIN, TEXT), jsonLd: [] };
     const help = (...types: string[]) =>
       prerenderedHtml(SHELL, { rootHtml: '<main><h1>a</h1></main>', stylesheets: [], head: { ...helpHead, jsonLd: types.map((t) => JSON.parse(block(t).replace(/<[^>]*>/g, ''))) } });
     expect(prerenderedPageProblems(help('Article', 'BreadcrumbList'), ORIGIN)).toEqual([]);
     expect(prerenderedPageProblems(help('Article'), ORIGIN)).toContain('a help page needs exactly one JSON-LD BreadcrumbList, has 0');
-    expect(prerenderedPageProblems(help('Article', 'BreadcrumbList', 'FAQPage'), ORIGIN)).toContain('JSON-LD FAQPage is not allowed');
+    expect(prerenderedPageProblems(help('Article', 'BreadcrumbList', 'HowTo'), ORIGIN)).toContain('JSON-LD HowTo is not allowed');
+    expect(prerenderedPageProblems(help('Article', 'BreadcrumbList', 'FAQPage'), ORIGIN)).toEqual([]);
   });
 
   it('reads every sitemap URL back, unescaped', () => {

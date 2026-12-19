@@ -1,0 +1,22 @@
+{
+  "kind": "product",
+  "status": "reviewed",
+  "ar": {
+    "q": "أين تُحفظ بياناتي؟",
+    "a": "تُحفظ بياناتك على خوادم متابعة، خلف تسجيل دخولك، مع نسخة احتياطية كل يوم. لا يراها غيرك إلا من تدعوه أنت، كمحاسبك. وتُقرأ إيصالاتك على خوادمنا، ولا تُرسل لقراءة ثانية في الاتحاد الأوروبي إلا إذا فعّلت ذلك من الإعدادات."
+  },
+  "en": {
+    "q": "Where is my data stored?",
+    "a": "Your data is kept on MTB3A servers, behind your sign-in, and backed up every day. Nobody else sees it except people you invite, such as your accountant. Your receipts are read on our own servers, and they go for a second reading in the EU only if you turn that on in Settings."
+  },
+  "he": {
+    "q": "איפה נשמרים הנתונים שלי?",
+    "a": "הנתונים שלכם נשמרים בשרתים של MTB3A, מאחורי הכניסה לחשבון, עם גיבוי יומי. אף אחד אחר לא רואה אותם, חוץ ממי שאתם מזמינים, כמו רואה החשבון. הקבלות שלכם נקראות בשרתים שלנו, ועוברות קריאה שנייה באיחוד האירופי רק אם הפעלתם זאת בהגדרות."
+  },
+  "sources": [],
+  "reviewer": null,
+  "lastReviewed": "2026-12-18",
+  "linksTo": {
+    "section": "features"
+  }
+}

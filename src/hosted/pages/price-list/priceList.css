@@ -5,19 +5,19 @@
 .hp-price-list-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .hp-price-list-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); inline-size: 100%; min-block-size: 56px; padding-block: var(--space-2); background: none; border: 0; border-block-end: 1px solid var(--border); color: inherit; text-align: start; font: inherit; }
 button.hp-price-list-row { cursor: pointer; }
-.hp-price-list-main { display: flex; flex-direction: column; gap: 2px; min-inline-size: 0; flex: 1; }
-.hp-price-list-price { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hp-price-list-main { display: flex; flex-direction: column; gap: var(--space-1); min-inline-size: 0; flex: 1; }
+.hp-price-list-price { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hp-price-item { display: flex; flex-direction: column; gap: var(--space-3); }
 .hp-price-item-money { display: grid; grid-template-columns: 1fr 120px; gap: var(--space-3); }
 .hp-line-desc { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
 .hp-line-desc > .field, .hp-line-desc > div:first-child { inline-size: 100%; }
-.hp-line-desc-list { position: absolute; inset-inline: 0; inset-block-start: 100%; z-index: 5; list-style: none; margin: 0; padding: var(--space-1); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-md); max-block-size: 260px; overflow: auto; }
+.hp-line-desc-list { position: absolute; inset-inline: 0; inset-block-start: 100%; z-index: 5; list-style: none; margin: 0; padding: var(--space-1); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-3); max-block-size: 260px; overflow: auto; }
 .hp-line-desc-option { display: flex; justify-content: space-between; gap: var(--space-2); align-items: center; min-block-size: 44px; padding-inline: var(--space-2); border-radius: var(--radius-sm); cursor: pointer; }
 .hp-line-desc-option[aria-selected='true'], .hp-line-desc-option:hover { background: var(--surface-hover, var(--border)); }
 .hp-line-desc-chip { color: var(--muted); font-size: var(--text-label); white-space: nowrap; }
 .hp-issue-order-ref { margin-block: var(--space-2); }
 .hp-save-next { display: flex; flex-direction: column; gap: var(--space-3); }
-.hp-save-next-title { margin: 0; font-size: var(--text-body-lg, 1.125rem); }
+.hp-save-next-title { margin: 0; font-size: var(--text-headline); }
 .hp-save-next-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .hp-save-next-row { display: flex; align-items: center; gap: var(--space-3); min-block-size: 48px; border-block-end: 1px solid var(--border); cursor: pointer; }
 .hp-save-next-name { flex: 1; min-inline-size: 0; }

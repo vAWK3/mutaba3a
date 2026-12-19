@@ -77,7 +77,7 @@ test('signed in, the portal opens on home: an Add lane beside what is waiting, a
 
   await step('The Waiting lane: receipts to review as cards, overdue clients by name, most late first', async () => {
     await expect(toReview(page).getByRole('listitem')).toHaveCount(2);
-    await expect(toReview(page).getByText('2 receipts to review')).toBeAttached();
+    await expect(toReview(page).getByText('2 documents to review')).toBeAttached();
     expect(api.last('GET', /^\/v1\/receipts$/)?.query.get('limit')).toBe('8');
     const people = overdue(page).getByRole('listitem');
     await expect(people).toHaveCount(2);
@@ -135,16 +135,16 @@ test('drop or pick receipts on home: they land in To review with the gallery’s
 
   await step('Add receipt: a text file is refused before anything is sent', async () => {
     await page.getByTestId('home-receipt-input').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
-    await expect(page.getByRole('alert').filter({ hasText: 'notes.txt: receipts must be a PDF, JPEG or PNG file.' })).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: 'notes.txt: documents must be a PDF, JPEG or PNG file.' })).toBeVisible();
     expect(api.calls('POST', /^\/v1\/receipts\/uploads$/)).toHaveLength(0);
   });
 
   await step('Add receipt: a PNG is started, PUT to the bucket and completed, and lands in To review', async () => {
     await page.getByTestId('home-receipt-input').setInputFiles({ name: 'taxi.png', mimeType: 'image/png', buffer: Buffer.from('89504e470d0a1a0a', 'hex') });
-    await expect(page.getByText('1 receipt added to To review')).toBeVisible();
+    await expect(page.getByText('1 document added to To review')).toBeVisible();
     expect(api.last('POST', /^\/v1\/receipts\/uploads$/)?.body).toMatchObject({ filename: 'taxi.png', mimeType: 'image/png' });
     expect(api.storage.some((r) => r.method === 'PUT' && r.url.includes('/upload/'))).toBe(true);
-    await expect(toReview(page).getByText('2 receipts to review')).toBeAttached();
+    await expect(toReview(page).getByText('2 documents to review')).toBeAttached();
   });
 
   await step('Drop a PDF on the drop zone: it lands too', async () => {
@@ -156,7 +156,7 @@ test('drop or pick receipts on home: they land in To review with the gallery’s
     const zone = addLane(page).getByText('Drop documents here');
     await zone.dispatchEvent('dragover', { dataTransfer: files });
     await zone.dispatchEvent('drop', { dataTransfer: files });
-    await expect(toReview(page).getByText('3 receipts to review')).toBeAttached();
+    await expect(toReview(page).getByText('3 documents to review')).toBeAttached();
     expect(api.calls('POST', /^\/v1\/receipts\/uploads$/)).toHaveLength(2);
   });
 });
@@ -264,7 +264,7 @@ test('Save an expense: the scan tip arrives as a card after Done, not a dialog, 
   await step('Open Home, then Spent through the pill, and choose Record expense', async () => {
     await api.open(page, HOME);
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Expenses' }).click();
-    await page.getByRole('tablist', { name: 'Expenses views' }).getByRole('tab', { name: 'Documents' }).click(); // it opens on To review while receipts wait
+    await page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: 'Documents' }).click(); // it opens on To review while receipts wait
     await page.getByRole('button', { name: 'Record expense' }).first().click();
     await expect(page.getByRole('dialog', { name: 'Record expense' })).toBeVisible();
   });

@@ -3,7 +3,7 @@ import type { BrandLocale, BrandPageLayout, BrandSocialLinks, BusinessBrandRecor
 /**
  * MUT-1883 (ADR-542, D3): the business profile's brand before its first save. The page layout is Malafat's own default
  * (A4, margins 2.5 / 2.5 / 2.0 / 2.0 cm, Noto Sans, 11 pt, line height 1.6, STANDARD headings): stored and returned so
- * Malafat reads one profile; MTB3A's PDFs keep their fixed layout and nobody edits it yet (MUT-2105).
+ * Malafat reads one profile. MTB3A prints its own layout until an owner saves one (`pageLayoutCustomised`, MUT-2298).
  */
 export const DEFAULT_PAGE_LAYOUT: Readonly<BrandPageLayout> = Object.freeze({
   pageSize: 'A4',
@@ -34,6 +34,7 @@ export function defaultBusinessBrand(organizationId: string, defaultLanguage: st
     replyToEmail: null,
     disclaimer: null,
     pageLayout: { ...DEFAULT_PAGE_LAYOUT },
+    pageLayoutCustomised: false,
     locales: [],
     version: 0,
     updatedAt: null,

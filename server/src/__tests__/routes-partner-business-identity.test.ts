@@ -315,6 +315,7 @@ describe('the business identity’s brand block (MUT-1883)', () => {
       replyToEmail: null,
       disclaimer: null,
       pageLayout: { pageSize: 'A4', marginTop: 2.5, marginBottom: 2.5, marginLeft: 2, marginRight: 2, bodyFont: 'Noto Sans', headingFont: 'Noto Sans', baseFontSize: 11, lineHeight: 1.6, headingScale: 'STANDARD' },
+      pageLayoutCustomised: false,
       images: { logo: null, signature: null, stamp: null },
     });
   });

@@ -77,10 +77,11 @@ function pageParts(): (string | null)[] {
 }
 
 describe('LandingPage structure', () => {
-  it('renders the twelve parts in order, then the footer', () => {
+  it('renders the parts in order (MUT-2260: the tools band after the hero, the answers after the features, pricing and platforms), then the footer', () => {
     renderLanding('en');
     expect(pageParts()).toEqual([
       'hero',
+      'tools',
       'chapter-receipts',
       'chapter-accountant',
       'chapter-clients',
@@ -91,6 +92,7 @@ describe('LandingPage structure', () => {
       'get-it',
       'phone',
       'malafat',
+      'answers',
       'faq',
     ]);
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();
@@ -231,12 +233,12 @@ describe('LandingPage phone and portal (MUT-173)', () => {
       android: { available: true, url: 'https://play.google.com/store/apps/details?id=com.barmajiyat.mutaba3a' },
     };
     renderLanding('en');
-    const ios = within(stores()).getByRole('link', { name: 'iPhone, on the App Store' });
+    const ios = within(stores()).getByRole('link', { name: 'App Store' });
     // The landing's campaign rides along, so the store consoles can attribute installs (MUT-154)
     expect(ios).toHaveAttribute('href', 'https://apps.apple.com/app/id1?ct=mutaba3a-landing');
     expect(ios).toHaveAttribute('target', '_blank');
     expect(ios.getAttribute('rel')).toContain('noopener');
-    expect(within(stores()).getByRole('link', { name: 'Android, on Google Play' })).toHaveAttribute(
+    expect(within(stores()).getByRole('link', { name: 'Google Play' })).toHaveAttribute(
       'href',
       'https://play.google.com/store/apps/details?id=com.barmajiyat.mutaba3a&referrer=utm_source%3Dmutaba3a%26utm_medium%3Dweb%26utm_campaign%3Dmutaba3a-landing',
     );
@@ -268,7 +270,7 @@ describe('LandingPage phone and portal (MUT-173)', () => {
     apps.links = { ios: { available: true, url: null }, android: { available: true, url: 'https://play.google.com/x' } };
     renderLanding('en');
     expect(stores().textContent).not.toMatch(/coming soon/);
-    expect(within(stores()).getByRole('link', { name: 'Android, on Google Play' })).toBeInTheDocument();
+    expect(within(stores()).getByRole('link', { name: 'Google Play' })).toBeInTheDocument();
   });
 
   it('reads the same in Arabic', () => {
@@ -400,7 +402,7 @@ describe('LandingPage title (MUT-77)', () => {
     renderLanding('en');
     expect(document.title).toBe("MTB3A — Share a receipt. It's filed.");
 
-    fireEvent.click(screen.getByRole('button', { name: /Switch language/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'AR' }));
     expect(document.title).toBe('متابعة | شارك الإيصال. يُحفظ.');
   });
 });
@@ -632,14 +634,17 @@ describe('LandingPage free Starter plan (MUT-731)', () => {
     ['the server is older and says nothing', { signup: true }],
   ])('names no Starter and asks nothing about invoicing while %s', async (_case, body) => {
     await renderWith(body);
-    expect(document.querySelector('main')?.textContent).not.toMatch(/Starter|invoic/i);
+    // The due-date calculator's own "Invoice date" label is a tool, not a product claim.
+    const main = document.querySelector('main')!.cloneNode(true) as HTMLElement;
+    main.querySelectorAll('[data-part="tools"], [data-part="home-calculator"]').forEach((el) => el.remove());
+    expect(main.textContent).not.toMatch(/Starter|invoicing|issue (tax )?invoices?|tax invoice/i);
     expect(within(part('faq')).getAllByRole('button')).toHaveLength(9);
     expect(pageParts()).not.toContain('chapter-invoices');
   });
 
   it('adds the invoices chapter, after receipts, only while Starter is on', async () => {
     await renderWith({ signup: true, starterPlan: true });
-    expect(pageParts().slice(1, 4)).toEqual(['chapter-receipts', 'chapter-invoices', 'chapter-accountant']);
+    expect(pageParts().slice(2, 5)).toEqual(['chapter-receipts', 'chapter-invoices', 'chapter-accountant']);
     expect(within(part('chapter-invoices')).getByRole('heading', { level: 2 })).toHaveTextContent('Tax invoice, sent from your phone.');
   });
 });
@@ -850,11 +855,12 @@ describe('LandingPage prices (MUT-365)', () => {
     await waitFor(() => expect(document.querySelector('main [data-part="pricing"]')).not.toBeNull());
   }
 
-  it('shows the plans between the businesses chapter and the privacy band', async () => {
+  it('shows the plans after the businesses chapter, then the privacy band, and the answers after the platforms', async () => {
     await renderPriced('en');
     const parts = pageParts();
     expect(parts.indexOf('pricing')).toBe(parts.indexOf('chapter-businesses') + 1);
     expect(parts[parts.indexOf('pricing') + 1]).toBe('privacy');
+    expect(parts.indexOf('answers')).toBeGreaterThan(parts.indexOf('malafat'));
   });
 
   it('names only the served amounts, and nothing else on the page names a price', async () => {
@@ -871,7 +877,9 @@ describe('LandingPage prices (MUT-365)', () => {
       return copy.textContent ?? '';
     };
     for (const name of pageParts().filter((n) => n !== 'pricing' && n !== null)) {
-      expect(`${name}: ${words(name!)}`).not.toMatch(/[₪$€]\s?\d|\d\s?(₪|\$|USD|ILS)|\/month|per month|checkout|trial/i);
+      // The answers may speak of billing in words (no amount: the amounts rule above and below holds for them too)
+      const rule = name === 'answers' ? /[₪$€]\s?\d|\d\s?(₪|\$|USD|ILS)/ : /[₪$€]\s?\d|\d\s?(₪|\$|USD|ILS)|\/month|per month|checkout|trial/i;
+      expect(`${name}: ${words(name!)}`).not.toMatch(rule);
     }
   });
 

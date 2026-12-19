@@ -9,7 +9,7 @@ import { FakeApi, todayInJerusalem, verdictBody } from '../../support/portalApi'
  */
 const PERSONAL = OFFICE_B;
 const personal: StubProfile = { id: PERSONAL, name: 'Personal', type: 'PERSONAL', owned: true, writerOfRecord: null, personalDefault: true };
-const world = (profiles = [office(OFFICE_A, 'Nour Studio'), personal], seed: Partial<ConstructorParameters<typeof FakeApi>[0]> = {}) => new FakeApi({ profiles, ...seed });
+const world = (profiles = [office(OFFICE_A, 'Nour Studio'), personal], seed: Partial<ConstructorParameters<typeof FakeApi>[0]> = {}) => new FakeApi({ profiles, defaultProfileId: null, ...seed });
 
 /** This month's Glance as the server counts it: the business has money in it, so its row shows. */
 const TODAY = todayInJerusalem();

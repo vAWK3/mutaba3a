@@ -1,0 +1,66 @@
+app: web-built
+area: home
+title: The home page as the answer: calculator, tools band, answers (MUT-2260)
+tier: secondary
+paths:
+  - src/pages/landing/LandingPage.tsx
+  - src/pages/landing/components/HeroSection.tsx
+  - src/pages/landing/site/HomeSections.tsx
+  - src/pages/landing/site/Calculators.tsx
+  - src/pages/landing/site/AnswerBlock.tsx
+  - src/content/answers/**
+  - src/pages/landing/seo/pages.ts
+  - src/pages/landing/seo/languages.ts
+  - src/pages/landing/components/LandingHeader.tsx
+  - src/pages/landing/components/LandingFooter.tsx
+  - src/pages/landing/LandingProviders.tsx
+  - src/lib/i18n/languages.ts
+  - src/lib/i18n/context.tsx
+  - src/lib/i18n/translations/he/**
+features:
+  - id: answers
+    title: On a phone the home opens on the VAT calculator, then the tools band, and the answers sit after the features
+    tier: secondary
+    tickets: [MUT-2260]
+    steps:
+      - Open the home page on a phone, in Arabic
+      - Type an amount in the hero's calculator
+      - Scroll to the answers and read one
+      - Press the Tools heading
+    expect:
+      - The calculator is in the first screen and shows a result for the typed amount
+      - The answers come after the features, each a question and its direct answer
+      - The Tools heading opens the tools page
+  - id: languages
+    title: The English home carries the same answers and the same alternates as the Arabic one (MUT-2262: Hebrew is an alternate too)
+    tier: secondary
+    tickets: [MUT-2260]
+    steps:
+      - Open the home page in Arabic, then /en/
+    expect:
+      - Both show the same number of answers, in their own language
+      - Each page names Arabic, English, Hebrew and the default as alternates
+  - id: no-js
+    title: With JavaScript off the home shows one heading, the calculator's example and every answer
+    tier: secondary
+    tickets: [MUT-2260]
+    steps:
+      - With JavaScript off, open the home page
+    expect:
+      - There is one h1, the calculator already shows its example result and the answers are readable
+      - The FAQPage in the head names only questions the page shows
+  - id: hebrew
+    title: The home opens in Hebrew at /he/, switches to Arabic and English, and no legal page exists in Hebrew
+    tier: secondary
+    tickets: [MUT-2262]
+    steps:
+      - Open /he/ on a phone
+      - Switch to Arabic, then English, then Hebrew
+      - With JavaScript off, open /he/
+      - Open /he/privacy and /he/terms
+    expect:
+      - The home is in Hebrew, right to left, with one heading and no sideways scroll
+      - Each switch keeps the page and moves the address to that language's home
+      - The Hebrew home lists Arabic, English, Hebrew and the default as alternates and is its own canonical
+      - With JavaScript off the Hebrew home shows its heading, the calculator example and every answer
+      - Both Hebrew legal addresses answer 404

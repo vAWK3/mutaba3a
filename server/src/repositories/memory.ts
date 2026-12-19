@@ -858,7 +858,8 @@ export class MemoryLedgerStore implements LedgerStore {
       if (org.personalOwnerUserId && patch.profileType && patch.profileType !== 'PERSONAL') {
         throw new StateConflict('organizations', 'the built-in personal profile is always PERSONAL');
       }
-      const from = profileTypeOf(org);
+      // MUT-2301: a Malafat firm has no stored type, yet the server counts it as a business (`isBusinessProfile`).
+      const from = profileTypeOf(org) ?? (isBusinessProfile(org) ? 'BUSINESS' : null);
       const retype = patch.profileType !== undefined && patch.profileType !== from;
       // MUT-373 (OV3): a shared profile stays BUSINESS.
       if (retype && patch.profileType === 'PERSONAL' && [...this.members.values()].filter((m) => m.organizationId === id && m.role === 'OWNER').length > 1) {
@@ -877,7 +878,8 @@ export class MemoryLedgerStore implements LedgerStore {
       if (patch.address !== undefined && (patch.profileType ?? from) !== 'BUSINESS') return { kind: 'not_business' };
       const typeChange = retype ? this.replaceCategories(id, preset ?? [], at) : null;
       // qa-reconcile D1: a MUT-120 profile the old revision wrote without an owner gets stamped on its first update.
-      if (org.ownerUserId === null) Object.assign(org, { ownerUserId, profileType: from });
+      // MUT-2301: never on a Malafat firm: Malafat names its owners, and a creator-owner would turn it into a co-ownable profile.
+      if (org.ownerUserId === null && org.memberSyncAt === null) Object.assign(org, { ownerUserId, profileType: from });
       if (patch.name !== undefined) org.name = patch.name;
       if (patch.defaultCurrency !== undefined) org.defaultCurrency = patch.defaultCurrency;
       if (patch.profileType !== undefined) org.profileType = patch.profileType;

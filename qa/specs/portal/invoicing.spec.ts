@@ -508,7 +508,8 @@ test('a transaction invoice: issued as PR-0001, settled by two tax invoice/recei
   await step('In Arabic the request reads right to left with its PR number', async () => {
     await api.open(page, `/p/${OFFICE_A}/documents/issued`, 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.getByRole('link', { name: /طلب دفع PR-0001/ })).toBeVisible();
+    // MUT-2035 glossary S1: the transaction invoice reads فاتورة صفقة (no longer طلب دفع)
+    await expect(page.getByRole('link', { name: /فاتورة صفقة PR-0001/ })).toBeVisible();
     await expectNoHorizontalOverflow(page);
   });
 });
@@ -1312,7 +1313,7 @@ test('the first Owed for a client asks how documents are issued, once; a payment
 
   await step('AC1 The save asks how documents are issued to Client 1, with the four choices', async () => {
     await expect(ask).toBeVisible();
-    for (const choice of ['Tax invoice first', 'Transaction invoice first', 'On payment', 'No document']) await expect(ask.getByRole('button', { name: new RegExp(`^${choice}`) })).toBeVisible();
+    for (const choice of ['Tax invoice first', 'Transaction invoice first', 'On payment', 'Without document'] /* MUT-2035 glossary S7 */) await expect(ask.getByRole('button', { name: new RegExp(`^${choice}`) })).toBeVisible();
   });
 
   await step('AC2 Choose Tax invoice first: the toast offers Issue a tax invoice', async () => {

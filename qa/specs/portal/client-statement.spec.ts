@@ -210,6 +210,7 @@ test('Signed out, on this device, the same download works and nothing is sent to
     const client = drawer.getByLabel('Client');
     await client.fill('Ramallah Bakery');
     await drawer.getByRole('option', { name: /Add client.*Ramallah Bakery/ }).click();
+    await page.getByRole('dialog', { name: 'Add a client' }).getByRole('button', { name: 'Add', exact: true }).click();
     await drawer.getByLabel('What was it for?').fill('Menu design');
     await drawer.getByRole('button', { name: 'Save income' }).click();
     await expect(drawer).toBeHidden();

@@ -98,7 +98,7 @@ test('On Starter at 3 of 3, quotes are still issued and never counted', { tag: '
     expect(issued(api).filter((b) => b.docType === 'QUOTE')).toHaveLength(2);
     await api.open(page, documents);
     await page.getByTestId('issue-open').click();
-    await drawer.getByRole('radio', { name: 'Tax invoice' }).click();
+    await drawer.getByRole('radio', { name: 'Tax invoice', exact: true }).click();
     await expect(drawer.getByTestId('plan-limit-notice')).toContainText('3');
   });
 });

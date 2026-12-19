@@ -39,11 +39,12 @@ import { assertPortFree } from './port-check.mjs';
 
 /** QA_LIVE_API_PORT moves it when another session's dev API holds 8790 (release QA, 2026-11-13). */
 export const API_PORT = Number(process.env.QA_LIVE_API_PORT ?? 8790);
-export const PORTAL_PORT = 5176;
+/** QA_LIVE_PORTAL_PORT and QA_LIVE_DB move the portal and the database off another session's live run. */
+export const PORTAL_PORT = Number(process.env.QA_LIVE_PORTAL_PORT ?? 5176);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const API_ORIGIN = `http://127.0.0.1:${API_PORT}`;
 const PORTAL_ORIGIN = `http://127.0.0.1:${PORTAL_PORT}`;
-const DB_NAME = 'mutaba3a_qa_billing';
+const DB_NAME = process.env.QA_LIVE_DB ?? 'mutaba3a_qa_billing';
 const DATABASE_URL = `postgresql://mutaba3a:mutaba3a@localhost:54329/${DB_NAME}`;
 /**
  * MUT-1299: the API's Prisma pool, capped so two QA kits (this one and the phone's floor servers) share

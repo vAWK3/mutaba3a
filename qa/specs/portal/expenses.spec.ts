@@ -1156,7 +1156,7 @@ test('Log expense answered Not paid yet becomes a bill due in 30 days', { tag: '
   await step('Open Log expense on a business profile and type a vendor, an amount and a category', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses?newExpense=true`);
     const drawer = page.getByRole('dialog', { name: 'Record expense' });
-    await drawer.getByLabel(/^Vendor(?!['’])/).fill('Bezeq');
+    await drawer.getByLabel(/^Supplier(?!['’])/).fill('Bezeq');
     await drawer.getByPlaceholder('0.00').fill('230');
     await drawer.getByLabel('Category').selectOption({ label: 'Office supplies' });
   });

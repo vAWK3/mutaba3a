@@ -192,7 +192,7 @@ test('head: a noindex language says so and lists the page\'s real versions, not 
 
 test('prerender plan: the help pages, their Hebrew and noindex files, with titles from the page files', () => {
   const dir = join(ROOT, 'src/lib/i18n/translations');
-  const dictionaries = { ar: loadDictionary(dir, 'ar'), en: loadDictionary(dir, 'en') };
+  const dictionaries = { ar: loadDictionary(dir, 'ar'), en: loadDictionary(dir, 'en'), he: loadDictionary(dir, 'he') };
   const help = helpSeoPages(helpCatalog({ files: FILES, reviews: [] }));
   const plan = prerenderPlan({ termsVersions: [], origin: ORIGIN, dictionaries, help });
   const files = plan.map((p) => p.file);
