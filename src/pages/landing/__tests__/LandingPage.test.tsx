@@ -855,12 +855,12 @@ describe('LandingPage prices (MUT-365)', () => {
     await waitFor(() => expect(document.querySelector('main [data-part="pricing"]')).not.toBeNull());
   }
 
-  it('shows the plans after the businesses chapter, then the answers and the privacy band', async () => {
+  it('shows the plans after the businesses chapter, then the privacy band, and the answers after the platforms', async () => {
     await renderPriced('en');
     const parts = pageParts();
     expect(parts.indexOf('pricing')).toBe(parts.indexOf('chapter-businesses') + 1);
-    expect(parts[parts.indexOf('pricing') + 1]).toBe('answers');
-    expect(parts[parts.indexOf('pricing') + 2]).toBe('privacy');
+    expect(parts[parts.indexOf('pricing') + 1]).toBe('privacy');
+    expect(parts.indexOf('answers')).toBeGreaterThan(parts.indexOf('malafat'));
   });
 
   it('names only the served amounts, and nothing else on the page names a price', async () => {
