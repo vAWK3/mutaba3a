@@ -44,6 +44,72 @@ features:
     expect:
       - The issue request carries the order number, trimmed
       - Issue from quote opens with the quote's order number filled in (conversion start)
+  - id: order-prefill
+    title: A new document starts with the customer's last order number; typing replaces it
+    tier: secondary
+    tickets: [MUT-2217]
+    paths:
+      - src/hosted/components/IssueDocumentDrawer.tsx
+      - src/hosted/data/issuedQueries.ts
+    steps:
+      - Open the issue form, choose Quote and a customer whose last document had an order number
+      - Type another order number and issue
+    expect:
+      - The order number field starts with the customer's last, with From this customer's last document
+      - The typed number replaces it and the hint goes
+      - The issue request carries the typed number
+  - id: order-from-quote
+    title: Issuing from a quote keeps the quote's order number
+    tier: secondary
+    tickets: [MUT-2217]
+    paths:
+      - src/hosted/components/IssueDocumentDrawer.tsx
+    steps:
+      - Open a quote that carries an order number and choose Issue from quote
+      - Issue the document
+    expect:
+      - The order number field holds the quote's, not the customer's last
+      - The issue request carries the quote's number
+  - id: save-for-next
+    title: After issuing, Save for next time offers the typed line and Save adds it to the Price list
+    tier: secondary
+    tickets: [MUT-2217]
+    paths:
+      - src/hosted/components/issuing/SaveForNextSheet.tsx
+      - src/hosted/components/IssueDocumentDrawer.tsx
+    steps:
+      - Issue a quote with a typed line
+      - Press Save on the sheet
+      - Open the Price list
+    expect:
+      - The sheet lists the typed line, ticked
+      - The toast reads Added to price list
+      - The Price list shows the item with its price
+  - id: save-for-next-skip
+    title: Not now on the Save for next time sheet saves nothing
+    tier: secondary
+    tickets: [MUT-2217]
+    paths:
+      - src/hosted/components/issuing/SaveForNextSheet.tsx
+    steps:
+      - Issue a quote with a typed line
+      - Press Not now
+    expect:
+      - The sheet closes on the issued document and nothing is sent to the price list
+  - id: from-documents
+    title: A line typed three times in recent documents shows in the picker and fills the line
+    tier: secondary
+    tickets: [MUT-2217]
+    paths:
+      - src/hosted/components/issuing/LineDescription.tsx
+      - src/hosted/data/priceList.ts
+    steps:
+      - Open the issue form and type the first letters of a line used in three recent documents
+      - Pick the suggestion
+    expect:
+      - The picker offers the line, and not a line used once
+      - The description and the price fill
+
   - id: save-after-issue
     title: The next document starts with the customer's last order number, and issuing offers Save for next time
     tier: secondary

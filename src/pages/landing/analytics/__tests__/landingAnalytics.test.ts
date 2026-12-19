@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import {
+  captureLandingEvent,
   ctaForHref,
   resetLandingAnalyticsForTests,
   startLandingAnalytics,
@@ -70,6 +71,27 @@ describe('startLandingAnalytics', () => {
     const [key, options] = ph.init.mock.calls[0];
     expect(key).toBe(KEY);
     expect(options).toMatchObject({ cookieless_mode: 'always', autocapture: false, person_profiles: 'never', api_host: 'https://eu.i.posthog.com' });
+  });
+
+  it('sends a tool result or app action captured before counting started, in order, once it has', async () => {
+    const ph = fakePostHog();
+    captureLandingEvent('landing_tool_result_shown', { tool: 'vat' });
+    captureLandingEvent('landing_app_cta_seen', { from: 'tool', placement: 'tool_result' });
+    expect(ph.capture).not.toHaveBeenCalled();
+    await startLandingAnalytics({ key: KEY, load: vi.fn().mockResolvedValue(ph) });
+    expect(ph.capture.mock.calls.map(([event, properties]) => [event, properties])).toEqual([
+      ['landing_tool_result_shown', { tool: 'vat' }],
+      ['landing_app_cta_seen', { from: 'tool', placement: 'tool_result' }],
+    ]);
+    await startLandingAnalytics({ key: KEY, load: vi.fn().mockResolvedValue(ph) });
+    expect(ph.capture).toHaveBeenCalledTimes(2);
+  });
+
+  it('still drops a pricing event captured before counting started', async () => {
+    const ph = fakePostHog();
+    captureLandingEvent('pricing_viewed', { plan: 'x' });
+    await startLandingAnalytics({ key: KEY, load: vi.fn().mockResolvedValue(ph) });
+    expect(ph.capture).not.toHaveBeenCalled();
   });
 
   it('stamps the visible language on each event', async () => {

@@ -1,0 +1,112 @@
+app: web
+area: site-tools
+title: Website tools, feature pages, blog and app call to action (MUT-2020, MUT-2021, MUT-2022)
+tier: secondary
+paths:
+  - src/pages/landing/site/**
+  - src/pages/landing/help/HelpLayout.tsx
+  - src/pages/landing/analytics/landingAnalytics.ts
+  - src/pages/landing/seo/pages.ts
+  - src/content/download-config.ts
+features:
+  - id: tools-index
+    title: The Tools index lists both calculators in Arabic, English and Hebrew, and the header reaches Tools, Features and Blog
+    tier: secondary
+    tickets: [MUT-2020]
+    steps:
+      - Open /tools
+      - Press the English then the Hebrew language links
+      - Press Features and Blog in the header
+    expect:
+      - Arabic, right to left, with the VAT calculator and the payment due-date calculator listed
+      - English opens /en/tools left to right; Hebrew opens /he/tools right to left
+      - The header reaches the Features and Blog indexes
+  - id: vat-calculator
+    title: The VAT calculator shows an answer at once and recomputes from a pre-VAT or a VAT-inclusive amount
+    tier: secondary
+    tickets: [MUT-2020]
+    steps:
+      - Open /tools/vat-calculator
+      - Type 250.50, then choose Including VAT
+      - Clear the amount
+    expect:
+      - The fixed example shows total 1,180.00 ₪ with 180.00 ₪ VAT before anything is typed
+      - 250.50 before VAT shows 45.09 ₪ VAT and 295.59 ₪ total; including VAT shows 38.21 ₪ VAT and 250.50 ₪ total
+      - An empty amount asks for an amount
+  - id: due-date
+    title: The due-date calculator counts end of month plus days or days from the invoice date, and refuses an impossible date
+    tier: secondary
+    tickets: [MUT-2020]
+    steps:
+      - Open /tools/payment-due-date
+      - Choose Invoice date as the count start
+      - Type 2027-02-30 as the invoice date
+    expect:
+      - The example (10 March 2027, end of month + 60) shows 30 May 2027, a Sunday
+      - From the invoice date it shows 9 May 2027
+      - An impossible date shows the invalid date message and no result
+  - id: share-result
+    title: Copy result and Link to this result put the answer on the clipboard, and a shared link opens with the same values
+    tier: secondary
+    tickets: [MUT-2020]
+    steps:
+      - On the VAT calculator, type 400 and press Copy result
+      - Press Link to this result
+      - Open the copied link
+    expect:
+      - Both buttons say Copied, and the clipboard holds the sentence and the link
+      - The link opens with 400 and the same mode, and the same total
+  - id: tool-languages
+    title: Both calculators work in English and Hebrew, left to right and right to left
+    tier: secondary
+    tickets: [MUT-2020]
+    steps:
+      - Open /en/tools/vat-calculator and read the result
+      - Open /he/tools/payment-due-date and read the result
+    expect:
+      - English reads ₪1,180.00 total, left to right
+      - Hebrew reads the due date 30 במאי 2027 right to left, with the amount and dates kept left to right
+  - id: features
+    title: The Features index lists the five live features and each page shows its three steps, with Cheques not built
+    tier: secondary
+    tickets: [MUT-2021]
+    steps:
+      - Open /features
+      - Open Issue documents from your phone
+      - Open /features/cheques
+    expect:
+      - Five features are listed and Cheques is not one of them
+      - The page shows its title, one line, three numbered steps and the related help page link
+      - The Cheques address answers the not-found page
+  - id: blog
+    title: The Blog is one searchable list of tools and features, with no unreviewed posts
+    tier: secondary
+    tickets: [MUT-2022]
+    steps:
+      - Open /blog
+      - Search for the VAT question, then clear it and pick the Features filter
+      - Open /blog/vat-18
+    expect:
+      - Tools and features are listed with a kind tag each, and no article
+      - The search keeps only the VAT calculator; the Features filter keeps only features
+      - A post without a named reviewer is not published and answers the not-found page
+  - id: app-cta
+    title: A tool or feature page ends with one quiet app action - a QR on a desktop, the phone's own store on a phone
+    tier: secondary
+    tickets: [MUT-2020, MUT-2021]
+    steps:
+      - On a desktop open the VAT calculator and a feature page
+      - Open the VAT calculator as an iPhone, then as an Android phone
+    expect:
+      - A QR to the get-the-app page with the site's UTM sits under the result and at the end of a feature page
+      - A phone is offered its own store as the official badge in the page language, linking with the site campaign
+  - id: events
+    title: The pages count their views and calculator use, never the figures typed
+    tier: secondary
+    tickets: [MUT-2020, MUT-2021, MUT-2022]
+    steps:
+      - Open the VAT calculator, change the amount and the mode, copy and link the result
+      - Press the App Store link
+    expect:
+      - landing_page_viewed, landing_tool_viewed, landing_tool_result_shown, landing_tool_input_changed, landing_tool_result_copied and landing_tool_result_shared arrive with the tool and input names only
+      - landing_app_cta_seen (also for an action on screen at load) and landing_store_tapped carry where they were; no amount or date appears in any event

@@ -6,6 +6,7 @@ tier: secondary
 paths:
   - src/hosted/pages/quote-link/QuoteLinkPage.tsx
   - src/hosted/pages/quote-link/quoteLinkCopy.ts
+  - src/hosted/pages/statement-link/statementLinkCopy.ts
   - src/hosted/pages/views/issued/QuoteAcceptBlock.tsx
   - src/hosted/data/quoteAccept.ts
   - src/hosted/analytics/quoteAcceptAnalytics.ts
@@ -42,3 +43,23 @@ features:
     expect:
       - The link shows with Copy, WhatsApp and Mail
       - The quote shows one Accepted chip with the name and the day, and Undo
+  - id: accepted-time-customer
+    title: The customer's accepted line shows the day and the 24-hour time
+    tier: secondary
+    tickets: [MUT-2214]
+    steps:
+      - Open the quote link, type a full name and press Accept quote
+    expect:
+      - The accepted line reads the name, the day and the time as 14:05, never am or pm
+  - id: accepted-time-owner
+    title: The owner's quote shows the time of a customer acceptance, and only the day when the owner marked an earlier day
+    tier: secondary
+    tickets: [MUT-2214]
+    paths:
+      - src/hosted/format/dates.ts
+    steps:
+      - Open a quote, press Mark as accepted, type a name, pick an earlier day and save
+      - Reopen the quote after the customer accepted it on the link
+    expect:
+      - The marked quote shows Accepted with the name and the day, no time
+      - The customer-accepted quote shows the day and the 24-hour time, and no Undo
