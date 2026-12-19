@@ -5,9 +5,12 @@ import { z } from '@hono/zod-openapi';
  * operator import and (MUT-2106) the PDF engine read them.
  */
 
-/** ADR-700 d4: each number's range and step; a written value is rounded to its step. Margins in cm, the base size in pt. */
+/** ADR-700 d4 (MUT-2107: a minimum per side, so a running header or footer band is never cut): each number's range and step; a written value is rounded to its step. Margins in cm, the base size in pt. */
 export const PAGE_LAYOUT_BOUNDS = {
-  margin: { min: 0.5, max: 5, step: 0.1 },
+  marginTop: { min: 0.9, max: 5, step: 0.1 },
+  marginBottom: { min: 1.8, max: 5, step: 0.1 },
+  marginLeft: { min: 0.5, max: 5, step: 0.1 },
+  marginRight: { min: 0.5, max: 5, step: 0.1 },
   baseFontSize: { min: 8, max: 16, step: 0.5 },
   lineHeight: { min: 1, max: 2, step: 0.1 },
 } as const;
@@ -59,10 +62,10 @@ const bounded = (bound: Bound, unit: string) =>
 export const BrandPageLayoutInputSchema = z
   .object({
     pageSize: z.enum(['A4', 'LETTER']),
-    marginTop: bounded(PAGE_LAYOUT_BOUNDS.margin, 'cm'),
-    marginBottom: bounded(PAGE_LAYOUT_BOUNDS.margin, 'cm'),
-    marginLeft: bounded(PAGE_LAYOUT_BOUNDS.margin, 'cm'),
-    marginRight: bounded(PAGE_LAYOUT_BOUNDS.margin, 'cm'),
+    marginTop: bounded(PAGE_LAYOUT_BOUNDS.marginTop, 'cm'),
+    marginBottom: bounded(PAGE_LAYOUT_BOUNDS.marginBottom, 'cm'),
+    marginLeft: bounded(PAGE_LAYOUT_BOUNDS.marginLeft, 'cm'),
+    marginRight: bounded(PAGE_LAYOUT_BOUNDS.marginRight, 'cm'),
     bodyFont: z.enum(FONT_FAMILIES),
     headingFont: z.enum(FONT_FAMILIES),
     baseFontSize: bounded(PAGE_LAYOUT_BOUNDS.baseFontSize, 'pt'),

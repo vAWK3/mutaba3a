@@ -1402,8 +1402,14 @@ export const api = {
   removeIssuerSignImage: (profileId: string, kind: SignImageKind) => request<void>('DELETE', `/v1/issuer/${kind}`, { profileId }),
   issuerSignImage: async (profileId: string, kind: SignImageKind, signal?: AbortSignal) => (await send('GET', `/v1/issuer/${kind}`, { profileId, signal, accept: 'image/png, image/jpeg' })).blob(),
   /** MUT-1615: a fixed sample document in the unsaved letterhead choices, as a draft PDF (404 while the second look is off). */
-  letterheadPreviewPdf: async (profileId: string, body: LetterheadPreviewRequest, signal?: AbortSignal) =>
-    (await send('POST', '/v1/issuing/letterhead/preview/pdf', { profileId, body, signal, accept: 'application/pdf' })).blob(),
+  letterheadPreviewPdf: async (profileId: string, body: LetterheadPreviewRequest, signal?: AbortSignal): Promise<Blob & { pageCount: number | null }> => {
+    const response = await send('POST', '/v1/issuing/letterhead/preview/pdf', { profileId, body, signal, accept: 'application/pdf' });
+    // MUT-2106: the sample's page count is the server's (X-Page-Count), the one source for the chip (MUT-2107).
+    // Not an amount: a page count.
+    // eslint-disable-next-line no-restricted-syntax
+    const count = Number(response.headers.get('X-Page-Count'));
+    return Object.assign(await response.blob(), { pageCount: Number.isInteger(count) && count > 0 ? count : null });
+  },
   /** MUT-570: issued documents. Every call is 404 where issuing is off for the profile. */
   /** MUT-571: the profile's Tax Authority connection; 404 where this server has none configured. */
   /** MUT-574: a draft check; keeps nothing. 409 TAX_AUTHORITY_NOT_CONNECTED, 422 ISSUER_DETAILS_REQUIRED / ALLOCATION_NUMBER_INVALID, 404 TAX_AUTHORITY_OFF. */

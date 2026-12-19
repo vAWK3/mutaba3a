@@ -10,6 +10,7 @@ import { profilePagePath } from '../../shell/youRoutes';
 import { InvoicingSetupPage } from '../invoicing/InvoicingSetupPage';
 import type { SetupStep } from '../invoicing/setupSteps';
 import { DocumentsPanel, IdentityPanel, MailPanel } from './BrandPanels';
+import { PageLayoutHost } from './PageLayoutDrawer';
 import { BRAND_TABS, brandEditable, nextSuggestion, tabsMissing, type BrandTab } from './brandRules';
 import './brand.css';
 
@@ -98,6 +99,7 @@ export function BrandSection({ work, profile, tab, back, step }: { work: HostedP
           <InvoicingSetupPage profile={profile} initialStep={step} embedded />
         )}
       </div>
+      {tab === 'documents' && <PageLayoutHost profile={profile} editable={!locked} imagesKey={`${record.images.logo}-${record.images.signature}-${record.images.stamp}-${issuer.data?.version ?? 0}-0`} issuer={issuer.data} />}
     </div>
   );
 }

@@ -1946,7 +1946,7 @@
       "save": "Save",
       "saved": "Saved",
       "importPending": "Updating from Malafat. Try again in a few minutes.",
-      "readOnly": "Only a partner can edit"
+      "readOnly": "Only an owner can edit"
     },
     "malafat": {
       "label": "A suggestion for law firms and accounting offices",
@@ -9298,6 +9298,54 @@
       "prompt": {
         "choose": "Choose one",
         "save": "Save"
+      }
+    },
+    "pageLayout": {
+      "title": "Page and font",
+      "default": "Default",
+      "pageSize": "Page size",
+      "a4": "A4",
+      "letter": "Letter",
+      "margins": "Margins",
+      "top": "Top",
+      "bottom": "Bottom",
+      "right": "Right",
+      "left": "Left",
+      "marginTopA11y": "Top margin, cm",
+      "marginBottomA11y": "Bottom margin, cm",
+      "marginRightA11y": "Right margin, cm",
+      "marginLeftA11y": "Left margin, cm",
+      "cm": "cm",
+      "rangeCm": "From {min} to {max} cm",
+      "range": "From {min} to {max}",
+      "bodyFont": "Body font",
+      "headingFont": "Heading font",
+      "fontSample": "متابعة · מעקב · Invoice 1,250",
+      "textSize": "Text size",
+      "pt": "pt",
+      "lineSpacing": "Line spacing",
+      "headingSize": "Heading size",
+      "reset": "Reset",
+      "resetDone": "Back to default",
+      "undo": "Undo",
+      "save": "Save",
+      "saved": "Saved",
+      "cancel": "Cancel",
+      "readOnly": "Only an owner can edit",
+      "conflict": "Someone else saved changes just now.",
+      "keepMine": "Save mine",
+      "showSaved": "Show saved",
+      "saveFailed": "Couldn’t save.",
+      "previewFailed": "Couldn’t show the preview.",
+      "retry": "Try again",
+      "scale": {
+        "COMPACT": "Compact",
+        "STANDARD": "Standard",
+        "FORMAL": "Formal"
+      },
+      "pages": {
+        "one": "{count} page",
+        "other": "{count} pages"
       }
     },
     "pdfPages": {

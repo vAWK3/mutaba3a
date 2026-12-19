@@ -22554,14 +22554,14 @@ components:
                 - LETTER
             marginTop:
               type: number
-              minimum: 0.5
+              minimum: 0.9
               maximum: 5
-              description: cm, 0.5–5, rounded to 0.1
+              description: cm, 0.9–5, rounded to 0.1
             marginBottom:
               type: number
-              minimum: 0.5
+              minimum: 1.8
               maximum: 5
-              description: cm, 0.5–5, rounded to 0.1
+              description: cm, 1.8–5, rounded to 0.1
             marginLeft:
               type: number
               minimum: 0.5
@@ -44223,6 +44223,8 @@ components:
           allOf:
             - $ref: "#/components/schemas/BrandPageLayout"
             - description: "MUT-2298 (ADR-700): what MTB3A prints on the next document: `pageLayout` when customised, else the letterhead style’s own layout (margins in cm rounded to 0.1, 9.5 pt, line height 1.3, the style’s families). Since 1.496.0-mut2105."
+        pageLayoutBounds:
+          $ref: "#/components/schemas/BrandPageLayoutBounds"
         issuerVersion:
           type: integer
           nullable: true
@@ -44248,10 +44250,100 @@ components:
         - pageLayout
         - pageLayoutCustomised
         - effectivePageLayout
+        - pageLayoutBounds
         - issuerVersion
         - importPending
         - tiers
       description: "The business profile as one record: Business details, the issuer details’ contacts and letterhead, the images, and the brand. MUT-1883 (ADR-542). Since 1.457.0-mut1883."
+    BrandPageLayoutBounds:
+      type: object
+      properties:
+        marginTop:
+          type: object
+          properties:
+            min:
+              type: number
+            max:
+              type: number
+            step:
+              type: number
+          required:
+            - min
+            - max
+            - step
+        marginBottom:
+          type: object
+          properties:
+            min:
+              type: number
+            max:
+              type: number
+            step:
+              type: number
+          required:
+            - min
+            - max
+            - step
+        marginLeft:
+          type: object
+          properties:
+            min:
+              type: number
+            max:
+              type: number
+            step:
+              type: number
+          required:
+            - min
+            - max
+            - step
+        marginRight:
+          type: object
+          properties:
+            min:
+              type: number
+            max:
+              type: number
+            step:
+              type: number
+          required:
+            - min
+            - max
+            - step
+        baseFontSize:
+          type: object
+          properties:
+            min:
+              type: number
+            max:
+              type: number
+            step:
+              type: number
+          required:
+            - min
+            - max
+            - step
+        lineHeight:
+          type: object
+          properties:
+            min:
+              type: number
+            max:
+              type: number
+            step:
+              type: number
+          required:
+            - min
+            - max
+            - step
+      required:
+        - marginTop
+        - marginBottom
+        - marginLeft
+        - marginRight
+        - baseFontSize
+        - lineHeight
+      description: "The range and step of each page-layout number: margins in cm (a minimum per side), the base size in pt, the line height. A written value is rounded to its step. MUT-1883 (ADR-542). Since 1.457.0-mut1883."
     BusinessBrandTiers:
       type: object
       properties:
@@ -44410,14 +44502,14 @@ components:
                 - LETTER
             marginTop:
               type: number
-              minimum: 0.5
+              minimum: 0.9
               maximum: 5
-              description: cm, 0.5–5, rounded to 0.1
+              description: cm, 0.9–5, rounded to 0.1
             marginBottom:
               type: number
-              minimum: 0.5
+              minimum: 1.8
               maximum: 5
-              description: cm, 0.5–5, rounded to 0.1
+              description: cm, 1.8–5, rounded to 0.1
             marginLeft:
               type: number
               minimum: 0.5

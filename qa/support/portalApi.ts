@@ -607,6 +607,12 @@ export interface FakeApiSeed {
   extraFeatures?: string[];
   /** MUT-1615: the second document look is on (`/v1/me` features names `document_look`; the letterhead preview PDF and the signature and stamp images answer). */
   documentLook?: boolean;
+  /**
+   * MUT-2107 (pair with `documentLook` and `extraFeatures: ['page_layout']`): Page and font. `customised` starts the business with a
+   * saved layout (a summary row); `conflictOnSave` answers the next PUT of a page layout 409 VERSION_MISMATCH once. The preview
+   * answers `X-Page-Count`: 2 while the draft's line spacing is 1.9 or more, else 1.
+   */
+  pageLayout?: { customised?: boolean; conflictOnSave?: boolean };
   /** MUT-995: the account's payroll feature, so an owned business profile has its Employees section (no employee routes). */
   payroll?: boolean;
   /** MUT-1580: GET /v1/issuing/due-suggestion answers this (days after the document date and its source); none when absent. */
@@ -960,7 +966,21 @@ interface StubIssuing {
   /** MUT-1883: the brand's own fields (PUT /v1/business-brand); the contacts, letterhead and images stay the issuer's. */
   brand?: StubBrand;
 }
+interface StubPageLayout {
+  pageSize: string;
+  marginTop: number;
+  marginBottom: number;
+  marginLeft: number;
+  marginRight: number;
+  bodyFont: string;
+  headingFont: string;
+  baseFontSize: number;
+  lineHeight: number;
+  headingScale: string;
+}
 interface StubBrand {
+  /** MUT-2107: the saved page layout; absent = never customised. */
+  pageLayout?: StubPageLayout;
   version: number;
   brandColor: string | null;
   documentLanguages: string[];
@@ -1469,6 +1489,8 @@ export class FakeApi {
   private schedule: StubStatementAccount[] = [];
   private readonly requests: RequestsStub | null;
   private readonly documentLook: boolean;
+  private pageLayoutConflicts: number;
+  private readonly pageLayoutSeed: NonNullable<FakeApiSeed['pageLayout']>;
   private readonly payroll: boolean;
   private readonly dueSuggestion: { days: number | null; source: string };
   private readonly typeSuggestions: NonNullable<FakeApiSeed['typeSuggestion']>;
@@ -1504,6 +1526,8 @@ export class FakeApi {
     this.home = seed.home ?? null;
     this.requests = seed.requests ?? null;
     this.documentLook = seed.documentLook === true;
+    this.pageLayoutSeed = seed.pageLayout ?? {};
+    this.pageLayoutConflicts = seed.pageLayout?.conflictOnSave ? 1 : 0;
     this.payroll = seed.payroll === true;
     this.dueSuggestion = seed.dueSuggestion ?? { days: null, source: 'NONE' };
     this.typeSuggestions = seed.typeSuggestion ?? {};
@@ -3299,7 +3323,7 @@ export class FakeApi {
         state.starts = { ...state.starts, ...((body.starts ?? {}) as Record<string, number>) };
         return setup();
       }
-      if (id === 'letterhead' && sub === 'preview' && subId === 'pdf' && method === 'POST') return this.documentLook ? { status: 200, contentType: 'application/pdf', body: LETTERHEAD_PDF } : notFound();
+      if (id === 'letterhead' && sub === 'preview' && subId === 'pdf' && method === 'POST') return this.documentLook ? { status: 200, contentType: 'application/pdf', headers: { 'X-Page-Count': String(((body.pageLayout as { lineHeight?: number } | null | undefined)?.lineHeight ?? 0) >= 1.9 ? 2 : 1) }, body: LETTERHEAD_PDF } : notFound();
       if (id === 'due-suggestion' && method === 'GET') return json(this.dueSuggestion);
       if (id === 'type-suggestion' && method === 'GET') return json((e.query.get('customerId') ? this.typeSuggestions.byCustomer?.[e.query.get('customerId')!] : undefined) ?? this.typeSuggestions.business ?? { docType: 'TAX_INVOICE', source: 'DEFAULT' });
       // MUT-864: the owner's one choice on a held number: Cancel the invoice. The item is an ordinary row again.
@@ -3383,12 +3407,18 @@ export class FakeApi {
    * Bookkeeper is 403 READ_ONLY_PROFILE; a stale If-Match is 409 VERSION_MISMATCH.
    */
   private brandAnswer(e: Logged, stub: StubProfile, state: StubIssuing, ifMatch: number | null, managed: Set<string> | null) {
-    const brand = (state.brand ??= { version: 0, brandColor: null, documentLanguages: ['he'], locales: {}, socialLinks: { linkedin: null, instagram: null, facebook: null, x: null }, replyToEmail: null, disclaimer: null });
+    const brand = (state.brand ??= { ...(this.pageLayoutSeed.customised ? { pageLayout: { pageSize: 'A4', marginTop: 2.5, marginBottom: 2.5, marginLeft: 2, marginRight: 2, bodyFont: 'Serif', headingFont: 'Plex', baseFontSize: 10.5, lineHeight: 1.4, headingScale: 'FORMAL' } } : {}), version: 0, brandColor: null, documentLanguages: ['he'], locales: {}, socialLinks: { linkedin: null, instagram: null, facebook: null, x: null }, replyToEmail: null, disclaimer: null });
     if (e.method === 'PUT') {
       if (!(stub.role === 'OWNER' || (stub.role === undefined && stub.owned !== false))) return json({ error: { code: 'FORBIDDEN', message: 'Only an owner', details: { reason: 'READ_ONLY_PROFILE' } } }, 403);
+      if (e.body && 'pageLayout' in (e.body as object) && this.pageLayoutConflicts > 0) {
+        this.pageLayoutConflicts -= 1;
+        brand.version += 1;
+        return conflict('VERSION_MISMATCH');
+      }
       if (ifMatch !== brand.version) return conflict('VERSION_MISMATCH');
       const body = (e.body ?? {}) as unknown as Partial<Omit<StubBrand, 'version' | 'locales' | 'socialLinks'>> & { socialLinks?: Partial<StubBrand['socialLinks']>; locales?: Record<string, Partial<StubBrand['locales'][string]> | null> };
       const blank = { firmName: null, address: null, tagline: null };
+      if (body.pageLayout !== undefined) brand.pageLayout = body.pageLayout ?? undefined;
       if (body.brandColor !== undefined) brand.brandColor = body.brandColor;
       if (body.documentLanguages !== undefined) brand.documentLanguages = body.documentLanguages;
       if (body.replyToEmail !== undefined) brand.replyToEmail = body.replyToEmail;
@@ -3417,9 +3447,10 @@ export class FakeApi {
       socialLinks: brand.socialLinks,
       replyToEmail: brand.replyToEmail,
       disclaimer: brand.disclaimer,
-      pageLayout: { pageSize: 'A4', marginTop: 2.5, marginBottom: 2.5, marginLeft: 2, marginRight: 2, bodyFont: 'Noto Sans', headingFont: 'Noto Sans', baseFontSize: 11, lineHeight: 1.6, headingScale: 'STANDARD' },
-      pageLayoutCustomised: false,
-      effectivePageLayout: { pageSize: 'A4', marginTop: 1.2, marginBottom: 1.8, marginLeft: 1.4, marginRight: 1.4, bodyFont: 'Plex', headingFont: 'Serif', baseFontSize: 9.5, lineHeight: 1.3, headingScale: 'STANDARD' },
+      pageLayout: brand.pageLayout ?? { pageSize: 'A4', marginTop: 2.5, marginBottom: 2.5, marginLeft: 2, marginRight: 2, bodyFont: 'Noto Sans', headingFont: 'Noto Sans', baseFontSize: 11, lineHeight: 1.6, headingScale: 'STANDARD' },
+      pageLayoutCustomised: brand.pageLayout !== undefined,
+      effectivePageLayout: brand.pageLayout ?? { pageSize: 'A4', marginTop: 1.2, marginBottom: 1.8, marginLeft: 1.4, marginRight: 1.4, bodyFont: 'Plex', headingFont: 'Serif', baseFontSize: 9.5, lineHeight: 1.3, headingScale: 'STANDARD' },
+      pageLayoutBounds: { marginTop: { min: 0.9, max: 5, step: 0.1 }, marginBottom: { min: 1.8, max: 5, step: 0.1 }, marginLeft: { min: 0.5, max: 5, step: 0.1 }, marginRight: { min: 0.5, max: 5, step: 0.1 }, baseFontSize: { min: 8, max: 16, step: 0.5 }, lineHeight: { min: 1, max: 2, step: 0.1 } },
       issuerVersion: issuer?.version ?? null,
       importPending: false,
       tiers: { essential, recommended, next: recommended[0] ?? null },
