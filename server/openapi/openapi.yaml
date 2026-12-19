@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.496.0-mut2105
+  version: 1.501.0-mut1322
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -19,7 +19,7 @@ info:
 
     409 CONFLICT responses carry details.reason, one of: VERSION_MISMATCH, CURRENCY_LOCKED, CUSTOMER_MISMATCH, HAS_ACTIVE_PROJECTS, PREVIEW_STALE, INTEGRATION_NOT_CONNECTED, RATE_ALREADY_SET, AGREEMENT_HAS_POSTED_RECEIVABLES, AGREEMENT_CANCELLED, PROJECT_HAS_OUTSTANDING, ALREADY_REVERSED, PROPOSAL_OPEN, PROPOSAL_NOT_OPEN, CATEGORY_NAME_TAKEN, ALREADY_SETTLED, ALREADY_ALLOCATED, REVERSED_BY_MALAFAT, ENTRY_KIND_MISMATCH, RECEIPT_ALREADY_FILED, OUTCOME_ALREADY_RECORDED, OUTCOME_NOT_RECORDED, OUTCOME_HAS_PAYMENTS, ALREADY_SUBSCRIBED, RESUME_IN_PORTAL, CONTACT_US, NOTHING_TO_COVER, COVERED_BY_MALAFAT, COVERED_BY_GRANT, NO_BILLING_ACCOUNT, BILLING_ACCOUNT_NEEDS_HELP, PASSKEY_EXISTS, INSTALLMENT_VOIDED, PAYMENT_NOT_POSTED, ALREADY_INVITED, ACCOUNTANT_LIMIT, ALREADY_HAS_ACCESS, ACCOUNT_EXISTS, HAS_DOCUMENT, NOT_A_FIRM, NOT_A_BUSINESS, BILL_HAS_PAYMENTS, POSTED_BY_BILL, RECEIPT_NOT_READY, STATEMENT_NOT_READY, ALREADY_CONFIRMED, STATEMENT_NOT_CONFIRMED, UNDO_TOO_LATE.
 
-    422 VALIDATION_FAILED responses raised by business rules carry details.reason, one of: AMOUNT_INVALID, VAT_RATE_MISSING, INSTALLMENTS_DO_NOT_SUM, PERCENTS_DO_NOT_SUM, MIXED_INSTALLMENT_BASIS, NO_INSTALLMENTS, TOO_MANY_INSTALLMENTS, NON_POSITIVE_INSTALLMENT, CURRENCY_MISMATCH, PROJECT_ARCHIVED, CUSTOMER_ARCHIVED, NOT_MANUAL, NOT_FIXED, NOT_RECURRING, SUPPLEMENT_EXCEEDS_UNPOSTED, NEW_INSTALLMENT_REQUIRED, NEGATIVE_NEW_INSTALLMENT, BILLING_DAY_INVALID, START_MONTH_INVALID, END_MONTH_INVALID, END_BEFORE_START, DATE_INVALID, TRIGGER_DATE_REQUIRED, ALLOCATION_EXCEEDS_PAYMENT, ALLOCATION_EXCEEDS_OUTSTANDING, ALLOCATION_DUPLICATE, RECEIVABLE_NOT_FOUND, RECEIVABLE_NOT_OPEN, RECEIVABLE_CUSTOMER_MISMATCH, PAYMENT_NOT_POSTED, NO_UNALLOCATED_FUNDS, CREDIT_EXCEEDS_OUTSTANDING, REPLACES_NOT_REVERSED, REPLACES_CUSTOMER_MISMATCH, NO_ELIGIBLE_RECEIVABLES, CUSTOMER_NOT_FOUND, CHANGE_EFFECTIVE_INVALID, CHANGE_NOTHING_CHANGED, FINAL_MONTH_INVALID, PREVIEW_TOKEN_REQUIRED, UPLOAD_INCOMPLETE, UPLOAD_MISMATCH, ATTACHMENT_TARGET_REQUIRED, ATTACHMENT_TARGET_AMBIGUOUS, MIME_TYPE_UNSUPPORTED, FILE_TOO_LARGE, FILENAME_INVALID, ATTACHMENT_NOT_READY, PROJECT_NOT_FOUND, PROFILE_REQUIRED, PROJECT_CUSTOMER_MISMATCH, CATEGORY_NOT_FOUND, CATEGORY_ARCHIVED, TOO_MANY_RECEIPTS, CUSTOMER_REQUIRED_FOR_OWED, CUSTOMER_REQUIRED, CUSTOMER_NOT_LINKED, REASON_RESERVED, EXTERNAL_REFERENCE_NOT_ALLOWED, PAYMENT_HAS_NO_CUSTOMER, COMMISSION_RATE_INVALID, NOT_CONTINGENCY, OUTCOME_DATE_INVALID, COMMISSION_LABEL_REQUIRED, SCHEDULE_REQUIRED, NAME_REQUIRED, GROUP_RANGE_TOO_LONG, GROUP_LIMIT, GROUP_ID_REQUIRED, AMOUNT_REQUIRED, SAME_CURRENCY, COUNTRY_NEEDS_BUSINESS, PASSKEY_NOT_VERIFIED, PERIOD_INVALID, RECEIPT_NUMBER_INVALID, RECEIPT_NUMBER_NOT_ALLOWED, REDUCTION_EXCEEDS_OPEN, USE_CANCEL, REASON_REQUIRED, DRAFT_CONFLICT, DRAFT_REQUIRED, AGREEMENT_TYPE_MISMATCH, PRICING_BASIS_MISMATCH, PAYMENT_NOT_CORRECTABLE, NOTHING_TO_CORRECT, POSTED_INSTALLMENT_CHANGED, SELF_INVITE, INVITE_ADDRESS_REFUSED, VENDOR_REQUIRED, DUE_BEFORE_ISSUE, ALLOCATIONS_OR_VENDOR, PAYMENT_NOT_FULLY_ALLOCATED, BILL_NOT_FOUND, BILL_NOT_OPEN, BILL_VENDOR_MISMATCH (schema failures carry the zod issues in details instead).
+    422 VALIDATION_FAILED responses raised by business rules carry details.reason, one of: AMOUNT_INVALID, VAT_RATE_MISSING, INSTALLMENTS_DO_NOT_SUM, PERCENTS_DO_NOT_SUM, MIXED_INSTALLMENT_BASIS, NO_INSTALLMENTS, TOO_MANY_INSTALLMENTS, NON_POSITIVE_INSTALLMENT, CURRENCY_MISMATCH, PROJECT_ARCHIVED, CUSTOMER_ARCHIVED, NOT_MANUAL, NOT_FIXED, NOT_RECURRING, SUPPLEMENT_EXCEEDS_UNPOSTED, NEW_INSTALLMENT_REQUIRED, NEGATIVE_NEW_INSTALLMENT, BILLING_DAY_INVALID, START_MONTH_INVALID, END_MONTH_INVALID, END_BEFORE_START, DATE_INVALID, TRIGGER_DATE_REQUIRED, ALLOCATION_EXCEEDS_PAYMENT, ALLOCATION_EXCEEDS_OUTSTANDING, ALLOCATION_DUPLICATE, RECEIVABLE_NOT_FOUND, RECEIVABLE_NOT_OPEN, RECEIVABLE_CUSTOMER_MISMATCH, PAYMENT_NOT_POSTED, NO_UNALLOCATED_FUNDS, CREDIT_EXCEEDS_OUTSTANDING, REPLACES_NOT_REVERSED, REPLACES_CUSTOMER_MISMATCH, NO_ELIGIBLE_RECEIVABLES, CUSTOMER_NOT_FOUND, CHANGE_EFFECTIVE_INVALID, CHANGE_NOTHING_CHANGED, FINAL_MONTH_INVALID, PREVIEW_TOKEN_REQUIRED, UPLOAD_INCOMPLETE, UPLOAD_MISMATCH, ATTACHMENT_TARGET_REQUIRED, ATTACHMENT_TARGET_AMBIGUOUS, MIME_TYPE_UNSUPPORTED, FILE_TOO_LARGE, FILENAME_INVALID, ATTACHMENT_NOT_READY, PROJECT_NOT_FOUND, PROFILE_REQUIRED, PROJECT_CUSTOMER_MISMATCH, CATEGORY_NOT_FOUND, CATEGORY_ARCHIVED, TOO_MANY_RECEIPTS, CUSTOMER_REQUIRED_FOR_OWED, CUSTOMER_REQUIRED, CUSTOMER_NOT_LINKED, CUSTOMER_OR_SKIP_REQUIRED, REASON_RESERVED, EXTERNAL_REFERENCE_NOT_ALLOWED, PAYMENT_HAS_NO_CUSTOMER, COMMISSION_RATE_INVALID, NOT_CONTINGENCY, OUTCOME_DATE_INVALID, COMMISSION_LABEL_REQUIRED, SCHEDULE_REQUIRED, NAME_REQUIRED, GROUP_RANGE_TOO_LONG, GROUP_LIMIT, GROUP_ID_REQUIRED, AMOUNT_REQUIRED, SAME_CURRENCY, COUNTRY_NEEDS_BUSINESS, PASSKEY_NOT_VERIFIED, PERIOD_INVALID, RECEIPT_NUMBER_INVALID, RECEIPT_NUMBER_NOT_ALLOWED, REDUCTION_EXCEEDS_OPEN, USE_CANCEL, REASON_REQUIRED, DRAFT_CONFLICT, DRAFT_REQUIRED, AGREEMENT_TYPE_MISMATCH, PRICING_BASIS_MISMATCH, PAYMENT_NOT_CORRECTABLE, NOTHING_TO_CORRECT, POSTED_INSTALLMENT_CHANGED, SELF_INVITE, INVITE_ADDRESS_REFUSED, VENDOR_REQUIRED, DUE_BEFORE_ISSUE, ALLOCATIONS_OR_VENDOR, PAYMENT_NOT_FULLY_ALLOCATED, BILL_NOT_FOUND, BILL_NOT_OPEN, BILL_VENDOR_MISMATCH (schema failures carry the zod issues in details instead).
     A DATE_INVALID on a range check also carries details.bound: past when the date is more than ten years (3660 days) before the organization's today (the floor on every money date, MUT-227), future when it is later than allowed.
 
     Amounts are canonical decimal strings in the project currency; dates are YYYY-MM-DD in the organization timezone. VAT rates are basis points (1800 = 18 %).
@@ -1611,7 +1611,7 @@ components:
       type: string
       minLength: 12
       maxLength: 128
-      description: 12 to 128 characters; no composition rules.
+      description: 12 to 128 characters; no composition rules; a commonly used password (the breach lists' first guesses) is refused.
     DeviceSession:
       allOf:
         - $ref: "#/components/schemas/Me"
@@ -2322,9 +2322,32 @@ components:
           maxLength: 32
         wantedPlan:
           $ref: "#/components/schemas/WantedPlan"
+        acquisition:
+          $ref: "#/components/schemas/SiteAcquisitionInput"
       required:
         - email
         - turnstileToken
+    SiteAcquisitionInput:
+      type: object
+      properties:
+        from:
+          type: string
+          maxLength: 64
+        tool:
+          type: string
+          maxLength: 64
+        lang:
+          type: string
+          maxLength: 64
+        ref_kind:
+          type: string
+          maxLength: 64
+        ai_source:
+          type: string
+          maxLength: 64
+        utm_campaign:
+          type: string
+          maxLength: 64
     AccountRecoveryRequest:
       type: object
       properties:
@@ -13778,6 +13801,14 @@ components:
           type: string
           pattern: ^-?\d+(\.\d+)?$
           description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        withheld:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: 'MUT-1322 (ADR-705): the part of `amount` the payer withheld at source; the money that came in is amount − withheld. "0.00" when none. Since 1.501.0-mut1322.'
+        withholdingPercent:
+          type: string
+          nullable: true
+          description: 'MUT-1322: the percent chosen ("5"); null when none, or an amount was given. Since 1.501.0-mut1322.'
         allocated:
           type: string
           pattern: ^-?\d+(\.\d+)?$
@@ -14049,6 +14080,8 @@ components:
         - capturedBy
         - currency
         - amount
+        - withheld
+        - withholdingPercent
         - allocated
         - refunded
         - unallocated
@@ -14216,7 +14249,9 @@ components:
             - NOT_FOR_INVOICE
             - NOT_ISSUABLE
             - NO_CUSTOMER
+            - PRIVATE_SALE
             - null
+          description: "MUT-1956 (S3b, since 1.500.0-mut1956): PRIVATE_SALE = a Skip (private sale) not issued yet waits in To issue; NO_CUSTOMER is no longer answered (older clients still parse it)."
         reason:
           type: string
           nullable: true
@@ -14259,6 +14294,8 @@ components:
         offerAfterSaving:
           type: boolean
           description: 'MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true.'
+        withholding:
+          $ref: "#/components/schemas/WithholdingInput"
       additionalProperties: false
     ChequeInput:
       type: object
@@ -14324,6 +14361,27 @@ components:
         - maturityOn
       additionalProperties: false
       description: "MUT-1443: method CHEQUE only: its details, saved with the payment in one write. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF)."
+    WithholdingInput:
+      anyOf:
+        - type: object
+          properties:
+            percent:
+              type: string
+              maxLength: 6
+              description: Above 0 and below 100, at most two decimals ("5", "10", "7.5"); of the payment's amount, half up to the minor unit.
+          required:
+            - percent
+          additionalProperties: false
+        - type: object
+          properties:
+            amount:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: The amount withheld, above 0 and below the payment's amount.
+          required:
+            - amount
+          additionalProperties: false
+      description: "MUT-1322 (ADR-705): what the payer withheld at source and paid to the Tax Authority (ניכוי במקור). The payment's whole amount settles; the money that came in is amount − withheld. 422 WITHHOLDING_INVALID (bad percent, nothing, or all of it). Since 1.501.0-mut1322."
     AllocationPreviewResponse:
       type: object
       properties:
@@ -15050,6 +15108,54 @@ components:
         - refunds
         - change
         - closingBalance
+    WithholdingSummary:
+      type: object
+      properties:
+        from:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        to:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        rows:
+          type: array
+          items:
+            type: object
+            properties:
+              customerId:
+                type: string
+                nullable: true
+                format: uuid
+              customerName:
+                type: string
+                nullable: true
+                description: The client's name now; null with no client.
+              currency:
+                $ref: "#/components/schemas/Currency"
+              withheld:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: What the client withheld at source over the range.
+              settled:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: The gross those payments settled (withheld included).
+              payments:
+                type: integer
+            required:
+              - customerId
+              - customerName
+              - currency
+              - withheld
+              - settled
+              - payments
+      required:
+        - from
+        - to
+        - rows
+      description: "MUT-1322 (ADR-705): withholding tax (ניכוי במקור) per client and currency, from the POSTED payments dated in the range; for the annual return. Since 1.501.0-mut1322."
     CustomerSummary:
       type: object
       properties:
@@ -20878,6 +20984,10 @@ components:
             - method
             - receivedOn
           description: "An invoice-receipt or a receipt: how the money came in, as one line for the whole amount. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED without `cheque` (MUT-1443); issuing from a Received paid by cheque takes the cheque recorded with it. MUT-1481: send `payments` instead for several lines (not both: 422 PAYMENT_OR_PAYMENTS)."
+        withholding:
+          allOf:
+            - $ref: "#/components/schemas/WithholdingInput"
+            - description: "MUT-1322 (ADR-705): an invoice-receipt or receipt: the withholding tax the client kept, of the document's gross. The payment lines (or the one `payment`) then hold gross − withheld (422 PAYMENT_LINES_TOTAL). Only on 320/400, not with a `fromEntry` (the Received's own withholding is used) nor a cheque bundle: else 422 FIELD_NOT_ALLOWED_FOR_TYPE, field withholding. Since 1.501.0-mut1322."
         payments:
           type: array
           items:
@@ -21048,7 +21158,7 @@ components:
           description: "MUT-2008 (ADR-657): issue one date of a repeat schedule (GET /v1/repeat-schedules/{id}/issue-start gives the body). The type, customer and currency must be the schedule's (422 REPEAT_MISMATCH, `details.field`); the date one of its dates (422 REPEAT_DATE_INVALID); not with fromEntry, fromQuote or originalId. One document per date: a second is 409 REPEAT_ALREADY_ISSUED with `documentId`, and nothing is numbered. An ordinary issue otherwise (number, allocation and VAT of the issue date). 422 FEATURE_OFF while REPEAT_DOCUMENTS is off. Since 1.477.0-mut2005."
         skipCustomer:
           type: boolean
-          description: "MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957."
+          description: "MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957. MUT-1956 (S4, since 1.500.0-mut1956): a receipt, or an invoice-receipt from a Received, with neither a customerId nor skipCustomer is 422 CUSTOMER_OR_SKIP_REQUIRED (field customerId); with skipCustomer on a Received the payment is remembered as a private sale (To issue lists it until a document is issued)."
         lines:
           type: array
           items:
@@ -21982,6 +22092,14 @@ components:
             - receivedOn
           deprecated: true
           description: "Deprecated since 1.408.0-mut1481: the first of `paymentLines`, kept for older readers."
+        withheld:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: "MUT-1322 (ADR-705): a 320/400's withholding tax; its payment lines hold gross − withheld. \"0.00\" when none, and on other types. Since 1.501.0-mut1322."
+        withholdingPercent:
+          type: string
+          nullable: true
+          description: 'MUT-1322: the percent chosen ("5"); null when none, or an amount was given. Since 1.501.0-mut1322.'
         paymentLines:
           type: array
           items:
@@ -22136,6 +22254,8 @@ components:
         - notes
         - originalId
         - paymentDetails
+        - withheld
+        - withholdingPercent
         - paymentLines
         - allocationNumber
         - allocationSource
@@ -22531,14 +22651,14 @@ components:
                 - LETTER
             marginTop:
               type: number
-              minimum: 0.5
+              minimum: 0.9
               maximum: 5
-              description: cm, 0.5–5, rounded to 0.1
+              description: cm, 0.9–5, rounded to 0.1
             marginBottom:
               type: number
-              minimum: 0.5
+              minimum: 1.8
               maximum: 5
-              description: cm, 0.5–5, rounded to 0.1
+              description: cm, 1.8–5, rounded to 0.1
             marginLeft:
               type: number
               minimum: 0.5
@@ -23396,6 +23516,9 @@ components:
                 type: string
                 nullable: true
                 format: uuid
+              privateSale:
+                type: boolean
+                description: "MUT-1956 (S3b): with customerId null, true for the private sales group (issuable, Issue all included), false for No client (NEEDS_CUSTOMER items). Since 1.500.0-mut1956."
               items:
                 type: array
                 items:
@@ -23475,6 +23598,9 @@ components:
           nullable: true
           format: uuid
           description: "A receipt: the tax invoice it pays"
+        privateSale:
+          type: boolean
+          description: "MUT-1956 (S3b, ADR-705): a Received the person pressed Skip for (a private sale): issuable with customerId null, issued with skipCustomer, Issue all included. Absent otherwise. Since 1.500.0-mut1956."
         shareOf:
           type: string
           nullable: true
@@ -23576,8 +23702,9 @@ components:
         - CURRENCY_NOT_ILS
         - MIXED_ALLOCATION
         - RECORDED_ELSEWHERE
+        - NEEDS_CUSTOMER
         - null
-      description: Why it can’t be issued in MTB3A; it can still be attached (an invoice issued elsewhere) or marked not for invoice
+      description: "Why it can’t be issued in MTB3A as it stands; it can still be attached (an invoice issued elsewhere) or marked not for invoice. NEEDS_CUSTOMER (MUT-1956, ADR-558, since 1.500.0-mut1956): a Received the person recorded with no customer; its group has `customerId` null and Issue all never takes it: the issue form asks for a customer (or Skip, a private sale), and PUT /v1/payments/{id}/client writes the chosen one to the Received. A client that does not know a value reads it as not issuable."
     DocumentsDueCount:
       type: object
       properties:
@@ -23705,6 +23832,9 @@ components:
           type: string
           nullable: true
           format: uuid
+        privateSale:
+          type: boolean
+          description: "MUT-1956 (S3b, ADR-705): with customerId null, true for the private-sale group (Skip already pressed: issued with no customer), false for No client; an item of the other group answers refused OTHER_CLIENT. Omitted: both, as before. Since 1.500.0-mut1956."
         items:
           type: array
           items:
@@ -23774,6 +23904,8 @@ components:
         offerAfterSaving:
           type: boolean
           description: 'MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true.'
+        withholding:
+          $ref: "#/components/schemas/WithholdingInput"
         issue:
           type: boolean
           description: Issue the payment’s document in the same step (default true). false records the payment only; the document waits in To issue.
@@ -25611,6 +25743,14 @@ components:
           $ref: "#/components/schemas/Currency"
         language:
           $ref: "#/components/schemas/StatementLanguage"
+        payMethodIds:
+          type: array
+          nullable: true
+          items:
+            type: string
+            format: uuid
+          maxItems: 6
+          description: MUT-2275. This send’s ticked ways to pay (ids from /v1/pay-methods); `[]` shows none, null follows the customer, then the business. Naming the key makes the call a send; absent, it only makes or gets the link. Ignored while HOW_TO_PAY is off.
       required:
         - currency
         - language
@@ -26266,6 +26406,25 @@ components:
         askFirst:
           type: boolean
           description: "True when this customer was reminded in this currency in the last 7 days: the client asks before sending another."
+        payMethods:
+          type: array
+          items:
+            $ref: "#/components/schemas/OwnerPayMethod"
+          description: "MUT-2275. The same ways as objects (kind and a short label: bank name and last 4 of the account, the payment link’s host, the cheque payee, the office’s city; never a full number), what the link will show. Absent while HOW_TO_PAY is off."
+        payMethodsSource:
+          type: string
+          enum:
+            - request
+            - customer
+            - business
+            - none
+          description: "MUT-2275. Where they came from: this send’s ticks, the customer’s own choice, the business’s defaults, or none."
+        payMethodIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: "MUT-2275. The ways to pay this send would show (this send’s ticks, else the customer’s, else the business’s), in the business’s order. Absent while HOW_TO_PAY is off and on personal profiles. Non-empty: the message gains its one “View and pay” line."
       required:
         - customerName
         - contact
@@ -26276,6 +26435,39 @@ components:
         - lastRemindedAt
         - lastChannel
         - askFirst
+    OwnerPayMethod:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - BANK_TRANSFER
+            - PAY_LINK
+            - PHONE
+            - OFFICE
+            - CHEQUE
+            - CASH
+        bankName:
+          type: string
+          nullable: true
+        last4:
+          type: string
+          nullable: true
+        urlHost:
+          type: string
+          nullable: true
+        city:
+          type: string
+          nullable: true
+        payee:
+          type: string
+          nullable: true
+      required:
+        - id
+        - kind
     CustomerReminderDraftRequest:
       type: object
       properties:
@@ -26288,6 +26480,14 @@ components:
             - he
             - en
           description: "The language of the message and of the statement link the draft makes. Default: ar."
+        payMethodIds:
+          type: array
+          nullable: true
+          items:
+            type: string
+            format: uuid
+          maxItems: 6
+          description: MUT-2275. This send’s ticked ways to pay (ids from /v1/pay-methods); `[]` shows none, null or absent follows the customer, then the business. Ignored while HOW_TO_PAY is off.
       required:
         - currency
     CustomerReminderRecorded:
@@ -26327,6 +26527,14 @@ components:
             format: uuid
           maxItems: 50
           description: "The Owed the message listed. Default: everything overdue now in the currency."
+        payMethodIds:
+          type: array
+          nullable: true
+          items:
+            type: string
+            format: uuid
+          maxItems: 6
+          description: MUT-2275. This send’s ticked ways to pay (ids from /v1/pay-methods); `[]` shows none, null or absent follows the customer, then the business. Ignored while HOW_TO_PAY is off.
         surface:
           type: string
           enum:
@@ -35460,6 +35668,8 @@ components:
               required:
                 - domainClass
                 - reasons
+            acquisition:
+              $ref: "#/components/schemas/SiteAcquisition"
             planHistory:
               type: array
               items:
@@ -35520,6 +35730,7 @@ components:
             - availableFeatures
             - profiles
             - signupDomain
+            - acquisition
             - planHistory
     BillingEntitlement:
       type: object
@@ -35565,6 +35776,61 @@ components:
         - tier
         - until
         - paused
+    SiteAcquisition:
+      type: object
+      nullable: true
+      properties:
+        from:
+          type: string
+          enum:
+            - home
+            - tool
+            - feature
+            - blog
+            - help
+            - answer
+            - places
+        lang:
+          type: string
+          enum:
+            - ar
+            - en
+            - he
+        ref_kind:
+          type: string
+          enum:
+            - search
+            - ai
+            - social
+            - site
+            - direct
+            - other
+        tool:
+          type: string
+          enum:
+            - vat
+            - due_date
+        ai_source:
+          type: string
+          enum:
+            - chatgpt
+            - perplexity
+            - gemini
+            - copilot
+            - claude
+            - other
+        utm_campaign:
+          type: string
+          enum:
+            - mutaba3a-landing
+            - mutaba3a-portal
+            - mutaba3a-site-tool
+            - mutaba3a-site-feature
+            - mutaba3a-site-blog
+      required:
+        - from
+        - lang
+        - ref_kind
     OperatorAccountStatusResponse:
       allOf:
         - $ref: "#/components/schemas/UserStatusResponse"
@@ -41375,6 +41641,82 @@ components:
         - activeCustomerMonths
         - threadsPerActiveCustomerPerMonth
         - staff
+    SiteSignupSummary:
+      type: object
+      properties:
+        since:
+          type: string
+        signups:
+          type: integer
+          minimum: 0
+        documented:
+          type: integer
+          minimum: 0
+        paying:
+          type: integer
+          minimum: 0
+        by:
+          type: object
+          properties:
+            from:
+              type: array
+              items:
+                $ref: "#/components/schemas/SiteSignupBucket"
+            tool:
+              type: array
+              items:
+                $ref: "#/components/schemas/SiteSignupBucket"
+            lang:
+              type: array
+              items:
+                $ref: "#/components/schemas/SiteSignupBucket"
+            ref_kind:
+              type: array
+              items:
+                $ref: "#/components/schemas/SiteSignupBucket"
+            ai_source:
+              type: array
+              items:
+                $ref: "#/components/schemas/SiteSignupBucket"
+          required:
+            - from
+            - tool
+            - lang
+            - ref_kind
+            - ai_source
+        pages:
+          type: array
+          items:
+            $ref: "#/components/schemas/SiteSignupBucket"
+        line:
+          type: string
+      required:
+        - since
+        - signups
+        - documented
+        - paying
+        - by
+        - pages
+        - line
+    SiteSignupBucket:
+      type: object
+      properties:
+        value:
+          type: string
+        signups:
+          type: integer
+          minimum: 0
+        documented:
+          type: integer
+          minimum: 0
+        paying:
+          type: integer
+          minimum: 0
+      required:
+        - value
+        - signups
+        - documented
+        - paying
     SetReceiptAiRequest:
       type: object
       properties:
@@ -41905,6 +42247,16 @@ components:
           enum:
             - approve
             - deny
+        scopes:
+          type: array
+          items:
+            type: string
+            maxLength: 32
+          maxItems: 8
+          description: 'MUT-2237: narrows the grant to a subset of what the app asked for (["read"] = read-only); never widens. Absent = what the app asked for. Ignored on deny.'
+        acknowledgeUnverified:
+          type: boolean
+          description: "MUT-2237: required (true) to approve an UNVERIFIED, non-loopback app; the consent page sends it after its extra step."
       required:
         - decision
     OAuthGrantList:
@@ -43980,6 +44332,8 @@ components:
           allOf:
             - $ref: "#/components/schemas/BrandPageLayout"
             - description: "MUT-2298 (ADR-700): what MTB3A prints on the next document: `pageLayout` when customised, else the letterhead style’s own layout (margins in cm rounded to 0.1, 9.5 pt, line height 1.3, the style’s families). Since 1.496.0-mut2105."
+        pageLayoutBounds:
+          $ref: "#/components/schemas/BrandPageLayoutBounds"
         issuerVersion:
           type: integer
           nullable: true
@@ -44005,10 +44359,100 @@ components:
         - pageLayout
         - pageLayoutCustomised
         - effectivePageLayout
+        - pageLayoutBounds
         - issuerVersion
         - importPending
         - tiers
       description: "The business profile as one record: Business details, the issuer details’ contacts and letterhead, the images, and the brand. MUT-1883 (ADR-542). Since 1.457.0-mut1883."
+    BrandPageLayoutBounds:
+      type: object
+      properties:
+        marginTop:
+          type: object
+          properties:
+            min:
+              type: number
+            max:
+              type: number
+            step:
+              type: number
+          required:
+            - min
+            - max
+            - step
+        marginBottom:
+          type: object
+          properties:
+            min:
+              type: number
+            max:
+              type: number
+            step:
+              type: number
+          required:
+            - min
+            - max
+            - step
+        marginLeft:
+          type: object
+          properties:
+            min:
+              type: number
+            max:
+              type: number
+            step:
+              type: number
+          required:
+            - min
+            - max
+            - step
+        marginRight:
+          type: object
+          properties:
+            min:
+              type: number
+            max:
+              type: number
+            step:
+              type: number
+          required:
+            - min
+            - max
+            - step
+        baseFontSize:
+          type: object
+          properties:
+            min:
+              type: number
+            max:
+              type: number
+            step:
+              type: number
+          required:
+            - min
+            - max
+            - step
+        lineHeight:
+          type: object
+          properties:
+            min:
+              type: number
+            max:
+              type: number
+            step:
+              type: number
+          required:
+            - min
+            - max
+            - step
+      required:
+        - marginTop
+        - marginBottom
+        - marginLeft
+        - marginRight
+        - baseFontSize
+        - lineHeight
+      description: "The range and step of each page-layout number: margins in cm (a minimum per side), the base size in pt, the line height. A written value is rounded to its step. MUT-1883 (ADR-542). Since 1.457.0-mut1883."
     BusinessBrandTiers:
       type: object
       properties:
@@ -44167,14 +44611,14 @@ components:
                 - LETTER
             marginTop:
               type: number
-              minimum: 0.5
+              minimum: 0.9
               maximum: 5
-              description: cm, 0.5–5, rounded to 0.1
+              description: cm, 0.9–5, rounded to 0.1
             marginBottom:
               type: number
-              minimum: 0.5
+              minimum: 1.8
               maximum: 5
-              description: cm, 0.5–5, rounded to 0.1
+              description: cm, 1.8–5, rounded to 0.1
             marginLeft:
               type: number
               minimum: 0.5
@@ -59347,7 +59791,7 @@ paths:
       tags:
         - Payments
       summary: Link a payment saved with no client to a client (optimistic, If-Match)
-      description: "For a Received saved unsorted on a Malafat firm (MUT-712): a Partner or Bookkeeper sets its client, to one Malafat has linked (422 CUSTOMER_NOT_LINKED). Only a POSTED, unallocated payment with no client: one that already has a client or an allocation is 409 CONFLICT (reason ALREADY_LINKED or ALREADY_ALLOCATED); a payment with an issued receipt is 409 HAS_DOCUMENT. Send the version you read in If-Match; another version is 409 VERSION_MISMATCH. Malafat reaches it as the person with its delegated token."
+      description: "MUT-1956 (ADR-558): on the person's own profile, an owner or a Bookkeeper sets the client of a Received recorded with no client (the issue form's «Update the income too»; a document for the entry must name the entry's client, 409 ENTRY_MISMATCH otherwise); any client of the profile. For a Received saved unsorted on a Malafat firm (MUT-712): a Partner or Bookkeeper sets its client, to one Malafat has linked (422 CUSTOMER_NOT_LINKED). Only a POSTED, unallocated payment with no client: one that already has a client or an allocation is 409 CONFLICT (reason ALREADY_LINKED or ALREADY_ALLOCATED); a payment with an issued receipt is 409 HAS_DOCUMENT. Send the version you read in If-Match; another version is 409 VERSION_MISMATCH. Malafat reaches it as the person with its delegated token."
       security:
         - session: []
         - deviceSession: []
@@ -59794,6 +60238,65 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PeriodSummary"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/summaries/withholding:
+    get:
+      tags:
+        - Summaries
+      summary: Withholding tax (ניכוי במקור) per client over a period
+      description: "MUT-1322 (ADR-705): what each client withheld at source from its payments, per currency (never summed across currencies), with the gross those payments settled; POSTED payments dated in the range. Defaults to this calendar year. For the annual return: withheld tax is a credit against income tax."
+      security:
+        - apiKey: []
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Inclusive; defaults to 1 January of this year (organization timezone). A real date (422 DATE_INVALID).
+          required: false
+          description: Inclusive; defaults to 1 January of this year (organization timezone). A real date (422 DATE_INVALID).
+          name: from
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Inclusive; defaults to 31 December of from's year. Not before from (422 END_BEFORE_START); within 13 calendar months of from's month (422 RANGE_TOO_LONG).
+          required: false
+          description: Inclusive; defaults to 31 December of from's year. Not before from (422 END_BEFORE_START); within 13 calendar months of from's month (422 RANGE_TOO_LONG).
+          name: to
+          in: query
+      responses:
+        "200":
+          description: Withholding per client
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WithholdingSummary"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:
@@ -66394,7 +66897,7 @@ paths:
       tags:
         - Issuing
       summary: Send an issued document to a customer by email
-      description: "MUT-1435 (flag DOCUMENT_SEND). Records a SEND copy (the first copy ever produced is the original) covered by the address's digital-document consent (MUT-1184): none on record and none inline is 409 DIGITAL_CONSENT_REQUIRED, and nothing is recorded or sent. The mail is in the document's language, replies go to the issuer's address, the subject names the document and the business and never an amount, and it carries a signed link to the PDF that works for 30 days. A mail the provider did not take leaves the copy recorded as FAILED and answers 502 SEND_FAILED; the same Idempotency-Key sends again, and sends once when it already went out. `saveToCustomer` stores the address on the customer only when it has none. 60 sends an hour per profile. Owners and bookkeepers who may issue; accountants get 403. Metered as DOCUMENT_SENT_EMAIL (no cap). Additive since 1.347.0-mut1435."
+      description: "MUT-1435 (flag DOCUMENT_SEND). Records a SEND copy (the first copy ever produced is the original) covered by the address's digital-document consent (MUT-1184): none on record and none inline is 409 DIGITAL_CONSENT_REQUIRED, and nothing is recorded or sent. The mail is in the document's language, replies go to the issuer's address, the subject names the document and the business and never an amount, and it carries a signed link to the PDF that works for 30 days. A mail the provider did not take leaves the copy recorded as FAILED and answers 502 SEND_FAILED; the same Idempotency-Key sends again, and sends once when it already went out. `saveToCustomer` stores the address on the customer only when it has none. 60 sends an hour per profile, and a daily cap per person and per account (RATE_LIMITED, Retry-After; inline consent counts double toward the person's cap, MUT-2242). Owners and bookkeepers who may issue; accountants get 403. Metered as DOCUMENT_SENT_EMAIL (no cap). Additive since 1.347.0-mut1435."
       security:
         - session: []
         - deviceSession: []
@@ -70958,7 +71461,7 @@ paths:
       tags:
         - Customers
       summary: Make a live statement link for the client in one currency, or get the one that exists
-      description: "MUT-665 (D23). One live link per client and currency: 201 when made, 200 with the live one when it exists. Anyone with the link can open the statement until the owner turns it off. Owner only."
+      description: "MUT-665 (D23). One live link per client and currency: 201 when made, 200 with the live one when it exists. Anyone with the link can open the statement until the owner turns it off. Owner only. MUT-2275: while HOW_TO_PAY is on (or the owner holds the grant) on a business profile, a call that carries `payMethodIds` (null follows the customer, then the business) is the send: it stores `payMethodIds` (this send’s ticks, else the customer’s, else the business’s ways), the page language and the 60-day window on the link."
       security:
         - session: []
         - deviceSession: []
@@ -71861,7 +72364,7 @@ paths:
       tags:
         - Customers
       summary: "The facts of a payment reminder: overdue items in one currency, the contact and the statement link (MUT-2006)"
-      description: Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off. Reuses the customer’s live statement link in the currency, or makes one in `language`. 409 NOTHING_OVERDUE when nothing is overdue in that currency. 429 after 30 drafts per person per hour. Writes nothing else; the message is the client’s.
+      description: "Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off. MUT-2275: with HOW_TO_PAY, `payMethods` and `payMethodsSource` say what the link will show for this send (422 PAY_METHOD_UNKNOWN, 409 BANK_SHARE_NOT_CONFIRMED for a bad tick). Reuses the customer’s live statement link in the currency, or makes one in `language`. 409 NOTHING_OVERDUE when nothing is overdue in that currency. 429 after 30 drafts per person per hour. Writes nothing else; the message is the client’s."
       security:
         - session: []
         - deviceSession: []
@@ -71926,7 +72429,7 @@ paths:
       tags:
         - Customers
       summary: Record that the person reminded a customer (MUT-2006)
-      description: Writes one dated history row (who, when, channel, currency, the Owed listed, the message language) and moves the customer’s latest reminder, which Home’s 3-day hide reads. Never the message. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off.
+      description: "Writes one dated history row (who, when, channel, currency, the Owed listed, the message language) and moves the customer’s latest reminder, which Home’s 3-day hide reads. Never the message. MUT-2275: with HOW_TO_PAY, `payMethodIds` (this send’s ticks; null or absent follows the customer, then the business) and the message language are stored on the live link with a 60-day window, and Undo puts the link back; 422 PAY_METHOD_UNKNOWN, 409 BANK_SHARE_NOT_CONFIRMED for a bad tick. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off."
       security:
         - session: []
         - deviceSession: []
@@ -81419,6 +81922,182 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/business-identity/images/logo:
+    put:
+      tags:
+        - Partner apps
+      summary: Set a connected profile’s logo, as its owner (MUT-2304, ADR-704)
+      description: "The raw PNG or JPEG file, at most 256 KB (413 beyond), the same cap and checks as PUT /v1/issuer/logo: the type is read from the file itself (422 LOGO_NOT_AN_IMAGE). Scope `business:write`, and the owner’s delegated token (Bearer): the app’s service token or an org key alone is refused (403 PRINCIPAL_NOT_ACCEPTED, details.reason OWNER_TOKEN_REQUIRED). No second step (`X-Malafat-Step-Up`) for an image. Optional If-Match: the business identity `version` you read (409 VERSION_MISMATCH). Each upload is kept unchanged, so documents already issued go on printing the logo they were issued with. 200 returns the logo as `brand.images.logo` reads, and the new `version`. Every connected app gets `business_identity.changed`. 404 while ONE_BUSINESS_IDENTITY is off. Since 1.499.0-mut2304."
+      security:
+        - delegated: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/IntegrationProvider"
+          required: true
+          description: "The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881)."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A profile the app maps its tenant to.
+          required: true
+          description: The MTB3A profile the app maps its tenant to.
+          name: profileId
+          in: path
+      requestBody:
+        required: true
+        content:
+          image/png:
+            schema:
+              type: string
+              format: binary
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  logo:
+                    type: object
+                    nullable: true
+                    properties:
+                      sha256:
+                        type: string
+                      contentType:
+                        type: string
+                        enum:
+                          - image/png
+                          - image/jpeg
+                      url:
+                        type: string
+                    required:
+                      - sha256
+                      - contentType
+                      - url
+                  version:
+                    type: integer
+                required:
+                  - logo
+                  - version
+        "401":
+          description: UNAUTHENTICATED, or a delegated token that does not verify (delegation_ended)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED (OWNER_TOKEN_REQUIRED); READ_ONLY_PROFILE (NOT_OWNER); INSUFFICIENT_SCOPE (business:write)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not connected to this app, not a business profile, or off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion), or BRAND_IMPORT_PENDING
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "413":
+          description: PAYLOAD_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: LOGO_NOT_AN_IMAGE (details.field body), or If-Match"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Partner apps
+      summary: Remove a connected profile’s logo, as its owner (MUT-2304, ADR-704)
+      description: New documents print without a logo; issued documents keep theirs. The same credentials, scope and optional If-Match as the PUT. Deleting when there is no logo is 200 too, and records no event. Every connected app gets `business_identity.changed` when a logo was removed. Since 1.499.0-mut2304.
+      security:
+        - delegated: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/IntegrationProvider"
+          required: true
+          description: "The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881)."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A profile the app maps its tenant to.
+          required: true
+          description: The MTB3A profile the app maps its tenant to.
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: Removed (or there was none); `logo` is null
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  logo:
+                    type: object
+                    nullable: true
+                    properties:
+                      sha256:
+                        type: string
+                      contentType:
+                        type: string
+                        enum:
+                          - image/png
+                          - image/jpeg
+                      url:
+                        type: string
+                    required:
+                      - sha256
+                      - contentType
+                      - url
+                  version:
+                    type: integer
+                required:
+                  - logo
+                  - version
+        "401":
+          description: UNAUTHENTICATED, or a delegated token that does not verify (delegation_ended)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED (OWNER_TOKEN_REQUIRED); READ_ONLY_PROFILE (NOT_OWNER); INSUFFICIENT_SCOPE (business:write)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not connected to this app, not a business profile, or off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion), or BRAND_IMPORT_PENDING
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /partner/v1/{provider}/events:
     get:
       tags:
@@ -87524,6 +88203,84 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: VALIDATION_FAILED (`from` after `to`, or more than 366 days)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/acquisition/summary:
+    get:
+      tags:
+        - Operator
+      summary: Site-attributed sign-ups since a day, by page, language and source (MUT-2268)
+      description: Accounts created on or after `since` (UTC, default the last 7 days) whose sign-up came from a site page (MUT-2266), counted by `from`, `tool`, `lang`, `ref_kind` and `ai_source`, and per page (kind + tool + language); with how many issued a first document and how many pay (Stripe active or past due). `line` is the weekly Pulse line. Counts only. Additive since 1.498.0-mut2266.
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            description: "YYYY-MM-DD (UTC); accounts created on or after it. Default: 7 days ago."
+            example: 2026-12-14
+          required: false
+          description: "YYYY-MM-DD (UTC); accounts created on or after it. Default: 7 days ago."
+          name: since
+          in: query
+      responses:
+        "200":
+          description: The counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteSignupSummary"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED (`since` is not YYYY-MM-DD)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/v1/acquisition/summary:
+    get:
+      tags:
+        - Admin
+      summary: Site-attributed sign-ups since a day, for the weekly Pulse line (MUT-2268)
+      description: Accounts created on or after `since` (UTC, default the last 7 days) whose sign-up came from a site page (MUT-2266), counted by `from`, `tool`, `lang`, `ref_kind` and `ai_source`, and per page (kind + tool + language); with how many issued a first document and how many pay (Stripe active or past due). `line` is the weekly Pulse line. Counts only. Additive since 1.498.0-mut2266.
+      security:
+        - adminToken: []
+      parameters:
+        - schema:
+            type: string
+            description: "YYYY-MM-DD (UTC); accounts created on or after it. Default: 7 days ago."
+            example: 2026-12-14
+          required: false
+          description: "YYYY-MM-DD (UTC); accounts created on or after it. Default: 7 days ago."
+          name: since
+          in: query
+      responses:
+        "200":
+          description: The counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteSignupSummary"
+        "401":
+          description: Missing or invalid admin token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED (`since` is not YYYY-MM-DD)
           content:
             application/json:
               schema:

@@ -71,3 +71,30 @@ describe('MUT-1481: the payments on the PDF', () => {
     }
   });
 });
+
+describe('MUT-1322 (ADR-705): withholding tax on the PDF', () => {
+  const withheld = (language: string) => ({ ...receipt(language, [line(0, { method: 'BANK', amountMinor: 112_100n })]), withheldMinor: 5_900n, withholdingRateBp: 500 }) as IssuedDocumentRecord;
+  const model = (language: string) => buildViewModel(withheld(language), INKS.BLACK, { mark: 'ORIGINAL', originalNumber: null, logo: null });
+
+  it('the grand total is the gross, then what was withheld and what came in', () => {
+    const m = model('en');
+    expect(m.grand).toEqual({ label: 'Total before withholding tax', value: '₪1,180.00' });
+    expect(m.payment.slice(0, 2)).toEqual([
+      { label: 'Withholding tax (5%)', value: '₪59.00' },
+      { label: 'Received', value: '₪1,121.00' },
+    ]);
+  });
+
+  it.each(['ar', 'he'])('%s: the same three figures', (language) => {
+    const m = model(language);
+    expect(m.payment.slice(0, 2).map((r) => r.value)).toEqual([expect.stringContaining('59.00'), expect.stringContaining('1,121.00')]);
+    expect(m.grand?.value).toContain('1,180.00');
+  });
+
+  it('renders to a PDF in each language', async () => {
+    for (const language of ['ar', 'he', 'en']) {
+      const bytes = await renderIssuedDocumentPdf(withheld(language), { mark: 'ORIGINAL', originalNumber: null, logo: null }, { lookV2: true });
+      expect(Buffer.from(bytes).subarray(0, 4).toString()).toBe('%PDF');
+    }
+  });
+});

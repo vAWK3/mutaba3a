@@ -23,7 +23,7 @@ async function closedIssuer(h: AccountantHarness) {
     return read(res);
   };
   const invoice = await issue({ docType: 'TAX_INVOICE', documentDate: '2025-11-02', customerId: customer.id, lines: [line('Design')] });
-  const receipt = await issue({ docType: 'RECEIPT', documentDate: '2026-11-04', payment: { method: 'CASH', receivedOn: '2026-11-04' }, lines: [line('Payment')] });
+  const receipt = await issue({ docType: 'RECEIPT', skipCustomer: true, documentDate: '2026-11-04', payment: { method: 'CASH', receivedOn: '2026-11-04' }, lines: [line('Payment')] });
   // The invoice went out (its signed original is kept); the receipt was never produced.
   const produced = await h.app.request(`/v1/issued-documents/${invoice.id}/pdf`, json({ channel: 'DOWNLOAD' }, { ...on, ...idem() }));
   expect(produced.status, await produced.clone().text()).toBe(200);

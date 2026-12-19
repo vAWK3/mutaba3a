@@ -22,6 +22,7 @@ import {
   missingLocalUrls,
   prerenderPlan,
   prerenderedHtml,
+  fontPreloads,
   readAnswersCatalog,
   readHelpSeoPages,
   checkHelpReview,
@@ -118,7 +119,7 @@ const browser = await chromium.launch();
 const offOrigin = new Set();
 const problems = [];
 try {
-  await inBatches(plan, CONCURRENCY, async ({ urlPath, file, head }) => {
+  await inBatches(plan, CONCURRENCY, async ({ urlPath, file, head, language }) => {
     // A fresh context per page: no stored language, no cookies, light colours, no service worker
     const context = await browser.newContext({ colorScheme: 'light', serviceWorkers: 'block', locale: head.language });
     try {
@@ -145,7 +146,8 @@ try {
       const rootHtml = renderWebsitePage(urlPath);
       for (const problem of renderedProblems(rootHtml)) problems.push(`${urlPath} ${problem}`);
       for (const url of missingLocalUrls(rootHtml, (path) => existsSync(join(DIST, path)))) problems.push(`${urlPath} links ${url}, which the build does not have`);
-      const html = prerenderedHtml(shell, { rootHtml, stylesheets, head });
+      const css = stylesheets.map((href) => (existsSync(join(DIST, href)) ? readFileSync(join(DIST, href), 'utf8') : '')).join('\n');
+      const html = prerenderedHtml(shell, { rootHtml, stylesheets, head, preloads: fontPreloads(css, language) });
       const out = join(DIST, file);
       mkdirSync(dirname(out), { recursive: true });
       writeFileSync(out, html);

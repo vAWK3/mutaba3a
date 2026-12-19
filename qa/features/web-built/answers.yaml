@@ -24,7 +24,7 @@ features:
     tier: secondary
     tickets: [MUT-2254]
     steps:
-      - Open the VAT calculator page, then /llms-full.txt
+      - Open the VAT calculator page, then /llms-full.txt (the VAT-rate answer is published without a reviewer, ADR-694; the tax-office answer is the draft)
     expect:
-      - The draft VAT-rate question appears on no page and in no FAQPage
+      - The draft tax-office question appears on no page and in no FAQPage
       - llms-full.txt lists only reviewed answers

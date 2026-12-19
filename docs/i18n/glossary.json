@@ -3790,6 +3790,48 @@
     "note": "With a passport: رقم الهوية أو جواز السفر / מספר זהות או דרכון."
   },
   {
+    "id": "withholding-tax",
+    "en": "Withholding tax",
+    "ar": "اقتطاع الضريبة من المصدر",
+    "he": "ניכוי במקור",
+    "register": "common",
+    "official": "Income Tax Ordinance s.164; uniform file 1.31 C100 1224",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "VAT and tax",
+    "personal": "business",
+    "note": "MUT-1322 (ADR-705): the part of a payment the client kept and paid to the Tax Authority. A percent: 5%, 10% or another. Arabic «اقتطاع» as Jordan's income tax law (T3); «خصم» is the credit word (ruled out). Needs a Kol Zchut check. Draft until Basel approves."
+  },
+  {
+    "id": "withholding-certificate",
+    "en": "Withholding tax certificate",
+    "ar": "شهادة اقتطاع الضريبة من المصدر",
+    "he": "אישור ניכוי מס במקור",
+    "register": "common",
+    "official": "Tax Authority (Basel, 2026-12-08)",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "VAT and tax",
+    "personal": "business",
+    "note": "MUT-1322: the certificate a client gives with the rate it withholds. Arabic common usage (T4). Draft until Basel approves."
+  },
+  {
     "id": "business-type",
     "en": "Business type",
     "ar": "نوع المصلحة",
@@ -6716,6 +6758,66 @@
     "section": "Documents (official names: S1 to S5)",
     "personal": "business",
     "note": "A line's quantity; with a unit on a delivery note (head رأس / ראש, kg كغم / ק״ג). MUT-2171."
+  },
+  {
+    "id": "page-and-font",
+    "en": "Page and font",
+    "ar": "الصفحة والخط",
+    "he": "עמוד וגופן",
+    "register": "common",
+    "official": "none: product word (MUT-2107)",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "note": "The editor of a business’s page size, margins, fonts and spacing (Branding › Documents)."
+  },
+  {
+    "id": "margins",
+    "en": "Margins",
+    "ar": "الهوامش",
+    "he": "שוליים",
+    "register": "common",
+    "official": "none: product word (MUT-2107)",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "note": "Top · Bottom · Right · Left: أعلى · أسفل · يمين · يسار; physical sides in every language."
+  },
+  {
+    "id": "line-spacing",
+    "en": "Line spacing",
+    "ar": "تباعد الأسطر",
+    "he": "מרווח שורות",
+    "register": "common",
+    "official": "none: product word (MUT-2107)",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "note": "Heading size is حجم العناوين / גודל כותרות; text size is حجم الخط / גודל גופן."
   },
   {
     "id": "linked-documents",

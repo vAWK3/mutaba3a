@@ -16,7 +16,7 @@ export { monthRange, resolveAsOf, PERIOD_MAX_MONTHS, type PeriodRange } from './
 export { collectIssued, collectRows, issuedSelectionLines, type IssuedLine, type PeriodRows } from './rows.js';
 export { buildReport, XLSX_MIME } from './report.js';
 // MUT-2211: the writers and column types a list export builds its files with.
-export { csvDocument, type CsvCell } from './csv.js';
+export { csvDocument, guardFormula, type CsvCell } from './csv.js';
 export type { Column, Lang } from './columns.js';
 export { moneyCell, writeXlsx, type Cell } from './xlsx.js';
 export { documentsZip, issuedSelectionZip, receiptsZip, selectionZip, ZIP_MIME, RECEIPT_IDLE_MS, type IssuedPdfFile, type SelectionFile } from './receipts-zip.js';

@@ -13,6 +13,7 @@ import { z } from '@hono/zod-openapi';
 import { PASSKEY_PROMPT_MAX_OFFERS } from './auth/passkey-prompt.js';
 import { CANCELLATION_COMMENT_MAX, CANCELLATION_REASONS } from './billing/retention.js';
 import { NEW_PASSWORD_POLICY, SETUP_LINK_POLICY, SETUP_TOKEN_PATTERN } from './auth/account-setup.js';
+import { isCommonPassword } from './auth/common-passwords.js';
 import { SHARE_LINK_PERIODS } from './share-links/period.js';
 import { SCOPES } from './auth/scopes.js';
 import { TURNSTILE_TOKEN_MAX_LENGTH } from './auth/turnstile.js';
@@ -45,6 +46,7 @@ import { OPERATOR_LIST_DEFAULT_LIMIT, OPERATOR_LIST_MAX_LIMIT } from './operator
 import { CATEGORY_GROUP_KEYS } from './expenses/category-groups.js';
 import { TEMPLATE_KEYS } from './expenses/templates.js';
 import { GET_STARTED_STEP_IDS } from './get-started/steps.js';
+import { SITE_AI_SOURCES, SITE_CAMPAIGNS, SITE_FROM, SITE_LANGS, SITE_REF_KINDS, SITE_TOOLS } from './analytics/site-acquisition.js';
 
 /**
  * Wire schemas. These are the OpenAPI components; every route references
@@ -2530,7 +2532,9 @@ export const NewPasswordSchema = z
   .string()
   .min(NEW_PASSWORD_POLICY.minLength)
   .max(NEW_PASSWORD_POLICY.maxLength)
-  .openapi('NewPassword', { description: `${NEW_PASSWORD_POLICY.minLength} to ${NEW_PASSWORD_POLICY.maxLength} characters; no composition rules.` });
+  // MUT-2244: a password on the common-password list is refused (VALIDATION_FAILED); no composition rules.
+  .refine((password) => !isCommonPassword(password), 'is a commonly used password')
+  .openapi('NewPassword', { description: `${NEW_PASSWORD_POLICY.minLength} to ${NEW_PASSWORD_POLICY.maxLength} characters; no composition rules; a commonly used password (the breach lists' first guesses) is refused.` });
 
 const SetupTokenSchema = z.string().regex(SETUP_TOKEN_PATTERN, 'must be a setup-link token');
 
@@ -2555,6 +2559,48 @@ export const IssueSetupLinkResponseSchema = z
   .openapi('IssueSetupLinkResponse');
 
 export const SetupLinkCheckRequestSchema = z.object({ token: SetupTokenSchema }).openapi('SetupLinkCheckRequest');
+
+/**
+ * MUT-2266 (ADR-703): the site page that brought a sign-up, as the website's link handed it to the portal. Each value
+ * is a short string checked against its list by `sanitizeSiteAcquisition` (analytics/site-acquisition.ts): an unknown
+ * value is dropped (never stored, never a 422), unknown keys are stripped. Never a referrer, URL, path or free text.
+ */
+const acquisitionValue = z.string().max(64).optional();
+export const SiteAcquisitionInputSchema = z
+  .object({ from: acquisitionValue, tool: acquisitionValue, lang: acquisitionValue, ref_kind: acquisitionValue, ai_source: acquisitionValue, utm_campaign: acquisitionValue })
+  .openapi('SiteAcquisitionInput');
+
+/** MUT-2266: the stored shape (enums only), as the operator reads it. */
+export const SiteAcquisitionSchema = z
+  .object({
+    from: z.enum(SITE_FROM),
+    lang: z.enum(SITE_LANGS),
+    ref_kind: z.enum(SITE_REF_KINDS),
+    tool: z.enum(SITE_TOOLS).optional(),
+    ai_source: z.enum(SITE_AI_SOURCES).optional(),
+    utm_campaign: z.enum(SITE_CAMPAIGNS).optional(),
+  })
+  .openapi('SiteAcquisition');
+
+const SiteSignupBucketSchema = z.object({ value: z.string(), signups: z.number().int().min(0), documented: z.number().int().min(0), paying: z.number().int().min(0) }).openapi('SiteSignupBucket');
+
+/** MUT-2268: site-attributed sign-ups since a day, counts only (no id, name or address). */
+export const SiteSignupSummarySchema = z
+  .object({
+    since: z.string(),
+    signups: z.number().int().min(0),
+    documented: z.number().int().min(0),
+    paying: z.number().int().min(0),
+    by: z.object({ from: z.array(SiteSignupBucketSchema), tool: z.array(SiteSignupBucketSchema), lang: z.array(SiteSignupBucketSchema), ref_kind: z.array(SiteSignupBucketSchema), ai_source: z.array(SiteSignupBucketSchema) }),
+    pages: z.array(SiteSignupBucketSchema),
+    /** The weekly pulse line, e.g. "Site sign-ups this week: 3 (top: tool vat ar 2, chatgpt 1; first document 1, paying 0)". */
+    line: z.string(),
+  })
+  .openapi('SiteSignupSummary');
+
+export const SiteSignupSummaryQuerySchema = z.object({
+  since: z.string().optional().openapi({ param: { name: 'since', in: 'query' }, description: 'YYYY-MM-DD (UTC); accounts created on or after it. Default: 7 days ago.', example: '2026-12-14' }),
+});
 
 /** MUT-365: a paid plan and billing period a person chose before they had an account. */
 export const WantedPlanSchema = z
@@ -3067,6 +3113,12 @@ export const SignupRequestSchema = z
      * portal opens Billing › Subscribe on it after setup. A wish, never a price. Additive since 1.323.0-mut365.
      */
     wantedPlan: WantedPlanSchema.optional(),
+    /**
+     * MUT-2266 (ADR-703): the site page that brought the person (the website's link parameters, kept by the portal for
+     * the sign-up tab). Kept on the link; the account it creates records it and `site_signup_attributed` is sent once.
+     * Unknown values are dropped, never refused. Additive since 1.498.0-mut2266.
+     */
+    acquisition: SiteAcquisitionInputSchema.optional(),
   })
   .openapi('SignupRequest');
 
@@ -3364,6 +3416,8 @@ export const OperatorAccountSchema = UserSummarySchema.extend({
    * made another way. Additive since 1.155.0-mut737.
    */
   signupDomain: z.object({ domainClass: z.string().nullable(), reasons: z.array(z.string()) }).nullable(),
+  /** MUT-2266 (ADR-703): the site page that brought a self-service sign-up; null otherwise. The operator's only. Additive since 1.498.0-mut2266. */
+  acquisition: SiteAcquisitionSchema.nullable(),
   /** MUT-734 (ADR-291): the person's plan changes, newest first. Additive since 1.157.0-mut734. */
   planHistory: z.array(
     z.object({
@@ -4147,6 +4201,8 @@ export const VALIDATION_REASONS = [
   // MUT-61: Received on a Malafat-fed profile
   'CUSTOMER_REQUIRED',
   'CUSTOMER_NOT_LINKED',
+  // MUT-1956 (S4, ADR-705): a receipt or an invoice-receipt from a Received with no customer and no skipCustomer.
+  'CUSTOMER_OR_SKIP_REQUIRED',
   'REASON_RESERVED',
   'EXTERNAL_REFERENCE_NOT_ALLOWED',
   'PAYMENT_HAS_NO_CUSTOMER',
@@ -5275,6 +5331,17 @@ export const ChequeReadResponseSchema = z
     description: `MUT-1478: what a cheque photo says, for the person to confirm. Nothing but the photo is saved. Since 1.399.0-mut1478, while CHEQUES is on.`,
   });
 
+/** MUT-1322 (ADR-705): withholding tax (ניכוי במקור) on a payment: a percent of its amount, or an amount. */
+export const WithholdingInputSchema = z
+  .union([
+    z.object({ percent: z.string().max(6).openapi({ description: 'Above 0 and below 100, at most two decimals ("5", "10", "7.5"); of the payment\'s amount, half up to the minor unit.' }) }).strict(),
+    z.object({ amount: AmountSchema.openapi({ description: 'The amount withheld, above 0 and below the payment\'s amount.' }) }).strict(),
+  ])
+  .openapi('WithholdingInput', {
+    description: `MUT-1322 (ADR-705): what the payer withheld at source and paid to the Tax Authority (ניכוי במקור). The payment's whole amount settles; the money that came in is amount − withheld. 422 WITHHOLDING_INVALID (bad percent, nothing, or all of it). Since 1.501.0-mut1322.`,
+  });
+const withholdingInput = WithholdingInputSchema.optional();
+
 const chequeInput = ChequeInputSchema.optional().openapi({ description: `MUT-1443: method CHEQUE only: its details, saved with the payment in one write. ${CHEQUES_SINCE}` });
 const chequeOutput = ChequeObject.nullable().optional().openapi({ description: `MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. ${CHEQUES_SINCE}` });
 
@@ -5326,6 +5393,8 @@ export const PaymentSchema = z
     capturedBy: z.object({ userId: uuid, displayName: z.string() }).nullable().openapi({ description: 'Who captured it: null for payments recorded through the API key, and once that person\'s account is gone.' }),
     currency: CurrencySchema,
     amount: AmountSchema,
+    withheld: AmountSchema.openapi({ description: 'MUT-1322 (ADR-705): the part of `amount` the payer withheld at source; the money that came in is amount − withheld. "0.00" when none. Since 1.501.0-mut1322.' }),
+    withholdingPercent: z.string().nullable().openapi({ description: 'MUT-1322: the percent chosen ("5"); null when none, or an amount was given. Since 1.501.0-mut1322.' }),
     allocated: AmountSchema.openapi({ description: 'Applied to receivables, plus (MUT-643) what credit notes refunded from it' }),
     refunded: AmountSchema.openapi({ description: 'MUT-643: what credit notes gave back to the client from this payment (counted in allocated). Since 1.137.0-mut643.' }),
     unallocated: AmountSchema,
@@ -5535,7 +5604,7 @@ export const NextStepSchema = z
       .array(z.object({ docType: NextStepDocTypeSchema, appliesToDocumentId: uuid.nullable(), skipCustomer: z.boolean() }))
       .openapi({ description: 'OFFER: the document to issue; empty otherwise. skipCustomer: the offer is for a sale with no customer (send skipCustomer on the issue request).' }),
     place: z.enum(['TO_ISSUE', 'WITHOUT_DOCUMENT']).nullable().openapi({ description: 'WAITS: where the money waits.' }),
-    why: z.enum(['LATER', 'HELD', 'FAILED', 'SETUP_INCOMPLETE', 'OFFER_OFF', 'TAX_INVOICE_FIRST', 'NO_DOCUMENT', 'NOT_FOR_INVOICE', 'NOT_ISSUABLE', 'NO_CUSTOMER']).nullable(),
+    why: z.enum(['LATER', 'HELD', 'FAILED', 'SETUP_INCOMPLETE', 'OFFER_OFF', 'TAX_INVOICE_FIRST', 'NO_DOCUMENT', 'NOT_FOR_INVOICE', 'NOT_ISSUABLE', 'NO_CUSTOMER', 'PRIVATE_SALE']).nullable().openapi({ description: 'MUT-1956 (S3b, since 1.500.0-mut1956): PRIVATE_SALE = a Skip (private sale) not issued yet waits in To issue; NO_CUSTOMER is no longer answered (older clients still parse it).' }),
     reason: z.string().nullable().openapi({ description: 'WAITS with HELD, FAILED or NOT_ISSUABLE: the refusal code (ALLOCATION_HELD, ISSUING_SETUP_INCOMPLETE, a DueReason, ...).' }),
     canSkip: z.boolean().nullable().openapi({ description: 'NEEDS_CUSTOMER: whether Skip (a private sale) is allowed for the document that would be issued.' }),
   })
@@ -5647,6 +5716,7 @@ export const SettleReceivableRequestSchema = z
     paymentAccountId: paymentAccountIdInput.openapi({ description: 'MUT-1476: the bank account the money went into (BANK and CARD methods; card income settles into a bank account). Absent takes the BANK default for those methods; null names none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.338.0-mut1476.' }),
     cheque: chequeInput,
     offerAfterSaving: offerAfterSavingInput,
+    withholding: withholdingInput,
   })
   .strict()
   .openapi('SettleReceivableRequest');
@@ -6988,6 +7058,29 @@ export const PeriodSummaryQuerySchema = z.object({
   currency: CurrencySchema.optional().openapi({ description: 'One block for this currency, all zeros if it has nothing. Omitted: a block per currency with a line in the period or a balance at either end.' }),
 });
 
+/** MUT-1322 (ADR-705): the withholding tax report's range. */
+export const WithholdingSummaryQuerySchema = z.object({
+  from: IsoDateSchema.optional().openapi({ description: 'Inclusive; defaults to 1 January of this year (organization timezone). A real date (422 DATE_INVALID).' }),
+  to: IsoDateSchema.optional().openapi({ description: `Inclusive; defaults to 31 December of from's year. Not before from (422 END_BEFORE_START); within ${ACTIVITY_RANGE_MAX_MONTHS} calendar months of from's month (422 RANGE_TOO_LONG).` }),
+});
+
+export const WithholdingSummarySchema = z
+  .object({
+    from: IsoDateSchema,
+    to: IsoDateSchema,
+    rows: z.array(
+      z.object({
+        customerId: uuid.nullable(),
+        customerName: z.string().nullable().openapi({ description: 'The client\'s name now; null with no client.' }),
+        currency: CurrencySchema,
+        withheld: AmountSchema.openapi({ description: 'What the client withheld at source over the range.' }),
+        settled: AmountSchema.openapi({ description: 'The gross those payments settled (withheld included).' }),
+        payments: z.number().int(),
+      }),
+    ),
+  })
+  .openapi('WithholdingSummary', { description: 'MUT-1322 (ADR-705): withholding tax (ניכוי במקור) per client and currency, from the POSTED payments dated in the range; for the annual return. Since 1.501.0-mut1322.' });
+
 const signedAmount = (description: string) => AmountSchema.openapi({ description });
 
 export const PeriodCurrencyTotalsSchema = z
@@ -7605,7 +7698,13 @@ export const OAuthAuthorizationRequestSchema = z
   })
   .openapi('OAuthAuthorizationRequest');
 
-export const OAuthDecisionRequestSchema = z.object({ decision: z.enum(['approve', 'deny']) }).openapi('OAuthDecisionRequest');
+export const OAuthDecisionRequestSchema = z
+  .object({
+    decision: z.enum(['approve', 'deny']),
+    scopes: z.array(z.string().max(32)).max(8).optional().openapi({ description: 'MUT-2237: narrows the grant to a subset of what the app asked for (["read"] = read-only); never widens. Absent = what the app asked for. Ignored on deny.' }),
+    acknowledgeUnverified: z.boolean().optional().openapi({ description: 'MUT-2237: required (true) to approve an UNVERIFIED, non-loopback app; the consent page sends it after its extra step.' }),
+  })
+  .openapi('OAuthDecisionRequest');
 
 export const AgentAccessRequestSchema = z.object({ on: z.boolean() }).openapi('AgentAccessRequest');
 
@@ -8418,6 +8517,7 @@ export const IssueDocumentRequestSchema = z
       })
       .optional()
       .openapi({ description: 'An invoice-receipt or a receipt: how the money came in, as one line for the whole amount. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED without `cheque` (MUT-1443); issuing from a Received paid by cheque takes the cheque recorded with it. MUT-1481: send `payments` instead for several lines (not both: 422 PAYMENT_OR_PAYMENTS).' }),
+    withholding: withholdingInput.openapi({ description: `MUT-1322 (ADR-705): an invoice-receipt or receipt: the withholding tax the client kept, of the document's gross. The payment lines (or the one \`payment\`) then hold gross − withheld (422 PAYMENT_LINES_TOTAL). Only on 320/400, not with a \`fromEntry\` (the Received's own withholding is used) nor a cheque bundle: else 422 FIELD_NOT_ALLOWED_FOR_TYPE, field withholding. Since 1.501.0-mut1322.` }),
     payments: z
       .array(IssuePaymentLineRequestSchema)
       .min(1)
@@ -8501,7 +8601,7 @@ export const IssueDocumentRequestSchema = z
       .object({ scheduleId: uuid, date: IsoDateSchema })
       .optional()
       .openapi({ description: 'MUT-2008 (ADR-657): issue one date of a repeat schedule (GET /v1/repeat-schedules/{id}/issue-start gives the body). The type, customer and currency must be the schedule\'s (422 REPEAT_MISMATCH, `details.field`); the date one of its dates (422 REPEAT_DATE_INVALID); not with fromEntry, fromQuote or originalId. One document per date: a second is 409 REPEAT_ALREADY_ISSUED with `documentId`, and nothing is numbered. An ordinary issue otherwise (number, allocation and VAT of the issue date). 422 FEATURE_OFF while REPEAT_DOCUMENTS is off. Since 1.477.0-mut2005.' }),
-    skipCustomer: z.boolean().optional().openapi({ description: 'MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957.' }),
+    skipCustomer: z.boolean().optional().openapi({ description: 'MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957. MUT-1956 (S4, since 1.500.0-mut1956): a receipt, or an invoice-receipt from a Received, with neither a customerId nor skipCustomer is 422 CUSTOMER_OR_SKIP_REQUIRED (field customerId); with skipCustomer on a Received the payment is remembered as a private sale (To issue lists it until a document is issued).' }),
     lines: z.array(IssueLineRequestSchema).min(1).max(200),
   })
   .openapi('IssueDocumentRequest');
@@ -8680,6 +8780,8 @@ export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
     })
     .nullable()
     .openapi({ deprecated: true, description: 'Deprecated since 1.408.0-mut1481: the first of `paymentLines`, kept for older readers.' }),
+  withheld: AmountSchema.openapi({ description: 'MUT-1322 (ADR-705): a 320/400\'s withholding tax; its payment lines hold gross − withheld. "0.00" when none, and on other types. Since 1.501.0-mut1322.' }),
+  withholdingPercent: z.string().nullable().openapi({ description: 'MUT-1322: the percent chosen ("5"); null when none, or an amount was given. Since 1.501.0-mut1322.' }),
   paymentLines: z.array(IssuedPaymentLineSchema).openapi({ description: 'MUT-1481 (ADR-534): how an invoice-receipt or receipt was paid, one line per Received, adding up to the gross; empty on other types. Documents issued before read back one line. Since 1.408.0-mut1481.' }),
   allocationNumber: z.string().nullable(),
   allocationSource: z.enum(['API', 'MANUAL']).nullable().openapi({ description: 'MUT-711: where the allocation number came from: requested by MTB3A (API) or entered by the business (MANUAL). Null when there is none. Since 1.133.0-mut711.' }),
@@ -9069,8 +9171,8 @@ const IssueDueRefSchema = DueEntryRefSchema.extend({
 }).openapi('IssueDueRef');
 export const DueKindSchema = z.enum(['TAX_INVOICE', 'PAYMENT_REQUEST', 'RECEIPT', 'TAX_INVOICE_RECEIPT']).openapi('DueKind');
 export const DueReasonSchema = z
-  .enum(['PAYMENT_REQUEST_PENDING', 'CURRENCY_NOT_ILS', 'MIXED_ALLOCATION', 'RECORDED_ELSEWHERE'])
-  .openapi('DueReason', { description: 'Why it can’t be issued in MTB3A; it can still be attached (an invoice issued elsewhere) or marked not for invoice' });
+  .enum(['PAYMENT_REQUEST_PENDING', 'CURRENCY_NOT_ILS', 'MIXED_ALLOCATION', 'RECORDED_ELSEWHERE', 'NEEDS_CUSTOMER'])
+  .openapi('DueReason', { description: 'Why it can’t be issued in MTB3A as it stands; it can still be attached (an invoice issued elsewhere) or marked not for invoice. NEEDS_CUSTOMER (MUT-1956, ADR-558, since 1.500.0-mut1956): a Received the person recorded with no customer; its group has `customerId` null and Issue all never takes it: the issue form asks for a customer (or Skip, a private sale), and PUT /v1/payments/{id}/client writes the chosen one to the Received. A client that does not know a value reads it as not issuable.' });
 export const DueItemSchema = z
   .object({
     kind: DueKindSchema.nullable().openapi({ description: 'The document due; null in the not-for-invoice view' }),
@@ -9085,6 +9187,7 @@ export const DueItemSchema = z
     action: z.enum(['ISSUE', 'ATTACH']).openapi({ description: 'MUT-1651 (D9): ISSUE where the profile issues its documents here; ATTACH where it issues them in another system (the item is an invoice made there, still to attach: scan, photo, file, PDF or email). Attaching it clears the item. Additive since 1.361.0-mut1651.' }),
     reason: DueReasonSchema.nullable(),
     appliesToDocumentId: uuid.nullable().openapi({ description: 'A receipt: the tax invoice it pays' }),
+    privateSale: z.boolean().optional().openapi({ description: 'MUT-1956 (S3b, ADR-705): a Received the person pressed Skip for (a private sale): issuable with customerId null, issued with skipCustomer, Issue all included. Absent otherwise. Since 1.500.0-mut1956.' }),
     shareOf: uuid.nullable().openapi({ description: 'MUT-85 (ADR-372): one transfer that paid several Owed entries is due one document per entry; this is the Owed whose share of the Received the item is (null otherwise). A Received may then have several items. Since 1.234.0-mut85.' }),
     hold: z
       .object({ heldKey: z.string(), status: z.enum(['HELD', 'REVIEW_REQUESTED', 'CONTINUE_APPROVED']) })
@@ -9116,6 +9219,7 @@ export const DocumentsDueSchema = z
     groups: z.array(
       z.object({
         customerId: uuid.nullable(),
+        privateSale: z.boolean().optional().openapi({ description: 'MUT-1956 (S3b): with customerId null, true for the private sales group (issuable, Issue all included), false for No client (NEEDS_CUSTOMER items). Since 1.500.0-mut1956.' }),
         items: z.array(DueItemSchema),
         issueAll: z.number().int().optional().openapi({ description: 'MUT-2004: how many of the group’s items Issue all would issue as sent: issuable, with no open hold (`hold` null). An approved hold is sent with its `heldKey`. Since 1.438.0-mut2004.' }),
       }),
@@ -9125,7 +9229,11 @@ export const DocumentsDueSchema = z
   .openapi('DocumentsDue');
 export const DocumentsDueCountSchema = z.object({ total: z.number().int() }).openapi('DocumentsDueCount');
 export const IssueDueRequestSchema = z
-  .object({ customerId: uuid.nullable(), items: z.array(IssueDueRefSchema).min(1).max(25) })
+  .object({
+    customerId: uuid.nullable(),
+    privateSale: z.boolean().optional().openapi({ description: 'MUT-1956 (S3b, ADR-705): with customerId null, true for the private-sale group (Skip already pressed: issued with no customer), false for No client; an item of the other group answers refused OTHER_CLIENT. Omitted: both, as before. Since 1.500.0-mut1956.' }),
+    items: z.array(IssueDueRefSchema).min(1).max(25),
+  })
   .strict()
   .openapi('IssueDueRequest');
 /**

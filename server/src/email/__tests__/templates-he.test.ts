@@ -106,7 +106,6 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'receipt-email-cap-reached': { used: 50, cap: 50, month: { year: 2026, month: 12 }, until: { year: 2027, month: 1, day: 1 }, plansLink: LINK },
   'receipt-email-no-plan': { plansLink: LINK },
   'invoice-copies-held': { held: 3, until: { year: 2027, month: 1, day: 1 }, plansLink: LINK },
-  'paid-trial-welcome': { address: 'receipts@mtb3a.cloud' },
   'upgrade-confirmed': { address: 'receipts@mtb3a.cloud' },
   'receipt-email-gmail-confirm': { email: 'office@studio.example', link: LINK },
   // MUT-1356: a card trial's reminders and its first charge (ADR-528).

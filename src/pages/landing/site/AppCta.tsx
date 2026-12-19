@@ -6,6 +6,8 @@ import { useHelpLanguage } from '../help/HelpShell';
 import { hostedPortalUrl } from '../../../lib/goHosted';
 import { CAMPAIGN, osOf, qrTarget, type CtaPlacement, type Os, type SiteKind } from './appCtaLogic';
 import { SITE_COPY } from './siteCopy';
+import { withVisitAcquisition } from '../signupDoor';
+import type { SiteTool } from '../../../lib/analytics/siteAcquisition';
 import { StoreBadge } from '../components/StoreBadge';
 
 /**
@@ -15,17 +17,21 @@ import { StoreBadge } from '../components/StoreBadge';
  * it on the web". No pop-up, no sticky bar. The links are the official store badges, picked by the page's language
  * (Arabic, Israel for Hebrew, US/UK for English; `public/badges/`).
  */
-export function AppCta({ kind, placement }: { kind: SiteKind; placement: CtaPlacement }) {
+export function AppCta({ kind, placement, tool }: { kind: SiteKind; placement: CtaPlacement; tool?: SiteTool }) {
   const language = useHelpLanguage();
   const copy = SITE_COPY[language].cta;
   const [os, setOs] = useState<Os>(null);
   const seen = useRef<HTMLDivElement>(null);
-  const ios = storeLinkUrl(MOBILE_APP_LINKS.ios, CAMPAIGN[kind]);
-  const android = storeLinkUrl(MOBILE_APP_LINKS.android, CAMPAIGN[kind]);
+  // MUT-2267: the Play referrer names this page (utm_source=site, utm_medium=<kind>); the App Store link carries ct (and pt once set)
+  const ios = storeLinkUrl(MOBILE_APP_LINKS.ios, CAMPAIGN[kind], kind);
+  const android = storeLinkUrl(MOBILE_APP_LINKS.android, CAMPAIGN[kind], kind);
   const portalUrl = hostedPortalUrl();
   const qr = useMemo(() => renderSVG(qrTarget(kind), { border: 1 }), [kind]);
 
+  // MUT-2266 (ADR-703): "use it on the web" carries this page and visit (enums only); worked out after load, as the OS is.
+  const [webHref, setWebHref] = useState(portalUrl);
   useEffect(() => setOs(osOf(navigator.userAgent)), []);
+  useEffect(() => setWebHref(portalUrl && withVisitAcquisition(portalUrl, { from: kind, lang: language, ...(tool ? { tool } : {}) }, language)), [portalUrl, kind, tool, language]);
   useEffect(() => {
     const node = seen.current;
     if (!node || typeof IntersectionObserver === 'undefined') return;
@@ -51,9 +57,9 @@ export function AppCta({ kind, placement }: { kind: SiteKind; placement: CtaPlac
         <div className="site-cta-qr" role="img" aria-label={copy.scanQr} dangerouslySetInnerHTML={{ __html: qr }} />
         <div>
           <p>{copy.scanQr}</p>
-          {portalUrl && (
+          {webHref && (
             <p>
-              <a href={portalUrl} target="_blank" rel="noopener noreferrer">
+              <a href={webHref} target="_blank" rel="noopener noreferrer">
                 {copy.useWeb}
               </a>
             </p>

@@ -39,6 +39,22 @@ export const BrandPageLayoutSchema = z
     description: `The page layout: Malafat’s defaults until an owner saves one (PUT /v1/business-brand, MUT-2298). Fonts are MTB3A’s family ids (Sans, Serif, Plex) once saved in MTB3A; a layout from Malafat may hold its own font names.${SINCE}`,
   });
 
+const PageLayoutBoundSchema = z.object({ min: z.number(), max: z.number(), step: z.number() });
+
+/** MUT-2107: the ranges the editor follows (never hard-coded in a client); the PUT refuses a value outside them. */
+export const BrandPageLayoutBoundsSchema = z
+  .object({
+    marginTop: PageLayoutBoundSchema,
+    marginBottom: PageLayoutBoundSchema,
+    marginLeft: PageLayoutBoundSchema,
+    marginRight: PageLayoutBoundSchema,
+    baseFontSize: PageLayoutBoundSchema,
+    lineHeight: PageLayoutBoundSchema,
+  })
+  .openapi('BrandPageLayoutBounds', {
+    description: `The range and step of each page-layout number: margins in cm (a minimum per side), the base size in pt, the line height. A written value is rounded to its step.${SINCE}`,
+  });
+
 const PAGE_LAYOUT_CUSTOMISED = z.boolean().openapi({ description: 'MUT-2298 (ADR-700): an owner saved the page layout. false (never saved, or reset) = MTB3A prints each document style’s own layout. Since 1.496.0-mut2105.' });
 
 export const BusinessBrandLocaleSchema = z
@@ -83,6 +99,7 @@ export const BusinessBrandSchema = z
     pageLayout: BrandPageLayoutSchema,
     pageLayoutCustomised: PAGE_LAYOUT_CUSTOMISED,
     effectivePageLayout: BrandPageLayoutSchema.openapi({ description: 'MUT-2298 (ADR-700): what MTB3A prints on the next document: `pageLayout` when customised, else the letterhead style’s own layout (margins in cm rounded to 0.1, 9.5 pt, line height 1.3, the style’s families). Since 1.496.0-mut2105.' }),
+    pageLayoutBounds: BrandPageLayoutBoundsSchema,
     issuerVersion: z.number().int().nullable().openapi({ description: 'The issuer details’ version, for If-Match on PUT /v1/issuer and /v1/issuer/defaults; null before they exist.' }),
     importPending: z.boolean().openapi({ description: 'A brand pack from Malafat’s retired push is still kept: branding writes are 409 BRAND_IMPORT_PENDING until the import moves it (minutes).' }),
     tiers: z

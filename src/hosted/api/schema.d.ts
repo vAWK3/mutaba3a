@@ -20253,7 +20253,7 @@ export interface paths {
         get?: never;
         /**
          * Link a payment saved with no client to a client (optimistic, If-Match)
-         * @description For a Received saved unsorted on a Malafat firm (MUT-712): a Partner or Bookkeeper sets its client, to one Malafat has linked (422 CUSTOMER_NOT_LINKED). Only a POSTED, unallocated payment with no client: one that already has a client or an allocation is 409 CONFLICT (reason ALREADY_LINKED or ALREADY_ALLOCATED); a payment with an issued receipt is 409 HAS_DOCUMENT. Send the version you read in If-Match; another version is 409 VERSION_MISMATCH. Malafat reaches it as the person with its delegated token.
+         * @description MUT-1956 (ADR-558): on the person's own profile, an owner or a Bookkeeper sets the client of a Received recorded with no client (the issue form's «Update the income too»; a document for the entry must name the entry's client, 409 ENTRY_MISMATCH otherwise); any client of the profile. For a Received saved unsorted on a Malafat firm (MUT-712): a Partner or Bookkeeper sets its client, to one Malafat has linked (422 CUSTOMER_NOT_LINKED). Only a POSTED, unallocated payment with no client: one that already has a client or an allocation is 409 CONFLICT (reason ALREADY_LINKED or ALREADY_ALLOCATED); a payment with an issued receipt is 409 HAS_DOCUMENT. Send the version you read in If-Match; another version is 409 VERSION_MISMATCH. Malafat reaches it as the person with its delegated token.
          */
         put: {
             parameters: {
@@ -20858,6 +20858,86 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["PeriodSummary"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/summaries/withholding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Withholding tax (ניכוי במקור) per client over a period
+         * @description MUT-1322 (ADR-705): what each client withheld at source from its payments, per currency (never summed across currencies), with the gross those payments settled; POSTED payments dated in the range. Defaults to this calendar year. For the annual return: withheld tax is a credit against income tax.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Inclusive; defaults to 1 January of this year (organization timezone). A real date (422 DATE_INVALID). */
+                    from?: string;
+                    /** @description Inclusive; defaults to 31 December of from's year. Not before from (422 END_BEFORE_START); within 13 calendar months of from's month (422 RANGE_TOO_LONG). */
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Withholding per client */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WithholdingSummary"];
                     };
                 };
                 /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
@@ -29642,7 +29722,7 @@ export interface paths {
         put?: never;
         /**
          * Send an issued document to a customer by email
-         * @description MUT-1435 (flag DOCUMENT_SEND). Records a SEND copy (the first copy ever produced is the original) covered by the address's digital-document consent (MUT-1184): none on record and none inline is 409 DIGITAL_CONSENT_REQUIRED, and nothing is recorded or sent. The mail is in the document's language, replies go to the issuer's address, the subject names the document and the business and never an amount, and it carries a signed link to the PDF that works for 30 days. A mail the provider did not take leaves the copy recorded as FAILED and answers 502 SEND_FAILED; the same Idempotency-Key sends again, and sends once when it already went out. `saveToCustomer` stores the address on the customer only when it has none. 60 sends an hour per profile. Owners and bookkeepers who may issue; accountants get 403. Metered as DOCUMENT_SENT_EMAIL (no cap). Additive since 1.347.0-mut1435.
+         * @description MUT-1435 (flag DOCUMENT_SEND). Records a SEND copy (the first copy ever produced is the original) covered by the address's digital-document consent (MUT-1184): none on record and none inline is 409 DIGITAL_CONSENT_REQUIRED, and nothing is recorded or sent. The mail is in the document's language, replies go to the issuer's address, the subject names the document and the business and never an amount, and it carries a signed link to the PDF that works for 30 days. A mail the provider did not take leaves the copy recorded as FAILED and answers 502 SEND_FAILED; the same Idempotency-Key sends again, and sends once when it already went out. `saveToCustomer` stores the address on the customer only when it has none. 60 sends an hour per profile, and a daily cap per person and per account (RATE_LIMITED, Retry-After; inline consent counts double toward the person's cap, MUT-2242). Owners and bookkeepers who may issue; accountants get 403. Metered as DOCUMENT_SENT_EMAIL (no cap). Additive since 1.347.0-mut1435.
          */
         post: {
             parameters: {
@@ -36312,7 +36392,7 @@ export interface paths {
         put?: never;
         /**
          * Make a live statement link for the client in one currency, or get the one that exists
-         * @description MUT-665 (D23). One live link per client and currency: 201 when made, 200 with the live one when it exists. Anyone with the link can open the statement until the owner turns it off. Owner only.
+         * @description MUT-665 (D23). One live link per client and currency: 201 when made, 200 with the live one when it exists. Anyone with the link can open the statement until the owner turns it off. Owner only. MUT-2275: while HOW_TO_PAY is on (or the owner holds the grant) on a business profile, a call that carries `payMethodIds` (null follows the customer, then the business) is the send: it stores `payMethodIds` (this send’s ticks, else the customer’s, else the business’s ways), the page language and the 60-day window on the link.
          */
         post: {
             parameters: {
@@ -37687,7 +37767,7 @@ export interface paths {
         put?: never;
         /**
          * The facts of a payment reminder: overdue items in one currency, the contact and the statement link (MUT-2006)
-         * @description Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off. Reuses the customer’s live statement link in the currency, or makes one in `language`. 409 NOTHING_OVERDUE when nothing is overdue in that currency. 429 after 30 drafts per person per hour. Writes nothing else; the message is the client’s.
+         * @description Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off. MUT-2275: with HOW_TO_PAY, `payMethods` and `payMethodsSource` say what the link will show for this send (422 PAY_METHOD_UNKNOWN, 409 BANK_SHARE_NOT_CONFIRMED for a bad tick). Reuses the customer’s live statement link in the currency, or makes one in `language`. 409 NOTHING_OVERDUE when nothing is overdue in that currency. 429 after 30 drafts per person per hour. Writes nothing else; the message is the client’s.
          */
         post: {
             parameters: {
@@ -37858,7 +37938,7 @@ export interface paths {
         put?: never;
         /**
          * Record that the person reminded a customer (MUT-2006)
-         * @description Writes one dated history row (who, when, channel, currency, the Owed listed, the message language) and moves the customer’s latest reminder, which Home’s 3-day hide reads. Never the message. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off.
+         * @description Writes one dated history row (who, when, channel, currency, the Owed listed, the message language) and moves the customer’s latest reminder, which Home’s 3-day hide reads. Never the message. MUT-2275: with HOW_TO_PAY, `payMethodIds` (this send’s ticks; null or absent follows the customer, then the business) and the message language are stored on the live link with a 60-day window, and Undo puts the link back; 422 PAY_METHOD_UNKNOWN, 409 BANK_SHARE_NOT_CONFIRMED for a bad tick. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off.
          */
         post: {
             parameters: {
@@ -51922,6 +52002,189 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/partner/v1/{provider}/profiles/{profileId}/business-identity/images/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a connected profile’s logo, as its owner (MUT-2304, ADR-704)
+         * @description The raw PNG or JPEG file, at most 256 KB (413 beyond), the same cap and checks as PUT /v1/issuer/logo: the type is read from the file itself (422 LOGO_NOT_AN_IMAGE). Scope `business:write`, and the owner’s delegated token (Bearer): the app’s service token or an org key alone is refused (403 PRINCIPAL_NOT_ACCEPTED, details.reason OWNER_TOKEN_REQUIRED). No second step (`X-Malafat-Step-Up`) for an image. Optional If-Match: the business identity `version` you read (409 VERSION_MISMATCH). Each upload is kept unchanged, so documents already issued go on printing the logo they were issued with. 200 returns the logo as `brand.images.logo` reads, and the new `version`. Every connected app gets `business_identity.changed`. 404 while ONE_BUSINESS_IDENTITY is off. Since 1.499.0-mut2304.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    provider: components["schemas"]["IntegrationProvider"];
+                    /** @description The MTB3A profile the app maps its tenant to. */
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "image/png": string;
+                    "image/jpeg": string;
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            logo: {
+                                sha256: string;
+                                /** @enum {string} */
+                                contentType: "image/png" | "image/jpeg";
+                                url: string;
+                            } | null;
+                            version: number;
+                        };
+                    };
+                };
+                /** @description UNAUTHENTICATED, or a delegated token that does not verify (delegation_ended) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED (OWNER_TOKEN_REQUIRED); READ_ONLY_PROFILE (NOT_OWNER); INSUFFICIENT_SCOPE (business:write) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not connected to this app, not a business profile, or off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion), or BRAND_IMPORT_PENDING */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PAYLOAD_TOO_LARGE */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: LOGO_NOT_AN_IMAGE (details.field body), or If-Match */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Remove a connected profile’s logo, as its owner (MUT-2304, ADR-704)
+         * @description New documents print without a logo; issued documents keep theirs. The same credentials, scope and optional If-Match as the PUT. Deleting when there is no logo is 200 too, and records no event. Every connected app gets `business_identity.changed` when a logo was removed. Since 1.499.0-mut2304.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    provider: components["schemas"]["IntegrationProvider"];
+                    /** @description The MTB3A profile the app maps its tenant to. */
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed (or there was none); `logo` is null */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            logo: {
+                                sha256: string;
+                                /** @enum {string} */
+                                contentType: "image/png" | "image/jpeg";
+                                url: string;
+                            } | null;
+                            version: number;
+                        };
+                    };
+                };
+                /** @description UNAUTHENTICATED, or a delegated token that does not verify (delegation_ended) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED (OWNER_TOKEN_REQUIRED); READ_ONLY_PROFILE (NOT_OWNER); INSUFFICIENT_SCOPE (business:write) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not connected to this app, not a business profile, or off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion), or BRAND_IMPORT_PENDING */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/partner/v1/{provider}/events": {
         parameters: {
             query?: never;
@@ -61824,6 +62087,135 @@ export interface paths {
                     };
                 };
                 /** @description VALIDATION_FAILED (`from` after `to`, or more than 366 days) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/acquisition/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Site-attributed sign-ups since a day, by page, language and source (MUT-2268)
+         * @description Accounts created on or after `since` (UTC, default the last 7 days) whose sign-up came from a site page (MUT-2266), counted by `from`, `tool`, `lang`, `ref_kind` and `ai_source`, and per page (kind + tool + language); with how many issued a first document and how many pay (Stripe active or past due). `line` is the weekly Pulse line. Counts only. Additive since 1.498.0-mut2266.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description YYYY-MM-DD (UTC); accounts created on or after it. Default: 7 days ago. */
+                    since?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteSignupSummary"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED (`since` is not YYYY-MM-DD) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/acquisition/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Site-attributed sign-ups since a day, for the weekly Pulse line (MUT-2268)
+         * @description Accounts created on or after `since` (UTC, default the last 7 days) whose sign-up came from a site page (MUT-2266), counted by `from`, `tool`, `lang`, `ref_kind` and `ai_source`, and per page (kind + tool + language); with how many issued a first document and how many pay (Stripe active or past due). `line` is the weekly Pulse line. Counts only. Additive since 1.498.0-mut2266.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description YYYY-MM-DD (UTC); accounts created on or after it. Default: 7 days ago. */
+                    since?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SiteSignupSummary"];
+                    };
+                };
+                /** @description Missing or invalid admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED (`since` is not YYYY-MM-DD) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -72594,7 +72986,7 @@ export interface components {
              */
             rotateToken?: true;
         };
-        /** @description 12 to 128 characters; no composition rules. */
+        /** @description 12 to 128 characters; no composition rules; a commonly used password (the breach lists' first guesses) is refused. */
         NewPassword: string;
         DeviceSession: components["schemas"]["Me"] & {
             token: string;
@@ -72877,6 +73269,15 @@ export interface components {
             turnstileToken: string;
             partnerCode?: string;
             wantedPlan?: components["schemas"]["WantedPlan"];
+            acquisition?: components["schemas"]["SiteAcquisitionInput"];
+        };
+        SiteAcquisitionInput: {
+            from?: string;
+            tool?: string;
+            lang?: string;
+            ref_kind?: string;
+            ai_source?: string;
+            utm_campaign?: string;
         };
         AccountRecoveryRequest: {
             /** @description Normalised (trim, NFKC, lower-case) before use. */
@@ -77409,6 +77810,10 @@ export interface components {
             currency: components["schemas"]["Currency"];
             /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
             amount: string;
+            /** @description MUT-1322 (ADR-705): the part of `amount` the payer withheld at source; the money that came in is amount − withheld. "0.00" when none. Since 1.501.0-mut1322. */
+            withheld: string;
+            /** @description MUT-1322: the percent chosen ("5"); null when none, or an amount was given. Since 1.501.0-mut1322. */
+            withholdingPercent: string | null;
             /** @description Applied to receivables, plus (MUT-643) what credit notes refunded from it */
             allocated: string;
             /** @description MUT-643: what credit notes gave back to the client from this payment (counted in allocated). Since 1.137.0-mut643. */
@@ -77583,8 +77988,11 @@ export interface components {
              * @enum {string|null}
              */
             place: "TO_ISSUE" | "WITHOUT_DOCUMENT" | null;
-            /** @enum {string|null} */
-            why: "LATER" | "HELD" | "FAILED" | "SETUP_INCOMPLETE" | "OFFER_OFF" | "TAX_INVOICE_FIRST" | "NO_DOCUMENT" | "NOT_FOR_INVOICE" | "NOT_ISSUABLE" | "NO_CUSTOMER" | null;
+            /**
+             * @description MUT-1956 (S3b, since 1.500.0-mut1956): PRIVATE_SALE = a Skip (private sale) not issued yet waits in To issue; NO_CUSTOMER is no longer answered (older clients still parse it).
+             * @enum {string|null}
+             */
+            why: "LATER" | "HELD" | "FAILED" | "SETUP_INCOMPLETE" | "OFFER_OFF" | "TAX_INVOICE_FIRST" | "NO_DOCUMENT" | "NOT_FOR_INVOICE" | "NOT_ISSUABLE" | "NO_CUSTOMER" | "PRIVATE_SALE" | null;
             /** @description WAITS with HELD, FAILED or NOT_ISSUABLE: the refusal code (ALLOCATION_HELD, ISSUING_SETUP_INCOMPLETE, a DueReason, ...). */
             reason: string | null;
             /** @description NEEDS_CUSTOMER: whether Skip (a private sale) is allowed for the document that would be issued. */
@@ -77605,6 +78013,7 @@ export interface components {
             cheque?: components["schemas"]["ChequeInput"];
             /** @description MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true. */
             offerAfterSaving?: boolean;
+            withholding?: components["schemas"]["WithholdingInput"];
         };
         /** @description MUT-1443: method CHEQUE only: its details, saved with the payment in one write. Since 1.353.0-mut1443, while CHEQUES is on (`cheques` in /v1/me features); off, a `cheque` field is refused (422 FEATURE_OFF). */
         ChequeInput: {
@@ -77646,6 +78055,14 @@ export interface components {
              * @description The reading that filled the fields (MUT-1478), for accuracy counts.
              */
             readId?: string | null;
+        };
+        /** @description MUT-1322 (ADR-705): what the payer withheld at source and paid to the Tax Authority (ניכוי במקור). The payment's whole amount settles; the money that came in is amount − withheld. 422 WITHHOLDING_INVALID (bad percent, nothing, or all of it). Since 1.501.0-mut1322. */
+        WithholdingInput: {
+            /** @description Above 0 and below 100, at most two decimals ("5", "10", "7.5"); of the payment's amount, half up to the minor unit. */
+            percent: string;
+        } | {
+            /** @description The amount withheld, above 0 and below the payment's amount. */
+            amount: string;
         };
         AllocationPreviewResponse: {
             /** Format: uuid */
@@ -77927,6 +78344,25 @@ export interface components {
             change: string;
             /** @description What clients owed at the end of `to`, on the same terms as openingBalance. */
             closingBalance: string;
+        };
+        /** @description MUT-1322 (ADR-705): withholding tax (ניכוי במקור) per client and currency, from the POSTED payments dated in the range; for the annual return. Since 1.501.0-mut1322. */
+        WithholdingSummary: {
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            from: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            to: string;
+            rows: {
+                /** Format: uuid */
+                customerId: string | null;
+                /** @description The client's name now; null with no client. */
+                customerName: string | null;
+                currency: components["schemas"]["Currency"];
+                /** @description What the client withheld at source over the range. */
+                withheld: string;
+                /** @description The gross those payments settled (withheld included). */
+                settled: string;
+                payments: number;
+            }[];
         };
         CustomerSummary: {
             /** Format: uuid */
@@ -80363,6 +80799,7 @@ export interface components {
                     maturityOn: string;
                 };
             };
+            withholding?: components["schemas"]["WithholdingInput"] & unknown;
             /** @description MUT-1481 (ADR-534): an invoice-receipt or a receipt paid in several ways: 1–24 lines, each its own Received with its own method. Not with `payment` (422 PAYMENT_OR_PAYMENTS) nor with a `fromEntry` (the entry says how it was paid). The amounts add up to the document's gross (422 PAYMENT_LINES_TOTAL, `details.gross`); VAT stays on the document. More than one line is 422 PAYMENT_LINES_OFF while PAYMENT_LINES is off. Per line (`field` payments[i].…): CHEQUE needs its `cheque` (422 CHEQUE_DETAILS_REQUIRED), OTHER its `reference` (422 REFERENCE_REQUIRED), only CARD takes `cardLast4`/`cardIssuer` and only CASH `tendered` (422 FIELD_NOT_ALLOWED_FOR_METHOD), `tendered` is at least the amount (422 TENDERED_BELOW_AMOUNT). Since 1.408.0-mut1481. */
             payments?: components["schemas"]["IssuePaymentLine"][];
             /** @description A discount on the whole document, in the document's terms (VAT included or not) */
@@ -80446,7 +80883,7 @@ export interface components {
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                 date: string;
             };
-            /** @description MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957. */
+            /** @description MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957. MUT-1956 (S4, since 1.500.0-mut1956): a receipt, or an invoice-receipt from a Received, with neither a customerId nor skipCustomer is 422 CUSTOMER_OR_SKIP_REQUIRED (field customerId); with skipCustomer on a Received the payment is remembered as a private sale (To issue lists it until a document is issued). */
             skipCustomer?: boolean;
             lines: {
                 description: string;
@@ -80862,6 +81299,10 @@ export interface components {
                     maturityOn: string;
                 };
             } | null;
+            /** @description MUT-1322 (ADR-705): a 320/400's withholding tax; its payment lines hold gross − withheld. "0.00" when none, and on other types. Since 1.501.0-mut1322. */
+            withheld: string;
+            /** @description MUT-1322: the percent chosen ("5"); null when none, or an amount was given. Since 1.501.0-mut1322. */
+            withholdingPercent: string | null;
             /** @description MUT-1481 (ADR-534): how an invoice-receipt or receipt was paid, one line per Received, adding up to the gross; empty on other types. Documents issued before read back one line. Since 1.408.0-mut1481. */
             paymentLines: components["schemas"]["IssuedPaymentLine"][];
             allocationNumber: string | null;
@@ -81086,9 +81527,9 @@ export interface components {
             pageLayout?: {
                 /** @enum {string} */
                 pageSize: "A4" | "LETTER";
-                /** @description cm, 0.5–5, rounded to 0.1 */
+                /** @description cm, 0.9–5, rounded to 0.1 */
                 marginTop: number;
-                /** @description cm, 0.5–5, rounded to 0.1 */
+                /** @description cm, 1.8–5, rounded to 0.1 */
                 marginBottom: number;
                 /** @description cm, 0.5–5, rounded to 0.1 */
                 marginLeft: number;
@@ -81447,6 +81888,8 @@ export interface components {
             groups: {
                 /** Format: uuid */
                 customerId: string | null;
+                /** @description MUT-1956 (S3b): with customerId null, true for the private sales group (issuable, Issue all included), false for No client (NEEDS_CUSTOMER items). Since 1.500.0-mut1956. */
+                privateSale?: boolean;
                 items: components["schemas"]["DueItem"][];
                 /** @description MUT-2004: how many of the group’s items Issue all would issue as sent: issuable, with no open hold (`hold` null). An approved hold is sent with its `heldKey`. Since 1.438.0-mut2004. */
                 issueAll?: number;
@@ -81487,6 +81930,8 @@ export interface components {
              * @description A receipt: the tax invoice it pays
              */
             appliesToDocumentId: string | null;
+            /** @description MUT-1956 (S3b, ADR-705): a Received the person pressed Skip for (a private sale): issuable with customerId null, issued with skipCustomer, Issue all included. Absent otherwise. Since 1.500.0-mut1956. */
+            privateSale?: boolean;
             /**
              * Format: uuid
              * @description MUT-85 (ADR-372): one transfer that paid several Owed entries is due one document per entry; this is the Owed whose share of the Received the item is (null otherwise). A Received may then have several items. Since 1.234.0-mut85.
@@ -81528,10 +81973,10 @@ export interface components {
          */
         DueKind: "TAX_INVOICE" | "PAYMENT_REQUEST" | "RECEIPT" | "TAX_INVOICE_RECEIPT" | null;
         /**
-         * @description Why it can’t be issued in MTB3A; it can still be attached (an invoice issued elsewhere) or marked not for invoice
+         * @description Why it can’t be issued in MTB3A as it stands; it can still be attached (an invoice issued elsewhere) or marked not for invoice. NEEDS_CUSTOMER (MUT-1956, ADR-558, since 1.500.0-mut1956): a Received the person recorded with no customer; its group has `customerId` null and Issue all never takes it: the issue form asks for a customer (or Skip, a private sale), and PUT /v1/payments/{id}/client writes the chosen one to the Received. A client that does not know a value reads it as not issuable.
          * @enum {string|null}
          */
-        DueReason: "PAYMENT_REQUEST_PENDING" | "CURRENCY_NOT_ILS" | "MIXED_ALLOCATION" | "RECORDED_ELSEWHERE" | null;
+        DueReason: "PAYMENT_REQUEST_PENDING" | "CURRENCY_NOT_ILS" | "MIXED_ALLOCATION" | "RECORDED_ELSEWHERE" | "NEEDS_CUSTOMER" | null;
         DocumentsDueCount: {
             total: number;
         };
@@ -81583,6 +82028,8 @@ export interface components {
         IssueDueRequest: {
             /** Format: uuid */
             customerId: string | null;
+            /** @description MUT-1956 (S3b, ADR-705): with customerId null, true for the private-sale group (Skip already pressed: issued with no customer), false for No client; an item of the other group answers refused OTHER_CLIENT. Omitted: both, as before. Since 1.500.0-mut1956. */
+            privateSale?: boolean;
             items: components["schemas"]["IssueDueRef"][];
         };
         SettleAndIssueResponse: {
@@ -81610,6 +82057,7 @@ export interface components {
             cheque?: components["schemas"]["ChequeInput"];
             /** @description MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true. */
             offerAfterSaving?: boolean;
+            withholding?: components["schemas"]["WithholdingInput"];
             /** @description Issue the payment’s document in the same step (default true). false records the payment only; the document waits in To issue. */
             issue?: boolean;
         };
@@ -82339,6 +82787,8 @@ export interface components {
         CreateStatementLinkRequest: {
             currency: components["schemas"]["Currency"];
             language: components["schemas"]["StatementLanguage"];
+            /** @description MUT-2275. This send’s ticked ways to pay (ids from /v1/pay-methods); `[]` shows none, null follows the customer, then the business. Naming the key makes the call a send; absent, it only makes or gets the link. Ignored while HOW_TO_PAY is off. */
+            payMethodIds?: string[] | null;
         };
         LiveStatement: {
             language: components["schemas"]["StatementLanguage"];
@@ -82591,6 +83041,26 @@ export interface components {
             lastChannel: "whatsapp" | "email" | "copy" | "document_email" | null;
             /** @description True when this customer was reminded in this currency in the last 7 days: the client asks before sending another. */
             askFirst: boolean;
+            /** @description MUT-2275. The same ways as objects (kind and a short label: bank name and last 4 of the account, the payment link’s host, the cheque payee, the office’s city; never a full number), what the link will show. Absent while HOW_TO_PAY is off. */
+            payMethods?: components["schemas"]["OwnerPayMethod"][];
+            /**
+             * @description MUT-2275. Where they came from: this send’s ticks, the customer’s own choice, the business’s defaults, or none.
+             * @enum {string}
+             */
+            payMethodsSource?: "request" | "customer" | "business" | "none";
+            /** @description MUT-2275. The ways to pay this send would show (this send’s ticks, else the customer’s, else the business’s), in the business’s order. Absent while HOW_TO_PAY is off and on personal profiles. Non-empty: the message gains its one “View and pay” line. */
+            payMethodIds?: string[];
+        };
+        OwnerPayMethod: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "BANK_TRANSFER" | "PAY_LINK" | "PHONE" | "OFFICE" | "CHEQUE" | "CASH";
+            bankName?: string | null;
+            last4?: string | null;
+            urlHost?: string | null;
+            city?: string | null;
+            payee?: string | null;
         };
         CustomerReminderDraftRequest: {
             currency: components["schemas"]["Currency"];
@@ -82599,6 +83069,8 @@ export interface components {
              * @enum {string}
              */
             language?: "ar" | "he" | "en";
+            /** @description MUT-2275. This send’s ticked ways to pay (ids from /v1/pay-methods); `[]` shows none, null or absent follows the customer, then the business. Ignored while HOW_TO_PAY is off. */
+            payMethodIds?: string[] | null;
         };
         CustomerReminderRecorded: {
             /** Format: uuid */
@@ -82614,6 +83086,8 @@ export interface components {
             language?: "ar" | "he" | "en";
             /** @description The Owed the message listed. Default: everything overdue now in the currency. */
             receivableIds?: string[];
+            /** @description MUT-2275. This send’s ticked ways to pay (ids from /v1/pay-methods); `[]` shows none, null or absent follows the customer, then the business. Ignored while HOW_TO_PAY is off. */
+            payMethodIds?: string[] | null;
             /** @enum {string} */
             surface?: "portal" | "ios" | "android";
         };
@@ -86277,6 +86751,7 @@ export interface components {
                 domainClass: string | null;
                 reasons: string[];
             } | null;
+            acquisition: components["schemas"]["SiteAcquisition"];
             planHistory: {
                 /** Format: uuid */
                 id: string;
@@ -86306,6 +86781,20 @@ export interface components {
             paused: boolean;
             planLimit?: boolean;
         };
+        SiteAcquisition: {
+            /** @enum {string} */
+            from: "home" | "tool" | "feature" | "blog" | "help" | "answer" | "places";
+            /** @enum {string} */
+            lang: "ar" | "en" | "he";
+            /** @enum {string} */
+            ref_kind: "search" | "ai" | "social" | "site" | "direct" | "other";
+            /** @enum {string} */
+            tool?: "vat" | "due_date";
+            /** @enum {string} */
+            ai_source?: "chatgpt" | "perplexity" | "gemini" | "copilot" | "claude" | "other";
+            /** @enum {string} */
+            utm_campaign?: "mutaba3a-landing" | "mutaba3a-portal" | "mutaba3a-site-tool" | "mutaba3a-site-feature" | "mutaba3a-site-blog";
+        } | null;
         OperatorAccountStatusResponse: components["schemas"]["UserStatusResponse"] & {
             sessionsRevoked: number;
             agentGrantsRevoked: number;
@@ -88457,6 +88946,27 @@ export interface components {
                 costPerActiveCustomerMinor: number | null;
             };
         };
+        SiteSignupSummary: {
+            since: string;
+            signups: number;
+            documented: number;
+            paying: number;
+            by: {
+                from: components["schemas"]["SiteSignupBucket"][];
+                tool: components["schemas"]["SiteSignupBucket"][];
+                lang: components["schemas"]["SiteSignupBucket"][];
+                ref_kind: components["schemas"]["SiteSignupBucket"][];
+                ai_source: components["schemas"]["SiteSignupBucket"][];
+            };
+            pages: components["schemas"]["SiteSignupBucket"][];
+            line: string;
+        };
+        SiteSignupBucket: {
+            value: string;
+            signups: number;
+            documented: number;
+            paying: number;
+        };
         SetReceiptAiRequest: {
             on: boolean;
             /**
@@ -88681,6 +89191,10 @@ export interface components {
         OAuthDecisionRequest: {
             /** @enum {string} */
             decision: "approve" | "deny";
+            /** @description MUT-2237: narrows the grant to a subset of what the app asked for (["read"] = read-only); never widens. Absent = what the app asked for. Ignored on deny. */
+            scopes?: string[];
+            /** @description MUT-2237: required (true) to approve an UNVERIFIED, non-loopback app; the consent page sends it after its extra step. */
+            acknowledgeUnverified?: boolean;
         };
         OAuthGrantList: {
             items: components["schemas"]["OAuthGrant"][];
@@ -89556,11 +90070,45 @@ export interface components {
             /** @description MUT-2298 (ADR-700): an owner saved the page layout. false (never saved, or reset) = MTB3A prints each document style’s own layout. Since 1.496.0-mut2105. */
             pageLayoutCustomised: boolean;
             effectivePageLayout: components["schemas"]["BrandPageLayout"] & unknown;
+            pageLayoutBounds: components["schemas"]["BrandPageLayoutBounds"];
             /** @description The issuer details’ version, for If-Match on PUT /v1/issuer and /v1/issuer/defaults; null before they exist. */
             issuerVersion: number | null;
             /** @description A brand pack from Malafat’s retired push is still kept: branding writes are 409 BRAND_IMPORT_PENDING until the import moves it (minutes). */
             importPending: boolean;
             tiers: components["schemas"]["BusinessBrandTiers"];
+        };
+        /** @description The range and step of each page-layout number: margins in cm (a minimum per side), the base size in pt, the line height. A written value is rounded to its step. MUT-1883 (ADR-542). Since 1.457.0-mut1883. */
+        BrandPageLayoutBounds: {
+            marginTop: {
+                min: number;
+                max: number;
+                step: number;
+            };
+            marginBottom: {
+                min: number;
+                max: number;
+                step: number;
+            };
+            marginLeft: {
+                min: number;
+                max: number;
+                step: number;
+            };
+            marginRight: {
+                min: number;
+                max: number;
+                step: number;
+            };
+            baseFontSize: {
+                min: number;
+                max: number;
+                step: number;
+            };
+            lineHeight: {
+                min: number;
+                max: number;
+                step: number;
+            };
         };
         BusinessBrandTiers: {
             /** @description Required to issue, still missing, in order. `contact` = neither a phone nor an email (a website alone does not count, MUT-1617). */
@@ -89612,9 +90160,9 @@ export interface components {
             pageLayout?: {
                 /** @enum {string} */
                 pageSize: "A4" | "LETTER";
-                /** @description cm, 0.5–5, rounded to 0.1 */
+                /** @description cm, 0.9–5, rounded to 0.1 */
                 marginTop: number;
-                /** @description cm, 0.5–5, rounded to 0.1 */
+                /** @description cm, 1.8–5, rounded to 0.1 */
                 marginBottom: number;
                 /** @description cm, 0.5–5, rounded to 0.1 */
                 marginLeft: number;

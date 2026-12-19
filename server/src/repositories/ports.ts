@@ -1,3 +1,4 @@
+import type { SiteAcquisition } from '../analytics/site-acquisition.js';
 import type { ContactImportRecord, ImportMapping, ImportResult } from '../contact-import/types.js';
 import type { PaidByRef } from '../issuing/billing-documents.js';
 import type { TaxIdentityPlainValues } from '../tax-identity/plan-write.js';
@@ -892,6 +893,8 @@ export interface AuditRepository {
   listByOrganization(organizationId: string, limit: number): Promise<AuditEventRecord[]>;
   /** M6: the organization's history filtered by entity / action, oldest first, keyset-paginated. */
   list(organizationId: string, filter: AuditFilter, page: PageRequest): Promise<Page<AuditEventRecord>>;
+  /** MUT-2236: rows of one action on one entity created at or after `since`, across profiles (a grant's daily write count). */
+  countSince(filter: { entityType: string; entityId: string; action: string }, since: Date): Promise<number>;
 }
 
 // ---- Milestone 6: attachments ----------------------------------------------------
@@ -2040,6 +2043,8 @@ export interface PaymentRecord {
   captureSource: string | null;
   /** MUT-660: marked "not for invoice" (due no document, outside Invoice income). */
   notForInvoice: boolean;
+  /** MUT-1956 (S3b, ADR-705): the person pressed Skip (a private sale); absent on older records (reads false). */
+  privateSale?: boolean;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -2049,6 +2054,10 @@ export interface PaymentRecord {
   statementConfirmId?: string | null;
   /** MUT-1472 (ADR-482): the bank account the money went into (card income settles into one); absent or null = none named. */
   paymentAccountId?: string | null;
+  /** MUT-1322 (ADR-705): the part of the amount withheld at source; money in = amount − withheld. Absent = 0 (records before it). */
+  withheldMinor?: bigint;
+  /** MUT-1322: the withholding percent chosen, in basis points; absent or null = none, or an amount was given. */
+  withholdingRateBp?: number | null;
 }
 
 export interface AllocationRecord {
@@ -2099,6 +2108,9 @@ export interface CreatePaymentInput {
   paymentAccountId?: string | null;
   /** MUT-1443 (ADR-493): method CHEQUE only: its cheque, written in the same transaction (direction RECEIVED). */
   cheque?: NewCheque | null;
+  /** MUT-1322 (ADR-705): the part of `amountMinor` withheld at source (0 < withheld < amount); absent = none. */
+  withheldMinor?: bigint;
+  withholdingRateBp?: number | null;
 }
 
 /**
@@ -2298,6 +2310,11 @@ export interface PaymentRepository {
    * `stale` also covers a payment that already has a client or an allocation, so the route re-reads to tell them apart.
    */
   linkCustomer(organizationId: string, paymentId: string, expectedVersion: number, customerId: string, at: Date): Promise<UpdateResult<PaymentRecord>>;
+  /**
+   * MUT-1956 (S3b, ADR-705): remembers that the person pressed Skip (a private sale) for a POSTED Received with no client.
+   * Not a correction of the money: no version bump. A payment with a client, or another organization's, is left as is.
+   */
+  markPrivateSale(organizationId: string, paymentId: string, at: Date): Promise<void>;
   setReceiptNumber(organizationId: string, paymentId: string, expectedVersion: number, receiptNumber: string | null, at: Date): Promise<UpdateResult<PaymentRecord>>;
 }
 
@@ -2599,6 +2616,13 @@ export interface UserRepository {
    * email or display name contains it, ignoring case; `%` and `_` are plain text. `nextCursor` is null on the last page.
    */
   listForOperator(input: { q: string | null; limit: number; cursor: OperatorAccountCursor | null; pilot?: boolean | undefined }): Promise<{ items: OperatorAccountListItem[]; nextCursor: OperatorAccountCursor | null }>;
+  /** MUT-2266 (operator only): the site page that brought the account's sign-up; null for any other account (or none). */
+  siteAcquisitionOf(userId: string): Promise<SiteAcquisition | null>;
+  /**
+   * MUT-2268 (operator only): every account created at or after `since` with a site acquisition, oldest first, and
+   * whether it pays (a Stripe subscription that is active or past due). The caller turns these into counts.
+   */
+  siteSignupsSince(since: Date): Promise<Array<{ userId: string; acquisition: SiteAcquisition; paying: boolean }>>;
 }
 
 /** MUT-787 (ADR-363): the signup choice: "For a business" or "For my own expenses". */
@@ -3083,6 +3107,8 @@ export interface SignupLinkRecord extends SetupLinkFields {
   partnerLinkId: string | null;
   /** MUT-365: the plan chosen with the sign-up (the website or the /signup picker); its check returns it. */
   wantedPlan: WantedPlan | null;
+  /** MUT-2266 (ADR-703): the site page that brought the sign-up (validated enums); the redeem copies it to the account. */
+  acquisition: SiteAcquisition | null;
 }
 
 /** MUT-365: a paid plan and billing period chosen before the account existed. */
@@ -3140,6 +3166,8 @@ export interface IssueSignupLinkInput {
   partnerLinkId?: string | null;
   /** MUT-365: the plan chosen with this ask; never inherited (the newest ask says what the person wants now). */
   wantedPlan?: WantedPlan | null;
+  /** MUT-2266: the site page that brought this ask, already sanitized; never inherited, like `wantedPlan`. */
+  acquisition?: SiteAcquisition | null;
 }
 
 /** MUT-366: redeeming a SIGNUP link creates the account it was for. */
@@ -6177,7 +6205,8 @@ export interface OAuthRepository {
     requestId: string;
     userId: string;
     at: Date;
-    approve: { grantExpiresAt: Date; code: { digest: string; expiresAt: Date } } | null;
+    /** MUT-2237: `scopes` narrows the request's (never widens; the service checks); absent = the request's. */
+    approve: { grantExpiresAt: Date; code: { digest: string; expiresAt: Date }; scopes?: string[] } | null;
     audit: AuditEventInput[];
   }): Promise<{ decided: false } | { decided: true; request: OAuthAuthorizationRequestRecord; grant: OAuthGrantRecord | null }>;
   /**
@@ -8786,6 +8815,10 @@ export interface IssuedDocumentRecord {
   paymentDetails: IssuedPaymentDetails | null;
   /** MUT-1481 (ADR-534): how a 320/400 was paid, one line per Payment; empty on other types. */
   paymentLines: IssuedPaymentLine[];
+  /** MUT-1322 (ADR-705): a 320/400's withholding tax; its lines hold gross − withheld. Absent = 0 (records before it). */
+  withheldMinor?: bigint;
+  /** MUT-1322: the percent chosen, in basis points; absent or null = none, or an amount was given. */
+  withholdingRateBp?: number | null;
   allocationNumber: string | null;
   /** MUT-711 (ADR-273): requested by MTB3A or entered by the business; null with no number. */
   allocationSource: AllocationSource | null;
@@ -8922,6 +8955,12 @@ export interface IssueDocumentInput {
   paidPart?: CreditPaidPart | null;
   /** 320 and 400: how the money came in (MUT-1481: line 0's details, the `paymentDetails` mirror). */
   payment: IssuedPaymentDetails | null;
+  /**
+   * MUT-1322 (ADR-705): 320 and 400: the withholding tax kept by the payer. The payment lines then add up to gross −
+   * withheld; the store posts the withheld part on the first line's Payment, so the gross settles. Absent = none.
+   */
+  withheldMinor?: bigint;
+  withholdingRateBp?: number | null;
   /**
    * MUT-1481 (ADR-534): 320 and 400: every line, adding up to the gross; one Payment each. Absent: one line for the
    * gross from `payment` (what every caller before MUT-1481 sends).
@@ -12667,6 +12706,16 @@ export interface CustomerReminderInput {
   channel: ReminderChannel;
   messageLanguage: string;
   receivableIds: readonly string[];
+  /** MUT-2275: the live link's ways to pay, window and language before this send changed them; Undo puts them back. Absent = the send left the link alone. */
+  prevLink?: PrevLinkState | null;
+}
+
+/** MUT-2275: a statement link's pay state before a reminder (a null `payMethodIds` is a link never sent with ways to pay). */
+export interface PrevLinkState {
+  linkId: string;
+  payMethodIds: string[] | null;
+  payDetailsUntil: Date | null;
+  language: string;
 }
 
 export interface CustomerReminderLogRecord {

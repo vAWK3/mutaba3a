@@ -34,6 +34,12 @@ export class LocalAttachmentStorage implements AttachmentStorage {
     return stat ? { sizeBytes: stat.size, contentType: stat.type || null } : null;
   }
 
+  /** MUT-2239: the first bytes, for the same type check on complete as the server's. */
+  async readHead(key: string, _generation: string | null, length: number): Promise<Uint8Array | null> {
+    const file = await this.blobs.getFile(key);
+    return file ? new Uint8Array(file.bytes).subarray(0, length) : null;
+  }
+
   async remove(key: string): Promise<void> {
     this.staged.add(key);
   }

@@ -79,7 +79,7 @@ export function cardTrialStageOf(trialEnd: Date, now: Date): CardTrialReminderSt
 }
 
 /** The plan a mail names: the price's own (a list price), else the mirrored tier; the Accountant plan never has a card trial. */
-function planOf(lookupKey: string | null, tier: BillingTierRecord | null): OfferMailPlan {
+export function planOf(lookupKey: string | null, tier: BillingTierRecord | null): OfferMailPlan {
   const listed = listPriceOf(lookupKey)?.plan;
   if (listed) return listed;
   return tier === 'BUSINESS' ? 'business' : tier === 'FIRM' ? 'firm' : tier === 'FREELANCER' ? 'freelancer' : 'solo';

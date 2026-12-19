@@ -645,3 +645,65 @@ test('A range across years, edited to exact days, and a start after the end is r
     await expect(drawer.getByRole('button', { name: 'Download' })).toBeDisabled();
   });
 });
+
+// ---- MUT-2276 (epic MUT-2274): Ways to pay on the live statement page -----------------------------------------------
+
+const PAY_BANK = { kind: 'BANK_TRANSFER', bankCode: '12', bankName: null, branchCode: '600', accountNumber: '123456', holderName: 'Nour Studio', iban: null };
+const PAY_PHONE = { kind: 'PHONE', phone: '052-123 4567' };
+const PAY_OFFICE = { kind: 'OFFICE', address: '12 HaKarmel St', city: 'Haifa', hours: null };
+
+test('The customer opens the link, sees the ways to pay, copies the account, opens Maps and calls', { tag: '@portal.client-statement.pay-methods' }, async ({ page, step }) => {
+  const api = statementClient();
+  api.publicPay = { methods: [PAY_BANK, PAY_PHONE, PAY_OFFICE] };
+
+  await step('Open a statement link whose business offers bank transfer, phone and office: the Ways to pay section is under the balance', async () => {
+    await openClient(page, api);
+    await page.getByRole('button', { name: 'Statement' }).click();
+    await page.getByRole('region', { name: 'Live statement link' }).getByRole('button', { name: 'Create link' }).click();
+    await page.goto(`/s#tok-${api.statementLinks[0]!.id}`);
+    const section = page.getByRole('region', { name: 'Ways to pay' });
+    await expect(section).toBeVisible();
+    await expect(section.getByRole('heading', { level: 3 })).toHaveText(['Bank transfer', 'Phone', 'Office']);
+  });
+
+  await step('Press Ways to pay at the top: the page scrolls to the section', async () => {
+    await page.getByRole('button', { name: 'Ways to pay ↓' }).click();
+    await expect(page.getByRole('region', { name: 'Ways to pay' })).toBeInViewport();
+  });
+
+  await step('Press Copy on the account number: the button shows a check and the number is on the clipboard', async () => {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const copy = page.getByRole('button', { name: 'Copy account number' });
+    await copy.click();
+    await expect(copy).toContainText('Copied');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('123456');
+  });
+
+  await step('Open in Maps points at Google Maps in a new tab, and Call is a tel link', async () => {
+    const maps = page.getByRole('link', { name: 'Open in Maps' });
+    await expect(maps).toHaveAttribute('href', /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=/);
+    await expect(maps).toHaveAttribute('target', '_blank');
+    await expect(page.getByRole('link', { name: 'Call' })).toHaveAttribute('href', 'tel:0521234567');
+  });
+
+  await step('The page reported its open and the copy through the beacon', async () => {
+    expect(api.payEvents).toContainEqual(expect.objectContaining({ event: 'opened' }));
+    expect(api.payEvents).toContainEqual(expect.objectContaining({ event: 'used', method: 'bank', action: 'copy' }));
+  });
+});
+
+test('A link with no ways to pay shows no section and no button', { tag: '@portal.client-statement.pay-methods-none' }, async ({ page, step }) => {
+  const api = statementClient();
+  api.publicPay = null;
+
+  await step('Open a statement link whose business set nothing up: the statement shows, with no Ways to pay', async () => {
+    await openClient(page, api);
+    await page.getByRole('button', { name: 'Statement' }).click();
+    await page.getByRole('region', { name: 'Live statement link' }).getByRole('button', { name: 'Create link' }).click();
+    await page.goto(`/s#tok-${api.statementLinks[0]!.id}`);
+    await expect(page.getByRole('heading', { name: 'Statement' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Ways to pay' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Ways to pay/ })).toHaveCount(0);
+    expect(api.payEvents).toEqual([]);
+  });
+});

@@ -28,7 +28,7 @@ export function useStatementLinkActions(profileId: string, customerId: string) {
     queryClient.setQueryData<{ links: StatementLink[] }>(key, (old) => ({ links: [...(old?.links ?? []).filter((l) => l.currency !== link.currency), link] }));
   const drop = (link: StatementLink) => queryClient.setQueryData<{ links: StatementLink[] }>(key, (old) => ({ links: (old?.links ?? []).filter((l) => l.id !== link.id) }));
   return {
-    create: useMutation({ mutationFn: (body: { currency: Currency; language: StatementLanguage }) => api.createStatementLink(profileId, customerId, body), onSuccess: put }),
+    create: useMutation({ mutationFn: (body: { currency: Currency; language: StatementLanguage; payMethodIds?: string[] }) => api.createStatementLink(profileId, customerId, body), onSuccess: put }),
     turnOff: useMutation({ mutationFn: (linkId: string) => api.turnOffStatementLink(profileId, linkId), onSuccess: drop }),
     restore: useMutation({ mutationFn: (linkId: string) => api.restoreStatementLink(profileId, linkId), onSuccess: put }),
   };

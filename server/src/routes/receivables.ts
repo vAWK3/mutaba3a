@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono, type z } from '@hono/zod-openapi';
+import { withholdingFields, withholdingFromBody, withholdingInvalid, type Withholding } from '../issuing/withholding.js';
 import { featureOn } from '../feature-grants.js';
 import { remindedFieldOf } from '../reminders/customer-reminder.js';
 import { incomeBackingFor, principalOf } from '../income/amount-backing-load.js';
@@ -93,6 +94,8 @@ export async function settleOwed(
       }
       const paidAt = body.paidAt ? pastMoneyDate(body.paidAt, today, 'paidAt') : today;
       const method = body.method ?? 'CASH';
+      // MUT-1322 (ADR-705): the part the client withheld at source; the whole amount still settles.
+      const withholding = withholdingFromBody(body.withholding, amountMinor, (text) => parseAmount(text, currency, 'withholding.amount'), withholdingInvalid);
       // MUT-1476 (ADR-482): the bank account it went into; absent takes the BANK default for a card or bank payment.
       const paymentAccountId = (await resolvePaymentAccount(store, organization.id, 'income', method, body.paymentAccountId, { defaultWhenAbsent: true })) ?? null;
       // MUT-1443: the cheque's details, saved with the payment in one write.
@@ -108,6 +111,7 @@ export async function settleOwed(
         clientRequestKey,
         paymentAccountId,
         cheque,
+        withholding,
       }, { receivableId: receivable.id });
       const settled = created.receivables[0];
       if (!settled) throw new ApiError('INTERNAL', 'The receivable vanished mid-settle');
@@ -185,7 +189,7 @@ async function restoreWriteOffs(store: LedgerStore, c: Context<AppEnv>, reopened
 async function recordSettle(
   store: LedgerStore,
   c: Context<AppEnv>,
-  input: { customerId: string; projectId: string | null; currency: Currency; receivedOn: string; method: PaymentMethod; captureSource: string | null; allocations: Array<{ receivableId: string; amountMinor: bigint }>; clientRequestKey: string | null; paymentAccountId: string | null; cheque: NewCheque | null },
+  input: { customerId: string; projectId: string | null; currency: Currency; receivedOn: string; method: PaymentMethod; captureSource: string | null; allocations: Array<{ receivableId: string; amountMinor: bigint }>; clientRequestKey: string | null; paymentAccountId: string | null; cheque: NewCheque | null; withholding?: Withholding | null },
   auditMetadata: { receivableId: string } | { receivableIds: string[]; entries: number },
 ): Promise<{ payment: PaymentRecord; allocations: AllocationRecord[]; receivables: ReceivableRecord[] }> {
   const { organization, user } = sessionAuth(c);
@@ -215,6 +219,7 @@ async function recordSettle(
         allocations: input.allocations,
         ...(input.paymentAccountId ? { paymentAccountId: input.paymentAccountId } : {}),
         ...(input.cheque ? { cheque: input.cheque } : {}),
+        ...withholdingFields(input.withholding ?? null),
         clientRequestKey: input.clientRequestKey,
       },
       now,

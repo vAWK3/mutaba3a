@@ -125,6 +125,9 @@ export const STORE_ACCESS: StoreAccess = {
     listLatestTermsVersions: 'operator',
     // MUT-527: the operator console's account list (the console runs on the unguarded store, behind the operator gate).
     listForOperator: 'operator',
+    // MUT-2266/2268 (ADR-703): the site page behind a sign-up, read only by the operator console and the admin token.
+    siteAcquisitionOf: 'operator',
+    siteSignupsSince: 'operator',
   },
   // MUT-373: co-owners are added by the operator; a co-owner leaves, or the creator removes one, from their session (the
   // checks run inside removeOwner's transaction). The owners list is read on /v1/me.
@@ -390,7 +393,7 @@ export const STORE_ACCESS: StoreAccess = {
   // partner door and the drift job, both on the store beneath the guard (no person).
   // MUT-1899: an entity event is bookkeeping of a write the route already allowed.
   partnerEvents: { businessIdentityVersion: 'operator', feed: 'operator', laggingConnections: 'operator', entityChanged: 'control' },
-  audit: { append: 'control', listByOrganization: 'read', list: 'read' },
+  audit: { append: 'control', listByOrganization: 'read', list: 'read', countSince: 'read' },
   idempotency: { claim: 'control', get: 'read', complete: 'control', fail: 'control' },
   // MUT-131: partitioned by user, not organization — an API key has no person behind it (MUT-66's rationale for inboxEntries, below).
   userIdempotency: { claim: 'sessionOnly', get: 'sessionOnly', complete: 'sessionOnly', fail: 'sessionOnly' },
@@ -496,6 +499,8 @@ export const STORE_ACCESS: StoreAccess = {
     setPaymentAccount: { write: 'capture' },
     setReceiptNumber: { write: 'payments' },
     linkCustomer: { write: 'payments' },
+    // MUT-1956 (S3b): Skip on a Received (at capture or at issue) remembered as a private sale; the same write as linking a client.
+    markPrivateSale: { write: 'payments' },
   },
   attachments: {
     create: { write: 'attachments' },
@@ -1717,6 +1722,8 @@ export const AGENT_STORE_METHODS: ReadonlySet<string> = new Set([
   'vendors.touch',
   'inboxEntries.create',
   'audit.append',
+  // MUT-2236: a grant's write count for the daily cap.
+  'audit.countSince',
   // MUT-436 receipt tools (expenses/receipts-compose.ts).
   'expenseReceipts.create',
   'expenseReceipts.setKey',

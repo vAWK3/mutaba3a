@@ -30,3 +30,17 @@ features:
       - The group carries "Needs the number" and its confirm holds the number field
       - The empty field is refused with "Enter the number." and nothing is issued
       - The number is saved and both documents are issued
+  - id: api-payment-issuable
+    title: A payment an app recorded through the API is listed as issuable and opens the Issue drawer
+    tier: secondary
+    tickets: [MUT-668]
+    paths:
+      - server/src/issuing/documents-due.ts
+      - server/src/issuing/ledger-plan.ts
+    steps:
+      - Open Documents › To issue with a 500.00 payment a connected app recorded for a client
+      - Choose Issue on the row
+    expect:
+      - The row shows Issue and no reason line (it no longer reads "recorded elsewhere")
+      - The drawer opens with the client and the 500.00 line, as for a payment the person recorded
+      - Once issued the document is linked to the payment, which keeps its origin; the owning app's reverse or correct is refused 409 HAS_DOCUMENT (server tests)

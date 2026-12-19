@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '../../../components/ui/Button';
@@ -8,6 +8,9 @@ import { openPdf } from '../../data/issuedQueries';
 import { Scene } from '../../components/Scene';
 import { tokenFromHash } from '../auth/setupLink';
 import { useNoReporterUser, usePrivatePageMeta } from '../share-link/privatePage';
+import { PayMethodsSection } from './PayMethods';
+import { usePayMethods } from './usePayMethods';
+import { PAY_COPY } from './payCopy';
 import { browserLanguage, longDate, STATEMENT_LINK_COPY, type StatementLinkCopy, type StatementLinkLanguage } from './statementLinkCopy';
 
 type LiveStatement = Schemas['LiveStatement'];
@@ -132,6 +135,12 @@ function Statement({ token, statement }: { token: string; statement: LiveStateme
       setDownloading(false);
     }
   };
+  const ways = usePayMethods(token, statement.pay);
+  const waysRef = useRef<HTMLElement>(null);
+  const jump = () => {
+    waysRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    waysRef.current?.focus({ preventScroll: true });
+  };
   const [cDate, cMove, cDoc, cDebit, cCredit, cBalance] = copy.columns;
   return (
     <Shell copy={copy} language={language}>
@@ -146,6 +155,11 @@ function Statement({ token, statement }: { token: string; statement: LiveStateme
           {downloading ? copy.downloading : copy.download}
         </Button>
       </header>
+      {ways.has ? (
+        <Button variant="tonal" className="hp-pay-jump" onClick={jump}>
+          {PAY_COPY[language].waysJump}
+        </Button>
+      ) : null}
       {failed ? (
         <p className="hp-banner hp-banner-error" role="alert">
           {copy.failed}
@@ -166,6 +180,7 @@ function Statement({ token, statement }: { token: string; statement: LiveStateme
           </p>
         </div>
       </section>
+      {ways.has ? <PayMethodsSection methods={ways.methods} language={language} used={ways.used} cashAddress={statement.business.address} sectionRef={waysRef} /> : null}
       {statement.truncatedBefore ? <p className="hp-statement-asof">{copy.earlierHidden}</p> : null}
       <div className="hp-statement-table-wrap">
         <table className="hp-statement-table">

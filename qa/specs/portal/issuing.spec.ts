@@ -1,6 +1,6 @@
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
-import { FakeApi } from '../../support/portalApi';
+import { FakeApi, payment } from '../../support/portalApi';
 
 /**
  * MUT-1868 (epic MUT-566, ADR-544): issuing in the income's currency with the shekel equivalent. The fake API plays the
@@ -315,3 +315,280 @@ test('a refused issue shows its line in focus and keeps the draft', { tag: '@por
     await expect(drawer.getByTestId('issue-submit')).toBeVisible();
   });
 });
+
+/**
+ * MUT-1956 (epic MUT-566, ADR-558, option A): money received asks for the customer first, in the issue drawer's client
+ * field. The fake API lists a Received with no client under No client (NEEDS_CUSTOMER), writes the chosen client to it
+ * (PUT /v1/payments/{id}/client) and previews NO_CUSTOMER for a Skip over the threshold. Written with the build, not run
+ * (sprint, Basel 2026-12-19).
+ */
+const NO_CLIENT = (amount: string) => {
+  const paid = payment(56, { customerId: null, amount, receivedOn: daysAgo(1), mine: true });
+  return {
+    paid,
+    api: new FakeApi({
+      profiles: [office(OFFICE_A, 'Nour Studio')],
+      invoicing: 'ready',
+      clients: 1,
+      manualAllocation: true,
+      payments: [paid],
+      documentsDue: [{ kind: 'TAX_INVOICE_RECEIPT', entry: { kind: 'received', id: paid.id, number: paid.number }, customerId: null, amount, date: daysAgo(1), issuable: false, reason: 'NEEDS_CUSTOMER' }],
+    }),
+  };
+};
+const issueBodies = (api: FakeApi) => api.log.filter((l) => l.method === 'POST' && /^\/v1\/issued-documents$/.test(l.path)).map((l) => l.body as Record<string, unknown>);
+const issueDrawer = (page: import('@playwright/test').Page) => page.getByRole('dialog', { name: 'Issue a document' });
+const openNoClientRow = async (page: import('@playwright/test').Page, api: FakeApi, paidId: string) => {
+  await api.open(page, toIssue);
+  const group = page.getByTestId('due-group-none');
+  await expect(group.getByRole('heading', { level: 3 })).toHaveText('No client');
+  await page.getByTestId(`due-choose-client-${paidId}`).click();
+  await expect(issueDrawer(page)).toBeVisible();
+};
+
+test('Recording money received with no client ends on Choose a client, which opens the issue drawer on the customer step', { tag: '@portal.issuing.customer-first-received-asks' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], invoicing: 'ready', clients: 1 });
+  const income = page.getByRole('dialog', { name: 'New income' });
+
+  await step('Open Payments, choose + Add income, Received, 2,000 with no client, and save', async () => {
+    await api.open(page, `/p/${OFFICE_A}/payments`);
+    await page.locator('[data-income-add]').click();
+    await income.getByLabel('Amount').fill('2000');
+    await income.getByRole('button', { name: 'Save income' }).click();
+    await expect(income.getByTestId('next-step')).toHaveAttribute('data-state', 'needs_customer');
+    await expect(income.getByRole('button', { name: /^Issue/ })).toHaveCount(0);
+  });
+  await step('Choose Choose a client on the card', async () => {
+    await income.getByTestId('next-step-choose-customer').click();
+    await expect(issueDrawer(page)).toBeVisible();
+    await expect(issueDrawer(page).getByLabel('Client')).toHaveValue('');
+    await expect(issueDrawer(page).getByTestId('issue-skip-customer')).toHaveText('Skip (private sale)');
+  });
+});
+
+test('Choosing a client for a no-client Received waits for Add the client to the income, then issues to that client', { tag: '@portal.issuing.customer-first-choose-and-issue' }, async ({ page, step }) => {
+  const { api, paid } = NO_CLIENT('2000.00');
+  const drawer = issueDrawer(page);
+
+  await step('Open To issue and choose Choose a client on the 2,000 Received under No client', async () => {
+    await openNoClientRow(page, api, paid.id);
+  });
+  await step('Pick Client 1', async () => {
+    await drawer.getByLabel('Client').fill('Client 1');
+    await drawer.getByRole('listbox').getByRole('option', { name: 'Client 1', exact: true }).click();
+    await expect(drawer.getByText('The income is recorded with no client')).toBeVisible();
+    await expect(page.getByTestId('issue-submit')).toBeDisabled();
+  });
+  await step('Choose Add the client to the income', async () => {
+    await drawer.getByTestId('issue-add-to-income').click();
+    await expect(drawer.getByTestId('issue-add-income')).toHaveCount(0);
+    await expect(drawer.getByLabel('Client')).toBeDisabled();
+    expect(api.last('PUT', new RegExp(`/v1/payments/${paid.id}/client$`))?.body).toEqual({ customerId: customer(0).id });
+  });
+  await step('Issue the tax invoice/receipt', async () => {
+    await drawer.getByLabel('Description').fill('Sale');
+    await page.getByTestId('issue-submit').click();
+    await expect(drawer).toHaveCount(0);
+    expect(issueBodies(api).at(-1)).toMatchObject({ customerId: customer(0).id, fromEntry: { kind: 'received', id: paid.id } });
+  });
+});
+
+test('Adding a new client from the customer step opens the full Add client form and returns with the client chosen', { tag: '@portal.issuing.customer-first-add-full-form' }, async ({ page, step }) => {
+  const { api, paid } = NO_CLIENT('2000.00');
+  const drawer = issueDrawer(page);
+
+  await step('Open To issue and choose Choose a client on the Received under No client', async () => {
+    await openNoClientRow(page, api, paid.id);
+  });
+  await step('Type a new name and choose Add client «…»', async () => {
+    await drawer.getByLabel('Client').fill('Rami Haddad');
+    await drawer.getByRole('option', { name: /Rami Haddad/ }).click();
+    await expect(page.getByTestId('issue-client-view')).toBeVisible();
+  });
+  await step('Fill the form and choose Save and continue', async () => {
+    await page.getByTestId('issue-client-save').click();
+    await expect(page.getByTestId('issue-client-view')).toHaveCount(0);
+    await expect(drawer.getByLabel('Client')).toHaveValue('Rami Haddad');
+    await expect(drawer.getByTestId('issue-add-to-income')).toBeVisible();
+  });
+});
+
+test('Skip (private sale) under the threshold issues an invoice-receipt with no client and no allocation line', { tag: '@portal.issuing.customer-first-skip-under' }, async ({ page, step }) => {
+  const { api, paid } = NO_CLIENT('2000.00');
+  const drawer = issueDrawer(page);
+
+  await step('Open To issue and choose Choose a client on the 2,000 Received under No client', async () => {
+    await openNoClientRow(page, api, paid.id);
+  });
+  await step('Choose Skip (private sale)', async () => {
+    await drawer.getByTestId('issue-skip-customer').click();
+    await expect(drawer.getByTestId('issue-private-sale')).toHaveText('Private sale');
+    await expect(drawer.getByText('No allocation number will be requested: no client was chosen.')).toHaveCount(0);
+  });
+  await step('Issue the tax invoice/receipt', async () => {
+    await drawer.getByLabel('Description').fill('Sale');
+    await page.getByTestId('issue-submit').click();
+    await expect(drawer).toHaveCount(0);
+    const body = issueBodies(api).at(-1)!;
+    expect(body).toMatchObject({ skipCustomer: true, fromEntry: { kind: 'received', id: paid.id } });
+    expect(body).not.toHaveProperty('customerId');
+  });
+});
+
+test('Skip above the allocation threshold shows the approved no-client line and still issues', { tag: '@portal.issuing.customer-first-skip-over' }, async ({ page, step }) => {
+  const { api, paid } = NO_CLIENT('10000.00');
+  const drawer = issueDrawer(page);
+
+  await step('Open To issue and choose Choose a client on the 10,000 Received under No client', async () => {
+    await openNoClientRow(page, api, paid.id);
+  });
+  await step('Choose Skip (private sale)', async () => {
+    await drawer.getByTestId('issue-skip-customer').click();
+    await drawer.getByLabel('Description').fill('Sale');
+    await expect(drawer.getByText('No allocation number will be requested: no client was chosen.')).toBeVisible();
+  });
+  await step('Issue the tax invoice/receipt', async () => {
+    await page.getByTestId('issue-submit').click();
+    await expect(drawer).toHaveCount(0);
+    expect(issueBodies(api).at(-1)).toMatchObject({ skipCustomer: true });
+  });
+});
+
+test('A tax invoice offers no Skip and needs a client; switching to a receipt offers Skip again', { tag: '@portal.issuing.customer-first-no-skip-305' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], invoicing: 'ready', clients: 1 });
+  const drawer = issueDrawer(page);
+
+  await step('Open Income and choose Issue document', async () => {
+    await api.open(page, `/p/${OFFICE_A}/owed`);
+    await page.getByRole('button', { name: 'Issue document' }).click();
+    await expect(drawer).toBeVisible();
+  });
+  await step('Choose Tax invoice and Issue with no client', async () => {
+    await drawer.getByRole('radio', { name: /^Tax invoice(,|$)/ }).click();
+    await expect(drawer.getByTestId('issue-skip-customer')).toHaveCount(0);
+    await page.getByTestId('issue-submit').click();
+    await expect(drawer.getByText('Choose the client.')).toBeVisible();
+    expect(issueBodies(api)).toHaveLength(0);
+  });
+  await step('Choose Receipt', async () => {
+    await drawer.getByRole('radio', { name: /^Receipt/ }).click();
+    await expect(drawer.getByTestId('issue-skip-customer')).toBeVisible();
+  });
+});
+
+test('A new receipt asks for its customer, or Skip, before Issue', { tag: '@portal.issuing.customer-first-new-receipt-asks' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], invoicing: 'ready', clients: 1 });
+  const drawer = issueDrawer(page);
+
+  await step('Open Income and choose Issue document', async () => {
+    await api.open(page, `/p/${OFFICE_A}/owed`);
+    await page.getByRole('button', { name: 'Issue document' }).click();
+    await expect(drawer).toBeVisible();
+  });
+  await step('Choose Receipt and fill one line', async () => {
+    await drawer.getByRole('radio', { name: /^Receipt/ }).click();
+    await drawer.getByLabel('Description').fill('Sale');
+    await drawer.getByLabel('Price').fill('300');
+  });
+  await step('Choose Issue with no client, then Skip (private sale) and Issue', async () => {
+    await page.getByTestId('issue-submit').click();
+    await expect(drawer.getByText('Choose the client.')).toBeVisible();
+    expect(issueBodies(api)).toHaveLength(0);
+    await drawer.getByTestId('issue-skip-customer').click();
+    await page.getByTestId('issue-submit').click();
+    await expect(drawer).toHaveCount(0);
+    expect(issueBodies(api).at(-1)).toMatchObject({ docType: 'RECEIPT', skipCustomer: true });
+  });
+});
+
+test('To issue lists a Received with no client under No client, with no Issue all; its row opens the customer step', { tag: '@portal.issuing.customer-first-to-issue-no-client' }, async ({ page, step }) => {
+  const { api, paid } = NO_CLIENT('2000.00');
+
+  await step('Open Documents › To issue', async () => {
+    await api.open(page, toIssue);
+    await expect(page.getByTestId('due-group-none')).toBeVisible();
+    await expect(page.getByTestId('due-issue-all-none')).toHaveCount(0);
+  });
+  await step('Choose Choose a client on the row under No client', async () => {
+    await page.getByTestId(`due-choose-client-${paid.id}`).click();
+    await expect(issueDrawer(page)).toBeVisible();
+    await expect(issueDrawer(page).getByTestId('issue-customer-step')).toBeVisible();
+    await expect(issueDrawer(page).getByTestId('issue-skip-customer')).toBeVisible();
+  });
+});
+
+test('When the client was written to the income but the issue is refused, the income keeps the client and the draft stays', { tag: '@portal.issuing.customer-first-link-then-refuse' }, async ({ page, step }) => {
+  const paid = payment(57, { customerId: null, amount: '2000.00', receivedOn: daysAgo(1), mine: true });
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    invoicing: 'ready',
+    clients: 1,
+    payments: [paid],
+    issueRefusal: { status: 409, code: 'CONFLICT', details: { reason: 'DATE_BEFORE_LAST_DOCUMENT' } },
+    documentsDue: [{ kind: 'TAX_INVOICE_RECEIPT', entry: { kind: 'received', id: paid.id, number: paid.number }, customerId: null, amount: '2000.00', date: daysAgo(1), issuable: false, reason: 'NEEDS_CUSTOMER' }],
+  });
+  const drawer = issueDrawer(page);
+
+  await step('Open To issue, choose Choose a client on the Received under No client, pick Client 1 and Add the client to the income', async () => {
+    await openNoClientRow(page, api, paid.id);
+    await drawer.getByLabel('Client').fill('Client 1');
+    await drawer.getByRole('listbox').getByRole('option', { name: 'Client 1', exact: true }).click();
+    await drawer.getByTestId('issue-add-to-income').click();
+    await expect(drawer.getByTestId('issue-add-income')).toHaveCount(0);
+  });
+  await step('Issue, and the issue is refused', async () => {
+    await drawer.getByLabel('Description').fill('Sale');
+    await page.getByTestId('issue-submit').click();
+    await expect(drawer.getByRole('alert').first()).toBeVisible();
+    await expect(drawer.getByLabel('Client')).toHaveValue('Client 1');
+    expect(api.last('PUT', new RegExp(`/v1/payments/${paid.id}/client$`))?.body).toEqual({ customerId: customer(0).id });
+  });
+});
+
+const PRIVATE_SALE = () => {
+  const paid = payment(58, { customerId: null, amount: '350.00', receivedOn: daysAgo(1), mine: true });
+  return {
+    paid,
+    api: new FakeApi({
+      profiles: [office(OFFICE_A, 'Nour Studio')],
+      invoicing: 'ready',
+      clients: 1,
+      payments: [paid],
+      documentsDue: [{ kind: 'TAX_INVOICE_RECEIPT', entry: { kind: 'received', id: paid.id, number: paid.number }, customerId: null, amount: '350.00', date: daysAgo(1), privateSale: true }],
+    }),
+  };
+};
+
+test('A sale skipped for its customer waits in To issue as Private sale, and Issue all issues it with no client', { tag: '@portal.issuing.customer-first-private-sale-issue-all' }, async ({ page, step }) => {
+  const { api } = PRIVATE_SALE();
+
+  await step('Open Documents › To issue', async () => {
+    await api.open(page, toIssue);
+    await expect(page.getByTestId('due-group-private').getByRole('heading', { level: 3 })).toHaveText('Private sale');
+  });
+  await step('Choose Issue all on the Private sale group and confirm', async () => {
+    await page.getByTestId('due-issue-all-private').click();
+    await page.getByRole('button', { name: 'Issue 1' }).click();
+    await expect(page.getByText(/issued/)).toBeVisible();
+    expect(api.last('POST', /\/v1\/documents-due\/issue$/)?.body).toMatchObject({ customerId: null, privateSale: true });
+  });
+});
+
+test('Issue on a private sale opens the drawer with Skip already pressed', { tag: '@portal.issuing.customer-first-private-sale-row' }, async ({ page, step }) => {
+  const { api, paid } = PRIVATE_SALE();
+  const drawer = issueDrawer(page);
+
+  await step('Open Documents › To issue and choose Issue on the row under Private sale', async () => {
+    await api.open(page, toIssue);
+    await page.getByTestId(`due-issue-${paid.id}`).click();
+    await expect(drawer.getByTestId('issue-private-sale')).toHaveText('Private sale');
+  });
+  await step('Issue the tax invoice/receipt', async () => {
+    await page.getByTestId('issue-submit').click();
+    await expect(drawer).toHaveCount(0);
+    const body = issueBodies(api).at(-1)!;
+    expect(body).toMatchObject({ skipCustomer: true, fromEntry: { kind: 'received', id: paid.id } });
+    expect(body).not.toHaveProperty('customerId');
+  });
+});
+

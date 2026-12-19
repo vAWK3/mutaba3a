@@ -159,6 +159,8 @@ export const ISSUE_REFUSALS: Readonly<Record<string, RefusalEntry>> = {
   // Codes the form cannot cause (a stale client or a flag out of step): one line, and Ask for help
   FEATURE_OFF: NOT_ISSUED,
   FIELD_NOT_ALLOWED_FOR_TYPE: NOT_ISSUED,
+  // MUT-1956 (S4): the drawer always sends a client or Skip, so only a stale client meets it.
+  CUSTOMER_OR_SKIP_REQUIRED: NOT_ISSUED,
   PAID_PART_NOT_ALLOWED: NOT_ISSUED,
   PAYMENT_OR_PAYMENTS: NOT_ISSUED,
   FX_RATE_NOT_APPLICABLE: NOT_ISSUED,

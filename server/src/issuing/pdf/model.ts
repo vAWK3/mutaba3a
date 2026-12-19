@@ -1,4 +1,5 @@
 import type { BrandPageLayout, IssuedDocumentRecord, IssuedPaymentLine } from '../../repositories/ports.js';
+import { percentText } from '../withholding.js';
 import { israeliBankByCode } from '../../banking/israeli-banks.js';
 import { roundHalfUpDiv } from '../../vat.js';
 import { HOME_COUNTRY } from '../export.js';
@@ -286,7 +287,9 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
     if (exemptNet > 0n) totals.push({ label: l.taxable, value: money(doc.netMinor - exemptNet) }, { label: l.exempt, value: money(exemptNet) });
     totals.push({ label: l.net, value: money(doc.netMinor) }, { label: l.vat(percent(doc.vatRateBasisPoints)), value: money(doc.vatMinor) });
   }
-  const grandKind = doc.docType === 'CREDIT_NOTE' ? l.totalCredit : doc.docType === 'RECEIPT' ? l.received : doc.docType === 'PAYMENT_REQUEST' ? l.totalRequested : l.total;
+  // MUT-1322 (ADR-705): with withholding tax the grand total is the gross before it; the payment block says the rest.
+  const withheld = doc.withheldMinor ?? 0n;
+  const grandKind = withheld > 0n ? l.withholding.gross : doc.docType === 'CREDIT_NOTE' ? l.totalCredit : doc.docType === 'RECEIPT' ? l.received : doc.docType === 'PAYMENT_REQUEST' ? l.totalRequested : l.total;
   // MUT-1867: a foreign-currency total names its currency, so it is never read as the shekel figure.
   const grandLabel = foreign ? `${grandKind} (${doc.currency})` : grandKind;
   const cancelled = options.cancelledAs ? [`${CANCELLED_MARK[language]} · ${documentNumberLabel('CANCELLATION', options.cancelledAs)}`] : [];
@@ -301,7 +304,10 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
           : null;
   // MUT-2143: a delivery note prints prices only when it was issued with them; then a total, never VAT.
   const delivery = doc.docType === 'DELIVERY_NOTE' ? { pricesShown: doc.grossMinor > 0n } : null;
-  const payment = paymentRows(doc, l, money);
+  const payment = [
+    ...(withheld > 0n ? [{ label: l.withholding.withheld(percentText(doc.withholdingRateBp)), value: money(withheld) }, { label: l.withholding.net, value: money(doc.grossMinor - withheld) }] : []),
+    ...paymentRows(doc, l, money),
+  ];
   return {
     language,
     rtl: language !== 'en',

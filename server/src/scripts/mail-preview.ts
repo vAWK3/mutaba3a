@@ -102,7 +102,6 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'support-call-reminder': { kind: 'callback', at: { day: { year: 2026, month: 12, day: 15 }, time: '10:00' }, link: 'https://portal.example.test/operator/support/abc' },
   'daily-checkin': { variant: 1, link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/capture`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off#tok` },
   'receipt-email-cap-reached': { used: 50, cap: 50, month: { year: 2026, month: 12 }, until: { year: 2027, month: 1, day: 1 }, plansLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/plans` },
-  'paid-trial-welcome': { address: 'receipts@mtb3a.cloud' },
   'upgrade-confirmed': { address: 'receipts@mtb3a.cloud' },
   'invoice-copies-held': { held: 3, until: { year: 2027, month: 1, day: 1 }, plansLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/plans` },
   'receipt-email-no-plan': { plansLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/plans` },
@@ -139,6 +138,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
 /** MUT-469: templates with a second variant get a second preview, named `<id>-<variant>`. */
 const VARIANTS: ReadonlyArray<{ name: string; id: MailTemplateId; vars: TemplateVars[MailTemplateId] }> = [
   { name: 'welcome-approved', id: 'welcome', vars: { ...SAMPLE.welcome, variant: 'approved', signInLink: SAMPLE_SIGN_IN } },
+  { name: 'welcome-card-trial', id: 'welcome', vars: { ...SAMPLE.welcome, trial: { plan: 'solo', endDate: { year: 2026, month: 12, day: 22 } } } },
 ];
 const SAMPLE_RECIPIENT = 'rana@example.com';
 /** Rendered with this origin, then rewritten to a relative path so the files open offline. */

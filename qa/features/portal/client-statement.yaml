@@ -219,3 +219,29 @@ features:
       - From and To span two years, and the file holds the first day and today but not the day before
       - A later From keeps the statement valid
       - From after To shows "Start is after end" and Download is disabled
+  - id: pay-methods
+    title: The customer who opens the statement link sees the ways to pay the business chose, copies the account, opens Maps and calls
+    tier: secondary
+    paths:
+      - src/hosted/pages/statement-link/**
+      - src/hosted/components/payMethods/**
+    steps:
+      - Open a statement link whose business offers bank transfer, phone and office
+      - Press Ways to pay at the top
+      - Press Copy on the account number
+      - Press Open in Maps, then Call
+    expect:
+      - The Ways to pay section sits under the balance with the bank, phone and office cards in the business order
+      - Copy shows a check on the button and the account number is on the clipboard
+      - Maps opens a Google Maps search of the address in a new tab; Call is a tel link
+      - The page reports each use through the statement pay-event beacon, and no analytics script loads
+  - id: pay-methods-none
+    title: A statement link with no ways to pay shows no section and no button
+    tier: secondary
+    paths:
+      - src/hosted/pages/statement-link/**
+    steps:
+      - Open a statement link whose business set nothing up
+    expect:
+      - The page is the statement as before, with no Ways to pay button and no section
+      - No beacon is sent

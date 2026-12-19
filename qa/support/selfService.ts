@@ -217,6 +217,13 @@ export async function liveSession(email: string, password: string): Promise<stri
   return cookie!;
 }
 
+/** MUT-2268: the site-attributed sign-ups since `since` (YYYY-MM-DD), as the weekly Pulse reads them (counts only). */
+export async function siteLeads(since: string): Promise<{ signups: number; pages: Array<{ value: string; signups: number }>; by: { ai_source: Array<{ value: string; signups: number }> }; line: string }> {
+  const res = await fetch(`${liveState().origin}/admin/v1/acquisition/summary?since=${since}`, { headers: admin() });
+  expect(res.status).toBe(200);
+  return (await res.json()) as { signups: number; pages: Array<{ value: string; signups: number }>; by: { ai_source: Array<{ value: string; signups: number }> }; line: string };
+}
+
 /** MUT-462: a person's grants, and whether a feature is on for them, as the admin token reads them (the CLI's view). */
 export async function adminGrants(userId: string): Promise<Array<{ id: string; reason: string; grantedBy: string; revokedAt: string | null; tier: string }>> {
   const res = await fetch(`${liveState().origin}/admin/v1/billing/grants?userId=${userId}`, { headers: admin() });

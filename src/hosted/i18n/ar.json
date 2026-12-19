@@ -27,6 +27,45 @@
     "loadingSlow": "ما زلنا نحمّل…"
   },
   "hosted": {
+      "payMethods": {
+        "done": "تم",
+        "title": "طرق الدفع",
+        "info": "تظهر في صفحة كشف الحساب التي ترسلها.",
+        "loadErr": "تعذّر تحميل طرق الدفع.",
+        "saveErr": "تعذّر الحفظ. حاول مجدداً.",
+        "readOnly": "للاطلاع فقط",
+        "none": "بدون",
+        "addWays": "+ طرق الدفع",
+        "kind": {
+          "BANK_TRANSFER": "تحويل بنكي",
+          "PAY_LINK": "رابط الدفع",
+          "CHEQUE": "شيك",
+          "CASH": "نقدًا",
+          "PHONE": "الهاتف",
+          "OFFICE": "المكتب"
+        },
+        "addBank": "+ حساب بنكي",
+        "addPhone": "+ رقم هاتف",
+        "addAddress": "+ العنوان",
+        "needsLink": "ينقصه الرابط",
+        "urlErr": "رابط يبدأ بـ https://",
+        "payableTo": "لأمر",
+        "hours": "ساعات العمل",
+        "bankAsk": "سيرى الزبائن:",
+        "show": "إظهار",
+        "fBank": "البنك",
+        "fBranch": "الفرع",
+        "fAcc": "رقم الحساب",
+        "fHolder": "اسم صاحب الحساب",
+        "fIban": "IBAN",
+        "toastOn": "{way}: تظهر",
+        "toastOff": "{way}: لا تظهر",
+        "moveUp": "تحريك للأعلى",
+        "moveDown": "تحريك للأسفل",
+        "dflt": "الافتراضية",
+        "diff": "مختلفة لهذا الزبون",
+        "noneForSend": "بلا طرق دفع في هذا الإرسال"
+      },
       "remind": {
         "action": "تذكير",
         "title": "تذكير {name}",
@@ -1683,6 +1722,18 @@
       "clientInMalafat": "العميل غير موجود؟ أضفه في Malafat.",
       "clientInMalafatReceived": "العميل غير موجود؟ أضفه في Malafat، أو اتركه فارغًا واربطه لاحقًا."
     },
+    "withholding": {
+      "label": "اقتطاع الضريبة من المصدر",
+      "none": "بدون",
+      "other": "نسبة أخرى",
+      "percent": "نسبة الاقتطاع من المصدر",
+      "received": "محصَّل {amount}",
+      "invalid": "أدخل نسبة أكبر من 0 وأقل من 100",
+      "report": {
+        "title": "اقتطاع الضريبة من المصدر",
+        "noClient": "بدون زبون"
+      }
+    },
     "settle": {
       "record": "تسجيل دفعة",
       "titleLeft": "تسجيل دفعة · {amount} متبقٍ",
@@ -2031,7 +2082,7 @@
       "save": "حفظ",
       "saved": "حُفظ",
       "importPending": "جارٍ النقل من Malafat. حاول مجددًا بعد دقائق.",
-      "readOnly": "التعديل للشريك فقط"
+      "readOnly": "التعديل للمالك فقط"
     },
     "malafat": {
       "label": "اقتراح لمكاتب المحاماة والمحاسبة",
@@ -6391,6 +6442,12 @@
       "showRow": "الفاتورة {number}، صادرة من جهة أخرى، لـ {client}",
       "removeFailed": "تعذّرت إزالة الفاتورة. حاول مجدداً."
     },
+    "customerFirst": {
+      "skip": "تخطي (بيع خاص)",
+      "privateSale": "بيع خاص",
+      "addToIncome": "إضافة الزبون إلى الدخل",
+      "incomeNoClient": "الدخل المسجّل بلا زبون"
+    },
     "documentsDue": {
       "title": "للإصدار",
       "tab": "للإصدار",
@@ -9931,6 +9988,56 @@
       "prompt": {
         "choose": "اختر واحدًا",
         "save": "حفظ"
+      }
+    },
+    "pageLayout": {
+      "title": "الصفحة والخط",
+      "default": "افتراضي",
+      "pageSize": "حجم الصفحة",
+      "a4": "A4",
+      "letter": "Letter",
+      "margins": "الهوامش",
+      "top": "أعلى",
+      "bottom": "أسفل",
+      "right": "يمين",
+      "left": "يسار",
+      "marginTopA11y": "الهامش العلوي، سم",
+      "marginBottomA11y": "الهامش السفلي، سم",
+      "marginRightA11y": "الهامش الأيمن، سم",
+      "marginLeftA11y": "الهامش الأيسر، سم",
+      "cm": "سم",
+      "rangeCm": "من {min} إلى {max} سم",
+      "range": "من {min} إلى {max}",
+      "bodyFont": "خط النص",
+      "headingFont": "خط العناوين",
+      "fontSample": "متابعة · מעקב · Invoice 1,250",
+      "textSize": "حجم الخط",
+      "pt": "pt",
+      "lineSpacing": "تباعد الأسطر",
+      "headingSize": "حجم العناوين",
+      "reset": "إعادة الضبط",
+      "resetDone": "عاد إلى الافتراضي",
+      "undo": "تراجع",
+      "save": "حفظ",
+      "saved": "حُفظ",
+      "cancel": "إلغاء",
+      "readOnly": "التعديل للمالك فقط",
+      "conflict": "حفظ شخص آخر تغييرات قبل قليل.",
+      "keepMine": "حفظ تغييراتي",
+      "showSaved": "عرض المحفوظ",
+      "saveFailed": "تعذّر الحفظ.",
+      "previewFailed": "تعذّر عرض المعاينة.",
+      "retry": "حاول مجددًا",
+      "scale": {
+        "COMPACT": "مدمج",
+        "STANDARD": "قياسي",
+        "FORMAL": "رسمي"
+      },
+      "pages": {
+        "two": "صفحتان",
+        "few": "{count} صفحات",
+        "many": "{count} صفحة",
+        "other": "{count} صفحة"
       }
     },
     "pdfPages": {

@@ -37,6 +37,14 @@ describe('reminder rules (MUT-2212)', () => {
     expect(composeReminder({ ...facts, language: 'he' })).toContain('שלום Rami,');
   });
 
+  it('swaps the statement line for View and pay when the link carries ways to pay (MUT-2275)', () => {
+    const facts = { customerName: 'Rami', business: 'Studio', currency: 'ILS' as const, items, statementUrl: 'https://x.test/s#t', hasPayMethods: true };
+    expect(composeReminder({ ...facts, language: 'en' })).toContain('View and pay: https://x.test/s#t');
+    expect(composeReminder({ ...facts, language: 'ar' })).toContain('للاطلاع والدفع: https://x.test/s#t');
+    expect(composeReminder({ ...facts, language: 'he' })).toContain('לצפייה ולתשלום: https://x.test/s#t');
+    expect(composeReminder({ ...facts, hasPayMethods: false, language: 'en' })).toContain('Statement: ');
+  });
+
   it('lists only the ticked items and drops the total for one', () => {
     const text = composeReminder({ language: 'en', customerName: 'A', business: 'B', currency: 'ILS', items, ticked: new Set(['a']), statementUrl: 'u' });
     expect(text).toContain('1042');

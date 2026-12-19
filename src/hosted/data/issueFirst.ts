@@ -7,7 +7,7 @@ import type { IssuedDocType, IssuingRules, TypeSuggestion } from '../api/client'
 export const issueFirstOn = (features: readonly string[] | undefined): boolean => features?.includes('issue_first') === true;
 
 /** The contract's `from` for the portal's places (docs/analytics/events.json 2.181.0). Home passes `home` and nothing else. */
-export type IssueFrom = 'income_header' | 'customer_page' | 'owed_row' | 'received_row' | 'to_issue' | 'special_corner' | 'home' | 'next_step' | 'document_menu';
+export type IssueFrom = 'income_header' | 'customer_page' | 'owed_row' | 'received_row' | 'to_issue' | 'special_corner' | 'home' | 'next_step' | 'document_menu' | 'result_card';
 
 /** The contract's `type_source` / `suggested_source`: the server's source in lower case, a preset or a tap. */
 export type SuggestionSource = 'preference' | 'last_to_client' | 'last_by_business' | 'profile_preference' | 'default';

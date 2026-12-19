@@ -430,6 +430,14 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.208.0': '3e7f990784b91f2e4d6d86506a0f495f1da34cfb36e7657d1083a00e7724e4eb',
   // MUT-2298 (epic MUT-2105): brand_page_layout_opened|saved|reset on the portal and the phone; letterhead_preview_opened gains source (letterhead | page_layout) and the phone emitters.
   '2.209.0': '80d4402a0afceec6e6fbfee6fde381986d5e57783ada8549d225c3bb69bd948e',
+  // MUT-2275 (epic MUT-2005): has_pay_methods on customer_reminder_sent and server customer_reminded now reads this send's ticks (a descriptive bump; no new property). The phone's fixture must carry the same bytes (MUT-2278).
+  '2.210.0': '3d48c82931be96e0595f0f1d26ef85c55c499538c6f6c6144f298a729ead284c',
+  // MUT-2266 (epic MUT-2248, ADR-703): `serverEvents` documents site_signup_attributed (from, tool, lang, ref_kind, ai_source, utm_campaign), once per site-attributed account. MUT-2267: app_first_opened gains optional install_source (site|store|other) and install_from (home|tool|feature|blog|answer). The phone's fixture must carry the same bytes.
+  '2.211.0': '00cefa91ff2dd73e8f3676ee25ef52fcddd1c0070bc204d4b619877d4bc637c5',
+  // MUT-1956 (epic MUT-566, ADR-558, option A): customer_step_shown|done|closed on the portal and the phone; document_issued.buyer_step gains none and is sent on every issue. The phone's fixture must carry the same bytes.
+  '2.212.0': '29c74b3f02a43da2dbc875a826b2eb8bcd8240130a9b871c98654db3d578cd8c',
+  // MUT-1956 round 2 (S4): document_issue_refused and its sibling code lists gain customer_or_skip_required (422 CUSTOMER_OR_SKIP_REQUIRED). The phone's fixture must carry the same bytes.
+  '2.213.0': 'd33e3018924a0bed1b44f1cc76efb105577cfe75a0b153f0f669203314417e7d',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -695,6 +703,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       no_receipt_bucket_opened: ['portal', 'ios', 'android'],
       allocation_manual_entered: ['portal', 'ios', 'android'],
       allocation_step_abandoned: ['portal', 'ios', 'android'],
+      customer_step_shown: ['portal', 'ios', 'android'],
+      customer_step_done: ['portal', 'ios', 'android'],
+      customer_step_closed: ['portal', 'ios', 'android'],
       allocation_skipped_shown: ['portal', 'ios', 'android'],
       issue_client_form_opened: ['portal', 'ios', 'android'],
       issue_client_form_closed: ['portal', 'ios', 'android'],
@@ -1212,7 +1223,8 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
       type_source: ['preference', 'last_to_client', 'last_by_business', 'profile_preference', 'default', 'preset', 'chosen', 'next_step'],
       type_kept: 'boolean',
       suggested_type: [...DOC_TYPES, 'none'],
-      buyer_step: ['chosen', 'added', 'skipped', 'preset'],
+      // MUT-1956 (2.212.0): none = no customer and no Skip; sent on every issue.
+      buyer_step: ['chosen', 'added', 'skipped', 'preset', 'none'],
       // MUT-2167/MUT-2168 (2.185.0, ADR-642): a tax invoice for a receipt or for a transaction invoice's open amount.
       applies_to_type: ['receipt', 'transaction_invoice'],
       // MUT-2143 / MUT-2171 (2.188.0, 2.189.0): a delivery note's facts, as booleans, buckets and a count only.

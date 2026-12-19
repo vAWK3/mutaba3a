@@ -41,6 +41,8 @@ export interface ClientPickerProps {
   onCreateDeferred?: (name: string) => void;
   /** MUT-509: the text the box starts with while no client is picked (the name read from an invoice). */
   initialText?: string;
+  /** MUT-1956: told when the person types, so a caller can say whether the search had input (analytics only, never the text). */
+  onTyped?: (hasText: boolean) => void;
 }
 
 const NEW_OPTION_ID = 'new';
@@ -49,7 +51,7 @@ function stopBubble(event: { stopPropagation: () => void }) {
   event.stopPropagation();
 }
 
-export function ClientPicker({ profileId, value, onChange, placeholder, disabled, id, canCreate: canCreateProp = false, flashSignal, onCreatingChange, onCreateDeferred, initialText = '' }: ClientPickerProps) {
+export function ClientPicker({ profileId, value, onChange, placeholder, disabled, id, canCreate: canCreateProp = false, flashSignal, onCreatingChange, onCreateDeferred, initialText = '', onTyped }: ClientPickerProps) {
   const canCreate = canCreateProp || onCreateDeferred !== undefined;
   const t = useT();
   const { data: customers } = useCustomerDirectory(profileId);
@@ -123,6 +125,7 @@ export function ClientPicker({ profileId, value, onChange, placeholder, disabled
       inputValue={inputValue}
       onInputChange={(next) => {
         setInputValue(next);
+        onTyped?.(next.trim() !== '');
         // MUT-848: text that no longer reads as the pick drops the pick, so Save never files the earlier one under new
         // text. The sync effect mustn't then clear the box (prevValue).
         if (value && next !== customers?.get(value)?.name) {

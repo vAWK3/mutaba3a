@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useLanguage, useT } from '../../../lib/i18n/core';
 import { Button } from '../../../components/ui/Button';
 import { api } from '../../api/client';
+import { forgetSiteAcquisition, keptSiteAcquisition } from '../../../lib/analytics/siteAcquisition';
 import { selfServiceQuery } from '../../session/selfServiceDoors';
 import { termsHref } from '../../terms';
 import { AuthLayout } from './AuthLayout';
@@ -57,6 +58,8 @@ export function Signup({ partnerCode, invited = false, below, choosePlan = false
   const [phase, setPhase] = useState<Phase>({ kind: 'form', email: '' });
   const plans = usePublicPlans();
   const [pick, setPick] = useSignupPick(chosen);
+  // MUT-2266 (ADR-703): the site page that brought this tab, read once and held for "send again"; storage is cleared once sent.
+  const [acquisition] = useState(() => keptSiteAcquisition());
   const wantedPlan = choosePlan ? wantedPlanOf(pick) : undefined;
   const shownPlans = choosePlan && phase.kind === 'form' ? (plans.data ?? null) : null;
 
@@ -82,8 +85,11 @@ export function Signup({ partnerCode, invited = false, below, choosePlan = false
           submitLabel={wantedPlan ? t('hosted.signup.plans.continueWith', { plan: t(`hosted.plan.name.${wantedPlan.plan}`) }) : t('hosted.signup.submit')}
           initialEmail={phase.email}
           eyebrow={invited ? t('hosted.join.invited') : undefined}
-          send={(body) => api.signup({ ...body, ...(partnerCode ? { partnerCode } : {}), ...(wantedPlan ? { wantedPlan } : {}) })}
-          onSent={(email) => setPhase({ kind: 'sent', email, sentAt: Date.now() })}
+          send={(body) => api.signup({ ...body, ...(partnerCode ? { partnerCode } : {}), ...(wantedPlan ? { wantedPlan } : {}), ...(acquisition ? { acquisition } : {}) })}
+          onSent={(email) => {
+            forgetSiteAcquisition();
+            setPhase({ kind: 'sent', email, sentAt: Date.now() });
+          }}
           onClosed={() => setPhase({ kind: 'closed' })}
         >
           {termsLink && (

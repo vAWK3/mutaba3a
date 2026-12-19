@@ -244,3 +244,161 @@ describe('the statement page’s ways to pay (MUT-2274)', () => {
     expect(h.events.events.find((e) => e.name === 'customer_reminded')?.properties.has_pay_methods).toBe(true);
   });
 });
+
+describe('a send carries the request’s ways to pay and language (MUT-2275)', () => {
+  async function owed(h: H, w: W) {
+    expect((await h.app.request('/v1/issuing/numbering', json({ alreadyIssuing: false }, w.on, 'PUT'))).status).toBe(200);
+    const doc = await h.app.request('/v1/issued-documents', json({ docType: 'TAX_INVOICE', documentDate: '2026-10-01', dueDate: '2026-10-15', currency: 'ILS', language: 'en', customerId: w.customerId, lines: [{ description: 'Work', kind: 'SERVICE', quantity: '1', unitPrice: '1000.00' }] }, { ...w.on, ...idem() }));
+    expect(doc.status).toBe(201);
+  }
+  const remind = (h: H, w: W, body: Record<string, unknown>) => h.app.request(`/v1/customers/${w.customerId}/reminders`, json({ currency: 'ILS', channel: 'copy', ...body }, { ...w.on, ...idem() }));
+  const draft = async (h: H, w: W, body: Record<string, unknown> = {}) => read(await h.app.request(`/v1/customers/${w.customerId}/reminders/draft`, json({ currency: 'ILS', ...body }, w.on)));
+  const kinds = (page: Loose) => page.pay.methods.map((m: Loose) => m.kind);
+
+  it('a reminder stores the business’s default ways and its language on the link; the page shows them', async () => {
+    const h = harness();
+    const w = await world(h);
+    await fullSet(w);
+    await owed(h, w);
+    const d = await draft(h, w, { language: 'ar' });
+    expect(d.payMethodIds).toHaveLength(5);
+    const link = await liveLink(h, w);
+    expect((await read(await view(h, link.token))).pay).toBeNull();
+    expect((await remind(h, w, { language: 'he' })).status).toBe(201);
+    const page = await read(await view(h, link.token));
+    expect(page.language).toBe('he');
+    expect(kinds(page)).toEqual(['BANK_TRANSFER', 'PAY_LINK', 'PHONE', 'OFFICE', 'CHEQUE']);
+    // The window starts at the send.
+    h.setNow(new Date(h.now().getTime() + 61 * DAY));
+    expect(kinds(await read(await view(h, link.token)))).toEqual(['PHONE', 'OFFICE', 'CHEQUE']);
+  });
+
+  it('this send’s ticks win over the customer’s choice, which wins over the business’s; [] shows none', async () => {
+    const h = harness();
+    const w = await world(h);
+    const set = await fullSet(w);
+    const ids = Object.fromEntries(set.methods.map((m: Loose) => [m.kind, m.id]));
+    await owed(h, w);
+    const link = await liveLink(h, w);
+    expect((await h.app.request(`/v1/customers/${w.customerId}/pay-methods`, json({ payMethodIds: [ids.CASH, ids.PHONE] }, w.on, 'PUT'))).status).toBe(200);
+    expect((await remind(h, w, {})).status).toBe(201);
+    expect(kinds(await read(await view(h, link.token)))).toEqual(['PHONE', 'CASH']);
+    // The draft shows what the send would show, and writes nothing.
+    expect((await draft(h, w, { payMethodIds: [ids.CHEQUE] })).payMethodIds).toEqual([ids.CHEQUE]);
+    expect(kinds(await read(await view(h, link.token)))).toEqual(['PHONE', 'CASH']);
+    expect((await remind(h, w, { payMethodIds: [ids.CHEQUE, ids.BANK_TRANSFER] })).status).toBe(201);
+    expect(kinds(await read(await view(h, link.token)))).toEqual(['BANK_TRANSFER', 'CHEQUE']);
+    expect((await remind(h, w, { payMethodIds: [] })).status).toBe(201);
+    expect((await read(await view(h, link.token))).pay).toBeNull();
+    const sent = h.events.events.filter((e) => e.name === 'customer_reminded').map((e) => e.properties.has_pay_methods);
+    expect(sent).toEqual([true, true, false]);
+  });
+
+  it('the draft says what the link will show (labels, never the account number) and where it came from', async () => {
+    const h = harness();
+    const w = await world(h);
+    const set = await fullSet(w);
+    const ids = Object.fromEntries(set.methods.map((m: Loose) => [m.kind, m.id]));
+    await owed(h, w);
+    const none = await draft(h, w);
+    expect(none.payMethodsSource).toBe('business');
+    expect(none.payMethods.map((m: Loose) => m.kind)).toEqual(['BANK_TRANSFER', 'PAY_LINK', 'PHONE', 'OFFICE', 'CHEQUE']);
+    expect(none.payMethods[0]).toMatchObject({ id: ids.BANK_TRANSFER, kind: 'BANK_TRANSFER', last4: '4417' });
+    expect(none.payMethods[1]).toMatchObject({ urlHost: 'pay.example.test' });
+    expect(none.payMethods[4]).toMatchObject({ payee: 'Haddad Studio Ltd.' });
+    expect(JSON.stringify(none.payMethods)).not.toContain('284417');
+    expect((await draft(h, w, { payMethodIds: [ids.CASH] })).payMethodsSource).toBe('request');
+    expect((await draft(h, w, { payMethodIds: [] })).payMethods).toEqual([]);
+    expect((await h.app.request(`/v1/customers/${w.customerId}/pay-methods`, json({ payMethodIds: [ids.PHONE] }, w.on, 'PUT'))).status).toBe(200);
+    expect(await draft(h, w)).toMatchObject({ payMethodsSource: 'customer', payMethodIds: [ids.PHONE] });
+    expect((await h.app.request(`/v1/customers/${w.customerId}/pay-methods`, { method: 'DELETE', headers: w.on })).status).toBeLessThan(300);
+    expect((await draft(h, w, { payMethodIds: [] })).payMethodsSource).toBe('request');
+  });
+
+  it('a bad tick writes nothing: unknown or archived 422 PAY_METHOD_UNKNOWN, bank without its consent 409 BANK_SHARE_NOT_CONFIRMED', async () => {
+    const h = harness();
+    const w = await world(h);
+    const set = await fullSet(w);
+    const ids = Object.fromEntries(set.methods.map((m: Loose) => [m.kind, m.id]));
+    await owed(h, w);
+    const link = await liveLink(h, w);
+    const unknown = '00000000-0000-4000-8000-000000000009';
+    expect(await reasonOf(await remind(h, w, { payMethodIds: [unknown] }))).toEqual({ status: 422, reason: 'PAY_METHOD_UNKNOWN' });
+    expect(await reasonOf(await h.app.request(`/v1/customers/${w.customerId}/reminders/draft`, json({ currency: 'ILS', payMethodIds: [unknown] }, w.on)))).toEqual({ status: 422, reason: 'PAY_METHOD_UNKNOWN' });
+    expect(await reasonOf(await h.app.request(`/v1/customers/${w.customerId}/statement-links`, json({ currency: 'ILS', language: 'en', payMethodIds: [unknown] }, w.on)))).toEqual({ status: 422, reason: 'PAY_METHOD_UNKNOWN' });
+    expect((await read(await h.app.request(`/v1/customers/${w.customerId}/reminders`, { headers: w.on }))).items).toEqual([]);
+    expect((await read(await view(h, link.token))).pay).toBeNull();
+    // An archived way is unknown.
+    const kept = set.methods.filter((m: Loose) => m.kind !== 'CASH').map((m: Loose) => ({ kind: m.kind, onByDefault: m.onByDefault, ...(m.url ? { url: m.url } : {}), ...(m.officeHours ? { officeHours: m.officeHours } : {}), ...(m.paymentAccountId ? { paymentAccountId: m.paymentAccountId } : {}) }));
+    expect((await w.put(kept, set.version)).status).toBe(200);
+    expect(await reasonOf(await remind(h, w, { payMethodIds: [ids.CASH] }))).toEqual({ status: 422, reason: 'PAY_METHOD_UNKNOWN' });
+    // Another printed account: the bank transfer must be turned on again.
+    expect((await h.app.request('/v1/payment-accounts', json({ ...PRINTED, accountNumber: '991234', iban: null }, { ...w.on, ...idem() }))).status).toBe(201);
+    expect(await reasonOf(await remind(h, w, { payMethodIds: [ids.BANK_TRANSFER] }))).toEqual({ status: 409, reason: 'BANK_SHARE_NOT_CONFIRMED' });
+  });
+
+  it('Undo within ten seconds puts the link’s ways, window and language back', async () => {
+    const h = harness();
+    const w = await world(h);
+    const set = await fullSet(w);
+    const ids = Object.fromEntries(set.methods.map((m: Loose) => [m.kind, m.id]));
+    await owed(h, w);
+    const link = await liveLink(h, w);
+    const before = await h.store.statementLinks.getById(w.profileId, link.id);
+    expect(before?.payMethodIds ?? null).toBeNull();
+    const first = await read(await remind(h, w, { payMethodIds: [ids.PHONE], language: 'he' }));
+    const afterFirst = await h.store.statementLinks.getById(w.profileId, link.id);
+    expect(afterFirst).toMatchObject({ payMethodIds: [ids.PHONE], language: 'he', payDetailsUntil: payDetailsUntilFrom(h.now()) });
+    expect((await h.app.request(`/v1/customer-reminders/${first.id}/undo`, json({}, w.on))).status).toBe(204);
+    const back = await h.store.statementLinks.getById(w.profileId, link.id);
+    expect(back?.payMethodIds ?? null).toBeNull();
+    expect(back?.payDetailsUntil ?? null).toBeNull();
+    expect(back?.language).toBe('en');
+    // A second send, then its Undo, returns to the first send's state, not to the original.
+    await remind(h, w, { payMethodIds: [ids.PHONE], language: 'he' });
+    h.setNow(new Date(h.now().getTime() + 5 * DAY));
+    const second = await read(await remind(h, w, { payMethodIds: [ids.CASH], language: 'ar' }));
+    expect((await h.app.request(`/v1/customer-reminders/${second.id}/undo`, json({}, w.on))).status).toBe(204);
+    expect(await h.store.statementLinks.getById(w.profileId, link.id)).toMatchObject({ payMethodIds: [ids.PHONE], language: 'he' });
+  });
+
+  it('an accountant may not remind, with or without ways to pay', async () => {
+    const h = harness();
+    const w = await world(h);
+    await fullSet(w);
+    await owed(h, w);
+    const acc = await shared(h, w.owner, w.profileId);
+    const res = await h.app.request(`/v1/customers/${w.customerId}/reminders`, json({ currency: 'ILS', channel: 'copy', payMethodIds: [] }, { ...acc.on(w.profileId), ...idem() }));
+    expect([403, 404]).toContain(res.status);
+  });
+
+  it('a statement send (the owner’s link call) does the same, and sets the language', async () => {
+    const h = harness();
+    const w = await world(h);
+    const set = await fullSet(w);
+    const ids = Object.fromEntries(set.methods.map((m: Loose) => [m.kind, m.id]));
+    const link = await liveLink(h, w);
+    const send = (body: Record<string, unknown>) => h.app.request(`/v1/customers/${w.customerId}/statement-links`, json({ currency: 'ILS', language: 'ar', ...body }, w.on));
+    expect((await send({ payMethodIds: [ids.PHONE, ids.CASH] })).status).toBe(200);
+    const page = await read(await view(h, link.token));
+    expect(page.language).toBe('ar');
+    expect(kinds(page)).toEqual(['PHONE', 'CASH']);
+    expect((await send({})).status).toBe(200);
+    expect(kinds(await read(await view(h, link.token)))).toEqual(['PHONE', 'CASH']);
+    expect((await send({ payMethodIds: null })).status).toBe(200);
+    expect(kinds(await read(await view(h, link.token)))).toHaveLength(5);
+  });
+
+  it('leaves links alone while the flag is off or on a personal profile', async () => {
+    const h = harness({ on: false });
+    const w = await world(h);
+    await owed(h, w);
+    const link = await liveLink(h, w);
+    expect((await remind(h, w, { payMethodIds: [], language: 'he' })).status).toBe(201);
+    expect((await draft(h, w)).payMethodIds).toBeUndefined();
+    const stored = await h.store.statementLinks.getById(w.profileId, link.id);
+    expect(stored?.payMethodIds ?? null).toBeNull();
+    expect(stored?.language).toBe('en');
+    expect(h.events.events.find((e) => e.name === 'customer_reminded')?.properties.has_pay_methods).toBe(false);
+  });
+});

@@ -666,6 +666,7 @@ const OPERATOR_OPERATIONS = [
   'GET /v1/operator/usage/overview',
   'GET /v1/operator/usage/people',
   'GET /v1/operator/accounts/{userId}/usage',
+  'GET /v1/operator/acquisition/summary',
   'GET /v1/operator/usage/routes',
   'GET /v1/operator/usage/export.csv',
   // MUT-580: the partner program on an account (referral, link, rotation, override).
@@ -914,6 +915,8 @@ const SESSION_OPERATIONS = [
   // MUT-483: a period's billed, received and credited.
   'GET /v1/summaries/period',
   'GET /v1/summaries/projects/{projectId}',
+  // MUT-1322: withholding tax per client (summaries:read, as the period).
+  'GET /v1/summaries/withholding',
   'GET /v1/vat-rates',
   // MUT-65: a session may now create a customer or a project on its own personal profile.
   'POST /v1/customers',

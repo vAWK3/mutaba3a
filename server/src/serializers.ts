@@ -1,4 +1,5 @@
 import type { RankedVendorSuggestion } from './vendors/suggest.js';
+import { percentText } from './issuing/withholding.js';
 import { isForeignCustomer } from './issuing/export.js';
 import { billTermDaysOf } from './bills/term-days.js';
 import { approvalRequired } from './expenses/approval.js';
@@ -519,6 +520,9 @@ export function serializePayment(p: PaymentRecord, allocations: Array<ReturnType
     capturedBy,
     currency: p.currency as Currency,
     amount: amt(p.amountMinor, p.currency),
+    // MUT-1322 (ADR-705): the part withheld at source; money in = amount − withheld.
+    withheld: amt(p.withheldMinor ?? 0n, p.currency),
+    withholdingPercent: percentText(p.withholdingRateBp),
     allocated: amt(p.allocatedMinor, p.currency),
     // MUT-643: refunded money counts in allocated (it is used); this says how much of it went back to the client.
     refunded: amt(refundedMinor, p.currency),
@@ -1263,6 +1267,9 @@ export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentR
     notes: d.notes,
     originalId: d.originalId,
     paymentDetails: d.paymentDetails ? { method: d.paymentDetails.method, reference: d.paymentDetails.reference, receivedOn: d.paymentDetails.receivedOn, ...(d.paymentDetails.cheque ? { cheque: { ...d.paymentDetails.cheque } } : {}) } : null,
+    // MUT-1322 (ADR-705): what the client withheld at source; the lines hold the rest.
+    withheld: amt(d.withheldMinor ?? 0n, d.currency),
+    withholdingPercent: percentText(d.withholdingRateBp),
     paymentLines: d.paymentLines.map((l) => serializeIssuedPaymentLine(l, d.currency as Currency)),
     allocationNumber: d.allocationNumber,
     allocationSource: d.allocationSource,

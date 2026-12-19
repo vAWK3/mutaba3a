@@ -15,6 +15,10 @@ describe('payment lines', () => {
     expect(lineInputsOf({ payment: null, paymentLines: two, composed })).toBe(two);
   });
 
+  it('MUT-1322: with withholding, the single `payment` is one line for the money (gross − withheld)', () => {
+    expect(lineInputsOf({ payment: { method: 'BANK', reference: null, receivedOn: '2026-12-12' }, composed, withheldMinor: 800n })).toEqual([line({ method: 'BANK', amountMinor: 11_000n })]);
+  });
+
   it('rows are numbered from 0 and carry the Payment and cheque each line stands on', () => {
     const rows = paymentLineRows([line(), line({ method: 'CARD' })], [{ paymentId: 'p1', chequeId: null }, { paymentId: 'p2', chequeId: null }]);
     expect(rows.map((r) => [r.index, r.paymentId])).toEqual([[0, 'p1'], [1, 'p2']]);

@@ -1,4 +1,5 @@
 import { grantedAllocator } from '../issuing/allocation-grant.js';
+import { withholdingAllowedOn, withholdingFields, withholdingFromBody, withholdingInvalid, type Withholding } from '../issuing/withholding.js';
 import { featureOn, requireFeature } from '../feature-grants.js';
 import { requestUsage } from '../usage/request.js';
 import { readShortLinkToken } from '../issuing/sms-text.js';
@@ -20,6 +21,7 @@ import { assertBrandUnchanged, assertUnchanged, BRAND_DEFAULT_FIELDS, brandImpor
 import { countIssuingRefusals, logIssuingRefusals, SILENT_ISSUING_EVENTS, surfaceOf, type IssuingEvents, type SetupChangeField } from '../issuing/issuing-events.js';
 import { PDFDocument } from 'pdf-lib';
 import { familyOf } from '../business-brand/page-layout.js';
+import { ISSUER_LOGO_MAX_BYTES, logoTypeOf, saveBusinessLogo } from '../business-brand/logo.js';
 import { ApiError, signingFailureCause } from '../errors.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { assertLive, DEFAULT_COUNTRY } from '../issuing/jurisdictions.js';
@@ -287,25 +289,7 @@ const UniformFileQuerySchema = z.object({
   lang: z.enum(['ar', 'en', 'he']).default('ar'),
 });
 
-/** MUT-646: a logo is a PNG or a JPEG of at most this size, told apart by its first bytes (never the header's word). */
-export const ISSUER_LOGO_MAX_BYTES = 256 * 1024;
-const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-export const logoTypeOf = (bytes: Uint8Array): 'image/png' | 'image/jpeg' | null => {
-  const at = (i: number) => bytes[i] ?? -1;
-  // A PNG: its signature, then an IHDR chunk with a width and height, and an IEND at the end.
-  if (PNG_SIGNATURE.every((b, i) => at(i) === b)) {
-    const ihdr = String.fromCharCode(at(12), at(13), at(14), at(15)) === 'IHDR';
-    const size = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    const sized = bytes.length > 24 && size.getUint32(16) > 0 && size.getUint32(20) > 0;
-    const end = String.fromCharCode(at(bytes.length - 8), at(bytes.length - 7), at(bytes.length - 6), at(bytes.length - 5)) === 'IEND';
-    return ihdr && sized && end ? 'image/png' : null;
-  }
-  // A JPEG: its start marker, a frame header (SOF0-2) and its end marker.
-  if (at(0) === 0xff && at(1) === 0xd8 && at(bytes.length - 2) === 0xff && at(bytes.length - 1) === 0xd9) {
-    for (let i = 2; i < bytes.length - 1; i++) if (at(i) === 0xff && at(i + 1) >= 0xc0 && at(i + 1) <= 0xc2) return 'image/jpeg';
-  }
-  return null;
-};
+export { ISSUER_LOGO_MAX_BYTES, logoTypeOf };
 
 /** MUT-1853 (Q5): the number the Tax Authority hears for this customer: only one at home (a client abroad's number is never sent, whatever it looks like). */
 const allocationTaxIdOf = (customer: CustomerRecord | null, homeCountry: string): string | null => (customer && !isForeignCustomer(customer, homeCountry) ? customer.taxId : null);
@@ -550,6 +534,11 @@ export interface DocumentSendDeps {
   /** The origin the link is built on (the portal's, where /v1 is served). Null: sending answers 503 MAILER_NOT_CONFIGURED. */
   linkOrigin: string | null;
   limiter: RateLimiter;
+  /** MUT-2242: the day's caps per person (the sender) and per account (the payer); unset = none (tests that do not ask). */
+  dailyPersonLimiter?: RateLimiter;
+  dailyAccountLimiter?: RateLimiter;
+  /** MUT-2242: called when a daily cap refuses a send, for the alert. */
+  onDailyCap?: (scope: 'person' | 'account', info: { organizationId: string; userId: string }) => void;
   /** MUT-1436 (DOCUMENT_SMS): the SMS channel; null = off (the SMS channel answers 404). */
   sms: { transport: SmsTransport; senderId: string } | null;
 }
@@ -711,6 +700,12 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   /** One issue, from a request (POST /v1/issued-documents, and each item of MUT-660's Issue all). Throws the route's errors. */
   async function issueOne(c: Context<AppEnv>, organization: Organization, request: IssueRequest, requestKey: string): Promise<{ document: IssuedDocumentRecord; created: boolean; warnings: CashLimitWarning[] }> {
       const body = splitBundle(request);
+      // MUT-1956 (S4, ADR-705, Basel 2026-12-19): money received issued to nobody (a receipt; an invoice-receipt from a
+      // Received) needs a customer or an explicit Skip; the bare request older clients sent is refused. A receipt that pays
+      // an earlier document (appliesToDocumentId) stands on that document and is not money received on its own.
+      if (!body.customerId && !body.skipCustomer && !body.appliesToDocumentId && customerSkipAllowed(body.docType, body.fromEntry?.kind === 'received')) {
+        throw new ApiError('VALIDATION_FAILED', 'Choose a customer, or send skipCustomer for a private sale', { field: 'customerId', reason: 'CUSTOMER_OR_SKIP_REQUIRED' });
+      }
       assertQuotesOn(c, body);
       await assertDeliveryNoteOn(c, organization, body);
       const { user } = sessionAuth(c);
@@ -746,6 +741,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       // MUT-2008 (ADR-657): a repeat date is the schedule's own, checked before anything is numbered.
       await assertRepeatIssue(c, store, organization, body);
       const { documentDate, composed, vatTreatment, validUntil, exitTime, customerOrderRef: askedOrderRef } = await composeIssue(organization, body, issuer, todayFor(organization, now), await creditedInvoice(organization.id, body));
+      // MUT-1956 (S3b): a Skip on a Received is remembered, so a refused or held issue leaves it in To issue as a private sale.
+      if (body.skipCustomer && body.fromEntry?.kind === 'received') await store.payments.markPrivateSale(organization.id, body.fromEntry.id, now);
       const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
       if (body.customerId && !customer) throw new ApiError('NOT_FOUND', 'No such customer', { field: 'customerId' });
       // MUT-1975 (ADR-627): a conversion's share and outcome, checked before anything is numbered.
@@ -759,7 +756,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       // I1-a: a document for a captured Received prints how that money came in.
       const fromPayment = body.fromEntry?.kind === 'received' ? await store.payments.getById(organization.id, body.fromEntry.id) : null;
       if (body.fromEntry?.kind === 'received' && !fromPayment) throw new ApiError('NOT_FOUND', 'No such entry', { field: 'fromEntry' });
-      const { payment, paymentLines } = await paymentOf(c, organization, body, fromPayment, composed.grossMinor, todayFor(organization, now));
+      // MUT-1322 (ADR-705): the withholding tax kept by the client: the payment lines then hold gross − withheld.
+      const withholding = withholdingOfIssue(body, composed.grossMinor, fromPayment);
+      const { payment, paymentLines } = await paymentOf(c, organization, body, fromPayment, composed.grossMinor - (withholding?.withheldMinor ?? 0n), todayFor(organization, now));
       // MUT-1481 (L5): warn, never block, above the pack's cash limit for the payer (a walk-in is a private person).
       const cashWarning = cashLimitWarning(packFor(issuer.country).cashLimits, paymentLines ?? [], customer?.kind ?? null, body.currency);
       const matter = await matterOf(organization, body, customer?.id ?? null, fromPayment?.projectId ?? null);
@@ -789,6 +788,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         paidPart: paidPartOf(body, documentDate, todayFor(organization, now)),
         payment,
         ...(paymentLines ? { paymentLines } : {}),
+        ...withholdingFields(withholding),
         ...(body.fromBundle ? { fromBundle: body.fromBundle } : {}),
         appliesToDocumentId: body.appliesToDocumentId ?? null,
         fromEntry: body.fromEntry ? { kind: body.fromEntry.kind === 'owed' ? 'receivable' : 'payment', id: body.fromEntry.id, ...(body.fromEntry.shareOf ? { shareOf: body.fromEntry.shareOf } : {}) } : null,
@@ -925,6 +925,22 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         await audit(c, 'issued_document.allocation_decision', 'issuer_details', organization.id, { choice: 'CANCEL', via: 'owner' });
       }
     }
+  }
+
+  /**
+   * MUT-1322 (ADR-705): a 320/400's withholding tax, of its gross. From a captured Received: that Received's own (a lump
+   * sum's share takes none). Refused: on another type, with an entry or a bundle (FIELD_NOT_ALLOWED_FOR_TYPE, field
+   * `withholding`), or a bad percent or amount (WITHHOLDING_INVALID).
+   */
+  function withholdingOfIssue(body: IssueBody, grossMinor: bigint, fromPayment: PaymentRecord | null): Withholding | null {
+    if (body.withholding) {
+      if (!withholdingAllowedOn(body.docType)) throw validationError('FIELD_NOT_ALLOWED_FOR_TYPE', 'Only a receipt or a tax invoice/receipt carries withholding tax', { field: 'withholding' });
+      if (body.fromEntry || body.fromBundle) throw validationError('FIELD_NOT_ALLOWED_FOR_TYPE', 'A document for a recorded payment takes that payment’s withholding', { field: 'withholding' });
+      return withholdingFromBody(body.withholding, grossMinor, (text) => parseAmount(text, body.currency as Currency, 'withholding.amount'), withholdingInvalid);
+    }
+    const withheldMinor = fromPayment?.withheldMinor ?? 0n;
+    if (!fromPayment || withheldMinor <= 0n || body.fromEntry?.shareOf || !withholdingAllowedOn(body.docType)) return null;
+    return { withheldMinor, rateBasisPoints: fromPayment.withholdingRateBp ?? null };
   }
 
   /**
@@ -1246,7 +1262,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     };
     const takesPayment = body.docType === 'TAX_INVOICE_RECEIPT' || body.docType === 'RECEIPT';
     // MUT-1957 (ADR-558): Skip (a private sale) names a document with no customer, and only where the type allows one.
-    // The clients send it after asking for the customer; the request is still accepted without it (older clients), see ADR-558's amendment.
+    // MUT-1956 (S4): issueOne refuses the bare request (no customer, no Skip) before this, with CUSTOMER_OR_SKIP_REQUIRED.
     if (body.skipCustomer) needs(!body.customerId && customerSkipAllowed(body.docType, body.fromEntry?.kind === 'received'), 'skipCustomer', 'this document cannot be issued without a customer');
     // MUT-660 (N1, superseded by ADR-558 for what the app offers): money received with no client takes an invoice-receipt linked to it (it posts no Owed).
     needs(body.docType === 'RECEIPT' || !!body.customerId || (body.docType === 'TAX_INVOICE_RECEIPT' && body.fromEntry?.kind === 'received'), 'customerId', 'this document needs a customer');
@@ -1512,12 +1528,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     async (c) => {
       const organization = await brandImageProfile(c, 'logo');
       const bytes = new Uint8Array(await c.req.arrayBuffer());
-      if (bytes.length > ISSUER_LOGO_MAX_BYTES) throw new ApiError('PAYLOAD_TOO_LARGE', `A logo is at most ${ISSUER_LOGO_MAX_BYTES / 1024} KB`);
-      const contentType = logoTypeOf(bytes);
-      if (!contentType || (issuedPdf && !(await issuedPdf.logoPrints(bytes)))) throw new ApiError('VALIDATION_FAILED', 'A logo is a PNG or a JPEG file', { field: 'body', reason: 'LOGO_NOT_AN_IMAGE' });
-      const logo = await store.issuing.addLogo(organization.id, { contentType, bytes, sha256: createHash('sha256').update(bytes).digest('hex') }, c.get('now')());
+      const logo = await saveBusinessLogo(store, { organizationId: organization.id, bytes, at: c.get('now')(), logoPrints: issuedPdf ? (b) => issuedPdf.logoPrints(b) : null });
       await audit(c, 'issuer_logo.saved', 'issuer_details', organization.id, { logoId: logo.id, bytes: bytes.length });
-      await store.businessBrand.changed(organization.id, c.get('now')());
       return c.body(null, 204);
     },
   );
@@ -1992,7 +2004,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const allocationSkipped = allocation ? null : allocationSkippedOf(pack.clearance, { docType: body.docType, currency: body.currency, documentDate, composed }, customer, pack.country);
       // MUT-1481 (L5): the same lines and cash warning the issue would give (nothing is written).
       const fromPayment = body.fromEntry?.kind === 'received' ? await store.payments.getById(organization.id, body.fromEntry.id) : null;
-      const { paymentLines } = await paymentOf(c, organization, body, fromPayment, composed.grossMinor, todayFor(organization, now));
+      const withholding = withholdingOfIssue(body, composed.grossMinor, fromPayment);
+      const { paymentLines } = await paymentOf(c, organization, body, fromPayment, composed.grossMinor - (withholding?.withheldMinor ?? 0n), todayFor(organization, now));
       const cashWarning = cashLimitWarning(packFor(issuer.country).cashLimits, paymentLines ?? [], customer?.kind ?? null, body.currency);
       const warnings = cashWarning ? [{ code: cashWarning.code, limit: formatMoney({ minor: cashWarning.limitMinor, currency: cashWarning.currency as Currency }), currency: cashWarning.currency }] : [];
       const facts = await creditNoteFacts(organization.id, original, composed.grossMinor);
@@ -2390,7 +2403,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
         const next = (await store.issuing.counters(organization.id)).find((k) => k.docType === body.docType)?.next ?? 1;
         // MUT-1481: the draft prints the same payment lines the issue would (a captured Received is not previewed here).
-        const { payment, paymentLines } = await paymentOf(c, organization, body, null, composed.grossMinor, todayFor(organization, c.get('now')()));
+        const withholding = withholdingOfIssue(body, composed.grossMinor, null);
+        const { payment, paymentLines } = await paymentOf(c, organization, body, null, composed.grossMinor - (withholding?.withheldMinor ?? 0n), todayFor(organization, c.get('now')()));
         const draft: IssuedDocumentRecord = {
           id: '00000000-0000-0000-0000-000000000000',
           organizationId: organization.id,
@@ -2415,7 +2429,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           notes: body.notes ?? null,
           originalId: body.originalId ?? body.appliesToDocumentId ?? null,
           paymentDetails: payment,
-          paymentLines: paymentLineRows(paymentLines ?? (payment ? lineInputsOf({ payment, composed }) : []), []),
+          paymentLines: paymentLineRows(paymentLines ?? (payment ? lineInputsOf({ payment, composed, ...withholdingFields(withholding) }) : []), []),
+          ...withholdingFields(withholding),
           allocationNumber: null,
           allocationSource: null,
           receivableId: null,
@@ -2600,7 +2615,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         tags: ['Issuing'],
         summary: 'Send an issued document to a customer by email',
         description:
-          'MUT-1435 (flag DOCUMENT_SEND). Records a SEND copy (the first copy ever produced is the original) covered by the address\'s digital-document consent (MUT-1184): none on record and none inline is 409 DIGITAL_CONSENT_REQUIRED, and nothing is recorded or sent. The mail is in the document\'s language, replies go to the issuer\'s address, the subject names the document and the business and never an amount, and it carries a signed link to the PDF that works for 30 days. A mail the provider did not take leaves the copy recorded as FAILED and answers 502 SEND_FAILED; the same Idempotency-Key sends again, and sends once when it already went out. `saveToCustomer` stores the address on the customer only when it has none. 60 sends an hour per profile. Owners and bookkeepers who may issue; accountants get 403. Metered as DOCUMENT_SENT_EMAIL (no cap). Additive since 1.347.0-mut1435.',
+          'MUT-1435 (flag DOCUMENT_SEND). Records a SEND copy (the first copy ever produced is the original) covered by the address\'s digital-document consent (MUT-1184): none on record and none inline is 409 DIGITAL_CONSENT_REQUIRED, and nothing is recorded or sent. The mail is in the document\'s language, replies go to the issuer\'s address, the subject names the document and the business and never an amount, and it carries a signed link to the PDF that works for 30 days. A mail the provider did not take leaves the copy recorded as FAILED and answers 502 SEND_FAILED; the same Idempotency-Key sends again, and sends once when it already went out. `saveToCustomer` stores the address on the customer only when it has none. 60 sends an hour per profile, and a daily cap per person and per account (RATE_LIMITED, Retry-After; inline consent counts double toward the person\'s cap, MUT-2242). Owners and bookkeepers who may issue; accountants get 403. Metered as DOCUMENT_SENT_EMAIL (no cap). Additive since 1.347.0-mut1435.',
         security: PERSON_OR_MALAFAT,
         middleware: [requireScope('issuing:write')] as const,
         request: { headers: IdempotencyHeaderSchema, params: IssuedDocumentIdParamSchema, body: jsonBody(SendIssuedDocumentRequestSchema) },

@@ -367,9 +367,9 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, i
             onClose();
           },
           openIssue: (offer) => onOfferIssue?.(issueStartForNext(saved, offer, t('hosted.issue.offer.line'))),
-          // The seam for MUT-1956: the chosen customer starts the same issue flow, which asks for what it still needs.
-          onCustomerChosen: (customerId) => {
-            onOfferIssue?.(issueStartForNext(saved, { docType: 'TAX_INVOICE_RECEIPT', appliesToDocumentId: null }, t('hosted.issue.offer.line'), customerId));
+          // MUT-1956 (option A): Choose a client opens the issue drawer for this entry on its customer step.
+          onChooseCustomer: () => {
+            onOfferIssue?.({ ...issueStartForNext(saved, { docType: issueAfterSave.exempt ? 'RECEIPT' : 'TAX_INVOICE_RECEIPT', appliesToDocumentId: null }, t('hosted.issue.offer.line')), from: 'result_card' });
             onSaved?.(saved);
             onClose();
           },

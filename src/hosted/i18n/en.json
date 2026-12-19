@@ -27,6 +27,45 @@
     "loadingSlow": "Still loading…"
   },
   "hosted": {
+      "payMethods": {
+        "done": "Done",
+        "title": "Ways to pay",
+        "info": "Shown on the statement page you send.",
+        "loadErr": "Couldn't load ways to pay.",
+        "saveErr": "Couldn't save. Try again.",
+        "readOnly": "Read only",
+        "none": "None",
+        "addWays": "+ Ways to pay",
+        "kind": {
+          "BANK_TRANSFER": "Bank transfer",
+          "PAY_LINK": "Payment link",
+          "CHEQUE": "Cheque",
+          "CASH": "Cash",
+          "PHONE": "Phone",
+          "OFFICE": "Office"
+        },
+        "addBank": "+ Bank account",
+        "addPhone": "+ Phone",
+        "addAddress": "+ Address",
+        "needsLink": "Needs the link",
+        "urlErr": "A link starting with https://",
+        "payableTo": "Payable to",
+        "hours": "Opening hours",
+        "bankAsk": "Customers will see:",
+        "show": "Show",
+        "fBank": "Bank",
+        "fBranch": "Branch",
+        "fAcc": "Account number",
+        "fHolder": "Account holder",
+        "fIban": "IBAN",
+        "toastOn": "{way} on",
+        "toastOff": "{way} off",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "dflt": "Default",
+        "diff": "Different for this customer",
+        "noneForSend": "No ways to pay in this send"
+      },
       "remind": {
         "action": "Remind",
         "title": "Remind {name}",
@@ -1595,6 +1634,18 @@
       "clientInMalafat": "Not listed? Add the client in Malafat.",
       "clientInMalafatReceived": "Not listed? Add the client in Malafat, or leave it empty and link it later."
     },
+    "withholding": {
+      "label": "Withholding tax",
+      "none": "None",
+      "other": "Other",
+      "percent": "Withholding tax percent",
+      "received": "Collected {amount}",
+      "invalid": "Enter a percent above 0 and below 100",
+      "report": {
+        "title": "Withholding tax",
+        "noClient": "No client"
+      }
+    },
     "settle": {
       "record": "Record payment",
       "titleLeft": "Record payment · {amount} left",
@@ -1907,7 +1958,7 @@
       "save": "Save",
       "saved": "Saved",
       "importPending": "Updating from Malafat. Try again in a few minutes.",
-      "readOnly": "Only a partner can edit"
+      "readOnly": "Only an owner can edit"
     },
     "malafat": {
       "label": "A suggestion for law firms and accounting offices",
@@ -6024,6 +6075,12 @@
       "showRow": "Invoice {number}, issued elsewhere, for {client}",
       "removeFailed": "The invoice could not be removed. Try again."
     },
+    "customerFirst": {
+      "skip": "Skip (private sale)",
+      "privateSale": "Private sale",
+      "addToIncome": "Add the client to the income",
+      "incomeNoClient": "The income is recorded with no client"
+    },
     "documentsDue": {
       "title": "To issue",
       "tab": "To issue",
@@ -9259,6 +9316,54 @@
       "prompt": {
         "choose": "Choose one",
         "save": "Save"
+      }
+    },
+    "pageLayout": {
+      "title": "Page and font",
+      "default": "Default",
+      "pageSize": "Page size",
+      "a4": "A4",
+      "letter": "Letter",
+      "margins": "Margins",
+      "top": "Top",
+      "bottom": "Bottom",
+      "right": "Right",
+      "left": "Left",
+      "marginTopA11y": "Top margin, cm",
+      "marginBottomA11y": "Bottom margin, cm",
+      "marginRightA11y": "Right margin, cm",
+      "marginLeftA11y": "Left margin, cm",
+      "cm": "cm",
+      "rangeCm": "From {min} to {max} cm",
+      "range": "From {min} to {max}",
+      "bodyFont": "Body font",
+      "headingFont": "Heading font",
+      "fontSample": "متابعة · מעקב · Invoice 1,250",
+      "textSize": "Text size",
+      "pt": "pt",
+      "lineSpacing": "Line spacing",
+      "headingSize": "Heading size",
+      "reset": "Reset",
+      "resetDone": "Back to default",
+      "undo": "Undo",
+      "save": "Save",
+      "saved": "Saved",
+      "cancel": "Cancel",
+      "readOnly": "Only an owner can edit",
+      "conflict": "Someone else saved changes just now.",
+      "keepMine": "Save mine",
+      "showSaved": "Show saved",
+      "saveFailed": "Couldn’t save.",
+      "previewFailed": "Couldn’t show the preview.",
+      "retry": "Try again",
+      "scale": {
+        "COMPACT": "Compact",
+        "STANDARD": "Standard",
+        "FORMAL": "Formal"
+      },
+      "pages": {
+        "one": "{count} page",
+        "other": "{count} pages"
       }
     },
     "pdfPages": {

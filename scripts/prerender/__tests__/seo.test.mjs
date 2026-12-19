@@ -2,7 +2,7 @@
 // Dependency-free: `npm run seo:test` (node --test, Node 22.18+ strips the TypeScript of the SEO modules).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { HELP_LANGUAGES, LEGAL_LANGUAGES, localizedPath, splitLanguage, directionOf } from '../../../src/pages/landing/seo/languages.ts';
@@ -20,7 +20,13 @@ import {
   prerenderedHtml,
   renderedProblems,
   translate,
+  fontPreloads,
+  readAnswersCatalog,
+  readHelpSeoPages,
 } from '../lib.mjs';
+import { siteSeoPages } from '../../../src/pages/landing/site/siteSeo.ts';
+import { POSTS, publishedPosts } from '../../../src/pages/landing/site/siteContent.ts';
+import { readdirSync } from 'node:fs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const ORIGIN = 'https://example.test';
@@ -391,4 +397,104 @@ test('no redirect depends on the visitor: netlify.toml and the redirect files ha
   const toml = readTmp(new URL('../../../netlify.toml', import.meta.url), 'utf8');
   assert.ok(!/conditions\s*=|Language\s*=|Country\s*=/i.test(toml), 'a visitor condition on a redirect');
   assert.ok(!/accept-language/i.test(toml));
+});
+
+// MUT-2264 verification: the registry-wide checks the acceptance criteria name
+
+/** Every page of the real registry: help, tools, features, blog (a reviewed sample post) and the answers bank. */
+function realRegistry() {
+  const post = { ...POSTS[0], reviewer: { name: 'A. Accountant', role: { ar: 'محاسب', en: 'Accountant', he: 'רואה חשבון' } }, lastReviewedOn: '2026-12-18' };
+  const answers = readAnswersCatalog(join(ROOT, 'src/content/answers'));
+  const help = readHelpSeoPages(join(ROOT, 'src/content/help'));
+  return sitePages({ termsVersions: ['2026-10-26'], help, answers, site: siteSeoPages({ posts: publishedPosts([post]), answers }) });
+}
+
+test('hreflang across the registry: a page lists exactly its own languages plus x-default, every version lists the same set, a page without Hebrew names no /he/ (MUT-2264)', () => {
+  const pages = realRegistry();
+  assert.ok(pages.some((p) => p.languages.includes('he') && p.path !== '/'), 'Hebrew pages beyond the home exist');
+  assert.ok(pages.some((p) => !p.languages.includes('he')), 'a page without Hebrew exists');
+  for (const p of pages) {
+    const sets = new Set();
+    for (const language of p.languages) {
+      const head = pageHead(p, language, ORIGIN, TEXT);
+      sets.add(JSON.stringify(head.alternates));
+      assert.deepEqual(head.alternates.map((a) => a.hreflang), [...p.languages, 'x-default'], `${p.path} ${language}`);
+      assert.equal(head.canonical, `${ORIGIN}${localizedPath(p.path, language)}`, `${p.path} ${language}`);
+      assert.equal(head.dir, 'rtl' === directionOf(language) ? 'rtl' : 'ltr');
+      for (const a of head.alternates) assert.ok(!(a.hreflang === 'he' && !p.languages.includes('he')), `${p.path} names he`);
+      assert.equal(head.alternates.find((a) => a.hreflang === 'x-default').href, `${ORIGIN}${localizedPath(p.path, 'ar')}`, p.path);
+    }
+    assert.equal(sets.size, 1, `${p.path} versions disagree`);
+    if (!p.languages.includes('he')) assert.ok(!sitemapXml([p], ORIGIN).includes('/he/'), p.path);
+  }
+});
+
+test('sitemap lastmod: the content date, a real YYYY-MM-DD no later than today, omitted when the page has none (MUT-2264)', () => {
+  const pages = realRegistry();
+  const today = new Date().toISOString().slice(0, 10);
+  const xml = sitemapXml(pages, ORIGIN);
+  const dated = pages.filter((p) => p.inSitemap && p.lastmod);
+  for (const p of dated) {
+    assert.match(p.lastmod, /^\d{4}-\d{2}-\d{2}$/, p.path);
+    assert.ok(p.lastmod <= today, `${p.path} lastmod ${p.lastmod} is in the future`);
+  }
+  // The sample post is dated by its own review (not the build), the home by its newest answer review, help pages by their reviews
+  assert.equal(pages.find((p) => p.path === `/blog/${POSTS[0].slug}`).lastmod, '2026-12-18');
+  assert.ok(pages.find((p) => p.path === '/').lastmod, 'the home has answers, so a lastmod');
+  assert.ok(pages.filter((p) => p.path.startsWith('/help/')).some((p) => p.lastmod), 'a help page carries its review date');
+  // Each dated page: one lastmod per language URL, equal to its content date; an undated page: none
+  const count = (xml.match(/<lastmod>/g) ?? []).length;
+  assert.equal(count, dated.reduce((n, p) => n + p.languages.length, 0));
+  assert.ok(!xml.includes(today) || dated.some((p) => p.lastmod === today), 'build-day date appears only as a content date');
+  const undated = pages.find((p) => p.inSitemap && !p.lastmod);
+  assert.ok(undated && !sitemapXml([undated], ORIGIN).includes('<lastmod>'));
+});
+
+test('the Arabic body face is preloaded on Arabic pages only, found by name in the built stylesheet (MUT-2264)', () => {
+  const css = '@font-face{src:url(/assets/thmanyahsans-Regular-AbC123.otf) format("opentype")}@font-face{src:url(/assets/thmanyahsans-Bold-xx.otf)}';
+  assert.deepEqual(fontPreloads(css, 'ar'), ['/assets/thmanyahsans-Regular-AbC123.otf']);
+  assert.deepEqual(fontPreloads(css, 'en'), []);
+  assert.deepEqual(fontPreloads(css, 'he'), []);
+  assert.deepEqual(fontPreloads('body{}', 'ar'), []);
+  const head = pageHead(page(['ar', 'en'], '/'), 'ar', ORIGIN, TEXT);
+  const html = prerenderedHtml(SHELL, { rootHtml: '<main><h1>سجّلها قبل أن تنساها</h1><p>text</p></main>', head, preloads: ['/assets/thmanyahsans-Regular-AbC123.otf'] });
+  assert.match(html, /<link rel="preload" as="font" type="font\/otf" href="\/assets\/thmanyahsans-Regular-AbC123\.otf" crossorigin>/);
+});
+
+test('the calculators load after first paint: the entry imports no site page or calculator statically (MUT-2264)', () => {
+  const main = readFileSync(join(ROOT, 'src/main.tsx'), 'utf8');
+  assert.ok(!/^import[^\n]*(Calculators|SitePages|siteContent)/m.test(main), 'a static import of the site pages in the entry');
+  assert.match(main, /loadSitePages/);
+  assert.match(main, /import\(['"]\.\/pages\/landing\/site\/SitePages['"]\)|loadSitePages\s*=/);
+});
+
+test('no redirect depends on the visitor anywhere: netlify.toml, edge functions and redirect files (MUT-2264, ADR-377)', () => {
+  const files = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else files.push(path);
+    }
+  };
+  walk(join(ROOT, 'netlify'));
+  for (const name of ['public/_redirects', 'public/_headers']) if (existsSync(join(ROOT, name))) files.push(join(ROOT, name));
+  for (const file of files) {
+    const body = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+    assert.ok(!/accept-language|context\.geo|x-nf-geo|cf-ipcountry|x-country|navigator\.language/i.test(body), `${file} reads the visitor's language or country`);
+    assert.ok(!/Response\.redirect|status:\s*30[1278]/.test(body), `${file} redirects from code`);
+  }
+  assert.ok(files.length > 0);
+  // The site's own code does not send a visitor to another language either
+  const main = readFileSync(join(ROOT, 'src/main.tsx'), 'utf8');
+  assert.ok(!/navigator\.languages?\b/.test(main));
+});
+
+test('IndexNow: the operator step is written down and the speed budget names the three pages (MUT-2264)', () => {
+  const doc = readFileSync(join(ROOT, 'docs/operations/before-release.md'), 'utf8');
+  assert.match(doc, /MUT-2264: tell Bing the site changed \(IndexNow\)/);
+  assert.match(doc, /node scripts\/indexnow\.mjs --dry/);
+  const budget = JSON.parse(readFileSync(join(ROOT, 'config/speed-budget.json'), 'utf8'));
+  assert.deepEqual(budget.pages, ['/', '/tools/vat-calculator', '/features']);
+  assert.deepEqual(budget.metrics, { 'largest-contentful-paint': 2500, 'cumulative-layout-shift': 0.1, 'total-blocking-time': 200 });
 });

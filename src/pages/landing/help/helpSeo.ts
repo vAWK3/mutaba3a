@@ -60,7 +60,9 @@ export function helpSeoPages(catalog: Pick<HelpCatalog, 'pages' | 'languages' | 
         ...trailOf(language, path, headline),
       };
     }
-    return { path, languages: [...page.languages], text, structured, noindexLanguages: missing, inSitemap: true, llms: { section: 'help' } };
+    // MUT-2264: the sitemap's lastmod is the page's own review date (else its first review), never the build time
+    const lastmod = catalog.lastReviewed(page) ?? datePublished;
+    return { path, languages: [...page.languages], text, structured, noindexLanguages: missing, inSitemap: true, llms: { section: 'help' }, ...(lastmod ? { lastmod } : {}) };
   });
   return [index, ...pages];
 }

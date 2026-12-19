@@ -60,10 +60,11 @@ export function useIssueDue(profileId: string) {
   const queryClient = useQueryClient();
   const attempt = useAttemptKey();
   return useMutation({
-    mutationFn: async (vars: { customerId: string | null; items: IssueDueRef[] }): Promise<IssueDueResult> => {
+    mutationFn: async (vars: { customerId: string | null; privateSale?: boolean; items: IssueDueRef[] }): Promise<IssueDueResult> => {
       const results: IssueDueResult['results'] = [];
       for (const items of chunks(vars.items, ISSUE_ALL_CHUNK)) {
-        const body = { customerId: vars.customerId, items };
+        // MUT-1956 (S3b): the private sales group says so, so the server never mixes it with No client.
+        const body = { customerId: vars.customerId, ...(vars.privateSale !== undefined ? { privateSale: vars.privateSale } : {}), items };
         const answer = await api.issueDue(profileId, body, attempt.keyFor(body));
         attempt.succeeded();
         results.push(...answer.results);

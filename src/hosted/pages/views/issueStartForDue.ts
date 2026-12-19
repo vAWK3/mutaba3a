@@ -7,6 +7,8 @@ export function issueStartForDue(item: DueItem, t: (key: string) => string, from
   return {
     ...(from ? { from } : {}),
     ...(item.customerId ? { customerId: item.customerId } : {}),
+    // MUT-1956 (S3b): a private sale opens with Skip already pressed.
+    ...(!item.customerId && item.privateSale ? { skipCustomer: true } : {}),
     docType: item.kind as IssueStart['docType'],
     // MUT-2008: REPEAT rows (entry kind `repeat`) start from the schedule's issue-start instead (the repeat UI ticket).
     fromEntry: { kind: item.entry.kind as 'owed' | 'received', id: item.entry.id },

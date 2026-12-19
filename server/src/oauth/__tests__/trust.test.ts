@@ -66,6 +66,14 @@ describe('isPublicUnicastAddress (SSRF guard)', () => {
     ['fe80::1', 6],
     ['fd00::1', 6],
     ['::ffff:169.254.169.254', 6],
+    ['198.18.0.1', 4],
+    ['198.19.255.254', 4],
+    ['64:ff9b::808:808', 6],
+    ['64:ff9b::a00:1', 6],
+    ['2002:a00:1::1', 6],
+    ['2002:808:808::1', 6],
+    ['100::1', 6],
+    ['100::ffff', 6],
     ['garbage', 4],
   ] as const)('blocks %s', (address, family) => {
     expect(isPublicUnicastAddress(address, family)).toBe(false);
@@ -74,6 +82,10 @@ describe('isPublicUnicastAddress (SSRF guard)', () => {
   it.each([
     ['8.8.8.8', 4],
     ['2606:4700::1111', 6],
+    ['198.17.255.255', 4],
+    ['198.20.0.1', 4],
+    ['100:0:0:1::1', 6],
+    ['2003::1', 6],
   ] as const)('allows %s', (address, family) => {
     expect(isPublicUnicastAddress(address, family)).toBe(true);
   });

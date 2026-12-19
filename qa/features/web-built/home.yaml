@@ -1,6 +1,6 @@
 app: web-built
 area: home
-title: The home page as the answer: calculator, tools band, answers (MUT-2260)
+title: "The home page as the answer: calculator, tools band, answers (MUT-2260)"
 tier: secondary
 paths:
   - src/pages/landing/LandingPage.tsx
@@ -32,7 +32,7 @@ features:
       - The answers come after the features, each a question and its direct answer
       - The Tools heading opens the tools page
   - id: languages
-    title: The English home carries the same answers and the same alternates as the Arabic one (MUT-2262: Hebrew is an alternate too)
+    title: "The English home carries the same answers and the same alternates as the Arabic one (MUT-2262: Hebrew is an alternate too)"
     tier: secondary
     tickets: [MUT-2260]
     steps:

@@ -1,3 +1,4 @@
+import { PAYING_SUBSCRIPTION_STATUSES, type SiteAcquisition } from '../analytics/site-acquisition.js';
 import { storageKey } from '../attachments/rules.js';
 import { assertExpenseRowWritable, assertExpensePatchWritable } from '../expenses/row-guard.js';
 import { copyChanges, type IssuerIdentityCopy } from '../business-identity/compose.js';
@@ -39,7 +40,7 @@ import { MemoryBillingInvoices } from './memory-billing-invoices.js';
 import { MemoryBooksCheck } from './memory-books-check.js';
 import { MemoryConsents } from './memory-consents.js';
 import { MemoryStepUp } from './memory-step-up.js';
-import type { BrandPackRecord, BrandPackRepository, BusinessBrandRecord, BusinessBrandRepository, CustomerReminderLogRecord, CustomerReminderRepository, FixLinkTemplates, SavedItemRecord, SavedItemRepository, NotificationEventRecord, NotificationRepository } from './ports.js';
+import type { BrandPackRecord, BrandPackRepository, BusinessBrandRecord, BusinessBrandRepository, CustomerReminderLogRecord, CustomerReminderRepository, PrevLinkState, FixLinkTemplates, SavedItemRecord, SavedItemRepository, NotificationEventRecord, NotificationRepository } from './ports.js';
 import type { CustomerPayMethodsRecord, CustomerPayMethodsRepository, PayMethodRecord, PayMethodRepository } from './ports.js';
 import type { AccountantClientRequestRecord, AccountantRequestRepository } from './ports.js';
 import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditTarget, SupplierCreditView } from './ports.js';
@@ -635,6 +636,8 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly counters = new Map<string, number>();
   private readonly props = new Map<string, FeeProposalRecord>();
   private readonly people = new Map<string, UserRecord>();
+  /** MUT-2266 (ADR-703): `User.acquisition`, by user id; written only by redeemSignup. */
+  private readonly siteAcquisitions = new Map<string, SiteAcquisition>();
   private readonly members = new Map<string, MembershipRecord>();
   /** MUT-594/595: Malafat seats, outside the snapshot (a device never has Malafat). Keyed `provider NUL tenant NUL subject`. */
   private readonly seats = new Map<string, ExternalIdentityRecord>();
@@ -1210,6 +1213,21 @@ export class MemoryLedgerStore implements LedgerStore {
       }));
       const last = page.at(-1);
       return { items, nextCursor: rows.length > limit && last ? { lastSignInAt: last.lastSignInAt, createdAt: last.createdAt, id: last.id } : null };
+    },
+    // MUT-2266/2268 (ADR-703): the site page behind a sign-up, written by redeemSignup.
+    siteAcquisitionOf: async (userId) => {
+      const acquisition = this.people.has(userId) ? this.siteAcquisitions.get(userId) : undefined;
+      return acquisition ? { ...acquisition } : null;
+    },
+    siteSignupsSince: async (since) => {
+      const paying = (userId: string) => {
+        const accountIds = new Set([...this.billingAccounts.values()].filter((a) => a.userId === userId).map((a) => a.id));
+        return [...this.billingSubs.values()].some((s) => accountIds.has(s.billingAccountId) && PAYING_SUBSCRIPTION_STATUSES.includes(s.status));
+      };
+      return [...this.people.values()]
+        .filter((u) => u.createdAt >= since && this.siteAcquisitions.has(u.id))
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+        .map((u) => ({ userId: u.id, acquisition: { ...this.siteAcquisitions.get(u.id)! }, paying: paying(u.id) }));
     },
     acceptTerms: async (input) => {
       if (!this.people.has(input.userId)) throw new ForeignKeyViolation('terms_acceptances.userId');
@@ -2973,6 +2991,7 @@ export class MemoryLedgerStore implements LedgerStore {
           receivedOn: p.receivedOn,
           notForInvoice: p.notForInvoice,
           receiptNumber: p.receiptNumber,
+          privateSale: p.privateSale === true,
           documented: false,
           documentedShares: this.documentedShares(p),
           externalInvoice: this.hasLiveExternal(organizationId, 'RECEIVED', p.id),
@@ -3754,6 +3773,8 @@ export class MemoryLedgerStore implements LedgerStore {
       originalId: input.originalId ?? input.appliesToDocumentId,
       paymentDetails: input.payment ? { ...input.payment } : null,
       paymentLines: paymentLineRows(lineInputsOf(input), this.lineLinksOf(links)),
+      // MUT-1322 (ADR-705): set only when there is some (records before it read absent as none).
+      ...((input.withheldMinor ?? 0n) > 0n ? { withheldMinor: input.withheldMinor!, withholdingRateBp: input.withholdingRateBp ?? null } : {}),
       allocationNumber: input.allocationNumber,
       allocationSource: input.allocationNumber ? (input.allocationSource ?? 'API') : null,
       receivableId,
@@ -4539,7 +4560,7 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(r, { decidedAt: at, userId });
       let grant: OAuthGrantRecord | null = null;
       if (approve) {
-        grant = { id: randomUUID(), userId, clientId: r.clientId, redirectUri: r.redirectUri, scopes: [...r.scopes], resource: r.resource, tenantId: r.tenantId, createdAt: at, expiresAt: approve.grantExpiresAt, lastUsedAt: null, revokedAt: null, revokedReason: null };
+        grant = { id: randomUUID(), userId, clientId: r.clientId, redirectUri: r.redirectUri, scopes: [...(approve.scopes ?? r.scopes)], resource: r.resource, tenantId: r.tenantId, createdAt: at, expiresAt: approve.grantExpiresAt, lastUsedAt: null, revokedAt: null, revokedReason: null };
         this.oauthGrants.set(grant.id, grant);
         this.oauthCodes.set(approve.code.digest, { id: randomUUID(), grantId: grant.id, codeChallenge: r.codeChallenge, redirectUri: r.redirectUri, resource: r.resource, expiresAt: approve.code.expiresAt, consumedAt: null });
         const client = this.oauthClients.get(r.clientId);
@@ -4811,6 +4832,7 @@ export class MemoryLedgerStore implements LedgerStore {
         domainReasons: [...input.domainReasons],
         partnerLinkId,
         wantedPlan: input.wantedPlan ? { ...input.wantedPlan } : null,
+        acquisition: input.acquisition ? { ...input.acquisition } : null,
       };
       this.setupLinks.set(record.id, record);
       return { ...record };
@@ -4836,6 +4858,8 @@ export class MemoryLedgerStore implements LedgerStore {
         signedUpVia: input.signedUpVia ?? null,
       });
       link.usedAt = input.at;
+      // MUT-2266: the site page that brought the sign-up, with the account.
+      if (link.acquisition) this.siteAcquisitions.set(user.id, { ...link.acquisition });
       if (input.trialStartsAt) this.trialStarts.set(user.id, input.trialStartsAt);
       // MUT-367: a PENDING_REVIEW account waits on its review row, written with it.
       if (input.review) {
@@ -5206,6 +5230,8 @@ export class MemoryLedgerStore implements LedgerStore {
         ),
         page,
       ),
+    countSince: async (filter, since) =>
+      this.events.filter((e) => e.entityType === filter.entityType && e.entityId === filter.entityId && e.action === filter.action && e.createdAt.getTime() >= since.getTime()).length,
   };
 
   readonly attachments: AttachmentRepository = {
@@ -5512,12 +5538,12 @@ export class MemoryLedgerStore implements LedgerStore {
   };
 
   /** MUT-2006: the reminders' history, with the undone ones kept apart. */
-  private readonly reminderLog: Array<CustomerReminderLogRecord & { undoneAt: Date | null }> = [];
+  private readonly reminderLog: Array<CustomerReminderLogRecord & { undoneAt: Date | null; prevLink?: PrevLinkState | null }> = [];
   readonly customerReminders: CustomerReminderRepository = {
     record: async (input) => {
       const customer = this.custs.get(input.customerId);
       if (!customer || customer.organizationId !== input.organizationId || customer.status !== 'ACTIVE') return null;
-      const row = { id: randomUUID(), organizationId: input.organizationId, customerId: input.customerId, currency: input.currency, receivableIds: [...input.receivableIds], channel: input.channel, messageLanguage: input.messageLanguage, remindedAt: input.at, remindedByUserId: input.userId, undoneAt: null };
+      const row = { id: randomUUID(), organizationId: input.organizationId, customerId: input.customerId, currency: input.currency, receivableIds: [...input.receivableIds], channel: input.channel, messageLanguage: input.messageLanguage, remindedAt: input.at, remindedByUserId: input.userId, undoneAt: null, prevLink: input.prevLink ?? null };
       this.reminderLog.push(row);
       this.reminded.set(input.customerId, { organizationId: input.organizationId, at: input.at, userId: input.userId });
       return logRecordOf(row);
@@ -5526,6 +5552,13 @@ export class MemoryLedgerStore implements LedgerStore {
       const row = this.reminderLog.find((r) => r.id === id && r.organizationId === organizationId);
       if (!row || row.undoneAt || row.remindedByUserId !== userId || at.getTime() - row.remindedAt.getTime() > windowMs) return false;
       row.undoneAt = at;
+      // MUT-2275: the link goes back to what it said before this reminder (a revoked link stays revoked).
+      const prev = row.prevLink ? this.statementLinkMap.get(row.prevLink.linkId) : undefined;
+      if (row.prevLink && prev && prev.organizationId === organizationId && prev.revokedAt === null) {
+        prev.payMethodIds = row.prevLink.payMethodIds ? [...row.prevLink.payMethodIds] : null;
+        prev.payDetailsUntil = row.prevLink.payDetailsUntil;
+        prev.language = row.prevLink.language;
+      }
       const left = this.reminderLog.filter((r) => r.customerId === row.customerId && !r.undoneAt).sort((a, b) => b.remindedAt.getTime() - a.remindedAt.getTime())[0];
       if (left) this.reminded.set(row.customerId, { organizationId, at: left.remindedAt, userId: left.remindedByUserId ?? userId });
       else this.reminded.delete(row.customerId);
@@ -6611,8 +6644,14 @@ export class MemoryLedgerStore implements LedgerStore {
       const p = this.pays.get(paymentId);
       if (!p || p.organizationId !== organizationId) return { kind: 'not_found' };
       if (p.status !== 'POSTED' || p.customerId !== null || p.allocatedMinor > 0n || p.version !== expectedVersion) return { kind: 'stale', record: { ...p } };
-      Object.assign(p, { customerId, version: p.version + 1, updatedAt: at });
+      // MUT-1956: a client chosen later ends a private sale.
+      Object.assign(p, { customerId, privateSale: false, version: p.version + 1, updatedAt: at });
       return { kind: 'updated', record: { ...p } };
+    },
+    markPrivateSale: async (organizationId, paymentId, at) => {
+      const p = this.pays.get(paymentId);
+      if (!p || p.organizationId !== organizationId || p.status !== 'POSTED' || p.customerId !== null) return;
+      Object.assign(p, { privateSale: true, updatedAt: at });
     },
     setReceiptNumber: async (organizationId, paymentId, expectedVersion, receiptNumber, at) => {
       const p = this.pays.get(paymentId);
@@ -6663,7 +6702,8 @@ export class MemoryLedgerStore implements LedgerStore {
     const payment: PaymentRecord = { id: randomUUID(), ...rest, clientRequestKey: rest.clientRequestKey ?? null, number: paymentNumber(year, seq), allocatedMinor: 0n, status: 'POSTED', reversedAt: null, reversalReason: null, reversalReasonCode: null, notForInvoice: false, version: 1, createdAt: at, updatedAt: at };
     this.pays.set(payment.id, payment);
     // MUT-1443: its cheque, with it (the same write in Postgres's transaction).
-    if (cheque) this.insertCheque({ organizationId: payment.organizationId, direction: 'RECEIVED', owner: { paymentId: payment.id }, amountMinor: payment.amountMinor, currency: payment.currency, createdByUserId: payment.createdByUserId }, cheque, at);
+    // MUT-1322: a cheque is for the money handed over, never the part withheld at source.
+    if (cheque) this.insertCheque({ organizationId: payment.organizationId, direction: 'RECEIVED', owner: { paymentId: payment.id }, amountMinor: payment.amountMinor - (payment.withheldMinor ?? 0n), currency: payment.currency, createdByUserId: payment.createdByUserId }, cheque, at);
     const allocations = this.applyAllocations(payment, requested, at, allowDocumentOwned);
     return { payment: { ...payment }, allocations };
   }

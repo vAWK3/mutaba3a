@@ -13,6 +13,7 @@ import type { VatTreatment } from '../vat.js';
  *  - 320 invoice-receipt: an Owed and a Received that pays it in full
  *  - 400 receipt: a Received, paying an open 305 when `appliesToDocumentId` names one
  *  - MUT-1481 (ADR-534): a 320 or 400 posts one Received per payment line, each with its own method and amount
+ *  - MUT-1322 (ADR-705): withholding rides on the first line's Received (amount = line + withheld, withheldMinor set)
  *  - 330 credit note: a credit on its original's Owed. MUT-643: on an Owed the original owns it may reach past what is
  *    still owed into what was paid (the paid part, `creditNoteRefusal`); the stores release it (credit-split.ts)
  *  - quote (MUT-1975): nothing
@@ -47,6 +48,9 @@ export interface PlannedPayment {
   allocate: 'own' | 'applies' | null;
   /** MUT-1443: a cheque line's cheque, recorded with the payment the document posts. */
   cheque?: NewCheque;
+  /** MUT-1322 (ADR-705): the first line's Payment carries the document's withholding (its amount includes it). */
+  withheldMinor?: bigint;
+  withholdingRateBp?: number | null;
 }
 
 export interface LedgerPlan {
@@ -82,7 +86,8 @@ export function ledgerPlan(input: IssueDocumentInput, number: number): LedgerPla
   const received = (allocate: PlannedPayment['allocate']): PlannedPayment[] => {
     const lines = lineInputsOf(input);
     if (lines.length === 0) throw new Error('a 320 or 400 carries its payment details');
-    return lines.map((line) => ({
+    const withheld = input.withheldMinor ?? 0n;
+    return lines.map((line, index) => ({
       customerId: input.customerId,
       currency: input.currency,
       amountMinor: line.amountMinor,
@@ -91,6 +96,8 @@ export function ledgerPlan(input: IssueDocumentInput, number: number): LedgerPla
       reference: line.reference,
       allocate,
       ...(line.cheque ? { cheque: { ...line.cheque, drawerName: null, payeeName: null, imageFileId: null, readId: null, handedOn: line.receivedOn, recordedOn: input.documentDate, bundleId: null } } : {}),
+      // MUT-1322: the withheld part rides on the first line's Payment, so the Payments together settle the gross.
+      ...(index === 0 && withheld > 0n ? { amountMinor: line.amountMinor + withheld, withheldMinor: withheld, withholdingRateBp: input.withholdingRateBp ?? null } : {}),
     }));
   };
   switch (input.docType) {
@@ -168,8 +175,11 @@ export function fromEntryMode(entry: EntryState | null, docType: IssueDocumentIn
     if (entry.origin === 'ADJUSTMENT' && entry.creditedMinor === 0n) return 'take';
     return docType === 'TAX_INVOICE' ? 'link' : null;
   }
-  if (!entry.posted || entry.origin !== 'CAPTURE') return null;
+  if (!entry.posted || (entry.origin !== 'CAPTURE' && entry.origin !== 'INTEGRATION')) return null;
   if (docType !== 'TAX_INVOICE_RECEIPT' && docType !== 'RECEIPT') return null;
+  // MUT-668 (ADR-270 d5): money the API or a connected app recorded keeps its origin: the document is linked, never takes it
+  // over, so the app that owns it still reads it as its own (and, with a document on it, can no longer change it: HAS_DOCUMENT).
+  if (entry.origin === 'INTEGRATION') return 'link';
   if (entry.allocatedMinor === 0n && (entry.customerId || docType === 'RECEIPT')) return 'take';
   return 'link';
 }

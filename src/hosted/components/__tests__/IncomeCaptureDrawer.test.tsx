@@ -571,10 +571,16 @@ describe('IncomeCaptureDrawer renders the next step the server answers after a R
     expect(screen.queryByRole('button', { name: /Issue/ })).toBeNull();
   });
 
-  it('NEEDS_CUSTOMER: asks to choose a client with the existing picker, in place of the form', async () => {
-    await saveReceived(step({ state: 'NEEDS_CUSTOMER', canSkip: true }));
-    expect(await screen.findByPlaceholderText('Choose a client')).toBeInTheDocument();
+  it('NEEDS_CUSTOMER (MUT-1956, option A): Choose a client opens the issue drawer for the saved entry with no client, on its customer step', async () => {
+    const onOfferIssue = vi.fn();
+    const { user, onClose } = await saveReceived(step({ state: 'NEEDS_CUSTOMER', canSkip: true }), { onOfferIssue });
+    const choose = await screen.findByRole('button', { name: 'Choose a client' });
     expect(screen.queryByLabelText('Amount')).toBeNull();
+    await user.click(choose);
+    const start = onOfferIssue.mock.calls[0]![0];
+    expect(start).toMatchObject({ docType: 'TAX_INVOICE_RECEIPT', fromEntry: { kind: 'received', id: 'i1' }, from: 'result_card' });
+    expect(start).not.toHaveProperty('customerId');
+    expect(onClose).toHaveBeenCalled();
   });
 
   it('NONE: today’s confirmation toast and the drawer closes', async () => {

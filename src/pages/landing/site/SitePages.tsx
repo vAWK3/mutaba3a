@@ -61,9 +61,9 @@ function Row({ href, name, line, tag }: { href: string; name: string; line?: str
   );
 }
 
-function Frame({ path, kind, page, children }: { path: string; kind: Exclude<SiteKind, 'home'>; page: 'index' | 'explainer'; children: ReactNode }) {
+function Frame({ path, kind, page, tool, children }: { path: string; kind: Exclude<SiteKind, 'home'>; page: 'index' | 'explainer'; tool?: 'vat' | 'due_date'; children: ReactNode }) {
   return (
-    <HelpLayout languages={HELP_LANGUAGES} pathFor={(other) => helpHref(path, other)} analytics={{ page }} site={kind}>
+    <HelpLayout languages={HELP_LANGUAGES} pathFor={(other) => helpHref(path, other)} analytics={{ page }} site={kind} {...(tool ? { tool } : {})}>
       {children}
     </HelpLayout>
   );
@@ -119,7 +119,7 @@ function Tool({ slug, language }: { slug: ToolSlug; language: HelpLanguage }) {
   const others = TOOL_SLUGS.filter((each) => each !== slug);
   const feature = liveFeatures().find((each) => each.slug === 'issue-documents');
   return (
-    <Frame path={`/tools/${slug}`} kind="tool" page="explainer">
+    <Frame path={`/tools/${slug}`} kind="tool" page="explainer" tool={TOOL_EVENT_NAME[slug]}>
       <Crumbs section={copy.index} path="/tools" page={tool.title} />
       <article className="site-article">
         <h1 id="site-calc-title" className="help-title">
@@ -127,7 +127,7 @@ function Tool({ slug, language }: { slug: ToolSlug; language: HelpLanguage }) {
         </h1>
         <p className="help-lead">{tool.line}</p>
         <ToolBody slug={slug} />
-        <AppCta kind="tool" placement="tool_result" />
+        <AppCta kind="tool" placement="tool_result" tool={TOOL_EVENT_NAME[slug]} />
         <HowItCounts slug={slug} />
         <AnswersSection path={`/tools/${slug}`} />
         <aside className="site-related" aria-labelledby="site-related-title">

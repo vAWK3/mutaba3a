@@ -52,6 +52,12 @@ export type ContactImportResult = Schemas['ContactImportResult'];
 export type ListExportRequest = Schemas['ListExportRequest'];
 export type ListExportStarted = Schemas['ListExportStarted'];
 export type ChequeAction = 'deposit' | 'undo-deposit' | 'clear' | 'undo-clear' | 'bounce' | 'undo-bounce' | 'return' | 'undo-return';
+/** MUT-2274/2277: ways to pay. */
+export type PayMethod = Schemas['PayMethod'];
+export type PayMethodList = Schemas['PayMethodList'];
+export type PayMethodInput = Schemas['PayMethodInput'];
+export type CustomerPayMethods = Schemas['CustomerPayMethods'];
+
 /** MUT-2006/2212 (epic MUT-2005): payment reminders to a customer. */
 export type ReminderDraft = Schemas['CustomerReminderDraft'];
 export type ReminderDraftRequest = Schemas['CustomerReminderDraftRequest'];
@@ -318,6 +324,8 @@ export type CurrencySummary = Schemas['CurrencySummary'];
 export type CustomerSummaryRow = Schemas['CustomerSummaryRow'];
 export type CustomerSummary = Schemas['CustomerSummary'];
 export type ActivitySummary = Schemas['ActivitySummary'];
+/** MUT-1322 (ADR-705): withholding tax per client over a range. */
+export type WithholdingSummary = Schemas['WithholdingSummary'];
 export type ProjectSummary = Schemas['ProjectSummary'];
 export type ItemStatus = Schemas['ItemStatus'];
 export type CustomerSummaryStatus = Schemas['CustomerSummaryStatus'];
@@ -1396,8 +1404,14 @@ export const api = {
   removeIssuerSignImage: (profileId: string, kind: SignImageKind) => request<void>('DELETE', `/v1/issuer/${kind}`, { profileId }),
   issuerSignImage: async (profileId: string, kind: SignImageKind, signal?: AbortSignal) => (await send('GET', `/v1/issuer/${kind}`, { profileId, signal, accept: 'image/png, image/jpeg' })).blob(),
   /** MUT-1615: a fixed sample document in the unsaved letterhead choices, as a draft PDF (404 while the second look is off). */
-  letterheadPreviewPdf: async (profileId: string, body: LetterheadPreviewRequest, signal?: AbortSignal) =>
-    (await send('POST', '/v1/issuing/letterhead/preview/pdf', { profileId, body, signal, accept: 'application/pdf' })).blob(),
+  letterheadPreviewPdf: async (profileId: string, body: LetterheadPreviewRequest, signal?: AbortSignal): Promise<Blob & { pageCount: number | null }> => {
+    const response = await send('POST', '/v1/issuing/letterhead/preview/pdf', { profileId, body, signal, accept: 'application/pdf' });
+    // MUT-2106: the sample's page count is the server's (X-Page-Count), the one source for the chip (MUT-2107).
+    // Not an amount: a page count.
+    // eslint-disable-next-line no-restricted-syntax
+    const count = Number(response.headers.get('X-Page-Count'));
+    return Object.assign(await response.blob(), { pageCount: Number.isInteger(count) && count > 0 ? count : null });
+  },
   /** MUT-570: issued documents. Every call is 404 where issuing is off for the profile. */
   /** MUT-571: the profile's Tax Authority connection; 404 where this server has none configured. */
   /** MUT-574: a draft check; keeps nothing. 409 TAX_AUTHORITY_NOT_CONNECTED, 422 ISSUER_DETAILS_REQUIRED / ALLOCATION_NUMBER_INVALID, 404 TAX_AUTHORITY_OFF. */
@@ -1698,6 +1712,8 @@ export const api = {
   // MUT-175: Reports — what came in and went out over a period, with a 12-month history.
   activitySummary: (profileId: string, query: Query<'/v1/summaries/activity'>) =>
     request<Get<'/v1/summaries/activity'>>('GET', '/v1/summaries/activity', { profileId, query }),
+  withholdingSummary: (profileId: string, query: Query<'/v1/summaries/withholding'>) =>
+    request<Get<'/v1/summaries/withholding'>>('GET', '/v1/summaries/withholding', { profileId, query }),
 
   // MUT-448: the Reports Glance's one read across the person's profiles (MUT-447): no X-Mutaba3a-Profile. With no
   // from/to the server picks this month in the base profile's timezone (eng D4).
@@ -1954,6 +1970,9 @@ export const api = {
     request<IncomeResponse>('PATCH', `/v1/income/${encodeURIComponent(incomeId)}`, { profileId, body, ifMatchVersion: version }),
   redatePayment: (profileId: string, paymentId: string, body: UpdatePaymentRequest, version: string) =>
     request<Payment>('PATCH', `/v1/payments/${encodeURIComponent(paymentId)}`, { profileId, body, ifMatchVersion: version }),
+  /** MUT-1956 (ADR-558): write the chosen client to a Received recorded with no client (If-Match on the version read). */
+  linkPaymentClient: (profileId: string, paymentId: string, customerId: string, version: string) =>
+    request<Payment>('PUT', `/v1/payments/${encodeURIComponent(paymentId)}/client`, { profileId, body: { customerId }, ifMatchVersion: version }),
 
   // Profiles (MUT-182/183): session routes, no X-Mutaba3a-Profile header. Create carries an
   // attempt-scoped Idempotency-Key; the PATCH sends the version read when the edit opened.
@@ -2197,7 +2216,19 @@ export const api = {
   restoreStatementLink: (profileId: string, linkId: string) => request<Schemas['StatementLink']>('POST', `/v1/statement-links/${encodeURIComponent(linkId)}/restore`, { profileId, body: {} }),
   // MUT-665: a live statement link's visitor. The token travels in the body only; no profile, no session needed.
   viewStatementLink: (token: string, signal?: AbortSignal) => request<Schemas['LiveStatement']>('POST', '/v1/statement-links/view', { body: { token }, signal }),
+  // MUT-2274/2276: the public page's beacon (opened, or a way to pay used). No profile, no session; 204.
+  statementPayEvent: (body: Schemas['StatementPayEventRequest']) => request<void>('POST', '/v1/statement-links/pay-event', { body }),
   statementLinkPdf: async (token: string) => (await send('POST', '/v1/statement-links/pdf', { body: { token }, accept: 'application/pdf' })).blob(),
+
+  // MUT-2274/2277: ways to pay. The business's ordered set (PUT replaces it, If-Match the read version), a customer's own choice (DELETE = follow the business).
+  payMethods: (profileId: string, signal?: AbortSignal) => request<Schemas['PayMethodList']>('GET', '/v1/pay-methods', { profileId, signal }),
+  putPayMethods: (profileId: string, version: number, body: Schemas['PutPayMethodsRequest']) =>
+    request<Schemas['PayMethodList']>('PUT', '/v1/pay-methods', { profileId, body, ifMatchVersion: String(version) }),
+  customerPayMethods: (profileId: string, customerId: string, signal?: AbortSignal) =>
+    request<Schemas['CustomerPayMethods']>('GET', `/v1/customers/${encodeURIComponent(customerId)}/pay-methods`, { profileId, signal }),
+  putCustomerPayMethods: (profileId: string, customerId: string, payMethodIds: string[]) =>
+    request<Schemas['CustomerPayMethods']>('PUT', `/v1/customers/${encodeURIComponent(customerId)}/pay-methods`, { profileId, body: { payMethodIds } }),
+  clearCustomerPayMethods: (profileId: string, customerId: string) => request<void>('DELETE', `/v1/customers/${encodeURIComponent(customerId)}/pay-methods`, { profileId }),
 
   // MUT-2224 (epic MUT-2005, server MUT-2012): the business papers, one row per kind; the public page's view needs no profile or session.
   businessPapers: (profileId: string, signal?: AbortSignal) => request<BusinessPapers>('GET', '/v1/business-papers', { profileId, signal }),

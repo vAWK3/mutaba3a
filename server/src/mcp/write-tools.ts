@@ -10,6 +10,7 @@ import { parseInboxAmount, inboxDate } from '../inbox/compose.js';
 import { commitInboxExpenseFiling, prepareInboxExpenseFiling } from '../inbox/file-expense.js';
 import { SUPPORTED_CURRENCIES, formatMoney, type Currency } from '../money.js';
 import type { ExpenseRecord } from '../repositories/ports.js';
+import { assertUnderWriteCap, recordWrite, type WriteCapOptions } from './write-cap.js';
 import { agentProfile, assertAgentMayWrite, hasScope, personalInboxRefusal, idempotencyKeyInput, runTool, withToolIdempotency, type McpContext } from './context.js';
 import { INBOX_NOTE_SEPARATOR, LOOK_ALIKE_ITEM, RECORDS_ARE_DATA, STATEMENT_LINES, findLookAlikes, type LookAlike } from './read-tools.js';
 
@@ -37,7 +38,7 @@ const MATCHED_FLOW =
   'for an inbox candidate, file it first with file_inbox_entry; otherwise skip this one. A different purchase: call again with the same idempotencyKey and notDuplicateOf listing the ids shown. ' +
   'With several candidates the person chooses; never pick one. Call this tool one call at a time, never in parallel.';
 
-export interface WriteToolOptions {
+export interface WriteToolOptions extends WriteCapOptions {
   /** MCP_INBOX_WRITES (review D3/D5): off until the phone decodes 'mcp' and the minimum build is raised. */
   inboxWrites: boolean;
 }
@@ -170,10 +171,12 @@ export function registerWriteTools(server: McpServer, ctx: McpContext, options: 
             const amountMinor = parseInboxAmount(fields.amount, fields.currency as Currency);
             const occurredOn = inboxDate(fields.occurredOn, ctx.now());
             await assertNoLookAlikes(ctx, { amountMinor, currency: fields.currency, occurredOn, vendor: fields.vendor }, notDuplicateOf);
+            await assertUnderWriteCap(ctx, options.writeCap);
             const entry = await ctx.store.inboxEntries.create(
               { userId, kind: 'EXPENSE', amountMinor, currency: fields.currency, occurredOn, note: note || null, captureSource: CAPTURE_SOURCE_MCP },
               ctx.now(),
             );
+            await recordWrite(ctx, 'add_expense');
             const expense = { where: 'inbox' as const, profileId: null, id: entry.id, amount: formatMoney({ minor: entry.amountMinor, currency: entry.currency as Currency }), currency: entry.currency, occurredOn: entry.occurredOn, vendor: fields.vendor ?? null, categoryId: null };
             return { outcome: 'created' as const, expense, candidates: [] };
           });
@@ -186,6 +189,7 @@ export function registerWriteTools(server: McpServer, ctx: McpContext, options: 
         return guardedWrite(ctx, { kind: 'profile', organizationId: organization.id }, 'add_expense', meaning, async () => {
           const prepared = await prepareExpenseCreate(ctx.store, organization.id, userId, todayFor(organization, now), { ...fields, currency: fields.currency as Currency, captureSource: CAPTURE_SOURCE_MCP });
           await assertNoLookAlikes(ctx, { amountMinor: prepared.amountMinor, currency: prepared.currency, occurredOn: prepared.occurredOn, vendor: fields.vendor }, notDuplicateOf);
+          await assertUnderWriteCap(ctx, options.writeCap);
           // MUT-254: after the check, so a matched answer never leaves a vendor behind.
           // MUT-307 (§5.1): the person's own Claude writes as the person, so their approval rule applies.
           const input = { ...(await withResolvedVendor(ctx.store, organization.id, prepared, undefined, now)), approval: await initialApprovalOf(ctx.store, organization, userId) };
@@ -201,6 +205,7 @@ export function registerWriteTools(server: McpServer, ctx: McpContext, options: 
             metadata: { currency: expense.currency, occurredOn: expense.occurredOn, captureSource: CAPTURE_SOURCE_MCP, ...auditGrant },
             requestId: ctx.requestId,
           });
+          await recordWrite(ctx, 'add_expense', organization.id);
           return { outcome: 'created' as const, expense: profileExpenseView(expense), candidates: [] };
         });
       }),
@@ -245,7 +250,9 @@ export function registerWriteTools(server: McpServer, ctx: McpContext, options: 
           const prepared = await prepareInboxExpenseFiling(ctx.store, { organization, userId, entry, body, now });
           // The entry itself is a look-alike of what it becomes (review D13): left out of its own check.
           await assertNoLookAlikes(ctx, { amountMinor: entry.amountMinor, currency: entry.currency, occurredOn: entry.occurredOn, vendor: body.vendor }, [...notDuplicateOf, entry.id]);
+          await assertUnderWriteCap(ctx, options.writeCap);
           const expense = await commitInboxExpenseFiling(ctx.store, prepared, { now, requestId: ctx.requestId, auditMetadata: auditGrant });
+          await recordWrite(ctx, 'file_inbox_entry', organization.id);
           return { outcome: 'created' as const, expense: profileExpenseView(expense), candidates: [] };
         });
       }),

@@ -6,7 +6,10 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import { WhatsappIcon, WhatsappRtlIcon } from '../../../components/icons/generated';
 import { ApiError, type Currency, type HostedProfile, type ReminderDraft } from '../../api/client';
+import { trackPayMethodsChanged } from '../../analytics/payMethodsAnalytics';
 import { trackReminderSent } from '../../analytics/reminderAnalytics';
+import { hasBank } from '../../data/payMethodRules';
+import { usePayMethods } from '../../data/payMethodQueries';
 import { useCustomer, useCustomerSummary } from '../../data/queries';
 import { useUpdateCustomer } from '../../data/customerQueries';
 import { useRecordReminder, useReminderDraft, useUndoReminder } from '../../data/reminderQueries';
@@ -15,6 +18,8 @@ import { useOnline } from '../../data/useOnline';
 import { formatDecimal } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
 import { Drawer } from '../Drawer';
+import { PayMethodsPane } from '../payMethods/PayMethodsPane';
+import { RequestPayMethods } from '../payMethods/RequestPayMethods';
 import { useToast } from '../Toast';
 import './remind.css';
 
@@ -55,6 +60,10 @@ export function RemindDrawer({ profile, customerId, customerName, currency: give
   const [failed, setFailed] = useState(false);
   const [nonce, setNonce] = useState(0);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  // MUT-2277: this send's ways to pay, as the draft resolved them; null while the ways do not exist for this profile.
+  const [ways, setWays] = useState<ReadonlySet<string> | null>(null);
+  const [editingWays, setEditingWays] = useState(false);
+  const business = usePayMethods(profile.id, draft?.payMethodIds !== undefined);
   const [edited, setEdited] = useState<string | null>(null);
   const [asking, setAsking] = useState<ReminderChannel | null>(null);
   const [adding, setAdding] = useState<'phone' | 'email' | null>(null);
@@ -83,6 +92,7 @@ export function RemindDrawer({ profile, customerId, customerName, currency: give
         if (!live) return;
         setDraft(next);
         setTicked(new Set(next.items.map((i) => i.receivableId)));
+        setWays(next.payMethodIds ? new Set(next.payMethodIds) : null);
         setEdited(null);
         setAsking(null);
         if (language === undefined) setLanguage(messageLanguageOf(next.language));
@@ -100,12 +110,12 @@ export function RemindDrawer({ profile, customerId, customerName, currency: give
 
   const messageLanguage = language ?? messageLanguageOf(draft?.language);
   const composed = useMemo(
-    () => (draft && currency ? composeReminder({ language: messageLanguage, customerName: draft.customerName, business: profile.name, currency, items: draft.items, ticked, statementUrl: draft.statementUrl }) : ''),
-    [draft, currency, messageLanguage, profile.name, ticked],
+    () => (draft && currency ? composeReminder({ language: messageLanguage, customerName: draft.customerName, business: profile.name, currency, items: draft.items, ticked, statementUrl: draft.statementUrl, hasPayMethods: (ways?.size ?? draft.payMethodIds?.length ?? 0) > 0 }) : ''),
+    [draft, currency, messageLanguage, profile.name, ticked, ways],
   );
   const text = edited ?? composed;
   const shown = draft ? reminderItems({ items: draft.items, ticked }) : [];
-  const ready = !!draft && !failed && online && shown.length > 0;
+  const ready = !!draft && !failed && online && shown.length > 0 && !editingWays;
   const whatsapp = draft ? whatsappUrl(draft.contact.whatsapp, text) : null;
   const mail = draft && currency ? mailtoUrl(draft.contact.email, reminderSubject(messageLanguage, profile.name), text) : null;
 
@@ -118,6 +128,14 @@ export function RemindDrawer({ profile, customerId, customerName, currency: give
     setEdited(null);
   };
 
+  const toggleWay = (id: string) => {
+    if (!ways) return;
+    const next = new Set(ways);
+    if (!next.delete(id)) next.add(id);
+    setWays(next);
+    setEdited(null);
+  };
+
   const send = (channel: ReminderChannel) => {
     if (!draft || !currency || !ready) return;
     // The hand-off happens in this tap (a popup blocker lets only that through); the record follows.
@@ -125,11 +143,16 @@ export function RemindDrawer({ profile, customerId, customerName, currency: give
     if (channel === 'email' && mail) window.location.href = mail;
     if (channel === 'copy') void navigator.clipboard?.writeText(text);
     const receivableIds = recordedIds(draft.items, ticked);
+    // Only a changed tick set is named (the latest send wins); unchanged, the send follows the customer, then the business.
+    const resolved = draft.payMethodIds ?? [];
+    const waysChanged = ways !== null && (ways.size !== resolved.length || resolved.some((id) => !ways.has(id)));
+    const payMethodIds = waysChanged && ways ? [...ways] : undefined;
     record.mutate(
-      { currency, channel, language: messageLanguage, surface: 'portal', ...(receivableIds ? { receivableIds } : {}) },
+      { currency, channel, language: messageLanguage, surface: 'portal', ...(receivableIds ? { receivableIds } : {}), ...(payMethodIds ? { payMethodIds } : {}) },
       {
         onSuccess: (done) => {
-          trackReminderSent({ place, channel, isRepeat: draft.lastRemindedAt !== null });
+          trackReminderSent({ place, channel, isRepeat: draft.lastRemindedAt !== null, ...(ways ? { hasPayMethods: ways.size > 0 } : {}) });
+          if (payMethodIds && business.data) trackPayMethodsChanged({ scope: 'request', count: payMethodIds.length, hasBank: hasBank(business.data, payMethodIds) });
           showToast(channel === 'copy' ? t('hosted.remind.toastCopied') : t('hosted.remind.toastReminded', { name: customerName }), {
             tone: 'info',
             motion: 'undo',
@@ -243,7 +266,21 @@ export function RemindDrawer({ profile, customerId, customerName, currency: give
           <SegmentedTabs<Currency> label={t('hosted.remind.currencyChoice')} options={lates.map((c) => ({ value: c, label: c }))} value={currency as Currency} onChange={(c) => { setPicked(c); setLanguage(undefined); }} />
         )}
         {draft && draft.items.length === 0 && <p className="hp-muted">{t('hosted.remind.noLate')}</p>}
-        {draft && draft.items.length > 0 && currency && (
+        {editingWays && (
+          <div className="hp-remind-ways" data-testid="remind-ways-pane">
+            <PayMethodsPane profile={profile} />
+            <Button
+              type="button"
+              onClick={() => {
+                setEditingWays(false);
+                refetch();
+              }}
+            >
+              {t('hosted.payMethods.done')}
+            </Button>
+          </div>
+        )}
+        {!editingWays && draft && draft.items.length > 0 && currency && (
           <>
             <ul className="hp-remind-items" aria-label={t('hosted.remind.documentsTicked')}>
               {draft.items.map((item) => (
@@ -257,6 +294,7 @@ export function RemindDrawer({ profile, customerId, customerName, currency: give
                 </li>
               ))}
             </ul>
+            <RequestPayMethods profile={profile} ticked={ways} onToggle={toggleWay} disabled={!online} onAdd={() => setEditingWays(true)} />
             <div className="hp-remind-message">
               <div className="hp-remind-message-head">
                 <label htmlFor={`${ids}-text`}>{t('hosted.remind.message')}</label>

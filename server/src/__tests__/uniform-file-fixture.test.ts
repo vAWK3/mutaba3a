@@ -84,7 +84,7 @@ describe('uniform file simulator fixture (MUT-569, AC1)', () => {
         await issue({ docType: 'TAX_INVOICE_RECEIPT', documentDate, customerId, payment: { method: d % 4 ? 'BANK' : 'CASH', receivedOn: documentDate }, lines: [line(n++), ...(d % 4 ? [line(n++)] : [])] });
       }
       if (d % 3 === 0) {
-        await issue({ docType: 'RECEIPT', documentDate, ...(d % 6 ? { customerId } : {}), payment: { method: d % 2 ? 'BANK' : 'CASH', receivedOn: documentDate }, lines: [{ description: d % 2 ? 'تسديد دفعة' : 'תשלום', kind: 'SERVICE', quantity: '1', unitPrice: '350.00' }] });
+        await issue({ docType: 'RECEIPT', documentDate, ...(d % 6 ? { customerId } : { skipCustomer: true }), payment: { method: d % 2 ? 'BANK' : 'CASH', receivedOn: documentDate }, lines: [{ description: d % 2 ? 'تسديد دفعة' : 'תשלום', kind: 'SERVICE', quantity: '1', unitPrice: '350.00' }] });
       }
       if (d % 4 === 1 && open.length > 1) {
         await issue({ docType: 'CREDIT_NOTE', documentDate, customerId, originalId: open[open.length - 1], lines: [{ description: d % 8 === 1 ? 'خصم متفق عليه' : 'זיכוי מוסכם', kind: 'SERVICE', quantity: '1', unitPrice: '20.00' }] });

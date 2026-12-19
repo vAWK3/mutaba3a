@@ -73,8 +73,9 @@ describe('nextStepAfterMoney', () => {
     });
 
     it('a Skip with the offer off, or put off for Later, is kept Without document', () => {
-      expect(nextStepAfterMoney(input({ customerId: null, skipCustomer: true, due: null, offerAfterSaving: false }))).toMatchObject({ place: 'WITHOUT_DOCUMENT', why: 'NO_CUSTOMER' });
-      expect(nextStepAfterMoney(input({ customerId: null, skipCustomer: true, due: null, attempt: { status: 'not_requested' } }))).toMatchObject({ place: 'WITHOUT_DOCUMENT', why: 'NO_CUSTOMER' });
+      // MUT-1956 (S3b): a skipped sale is remembered as a private sale and waits in To issue.
+      expect(nextStepAfterMoney(input({ customerId: null, skipCustomer: true, due: null, offerAfterSaving: false }))).toMatchObject({ place: 'TO_ISSUE', why: 'PRIVATE_SALE' });
+      expect(nextStepAfterMoney(input({ customerId: null, skipCustomer: true, due: null, attempt: { status: 'not_requested' } }))).toMatchObject({ place: 'TO_ISSUE', why: 'PRIVATE_SALE' });
     });
   });
 });

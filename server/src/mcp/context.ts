@@ -28,6 +28,15 @@ export interface McpContext {
   requestId: string;
   /** MUT-1390: where `mcp_tool_called` goes; absent in tests that don't look. */
   telemetry?: McpTelemetry | undefined;
+  /** MUT-2235: what the call ended as, read by the route that writes the audit row; absent in tests that don't look. */
+  trace?: McpCallTrace | undefined;
+}
+
+/** MUT-2235: `rejected` is a refusal the agent can read (an ApiError), `error` is our own failure. */
+export type McpCallOutcome = 'ok' | 'rejected' | 'error';
+
+export interface McpCallTrace {
+  outcome?: McpCallOutcome;
 }
 
 export function hasScope(ctx: McpContext, scope: OAuthScope): boolean {
@@ -113,6 +122,10 @@ export function toolError(ctx: McpContext, tool: string, err: unknown): CallTool
   return internalError(ctx, tool, err);
 }
 
+function setOutcome(ctx: McpContext, outcome: McpCallOutcome): void {
+  if (ctx.trace) ctx.trace.outcome = outcome;
+}
+
 /**
  * Runs one tool call. The result is checked against the tool's own output schema here, before the SDK checks it again,
  * so drift between data and schema reaches Sentry instead of only the agent (the SDK reports nothing).
@@ -137,12 +150,15 @@ export async function runTool(
     const checked = z.object(output).safeParse(result);
     if (!checked.success) {
       record({ outcome: 'error' });
+      setOutcome(ctx, 'error');
       return internalError(ctx, tool, new Error(`${tool} result does not match its output schema: ${checked.error.message}`));
     }
     record(describe ? describe(result) : { outcome: 'ok' });
+    setOutcome(ctx, 'ok');
     return toolResult(result);
   } catch (err) {
     record({ outcome: 'error' });
+    setOutcome(ctx, err instanceof ApiError && err.code !== 'PRINCIPAL_NOT_ACCEPTED' ? 'rejected' : 'error');
     return toolError(ctx, tool, err);
   }
 }

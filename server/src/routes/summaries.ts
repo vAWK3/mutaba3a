@@ -15,7 +15,8 @@ import { formatMoney, type Currency } from '../money.js';
 import { currentProposal } from '../proposals/transitions.js';
 import type { AgreementRecord, ExpenseCursor, ExpensePage, ExpenseRecord, FeeProposalRecord, InstallmentRecord, LedgerStore, Organization, ProjectRecord, ReceivableRecord } from '../repositories/ports.js';
 import { latestTerms, termsTimeline } from '../retainers/terms.js';
-import { ACTIVITY_RANGE_MAX_MONTHS, ActivitySummaryQuerySchema, ActivitySummarySchema, VerdictQuerySchema, VerdictSchema, CustomerIdParamSchema, CustomerSummarySchema, OrganizationSummarySchema, PeriodSummaryQuerySchema, PeriodSummarySchema, ProjectIdParamSchema, ProjectSummaryResponseSchema, SummaryCurrencyQuerySchema } from '../schemas.js';
+import { ACTIVITY_RANGE_MAX_MONTHS, ActivitySummaryQuerySchema, ActivitySummarySchema, VerdictQuerySchema, VerdictSchema, CustomerIdParamSchema, CustomerSummarySchema, OrganizationSummarySchema, PeriodSummaryQuerySchema, PeriodSummarySchema, ProjectIdParamSchema, ProjectSummaryResponseSchema, SummaryCurrencyQuerySchema, WithholdingSummaryQuerySchema, WithholdingSummarySchema } from '../schemas.js';
+import { withholdingByClient } from '../summaries/withholding.js';
 import type { Logger } from '../logger.js';
 import { ledgerEntries } from '../statements/lines.js';
 import { summarizePeriod } from '../statements/period.js';
@@ -153,6 +154,42 @@ export function summaryRoutes(store: LedgerStore, fxRates: CachedFxRates | null 
         'summaries.period',
       );
       return c.json(serializePeriodSummary({ from, to, asOf: today, timezone: organization.timezone, totals }), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/summaries/withholding',
+      tags: ['Summaries'],
+      summary: 'Withholding tax (ניכוי במקור) per client over a period',
+      description: 'MUT-1322 (ADR-705): what each client withheld at source from its payments, per currency (never summed across currencies), with the gross those payments settled; POSTED payments dated in the range. Defaults to this calendar year. For the annual return: withheld tax is a credit against income tax.',
+      security: [{ apiKey: [] }, ...PERSON_OR_MALAFAT],
+      middleware: [requireScope('summaries:read')] as const,
+      request: { query: WithholdingSummaryQuerySchema },
+      responses: { 200: { description: 'Withholding per client', content: { 'application/json': { schema: WithholdingSummarySchema } } }, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization } = c.get('auth');
+      const today = todayFor(organization, c.get('now')());
+      const q = c.req.valid('query');
+      const year = (q.from ?? today).slice(0, 4);
+      const { from, to } = reportRange({ from: q.from ?? `${year}-01-01`, to: q.to ?? `${year}-12-31` }, today);
+      const payments = await listAll((cursor) => store.payments.list(organization.id, { status: 'POSTED', receivedAfter: from, receivedBefore: to }, { limit: 200, cursor }));
+      const rows = withholdingByClient(payments, { from, to });
+      const ids = [...new Set(rows.flatMap((r) => (r.customerId ? [r.customerId] : [])))];
+      const names = new Map((await Promise.all(ids.map((id) => store.customers.getById(organization.id, id)))).flatMap((c) => (c ? [[c.id, c.name] as const] : [])));
+      return c.json(
+        {
+          from,
+          to,
+          rows: rows.map((r) => {
+            const fmt = (minor: bigint) => formatMoney({ minor, currency: r.currency as Currency });
+            return { customerId: r.customerId, customerName: r.customerId ? (names.get(r.customerId) ?? null) : null, currency: r.currency as Currency, withheld: fmt(r.withheldMinor), settled: fmt(r.settledMinor), payments: r.payments };
+          }),
+        },
+        200,
+      );
     },
   );
 

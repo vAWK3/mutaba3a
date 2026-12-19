@@ -35,6 +35,13 @@ describe('storeLinkUrl with a campaign', () => {
     expect(url.searchParams.get('referrer')).toBe('utm_source=mutaba3a&utm_medium=web&utm_campaign=mutaba3a-portal');
   });
 
+  it('MUT-2267: a site page names itself in the Play referrer (utm_source=site, utm_medium=<from>), encoded', () => {
+    const link = storeLinkUrl({ available: true, url: 'https://play.google.com/store/apps/details?id=x' }, 'mutaba3a-site-tool', 'tool')!;
+    expect(link).toContain('referrer=utm_source%3Dsite%26utm_medium%3Dtool%26utm_campaign%3Dmutaba3a-site-tool');
+    const ios = new URL(storeLinkUrl({ available: true, url: 'https://apps.apple.com/app/id1' }, 'mutaba3a-site-blog', 'blog')!);
+    expect(ios.searchParams.get('ct')).toBe('mutaba3a-site-blog');
+  });
+
   it('leaves any other host as it is, and still refuses an unavailable app', () => {
     expect(storeLinkUrl({ available: true, url: 'https://example.com/app' }, 'mutaba3a-landing')).toBe('https://example.com/app');
     expect(storeLinkUrl({ available: false, url: 'https://apps.apple.com/app/id1' }, 'mutaba3a-landing')).toBeNull();
