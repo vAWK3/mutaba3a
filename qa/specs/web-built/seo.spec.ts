@@ -87,8 +87,8 @@ test('robots.txt names the sitemap, and every sitemap page answers', { tag: '@we
     expect(response?.status()).toBe(200);
     const xml = (await response?.text()) ?? '';
     locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]!);
-    // The help pages (MUT-692) follow their own files; web-built.help covers them
-    const site = locs.map((loc) => new URL(loc).pathname).filter((path) => !/^\/(?:en\/|he\/)?help(?:\/|$)/.test(path));
+    // The help pages (MUT-692) and the tools, features and blog pages (MUT-2020 to 2022) follow their own files; web-built.help and web-built.site-tools cover them
+    const site = locs.map((loc) => new URL(loc).pathname).filter((path) => !/^\/(?:en\/|he\/)?(?:help|tools|features|blog)(?:\/|$)/.test(path));
     expect(site).toEqual(['/', '/en/', '/he/', '/privacy', '/en/privacy', '/terms', '/en/terms']);
     expect(xml.match(/hreflang="x-default"/g)?.length).toBe(locs.length);
   });
@@ -133,7 +133,8 @@ test('llms.txt lists public pages that all answer and are in the sitemap', { tag
     const sitemap = await (await request.get('/sitemap.xml')).text();
     const locs = new Set([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]));
     for (const url of urls) {
-      expect(locs.has(url), url).toBe(true);
+      // llms-full.txt is a text file beside the pages, never a sitemap entry
+      if (!url.endsWith('.txt')) expect(locs.has(url), url).toBe(true);
       expect((await request.get(new URL(url).pathname)).status(), url).toBe(200);
     }
   });
@@ -191,8 +192,8 @@ test('a Hebrew page and its other versions list each other', { tag: '@web-built.
       }
     });
   }
-  await step('The home, which has no Hebrew, names no /he/ alternate', async () => {
-    await page.goto('/');
+  await step('The privacy policy, which has no Hebrew, names no /he/ alternate', async () => {
+    await page.goto('/privacy');
     expect((await alternatesOf()).join(' ')).not.toContain('/he/');
   });
 });
