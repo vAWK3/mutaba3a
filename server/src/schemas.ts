@@ -6122,7 +6122,7 @@ export const ExpenseVatSchema = z
 export const OccurredTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'HH:MM, 24-hour').openapi({ example: '14:32' });
 
 /** MUT-307 (firm-books §5). */
-export const ExpenseApprovalSchema = z.enum(['APPROVED', 'PENDING', 'REJECTED']).openapi('ExpenseApproval');
+export const ExpenseApprovalSchema = z.enum(['APPROVED', 'PENDING', 'REJECTED', 'TO_REVIEW']).openapi('ExpenseApproval');
 
 /** MUT-2029: one supplier document filed to an expense or a bill (a READY receipt and its kind; null = not read). */
 const SupplierDocumentSchema = z.object({
@@ -6187,7 +6187,7 @@ export const ExpenseSchema = z
       description: 'MUT-557: worked out on every read, never stored. True on a firm profile\'s ILS expense with VAT recorded whose net is at or above the allocation threshold on its date (₪5,000 from 2026-06-01) and that has no allocation number. Since 1.106.0-mut557.',
     }),
     allocationCheck: ExpenseAllocationCheckSchema.nullable().optional().openapi({ description: 'MUT-574 phase 2 (ADR-629): the last Tax Authority check of `allocationNumber` (POST /v1/expenses/{expenseId}/allocation-check). Null = never checked, or cleared by an edit of the number, supplier, date, amount or VAT since. Clients show a line only for mismatch and couldnt_check. Since 1.454.0-mut574.' }),
-    approval: ExpenseApprovalSchema.openapi({ description: 'MUT-307: APPROVED counts in money totals; PENDING waits for an owner or bookkeeper; REJECTED stays with its submitter. Every row of a profile that never required approval is APPROVED. Since 1.290.0-mut307.' }),
+    approval: ExpenseApprovalSchema.openapi({ description: 'MUT-307: APPROVED counts in money totals; PENDING waits for an owner or bookkeeper; REJECTED stays with its submitter. Every row of a profile that never required approval is APPROVED. MUT-2236: TO_REVIEW is an expense an agent added, waiting To review for its person (never listed; read by id only, e.g. its drawer). Clients that do not know it read APPROVED. Since 1.290.0-mut307.' }),
     rejectionReason: z.string().nullable().openapi({ description: 'MUT-307: why it was rejected; set exactly when approval is REJECTED. Since 1.290.0-mut307.' }),
     decidedAt: z.string().datetime().nullable().openapi({ description: 'MUT-307: when it was approved or rejected; null when nobody decided it. Since 1.290.0-mut307.' }),
     postedBy: z
@@ -6590,7 +6590,7 @@ export const ListExpensesQuerySchema = z.object({
   linked: z.enum(['none']).optional().openapi({ description: '`none`: only expenses linked to no client' }),
   groupId: uuid.optional().openapi({ description: 'MUT-267: only this group\'s members (or, with groupMembership=excluded, its left-out expenses dated inside its window). 404 for a group this profile does not have.' }),
   groupMembership: z.enum(['member', 'excluded']).optional().openapi({ description: 'Requires groupId (422 GROUP_ID_REQUIRED without it). Default `member`.' }),
-  approval: ExpenseApprovalSchema.optional().openapi({ description: 'MUT-307: only expenses in this approval state (PENDING = the To approve queue). Absent = every state. Since 1.290.0-mut307.' }),
+  approval: ExpenseApprovalSchema.exclude(['TO_REVIEW']).optional().openapi({ description: 'MUT-307: only expenses in this approval state (PENDING = the To approve queue). Absent = every state but an agent\'s expense waiting To review (MUT-2236), which only GET /v1/review lists. Since 1.290.0-mut307.' }),
   receipt: z.enum(['with']).optional().openapi({ description: 'MUT-1652 (MUT-1650 D1): `with` lists only expenses with a READY, live receipt or bill document on them: the document-first Expenses list of a business profile. Absent = every expense. Since 1.364.0-mut1652.' }),
 
   q: z.string().trim().min(1).max(100).optional().openapi({ description: 'MUT-1988: search the full history. Matches the title, notes, the vendor as typed, the linked supplier\'s name and aliases (case-insensitive, any script, diacritics ignored for suppliers), or an amount equal to the expense (typed with or without separators, Western or Arabic-Indic digits). `%` and `_` are literal. Combines with every other filter. Since 1.434.0-mut1988.' }),
@@ -7307,7 +7307,7 @@ export const ReviewItemSchema = z
     rows: z.number().int().nonnegative().nullable().openapi({ description: 'A statement\'s or a batch\'s row count.' }),
     expiresOn: IsoDateSchema.nullable().openapi({ description: 'A statement read\'s last day; null for the rest.' }),
     arrivedAt: z.string().datetime(),
-    opens: z.object({ kind: z.enum(['RECEIPT', 'INVOICE_COPY', 'STATEMENT', 'INBOX_ENTRY']), id: uuid }).openapi({ description: 'The existing review the client opens for the row.' }),
+    opens: z.object({ kind: z.enum(['RECEIPT', 'INVOICE_COPY', 'STATEMENT', 'INBOX_ENTRY', 'EXPENSE']), id: uuid }).openapi({ description: 'The existing review the client opens for the row. EXPENSE (MUT-2236, since 1.503.0-mut2236): an expense an agent added, waiting for its person; it confirms through POST /v1/review/confirm and is deleted with DELETE /v1/expenses/{id}. A client that does not know EXPENSE can leave the row out.' }),
     documentKind: ReceiptDocumentKindSchema.nullable().openapi({ description: 'MUT-1421: what the reader or the person said a receipt is (null = not read: no kind chip). Correct it with PATCH /v1/receipts/{id}.' }),
     creditLeft: z.object({ amountMinor: z.string(), currency: z.string() }).nullable().optional().openapi({ description: 'MUT-1826: a credit note applied in part stays here with what is left on its credit (minor units of `currency`); absent for every other row. Since 1.407.0-mut1826.' }),
     account: z
@@ -7315,6 +7315,7 @@ export const ReviewItemSchema = z
       .nullable()
       .optional()
       .openapi({ description: 'MUT-2090: a statement\'s linked card or bank account (kind, its name, last four digits); null while none is linked; absent for every other row. Since 1.470.0-mut2090.' }),
+    categoryId: uuid.nullable().optional().openapi({ description: 'MUT-2236: an agent\'s waiting expense\'s category (null = none); absent for every other row. Since 1.503.0-mut2236.' }),
     version: z.number().int().positive().openapi({ description: 'The record\'s version, the If-Match of route and confirm.' }),
     findings: z
       .array(z.object({ id: z.string().uuid(), rule: BooksCheckRuleSchema, action: BooksCheckActionSchema, actionArgs: z.record(z.string(), z.unknown()) }))
@@ -7361,6 +7362,7 @@ export const ReviewCountsSchema = z
     total: z.number().int().nonnegative(),
     unknownDirection: z.number().int().nonnegative(),
     byDirection: z.object({ IN: z.number().int().nonnegative(), OUT: z.number().int().nonnegative() }),
+    fromAgent: z.number().int().nonnegative().optional().openapi({ description: 'MUT-2236: of `total`, the expenses an agent (MCP) added that wait for the caller to confirm (Home\'s Needs you line). Since 1.503.0-mut2236.' }),
   })
   .openapi('ReviewCounts');
 

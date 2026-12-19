@@ -510,7 +510,7 @@ function needsReceiptWhere(organizationIds: string | readonly string[], filter?:
   return Prisma.sql`e."organizationId" = ANY(${typeof organizationIds === 'string' ? [organizationIds] : [...organizationIds]}::uuid[])
     AND e."deletedAt" IS NULL
     AND e."receiptWaived" = false
-    AND e."approval" <> 'REJECTED'
+    AND e."approval" NOT IN ('REJECTED', 'TO_REVIEW')
     AND ${BUSINESS_PROFILE}
     AND ${NO_PROOF_RECEIPT}
     AND NOT EXISTS (SELECT 1 FROM "payslips" ps WHERE ps."expenseId" = e."id" AND ps."supersededAt" IS NULL AND ps."withdrawnAt" IS NULL)
@@ -524,7 +524,7 @@ function withoutReceiptWhere(organizationIds: readonly string[], filter?: Withou
   return Prisma.sql`e."organizationId" = ANY(${[...organizationIds]}::uuid[])
     AND e."deletedAt" IS NULL
     AND e."receiptWaived" = true
-    AND e."approval" <> 'REJECTED'
+    AND e."approval" NOT IN ('REJECTED', 'TO_REVIEW')
     AND ${BUSINESS_PROFILE}
     AND ${NO_PROOF_RECEIPT}
     ${filter?.from ? Prisma.sql`AND e."occurredOn" >= ${filter.from}` : Prisma.empty}
@@ -3102,7 +3102,7 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly periodPack: PeriodPackRepository = {
     estimate: async (organizationId, bounds, asOf) => {
       const days = { ...(bounds.occurredFrom !== undefined && { gte: bounds.occurredFrom }), lt: bounds.occurredBefore };
-      const expenseWhere = { organizationId, deletedAt: null, occurredOn: days, createdAt: { lte: asOf }, ...(bounds.expensesWithReceipt ? { receipts: { some: READY_RECEIPT } } : {}) };
+      const expenseWhere = { organizationId, deletedAt: null, approval: { not: 'TO_REVIEW' as const }, occurredOn: days, createdAt: { lte: asOf }, ...(bounds.expensesWithReceipt ? { receipts: { some: READY_RECEIPT } } : {}) };
       const [expenses, income, receipts] = await Promise.all([
         this.prisma.expense.count({ where: expenseWhere }),
         this.prisma.payment.count({ where: { organizationId, status: 'POSTED', receivedOn: days, createdAt: { lte: asOf } } }),
@@ -5961,7 +5961,7 @@ export class PrismaLedgerStore implements LedgerStore {
         SELECT e."vendorId"::text AS "vendorId", v."canonicalName" AS "name", count(*)::int AS "expenseCount", max(e."occurredOn") AS "lastOccurredOn"
         FROM "expenses" e
         JOIN "vendors" v ON v."id" = e."vendorId"
-        WHERE e."organizationId" = ${organizationId}::uuid AND e."deletedAt" IS NULL AND e."vendorId" IS NOT NULL
+        WHERE e."organizationId" = ${organizationId}::uuid AND e."deletedAt" IS NULL AND e."vendorId" IS NOT NULL AND e."approval" <> 'TO_REVIEW'
           ${filter.createdByUserId ? Prisma.sql`AND e."createdByUserId" = ${filter.createdByUserId}::uuid` : Prisma.empty}
           ${filter.withReceipt ? Prisma.sql`AND EXISTS (SELECT 1 FROM "expense_receipts" r WHERE r."expenseId" = e."id" AND r."status" = 'READY' AND r."deletedAt" IS NULL)` : Prisma.empty}
           ${page.nameKey ? Prisma.sql`AND EXISTS (SELECT 1 FROM "vendor_names" n WHERE n."vendorId" = v."id" AND n."nameKey" LIKE ${`%${escapeLike(page.nameKey)}%`} ESCAPE '\\')` : Prisma.empty}
@@ -9545,7 +9545,8 @@ function expenseWhere(f: ExpenseFilter): Prisma.ExpenseWhereInput {
     // MUT-305 (O7): a firm SUBMITTER's own rows.
     ...(f.createdByUserId ? { createdByUserId: f.createdByUserId } : {}),
     // MUT-307 (§5.2): money totals pass APPROVED; the To approve queue passes PENDING.
-    ...(f.approval ? { approval: f.approval } : {}),
+    // MUT-2236 (ADR-708): no state asked = every state but an agent's expense waiting To review, which only To review asks for.
+    ...(f.approval ? { approval: f.approval } : f.includeToReview ? {} : { approval: { not: 'TO_REVIEW' as const } }),
   };
 }
 

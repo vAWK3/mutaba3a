@@ -3822,7 +3822,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const logged = (at: Date) => at.getTime() <= asOf.getTime();
       const expenses = new Set(
         [...this.exps.values()]
-          .filter((e) => e.organizationId === organizationId && !e.deletedAt && inBounds(e.occurredOn) && logged(e.createdAt) && (!bounds.expensesWithReceipt || this.hasReadyReceipt(e.id)))
+          .filter((e) => e.organizationId === organizationId && !e.deletedAt && e.approval !== 'TO_REVIEW' && inBounds(e.occurredOn) && logged(e.createdAt) && (!bounds.expensesWithReceipt || this.hasReadyReceipt(e.id)))
           .map((e) => e.id),
       );
       const income = [...this.pays.values()].filter((p) => p.organizationId === organizationId && p.status === 'POSTED' && inBounds(p.receivedOn) && logged(p.createdAt)).length;
@@ -10579,7 +10579,7 @@ export class MemoryLedgerStore implements LedgerStore {
     if (!org || !isBusinessProfile(org)) return [];
     return [...this.exps.values()].filter(
       (e) =>
-        e.organizationId === organizationId && !e.deletedAt && !e.receiptWaived && e.approval !== 'REJECTED' && !this.hasProofReceipt(e.id) && !this.payroll.hasLivePayslipFor(e.id) &&
+        e.organizationId === organizationId && !e.deletedAt && !e.receiptWaived && e.approval !== 'REJECTED' && e.approval !== 'TO_REVIEW' && !this.hasProofReceipt(e.id) && !this.payroll.hasLivePayslipFor(e.id) &&
         (!filter?.vendorId || e.vendorId === filter.vendorId) && (!filter?.from || e.occurredOn >= filter.from) && (!filter?.to || e.occurredOn <= filter.to),
     );
   }
@@ -10594,7 +10594,7 @@ export class MemoryLedgerStore implements LedgerStore {
     const org = this.orgs.get(organizationId);
     if (!org || !isBusinessProfile(org)) return [];
     return [...this.exps.values()].filter(
-      (e) => e.organizationId === organizationId && !e.deletedAt && e.receiptWaived === true && e.approval !== 'REJECTED' && !this.hasProofReceipt(e.id) && (!filter?.from || e.occurredOn >= filter.from) && (!filter?.to || e.occurredOn <= filter.to),
+      (e) => e.organizationId === organizationId && !e.deletedAt && e.receiptWaived === true && e.approval !== 'REJECTED' && e.approval !== 'TO_REVIEW' && !this.hasProofReceipt(e.id) && (!filter?.from || e.occurredOn >= filter.from) && (!filter?.to || e.occurredOn <= filter.to),
     );
   }
 
@@ -11078,7 +11078,8 @@ function matchesExpense(e: ExpenseRecord, f: ExpenseFilter): boolean {
     // MUT-305 (O7): a firm SUBMITTER's own rows.
     (!f.createdByUserId || e.createdByUserId === f.createdByUserId) &&
     // MUT-307 (§5.2): a row without the column is APPROVED, as Postgres' default makes it.
-    (!f.approval || (e.approval ?? 'APPROVED') === f.approval)
+    // MUT-2236 (ADR-708): no state asked = every state but an agent's expense waiting To review.
+    (f.approval ? (e.approval ?? 'APPROVED') === f.approval : f.includeToReview === true || e.approval !== 'TO_REVIEW')
   );
 }
 

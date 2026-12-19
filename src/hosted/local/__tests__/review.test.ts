@@ -22,6 +22,6 @@ describe('To review signed out (local mode)', () => {
     expect(list.status).toBe(200);
     expect(await list.json()).toEqual({ items: [], nextCursor: null });
     const counts = await call('/v1/review/counts', profile);
-    expect(await counts.json()).toEqual({ total: 0, unknownDirection: 0, byDirection: { IN: 0, OUT: 0 } });
+    expect(await counts.json()).toEqual({ total: 0, unknownDirection: 0, byDirection: { IN: 0, OUT: 0 }, fromAgent: 0 });
   });
 });

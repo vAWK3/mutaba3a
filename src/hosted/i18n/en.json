@@ -9089,6 +9089,13 @@
       "none": "—"
     },
     "review": {
+      "agent": {
+        "group": "Expenses from {app}",
+        "confirm": "Confirm",
+        "confirmAll": "Confirm all",
+        "deleteAsk": "Delete this expense?",
+        "confirmed": { "one": "1 expense confirmed", "other": "{count} expenses confirmed" }
+      },
         "title": "To review",
         "tab": "To review",
         "tabCount": "To review · {count}",

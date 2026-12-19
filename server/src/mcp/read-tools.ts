@@ -139,7 +139,8 @@ export async function findLookAlikes(
   // MUT-2122: with no profile named, the read spans the visible profiles; naming one reads it.
   const profiles = options.profileId ? [await agentProfile(ctx, options.profileId)] : visibleOnly(ctx.agent.user, await readableProfiles(ctx, await agentProfiles(ctx)), (o) => o);
   // The database narrows to the rule's currency, amount and window (MUT-437); rankMatches still applies the whole rule.
-  const filter = { ...dateWindow(probe.occurredOn), currency: probe.currency, amountMinor: probe.amountMinor };
+  // MUT-2236: an expense waiting To review is the same purchase too.
+  const filter = { ...dateWindow(probe.occurredOn), currency: probe.currency, amountMinor: probe.amountMinor, includeToReview: true as const };
 
   const sources = await Promise.all(
     profiles.map(async (organization) => {

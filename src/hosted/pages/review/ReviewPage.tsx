@@ -9,11 +9,13 @@ import type { ReviewItem } from '../../api/client';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
 import { REVIEW_VIEWS, afterConfirm, groupCounts, groupReview, isConfirmable, walkTo, type ReviewView } from '../../data/reviewRows';
-import { useConfirmItems, useFileEntry, useRemoveItem, useReview, useReviewCounts, useReviewInbox, useRouteItem, useSetDocumentKind } from '../../data/reviewQueries';
+import { useConfirmItems, useDeleteAgentExpense, useFileEntry, useRemoveItem, useReview, useReviewCounts, useReviewInbox, useRouteItem, useSetDocumentKind } from '../../data/reviewQueries';
 import { useCheckAfterApprove } from '../../data/allocationCheckQueries';
 import { useOnline } from '../../data/useOnline';
 import { useProfile, useWriteGate } from '../../session/me';
 import { PageHeader } from '../views/shared';
+import { ExpenseDrawer } from '../../components/ExpenseDrawer';
+import { AgentExpenses } from './AgentExpenses';
 import { ReviewDrawer } from './ReviewDrawer';
 import { ReviewRow } from './ReviewRow';
 import './review.css';
@@ -61,8 +63,11 @@ function ReviewBody({ view, open, setView, setOpen, embedded }: { view: ReviewVi
   const file = useFileEntry(profile.id);
   const setKind = useSetDocumentKind(profile.id);
   const remove = useRemoveItem(profile.id);
+  const deleteAgent = useDeleteAgentExpense(profile.id);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const busy = !writable || !online || confirm.isPending || route.isPending || file.isPending || setKind.isPending || remove.isPending;
+  // MUT-2236: the agent expense open in the usual expense drawer, to edit before Confirm.
+  const [editing, setEditing] = useState<string | null>(null);
+  const busy = !writable || !online || confirm.isPending || route.isPending || file.isPending || setKind.isPending || remove.isPending || deleteAgent.isPending;
 
   // MUT-2150: the door the person came through (Expenses' or Income's line) rides in the link's state; none is the list itself.
   const doorState = useRouterState({ select: (s) => (s.location.state as { reviewPlace?: string } | undefined)?.reviewPlace });
@@ -114,6 +119,23 @@ function ReviewBody({ view, open, setView, setOpen, embedded }: { view: ReviewVi
     });
   };
   const leaving = confirm.isPending ? new Set(confirm.variables.map((r) => r.id)) : new Set<string>();
+  // MUT-2236 (ADR-708): an agent's expenses, confirmed one or all at once, or deleted; one event per action that went through.
+  const confirmAgent = (rows: ReviewItem[], all: boolean) =>
+    confirm.mutate(rows, {
+      onSuccess: (done) => {
+        const ok = done.results.filter((r) => r.status === 'confirmed').length;
+        const refused = done.results.length - ok;
+        const parts = [ok > 0 ? tp('hosted.review.agent.confirmed', ok) : null, refused > 0 ? tp('hosted.review.refused', refused) : null].filter(Boolean).join(' · ');
+        if (parts) showToast(parts, refused > 0 ? undefined : { tone: 'info' });
+        if (ok > 0) void trackPortal('agent_expense_reviewed', { action: all ? 'confirm_all' : 'confirm', count: ok });
+      },
+      onError: () => showToast(t('hosted.review.failed')),
+    });
+  const deleteAgentItem = (item: ReviewItem) =>
+    deleteAgent.mutate(item, {
+      onSuccess: () => void trackPortal('agent_expense_reviewed', { action: 'delete', count: 1 }),
+      onError: () => showToast(t('hosted.review.failed')),
+    });
   const routeItem = (item: ReviewItem, change: { direction?: 'IN' | 'OUT'; profileId?: string }) => {
     const next = open === item.id && change.profileId ? afterConfirm(items, item.id) : null;
     route.mutate(
@@ -193,6 +215,7 @@ function ReviewBody({ view, open, setView, setOpen, embedded }: { view: ReviewVi
           onCreditDone={() => setOpen(afterConfirm(items, openItem.id)?.id)}
         />
       )}
+      {editing && <ExpenseDrawer profileId={profile.id} timezone={profile.timezone} mode="edit" expenseId={editing} onClose={() => setEditing(null)} onDeleted={() => setEditing(null)} readOnly={!writable} />}
       {!embedded && <SegmentedTabs<ReviewView> label={t('hosted.review.views.label')} options={chips} value={view} onChange={setView} />}
       {chosen.length > 0 && (
         <div className="hp-review-bulk">
@@ -209,7 +232,7 @@ function ReviewBody({ view, open, setView, setOpen, embedded }: { view: ReviewVi
         empty={<Empty title={t('hosted.review.empty')} />}
       >
         {(rows) => {
-          const { question, rest } = groupReview(rows);
+          const { question, agent, rest } = groupReview(rows);
           const row = (item: ReviewItem) => (
             <ReviewRow
               key={item.id}
@@ -237,6 +260,18 @@ function ReviewBody({ view, open, setView, setOpen, embedded }: { view: ReviewVi
                   </h2>
                   <ul className="hp-review-list">{question.map(row)}</ul>
                 </section>
+              )}
+              {agent.length > 0 && (
+                <AgentExpenses
+                  profileId={profile.id}
+                  items={agent}
+                  busy={busy}
+                  leaving={leaving}
+                  onConfirm={(item) => confirmAgent([item], false)}
+                  onConfirmAll={() => confirmAgent(agent, true)}
+                  onDelete={deleteAgentItem}
+                  onEdit={(item) => setEditing(item.opens.id)}
+                />
               )}
               {rest.length > 0 && <ul className="hp-review-list">{rest.map(row)}</ul>}
               {list.hasNextPage && (

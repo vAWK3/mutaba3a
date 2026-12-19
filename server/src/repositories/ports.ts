@@ -6464,8 +6464,12 @@ export interface StoredAllocationCheck {
   at: Date;
 }
 
-/** MUT-307 (firm-books §5): an expense's approval. APPROVED is every row of a profile that doesn't require approval. */
-export type ExpenseApproval = 'APPROVED' | 'PENDING' | 'REJECTED';
+/**
+ * MUT-307 (firm-books §5): an expense's approval. APPROVED is every row of a profile that doesn't require approval.
+ * MUT-2236 (ADR-708): TO_REVIEW is an expense an agent added (MCP); it waits To review for its person and counts nowhere.
+ * An ExpenseFilter without `approval` leaves TO_REVIEW rows out (every list, total and export); only To review asks for them.
+ */
+export type ExpenseApproval = 'APPROVED' | 'PENDING' | 'REJECTED' | 'TO_REVIEW';
 
 /** MUT-307: the approval columns a decision or a resubmit writes (approval.ts), through `expenses.update`. */
 export interface ExpenseApprovalPatch {
@@ -6641,6 +6645,8 @@ export interface ExpenseFilter {
    * passes APPROVED (approval.ts `COUNTED`); lists and row counts don't filter unless asked (the To approve queue).
    */
   approval?: ExpenseApproval;
+  /** MUT-2236: with no `approval`, also an agent's expenses waiting To review (the look-alike check: one purchase is one expense). */
+  includeToReview?: true;
   /** MUT-1988: free-text search (`listSearchOf`): the title, notes, the vendor as typed, the linked supplier's name or alias, or an amount equal to the expense. */
   search?: ListSearch;
   /** MUT-1988: paid with any of these. */
