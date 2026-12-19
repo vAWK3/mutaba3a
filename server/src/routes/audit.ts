@@ -4,6 +4,7 @@ import type { LedgerStore } from '../repositories/ports.js';
 import { EXPENSE_ENTITY_TYPES } from '../expenses/compose.js';
 import { INCOME_INVOICE_ACTIONS, INVOICE_COPY_ADDRESS_ENTITY } from '../income-invoices/audit.js';
 import { MCP_TOOL_CALLED } from '../mcp/audit.js';
+import { MCP_WRITE_COUNTED } from '../mcp/write-cap.js';
 import { AGENT_ACCESS_OFF,AGENT_ACCESS_ON, AGENT_CONNECTED, AGENT_DISCONNECTED } from '../oauth/audit.js';
 import { AuditPageSchema, ListAuditQuerySchema } from '../schemas.js';
 import { serializeAuditEvent } from '../serializers.js';
@@ -29,7 +30,7 @@ export const SESSIONS_REVOKED = 'user.sessions_revoked';
 /** MUT-1251: the operator's test push to a person's phones is about the person, not the profile. */
 export const PUSH_TESTED = 'user.push_tested';
 /** MUT-434: which agents a person connected is theirs, not the profile's financial history. MUT-507: nor is their invoice inbox. */
-export const SESSION_ONLY_ACTIONS = [OWED_REDATED, PAYMENT_REDATED, FEATURE_GRANTED, FEATURE_REVOKED, AGENT_CONNECTED, AGENT_DISCONNECTED, AGENT_ACCESS_OFF, AGENT_ACCESS_ON, MCP_TOOL_CALLED, SESSIONS_REVOKED, PUSH_TESTED, ...INCOME_INVOICE_ACTIONS] as const;
+export const SESSION_ONLY_ACTIONS = [OWED_REDATED, PAYMENT_REDATED, FEATURE_GRANTED, FEATURE_REVOKED, AGENT_CONNECTED, AGENT_DISCONNECTED, AGENT_ACCESS_OFF, AGENT_ACCESS_ON, MCP_TOOL_CALLED, MCP_WRITE_COUNTED, SESSIONS_REVOKED, PUSH_TESTED, ...INCOME_INVOICE_ACTIONS] as const;
 
 /** /v1/audit — the organization's financial history for API keys (M6 brief §2). */
 export function auditRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {

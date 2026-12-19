@@ -4445,6 +4445,7 @@ export class PrismaLedgerStore implements LedgerStore {
       });
       return toPage(rows.map(toAuditEvent), page);
     },
+    countSince: (filter, since) => this.prisma.auditEvent.count({ where: { entityType: filter.entityType, entityId: filter.entityId, action: filter.action, createdAt: { gte: since } } }),
   };
 
   // MUT-992 (ADR-396): payroll's files share the table; `attachments` never reads or changes a payroll kind (API_FILE).

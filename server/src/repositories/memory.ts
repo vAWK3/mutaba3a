@@ -5206,6 +5206,8 @@ export class MemoryLedgerStore implements LedgerStore {
         ),
         page,
       ),
+    countSince: async (filter, since) =>
+      this.events.filter((e) => e.entityType === filter.entityType && e.entityId === filter.entityId && e.action === filter.action && e.createdAt.getTime() >= since.getTime()).length,
   };
 
   readonly attachments: AttachmentRepository = {

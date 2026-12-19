@@ -891,6 +891,8 @@ const envSchema = z.object({
   PERIOD_PACK_CONCURRENCY: z.coerce.number().int().min(1).max(20).default(3),
   // MUT-436 (review D3/D5): an agent may add to the inbox only once the phone decodes 'mcp' and its minimum build is raised.
   MCP_INBOX_WRITES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-2236: writes one OAuth grant may make in any 24 hours (add_expense, file_inbox_entry, start_receipt_upload). 0 refuses every write. */
+  MCP_WRITES_PER_GRANT_PER_DAY: z.coerce.number().int().min(0).max(10_000).default(50),
   /**
    * MUT-361 (ADR-181 D7): the lapse gate — a READ_ONLY profile refuses session writes and a LOCKED one everything but
    * the records export (billing/gate.ts). On unless exactly "false": the operator's kill switch, e.g. while a pilot user
