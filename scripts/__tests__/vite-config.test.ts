@@ -300,6 +300,10 @@ describe('vite.config', () => {
       expect(files['robots.txt']).toContain('Sitemap: https://example.com/sitemap.xml');
       expect(files['sitemap.xml']).toContain('<loc>https://example.com/en/privacy</loc>');
       expect(files['sitemap.xml']).not.toContain('2026-10-26');
+      // MUT-2262: the home has Hebrew, the legal pages do not
+      expect(files['sitemap.xml']).toContain('<loc>https://example.com/he/</loc>');
+      expect(files['sitemap.xml']).not.toContain('/he/privacy');
+      expect(files['sitemap.xml']).not.toContain('/he/terms');
       expect(files['404.html']).toContain(ar.landing.seo.notFound.title);
       expect(() => seoFileSources('http://example.com', [])).toThrow(/MUTABA3A_PUBLIC_ORIGIN/);
     });
@@ -328,7 +332,11 @@ describe('vite.config', () => {
       expect(files['he/404.html']).toContain('lang="he"');
       expect(files['he/404.html']).toContain('href="/he/help"');
       expect(files['404.html']).toContain('info@mtb3a.com');
-      expect(seoFileSources('https://example.com', [])['he/404.html']).toContain('href="/"');
+      // MUT-2262: the Hebrew home exists, so a Hebrew 404 always leads to it; the help link needs Hebrew help pages
+      expect(files['he/404.html']).toContain('href="/he/"');
+      const noHelp = seoFileSources('https://example.com', [])['he/404.html'];
+      expect(noHelp).toContain('href="/he/"');
+      expect(noHelp).not.toContain('href="/he/help"');
     });
   });
 

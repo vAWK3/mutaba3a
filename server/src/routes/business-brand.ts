@@ -5,6 +5,7 @@ import { defaultBusinessBrand } from '../business-brand/defaults.js';
 import { readBusinessBrand } from '../business-brand/read.js';
 import { BusinessBrandSchema, UpdateBusinessBrandRequestSchema } from '../business-brand/schemas.js';
 import { applyBrandPatch } from '../business-brand/update.js';
+import { validationError } from '../agreements/compose.js';
 import { ApiError } from '../errors.js';
 import { brandImportPending, managedByOf } from '../issuing/managed-by.js';
 import { isBusinessProfile, notOwner, ownsProfile } from '../personal-profile.js';
@@ -22,8 +23,8 @@ import { versionMismatch } from './shared.js';
  *   PUT /v1/business-brand   the profile's owners (a Malafat firm's Partners); If-Match = `version`
  *
  * What other routes own is read here and written there: Business details (identity), PUT /v1/issuer (contacts),
- * PUT /v1/issuer/defaults (letterhead), the image routes. PUT writes only the brand's own fields and never the page
- * layout (D3: stored, not shown). Malafat's delegated token is not accepted (PRINCIPAL_NOT_ACCEPTED): branding is edited
+ * PUT /v1/issuer/defaults (letterhead), the image routes. PUT writes only the brand's own fields, the page layout among
+ * them while PAGE_LAYOUT is on (MUT-2298, ADR-700). Malafat's delegated token is not accepted (PRINCIPAL_NOT_ACCEPTED): branding is edited
  * in MTB3A.
  */
 export const BUSINESS_BRAND_PATH = '/v1/business-brand';
@@ -62,7 +63,7 @@ export function businessBrandRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Issuing'],
       summary: 'Change the business profile’s brand (MUT-1883)',
       description:
-        'A partial update of the brand’s own fields (a field left out keeps its value; null clears it): `brandColor`, `documentLanguages`, `locales`, `socialLinks`, `replyToEmail`, `disclaimer`. Contacts, letterhead and images have their own routes; `pageLayout` is not taken (D3). If-Match is the `version` read (0 before the first save): a stale one is 409 VERSION_MISMATCH. The profile’s owners only (a Malafat firm’s Partners): anyone else is 403 READ_ONLY_PROFILE. While a brand pack from Malafat’s retired push is kept: 409 BRAND_IMPORT_PENDING. Audited (`business_brand.saved`); every connected partner app gets `business_identity.changed`. Since 1.457.0-mut1883.',
+        'A partial update of the brand’s own fields (a field left out keeps its value; null clears it): `brandColor`, `documentLanguages`, `locales`, `socialLinks`, `replyToEmail`, `disclaimer`, `pageLayout` (MUT-2298: the whole layout marks it customised; null resets it to the defaults; 422 PAGE_LAYOUT_OFF while the page layout is off). Contacts, letterhead and images have their own routes. If-Match is the `version` read (0 before the first save): a stale one is 409 VERSION_MISMATCH. The profile’s owners only (a Malafat firm’s Partners): anyone else is 403 READ_ONLY_PROFILE. While a brand pack from Malafat’s retired push is kept: 409 BRAND_IMPORT_PENDING. Audited (`business_brand.saved`); every connected partner app gets `business_identity.changed`. Since 1.457.0-mut1883.',
       security: PERSON,
       middleware: [requireScope('issuing:write')] as const,
       request: { body: { required: true, content: { 'application/json': { schema: UpdateBusinessBrandRequestSchema } } } },
@@ -71,13 +72,15 @@ export function businessBrandRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         403: errorResponse('READ_ONLY_PROFILE (NOT_OWNER), INSUFFICIENT_SCOPE'),
         404: errorResponse('Not a business profile'),
         409: errorResponse('VERSION_MISMATCH (details.currentVersion), BRAND_IMPORT_PENDING'),
-        422: errorResponse('VALIDATION_FAILED: If-Match, or a field (details.field)'),
+        422: errorResponse('VALIDATION_FAILED: If-Match, or a field (details.field); PAGE_LAYOUT_OFF'),
       },
     }),
     async (c) => {
       const organization = profileOf(c);
       const { user, membershipRole } = sessionAuth(c);
       if (!ownsProfile(organization, user.id, membershipRole)) throw notOwner();
+      const body = c.req.valid('json');
+      if (body.pageLayout !== undefined && !c.get('pageLayout')) throw validationError('PAGE_LAYOUT_OFF', 'The page layout is not available yet', { field: 'pageLayout' });
       const raw = c.req.header('if-match') ?? '';
       const expectedVersion = Number(raw.trim().replace(/^"|"$/g, ''));
       if (raw.trim() === '' || !Number.isInteger(expectedVersion) || expectedVersion < 0) throw new ApiError('VALIDATION_FAILED', 'If-Match must be the version you read', { field: 'If-Match' });
@@ -85,7 +88,7 @@ export function businessBrandRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const [stored, issuer] = await Promise.all([store.businessBrand.get(organization.id), store.issuing.getIssuer(organization.id)]);
       const current = stored ?? defaultBusinessBrand(organization.id, issuer?.defaultLanguage ?? null);
       if (current.version !== expectedVersion) throw versionMismatch(current.version);
-      const { brand, changed } = applyBrandPatch(current, c.req.valid('json'));
+      const { brand, changed } = applyBrandPatch(current, body);
       const now = c.get('now')();
       const audit = [{ organizationId: organization.id, actorType: 'USER' as const, actorId: user.id, action: 'business_brand.saved', entityType: 'business_brand', entityId: organization.id, metadata: { fields: changed }, requestId: c.get('requestId') }];
       const result = await store.businessBrand.save({ brand, expectedVersion, at: now, audit });

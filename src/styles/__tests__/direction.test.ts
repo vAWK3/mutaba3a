@@ -119,7 +119,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   // MUT-570: the issue drawer. Numbers, dates and the reference (B); line descriptions and notes in any script (D)
   // MUT-643: + the refund reference. MUT-1967: + the picked client's number under the field.
   // MUT-1975: + a quote's difference amount and its share input (B); the outcome note (D)
-  'src/hosted/components/IssueDocumentDrawer.tsx': { ltr: 9, auto: 4 }, // MUT-2171: the delivery note's footer number (auto) and its First number field (ltr)
+  'src/hosted/components/IssueDocumentDrawer.tsx': { ltr: 10, auto: 3 }, // MUT-2171: the delivery note's footer number (auto) and its First number field (ltr); MUT-2217: the customer's order number (B), and a line's description moved to LineDescription (D)
   'src/hosted/components/issuing/DeliveryNoteFields.tsx': { auto: 3, ltr: 3 }, // MUT-2171: address, description and unit are typed in any script (D); quantity, price and the exit time are digits (B)
   'src/hosted/pages/views/issued/DeliveryNoteBlock.tsx': { auto: 3, ltr: 1 }, // MUT-2171: the address, the quantities with their typed units and the cancel reason (D); the exit time is digits (B)
   'src/hosted/pages/views/issued/DeliveryNoteMonthLine.tsx': { auto: 1 }, // MUT-2171: the month line mixes a count, digits and typed units (D)
@@ -293,6 +293,24 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/form-101/steps/DeclarationStep.tsx': { auto: 1, ltr: 1, rtl: 1 },
   'src/hosted/pages/form-101/steps/FieldControls.tsx': { ltr: 1 },
   'src/hosted/pages/form-101/steps/RenderedPart.tsx': { auto: 1 },
+  // MUT-2005 / MUT-2217 / MUT-2252 / MUT-2253 / MUT-2274: the iCount-study pieces, entity homes and how-to-pay: numbers, links and amounts read left to right (B); names, descriptions and notes the person typed are text in any script (D)
+  'src/hosted/components/cheques/BounceDrawer.tsx': { ltr: 2 }, // MUT-2005: the cheque number and the bank fee amount (B)
+  'src/hosted/components/issuing/LineDescription.tsx': { auto: 2 }, // MUT-2217: a line's description input and the price-list option names (D)
+  'src/hosted/components/issuing/SaveForNextSheet.tsx': { auto: 1 }, // MUT-2217: a line's description (D)
+  'src/hosted/components/papers/PaperEditDrawer.tsx': { auto: 1 }, // MUT-2224: the file name (D)
+  'src/hosted/components/paymentAccounts/PaymentAccountsSection.tsx': { auto: 1 }, // MUT-2252: an entry's vendor or title (D)
+  'src/hosted/components/reminders/RemindDrawer.tsx': { auto: 2, ltr: 2 }, // MUT-2005: the document number and the message text (D); the payment link and the phone or email being added (B)
+  'src/hosted/components/repeat/RepeatFields.tsx': { ltr: 1 }, // MUT-2219: the repeat count (B)
+  'src/hosted/components/transfer/ContactImportSection.tsx': { auto: 3 }, // MUT-2005: a file's column header and a contact's name, text from the person's own file (D)
+  'src/hosted/pages/business-paper-link/BusinessPaperLinkPage.tsx': { rtl: 1, ltr: 1 }, // MUT-2224: the public paper reads in the link's language, whatever the portal's (as the statement link)
+  'src/hosted/pages/expenses/VendorPage.tsx': { auto: 2, ltr: 3 }, // MUT-2251: the vendor's entry titles and category (D); registration number, phone and email (B)
+  'src/hosted/pages/home/LateToPayCard.tsx': { auto: 1 }, // MUT-2085: a customer's name (D)
+  'src/hosted/pages/price-list/PriceItemDrawer.tsx': { ltr: 2, rtl: 1, auto: 1 }, // MUT-2217: an item's name in its own language (English ltr, Arabic and Hebrew rtl; two literal branches, none computed), its price (B), its unit (D)
+  'src/hosted/pages/price-list/PriceListPage.tsx': { auto: 3 }, // MUT-2217: a suggestion's description, the search box and an item's names (D)
+  'src/hosted/pages/quote-link/QuoteLinkPage.tsx': { rtl: 1, ltr: 1, auto: 1 }, // MUT-2010: the public quote reads in the link's language, whatever the portal's (as the statement link); the customer's typed name (D)
+  'src/hosted/pages/views/ClientMatters.tsx': { auto: 2 }, // MUT-2253: a matter's name and an entry's title (D)
+  'src/hosted/pages/views/issued/QuoteAcceptBlock.tsx': { ltr: 1, auto: 1 }, // MUT-2010: the quote link's address (B); the name the business marks it accepted by (D)
+  'src/pages/landing/site/Calculators.tsx': { ltr: 6 }, // site tools: the amount and date inputs and the shekel results (B)
 };
 
 /**

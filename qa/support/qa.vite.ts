@@ -1,4 +1,5 @@
-import { defineConfig, mergeConfig, type ConfigEnv, type UserConfig } from 'vite';
+import { realpathSync } from 'node:fs';
+import { defineConfig, mergeConfig, searchForWorkspaceRoot, type ConfigEnv, type UserConfig } from 'vite';
 import base from '../../vite.config';
 
 /**
@@ -8,10 +9,17 @@ import base from '../../vite.config';
  * or loaded chunks from two optimiser generations (two Reacts: "Cannot read properties of null (reading
  * 'useState')" on every second run). Each server gets its own cache, named by QA_VITE_ROLE, and ignores the
  * run's own files (qa/runs) and what the other apps build or write (qa/.state).
+ *
+ * In a linked worktree whose node_modules is a symlink to the main checkout's, the real files sit outside the
+ * worktree, so Vite refused them: `?url` imports came back as raw source (pdf.js: "Invalid `workerSrc` type", every
+ * PDF preview "didn't load") and fonts 403'd. fs.allow adds node_modules' real path beside the usual root.
  */
 export default defineConfig((env: ConfigEnv) =>
   mergeConfig((base as unknown as (env: ConfigEnv) => UserConfig)(env), {
     cacheDir: `node_modules/.vite-qa-${process.env.QA_VITE_ROLE ?? 'default'}`,
-    server: { watch: { ignored: ['**/qa/runs/**', '**/qa/.state/**'] } },
+    server: {
+      watch: { ignored: ['**/qa/runs/**', '**/qa/.state/**'] },
+      fs: { allow: [searchForWorkspaceRoot(process.cwd()), realpathSync('node_modules')] },
+    },
   }),
 );

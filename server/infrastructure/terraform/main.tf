@@ -67,42 +67,9 @@ locals {
   moments_goals_job = "mutaba3a-moments-goals${local.suffix}"
   moments_learn_job = "mutaba3a-moments-learn${local.suffix}"
   # MUT-1002 (ADR-385): the opt-in daily check-in, every 15 minutes.
-  daily_checkin_sweep_job = "mutaba3a-daily-checkin-sweep${local.suffix}"
+  daily_checkin_sweep_job   = "mutaba3a-daily-checkin-sweep${local.suffix}"
   business_papers_sweep_job = "mutaba3a-business-papers-sweep${local.suffix}"
-  # MUT-2012 (ADR-656): business papers, daily at 07:00 UTC (outside quiet hours in Israel): the expiry reminders (30 and
-# 7 days before, and on lapse; each once per paper and expiry) and the removal of versions older than 30 days. Only with
-# business_papers; a retry or a second run sends nothing twice. Epic MUT-2005: always scheduled, since the operator's
-# `business_papers` grant opens papers to one owner while the flag is off; the job reminds only where the flag or the
-# owner's grant says so.
-resource "google_cloud_scheduler_job" "business_papers_sweep" {
-  count = 1
-
-  project          = var.project_id
-  name             = local.business_papers_sweep_job
-  region           = var.region
-  description      = "Business paper expiry reminders and old-version removal (MUT-2012)."
-  schedule         = "0 7 * * *"
-  time_zone        = "Etc/UTC"
-  attempt_deadline = "180s"
-  paused           = local.scheduler_paused
-
-  retry_config {
-    retry_count = 1
-  }
-
-  http_target {
-    http_method = "POST"
-    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/business-papers/sweep"
-    headers = {
-      "X-Job-Token"  = random_password.job_token.result
-      "Content-Type" = "application/json"
-    }
-  }
-
-  depends_on = [google_project_service.apis]
-}
-
-# MUT-1374 (ADR-476): the support desk's reply-clock sweep, every 10 minutes.
+  # MUT-1374 (ADR-476): the support desk's reply-clock sweep, every 10 minutes.
   support_sweep_job  = "mutaba3a-support-sweep${local.suffix}"
   support_weekly_job = "mutaba3a-support-weekly${local.suffix}"
   # MUT-419: the daily trial reminders need mail, Stripe (their Subscribe links) and the lapse gate (what they announce).
@@ -1496,6 +1463,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2298 (epic MUT-2105): the page layout is editable; off = PUT /v1/business-brand refuses `pageLayout`.
+        dynamic "env" {
+          for_each = var.page_layout ? { PAGE_LAYOUT = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-469 (ADR-527): the welcome mail; off = "your password is set" and "your account is ready" go as before.
         dynamic "env" {
           for_each = var.welcome_mail_enabled ? { WELCOME_MAIL = "true" } : {}
@@ -2698,4 +2673,37 @@ resource "google_service_account_iam_member" "api_signs_as_itself" {
   service_account_id = google_service_account.api.name
   role               = "roles/iam.serviceAccountTokenCreator"
   member             = "serviceAccount:${google_service_account.api.email}"
+}
+
+# MUT-2012 (ADR-656): business papers, daily at 07:00 UTC (outside quiet hours in Israel): the expiry reminders (30 and
+# 7 days before, and on lapse; each once per paper and expiry) and the removal of versions older than 30 days. Only with
+# business_papers; a retry or a second run sends nothing twice. Epic MUT-2005: always scheduled, since the operator's
+# `business_papers` grant opens papers to one owner while the flag is off; the job reminds only where the flag or the
+# owner's grant says so.
+resource "google_cloud_scheduler_job" "business_papers_sweep" {
+  count = 1
+
+  project          = var.project_id
+  name             = local.business_papers_sweep_job
+  region           = var.region
+  description      = "Business paper expiry reminders and old-version removal (MUT-2012)."
+  schedule         = "0 7 * * *"
+  time_zone        = "Etc/UTC"
+  attempt_deadline = "180s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 1
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/business-papers/sweep"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
 }

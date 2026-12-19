@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page and Font</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;700&family=Frank+Ruhl+Libre:wght@400;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Hebrew:wght@400;700&family=IBM+Plex+Sans:wght@400;700&family=Noto+Naskh+Arabic:wght@400;700&family=Noto+Sans+Arabic:wght@400;700&display=swap">
+<style>
+:root{
+  --canvas:#FCF6ED;--surface:#FFFCF7;--surface2:#F4F2FB;--line:#E6E2ED;--ink:#392F4B;--ink2:#564E68;
+  --primary:#795DBA;--primaryHover:#5E439E;--onPrimary:#FDF8F0;--lavender:#E0D7FF;--lavenderInk:#4D387E;
+  --mint:#BAEBD4;--mintInk:#00513E;--rose:#FFCED5;--roseInk:#742B35;--butter:#F6E8B3;--butterInk:#67450A;
+  --paper:#FFFFFF;--paperInk:#1f1a28;--shadow:0 8px 28px rgba(57,47,75,.14);--overlay:rgba(34,27,45,.35);
+  --font:"Noto Sans Arabic","IBM Plex Sans Hebrew","Assistant",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --canvas:#221B2D;--surface:#2E273C;--surface2:#3B334C;--line:#4B435A;--ink:#F4EEE4;--ink2:#BAB3C8;--primary:#BCA9F7;--primaryHover:#C8B7FF;--onPrimary:#2B1F3F;
+  --lavender:#453A64;--lavenderInk:#DBCEFF;--mint:#134E39;--mintInk:#A5E9CA;--rose:#62313A;--roseInk:#FFC2CB;--butter:#57451E;--butterInk:#F0DE99;
+  --paper:#F6F1E8;--shadow:0 8px 28px rgba(0,0,0,.45);--overlay:rgba(0,0,0,.55);
+}}
+:root[data-theme="dark"]{
+  --canvas:#221B2D;--surface:#2E273C;--surface2:#3B334C;--line:#4B435A;--ink:#F4EEE4;--ink2:#BAB3C8;--primary:#BCA9F7;--primaryHover:#C8B7FF;--onPrimary:#2B1F3F;
+  --lavender:#453A64;--lavenderInk:#DBCEFF;--mint:#134E39;--mintInk:#A5E9CA;--rose:#62313A;--roseInk:#FFC2CB;--butter:#57451E;--butterInk:#F0DE99;
+  --paper:#F6F1E8;--shadow:0 8px 28px rgba(0,0,0,.45);--overlay:rgba(0,0,0,.55);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.45}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:inherit}
+button[disabled]{opacity:.45;cursor:not-allowed}
+button:active:not([disabled]){transform:scale(.97);transition:transform 100ms ease-out}
+button:focus-visible,input:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+.wrap{max-width:1440px;margin:0 auto;padding:0 16px 40px}
+.bar{position:sticky;top:0;z-index:40;background:var(--canvas);padding:10px 0;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.bar h1{font-size:17px;margin:0;font-weight:700}
+.seg{display:inline-flex;background:var(--surface2);border-radius:999px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{padding:6px 12px;border-radius:999px;font-size:13px;min-height:32px}
+.seg button[aria-pressed="true"]{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.15);font-weight:700}
+.lbl{font-size:12px;color:var(--ink2)}
+.grp{display:inline-flex;align-items:center;gap:6px}
+.rec{font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--mint);color:var(--mintInk);margin-inline-start:4px}
+.thesis{margin:14px 0 6px;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:14px;direction:ltr;text-align:left;font-family:"IBM Plex Sans",system-ui,sans-serif}
+.thesis b{font-size:15px}.thesis p{margin:4px 0 0;font-size:13px;color:var(--ink2)}
+.stage{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap;margin-top:12px}
+.cap{font-size:12px;color:var(--ink2);margin:0 0 6px;font-weight:700;direction:ltr;text-align:left;font-family:"IBM Plex Sans",system-ui,sans-serif}
+.desk{width:min(980px,100%);height:660px;border:1px solid var(--line);border-radius:14px;overflow:hidden;position:relative;background:var(--canvas);box-shadow:var(--shadow)}
+.phone{width:393px;max-width:100%;height:852px;border:10px solid #15111c;border-radius:48px;overflow:hidden;position:relative;background:var(--canvas);box-shadow:var(--shadow)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+.ic{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 3px;border:1px dashed var(--ink2);border-radius:5px;font-size:8px;line-height:1;color:var(--ink2);font-family:"IBM Plex Sans",sans-serif;direction:ltr;flex:none}
+.slot{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:1px dashed var(--roseInk);border-radius:8px;font-size:7px;text-align:center;color:var(--roseInk);line-height:1.05;flex:none;font-family:"IBM Plex Sans",sans-serif;direction:ltr}
+/* portal */
+.chrome{display:flex;align-items:center;gap:8px;padding:10px 16px}
+.glass{background:var(--surface);border:1px solid var(--line);border-radius:999px;height:40px;display:inline-flex;align-items:center;gap:8px;padding:0 14px;font-size:13px;font-weight:700}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--primary);display:inline-block}
+.pill{display:flex;gap:2px;font-size:13px;font-weight:400;color:var(--ink2)}
+.pill span{padding:0 10px}
+.settings{display:grid;grid-template-columns:200px 1fr;gap:16px;padding:0 16px;height:calc(100% - 60px)}
+.slist{display:flex;flex-direction:column;gap:2px;font-size:13px}
+.slist .me{display:flex;gap:8px;align-items:center;font-weight:700;font-size:14px;margin:6px 0 10px}
+.logo{width:32px;height:32px;border-radius:50%;background:var(--paper);border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;font-size:10px;color:#4D387E;font-weight:700}
+.slist a{padding:9px 10px;border-radius:10px;color:var(--ink)}
+.slist a.on{background:var(--lavender);color:var(--lavenderInk);font-weight:700}
+.pane{overflow:auto;padding-bottom:20px;position:relative}
+.pane h2{font-size:20px;margin:4px 0 8px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px;font-size:14px}
+.tabs span{padding:8px 12px;color:var(--ink2)}
+.tabs span.on{color:var(--primaryHover);border-bottom:2px solid var(--primary);font-weight:700}
+.cols{display:grid;grid-template-columns:268px 1fr;gap:16px;align-items:start}
+.prevcol{position:sticky;top:0}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.flabel{font-size:13px;color:var(--ink2);margin-bottom:4px;display:block}
+.sw{display:flex;gap:6px}.sw i{width:22px;height:22px;border-radius:50%;display:inline-block;border:2px solid transparent}.sw i.on{border-color:var(--ink)}
+.ta{border:1px solid var(--line);background:var(--surface2);border-radius:12px;padding:8px 10px;font-size:13px;min-height:40px;color:var(--ink2)}
+.rowbtn{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.rowbtn .t{flex:1;font-weight:700;font-size:14px}.rowbtn .v{font-size:13px;color:var(--ink2)}
+.btn{min-height:40px;padding:0 16px;border-radius:999px;font-weight:700;font-size:14px;display:inline-flex;align-items:center;justify-content:center}
+.btn.p{background:var(--primaryHover);color:var(--onPrimary)}
+.btn.s{background:var(--surface2);color:var(--ink)}
+.btn.t{color:var(--primaryHover);padding:0 8px}
+:root[data-theme="dark"] .btn.p{background:var(--primary)}
+.saverow{display:flex;justify-content:flex-end;gap:8px}
+.note{font-size:13px;color:var(--ink2);background:var(--surface2);padding:8px 12px;border-radius:12px}
+.banner{font-size:13px;background:var(--butter);color:var(--butterInk);padding:10px 12px;border-radius:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.banner .btn{min-height:32px;font-size:13px}
+/* drawer */
+.scrim{position:absolute;inset:0;background:var(--overlay);z-index:10}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:880px;max-width:100%;background:var(--surface);z-index:11;display:flex;flex-direction:column;box-shadow:var(--shadow);animation:din 280ms cubic-bezier(.2,.9,.25,1)}
+[dir="rtl"] .drawer{animation-name:dinr}
+@keyframes din{from{transform:translateX(40px);opacity:.4}}
+@keyframes dinr{from{transform:translateX(-40px);opacity:.4}}
+@media (prefers-reduced-motion: reduce){.drawer,.sheet{animation:none!important}}
+.dhead{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line);font-weight:700;font-size:16px}
+.dbody{flex:1;overflow:auto;padding:16px 18px;display:grid;grid-template-columns:320px 1fr;gap:20px;align-items:start}
+.dfoot{display:flex;justify-content:space-between;align-items:center;padding:10px 18px;border-top:1px solid var(--line);background:var(--canvas)}
+.ctl{display:flex;flex-direction:column;gap:14px}
+.segc{display:inline-flex;background:var(--surface2);border-radius:12px;padding:3px;gap:2px}
+.segc button{padding:6px 14px;border-radius:9px;font-size:13px;min-height:34px}
+.segc button[aria-pressed="true"]{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.15);font-weight:700;color:var(--primaryHover)}
+:root[data-theme="dark"] .segc button[aria-pressed="true"]{color:var(--primary)}
+.fam{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.fam button{border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--surface);min-height:58px}
+.fam button[aria-pressed="true"]{border:2px solid var(--primary);background:var(--lavender);color:var(--lavenderInk)}
+.fam .fn{font-weight:700;font-size:15px;display:block}.fam .fs{font-size:12px;opacity:.85}
+.nin{display:inline-flex;align-items:center;gap:6px}
+.nin input{width:72px;height:36px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:10px;padding:0 8px;font-family:var(--mono);font-size:14px;direction:ltr;text-align:center}
+.nin input[disabled]{opacity:.7}
+.err{font-size:12px;color:var(--roseInk)}
+.mdiag{direction:ltr;position:relative;width:300px;height:210px;margin:6px auto 0}
+.mdiag .sheetpg{position:absolute;left:92px;top:36px;width:116px;height:140px;background:var(--paper);border:1px solid var(--line);border-radius:3px}
+.mdiag .sheetpg i{position:absolute;border:1px dashed var(--primary);inset:14px 12px 14px 12px}
+.mdiag .m{position:absolute;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--ink2)}
+.mdiag .mt{left:110px;top:-4px}.mdiag .mb{left:110px;bottom:-8px}.mdiag .mr{right:0;top:80px}.mdiag .ml{left:0;top:80px}
+.mdiag .m label{font-family:var(--font)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+/* preview + page */
+.pv{background:var(--surface2);border-radius:16px;padding:10px;display:flex;flex-direction:column;align-items:center;gap:8px;position:relative}
+.pv .meta{display:flex;justify-content:space-between;width:100%;align-items:center;gap:6px;font-size:11px;color:var(--ink2)}
+.pgc{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--butter);color:var(--butterInk)}
+.pgc:empty{display:none}
+.pg{background:#fff;color:var(--paperInk);box-shadow:0 2px 10px rgba(0,0,0,.18);position:relative;overflow:hidden;border-radius:2px;flex:none;transition:opacity 150ms}
+.pg .area{overflow:hidden;height:100%}
+.pg .mg{position:absolute;border:1px dashed rgba(121,93,186,.35);pointer-events:none}
+.pv.upd .pg{opacity:.8}
+.spin{position:absolute;top:12px;inset-inline-end:12px;width:14px;height:14px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--primary);animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.pfail{min-height:200px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:13px;color:var(--ink2);text-align:center}
+.pgnote{font-size:10px;color:var(--ink2);direction:ltr;font-family:"IBM Plex Sans",sans-serif}
+.pg h3,.pg h4{margin:0;font-weight:700}
+.pg table{width:100%;border-collapse:collapse}
+.pg td{padding:.15em 0;border-bottom:1px solid #e8e4ee;vertical-align:top}
+.pg td.a{text-align:end;white-space:nowrap}
+.pg .acc{height:.35em;background:#3E5C9A;margin:.4em 0 .6em}
+.toast{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--canvas);padding:10px 14px;border-radius:14px;font-size:13px;display:flex;gap:12px;align-items:center;z-index:30;white-space:nowrap}
+.toast button{color:var(--lavender);font-weight:700}
+/* phone */
+.status{height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font-size:13px;font-weight:700;direction:ltr}
+.nav{display:flex;align-items:center;gap:10px;padding:4px 14px 8px;min-height:44px}
+.nav .tt{font-size:17px;font-weight:700;flex:1;text-align:center}
+.nav .sp{width:44px}
+.pscroll{position:absolute;top:96px;bottom:0;left:0;right:0;overflow:auto;padding:0 14px 110px}
+.list{background:var(--surface);border-radius:16px;border:1px solid var(--line);overflow:hidden;margin-bottom:14px}
+.lrow{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 14px;border-bottom:1px solid var(--line);width:100%;font-size:15px}
+.lrow:last-child{border-bottom:0}
+.lrow .t{flex:1}.lrow .v{color:var(--ink2);font-size:13px}
+.lrow.col{flex-direction:column;align-items:stretch}
+.lrow.col .top{display:flex;justify-content:space-between;align-items:center}
+.ghead{font-size:13px;color:var(--ink2);margin:14px 4px 6px;display:flex;justify-content:space-between;align-items:center}
+input[type=range]{width:100%;accent-color:var(--primary);height:28px}
+.strip{background:var(--surface2);border-radius:16px;height:250px;overflow:hidden;display:flex;justify-content:center;padding-top:12px;position:relative;margin-bottom:12px;width:100%}
+.strip .pg{transform-origin:top center}
+.pin{position:absolute;bottom:0;left:0;right:0;padding:12px 14px 30px;background:linear-gradient(transparent,var(--canvas) 30%)}
+.pin .btn{width:100%;min-height:50px;font-size:16px}
+.sheetwrap{position:absolute;inset:0;z-index:20}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:22px 22px 0 0;padding:8px 16px 30px;box-shadow:var(--shadow);animation:sup 300ms cubic-bezier(.2,.9,.25,1)}
+@keyframes sup{from{transform:translateY(60%)}}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+.full{position:absolute;inset:0;background:#2a2433;z-index:25;display:flex;flex-direction:column;align-items:center;padding-top:50px;gap:10px;overflow:auto}
+.full .x{position:absolute;top:50px;inset-inline-end:14px;background:rgba(255,255,255,.9);border-radius:50%;width:44px;height:44px;display:flex;align-items:center;justify-content:center}
+.offp{font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--surface);color:var(--ink2);border:1px solid var(--line);position:absolute;top:8px;inset-inline-start:10px;z-index:2;display:inline-flex;gap:6px;align-items:center}
+.strip.off .pg{opacity:.5}
+.presets{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 8px}
+.preset{flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px;border-radius:14px;border:1px solid var(--line);background:var(--surface);font-size:12px;font-weight:700;min-width:92px}
+.preset[aria-pressed="true"]{border:2px solid var(--primary);background:var(--lavender);color:var(--lavenderInk)}
+.disc{display:flex;align-items:center;gap:8px;color:var(--primaryHover);font-weight:700;font-size:14px;min-height:44px}
+:root[data-theme="dark"] .disc,:root[data-theme="dark"] .btn.t{color:var(--primary)}
+.flagnote{direction:ltr;font-family:"IBM Plex Sans",sans-serif;font-size:11px;color:var(--roseInk);border:1px dashed var(--roseInk);border-radius:10px;padding:6px 8px}
+@media (max-width:760px){.dbody{grid-template-columns:1fr}.settings{grid-template-columns:1fr}.slist{display:none}.cols{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+(function () {
+  'use strict';
+  var root = document.getElementById('app');
+
+  var S = {
+    ar: {
+      title: 'الصفحة والخط', pageSize: 'حجم الصفحة', margins: 'الهوامش', top: 'أعلى', bottom: 'أسفل', right: 'يمين', left: 'يسار', cm: 'سم',
+      marginRange: 'من 0.5 إلى 5 سم', sizeRange: 'من 8 إلى 16', spacingRange: 'من 1.0 إلى 2.0',
+      bodyFont: 'خط النص', headingFont: 'خط العناوين', textSize: 'حجم الخط', lineSpacing: 'تباعد الأسطر', headingSize: 'حجم العناوين',
+      COMPACT: 'مدمج', STANDARD: 'قياسي', FORMAL: 'رسمي', def: 'افتراضي', reset: 'إعادة الضبط', resetDone: 'عاد إلى الافتراضي', undo: 'تراجع',
+      save: 'حفظ', saved: 'حُفظ', cancel: 'إلغاء', readOnly: 'التعديل للمالك فقط', conflict: 'حفظ شخص آخر تغييرات قبل قليل.',
+      keepMine: 'حفظ تغييراتي', showSaved: 'عرض المحفوظ', previewFailed: 'تعذّر عرض المعاينة.', retry: 'إعادة المحاولة', offline: 'بلا اتصال',
+      pages2: 'صفحتان', preview: 'معاينة', adjust: 'تعديل', custom: 'مخصّص', done: 'تم',
+      pLetterhead: 'ورق بترويسة', pLarger: 'خط أكبر', pOne: 'صفحة واحدة',
+      branding: 'الهوية التجارية', tIdentity: 'الهوية', tDocuments: 'المستندات', tMail: 'البريد', tInvoicing: 'الفوترة',
+      sDetails: 'بيانات المصلحة', sMembers: 'الأعضاء', sAccountant: 'المحاسب', back: 'الملفات',
+      style: 'النمط', PROFESSIONAL: 'احترافي', MODERN: 'عصري', MINIMAL: 'بسيط', colour: 'اللون', footer: 'ملاحظة التذييل', disclaimer: 'إخلاء المسؤولية',
+      ink: 'لون الحبر', black: 'أسود', docLang: 'لغة المستندات', invoicing: 'الفوترة', inv: 'فاتورة ضريبية', rcpt: 'إيصال', req: 'طلب دفع',
+      home: 'الرئيسية', income: 'الدخل', expenses: 'المصاريف', customers: 'الزبائن', terms: 'مدة السداد بالأيام', vatInc: 'الأسعار تشمل ضريبة القيمة المضافة'
+    },
+    en: {
+      title: 'Page and font', pageSize: 'Page size', margins: 'Margins', top: 'Top', bottom: 'Bottom', right: 'Right', left: 'Left', cm: 'cm',
+      marginRange: 'From 0.5 to 5 cm', sizeRange: 'From 8 to 16', spacingRange: 'From 1.0 to 2.0',
+      bodyFont: 'Body font', headingFont: 'Heading font', textSize: 'Text size', lineSpacing: 'Line spacing', headingSize: 'Heading size',
+      COMPACT: 'Compact', STANDARD: 'Standard', FORMAL: 'Formal', def: 'Default', reset: 'Reset', resetDone: 'Back to default', undo: 'Undo',
+      save: 'Save', saved: 'Saved', cancel: 'Cancel', readOnly: 'Only an owner can edit', conflict: 'Someone else saved changes just now.',
+      keepMine: 'Save mine', showSaved: 'Show saved', previewFailed: "Couldn't show the preview.", retry: 'Try again', offline: 'Offline',
+      pages2: '2 pages', preview: 'Preview', adjust: 'Adjust', custom: 'Custom', done: 'Done',
+      pLetterhead: 'Letterhead paper', pLarger: 'Larger text', pOne: 'One page',
+      branding: 'Branding', tIdentity: 'Identity', tDocuments: 'Documents', tMail: 'Mail', tInvoicing: 'Invoicing',
+      sDetails: 'Business details', sMembers: 'Members', sAccountant: 'Accountant', back: 'Profiles',
+      style: 'Style', PROFESSIONAL: 'Professional', MODERN: 'Modern', MINIMAL: 'Minimal', colour: 'Colour', footer: 'Footer note', disclaimer: 'Disclaimer',
+      ink: 'Ink', black: 'Black', docLang: 'Document language', invoicing: 'Invoicing', inv: 'Tax invoice', rcpt: 'Receipt', req: 'Payment request',
+      home: 'Home', income: 'Income', expenses: 'Expenses', customers: 'Customers', terms: 'Payment terms, in days', vatInc: 'Prices include VAT'
+    }
+  };
+
+  var FAM = {
+    sans: { name: 'Assistant', css: "'Assistant','Noto Sans Arabic','IBM Plex Sans Hebrew',sans-serif" },
+    serif: { name: 'Frank Ruhl', css: "'Frank Ruhl Libre','Noto Naskh Arabic',serif" },
+    plex: { name: 'IBM Plex', css: "'IBM Plex Sans','IBM Plex Sans Hebrew','Noto Sans Arabic',sans-serif" }
+  };
+  var HS = { COMPACT: 1.25, STANDARD: 1.55, FORMAL: 1.9 };
+  var DEFAULT = { pageSize: 'A4', mt: 1.4, mb: 1.4, mr: 1.4, ml: 1.4, body: 'sans', head: 'sans', size: 9.5, lh: 1.3, hs: 'STANDARD' };
+  var PRESETS = {
+    def: DEFAULT,
+    pLetterhead: { pageSize: 'A4', mt: 5.0, mb: 2.0, mr: 1.4, ml: 1.4, body: 'sans', head: 'sans', size: 9.5, lh: 1.3, hs: 'STANDARD' },
+    pLarger: { pageSize: 'A4', mt: 1.6, mb: 1.6, mr: 1.6, ml: 1.6, body: 'sans', head: 'sans', size: 11, lh: 1.5, hs: 'STANDARD' },
+    pOne: { pageSize: 'A4', mt: 1.0, mb: 1.0, mr: 1.0, ml: 1.0, body: 'sans', head: 'sans', size: 8.5, lh: 1.15, hs: 'COMPACT' }
+  };
+
+  var PERSONA = {
+    sader: {
+      label: 'Sader-like law firm (Malafat firm, imported layout)',
+      saved: { pageSize: 'A4', mt: 4.5, mb: 2.5, mr: 2.5, ml: 2.0, body: 'serif', head: 'serif', size: 11, lh: 1.4, hs: 'FORMAL' }, customised: true,
+      theirs: { pageSize: 'A4', mt: 3.0, mb: 2.5, mr: 2.5, ml: 2.0, body: 'serif', head: 'serif', size: 11, lh: 1.4, hs: 'FORMAL' },
+      ar: { name: 'مكتب صادر وشركاه – محاماة', short: 'صادر وشركاه', addr: 'شارع يافا 33، حيفا · 04-8523310', reg: 'شركة 514327781', cust: 'شركة الجليل للإنشاءات م.ض.', custAddr: 'المنطقة الصناعية، كرمئيل', no: '2026-0147', date: '18 كانون الأول 2026',
+        lines: [['أتعاب استشارة قانونية – تشرين الثاني', '4,500.00'], ['تمثيل في محكمة الصلح – ملف 1182/26', '7,800.00'], ['صياغة عقد إيجار تجاري', '2,200.00'], ['مراجعة اتفاقية مقاول فرعي', '1,350.00']],
+        sub: '15,850.00', vat: '2,853.00', total: '18,703.00', bank: 'بنك هبوعليم · فرع 612 · حساب 284117', note: 'يُرجى ذكر رقم الفاتورة عند التحويل.', ink: '#2A2A2A', initials: 'ص' },
+      en: { name: 'Sader & Partners, Law Office', short: 'Sader & Partners', addr: '33 Jaffa St, Haifa · 04-8523310', reg: 'Company 514327781', cust: 'Galilee Construction Ltd', custAddr: 'Industrial Zone, Karmiel', no: '2026-0147', date: '18 December 2026',
+        lines: [['Legal consultation fees – November', '4,500.00'], ['Magistrates’ Court representation – file 1182/26', '7,800.00'], ['Drafting a commercial lease', '2,200.00'], ['Subcontractor agreement review', '1,350.00']],
+        sub: '15,850.00', vat: '2,853.00', total: '18,703.00', bank: 'Bank Hapoalim · Branch 612 · Account 284117', note: 'Please quote the invoice number with your transfer.', ink: '#2A2A2A', initials: 'S&P' }
+    },
+    rana: {
+      label: 'Small Arabic freelancer (never customised)',
+      saved: DEFAULT, customised: false,
+      theirs: { pageSize: 'A4', mt: 1.4, mb: 1.4, mr: 1.4, ml: 1.4, body: 'sans', head: 'sans', size: 10.5, lh: 1.3, hs: 'STANDARD' },
+      ar: { name: 'رنا خوري – تصميم', short: 'رنا خوري', addr: 'شارع بولس السادس، الناصرة · 052-7714093', reg: 'مرخّص 038561247', cust: 'مطعم بيت الزيتون', custAddr: 'السوق القديم، عكا', no: '2026-0032', date: '17 كانون الأول 2026',
+        lines: [['تصميم هوية بصرية – شعار وألوان', '3,200.00'], ['قائمة طعام مطبوعة – 40 نسخة', '960.00'], ['منشورات إنستغرام – كانون الأول', '1,400.00']],
+        sub: '5,560.00', vat: '1,000.80', total: '6,560.80', bank: 'بنك لئومي · فرع 948 · حساب 51230', note: 'شكرًا لتعاملكم معنا.', ink: '#795DBA', initials: 'ر' },
+      en: { name: 'Rana Khoury Design', short: 'Rana Khoury', addr: 'Paul VI St, Nazareth · 052-7714093', reg: 'Licensed dealer 038561247', cust: 'Beit al-Zaytoun Restaurant', custAddr: 'Old Market, Akko', no: '2026-0032', date: '17 December 2026',
+        lines: [['Brand identity – logo and colours', '3,200.00'], ['Printed menu – 40 copies', '960.00'], ['Instagram posts – December', '1,400.00']],
+        sub: '5,560.00', vat: '1,000.80', total: '6,560.80', bank: 'Bank Leumi · Branch 948 · Account 51230', note: 'Thank you for your business.', ink: '#795DBA', initials: 'R' }
+    }
+  };
+
+  var THESIS = {
+    A: { t: 'A · A focused drawer', rec: true,
+      p: ['Thesis: one row in the Documents tab ("Page and font · Default ›") opens a wide drawer, the live server-PDF preview beside the controls, with Reset, Cancel and Save. Phone: the row opens its own screen, a preview strip on top, rows opening sheets.',
+        'Best at: one place, one scope: Reset and Cancel mean "this layout"; the tab stays as short as today; a clear "opened" moment. Costs: a second preview over the tab\'s own; DESIGN.md\'s wide-drawer rule must widen to "a preview beside a form"; one extra click.',
+        'Learns from: Green Invoice (sample document beside the form), Stripe (A4 / Letter only), Wafeq (separate heading and text size). Apple: Simplicity (rare setting one level deeper), Spatial consistency (drawer and screen return to their row), Grouping & mapping (margin fields at their sides of the page), Agency (Undo on Reset).'] },
+    B: { t: 'B · In place, one preview', rec: false,
+      p: ['Thesis: the nine controls are a group inside the Documents tab under the letterhead, sharing the tab\'s existing preview and its one Save. Phone: the group sits in the Invoicing defaults screen; Preview opens the PDF on demand.',
+        'Best at: letterhead and page judged together; no new surface; fewest clicks. Costs: a long tab; one Save over two records (issuer letterhead + brand layout) makes a 409 hard to explain; Reset sits among unrelated fields; the phone preview is not live; the "opened" event is weak.',
+        'Learns from: Qoyod (global print settings page), Zoho Inventory (four margins in invoice settings). Apple: Familiarity (where the letterhead already is), but it breaks Simplicity, not minimalism ("burying everything in one place looks minimal but isn\'t simple").'] },
+    C: { t: 'C · Start from the outcome', rec: false,
+      p: ['Thesis: four presets drawn as real page thumbnails (Default, Letterhead paper = top 5 cm, Larger text = 11 pt / 1.5, One page = 8.5 pt / 1.15 / 1 cm), "Adjust" reveals the same controls. Phone: a carousel of the four, Adjust below.',
+        'Best at: the four jobs in the Shape become four taps; nobody needs to know cm or pt. Costs: preset values are undecided product calls (a firm\'s printed header height varies, so Letterhead almost always needs Adjust); a "Custom" state; four more renders; the Shape puts the letterhead preset in Later, so this adds scope.',
+        'Learns from: Wafeq and Qoyod ready-made templates, Zoho template gallery. Apple: Purpose and Simplicity (decisions removed), but Familiarity and Responsibility suffer (a preset silently changes several numbers and can push an invoice to a second page).'] }
+  };
+
+  var st = {
+    alt: 'A', lang: 'ar', theme: 'light', persona: 'rana', role: 'owner', cond: 'normal',
+    saved: null, customised: false, draft: null, dOpen: false, banner: null, err: {}, toast: null, prevSaved: null, prevCustom: false,
+    ph: 'list', sheet: null, full: false, adjust: false, upd: false, sample: 'inv', bOpen: true
+  };
+  function loadPersona() {
+    var p = PERSONA[st.persona];
+    st.saved = copy(p.saved); st.customised = p.customised; st.draft = copy(p.saved);
+    st.dOpen = false; st.banner = null; st.err = {}; st.toast = null; st.ph = 'list'; st.sheet = null; st.full = false; st.adjust = false;
+  }
+  function copy(o) { return JSON.parse(JSON.stringify(o)); }
+  function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+  function t(k) { return (S[st.lang] && S[st.lang][k]) || k; }
+  function P() { return PERSONA[st.persona][st.lang]; }
+  function ro() { return st.role === 'bookkeeper'; }
+  function dirty() { return !same(st.draft, st.saved); }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function fmt(n, d) { return Number(n).toFixed(d); }
+  function ic(name) { return '<span class="ic" aria-hidden="true">' + name + '</span>'; }
+  function summary(L, custom) {
+    if (!custom) return t('def');
+    return (L.pageSize === 'A4' ? 'A4' : 'Letter') + ' · ' + FAM[L.body].name + ' ' + fmt(L.size, L.size % 1 ? 1 : 0) + ' · ' + t(L.hs);
+  }
+  function presetOf(L) {
+    var k; for (k in PRESETS) { if (same(PRESETS[k], L)) return k; } return null;
+  }
+
+  /* ---------- the page (stands in for the server PDF drawn by pdf.js / pdfrx) ---------- */
+  function pageHTML(L, w, opts) {
+    opts = opts || {};
+    var sz = L.pageSize === 'A4' ? { w: 21, h: 29.7, pt: 595 } : { w: 21.59, h: 27.94, pt: 612 };
+    var pxcm = w / sz.w, h = Math.round(sz.h * pxcm), ptpx = w / sz.pt;
+    var fs = L.size * ptpx, hs = fs * HS[L.hs];
+    var pad = [L.mt, L.mr, L.mb, L.ml].map(function (c) { return Math.round(c * pxcm) + 'px'; }).join(' ');
+    var d = P(), dir = st.lang === 'ar' ? 'rtl' : 'ltr';
+    var rows = d.lines.map(function (l) { return '<tr><td>' + esc(l[0]) + '</td><td class="a">₪ ' + l[1] + '</td></tr>'; }).join('');
+    var lbl = st.lang === 'ar' ? { to: 'إلى', no: 'رقم', date: 'التاريخ', sub: 'المجموع قبل الضريبة', vat: 'ضريبة القيمة المضافة 18%', tot: 'المجموع', item: 'البند', amt: 'المبلغ', pay: 'تفاصيل الدفع', orig: 'أصل' }
+      : { to: 'To', no: 'No.', date: 'Date', sub: 'Subtotal', vat: 'VAT 18%', tot: 'Total', item: 'Item', amt: 'Amount', pay: 'Payment details', orig: 'Original' };
+    var marg = opts.guides ? '<i class="mg" style="inset:' + pad.split(' ').join(' ') + '"></i>' : '';
+    return '<div class="pg" data-pg style="width:' + w + 'px;height:' + h + 'px;padding:' + pad + '">' + marg +
+      '<div class="area" dir="' + dir + '" style="font-family:' + FAM[L.body].css + ';font-size:' + fs.toFixed(2) + 'px;line-height:' + L.lh + '">' +
+        '<div style="display:flex;justify-content:space-between;gap:.6em;align-items:flex-start">' +
+          '<div><h3 style="font-family:' + FAM[L.head].css + ';font-size:' + (hs * 1.15).toFixed(2) + 'px;line-height:1.15;color:' + d.ink + '">' + esc(d.name) + '</h3>' +
+          '<div style="opacity:.75">' + esc(d.addr) + '</div><div style="opacity:.75">' + esc(d.reg) + '</div></div>' +
+          '<div style="width:' + (fs * 3.2).toFixed(1) + 'px;height:' + (fs * 3.2).toFixed(1) + 'px;border-radius:50%;border:1px solid #ddd;display:flex;align-items:center;justify-content:center;font-size:' + (fs * .8).toFixed(1) + 'px;color:' + d.ink + ';flex:none">' + esc(d.initials) + '</div>' +
+        '</div>' +
+        '<div class="acc" style="background:' + d.ink + '"></div>' +
+        '<h4 style="font-family:' + FAM[L.head].css + ';font-size:' + hs.toFixed(2) + 'px;line-height:1.2">' + t('inv') + ' ' + d.no + ' <span style="font-size:' + (fs * .8).toFixed(1) + 'px;opacity:.6;font-weight:400">' + lbl.orig + '</span></h4>' +
+        '<div style="display:flex;justify-content:space-between;margin:.5em 0">' +
+          '<div><b>' + lbl.to + ':</b> ' + esc(d.cust) + '<div style="opacity:.75">' + esc(d.custAddr) + '</div></div>' +
+          '<div style="text-align:end"><div>' + lbl.date + ': ' + esc(d.date) + '</div></div>' +
+        '</div>' +
+        '<table><tr style="font-weight:700"><td>' + lbl.item + '</td><td class="a">' + lbl.amt + '</td></tr>' + rows + '</table>' +
+        '<table style="width:60%;margin-inline-start:auto;margin-top:.5em"><tr><td>' + lbl.sub + '</td><td class="a">₪ ' + d.sub + '</td></tr><tr><td>' + lbl.vat + '</td><td class="a">₪ ' + d.vat + '</td></tr>' +
+        '<tr style="font-weight:700;font-size:1.1em"><td>' + lbl.tot + '</td><td class="a">₪ ' + d.total + '</td></tr></table>' +
+        '<h4 style="font-family:' + FAM[L.head].css + ';font-size:' + (hs * .75).toFixed(2) + 'px;margin-top:.9em">' + lbl.pay + '</h4><div>' + esc(d.bank) + '</div>' +
+        '<div style="margin-top:.8em;opacity:.8">' + esc(d.note) + '</div>' +
+        '<div style="margin-top:1.4em;display:flex;justify-content:flex-end"><div style="border-top:1px solid #999;padding-top:.2em;min-width:40%;text-align:center;opacity:.8">' + esc(d.short) + '</div></div>' +
+      '</div></div>';
+  }
+
+  function previewBlock(L, w, opts) {
+    opts = opts || {};
+    if (st.cond === 'previewFail') {
+      return '<div class="pv"><div class="pfail" style="width:' + w + 'px">' + t('previewFailed') + '<button class="btn s" data-act="retry">' + t('retry') + '</button></div></div>';
+    }
+    var samples = opts.noSamples ? '' : '<div class="segc" role="group" aria-label="' + t('preview') + '">' + ['inv', 'rcpt', 'req'].map(function (k) {
+      return '<button data-act="sample" data-v="' + k + '" aria-pressed="' + (st.sample === k) + '">' + t(k) + '</button>'; }).join('') + '</div>';
+    return '<div class="pv' + (st.upd ? ' upd' : '') + '">' + (st.upd ? '<span class="spin" aria-hidden="true"></span>' : '') + samples +
+      '<div class="meta"><span class="pgc" data-pgc></span><span class="pgnote">[server PDF via pdf.js; faces stand in for Thmanyah]</span></div>' +
+      pageHTML(L, w, { guides: opts.guides }) + '</div>';
+  }
+
+  /* ---------- desktop controls ---------- */
+  function segBtns(field, opts, val, dis) {
+    return '<div class="segc" role="group">' + opts.map(function (o) {
+      return '<button data-act="set" data-f="' + field + '" data-v="' + o[0] + '" aria-pressed="' + (val === o[0]) + '"' + (dis ? ' disabled' : '') + '>' + o[1] + '</button>'; }).join('') + '</div>';
+  }
+  function famBtns(field, val, dis) {
+    return '<div class="fam">' + ['sans', 'serif', 'plex'].map(function (k) {
+      return '<button data-act="set" data-f="' + field + '" data-v="' + k + '" aria-pressed="' + (val === k) + '"' + (dis ? ' disabled' : '') + ' style="font-family:' + FAM[k].css + '"><span class="fn">' + FAM[k].name + '</span><span class="fs">متابعة · מעקב · Invoice 1,250</span></button>'; }).join('') + '</div>';
+  }
+  function numIn(field, val, step, min, max, dis, label) {
+    return '<span class="nin"><input type="number" inputmode="decimal" aria-label="' + esc(label) + '" data-num="' + field + '" value="' + val + '" step="' + step + '" min="' + min + '" max="' + max + '"' + (dis ? ' disabled' : '') + '></span>';
+  }
+  function marginDiag(L, dis) {
+    function m(cls, f, lbl) {
+      return '<div class="m ' + cls + '"><label>' + t(lbl) + ' <span class="lbl">' + t('cm') + '</span></label>' + numIn(f, fmt(L[f], 1), 0.1, 0.5, 5, dis, t(lbl)) +
+        (st.err[f] ? '<span class="err">' + t('marginRange') + '</span>' : '') + '</div>';
+    }
+    return '<div class="mdiag"><div class="sheetpg"><i></i></div>' + m('mt', 'mt', 'top') + m('mb', 'mb', 'bottom') + m('mr', 'mr', 'right') + m('ml', 'ml', 'left') + '</div>';
+  }
+  function desktopControls(L, dis, compact) {
+    return '<div class="ctl">' +
+      '<div><span class="flabel">' + t('pageSize') + '</span>' + segBtns('pageSize', [['A4', 'A4'], ['LETTER', 'Letter']], L.pageSize, dis) + '</div>' +
+      '<div><span class="flabel">' + t('margins') + '</span>' + marginDiag(L, dis) + '</div>' +
+      '<div><span class="flabel">' + t('bodyFont') + '</span>' + famBtns('body', L.body, dis) + '</div>' +
+      '<div><span class="flabel">' + t('headingFont') + '</span>' + famBtns('head', L.head, dis) + '</div>' +
+      '<div class="two"><div><span class="flabel">' + t('textSize') + ' <span class="lbl">pt</span></span>' + numIn('size', L.size, 0.5, 8, 16, dis, t('textSize')) + (st.err.size ? '<div class="err">' + t('sizeRange') + '</div>' : '') + '</div>' +
+      '<div><span class="flabel">' + t('lineSpacing') + '</span>' + numIn('lh', fmt(L.lh, 1), 0.1, 1, 2, dis, t('lineSpacing')) + (st.err.lh ? '<div class="err">' + t('spacingRange') + '</div>' : '') + '</div></div>' +
+      '<div><span class="flabel">' + t('headingSize') + '</span>' + segBtns('hs', [['COMPACT', t('COMPACT')], ['STANDARD', t('STANDARD')], ['FORMAL', t('FORMAL')]], L.hs, dis) + '</div>' +
+      '</div>';
+  }
+  function bannerHTML() {
+    if (st.banner !== 'conflict') return '';
+    return '<div class="banner" role="alert">' + t('conflict') + ' <button class="btn p" data-act="keepMine">' + t('keepMine') + '</button><button class="btn s" data-act="showSaved">' + t('showSaved') + '</button></div>';
+  }
+  function letterheadBits() {
+    return '<div><span class="flabel">' + t('style') + '</span>' + '<div class="segc"><button aria-pressed="true">' + t('PROFESSIONAL') + '</button><button aria-pressed="false">' + t('MODERN') + '</button><button aria-pressed="false">' + t('MINIMAL') + '</button></div></div>' +
+      '<div><span class="flabel">' + t('colour') + '</span><div class="sw"><i class="on" style="background:' + P().ink + '"></i><i style="background:#3E5C9A"></i><i style="background:#2F6B4F"></i><i style="background:#7A2E3A"></i><i style="background:#9A5B2E"></i><i style="background:#555"></i></div></div>';
+  }
+
+  function portalShell(inner) {
+    var d = P();
+    return '<div class="chrome"><span class="glass"><span class="dot"></span>' + esc(d.short) + '</span><span class="glass pill"><span>' + t('home') + '</span><span>' + t('income') + '</span><span>' + t('expenses') + '</span><span>' + t('customers') + '</span></span></div>' +
+      '<div class="settings"><nav class="slist"><a>' + ic('back') + ' ' + t('back') + '</a><div class="me"><span class="logo">' + esc(d.initials) + '</span>' + esc(d.short) + '</div>' +
+      '<a>' + t('sDetails') + '</a><a class="on">' + t('branding') + '</a><a>' + t('sMembers') + '</a><a>' + t('sAccountant') + '</a></nav>' +
+      '<div class="pane">' + '<h2>' + t('branding') + '</h2>' + (ro() ? '<p class="note">' + t('readOnly') + '</p>' : '') +
+      '<div class="tabs"><span>' + t('tIdentity') + '</span><span class="on">' + t('tDocuments') + '</span><span>' + t('tMail') + '</span><span>' + t('tInvoicing') + '</span></div>' + inner + '</div></div>';
+  }
+
+  function desktop() {
+    var flagOff = st.cond === 'flagOff', dis = ro(), html;
+    var savedRow = flagOff ? '' : '<button class="rowbtn" data-act="dopen"><span class="t">' + t('title') + '</span><span class="v">' + esc(summary(st.saved, st.customised)) + '</span>' + ic('chevron') + '</button>';
+    var saveRow = '<div class="saverow"><button class="btn p"' + (dis ? ' disabled' : '') + '>' + t('save') + '</button></div>';
+    var footerFields = '<div><span class="flabel">' + t('footer') + '</span><div class="ta">' + esc(P().note) + '</div></div>';
+    if (st.alt === 'A') {
+      html = '<div class="cols"><div class="prevcol">' + previewBlock(st.saved, 248, { noSamples: true }) + '</div><div class="panel">' + letterheadBits() + savedRow + footerFields + saveRow + '</div></div>';
+      if (st.dOpen && !flagOff) {
+        html += '<div class="scrim" data-act="dclose"></div><div class="drawer" role="dialog" aria-modal="true" aria-label="' + t('title') + '">' +
+          '<div class="dhead"><span>' + t('title') + '</span><button data-act="dclose" aria-label="close" style="min-width:44px;min-height:44px">' + ic('close') + '</button></div>' +
+          (dis ? '<p class="note" style="margin:10px 18px 0">' + t('readOnly') + '</p>' : '') +
+          (st.banner ? '<div style="margin:10px 18px 0">' + bannerHTML() + '</div>' : '') +
+          '<div class="dbody"><div style="position:sticky;top:0">' + previewBlock(st.draft, 290, { guides: true }) + '</div>' + desktopControls(st.draft, dis) + '</div>' +
+          (dis ? '' : '<div class="dfoot"><span>' + (st.customised ? '<button class="btn t" data-act="reset">' + t('reset') + '</button>' : '') + '</span>' +
+            '<span style="display:flex;gap:8px"><button class="btn s" data-act="dclose">' + t('cancel') + '</button><button class="btn p" data-act="save"' + (dirty() ? '' : ' disabled') + '>' + t('save') + '</button></span></div>') +
+          '</div>';
+      }
+    } else if (st.alt === 'B') {
+      var grp = flagOff ? '' : '<div style="border-top:1px solid var(--line);padding-top:12px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>' + t('title') + '</b>' +
+        (st.customised && !dis ? '<button class="btn t" data-act="reset">' + t('reset') + '</button>' : '') + '</div>' + bannerHTML() + desktopControls(st.draft, dis) + '</div>';
+      html = '<div class="cols"><div class="prevcol">' + previewBlock(st.draft, 248, { guides: !flagOff }) + '</div><div class="panel">' + letterheadBits() + grp + footerFields +
+        '<div class="saverow"><button class="btn p" data-act="save"' + (dis || !dirty() ? ' disabled' : '') + '>' + t('save') + '</button></div></div></div>';
+    } else {
+      var cur = presetOf(st.draft);
+      var cards = flagOff ? '' : '<div style="border-top:1px solid var(--line);padding-top:12px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>' + t('title') + '</b>' +
+        (cur ? '' : '<span class="lbl">' + t('custom') + '</span>') + '</div>' + bannerHTML() +
+        '<div class="presets">' + ['def', 'pLetterhead', 'pLarger', 'pOne'].map(function (k) {
+          return '<button class="preset" data-act="preset" data-v="' + k + '" aria-pressed="' + (cur === k) + '"' + (dis ? ' disabled' : '') + '>' + pageHTML(PRESETS[k], 70) + t(k) + '</button>'; }).join('') + '</div>' +
+        '<button class="disc" data-act="adjust" aria-expanded="' + st.adjust + '">' + t('adjust') + ' ' + ic(st.adjust ? 'collapse' : 'expand') + '</button>' +
+        (st.adjust ? desktopControls(st.draft, dis) : '') + '</div>';
+      html = '<div class="cols"><div class="prevcol">' + previewBlock(st.draft, 248, { guides: !flagOff }) + '</div><div class="panel">' + letterheadBits() + cards + footerFields +
+        '<div class="saverow"><button class="btn p" data-act="save"' + (dis || !dirty() ? ' disabled' : '') + '>' + t('save') + '</button></div></div></div>';
+    }
+    return portalShell(html) + toastHTML('d');
+  }
+
+  /* ---------- phone ---------- */
+  function slider(f, val, min, max, step, dis, label, unit) {
+    return '<div class="lrow col"><div class="top"><span>' + label + '</span><span class="num" data-out="' + f + '">' + val + (unit ? ' ' + unit : '') + '</span></div>' +
+      '<input type="range" aria-label="' + esc(label) + '" data-range="' + f + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '"' + (dis ? ' disabled' : '') + '></div>';
+  }
+  function phoneSeg(f, opts, val, dis) {
+    return '<div class="segc" role="group" style="width:100%">' + opts.map(function (o) {
+      return '<button style="flex:1" data-act="set" data-f="' + f + '" data-v="' + o[0] + '" aria-pressed="' + (val === o[0]) + '"' + (dis ? ' disabled' : '') + '>' + o[1] + '</button>'; }).join('') + '</div>';
+  }
+  function phoneControls(L, dis) {
+    var mg = t('top') + ' ' + fmt(L.mt, 1) + ' · ' + t('bottom') + ' ' + fmt(L.mb, 1) + ' · ' + t('right') + ' ' + fmt(L.mr, 1) + ' · ' + t('left') + ' ' + fmt(L.ml, 1);
+    return '<div class="list">' +
+      '<div class="lrow col"><span style="margin-bottom:6px">' + t('pageSize') + '</span>' + phoneSeg('pageSize', [['A4', 'A4'], ['LETTER', 'Letter']], L.pageSize, dis) + '</div>' +
+      '<button class="lrow" data-act="sheet" data-v="margins"><span class="t">' + t('margins') + '</span><span class="v">' + mg + '</span>' + ic('chevron') + '</button>' +
+      '<button class="lrow" data-act="sheet" data-v="body"><span class="t">' + t('bodyFont') + '</span><span class="v" style="font-family:' + FAM[L.body].css + '">' + FAM[L.body].name + '</span>' + ic('chevron') + '</button>' +
+      '<button class="lrow" data-act="sheet" data-v="head"><span class="t">' + t('headingFont') + '</span><span class="v" style="font-family:' + FAM[L.head].css + '">' + FAM[L.head].name + '</span>' + ic('chevron') + '</button>' +
+      slider('size', L.size, 8, 16, 0.5, dis, t('textSize'), 'pt') +
+      slider('lh', fmt(L.lh, 1), 1, 2, 0.1, dis, t('lineSpacing'), '') +
+      '<div class="lrow col"><span style="margin-bottom:6px">' + t('headingSize') + '</span>' + phoneSeg('hs', [['COMPACT', t('COMPACT')], ['STANDARD', t('STANDARD')], ['FORMAL', t('FORMAL')]], L.hs, dis) + '</div>' +
+      '</div>';
+  }
+  function phoneStrip(L, w) {
+    var off = st.cond === 'offline';
+    if (st.cond === 'previewFail') return '<div class="strip"><div class="pfail">' + t('previewFailed') + '<button class="btn s" data-act="retry">' + t('retry') + '</button></div></div>';
+    return '<button class="strip' + (off ? ' off' : '') + '" data-act="full" aria-label="' + t('preview') + '">' + (off ? '<span class="offp">' + ic('offline') + t('offline') + '</span>' : '') +
+      (st.upd ? '<span class="spin" aria-hidden="true"></span>' : '') + '<span class="pgc" data-pgc style="position:absolute;top:8px;inset-inline-end:10px;z-index:2"></span>' + pageHTML(L, w) + '</button>';
+  }
+  function saveBar() {
+    if (ro()) return '';
+    var off = st.cond === 'offline';
+    if (!dirty() && st.alt !== 'A') return '';
+    return '<div class="pin"><button class="btn p" data-act="save"' + (!dirty() || off ? ' disabled' : '') + '>' + t('save') + '</button></div>';
+  }
+  function phoneList() {
+    var flagOff = st.cond === 'flagOff', d = P();
+    var row = flagOff ? '' : '<button class="lrow" data-act="popen"><span class="t">' + t('title') + '</span><span class="v">' + esc(summary(st.saved, st.customised)) + '</span>' + ic('chevron') + '</button>';
+    var base = '<div class="list"><div class="lrow"><span class="t">' + t('style') + '</span><span class="v">' + t('PROFESSIONAL') + '</span>' + ic('chevron') + '</div>' +
+      '<div class="lrow"><span class="t">' + t('ink') + '</span><span class="v">' + t('black') + '</span>' + ic('chevron') + '</div>' +
+      '<div class="lrow"><span class="t">' + t('docLang') + '</span><span class="v">' + (st.persona === 'sader' ? (st.lang === 'ar' ? 'العبرية' : 'Hebrew') : (st.lang === 'ar' ? 'العربية' : 'Arabic')) + '</span>' + ic('chevron') + '</div>' +
+      (st.alt === 'B' ? '' : row) + '</div>' +
+      '<div class="list"><div class="lrow"><span class="t">' + t('terms') + '</span><span class="v num">30</span></div><div class="lrow"><span class="t">' + t('vatInc') + '</span><span class="v">' + ic('check') + '</span></div></div>';
+    if (st.alt === 'B' && !flagOff) {
+      base += '<div class="ghead"><b>' + t('title') + '</b><span style="display:flex;gap:4px">' + (st.customised && !ro() ? '<button class="btn t" data-act="reset">' + t('reset') + '</button>' : '') +
+        '<button class="btn s" data-act="full" style="min-height:34px">' + t('preview') + '</button></span></div>' + (ro() ? '<p class="note">' + t('readOnly') + '</p>' : '') + bannerHTML() + phoneControls(st.draft, ro());
+    }
+    return navBar(t('invoicing'), true) + '<div class="pscroll">' + (st.persona === 'sader' ? '<p class="lbl" style="margin:0 4px 8px">' + esc(d.short) + ' · Malafat</p>' : '') + base + '</div>' + (st.alt === 'B' ? saveBar() : '');
+  }
+  function navBar(title, back) {
+    return '<div class="status"><span>9:41</span><span>●●● 5G</span></div><div class="nav">' + (back ? '<button data-act="pback" aria-label="back" style="min-width:44px;min-height:44px">' + ic('back') + '</button>' : '<span class="sp"></span>') + '<span class="tt">' + title + '</span><span class="sp"></span></div>';
+  }
+  function phoneEditor() {
+    var dis = ro(), body = '';
+    if (dis) body += '<p class="note">' + t('readOnly') + '</p>';
+    body += bannerHTML();
+    if (st.alt === 'C') {
+      var cur = presetOf(st.draft);
+      body += '<div class="presets">' + ['def', 'pLetterhead', 'pLarger', 'pOne'].map(function (k) {
+        return '<button class="preset" data-act="preset" data-v="' + k + '" aria-pressed="' + (cur === k) + '"' + (dis ? ' disabled' : '') + '>' + pageHTML(PRESETS[k], 76) + t(k) + '</button>'; }).join('') + '</div>' +
+        '<button class="strip" data-act="full" style="height:150px" aria-label="' + t('preview') + '">' + (cur ? '' : '<span class="offp">' + t('custom') + '</span>') + '<span class="pgc" data-pgc style="position:absolute;top:8px;inset-inline-end:10px;z-index:2"></span>' + pageHTML(st.draft, 170) + '</button>' +
+        '<button class="disc" data-act="adjust" aria-expanded="' + st.adjust + '">' + t('adjust') + ' ' + ic(st.adjust ? 'collapse' : 'expand') + '</button>' + (st.adjust ? phoneControls(st.draft, dis) : '');
+    } else {
+      body += phoneStrip(st.draft, 236) + phoneControls(st.draft, dis);
+    }
+    if (st.customised && !dis && st.alt !== 'B') body += '<div class="list"><button class="lrow" data-act="reset" style="color:var(--primaryHover);justify-content:center">' + t('reset') + '</button></div>';
+    return navBar(t('title'), true) + '<div class="pscroll">' + body + '</div>' + saveBar();
+  }
+  function sheetHTML() {
+    if (!st.sheet) return '';
+    var L = st.draft, dis = ro(), inner;
+    if (st.sheet === 'margins') {
+      inner = '<h3 style="margin:0 0 6px;font-size:17px;text-align:center">' + t('margins') + ' <span class="lbl">' + t('cm') + '</span></h3>' +
+        '<div style="direction:ltr;display:grid;grid-template-columns:1fr 110px 1fr;grid-template-rows:auto auto auto;gap:6px;align-items:center">' +
+        '<div></div>' + mini('mt', 'top') + '<div></div>' + mini('ml', 'left') + '<div style="height:140px;background:var(--paper);border:1px solid var(--line);border-radius:3px;position:relative"><i style="position:absolute;border:1px dashed var(--primary);inset:' +
+        (L.mt * 4) + 'px ' + (L.mr * 4) + 'px ' + (L.mb * 4) + 'px ' + (L.ml * 4) + 'px"></i></div>' + mini('mr', 'right') + '<div></div>' + mini('mb', 'bottom') + '<div></div></div>';
+    } else {
+      var f = st.sheet;
+      inner = '<h3 style="margin:0 0 8px;font-size:17px;text-align:center">' + t(f === 'body' ? 'bodyFont' : 'headingFont') + '</h3><div class="list">' + ['sans', 'serif', 'plex'].map(function (k) {
+        return '<button class="lrow" data-act="setclose" data-f="' + f + '" data-v="' + k + '"' + (dis ? ' disabled' : '') + ' style="font-family:' + FAM[k].css + '"><span class="t"><b>' + FAM[k].name + '</b><br><span class="v">متابعة · מעקב · Invoice 1,250</span></span>' + (L[f] === k ? ic('check') : '') + '</button>'; }).join('') + '</div>';
+    }
+    function mini(fld, lbl) {
+      return '<div style="text-align:center;font-size:12px;color:var(--ink2)"><div style="font-family:var(--font)">' + t(lbl) + ' <span class="num" data-out="' + fld + '">' + fmt(L[fld], 1) + '</span></div><input type="range" aria-label="' + t(lbl) + '" data-range="' + fld + '" min="0.5" max="5" step="0.1" value="' + L[fld] + '"' + (dis ? ' disabled' : '') + '></div>';
+    }
+    return '<div class="sheetwrap"><div class="scrim" data-act="sheetclose"></div><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>' + inner +
+      '<button class="btn p" data-act="sheetclose" style="width:100%;margin-top:12px">' + t('done') + '</button></div></div>';
+  }
+  function fullHTML() {
+    if (!st.full) return '';
+    return '<div class="full" role="dialog" aria-modal="true" aria-label="' + t('preview') + '"><button class="x" data-act="fullclose" aria-label="close">' + ic('close') + '</button>' + pageHTML(st.draft, 340) + '</div>';
+  }
+  function phone() {
+    var scr = st.ph === 'editor' ? phoneEditor() : phoneList();
+    return scr + sheetHTML() + fullHTML() + toastHTML('p');
+  }
+  function toastHTML(where) {
+    if (!st.toast) return '';
+    return '<div class="toast" role="status">' + st.toast.text + (st.toast.undo ? '<button data-act="undo">' + t('undo') + '</button>' : '') + '</div>';
+  }
+
+  /* ---------- page ---------- */
+  function bar() {
+    function g(label, key, opts) {
+      return '<span class="grp"><span class="lbl">' + label + '</span><span class="seg" role="group" aria-label="' + label + '">' + opts.map(function (o) {
+        return '<button data-act="ui" data-k="' + key + '" data-v="' + o[0] + '" aria-pressed="' + (st[key] === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</span></span>';
+    }
+    return '<div class="bar"><h1>MUT-2105 · ' + (st.lang === 'ar' ? 'الصفحة والخط' : 'Page and font') + '</h1>' +
+      g('Alternative', 'alt', [['A', 'A <span class="rec">recommended</span>'], ['B', 'B'], ['C', 'C']]) +
+      g('Language', 'lang', [['ar', 'العربية'], ['en', 'English']]) +
+      g('Theme', 'theme', [['light', 'Light'], ['dark', 'Dark']]) +
+      g('Business', 'persona', [['rana', 'Rana (freelancer)'], ['sader', 'Sader (law firm)']]) +
+      g('Role', 'role', [['owner', 'Owner'], ['bookkeeper', 'Bookkeeper']]) +
+      g('State', 'cond', [['normal', 'Normal'], ['conflict', '409 on save'], ['previewFail', 'Preview failed'], ['offline', 'Phone offline'], ['flagOff', 'Flag off']]) +
+      '</div>';
+  }
+  function render() {
+    var de = document.documentElement;
+    de.setAttribute('lang', st.lang); de.setAttribute('dir', st.lang === 'ar' ? 'rtl' : 'ltr'); de.setAttribute('data-theme', st.theme);
+    var th = THESIS[st.alt];
+    root.innerHTML = bar() +
+      '<div class="thesis"><b>' + th.t + '</b>' + (th.rec ? '<span class="rec">recommended</span>' : '') + th.p.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') +
+      '<p>Seed: ' + esc(PERSONA[st.persona].label) + '. Dashed boxes are icons from the product set (named); a red dashed box would be a missing icon. The page drawing stands in for the real server PDF.</p></div>' +
+      (st.cond === 'flagOff' ? '<p class="flagnote">Flag PAGE_LAYOUT off: no row, no drawer, no phone row; documents print today\'s look.</p>' : '') +
+      '<div class="stage"><div><p class="cap">Portal · desktop · profile settings › Branding › Documents' + (st.alt === 'A' ? ' (click the "' + esc(t('title')) + '" row)' : '') + '</p><div class="desk" id="desk">' + desktop() + '</div></div>' +
+      '<div><p class="cap">Phone · Flutter · Settings › profile › Invoicing' + (st.alt !== 'B' ? ' (tap the row)' : '') + '</p><div class="phone" id="phone">' + phone() + '</div></div></div>';
+    measure();
+  }
+  function measure() {
+    var pgs = root.querySelectorAll('.pv, .strip');
+    Array.prototype.forEach.call(pgs, function (box) {
+      var pg = box.querySelector('[data-pg] .area'), chip = box.querySelector('[data-pgc]');
+      if (!pg || !chip) return;
+      chip.textContent = pg.scrollHeight > pg.clientHeight + 2 ? t('pages2') : '';
+    });
+  }
+
+  var updTimer = null, toastTimer = null;
+  function touched() {
+    st.upd = true;
+    clearTimeout(updTimer);
+    updTimer = setTimeout(function () { st.upd = false; render(); }, 550);
+  }
+  function toast(text, undo) {
+    st.toast = { text: text, undo: !!undo };
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { st.toast = null; render(); }, 6000);
+  }
+  function doSave() {
+    if (st.cond === 'conflict' && st.banner !== 'resolved') { st.banner = 'conflict'; return; }
+    st.saved = copy(st.draft); st.customised = true; st.banner = null; st.err = {};
+    st.dOpen = false; if (st.alt !== 'B') st.ph = 'list';
+    toast(t('saved'));
+  }
+  function set(f, v) {
+    if (ro()) return;
+    st.draft[f] = v; touched();
+  }
+  function clamp(f, raw) {
+    var b = { mt: [0.5, 5, 1], mb: [0.5, 5, 1], mr: [0.5, 5, 1], ml: [0.5, 5, 1], size: [8, 16, 0], lh: [1, 2, 1] }[f];
+    var n = parseFloat(raw); if (isNaN(n)) n = st.draft[f];
+    var step = f === 'size' ? 0.5 : 0.1;
+    var c = Math.min(b[1], Math.max(b[0], Math.round(n / step) * step));
+    c = Math.round(c * 10) / 10;
+    st.err[f] = c !== n;
+    return c;
+  }
+
+  root.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]'); if (!el || el.disabled) return;
+    var a = el.getAttribute('data-act'), v = el.getAttribute('data-v');
+    if (a === 'ui') {
+      var k = el.getAttribute('data-k');
+      st[k] = v;
+      if (k === 'persona' || k === 'alt') loadPersona();
+      if (k === 'cond') { st.banner = null; st.dOpen = st.dOpen && v !== 'flagOff'; if (v === 'flagOff') st.ph = 'list'; }
+    } else if (a === 'dopen') { st.dOpen = true; st.draft = copy(st.saved); st.err = {}; }
+    else if (a === 'dclose') { st.dOpen = false; st.draft = copy(st.saved); st.banner = null; st.err = {}; }
+    else if (a === 'popen') { st.ph = 'editor'; }
+    else if (a === 'pback') { st.ph = 'list'; st.banner = null; }
+    else if (a === 'set') { set(el.getAttribute('data-f'), v); }
+    else if (a === 'setclose') { set(el.getAttribute('data-f'), v); st.sheet = null; }
+    else if (a === 'sheet') { st.sheet = v; }
+    else if (a === 'sheetclose') { st.sheet = null; }
+    else if (a === 'full') { st.full = true; }
+    else if (a === 'fullclose') { st.full = false; }
+    else if (a === 'sample') { st.sample = v; touched(); }
+    else if (a === 'retry') { st.cond = 'normal'; }
+    else if (a === 'adjust') { st.adjust = !st.adjust; }
+    else if (a === 'preset') { if (!ro()) { st.draft = copy(PRESETS[v]); touched(); } }
+    else if (a === 'save') { doSave(); }
+    else if (a === 'keepMine') { st.banner = 'resolved'; doSave(); st.banner = null; }
+    else if (a === 'showSaved') { st.saved = copy(PERSONA[st.persona].theirs); st.customised = true; st.draft = copy(st.saved); st.banner = null; }
+    else if (a === 'reset') {
+      st.prevSaved = copy(st.saved); st.prevCustom = st.customised;
+      st.saved = copy(DEFAULT); st.draft = copy(DEFAULT); st.customised = false; st.banner = null; st.err = {};
+      toast(t('resetDone'), true); touched();
+    } else if (a === 'undo') {
+      if (st.prevSaved) { st.saved = copy(st.prevSaved); st.draft = copy(st.prevSaved); st.customised = st.prevCustom; st.prevSaved = null; }
+      st.toast = null; toast(t('saved'));
+    }
+    render();
+  });
+  root.addEventListener('change', function (e) {
+    var el = e.target;
+    if (el.hasAttribute('data-num')) { var f = el.getAttribute('data-num'); set(f, clamp(f, el.value)); render(); }
+    else if (el.hasAttribute('data-range')) { var g = el.getAttribute('data-range'); set(g, parseFloat(el.value)); render(); }
+  });
+  root.addEventListener('input', function (e) {
+    var el = e.target;
+    if (el.hasAttribute('data-range')) {
+      var f = el.getAttribute('data-range'), out = root.querySelectorAll('[data-out="' + f + '"]');
+      Array.prototype.forEach.call(out, function (o) { o.textContent = (f === 'size' ? el.value + ' pt' : parseFloat(el.value).toFixed(1)); });
+    }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && (st.dOpen || st.sheet || st.full)) {
+      if (st.full) st.full = false; else if (st.sheet) st.sheet = null; else { st.dOpen = false; st.draft = copy(st.saved); }
+      render();
+    }
+  });
+
+  try { if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) st.theme = 'dark'; } catch (err) { /* sandboxed viewer */ }
+  loadPersona();
+  render();
+})();
+</script>
+</body>
+</html>

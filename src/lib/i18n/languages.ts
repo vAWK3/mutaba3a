@@ -3,10 +3,14 @@ import type { Language } from './types';
 /**
  * Which languages each surface offers (MUT-686, ADR-354). Hebrew is built behind `VITE_HEBREW_UI` (default off); the
  * production portal build sets it (MUT-1033, server/scripts/deploy.sh); a stored, linked or account `he` counts as absent while the flag is off.
- * The website keeps Arabic and English (MUT-689).
+ * The website's home speaks Arabic, Hebrew and English (MUT-2262, ADR-695); its legal pages stay Arabic and English
+ * (`LEGAL_LANGUAGES`). The website's Hebrew is not behind the portal's flag.
  */
-export type LandingLanguage = 'ar' | 'en';
-export const LANDING_LANGUAGES: readonly LandingLanguage[] = ['ar', 'en'];
+export type LandingLanguage = 'ar' | 'en' | 'he';
+export const LANDING_LANGUAGES: readonly LandingLanguage[] = ['ar', 'he', 'en'];
+/** The languages the legal texts and their pages are written in; a Hebrew reader gets the English text (MUT-686 D10). */
+export type LegalTextLanguage = 'ar' | 'en';
+export const LEGAL_LANGUAGES: readonly LegalTextLanguage[] = ['ar', 'en'];
 
 /**
  * The flag: a build-time constant in a real build (Vite inlines it). Read through a function, not once at import, so a
@@ -36,9 +40,23 @@ export function isLandingLanguage(value: unknown): value is LandingLanguage {
   return LANDING_LANGUAGES.some((language) => language === value);
 }
 
-/** Narrow any language to one the website has: Hebrew reads as English there (MUT-689 adds it). */
+/** Every language is one the website's home has (MUT-2262); the pages without Hebrew narrow it with `legalLanguageFor`. */
 export function landingLanguageOf(language: Language): LandingLanguage {
+  return language;
+}
+
+/** The language a legal text is written in for a page language: Hebrew reads the English text (MUT-686 D10). */
+export function legalLanguageFor(language: Language): LegalTextLanguage {
   return language === 'ar' ? 'ar' : 'en';
+}
+
+/**
+ * The `?lang` the website hands the portal: the page's language, with Hebrew only where the portal offers it (the
+ * flag, MUT-686); a build without it hands English, as before the website had Hebrew.
+ */
+export function portalHandoffLanguage(language: Language, hebrew: boolean = hebrewUiEnabled()): Language {
+  if (language === 'he') return hebrew ? 'he' : 'en';
+  return language;
 }
 
 /** Each language in its own name and script (MUT-686 D4/D16): fixed strings, never dictionary keys, so a person who cannot read the page can still find theirs. */

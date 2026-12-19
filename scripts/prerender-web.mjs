@@ -22,6 +22,7 @@ import {
   missingLocalUrls,
   prerenderPlan,
   prerenderedHtml,
+  readAnswersCatalog,
   readHelpSeoPages,
   checkHelpReview,
   renderedProblems,
@@ -58,7 +59,9 @@ const help = readHelpSeoPages(join(ROOT, 'src/content/help'));
 const review = checkHelpReview(join(ROOT, 'src/content/help'));
 if (review.overrideUsed) console.warn(`help-review: OVERRIDE ${review.override} used for this build; overdue tax pages ship unreviewed`);
 if (!review.ok) fail(`help-review:\n  - ${review.failures.join('\n  - ')}\n(record the review in src/content/help/reviews.json, or set HELP_REVIEW_OVERRIDE=<ticket> for one urgent release)`);
-const plan = prerenderPlan({ termsVersions, origin, dictionaries, help });
+// MUT-2254: the answers bank; a draft, or a tax answer without its named reviewer, is not built
+const answers = readAnswersCatalog(join(ROOT, 'src/content/answers'));
+const plan = prerenderPlan({ termsVersions, origin, dictionaries, help, answers });
 
 // MUT-1043: the server render of each page, built in the same mode as the client so its asset URLs are the dist's
 const SSR_DIR = join(ROOT, 'dist-web-ssr');

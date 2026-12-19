@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { PostHogConfig } from 'posthog-js';
 import { APP_VERSION } from '../../../lib/appVersion';
 import { POSTHOG_KEY } from '../../../lib/analytics/posthogKey';
+import { referralFromBrowser, type Referral } from '../../../lib/analytics/refKind';
 import { HOSTED_OFFER_URL } from '../../../content/download-config';
 import { afterLoadIdle } from '../afterLoadIdle';
 
@@ -83,13 +84,24 @@ export function ctaForHref(href: string, origin: string): LandingCta | null {
 }
 
 let started: Promise<PostHogLike | null> | null = null;
+
+/**
+ * MUT-2265: where this visit came from, as `ref_kind` and `ai_source` (never the referrer, URL or query), worked out
+ * once per page load from `document.referrer`'s host, `?utm_source=` and the page's host.
+ */
+let referral: Referral | null = null;
+function referralProperties(): Record<string, string> {
+  if (typeof document === 'undefined') return {};
+  referral ??= referralFromBrowser(document, window.location);
+  return { ...referral };
+}
 let clickListener: ((event: MouseEvent) => void) | null = null;
 
 function listenForCtas(posthog: PostHogLike) {
   clickListener = (event) => {
     const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;
     const properties = anchor ? ctaEventProperties(anchor, anchor.getAttribute('href') ?? '', window.location.origin) : null;
-    if (properties) posthog.capture('landing_cta_clicked', properties, { send_instantly: true });
+    if (properties) posthog.capture('landing_cta_clicked', { ...properties, ...referralProperties() }, { send_instantly: true });
   };
   document.addEventListener('click', clickListener, { capture: true });
 }
@@ -132,6 +144,9 @@ export type LandingPricingEvent =
   | 'landing_app_cta_seen'
   | 'landing_store_tapped';
 
+/** MUT-2265: the events that say where the visit came from (landing_cta_clicked gets it in its click listener). */
+const REFERRAL_EVENTS: ReadonlySet<LandingPricingEvent> = new Set(['landing_page_viewed', 'landing_tool_result_shown', 'landing_store_tapped']);
+
 const sendsInstantly = (event: LandingPricingEvent) => event === 'pricing_plan_chosen' || event === 'landing_store_tapped';
 
 /**
@@ -149,7 +164,8 @@ function flushDeferred(posthog: PostHogLike) {
   for (const { event, properties } of waiting) posthog.capture(event, properties, { send_instantly: sendsInstantly(event) });
 }
 
-export function captureLandingEvent(event: LandingPricingEvent, properties: Record<string, string | boolean>) {
+export function captureLandingEvent(event: LandingPricingEvent, given: Record<string, string | boolean>) {
+  const properties = REFERRAL_EVENTS.has(event) ? { ...given, ...referralProperties() } : given;
   if (!started) {
     if (DEFERRED_EVENTS.has(event) && deferred.length < MAX_DEFERRED) deferred.push({ event, properties });
     return;
@@ -161,6 +177,7 @@ export function resetLandingAnalyticsForTests() {
   if (clickListener) document.removeEventListener('click', clickListener, { capture: true });
   clickListener = null;
   started = null;
+  referral = null;
   deferred = [];
 }
 

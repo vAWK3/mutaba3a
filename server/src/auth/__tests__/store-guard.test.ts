@@ -176,6 +176,12 @@ describe('STORE_ACCESS', () => {
       // MUT-1883: only the import script (on the raw store) removes a brand pack, once it moved it into the profile.
       'brandPacks.remove',
       // MUT-1483: the email intake files a cheque on the store beneath the guard.
+      // MUT-2012 (ADR-656): the expiry reminders' sweep, the purge, and the public paper link's lookup and open count; they run on the store beneath any guard.
+      'businessPapers.expiringBy',
+      'businessPapers.findLinkByDigest',
+      'businessPapers.markReminded',
+      'businessPapers.purgeOld',
+      'businessPapers.recordLinkOpen',
       'chequeIntakes.create',
       // MUT-1112: the operator's anonymous consent counts.
       'consents.counts',
@@ -358,6 +364,8 @@ describe('STORE_ACCESS', () => {
       // MUT-1725: the office's writer-of-record rows, noted only by the guard after an office write.
       'officeEntries.note',
       'organizations.create',
+      // MUT-1899 (ADR-662 d7): the operator's per-profile switch that lets MTB3A own the money (operator console, raw store).
+      'organizations.setMoneyOwnerMtb3a',
       // MUT-300, MUT-960: the admin team switch.
       'organizations.setTeam',
       // MUT-1098: an owner invite's public decline and signup (token in the body); no principal reaches them through the guard.
@@ -416,6 +424,9 @@ describe('STORE_ACCESS', () => {
       'pushDevices.listLive',
       'pushDevices.removeByIds',
       // MUT-1072: the sender's public confirm and the intake's lookups (token or address in hand); no principal reaches them through the guard.
+      // MUT-2010: a customer's quote page finds its link by the token's digest and counts the open; the public page runs on the store beneath any guard.
+      'quoteLinks.findByTokenDigest',
+      'quoteLinks.recordOpen',
       'receiptEmailSenders.findByTokenDigest',
       'receiptEmailSenders.findVerifiedByKey',
       'receiptEmailSenders.verify',

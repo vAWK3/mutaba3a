@@ -1175,7 +1175,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             />
           )}
 
-          <div className="hp-issue-field">
+          {/* MUT-1975 (D-B3): a quote is never capped, so at Starter's cap the type stays live: choosing Quote lifts the refusal. */}
+          <div className="hp-issue-field hp-issue-type-field" data-testid="issue-type-field">
             <span id={`${formId}-type`} className="hp-issue-label">
               {t('hosted.issue.type')}
             </span>

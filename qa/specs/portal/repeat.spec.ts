@@ -33,11 +33,15 @@ test('Set a repeat from an issued invoice, issue a due date, skip another', { ta
     issuedDocs: { [OFFICE_A]: [{ docType: 'TAX_INVOICE', number: 1001, customerId: C1, customerName: 'Al-Nour Development', gross: '1180.00', documentDate: daysAgo(10), lines: [{ description: 'Hosting', unitPrice: '1000.00' }] }] },
   });
   const created: unknown[] = [];
+  let current: ReturnType<typeof schedule> | null = null;
+  // The document page reads THIS document's repeat (GET /v1/issued-documents/{id}/repeat, MUT-2219): none until saved.
+  await api.stub('**/v1/issued-documents/*/repeat', (route) => route.fulfill({ json: { schedule: current, issuedFrom: null } }));
   const dates = [daysAgo(3), daysAgo(1)];
   await api.stub('**/v1/repeat-schedules', (route) => {
     if (route.request().method() === 'POST') {
       created.push(route.request().postDataJSON());
-      return route.fulfill({ status: 201, json: schedule() });
+      current = schedule();
+      return route.fulfill({ status: 201, json: current });
     }
     return route.fulfill({ json: { items: [] } });
   });
@@ -58,7 +62,7 @@ test('Set a repeat from an issued invoice, issue a due date, skip another', { ta
 
   await step('Save the repeat', async () => {
     await page.getByTestId('repeat-save').click();
-    await expect(page.getByText(/Repeats every month · next/)).toBeVisible();
+    await expect(page.getByTestId('repeat-schedule')).toContainText(/Repeats every month · next/);
   });
 
   await step('Open To issue and issue the older date', async () => {

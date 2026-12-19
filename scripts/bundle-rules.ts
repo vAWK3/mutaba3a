@@ -278,8 +278,12 @@ export function prerenderedPageProblems(html: string, origin: string): string[] 
   return problems;
 }
 
-/** Schema types the site never marks up: no rich result for FAQ or HowTo, SoftwareApplication needs a price and ratings. */
-const FORBIDDEN_LD_TYPES = ['FAQPage', 'HowTo', 'SoftwareApplication'];
+/**
+ * Schema types the site never marks up: no rich result for HowTo. ADR-660 (MUT-2248, 2026-12-19) amends MUT-693: FAQPage
+ * is allowed over the answers a page shows (a test compares the markup with the visible text), and SoftwareApplication
+ * is allowed without ratings (offers from the public plan catalog).
+ */
+const FORBIDDEN_LD_TYPES = ['HowTo'];
 
 /**
  * MUT-693: every JSON-LD script parses and is schema.org; none is a forbidden type; an indexable help article

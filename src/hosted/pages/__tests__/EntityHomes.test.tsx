@@ -68,6 +68,8 @@ describe('Payment accounts in the profile settings (MUT-2252)', () => {
     const section = await screen.findByTestId('payment-accounts-section');
     expect(within(section).getByRole('button', { name: 'Add card' })).toBeInTheDocument();
     expect(within(section).queryByText('Old card')).not.toBeInTheDocument();
+    // The server lists archived accounts only when asked: the section must ask, or Removed never shows.
+    expect(api.calls.some((c) => c.url.pathname === '/v1/payment-accounts' && c.url.searchParams.get('includeArchived') === 'true')).toBe(true);
     await user.click(within(section).getByRole('button', { name: 'Removed (1)' }));
     expect(within(section).getByText('Old card')).toBeInTheDocument();
     await user.click(within(section).getByRole('link', { name: /Visa/ }));
