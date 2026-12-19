@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+<rect id="backdrop" x="12" y="16" width="136" height="128" rx="36" fill="#F4F2FB"/>
+<g id="sheet">
+<rect x="30" y="46" width="88" height="84" rx="10" fill="#795DBA"/>
+<rect x="36" y="40" width="88" height="84" rx="10" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g id="cells">
+<rect x="48" y="52" width="13" height="14" rx="3.5" fill="none" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="3 3.2"/>
+<rect x="65" y="52" width="13" height="14" rx="3.5" fill="none" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="3 3.2"/>
+<rect x="82" y="52" width="13" height="14" rx="3.5" fill="none" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="3 3.2"/>
+<rect x="99" y="52" width="13" height="14" rx="3.5" fill="none" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="3 3.2"/>
+<rect x="48" y="75" width="13" height="14" rx="3.5" fill="none" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="3 3.2"/>
+<rect x="65" y="75" width="13" height="14" rx="3.5" fill="none" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="3 3.2"/>
+<rect x="82" y="75" width="13" height="14" rx="3.5" fill="none" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="3 3.2"/>
+<rect x="99" y="75" width="13" height="14" rx="3.5" fill="none" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="3 3.2"/>
+<rect x="48" y="98" width="13" height="14" rx="3.5" fill="none" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="3 3.2"/>
+<rect x="65" y="98" width="13" height="14" rx="3.5" fill="none" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="3 3.2"/>
+<rect x="82" y="98" width="13" height="14" rx="3.5" fill="none" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="3 3.2"/>
+<rect x="99" y="98" width="13" height="14" rx="3.5" fill="none" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="3 3.2"/>
+</g>
+<circle id="nuqta" cx="105.5" cy="59" r="5" fill="#E89960"/>
+</svg>
