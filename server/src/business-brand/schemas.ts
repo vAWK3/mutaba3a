@@ -82,6 +82,7 @@ export const BusinessBrandSchema = z
     disclaimer: z.string().nullable().openapi({ description: `At most ${DISCLAIMER_MAX} characters.` }),
     pageLayout: BrandPageLayoutSchema,
     pageLayoutCustomised: PAGE_LAYOUT_CUSTOMISED,
+    effectivePageLayout: BrandPageLayoutSchema.openapi({ description: 'MUT-2298 (ADR-700): what MTB3A prints on the next document: `pageLayout` when customised, else the letterhead style’s own layout (margins in cm rounded to 0.1, 9.5 pt, line height 1.3, the style’s families). Since 1.496.0-mut2105.' }),
     issuerVersion: z.number().int().nullable().openapi({ description: 'The issuer details’ version, for If-Match on PUT /v1/issuer and /v1/issuer/defaults; null before they exist.' }),
     importPending: z.boolean().openapi({ description: 'A brand pack from Malafat’s retired push is still kept: branding writes are 409 BRAND_IMPORT_PENDING until the import moves it (minutes).' }),
     tiers: z

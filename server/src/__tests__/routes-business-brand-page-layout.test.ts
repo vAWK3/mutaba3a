@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PAGE_LAYOUT } from '../business-brand/defaults.js';
+import { nativePageLayout } from '../doc-layout/native.js';
 import { profileIdVault } from '../pii/sealed-id.js';
 import { ADMIN, accountantHarness, businessOf, json, person, read, type AccountantHarness } from './helpers/accountants.js';
 import { delegatedHarness, lawyer, malafatFirm } from './helpers/delegated.js';
@@ -29,10 +30,22 @@ const putBrand = (h: AccountantHarness, on: Record<string, string>, body: Record
 const features = async (h: AccountantHarness, on: Record<string, string>) => (await read(await h.app.request('/v1/me', { headers: on }))).user.features as string[];
 
 describe('PUT /v1/business-brand pageLayout (MUT-2298)', () => {
-  it('a new profile reads the defaults, not customised', async () => {
+  it('a new profile reads the defaults, not customised; effectivePageLayout is the style’s own (Professional before any issuer details)', async () => {
     const h = accountantHarness(ON);
     const w = await business(h);
-    expect(await getBrand(h, w.on)).toMatchObject({ version: 0, pageLayout: DEFAULT_PAGE_LAYOUT, pageLayoutCustomised: false });
+    expect(await getBrand(h, w.on)).toMatchObject({ version: 0, pageLayout: DEFAULT_PAGE_LAYOUT, pageLayoutCustomised: false, effectivePageLayout: nativePageLayout('PROFESSIONAL') });
+  });
+
+  it('effectivePageLayout follows the saved style until the layout is customised, then is the saved layout; reset brings the style’s back', async () => {
+    const h = accountantHarness(ON);
+    const w = await business(h);
+    const issuer = await read(await h.app.request('/v1/issuer', json({ legalName: 'Samer Haddad', vatId: '123456782', dealerType: 'LICENSED', address: 'Main St 1', city: 'Nazareth', email: 'samer@haddad.studio' }, w.on, 'PUT')));
+    const defaults = await h.app.request('/v1/issuer/defaults', json({ documentStyle: 'MINIMAL', ink: 'BLACK', defaultLanguage: 'he', pricesIncludeVat: false }, { ...w.on, 'if-match': String(issuer.version) }, 'PUT'));
+    expect(defaults.status, await defaults.clone().text()).toBe(200);
+    expect(await getBrand(h, w.on)).toMatchObject({ pageLayoutCustomised: false, effectivePageLayout: { ...nativePageLayout('MINIMAL'), marginLeft: 2, bodyFont: 'Sans' } });
+    expect((await putBrand(h, w.on, { pageLayout: LAYOUT }, 0)).status).toBe(200);
+    expect(await getBrand(h, w.on)).toMatchObject({ effectivePageLayout: LAYOUT });
+    expect(await read(await putBrand(h, w.on, { pageLayout: null }, 1))).toMatchObject({ pageLayout: DEFAULT_PAGE_LAYOUT, effectivePageLayout: nativePageLayout('MINIMAL') });
   });
 
   it('the owner saves a layout (rounded to its steps): customised, audited with pageLayout, partner apps told', async () => {
