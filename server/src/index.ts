@@ -50,6 +50,7 @@ import { GcsAttachmentStorage } from './attachments/storage.js';
 import { runSweep } from './attachments/scan/scan-sweep.js';
 import { CloudRunScanner, FakeScanner } from './attachments/scan/scanner-client.js';
 import { LocalAttachmentStorage, requestOrigin } from './attachments/local-storage.js';
+import { allowedHostsOf } from './http/host-guard.js';
 import { SIGN_IN_POLICY, SignInThrottle, sessionDigest } from './auth/sessions.js';
 import { createArgon2Hasher } from './auth/users.js';
 import { CachedFxRates, FrankfurterSource } from './fx-rates.js';
@@ -565,6 +566,7 @@ const app = createApp({
     timeCost: config.ARGON2_TIME_COST,
     parallelism: config.ARGON2_PARALLELISM,
   }),
+  ...(config.NODE_ENV === 'production' || config.NODE_ENV === 'staging' ? { allowedHosts: [...allowedHostsOf([config.PORTAL_ORIGIN, ...(webauthn?.origins ?? [])])] } : {}),
   sessions: {
     pepper: config.SESSION_TOKEN_PEPPER,
     idleMinutes: config.SESSION_IDLE_MINUTES,

@@ -103,6 +103,7 @@ import { SCOPES } from './auth/scopes.js';
 import { requestScopedStore } from './auth/store-guard.js';
 import { ARGON2_MINIMUMS, createArgon2Hasher, type PasswordHasher } from './auth/users.js';
 import { ApiError, ERROR_CODES } from './errors.js';
+import { hostGuard } from './http/host-guard.js';
 import { CURRENT_TERMS, type CurrentTerms } from './legal.js';
 import type { CachedFxRates } from './fx-rates.js';
 import type { Logger } from './logger.js';
@@ -297,6 +298,8 @@ import { CaptureSourceSchema, CONFLICT_REASONS, TermsStatusSchema, VALIDATION_RE
 import { DAYS_IN_PAST_LIMIT } from './agreements/compose.js';
 
 export interface AppDependencies {
+  /** MUT-2243: the host names a deployed server answers to (besides run.app); unset = no Host check. */
+  allowedHosts?: readonly string[];
   store: LedgerStore;
   logger: Logger;
   rateLimiter: RateLimiter;
@@ -997,6 +1000,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
 
   // The store guard reads the request it runs in from here (store-guard.ts).
   app.use('*', contextStorage());
+  // MUT-2243: deployed servers answer only to their own host names (index.ts passes the set; unset = off, as in tests and dev).
+  if (deps.allowedHosts) app.use('*', hostGuard(new Set(deps.allowedHosts)));
   // MUT-56: whether responses report `scanStatus` (the serializers read it from the request's context).
   app.use('*', (_c, next) => runWithScanFlag(scanOn, next));
   app.use('*', async (c, next) => {
