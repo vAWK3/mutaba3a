@@ -12260,12 +12260,16 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 ## ADR-694: Tax Answers Publish Without a Named Reviewer Until the Accountant Is Named (MUT-2254, MUT-2255, 2026-12-19)
 
+**Status:** Accepted (Basel, 2026-12-19). Ends when the reviewer is named, planned 2026-12-22 (MUT-2297).
+
 **Decision.** Basel decided to publish the five tax answers (VAT rate, allocation number, licensed or exempt dealer, exempt dealer ceiling, receipt or tax invoice) before a reviewer is named, so the new home can go live. Status `published` (tax kind only): shown with its official source and "Last updated {date}", no reviewer line, in FAQPage and `llms-full.txt` as "Last updated". The place answer (which tax office) stays `draft` until the places lookup (MUT-2261) is built.
 **Overrides.** ADR-660's rule that a tax answer without a named reviewer is not built. Everything else in ADR-660 stands.
 **Ends.** Tuesday 2026-12-22, after Monday's accountant meeting: name the reviewer, set each answer to `reviewed` with `reviewer` and the review date, and drop `published` if no answer uses it. Tracked as a Jira tech-debt Task under MUT-804.
 **Why it is acceptable.** The five answers cite the Tax Authority, and print no figure that can age (the exempt ceiling and the allocation threshold point to the Authority's page).
 
 ## ADR-695: The Website Serves a Hebrew Home at /he/; Its Legal Pages Stay Arabic and English (MUT-2262, 2026-12-19)
+
+**Status:** Accepted (Basel, 2026-12-19: Hebrew copy approved as final, no native reviewer).
 
 **Decision.** The website's home is written in Arabic (root, x-default), English (`/en/`) and Hebrew (`/he/`), with reciprocal hreflang for all three; the header's language switch has one button per language (Arabic, Hebrew, English). **Overrides** the rule "the website keeps Arabic and English (MUT-689)" for the home only (ADR-354, ADR-377 D2 hold: language by URL, never by IP or Accept-Language). Privacy, terms and partner terms stay Arabic and English: there is no `/he/privacy`, `/he/terms` or `/he/partner-terms`, the header on those pages offers two buttons, a Hebrew footer links their Arabic pages, and a stored Hebrew choice opens them in Arabic. Hebrew on the website is not behind the portal's `VITE_HEBREW_UI` flag, but the `?lang=` hand-off to the portal sends `he` only when that flag is on (otherwise `en`, as before). Basel approved the Hebrew wording as final on 2026-12-19; no native reviewer reads it until January 2027.
 **Code.** `LandingLanguage` is `ar|he|en`; `LEGAL_LANGUAGES` (`ar|en`) pins the legal texts and `?lang` links on them; `legalLanguageFor` and `portalHandoffLanguage` (`src/lib/i18n/languages.ts`) narrow Hebrew where a surface has none; the registry gives `/` the three languages and the legal pages two.
@@ -12288,11 +12292,15 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 ## ADR-701: MCP writes are capped per OAuth grant per 24 hours, counted from audit rows (MUT-2236, epic MUT-2232, 2026-12-19)
 
+**Status:** Accepted (technical, MUT-2235/2236, 2026-12-19; Basel approved the pen-test hardening plan).
+
 **Context.** The pen-test (LLM06) shows that "ask the person first" lives only in tool descriptions; a planted instruction can make a connected model write freely, limited only by 1-minute request limits.
 **Decision.** A grant may make 50 writes in any rolling 24 hours (`MCP_WRITES_PER_GRANT_PER_DAY`, 0 = none). Writes are `add_expense` and `file_inbox_entry` that create a record and `start_receipt_upload`; `complete_receipt_upload` follows an already-counted start. Past the cap the tool answers `RATE_LIMITED` with the message to tell the person. The count is the number of `mcp.write` audit rows on the grant (entity `oauth_grant`), written when the record is created and read inside the person's agent write lock; no new table. The cap is per grant, so a person who reconnects gets a new budget (the old grant is revocable and each connect is audited).
 **Not decided here.** The pending-review state for agent-created records and its marking wait for Basel's wireframe (MUT-2236 UI part).
 
 ## ADR-702: MCP consent narrows scopes, unverified apps are acknowledged, /mcp checks Origin and strikes (MUT-2237, epic MUT-2232, 2026-12-19)
+
+**Status:** Accepted (technical, MUT-2237, 2026-12-19; Basel approved the pen-test hardening plan).
 
 **Context.** ADR-197 D5 grants read and write when an app asks for no scope, and the consent page cannot narrow it; the UNVERIFIED label is the only warning for an app anyone can register; `/mcp` looked up every bad token and ignored Origin.
 **Decision.** (1) The decision may carry `scopes`, a subset of the request's (never wider; write needs read); the grant takes that subset, so ADR-197 D5's default stays for apps and the person chooses less. (2) Approving an UNVERIFIED, non-loopback, non-confidential app needs `acknowledgeUnverified: true`, enforced by the server, so a client that skips the page's extra step is refused; `OAuthServiceDeps.requireUnverifiedAck` defaults to on. (3) Origin: present and not the portal's or on `MCP_ALLOWED_ORIGINS` = 403; absent = allowed (agents are not browsers). (4) Bad tokens: 30 failed lookups per address per minute (the pre-lookup check is a `peek`, only failures consume), then 429 before the token table is read. Pre-authentication refusals (Origin, bad token, strikes) have no person to audit and are not audit rows. (5) CIMD guard adds 198.18.0.0/15, 64:ff9b::/96, 2002::/16, 100::/64.
