@@ -184,6 +184,7 @@ import { fetchClientMetadata, type CimdFetchResult } from './oauth/trust.js';
 import { defaultOAuthLimiters, oauthRoutes, type OAuthLimiters } from './routes/oauth.js';
 import { OAUTH_ORGANIZATION_INDEPENDENT_ROUTES, oauthConsentRoutes } from './routes/oauth-consent.js';
 import { mcpRoutes } from './routes/mcp.js';
+import { BAD_TOKEN_LOOKUPS_PER_MINUTE } from './auth/agent-auth.js';
 import { oauthCleanupRoutes } from './routes/oauth-cleanup.js';
 import { ORGANIZATION_INDEPENDENT_ROUTES, sessionRoutes } from './routes/sessions.js';
 import { CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES, accountClosureRoutes } from './routes/account-closure.js';
@@ -395,6 +396,10 @@ export interface AppDependencies {
   mcpInboxWrites?: boolean;
   /** MUT-2236: MCP_WRITES_PER_GRANT_PER_DAY, writes one grant may make in any 24 hours. Absent = the default cap. */
   mcpWriteCap?: number;
+  /** MUT-2237: MCP_ALLOWED_ORIGINS, extra Origins a browser may call /mcp from. */
+  mcpAllowedOrigins?: string[];
+  /** MUT-2237: failed /mcp token lookups one address may make per minute. Absent = BAD_TOKEN_LOOKUPS_PER_MINUTE. */
+  mcpBadTokenLimit?: number;
   /** MUT-1157: the website's origin (https://<apex>), for the public help URL `how_to` returns. Unset = no public URL. */
   websiteOrigin?: string;
   /**
@@ -2119,7 +2124,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', oauthConsentRoutes({ store, service: oauthService, forAll: deps.agentAccessForAll ?? false }));
   app.route('/', connectedAppRoutes({ store }));
   app.route('/', oauthCleanupRoutes(deps.store));
-  app.route('/', mcpRoutes({ service: oauthService, store: deps.store, agentAccessForAll: deps.agentAccessForAll ?? false, guardedStore: store, reporter, rateLimiter: deps.oauth?.agentLimiter ?? limiterFor('agent', AGENT_REQUESTS_PER_MINUTE), personRateLimiter: deps.oauth?.agentPersonLimiter ?? limiterFor('agentPerson', AGENT_PERSON_REQUESTS_PER_MINUTE), version: deps.version,
+  app.route('/', mcpRoutes({ service: oauthService, store: deps.store, agentAccessForAll: deps.agentAccessForAll ?? false, guardedStore: store, reporter, rateLimiter: deps.oauth?.agentLimiter ?? limiterFor('agent', AGENT_REQUESTS_PER_MINUTE), personRateLimiter: deps.oauth?.agentPersonLimiter ?? limiterFor('agentPerson', AGENT_PERSON_REQUESTS_PER_MINUTE), badTokenLimiter: limiterFor('mcpBadToken', deps.mcpBadTokenLimit ?? BAD_TOKEN_LOOKUPS_PER_MINUTE), paths: requestPaths, allowedOrigins: [...(sessions.portalOrigin ? [sessions.portalOrigin] : []), ...(deps.mcpAllowedOrigins ?? [])], version: deps.version,
     tools: { inboxWrites: deps.mcpInboxWrites ?? false, writeCap: deps.mcpWriteCap ?? DEFAULT_MCP_WRITE_CAP, storage: deps.attachments ?? null, urlTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900, receiptsLibrary: deps.receiptsLibrary ?? false, uploadLimiter: receiptUploadLimiter, reading: receiptReader, help: { websiteOrigin: deps.websiteOrigin ?? null, portalOrigin: sessions.portalOrigin ?? null } }, telemetry: loggedMcpTelemetry(deps.logger) }));
 
   // MUT-560 (ADR-247): share links, registered last so the published components keep their order. The visitor's routes share the sign-in IP limiter under their own key; the link's

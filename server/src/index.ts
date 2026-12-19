@@ -380,6 +380,7 @@ const app = createApp({
   invoiceCopies: config.INVOICE_COPIES,
   mcpInboxWrites: config.MCP_INBOX_WRITES,
   mcpWriteCap: config.MCP_WRITES_PER_GRANT_PER_DAY,
+  mcpAllowedOrigins: config.MCP_ALLOWED_ORIGINS,
   ...(config.WEBSITE_ORIGIN ? { websiteOrigin: config.WEBSITE_ORIGIN } : {}),
   accountantAccess: config.ACCOUNTANT_ACCESS,
   ownerInvites: config.OWNER_INVITES,

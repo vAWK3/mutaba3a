@@ -132,14 +132,15 @@ export function oauthConsentRoutes(options: { store: LedgerStore; service: OAuth
     async (c) => {
       const oauth = service();
       const { user } = c.get('identity');
-      const approve = c.req.valid('json').decision === 'approve';
+      const { decision, scopes, acknowledgeUnverified } = c.req.valid('json');
+      const approve = decision === 'approve';
       if (approve) {
         const described = await oauth.describeRequest(c.req.valid('param').requestId, c.get('now')());
         if (described?.request.tenantId) {
           if (!(await mayApprove(store, user.id, described.request, forAll))) throw delegationRefusal();
         } else if (!(await hasAgentAccess(store, user.id, forAll))) throw featureRefusal();
       }
-      const result = await oauth.decide({ requestId: c.req.valid('param').requestId, userId: user.id, approve, at: c.get('now')(), actor: { actorType: 'USER', actorId: user.id }, requestIdForAudit: c.get('requestId') });
+      const result = await oauth.decide({ requestId: c.req.valid('param').requestId, userId: user.id, approve, scopes, acknowledgeUnverified, at: c.get('now')(), actor: { actorType: 'USER', actorId: user.id }, requestIdForAudit: c.get('requestId') });
       if (result.kind === 'gone') throw new ApiError('CONFLICT', 'This request was already answered or has expired; start again from your agent', { reason: 'REQUEST_GONE' });
       return c.json({ redirectTo: result.redirectTo }, 200);
     },

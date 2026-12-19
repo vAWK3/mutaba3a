@@ -6179,7 +6179,8 @@ export interface OAuthRepository {
     requestId: string;
     userId: string;
     at: Date;
-    approve: { grantExpiresAt: Date; code: { digest: string; expiresAt: Date } } | null;
+    /** MUT-2237: `scopes` narrows the request's (never widens; the service checks); absent = the request's. */
+    approve: { grantExpiresAt: Date; code: { digest: string; expiresAt: Date }; scopes?: string[] } | null;
     audit: AuditEventInput[];
   }): Promise<{ decided: false } | { decided: true; request: OAuthAuthorizationRequestRecord; grant: OAuthGrantRecord | null }>;
   /**

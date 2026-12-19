@@ -88707,6 +88707,10 @@ export interface components {
         OAuthDecisionRequest: {
             /** @enum {string} */
             decision: "approve" | "deny";
+            /** @description MUT-2237: narrows the grant to a subset of what the app asked for (["read"] = read-only); never widens. Absent = what the app asked for. Ignored on deny. */
+            scopes?: string[];
+            /** @description MUT-2237: required (true) to approve an UNVERIFIED, non-loopback app; the consent page sends it after its extra step. */
+            acknowledgeUnverified?: boolean;
         };
         OAuthGrantList: {
             items: components["schemas"]["OAuthGrant"][];

@@ -3555,7 +3555,7 @@ export class PrismaLedgerStore implements LedgerStore {
           let grant: OAuthGrantRecord | null = null;
           if (input.approve) {
             const row = await tx.oAuthGrant.create({
-              data: { userId: input.userId, clientId: request.clientId, redirectUri: request.redirectUri, scopes: request.scopes, resource: request.resource, tenantId: request.tenantId, createdAt: input.at, expiresAt: input.approve.grantExpiresAt },
+              data: { userId: input.userId, clientId: request.clientId, redirectUri: request.redirectUri, scopes: input.approve.scopes ?? request.scopes, resource: request.resource, tenantId: request.tenantId, createdAt: input.at, expiresAt: input.approve.grantExpiresAt },
             });
             await tx.oAuthCode.create({
               data: { codeDigest: input.approve.code.digest, grantId: row.id, codeChallenge: request.codeChallenge, redirectUri: request.redirectUri, resource: request.resource, createdAt: input.at, expiresAt: input.approve.code.expiresAt },

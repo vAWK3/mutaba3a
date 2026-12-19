@@ -7605,7 +7605,13 @@ export const OAuthAuthorizationRequestSchema = z
   })
   .openapi('OAuthAuthorizationRequest');
 
-export const OAuthDecisionRequestSchema = z.object({ decision: z.enum(['approve', 'deny']) }).openapi('OAuthDecisionRequest');
+export const OAuthDecisionRequestSchema = z
+  .object({
+    decision: z.enum(['approve', 'deny']),
+    scopes: z.array(z.string().max(32)).max(8).optional().openapi({ description: 'MUT-2237: narrows the grant to a subset of what the app asked for (["read"] = read-only); never widens. Absent = what the app asked for. Ignored on deny.' }),
+    acknowledgeUnverified: z.boolean().optional().openapi({ description: 'MUT-2237: required (true) to approve an UNVERIFIED, non-loopback app; the consent page sends it after its extra step.' }),
+  })
+  .openapi('OAuthDecisionRequest');
 
 export const AgentAccessRequestSchema = z.object({ on: z.boolean() }).openapi('AgentAccessRequest');
 

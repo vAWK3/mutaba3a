@@ -1,12 +1,13 @@
 import { DEFAULT_MAX_REQUEST_BODY_SIZE, readRequestBody, requestBodyTooLargeMessage } from '@modelcontextprotocol/sdk/server/requestBody.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
-import { Hono } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { authenticateAgent, type AgentAuthOptions } from '../auth/agent-auth.js';
 import type { AgentIdentity, AppEnv } from '../auth/middleware.js';
 import { auditMcpCall } from '../mcp/audit.js';
 import type { McpCallTrace } from '../mcp/context.js';
 import { createMcpServer, type McpToolOptions } from '../mcp/server.js';
 import type { McpTelemetry } from '../mcp/telemetry.js';
+import { ApiError } from '../errors.js';
 import type { ErrorReporter } from '../observability/reporter.js';
 import type { LedgerStore } from '../repositories/ports.js';
 
@@ -20,6 +21,21 @@ export interface McpRouteOptions extends AgentAuthOptions {
   tools: McpToolOptions;
   /** MUT-1390: `mcp_tool_called` sink. */
   telemetry?: McpTelemetry;
+  /** MUT-2237: the Origins a browser may call /mcp from (the portal's own, plus MCP_ALLOWED_ORIGINS). A call with no Origin (an agent) is never affected. */
+  allowedOrigins: readonly string[];
+}
+
+/**
+ * MUT-2237 (MCP transport spec, DNS rebinding): a request that carries an Origin header must carry an allowed one, else
+ * 403 before any token is looked up. Agents are not browsers and send none. Exact string match; `null` never matches.
+ */
+export function mcpOriginGuard(allowed: readonly string[]): MiddlewareHandler<AppEnv> {
+  const set = new Set(allowed.map((o) => o.replace(/\/+$/, '')));
+  return async (c, next) => {
+    const origin = c.req.header('origin');
+    if (origin !== undefined && !set.has(origin)) throw new ApiError('CROSS_SITE_REQUEST', 'This origin may not call the MCP endpoint');
+    await next();
+  };
 }
 
 /**
@@ -29,6 +45,7 @@ export interface McpRouteOptions extends AgentAuthOptions {
  */
 export function mcpRoutes(options: McpRouteOptions): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
+  app.use('/mcp', mcpOriginGuard(options.allowedOrigins));
   app.use('/mcp', authenticateAgent(options));
 
   app.on(['GET', 'DELETE'], '/mcp', (c) => {

@@ -41981,6 +41981,16 @@ components:
           enum:
             - approve
             - deny
+        scopes:
+          type: array
+          items:
+            type: string
+            maxLength: 32
+          maxItems: 8
+          description: 'MUT-2237: narrows the grant to a subset of what the app asked for (["read"] = read-only); never widens. Absent = what the app asked for. Ignored on deny.'
+        acknowledgeUnverified:
+          type: boolean
+          description: "MUT-2237: required (true) to approve an UNVERIFIED, non-loopback app; the consent page sends it after its extra step."
       required:
         - decision
     OAuthGrantList:

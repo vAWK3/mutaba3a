@@ -892,6 +892,11 @@ const envSchema = z.object({
   // MUT-436 (review D3/D5): an agent may add to the inbox only once the phone decodes 'mcp' and its minimum build is raised.
   MCP_INBOX_WRITES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-2236: writes one OAuth grant may make in any 24 hours (add_expense, file_inbox_entry, start_receipt_upload). 0 refuses every write. */
+  /** MUT-2237: comma-separated extra Origins a browser may call /mcp from (the portal's own is always allowed); empty = none. */
+  MCP_ALLOWED_ORIGINS: z
+    .string()
+    .default('')
+    .transform((v) => v.split(',').map((o) => o.trim()).filter(Boolean)),
   MCP_WRITES_PER_GRANT_PER_DAY: z.coerce.number().int().min(0).max(10_000).default(50),
   /**
    * MUT-361 (ADR-181 D7): the lapse gate — a READ_ONLY profile refuses session writes and a LOCKED one everything but

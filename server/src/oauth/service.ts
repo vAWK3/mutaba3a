@@ -1,11 +1,12 @@
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import type { JWTVerifyGetKey } from 'jose';
 import { sessionDigest } from '../auth/sessions.js';
+import { ApiError } from '../errors.js';
 import type { AuditActorType, AuditEventInput, LedgerStore, OAuthClientRecord, OAuthGrantRecord, OAuthGrantRevokedReason, OAuthTokenInput, OAuthTokenRecord } from '../repositories/ports.js';
 import { assertionIssuer, CLIENT_ASSERTION_TYPE, remoteKeys, verifyClientAssertion } from './client-assertion.js';
-import { canonicalResource, isValidCodeChallenge, mcpResourceUrl, parseScopeParam, redirectMatches, v1ResourceUrl, validateDcrRequest, verifyS256 } from './protocol.js';
+import { canonicalResource, isValidCodeChallenge, mcpResourceUrl, OAUTH_SCOPES, parseScopeParam, redirectMatches, v1ResourceUrl, validateDcrRequest, verifyS256 } from './protocol.js';
 import { isAccessToken, isOAuthToken, OAUTH_TOKEN_PREFIX } from './tokens.js';
-import { cimdCacheUntil, isCimdClientId, type CimdFetchResult } from './trust.js';
+import { cimdCacheUntil, clientTrust, isCimdClientId, type CimdFetchResult } from './trust.js';
 
 /**
  * MUT-434 (ADR-197): the authorization server's state machine over the store port. Hand-rolled (D9), PKCE S256,
@@ -60,6 +61,8 @@ export interface OAuthServiceDeps {
   auditFor: AuditFor;
   /** MUT-593 (MALAFAT_DELEGATION): whether a confidential client is served at all. Absent = off. */
   delegation?: boolean;
+  /** MUT-2237: approving an UNVERIFIED, non-loopback app needs `acknowledgeUnverified`. Absent = required (fail closed); only a test or a kill switch passes false. */
+  requireUnverifiedAck?: boolean;
   /** MUT-593: a confidential client's published keys; tests pass a local key set. Defaults to fetching its JWKS URL. */
   keysFor?: (client: OAuthClientRecord) => JWTVerifyGetKey;
 }
@@ -194,25 +197,41 @@ export class OAuthService {
     return { request, client };
   }
 
-  async decide(input: { requestId: string; userId: string; approve: boolean; at: Date; actor: { actorType: AuditActorType; actorId: string | null }; requestIdForAudit: string | null }): Promise<{ kind: 'redirect'; redirectTo: string } | { kind: 'gone' }> {
+  async decide(input: { requestId: string; userId: string; approve: boolean; scopes?: string[] | undefined; acknowledgeUnverified?: boolean | undefined; at: Date; actor: { actorType: AuditActorType; actorId: string | null }; requestIdForAudit: string | null }): Promise<{ kind: 'redirect'; redirectTo: string } | { kind: 'gone' }> {
     const { at } = input;
     const described = await this.describeRequest(input.requestId, at);
     if (!described) return { kind: 'gone' };
     const { request, client } = described;
+    // Refusals before anything is written: the request stays open for the corrected decision.
+    const granted = input.approve ? this.narrowedScopes(request.scopes, input.scopes) : request.scopes;
+    const trust = clientTrust(request.redirectUri);
+    const needsAck = input.approve && client.kind !== 'CONFIDENTIAL' && trust === 'UNVERIFIED' && (this.deps.requireUnverifiedAck ?? true);
+    if (needsAck && input.acknowledgeUnverified !== true) {
+      throw new ApiError('VALIDATION_FAILED', 'This app is not verified. Confirm that you trust it before allowing it.', { reason: 'UNVERIFIED_APP_CONFIRMATION_REQUIRED', field: 'acknowledgeUnverified' });
+    }
     const code = randomToken(PREFIX.code);
     const audit = input.approve
-      ? await this.deps.auditFor({ userId: input.userId, action: 'user.agent_connected', metadata: { clientName: client.clientName, clientKind: client.kind, scopes: request.scopes }, actor: input.actor, requestId: input.requestIdForAudit })
+      ? await this.deps.auditFor({ userId: input.userId, action: 'user.agent_connected', metadata: { clientName: client.clientName, clientKind: client.kind, scopes: granted, trust, ...(needsAck ? { acknowledgedUnverified: 'true' } : {}) }, actor: input.actor, requestId: input.requestIdForAudit })
       : [];
     const result = await this.deps.store.oauth.decide({
       requestId: request.id,
       userId: input.userId,
       at,
-      approve: input.approve ? { grantExpiresAt: new Date(at.getTime() + OAUTH_TTL.grantMs), code: { digest: this.digest(code), expiresAt: new Date(at.getTime() + OAUTH_TTL.codeMs) } } : null,
+      approve: input.approve ? { grantExpiresAt: new Date(at.getTime() + OAUTH_TTL.grantMs), code: { digest: this.digest(code), expiresAt: new Date(at.getTime() + OAUTH_TTL.codeMs) }, scopes: granted } : null,
       audit,
     });
     if (!result.decided) return { kind: 'gone' };
     const params = input.approve ? { code, state: request.state } : { error: 'access_denied', state: request.state };
     return { kind: 'redirect', redirectTo: this.redirectWith(request.redirectUri, params) };
+  }
+
+  /** MUT-2237: the person's choice may only remove from what the app asked for, and a grant that writes must also read (the write tools need both). */
+  private narrowedScopes(asked: string[], chosen: string[] | undefined): string[] {
+    if (chosen === undefined) return asked;
+    const unique = [...new Set(chosen)];
+    const invalid = unique.length === 0 || unique.some((s) => !asked.includes(s)) || (unique.includes('write') && !unique.includes('read'));
+    if (invalid) throw new ApiError('VALIDATION_FAILED', 'scopes must be part of what the app asked for, and write needs read', { field: 'scopes' });
+    return OAUTH_SCOPES.filter((s) => unique.includes(s));
   }
 
   // ---- the token endpoint ---------------------------------------------------------
