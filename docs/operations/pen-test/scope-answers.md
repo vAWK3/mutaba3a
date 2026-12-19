@@ -1,0 +1,21 @@
+# Answers for Infoguard (MUT-2245)
+
+Draft for Basel to approve; sent before the kickoff. "Recommended" lines are Basel's decision, written as the plan sets them (hardening plan, Dependencies).
+
+**Q1. Is MCP in scope?** Recommended: yes. Endpoints: `/oauth` (registration, consent, token, revocation) and `/mcp`. Things to test: authentication, role and organization isolation, tool access boundaries, what a tool returns, auditability. Facts for the testers: every tool call writes an audit row, reads and refusals included (MUT-2235); writes are capped at 50 per grant per 24 hours (ADR-701); `/mcp` refuses a browser Origin that is not ours (403) and answers 429 after 30 bad tokens a minute from one address (ADR-702); consent can narrow to read-only and an unverified app needs an acknowledgement (ADR-702; **the portal page for these is not built yet**, so test consent through the API). Client registration is open (DCR), by design.
+
+**Q2. Are LLM components in scope?** Recommended: yes, for the two that read documents: receipt AI (reads an uploaded receipt; MUT-2240 treats document text as data) and statement AI (reads bank statement text). Out of scope: the support assistant unless Basel adds it. LLM Top 10 applies to these only. Test material must be the test accounts' own uploads.
+
+**Q3. Production or a test copy?** Basel decides before the kickoff; the choice changes the rest.
+- Production (the plan assumes this): real host and phone apps, real mail path. Test accounts on the sandbox domain only; no real customer data is reachable through them; the controls for that are `test-accounts.md` and the isolation checks in the checklist. Tax Authority connection is not available to the test accounts (no connect, no issuing).
+- Test copy: needs a staging stack with `PORTAL_ORIGIN` set to its own https origin (MUT-2243), the same flags as production (`production.tfvars`), and no Stripe live keys. Not built today; adds days. Not recommended unless production is refused.
+
+**Q4. Source IPs and their 1,000 requests/s ceiling.** Infoguard gives us the IPs. Our limits are far below 1,000 requests/s on purpose: general API 300 requests/minute (`RATE_LIMIT_PER_MINUTE`, shared store Upstash), sign-in 20 per minute per address and 5 failed passwords per account per 15 minutes (lock 15 minutes), 30 bad MCP tokens per minute. The API has no per-IP exemption from these, so a scanner at their ceiling will see 429s: that is the control working, and the 429 is not a finding. For the WAF (MUT-2096): their IPs are allow-listed at the Cloudflare front door so they are not challenged or blocked; the rate limits still apply. If they need a higher ceiling for a specific run, Basel raises `RATE_LIMIT_PER_MINUTE` for a named day (operator step, reverted after). Say which in the reply.
+
+**Q5. Contacts and deputy.** Incident lead: Basel Sader (reachable at once, any hour for High). Deputy: to be named by Basel (incident-procedure.md header); written here before sending. Infoguard to give two contacts and a way to reach them out of hours.
+
+**Q6. What they receive.** The accounts in `test-accounts.md` (setup links over a secure channel, never by mail with the password), the API docs (`/openapi.json` is closed to the public at the edge, MUT-2233, so send the file or an allow-listed route), the phone builds (TestFlight and Play internal track invitations for the test accounts), and a camera-scan and device-sharing setup as the proposal asks (a test phone logged in as an owner account, shared QR flows on the test profiles only).
+
+**Q7. Rules of engagement.** As the proposal: no DoS, no phishing, at most 1,000 requests a second, no mail to non-test addresses (the test domain is ours; a send to any other address is out of bounds), no social engineering of staff or customers, no testing of third parties (Stripe, Google, Resend, the Tax Authority, Malafat), no attempt on real customers' data; stop and tell us at once if a real person's data is reachable. Retests are unlimited; the final report and certificate close it.
+
+**Q8. Known and accepted, so they are not surprised.** Sign-in lock stays at 15 minutes; two-step sign-in is optional; the per-email failure counter lives in memory on one instance (ADR-697); unverified-app consent page not built yet. Anything Basel decides before sending goes here.

@@ -100,6 +100,7 @@
     "report:income-backing": "tsx src/scripts/report-income-backing.ts",
     "smoke": "tsx src/scripts/smoke.ts",
     "sentry:smoke": "tsx src/scripts/sentry-smoke.ts",
+    "pentest:accounts": "tsx src/scripts/pentest-accounts.ts",
     "seed:demo-account": "tsx src/scripts/seed-demo-account.ts",
     "reconcile": "tsx src/scripts/reconcile.ts",
     "backfill:personal-categories": "tsx src/scripts/backfill-personal-expense-categories.ts",
