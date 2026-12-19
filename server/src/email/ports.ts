@@ -77,8 +77,7 @@ export const TEMPLATE_IDS = [
   'receipt-email-gmail-confirm',
   // MUT-1297 (ADR-458 decision 10): invoice copies held over the scan cap.
   'invoice-copies-held',
-  // MUT-1144 (copy deck §9.6): the receipts address in the paid-trial welcome and the upgrade-confirmed mails.
-  'paid-trial-welcome',
+  // MUT-1144 (copy deck §9.6): the receipts address in the upgrade-confirmed mail (MUT-2075: the paid trial's own welcome is the one welcome).
   'upgrade-confirmed',
   'accountant-message',
   // MUT-1732: a client wrote in a conversation, to the accountant (at most once per 15 minutes per conversation).
@@ -213,6 +212,15 @@ export const RECIPIENT_CAP_EXEMPT: ReadonlySet<MailTemplateId> = new Set<MailTem
  * plan's price before VAT (minor units, with its currency), the trial's last day and the day the card is charged
  * (Asia/Jerusalem; written with the weekday), and the last 4 digits of the card on file. `manageLink` opens Billing.
  */
+/**
+ * MUT-2075 (overrides ADR-159 §5 for the welcome, ADR-527): the welcome of an account that started on a card trial names
+ * the plan and the trial's last day (a calendar day, Asia/Jerusalem; never an amount, a price or a card).
+ */
+export interface WelcomeTrial {
+  plan: OfferMailPlan;
+  endDate: CalendarDay;
+}
+
 export interface CardTrialReminderVars {
   plan: OfferMailPlan;
   interval: 'month' | 'year';
@@ -367,7 +375,7 @@ export interface TemplateVars {
    * MUT-469: the welcome. `signup`: step 1 is the button. `approved`: Sign in (`signInLink`) is the button and the three
    * steps are links. `steps` are the portal's /start/<step>?from=welcome links; a store whose link is null is left out.
    */
-  welcome: { variant: 'signup' | 'approved'; signInLink?: string; steps: { client: string; income: string; owed: string }; stores: { ios: string | null; android: string | null } };
+  welcome: { variant: 'signup' | 'approved'; signInLink?: string; steps: { client: string; income: string; owed: string }; stores: { ios: string | null; android: string | null }; trial?: WelcomeTrial };
   'account-declined': { supportAddress: string };
   /** MUT-367: to the operator. */
   'review-digest': { pending: number; command: string; reviewLink: string | null };
@@ -542,8 +550,7 @@ export interface TemplateVars {
   'receipt-email-cap-reached': { used: number; cap: number; month: { year: number; month: number }; until: CalendarDay; plansLink: string };
   /** MUT-1073 (copy deck §9.5): to the account email of a sender whose payer has no paid plan, at most once a month. */
   'receipt-email-no-plan': { plansLink: string };
-  /** MUT-1144 (copy deck §9.6): to the payer when a paid trial starts / a plan upgrade lands: the account's receipts address as text. */
-  'paid-trial-welcome': { address: string };
+  /** MUT-1144 (copy deck §9.6): to the payer when a plan upgrade lands: the account's receipts address as text. */
   'upgrade-confirmed': { address: string };
   /**
    * MUT-1088 (copy deck §8 `emailInGmailAsk`): to the account email of a verified sender's owner when Gmail asks to

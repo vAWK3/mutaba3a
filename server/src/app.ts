@@ -160,6 +160,7 @@ import { SENDER_ADD_POLICY, SENDER_VERIFY_MAIL_POLICY } from './receipt-email/se
 import { DEV_INBOUND_PATH, INBOUND_ENDPOINTS, INBOUND_JOB_PATH, INBOUND_WEBHOOK_POLICY, receiptEmailInboundRoutes, type InboundDispatcher } from './routes/receipt-email-inbound.js';
 import { systemResolver, type ResolveTxt } from './email/inbound/auth.js';
 import { sendReceiptsAddressMail } from './email/receipts-address-mail.js';
+import { sendTrialWelcome } from './email/trial-welcome.js';
 import { releaseHeldEmails, type InboundPipelineDeps } from './email/inbound/pipeline.js';
 import { userSubjectKey } from './usage/subject.js';
 import type { ReceiptAiRequester } from './receipts/ai/opt-in.js';
@@ -1912,6 +1913,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
         webhookGateway: deps.stripe.webhookGateway,
         sync: createStripeSync({ store: deps.store, webhookGateway: deps.stripe.webhookGateway, reconcileGateway: deps.stripe.reconcileGateway, ...(deps.stripe.checkoutGateway ? { invoiceTaxNumbers: deps.stripe.checkoutGateway, customerEmails: deps.stripe.checkoutGateway } : {}), ...(taxFollowsAddress ? { taxFollowsAddress } : {}), onSubscriptionChanged: async (payer, change) => {
             await releaseHeldFor(payer);
+            // MUT-2075 (ADR-527): a card trial's start is the one welcome with the trial's facts, never a second mail.
+            await sendTrialWelcome({ welcome: welcomeMail, store: deps.store, stripe: checkoutDoor, portalOrigin: sessions.portalOrigin, logger: deps.logger }, payer, change);
             await sendReceiptsAddressMail({ on: emailReceipts.on, store: deps.store, mailer, logger: deps.logger }, payer, change).catch((err: unknown) => deps.logger.error({ err, code: 'receipts_address_mail_failed' }, 'receipts address mail not sent'));
             // MUT-846: a webhook that sets a plan to end, or past due, may end the creator's coverage of a shared profile.
             if (change.fromWebhook) {

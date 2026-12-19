@@ -4,11 +4,11 @@ import type { UserLocale } from '../../repositories/ports.js';
 import { categoryOptOut } from './opt-out.js';
 import { pilotEndBody } from './pilot-end-copy.js';
 import { accountantTrialBody } from './accountant-trial-copy.js';
-import { cardTrialChargedBody, cardTrialReminderBody } from './card-trial-copy.js';
+import { cardTrialChargedBody, cardTrialDay, cardTrialReminderBody, planName } from './card-trial-copy.js';
 import { supportAlertBody, supportCallBody, supportDigestBody, supportReceivedBody, supportReplyBody, supportWeeklyBody } from './support-copy.js';
 import { formatMinor } from '../../billing/money.js';
 import { ARABIC_LOCALE, HEBREW_LOCALE } from '../../dates.js';
-import type { CalendarDay, MailMoney, MailOffer, MailSummaryProfile, MailTemplateId, TaxIdentityMailField, TemplateVars } from '../ports.js';
+import type { CalendarDay, MailMoney, MailOffer, MailSummaryProfile, MailTemplateId, TaxIdentityMailField, TemplateVars, WelcomeTrial } from '../ports.js';
 import type { CustomerMailBody, Inline, MailBody } from './layout.js';
 import type { CustomerTemplateId } from './look.js';
 
@@ -367,6 +367,22 @@ const WELCOME_WORDS = {
   },
 } satisfies Record<UserLocale, Record<string, unknown>>;
 
+/** MUT-2075: the card trial's two rows, in the welcome of an account that started on one. */
+const WELCOME_TRIAL_LABELS = {
+  en: { plan: 'Plan', ends: 'Free trial ends' },
+  ar: { plan: 'برنامج الاشتراك', ends: 'نهاية التجربة المجانية' },
+  he: { plan: 'מסלול', ends: 'הניסיון החינמי מסתיים' },
+} as const;
+
+function welcomeTrialRows(locale: UserLocale, trial: WelcomeTrial): NonNullable<CustomerMailBody['details']> {
+  const labels = WELCOME_TRIAL_LABELS[locale];
+  const plan = planName(trial.plan, locale);
+  return [
+    { label: labels.plan, value: locale === 'ar' ? `«${plan}»` : plan },
+    { label: labels.ends, value: cardTrialDay(trial.endDate, locale) },
+  ];
+}
+
 function welcomeBody(locale: UserLocale, vars: TemplateVars['welcome']): CustomerMailBody {
   const w = WELCOME_WORDS[locale];
   const approved = vars.variant === 'approved';
@@ -380,6 +396,7 @@ function welcomeBody(locale: UserLocale, vars: TemplateVars['welcome']): Custome
     preheader: approved ? w.approvedPreheader : w.signupPreheader,
     headline: w.headline,
     intro: [[approved ? w.approvedBody : w.signupBody]],
+    ...(vars.trial ? { details: welcomeTrialRows(locale, vars.trial) } : {}),
     ...(approved ? { action: { label: w.signIn, href: vars.signInLink! } } : {}),
     steps: [
       { chip: 'client', label: w.steps.client, href: vars.steps.client, ...(approved ? {} : { button: true }) },
@@ -2329,28 +2346,6 @@ const invoiceCopiesHeld: Copy<'invoice-copies-held'> = {
   }),
 };
 
-/** MUT-1144 (copy deck §9.6), MUT-1821 (own subject and headline, so a card-trial sign-up's two mails are not both "Welcome"; Hebrew a draft until MUT-689): the receipts-address mail of a paid trial and the confirmation of an upgrade; the address is read left to right in any language. */
-const paidTrialWelcome: Copy<'paid-trial-welcome'> = {
-  ar: ({ address }) => ({
-    subject: 'عنوان إيصالاتك',
-    preheader: `أعِد توجيه الإيصالات إلى ${address}`,
-    headline: 'عنوان إيصالاتك',
-    intro: [['أعِد توجيه الإيصالات إلى ', { ltr: address }]],
-  }),
-  en: ({ address }) => ({
-    subject: 'Your receipts address',
-    preheader: `Forward receipts to ${address}`,
-    headline: 'Your receipts address',
-    intro: [['Forward receipts to ', { ltr: address }]],
-  }),
-  he: ({ address }) => ({
-    subject: 'כתובת הקבלות שלכם',
-    preheader: `אפשר להעביר קבלות אל ${address}`,
-    headline: 'כתובת הקבלות שלכם',
-    intro: [['אפשר להעביר קבלות אל ', { ltr: address }]],
-  }),
-};
-
 const upgradeConfirmed: Copy<'upgrade-confirmed'> = {
   ar: ({ address }) => ({
     subject: 'خطتك فعّالة',
@@ -2765,7 +2760,6 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'receipt-email-cap-reached': receiptEmailCapReached,
   'invoice-copies-held': invoiceCopiesHeld,
   'receipt-email-no-plan': receiptEmailNoPlan,
-  'paid-trial-welcome': paidTrialWelcome,
   'upgrade-confirmed': upgradeConfirmed,
   'receipt-email-gmail-confirm': receiptEmailGmailConfirm,
   'accountant-message': accountantMessage,

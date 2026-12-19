@@ -109,7 +109,23 @@ describe('welcome mail (MUT-469)', () => {
     expect(imgs(render('ar').html).map((t) => attr(t, 'alt'))).toContain('باب مفتوح ومسار منقّط يؤدي إليه');
   });
 
-  it('says nothing of a trial, a price or an amount', () => {
+  it('names the plan and the trial\'s last day only when the account started on a card trial (MUT-2075)', () => {
+    const trial = { plan: 'solo' as const, endDate: { year: 2026, month: 12, day: 22 } };
+    const expected = {
+      ar: ['«مستقل»', 'الثلاثاء، 22 كانون الأول 2026', 'نهاية التجربة المجانية'],
+      en: ['Solo', 'Tuesday, December 22, 2026', 'Free trial ends'],
+      he: ['Solo', 'יום שלישי, 22 בדצמבר 2026', 'הניסיון החינמי מסתיים'],
+    } as const;
+    for (const locale of ['ar', 'en', 'he'] as const) {
+      const mail = render(locale, vars({ trial }));
+      for (const fact of expected[locale]) expect(mail.text).toContain(fact);
+      expect(mail.subject).toBe(render(locale).subject);
+      expect(mail.text).not.toMatch(/\d+(\.\d+)?\s?(₪|ILS|USD|\$)|₪/);
+      for (const fact of expected[locale]) expect(render(locale).text).not.toContain(fact);
+    }
+  });
+
+  it('says nothing of a trial, a price or an amount without one', () => {
     for (const locale of ['ar', 'en', 'he'] as const) {
       const text = render(locale).text.toLowerCase();
       expect(text).not.toMatch(/\b(trial|price|ils|usd)\b|₪|تجرب|سعر|ניסיון|מחיר/);

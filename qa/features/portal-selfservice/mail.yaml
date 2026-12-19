@@ -95,6 +95,24 @@ features:
     expect:
       - Step 1 lands on the first profile's Clients page with the add-client drawer open, and the address no longer carries from=welcome
       - Step 3 lands on the first profile's Owed page
+  - id: welcome-card-trial
+    title: A card-trial sign-up gets one welcome with the plan and the trial's last day, and no second mail
+    tier: secondary
+    manual: true
+    tickets: [MUT-2075]
+    paths:
+      - server/src/email/trial-welcome.ts
+      - server/src/email/receipts-address-mail.ts
+      - server/src/email/welcome.ts
+      - server/src/email/templates/card-trial-copy.ts
+    steps:
+      - 'Against a Stripe sandbox with WELCOME_MAIL on, start the Solo card trial from a new account that has not been welcomed'
+      - Open the mail in Arabic, then in English and Hebrew accounts
+      - Replay the webhook, then start the trial from an account already welcomed
+    expect:
+      - The outbox holds one welcome and no "عنوان إيصالاتك" mail
+      - 'The welcome shows the rows "برنامج الاشتراك" and "نهاية التجربة المجانية" with the plan and the trial''s last day with its weekday, in the person''s language'
+      - The replay and the already-welcomed account send nothing more
 
   - id: earlier-accounts-mail
     title: The one-time script mails every earlier account once, split by whether they ever signed in
