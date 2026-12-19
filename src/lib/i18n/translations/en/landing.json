@@ -14,6 +14,7 @@
     "langToggle": {
       "en": "EN",
       "ar": "AR",
+      "he": "עברית",
       "label": "Switch language"
     },
     "hero": {

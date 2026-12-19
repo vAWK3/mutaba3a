@@ -104,7 +104,7 @@ test('firstReviewedOf: the earliest dated review of the page', () => {
 
 test('prerender plan: every indexable help page has one Article and one BreadcrumbList; noindex pages and drafts-off have none', () => {
   const catalog = readHelpCatalog(join(ROOT, 'src/content/help'), { VITE_HELP_DRAFTS: '1' });
-  const dictionaries = { ar: loadDictionary(join(ROOT, 'src/lib/i18n/translations'), 'ar'), en: loadDictionary(join(ROOT, 'src/lib/i18n/translations'), 'en') };
+  const dictionaries = { ar: loadDictionary(join(ROOT, 'src/lib/i18n/translations'), 'ar'), en: loadDictionary(join(ROOT, 'src/lib/i18n/translations'), 'en'), he: loadDictionary(join(ROOT, 'src/lib/i18n/translations'), 'he') };
   const plan = prerenderPlan({ termsVersions: [], origin: ORIGIN, dictionaries, help: helpSeoPages(catalog) });
   const help = plan.filter((p) => p.page.path.startsWith('/help/'));
   assert.ok(help.length > 0);
@@ -129,6 +129,9 @@ test('MUT-2260: the home carries a FAQPage over every built answer, in its own l
   const withAnswers = home({ built: [answer] });
   assert.deepEqual(withAnswers.structured.en.faq, [{ q: 'Q', a: 'A' }]);
   assert.deepEqual(withAnswers.structured.ar.faq, [{ q: 'س', a: 'ج' }]);
+  // MUT-2262: the Hebrew home carries its own FAQPage over the same answers
+  assert.deepEqual(withAnswers.structured.he.faq, [{ q: 'ש', a: 'ת' }]);
+  assert.ok(types(jsonLdFor(withAnswers.structured.he, ctx({ path: '/', language: 'he' }))).includes('FAQPage'));
   assert.equal(withAnswers.lastmod, '2026-12-01');
   assert.equal('faq' in home({ built: [] }).structured.en, false);
   assert.ok(types(jsonLdFor(withAnswers.structured.en, ctx({ path: '/' }))).includes('FAQPage'));

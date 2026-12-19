@@ -101,7 +101,7 @@ export const getLocale = intlLocaleFor;
  */
 export const DEFAULT_LANGUAGE: Language = 'ar';
 
-/** Browser language, reduced to the two the website supports. No surface uses it since MUT-209; kept for a provider without a default. */
+/** Browser language, reduced to Arabic or English. No surface uses it since MUT-209; kept for a provider without a default. */
 export function detectSystemLanguage(): 'ar' | 'en' {
   const browserLang = navigator.language.split('-')[0].toLowerCase();
   return browserLang === 'ar' ? 'ar' : 'en';
@@ -110,7 +110,7 @@ export function detectSystemLanguage(): 'ar' | 'en' {
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 interface I18nProviderProps {
-  /** A language without a dictionary here reads the English one (the website carries no Hebrew, MUT-689). */
+  /** A language without a dictionary here reads the English one (the website's Hebrew holds the home's strings, MUT-2262). */
   translations: Partial<Record<Language, Dictionary>>;
   language: Language;
   setLanguage: (lang: Language) => void;

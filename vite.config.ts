@@ -612,16 +612,15 @@ export function seoFileSources(
       SITE_NAME.en,
     ),
   };
-  // Hebrew has no home page (MUT-689): its 404 leads to the Hebrew help centre once there is one, else home
-  const hebrewHelp = help.languages.includes("he");
+  // MUT-2262: Hebrew has a home (/he/), so its 404 leads home and, once there is one, to the Hebrew help centre
   files[notFoundFile("he")] = notFoundHtml(
     [
       {
         language: "he",
         dir: "rtl",
         title: HELP_COPY.he.notFound,
-        home: hebrewHelp ? HELP_COPY.he.toHelp : HELP_COPY.he.footer.home,
-        homeHref: hebrewHelp ? "/he/help" : "/",
+        home: HELP_COPY.he.footer.home,
+        links: helpLink("he"),
         contact: contact("he"),
       },
     ],

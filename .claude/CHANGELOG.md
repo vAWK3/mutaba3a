@@ -1,3 +1,11 @@
+## 2026-12-19 - Website (MUT-2262, epic MUT-2248): the home is served in Hebrew at /he/ (ADR-695)
+
+- Why: the home should speak Arabic, Hebrew and English; Basel approved the Hebrew wording as final (no native reviewer until January 2027).
+- Changed: `LandingLanguage` is `ar|he|en`; the home's registry entry lists all three (hreflang, sitemap, llms.txt, FAQPage per language), the legal pages stay `ar|en` (`LEGAL_LANGUAGES`, `legalLanguageFor`); the website's `LanguageProvider` takes the Hebrew dictionary and a per-page language list (a stored Hebrew choice opens legal pages in Arabic); the header switch is one button per language (Arabic, Hebrew, English; legal pages offer two); the footer links Arabic legal pages from Hebrew; the `?lang` hand-off to the portal sends `he` only while `VITE_HEBREW_UI` is on (`portalHandoffLanguage`); the Hebrew 404 leads to `/he/`; `langToggle.he` in the ar and en dictionaries; QA specs that clicked the old single toggle now click `.landing-lang-option[lang]`.
+- Not done: the Hebrew dictionary (written separately in `src/lib/i18n/translations/he/`; it must also carry `landing.langToggle.{ar,he,en,label}`); a Hebrew breadcrumb still starts below Home (`helpSeo.ts`, `siteSeo.ts`).
+- Files: `src/lib/i18n/{languages.ts,index.ts,context.tsx,linkLanguage.ts,core.tsx}`, `src/lib/i18n/translations/{ar,en}/landing.json`, `src/content/legal/language.ts`, `src/pages/landing/{LandingProviders.tsx,LegalPage.tsx,TermsPage.tsx,PartnerTermsPage.tsx,signupDoor.ts,components/{LandingHeader,LandingFooter,PricingSection}.tsx,LandingPage.css,seo/{languages,pages}.ts}`, `vite.config.ts`, tests beside each, `scripts/prerender/__tests__/*`, `qa/features/web-built/home.yaml`, `qa/specs/web-built/{home,seo}.spec.ts`, `qa/specs/web/{landing,brand,legal}.spec.ts`, `qa/support/i18n.ts`, `.claude/DECISIONS.md`.
+- Not verified: tests not run (machine on hold).
+
 ## 2026-12-19 - Website (MUT-2254, MUT-2255, epic MUT-2248): tax answers publish while the reviewer is pending (ADR-694)
 
 - Why: Basel decided the new home should not wait for the accountant's name (due Tuesday 2026-12-22).

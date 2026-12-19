@@ -402,7 +402,7 @@ describe('LandingPage title (MUT-77)', () => {
     renderLanding('en');
     expect(document.title).toBe("MTB3A — Share a receipt. It's filed.");
 
-    fireEvent.click(screen.getByRole('button', { name: /Switch language/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'AR' }));
     expect(document.title).toBe('متابعة | شارك الإيصال. يُحفظ.');
   });
 });

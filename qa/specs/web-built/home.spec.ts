@@ -2,6 +2,7 @@ import { test, expect } from '../../support/qa';
 import { attachScreenshot, expectNoHorizontalOverflow } from '../../support/brand';
 import { formatShekels } from '../../../src/pages/landing/site/siteFormat';
 import { SITE_COPY } from '../../../src/pages/landing/site/siteCopy';
+import { ar, en, he } from '../../support/i18n';
 
 /** MUT-2260 (epic MUT-2248, Basel's pick A + B): the built home. Copy and formats are read from the source. */
 
@@ -43,7 +44,7 @@ test('the English home has the same answers and the alternates', { tag: '@web-bu
       await page.goto(path);
       counts.push(await page.locator('[data-part="site-answer"]').count());
       const alternates = await page.locator('link[rel="alternate"][hreflang]').evaluateAll((links) => links.map((l) => l.getAttribute('hreflang')));
-      expect(alternates).toEqual(['ar', 'en', 'x-default']);
+      expect(alternates).toEqual(['ar', 'en', 'he', 'x-default']);
       await expect(page.locator('html')).toHaveAttribute('lang', path === '/' ? 'ar' : 'en');
     });
   }
@@ -67,6 +68,59 @@ test.describe('with JavaScript off', () => {
       const visible = (await page.locator('#root').textContent()) ?? '';
       expect(faq?.mainEntity?.length).toBeGreaterThan(0);
       for (const entry of faq!.mainEntity!) expect(visible).toContain(entry.name);
+    });
+  });
+});
+
+test.describe('Hebrew, on a phone', () => {
+  test.use({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
+
+  test('the home opens in Hebrew at /he/, switches to Arabic and English, and has no Hebrew legal page', { tag: '@web-built.home.hebrew' }, async ({ page, request, step }) => {
+    await step('Open /he/ on a phone: Hebrew, right to left, one heading', async () => {
+      await page.goto('/he/');
+      await expect(page.locator('html')).toHaveAttribute('lang', 'he');
+      await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+      await expect(page.locator('#hero-title')).toContainText(he.landing.hero.headlineLine1);
+      await expect(page.locator('h1')).toHaveCount(1);
+      await expectNoHorizontalOverflow(page);
+      await attachScreenshot(page, 'home in Hebrew');
+    });
+    await step('Switch to Arabic: the Arabic home at /', async () => {
+      await page.locator('.landing-lang-option[lang="ar"]').click();
+      await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+      await expect(page.locator('#hero-title')).toContainText(ar.landing.hero.headlineLine1);
+      await expect(page).toHaveURL(/\/$/);
+    });
+    await step('Switch to English, then back to Hebrew: each keeps the page and moves the address', async () => {
+      await page.locator('.landing-lang-option[lang="en"]').click();
+      await expect(page.locator('#hero-title')).toContainText(en.landing.hero.headlineLine1);
+      await expect(page).toHaveURL(/\/en\/$/);
+      await page.locator('.landing-lang-option[lang="he"]').click();
+      await expect(page).toHaveURL(/\/he\/$/);
+      await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    });
+    await step('The Hebrew home lists Arabic, English, Hebrew and the default as alternates, and its canonical is its own', async () => {
+      const alternates = await page.locator('link[rel="alternate"][hreflang]').evaluateAll((links) => links.map((l) => l.getAttribute('hreflang')));
+      expect(alternates).toEqual(['ar', 'en', 'he', 'x-default']);
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/he\/$/);
+      await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute('content', 'he_IL');
+    });
+    await step('There is no Hebrew privacy or terms page: both answer 404', async () => {
+      for (const path of ['/he/privacy', '/he/terms']) expect((await request.get(path)).status(), path).toBe(404);
+    });
+  });
+});
+
+test.describe('Hebrew with JavaScript off', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('the Hebrew home shows its heading, the calculator example and every answer', { tag: '@web-built.home.hebrew' }, async ({ page, step }) => {
+    await step('Open /he/ with JavaScript off: one heading, the example and the answers in Hebrew', async () => {
+      await page.goto('/he/');
+      await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+      await expect(page.locator('#root h1')).toHaveCount(1);
+      await expect(page.locator('[data-part="home-calculator"] [data-part="site-result"]')).toContainText(/\d/);
+      expect(await page.locator('[data-part="answers"] [data-part="site-answer"]').count()).toBeGreaterThan(0);
     });
   });
 });

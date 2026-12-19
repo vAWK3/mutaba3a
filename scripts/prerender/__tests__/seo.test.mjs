@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { LANDING_LANGUAGES, localizedPath, splitLanguage, directionOf } from '../../../src/pages/landing/seo/languages.ts';
+import { HELP_LANGUAGES, LEGAL_LANGUAGES, localizedPath, splitLanguage, directionOf } from '../../../src/pages/landing/seo/languages.ts';
 import { sitePages, templateOf, TEMPLATE_LANGUAGES } from '../../../src/pages/landing/seo/pages.ts';
 import { alternatesOf, applyHead, headTags, httpsOrigin, pageHead } from '../../../src/pages/landing/seo/head.ts';
 import { llmsEntries, llmsTxt, notFoundHtml, robotsTxt, sitemapXml } from '../../../src/pages/landing/seo/seoFiles.ts';
@@ -56,22 +56,45 @@ test('languages: Arabic at the root, others prefixed; the prefix splits back off
   assert.equal(directionOf('he'), 'rtl');
 });
 
-test('registry: landing and legal pages in ar and en; terms versions prerendered but not in the sitemap', () => {
+test('registry: the home in ar, en and he, the legal pages in ar and en; terms versions prerendered but not in the sitemap', () => {
   const pages = sitePages({ termsVersions: ['2026-10-26', '2026-10-19'] });
   assert.deepEqual(pages.map((p) => p.path), ['/', '/privacy', '/terms', '/partner-terms', '/terms/2026-10-26', '/terms/2026-10-19']);
-  for (const p of pages) assert.deepEqual([...p.languages], [...LANDING_LANGUAGES]);
+  // MUT-2262 (ADR-695): the home speaks Hebrew too; there is no /he/privacy, /he/terms or /he/partner-terms
+  for (const p of pages) assert.deepEqual([...p.languages], [...(p.path === '/' ? HELP_LANGUAGES : LEGAL_LANGUAGES)], p.path);
   assert.deepEqual(pages.filter((p) => p.inSitemap).map((p) => p.path), ['/', '/privacy', '/terms']);
   assert.deepEqual(pages[4].vars, { version: '2026-10-26' });
   assert.throws(() => sitePages({ termsVersions: ['a', 'a'] }), /listed twice/);
 });
 
-test('templates: what main.tsx routes, and their languages (Hebrew on help, tools, features and blog pages only, MUT-692, MUT-2020)', () => {
+test('the home exists at /he/ (rtl, he) with reciprocal hreflang ar, en, he and x-default; /he/privacy and /he/terms do not exist (MUT-2262, ADR-695)', () => {
+  const pages = sitePages({ termsVersions: ['2026-10-26'] });
+  const home = pages.find((p) => p.path === '/');
+  const he = pageHead(home, 'he', ORIGIN, TEXT);
+  assert.equal(he.canonical, `${ORIGIN}/he/`);
+  assert.equal(he.dir, 'rtl');
+  assert.equal(he.language, 'he');
+  assert.deepEqual(he.alternates.map((a) => a.hreflang), ['ar', 'en', 'he', 'x-default']);
+  assert.equal(he.alternates.find((a) => a.hreflang === 'x-default').href, `${ORIGIN}/`);
+  // Reciprocal: every version of the home lists the same set
+  const sets = home.languages.map((l) => JSON.stringify(pageHead(home, l, ORIGIN, TEXT).alternates));
+  assert.equal(new Set(sets).size, 1);
+  assert.match(applyHead(SHELL, he), /<html lang="he" dir="rtl">/);
+  // The sitemap lists /he/ and no Hebrew legal page, and the Hebrew legal addresses resolve to no template language
+  const locs = [...sitemapXml(pages, ORIGIN).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  assert.ok(locs.includes(`${ORIGIN}/he/`));
+  assert.ok(!locs.some((loc) => /\/he\/(privacy|terms|partner-terms)/.test(loc)));
+  for (const path of ['/privacy', '/terms', '/terms/:version', '/partner-terms']) assert.ok(!TEMPLATE_LANGUAGES[path].includes('he'), path);
+  for (const page of pages.filter((p) => p.path !== '/')) assert.throws(() => pageHead(page, 'he', ORIGIN, TEXT), /no he version/, page.path);
+  assert.deepEqual(splitLanguage('/he/'), { language: 'he', path: '/' });
+});
+
+test('templates: what main.tsx routes, and their languages (Hebrew on the home, help, tools, features and blog pages, never the legal pages; MUT-692, MUT-2020, MUT-2262)', () => {
   assert.equal(templateOf('/'), '/');
   assert.equal(templateOf('/terms/2026-10-26'), '/terms/:version');
   assert.equal(templateOf('/terms/a/b'), null);
   assert.equal(templateOf('/unknown'), null);
   for (const [template, languages] of Object.entries(TEMPLATE_LANGUAGES)) {
-    assert.equal(languages.includes('he'), /^\/(help|tools|features|blog)/.test(template), template);
+    assert.equal(languages.includes('he'), /^\/(help|tools|features|blog)/.test(template) || template === '/', template);
   }
 });
 
@@ -159,14 +182,15 @@ test('404 page: a link home per language, Arabic first, no script, noindex', () 
   assert.ok(html.indexOf('lang="ar"') < html.indexOf('lang="en"'));
 });
 
-test('dictionaries: every landing page has a title and description in each of its languages', () => {
+test('dictionaries: every landing page has a title and description in each of its languages (the home in Hebrew too)', () => {
   const dir = join(ROOT, 'src/lib/i18n/translations');
-  const dictionaries = { ar: loadDictionary(dir, 'ar'), en: loadDictionary(dir, 'en') };
+  // MUT-2262: the home is also written in Hebrew, so its title and description come from the Hebrew dictionary
+  const dictionaries = { ar: loadDictionary(dir, 'ar'), en: loadDictionary(dir, 'en'), he: loadDictionary(dir, 'he') };
   const plan = prerenderPlan({ termsVersions: ['2026-10-26'], origin: ORIGIN, dictionaries, site: [] });
-  assert.equal(plan.length, 10);
+  assert.equal(plan.length, 11);
   const files = plan.map((p) => p.file);
   assert.deepEqual(files, [
-    'index.html', 'en/index.html', 'privacy.html', 'en/privacy.html', 'terms.html', 'en/terms.html', 'partner-terms.html', 'en/partner-terms.html', 'terms/2026-10-26.html', 'en/terms/2026-10-26.html',
+    'index.html', 'en/index.html', 'he/index.html', 'privacy.html', 'en/privacy.html', 'terms.html', 'en/terms.html', 'partner-terms.html', 'en/partner-terms.html', 'terms/2026-10-26.html', 'en/terms/2026-10-26.html',
   ]);
   const version = plan.find((p) => p.urlPath === '/en/terms/2026-10-26');
   assert.match(version.head.title, /2026-10-26/);
@@ -175,7 +199,7 @@ test('dictionaries: every landing page has a title and description in each of it
     // Basel's rules for ar/en copy: no country name, no prices
     assert.ok(!/israel|إسرائيل|₪|\$\d/i.test(`${head.title} ${head.description}`), head.canonical);
   }
-  assert.throws(() => prerenderPlan({ termsVersions: [], origin: ORIGIN, dictionaries: { ar: dictionaries.ar } }), /no dictionary/);
+  assert.throws(() => prerenderPlan({ termsVersions: [], origin: ORIGIN, dictionaries: { ar: dictionaries.ar, he: dictionaries.he } }), /no dictionary/);
 });
 
 test('translate: fills placeholders; a missing key throws', () => {

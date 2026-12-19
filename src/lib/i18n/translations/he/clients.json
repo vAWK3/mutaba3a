@@ -1,0 +1,25 @@
+{
+  "clients": {
+    "title": "לקוחות",
+    "columns": {
+      "client": "לקוח",
+      "owedNow": "לגבייה עכשיו",
+      "overdue": "באיחור"
+    },
+    "profile": {
+      "owedNow": "לגבייה עכשיו",
+      "overdueAmount": "{amount} באיחור",
+      "nothingOverdue": "אין איחורים",
+      "work": {
+        "title": "עבודות וחיובים"
+      }
+    },
+    "index": {
+      "oldestOverdue": {
+        "one": "הישן ביותר: יום אחד",
+        "two": "הישן ביותר: יומיים",
+        "other": "הישן ביותר: {count} ימים"
+      }
+    }
+  }
+}

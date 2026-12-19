@@ -29,13 +29,13 @@ test.describe('with JavaScript off', () => {
         await expect(page.locator('.boot-splash')).toHaveCount(0);
         await attachScreenshot(page, `no-js ${path}`);
       });
-      await step(`${path}: title, description, canonical and the ar, en and default alternates`, async () => {
+      await step(`${path}: title, description, canonical and its alternates (the home also has he, MUT-2262)`, async () => {
         await expect(page).toHaveTitle(/\S/);
         await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /\S/);
         const canonical = await page.locator('link[rel="canonical"]').getAttribute('href');
         expect(canonical).toMatch(new RegExp(`^https://[^/]+${path === '/' ? '/$' : `${path}$`}`));
         const alternates = await page.locator('link[rel="alternate"][hreflang]').evaluateAll((links) => links.map((l) => l.getAttribute('hreflang')));
-        expect(alternates).toEqual(['ar', 'en', 'x-default']);
+        expect(alternates).toEqual(path === '/' ? ['ar', 'en', 'he', 'x-default'] : ['ar', 'en', 'x-default']);
         await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute('content', 'ar_AR');
       });
     }
@@ -65,7 +65,7 @@ test('/en/ pages open in English and a switch moves the address', { tag: '@web-b
     await expect(page.getByRole('heading', { level: 1, name: en.landing.privacyPolicy.title })).toBeVisible();
   });
   await step('Switch to Arabic: the Arabic policy at /privacy', async () => {
-    await page.locator('.landing-lang-toggle').click();
+    await page.locator('.landing-lang-option[lang="ar"]').click();
     await expect(page.getByRole('heading', { level: 1, name: ar.landing.privacyPolicy.title })).toBeVisible();
     await expect(page).toHaveURL(/\/privacy$/);
     await attachScreenshot(page, 'switched to Arabic');
@@ -82,14 +82,14 @@ test('robots.txt names the sitemap, and every sitemap page answers', { tag: '@we
     expect(robots).toMatch(/^Allow: \/$/m);
     expect(robots).toMatch(/^Sitemap: https:\/\/[^/]+\/sitemap\.xml$/m);
   });
-  await step('Open /sitemap.xml: each page in Arabic and English, with alternates', async () => {
+  await step('Open /sitemap.xml: each page in its languages (the home in Arabic, English and Hebrew), with alternates', async () => {
     const response = await page.goto('/sitemap.xml');
     expect(response?.status()).toBe(200);
     const xml = (await response?.text()) ?? '';
     locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]!);
     // The help pages (MUT-692) follow their own files; web-built.help covers them
     const site = locs.map((loc) => new URL(loc).pathname).filter((path) => !/^\/(?:en\/|he\/)?help(?:\/|$)/.test(path));
-    expect(site).toEqual(['/', '/en/', '/privacy', '/en/privacy', '/terms', '/en/terms']);
+    expect(site).toEqual(['/', '/en/', '/he/', '/privacy', '/en/privacy', '/terms', '/en/terms']);
     expect(xml.match(/hreflang="x-default"/g)?.length).toBe(locs.length);
   });
   await step('Every listed page answers here with its own canonical', async () => {

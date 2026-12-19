@@ -1,4 +1,4 @@
-import { HELP_LANGUAGES, LANDING_LANGUAGES, type SiteLanguage } from './languages.ts';
+import { HELP_LANGUAGES, LEGAL_LANGUAGES, type SiteLanguage } from './languages.ts';
 import type { PageStructured } from './jsonLd.ts';
 import type { Answer } from '../../../content/answers/answerSchema.ts';
 import { homeAnswers } from '../../../content/answers/homeGates.ts';
@@ -78,7 +78,8 @@ export interface PageSources {
   answers?: { readonly built: readonly Answer[] };
 }
 
-const LANDING = { languages: LANDING_LANGUAGES, inSitemap: true } as const;
+/** The legal pages' shape; the home lists its own languages (MUT-2262: Hebrew too, the legal pages stay Arabic and English). */
+const LANDING = { languages: LEGAL_LANGUAGES, inSitemap: true } as const;
 
 /**
  * MUT-2260: the home shows every built answer (after the features), so its FAQPage carries exactly those, in each of
@@ -104,15 +105,17 @@ export function landingPages({ termsVersions, answers }: PageSources): SeoPage[]
   return withHomeAnswers([
     {
       ...LANDING,
+      languages: HELP_LANGUAGES,
       path: '/',
       titleKey: 'landing.meta.title',
       descriptionKey: 'landing.hero.subheadline',
-      structured: { ar: { kind: 'home' }, en: { kind: 'home' } },
+      structured: { ar: { kind: 'home' }, en: { kind: 'home' }, he: { kind: 'home' } },
       llms: {
         section: 'product',
         text: {
           ar: { title: 'متابعة', note: 'من عليه لك مال، وما دخل وما خرج، لكل عملة' },
           en: { title: 'MTB3A', note: 'who owes you money, what came in and what went out, per currency' },
+          he: { title: 'MTB3A', note: 'מי חייב לך כסף, מה נכנס ומה יצא, לכל מטבע' },
         },
       },
     },
@@ -182,11 +185,12 @@ export function templateOf(path: string): PageTemplate | null {
 
 /** The languages each template exists in, for routing without the terms manifest. */
 export const TEMPLATE_LANGUAGES: Readonly<Record<PageTemplate, readonly SiteLanguage[]>> = {
-  '/': LANDING_LANGUAGES,
-  '/privacy': LANDING_LANGUAGES,
-  '/terms': LANDING_LANGUAGES,
-  '/terms/:version': LANDING_LANGUAGES,
-  '/partner-terms': LANDING_LANGUAGES,
+  // The home has Hebrew (MUT-2262); the legal pages stay Arabic and English
+  '/': HELP_LANGUAGES,
+  '/privacy': LEGAL_LANGUAGES,
+  '/terms': LEGAL_LANGUAGES,
+  '/terms/:version': LEGAL_LANGUAGES,
+  '/partner-terms': LEGAL_LANGUAGES,
   // A help page that lacks the URL's language renders its "in Arabic and English" page; an unknown slug its 404
   '/help': HELP_LANGUAGES,
   '/help/:slug': HELP_LANGUAGES,

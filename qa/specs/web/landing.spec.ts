@@ -150,7 +150,7 @@ test('the bar is frosted by default and solid when reduced transparency is asked
 test('every landing button gives press feedback, and nothing scales under reduced motion', { tag: '@web.landing.press' }, async ({ page, step }) => {
   const buttons = (p: Page) => ({
     'hero button': heroCta(p),
-    'language switch': p.locator('.landing-lang-toggle'),
+    'language switch': p.locator('.landing-lang-option').first(),
     'get it card': p.locator('a.landing-get-it-option').first(),
   });
   const faq = (p: Page) => p.locator('.landing-faq-question').first();
@@ -270,7 +270,7 @@ for (const [width, language] of [[375, 'en'], [375, 'ar'], [320, 'en'], [320, 'a
 test('the tab title follows the language', { tag: '@web.landing.title' }, async ({ page }) => {
   await openLanding(page);
   await expect(page).toHaveTitle(en.landing.meta.title);
-  await page.locator('.landing-lang-toggle').click();
+  await page.locator('.landing-lang-option[lang="ar"]').click();
   await expect(page).toHaveTitle(ar.landing.meta.title);
 });
 
@@ -309,7 +309,7 @@ test('a cheques row follows the payment chapter, in English and Arabic', { tag: 
 
   await step('Arabic at 375 px: the same row reads right to left and fits the screen', async () => {
     await page.setViewportSize({ width: 375, height: 800 });
-    await page.locator('.landing-lang-toggle').click();
+    await page.locator('.landing-lang-option[lang="ar"]').click();
     await row.scrollIntoViewIfNeeded();
     await expect(row.getByRole('heading', { level: 2 })).toHaveText(ar.landing.chapters.cheques.title);
     await expect(row.locator('.landing-chapter-body')).toHaveText(ar.landing.chapters.cheques.body);
@@ -600,7 +600,7 @@ test.describe('in an English browser with no stored choice', () => {
     });
 
     await step('Pressing EN switches to English and it stays after a reload', async () => {
-      await page.locator('.landing-lang-toggle').click();
+      await page.locator('.landing-lang-option[lang="en"]').click();
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
       expect(await stored()).toBe('en');
       await page.reload();
@@ -678,7 +678,7 @@ test('While signup is open, the landing leads with Create an account on the port
   });
 
   await step('Switch to English: every Create an account now opens /signup?lang=en', async () => {
-    await page.locator('.landing-lang-toggle').click();
+    await page.locator('.landing-lang-option[lang="en"]').click();
     await expect(heroCta(page)).toHaveAttribute('href', SIGNUP_LINK('en'));
     await expect(heroCta(page)).toContainText(en.landing.hero.ctaCreate);
   });
@@ -743,7 +743,7 @@ test('While the free Starter plan is on, the landing says it is free and the FAQ
   });
 
   await step('Switch to English and scroll to Get MTB3A: start free on Starter', async () => {
-    await page.locator('.landing-lang-toggle').click();
+    await page.locator('.landing-lang-option[lang="en"]').click();
     await expect(hero.getByText(en.landing.hero.altNoteStarter)).toBeVisible();
     await getIt.scrollIntoViewIfNeeded();
     await expect(getIt.locator('.landing-get-it-note')).toHaveCount(0);

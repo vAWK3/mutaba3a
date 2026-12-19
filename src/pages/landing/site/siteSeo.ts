@@ -15,7 +15,7 @@ import { TOOL_SLUGS, liveFeatures, publishedPosts, type FeatureContent, type Pos
 
 const titled = (title: string, language: HelpLanguage) => `${title} · ${SITE_NAME[language]}`;
 
-/** Home › section › page (a Hebrew trail starts at the section: the landing has no Hebrew). */
+/** Home › section › page (a Hebrew trail still starts at the section; the Hebrew home (MUT-2262) could now be its first item, a change of behaviour left for its own ticket). */
 function trailOf(language: HelpLanguage, section: { name: string; path: string }, page?: { name: string; path: string }): Pick<PageStructured, 'trail'> {
   const items: Array<{ name: string; path: string }> = [];
   if (language !== 'he') items.push({ name: HELP_COPY[language].footer.home, path: '/' });
