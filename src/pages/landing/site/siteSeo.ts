@@ -65,6 +65,8 @@ function articlePage(
       ...(dateModified ? { dateModified } : {}),
       ...trailOf(l, { name: sectionTitle(l), path: section }, { name: title(l), path }),
     })),
+    // MUT-2264: the sitemap's lastmod is the content's own date (last review, else publication), never the build time
+    ...(dateModified ?? datePublished ? { lastmod: (dateModified ?? datePublished) as string } : {}),
     inSitemap: true,
   };
 }

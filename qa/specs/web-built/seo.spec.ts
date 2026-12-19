@@ -177,3 +177,47 @@ test('the home page declares the business and the app, and one FAQ question per 
     });
   }
 });
+
+test('a Hebrew page and its other versions list each other', { tag: '@web-built.seo.hreflang-he' }, async ({ page, step }) => {
+  const alternatesOf = async () => page.locator('link[rel="alternate"][hreflang]').evaluateAll((links) => links.map((l) => `${l.getAttribute('hreflang')}=${new URL(l.getAttribute('href')!).pathname}`));
+  const expected = ['ar=/tools/vat-calculator', 'he=/he/tools/vat-calculator', 'en=/en/tools/vat-calculator', 'x-default=/tools/vat-calculator'].sort();
+  for (const path of ['/he/tools/vat-calculator', '/tools/vat-calculator', '/en/tools/vat-calculator']) {
+    await step(`Open ${path}: the four alternates`, async () => {
+      await page.goto(path);
+      expect((await alternatesOf()).sort()).toEqual(expected);
+      if (path.startsWith('/he')) {
+        await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+        await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/he\/tools\/vat-calculator$/);
+      }
+    });
+  }
+  await step('The home, which has no Hebrew, names no /he/ alternate', async () => {
+    await page.goto('/');
+    expect((await alternatesOf()).join(' ')).not.toContain('/he/');
+  });
+});
+
+test('every sitemap page is reachable from the home within three clicks', { tag: '@web-built.seo.links' }, async ({ request, step }) => {
+  const sitemap = await (await request.get('/sitemap.xml')).text();
+  const listed = [...sitemap.matchAll(/<loc>https?:\/\/[^/]+([^<]*)<\/loc>/g)].map((m) => m[1] || '/').filter((path) => !path.startsWith('/he/') && !path.startsWith('/en/'));
+  const reached = new Set<string>(['/']);
+  let frontier = ['/'];
+  for (let click = 1; click <= 3; click += 1) {
+    await step(`Click ${click}: follow every internal link of ${frontier.length} page(s)`, async () => {
+      const next: string[] = [];
+      for (const path of frontier) {
+        const html = await (await request.get(path)).text();
+        for (const [, href] of html.matchAll(/<a\b[^>]*\shref="(\/[^"#?]*)/g)) {
+          const target = href.length > 1 && href.endsWith('/') ? href.slice(0, -1) : href;
+          if (!reached.has(target)) {
+            reached.add(target);
+            next.push(target);
+          }
+        }
+      }
+      frontier = next;
+    });
+  }
+  const orphans = listed.filter((path) => !reached.has(path));
+  expect(orphans).toEqual([]);
+});

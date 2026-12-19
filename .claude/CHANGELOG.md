@@ -1,3 +1,11 @@
+## 2026-12-19 - Website (MUT-2264, epic MUT-2248): technical SEO pass
+
+- Why: every page of the new site should be crawlable, language-linked, fast on a phone and announced to Bing.
+- Changed: blog posts' sitemap `lastmod` is their last review or publication date (answers already had theirs); a prerendered link-graph test (every ar and en sitemap page within 3 clicks of its home, indexes link back); IndexNow (`public/<key>.txt`, `scripts/indexnow.mjs`, helpers in `scripts/prerender/indexnow.mjs`, operator step in `before-release.md`); the speed budget (`config/speed-budget.json`, `scripts/speed-budget.mjs`: LCP 2.5 s, CLS 0.1, TBT 200 ms); a test that no redirect depends on language or country (ADR-377); QA `web-built.seo.hreflang-he` and `web-built.seo.links`.
+- Not done: Hebrew home (no Hebrew landing copy), places' `checkedOn` lastmod (no places page yet), the Lighthouse run and the deferral of the calculators' JS after first paint (a preview build through the queue, after release QA).
+- Files: `src/pages/landing/site/siteSeo.ts`, `src/pages/landing/__tests__/linkGraph.test.tsx`, `scripts/{indexnow,speed-budget}.mjs`, `scripts/prerender/{indexnow,speedBudget}.mjs` and `__tests__/seo.test.mjs`, `config/speed-budget.json`, `qa/features/web-built/seo.yaml`, `qa/specs/web-built/seo.spec.ts`.
+- Not verified: the QA specs were not run (they need a web build).
+
 ## 2026-12-19 - Website (MUT-2260, epic MUT-2248): the new home, calculator hero, tools band, answers after the features (Basel's pick A + B, no places)
 
 - Why: the home should answer what people ask and hand them the tools, readable by search engines and assistants, with one quiet app action.

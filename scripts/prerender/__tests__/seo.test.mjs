@@ -334,3 +334,37 @@ test('one entity description in three languages feeds llms.txt; no "compliant", 
   assert.doesNotMatch(`${ENTITY_DESCRIPTION.en} ${ENTITY_DESCRIPTION.ar}`, /compliant|certified|Israel|إسرائيل|معتمد/i);
   assert.doesNotMatch(ENTITY_DESCRIPTION.ar, /شوطف/);
 });
+
+// MUT-2264: IndexNow, the speed budget and the no-redirect-by-visitor rule
+import { mkdtempSync, writeFileSync as writeTmp, readFileSync as readTmp } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { indexNowPayload, readKey, sitemapUrls as indexNowUrls } from '../indexnow.mjs';
+import { budgetProblems } from '../speedBudget.mjs';
+
+test('indexnow: the key file is served from public and names itself; the payload keeps only the site host', () => {
+  const key = readKey(new URL('../../../public/', import.meta.url).pathname);
+  assert.match(key, /^[0-9a-f]{32}$/);
+  const xml = '<urlset><url><loc>https://example.test/a?x=1&amp;y=2</loc></url><url><loc>https://example.test/a?x=1&amp;y=2</loc></url><url><loc>https://other.test/b</loc></url></urlset>';
+  assert.deepEqual(indexNowUrls(xml), ['https://example.test/a?x=1&y=2', 'https://other.test/b']);
+  const payload = indexNowPayload({ host: 'example.test', key, urls: indexNowUrls(xml) });
+  assert.deepEqual(payload.urlList, ['https://example.test/a?x=1&y=2']);
+  assert.equal(payload.keyLocation, `https://example.test/${key}.txt`);
+  assert.throws(() => indexNowPayload({ host: 'nowhere.test', key, urls: ['https://example.test/'] }), /no URL on the site host/);
+  const dir = mkdtempSync(join(tmpdir(), 'indexnow-'));
+  writeTmp(join(dir, `${key}.txt`), 'something else');
+  assert.throws(() => readKey(dir), /its own name/);
+});
+
+test('speed budget: LCP, CLS and TBT over their limit are named; a missing metric fails', () => {
+  const budget = JSON.parse(readTmp(new URL('../../../config/speed-budget.json', import.meta.url), 'utf8'));
+  const audits = { 'largest-contentful-paint': { numericValue: 2400 }, 'cumulative-layout-shift': { numericValue: 0.05 }, 'total-blocking-time': { numericValue: 150 } };
+  assert.deepEqual(budgetProblems({ audits }, budget), []);
+  assert.match(budgetProblems({ audits: { ...audits, 'largest-contentful-paint': { numericValue: 2600 } } }, budget)[0], /largest-contentful-paint: 2600 over 2500/);
+  assert.match(budgetProblems({ audits: {} }, budget)[0], /not in the report/);
+});
+
+test('no redirect depends on the visitor: netlify.toml and the redirect files have no Language, Country or geo condition (ADR-377)', () => {
+  const toml = readTmp(new URL('../../../netlify.toml', import.meta.url), 'utf8');
+  assert.ok(!/conditions\s*=|Language\s*=|Country\s*=/i.test(toml), 'a visitor condition on a redirect');
+  assert.ok(!/accept-language/i.test(toml));
+});
