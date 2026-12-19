@@ -91,7 +91,7 @@ test('Needs receipt lists entries from a statement; No receipt takes one off wit
   await step('No receipt removes the entry and Undo brings it back', async () => {
     const rows = page.getByTestId('needs-receipt-row');
     await expect(rows).toHaveCount(2);
-    await rows.first().getByRole('button', { name: 'No receipt' }).click();
+    await rows.first().getByRole('button', { name: 'Without receipt', exact: true }).click();
     await expect(rows).toHaveCount(1);
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(rows).toHaveCount(2);
@@ -122,7 +122,7 @@ test('With statements off on the server, Spent has no Statements tab', { tag: '@
   const api = new StatementsApi({ off: true });
   await step('Open Spent', async () => {
     await api.open(page, SPENT);
-    await expect(page.getByRole('tablist', { name: 'Expenses views' }).getByRole('tab', { name: 'Documents' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: 'Documents' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Statements' })).toHaveCount(0);
   });
 });

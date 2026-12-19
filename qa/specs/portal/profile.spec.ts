@@ -222,7 +222,7 @@ test('A gear on another profile opens its settings without switching the open pr
   });
 });
 
-test('Settings holds only the person, and From your accountant follows Notifications', { tag: '@portal.profile.settings-person-only' }, async ({ page, step }) => {
+test('Settings holds only the person; accountant messages are not a Settings row (MUT-1715)', { tag: '@portal.profile.settings-person-only' }, async ({ page, step }) => {
   const messages = new MessagesStub();
   messages.receive('Hello.');
   const api = new ClientBooksApi({ messages });
@@ -232,11 +232,14 @@ test('Settings holds only the person, and From your accountant follows Notificat
     await expect(page.locator('nav.hp-settings-list')).toBeVisible();
   });
 
-  await step('No profile rows; From your accountant is right after Notifications', async () => {
+  // MUT-1715 (2026-12-15) removed the From your accountant page and its Settings row: messages are conversations now.
+  await step('No profile rows and no From your accountant row; Privacy & data follows Notifications', async () => {
     const rows = page.locator('nav.hp-settings-list a.hp-you-row');
     await expect(rows.filter({ hasText: 'Office A' })).toHaveCount(0);
+    await expect(rows.filter({ hasText: 'From your accountant' })).toHaveCount(0);
     const texts = await rows.allInnerTexts();
     const at = texts.findIndex((text) => text.includes('Notifications'));
-    expect(texts[at + 1]).toContain('From your accountant');
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(texts[at + 1]).toContain('Privacy & data');
   });
 });

@@ -181,9 +181,9 @@ features:
       - The row says «Couldn't read» and counts under Needs attention
       - After filling in the number, the approval succeeds
   - id: issues-elsewhere-first-tab
-    title: While the business issues its invoices elsewhere, Income opens on Invoices · N and Home shows Invoices to review (MUT-1296)
+    title: While the business issues its invoices elsewhere, Home shows Invoices to review and Income's tab «Invoices · N» comes first (MUT-1296; the pill's Income opens Owed since ADR-603, MUT-2073)
     tier: secondary
-    tickets: [MUT-1296]
+    tickets: [MUT-1296, MUT-2073]
     paths:
       - src/hosted/pages/views/incomeViews.ts
       - src/hosted/shell/destinations.ts
@@ -195,7 +195,7 @@ features:
       - Choose Income in the sections
     expect:
       - Home shows «Invoices to review» with the inbox's count, no amounts, and its link opens Income › Invoices
-      - Income opens on Income › Invoices, whose tab «Invoices · N» comes first, before Owed
+      - Income opens on Owed (ADR-603), and its tab «Invoices · N» comes first, before Owed
   - id: copies-row
     title: The copies address sits at the top of Income › Invoices; Copy puts it on the clipboard; off reads Off (MUT-1297)
     tier: secondary
