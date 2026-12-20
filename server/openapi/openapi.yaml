@@ -2691,6 +2691,65 @@ components:
           maxLength: 32
       required:
         - ticket
+    IdentitySignInState:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+            - signed_in
+            - needs_link
+        me:
+          allOf:
+            - $ref: "#/components/schemas/Me"
+            - description: "signed_in: the person, as GET /v1/me"
+        token:
+          type: string
+          description: "signed_in with client=app: a device session token"
+      required:
+        - state
+    IdentitySignInRequest:
+      type: object
+      properties:
+        idToken:
+          type: string
+          minLength: 20
+          maxLength: 8192
+          description: The Barmajiyat Identity (Firebase Auth) ID token
+        client:
+          type: string
+          enum:
+            - web
+            - app
+          default: web
+      required:
+        - idToken
+    IdentityLinkRequest:
+      type: object
+      properties:
+        idToken:
+          type: string
+          minLength: 20
+          maxLength: 8192
+          description: The Barmajiyat Identity (Firebase Auth) ID token
+        client:
+          type: string
+          enum:
+            - web
+            - app
+          default: web
+        email:
+          type: string
+          minLength: 3
+          maxLength: 320
+          description: The email of the MTB3A account being connected
+        password:
+          type: string
+          maxLength: 1024
+          description: "That account’s password. Omit to prove it by the mailbox instead: Identity must have verified the same address in the last 10 minutes and MTB3A must have verified it too."
+      required:
+        - idToken
+        - email
     AccountantGrant:
       type: object
       properties:
@@ -48336,6 +48395,88 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: "VALIDATION_FAILED: a new account without defaultCurrency or timezone"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/auth/identity:
+    post:
+      tags:
+        - Sign in with Barmajiyat
+      summary: Exchange a Barmajiyat Identity token for an MTB3A session (BAR-38)
+      description: "signed_in when the Identity uid is linked to an account; needs_link otherwise (nothing is created: ADR-711 d5, proof of control). client=web sets the session cookie; client=app returns a device token."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IdentitySignInRequest"
+      responses:
+        "200":
+          description: Signed in, or the next step
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentitySignInState"
+        "401":
+          description: "UNAUTHENTICATED reason TOKEN_INVALID, or INVALID_CREDENTIALS: the linked account can no longer sign in"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "TWO_FACTOR_REQUIRED: finish with POST /v1/sessions/two-factor (web) or /v1/device-sessions/two-factor (app)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/auth/identity/link:
+    post:
+      tags:
+        - Sign in with Barmajiyat
+      summary: Connect an MTB3A account to a Barmajiyat Identity account (BAR-38)
+      description: "Proof of control, never email alone (ADR-711 d5): the account’s own password (throttled like sign-in), or, with no password, the same verified mailbox seen by both Identity (signed in within 10 minutes) and MTB3A. A uid belongs to one person and a person has one uid."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IdentityLinkRequest"
+      responses:
+        "200":
+          description: Linked and signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentitySignInState"
+        "401":
+          description: "UNAUTHENTICATED reason TOKEN_INVALID, or INVALID_CREDENTIALS: the proof failed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: TWO_FACTOR_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT reason IDENTITY_UID_TAKEN (this Barmajiyat account is another MTB3A account’s) or ACCOUNT_ALREADY_LINKED (this MTB3A account has another Barmajiyat account)
           content:
             application/json:
               schema:

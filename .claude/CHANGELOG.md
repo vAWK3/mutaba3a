@@ -1,3 +1,30 @@
+## 2026-12-20 - Server scripts (BAR-46, ADR-711 d3): the MIRROR as a reconciler
+- Why: Basel approved building the mirror. Memberships change in many places (sign-up, invitation accept, role change, removal, the Malafat seat sync, account purge), so one idempotent diff replaces a hook on each write and cannot miss a path. The same diff is the drift check before a business flips to TEAM.
+- `planReconcile` / `reconcileAll`: the Team service's copy is brought to MTB3A (new person, role change, REMOVED for anyone MTB3A no longer lists, expired invitations; never deletes; skips a TEAM business or a changed owner; one failing business is reported, not fatal). `team:backfill -- --reconcile` is a dry run (counts only); `--reconcile --apply` writes. Team service gained a service-key `GET /v1/orgs/:orgId/state`.
+- Not done: a Cloud Scheduler job to run it every few minutes (deploy phase).
+- Files: `server/src/scripts/team-backfill/reconcile.ts`, `server/src/identity/team-client.ts`, tests alongside.
+
+## 2026-12-20 - Server (BAR-38 R1, BAR-46, BAR-45, BAR-39; ADR-711): Sign in with Barmajiyat Identity, Team client, team backfill
+- Why: Basel asked to build the Barmajiyat Identity in sprint mode. This is MTB3A's side of release R1 (people can sign in with their Identity account), the client and seed planner for the Team service, and the services themselves (in `barmajiyat-platform`).
+- `POST /v1/auth/identity` exchanges a verified Identity ID token for MTB3A's normal session (or `needs_link`, creating nothing); `POST /v1/auth/identity/link` links by proof of control: the MTB3A password, or a verified mailbox with a fresh sign-in (ADR-711 d5, never email alone). 2FA still applies. Off (404) until `IDENTITY_PROJECT_ID` is set.
+- New table `barmajiyat_identities` (uid unique, user unique, proof PASSWORD/EMAIL/OPERATOR). Additive Prisma migration `20261220120000_bar38_barmajiyat_identities`.
+- `server/src/identity/team-client.ts`: typed Team service client (seed, mirror member, set source, feed). `server/src/scripts/team-backfill/`: pure `planBackfill` (BUSINESS profiles only, OWNER to ADMIN, live invitations as opaque INVITED rows) and a CLI, dry run by default, `--apply` needs `TEAM_SERVICE_URL` and `TEAM_SERVICE_SECRET`.
+- Not done: the MIRROR outbox hook on every membership write, the Malafat census reader, any production run.
+- Tests written, run results recorded in TEST_PLAN once the heavy gate frees up.
+- Files: `server/prisma/**`, `server/src/{identity,routes/identity-sign-in.ts,repositories,auth,app.ts,config.ts,index.ts}`, `server/src/scripts/team-backfill/**`, tests alongside.
+
+## 2026-12-20 - Docs (BAR-43, BAR-39, plan BAR-38): infrastructure map with cost by service, and the Team service design brief
+- Why: Basel asked for a proper map of the infrastructure, the services running and cost by service and overall before the Identity build; BAR-39 needs its Phase 1 brief approved before code.
+- `docs/operations/infra-map-and-costs.md`: projects, Cloud Run, SQL, Scheduler (33 jobs), vendors, measured Malafat cost (Oct ILS 290, Nov 109, Dec 73 to the 20th), estimated MTB3A cost (about £10 to £17), and six gaps (no billing export on the Barmajiyat account, Malafat KMS and Secret Manager at 60% of its bill).
+- `.claude/designs/bar-39-team-service.md`: DRAFT, no code; open questions O1 to O5 (repo location, feed vs push, region, operator, API enablement).
+- Files: `docs/operations/infra-map-and-costs.md`, `.claude/designs/bar-39-team-service.md`.
+
+## 2026-12-19 - Server scripts (BAR-43, plan BAR-38, ADR-711): census of real accounts, read-only
+- Why: BAR-38 decisions 6 and 7 and the backfill need counts of real people, businesses, duplicates, passkey holders and Sader's two accounts before anything is built. No shared Barmajiyat repo exists (BAR-41), so each app reads its own side.
+- `npm --prefix server run census:mtb3a -- --out <folder>` writes `mtb3a.json` (SELECT only, inside a READ ONLY transaction; refuses an output folder inside a git working tree). `census:join -- --out <folder>` joins it with Malafat's `malafat.json` by normalised email and writes `report.json` (counts and flags, no personal data) and `detail.json` (emails, local only).
+- Tests on fixtures only: a SELECT-only gate, a check that every table and column in the census SQL exists in `schema.prisma`, the join's counts. Never run against production by an agent; Basel runs it.
+- Files: `server/src/scripts/census/{core,mtb3a,join}.ts`, `server/src/scripts/__tests__/census-{mtb3a,join}.test.ts`, `server/package.json`.
+
 ## 2026-12-19 - Server (MUT-2306, MUT-1322, ADR-713): the uniform file writes a receipt's withholding as its own D120 line; the Tax Authority simulator's totals check passes
 - Why: the simulator (run 191220261856) refused the withholding fixture's totals: for type 400 it compares C100 1223 with the sum of D120 1312 (10,350.00 against 9,850.00), and 1224 is not deducted. A receipt's D120 lines held the money only.
 - Server: `writeDocument` (`jurisdictions/il/uniform-file/export.ts`) adds, after a 320/400's money lines, one D120 for `withheldMinor`: 1306 = 9 (other), 1312 the withheld shekels, 1311 the last money line's date. C100 1223/1224, the B100 journal (WHTREC), the withholding summary and the reports are unchanged.

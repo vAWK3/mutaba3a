@@ -65,7 +65,7 @@ export interface SignInResult {
 }
 
 /** MUT-595: `malafat` = Sign in with Malafat (ADR-254 D1). MUT-618: `email-code` = a code mailed to the address. */
-export type SignInMethod = 'password' | 'passkey' | 'malafat' | 'email-code';
+export type SignInMethod = 'password' | 'passkey' | 'malafat' | 'email-code' | 'identity';
 
 export async function signIn(
   c: Context<AppEnv>,

@@ -6,6 +6,7 @@ import { isProofKind } from '../expenses/backing.js';
 import { MemoryOfficeEntries } from './memory-office-entries.js';
 import { MemoryDocumentNotes } from './memory-document-notes.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
+import type { BarmajiyatIdentityRecord, BarmajiyatIdentityRepository } from './ports.js';
 import type { StatementScheduleReadRecord, ContactImportRepository } from './ports.js';
 import type { ContactImportRecord } from '../contact-import/types.js';
 import type { OfficeEntryRepository } from '../office-writes/entries.js';
@@ -5151,6 +5152,23 @@ export class MemoryLedgerStore implements LedgerStore {
       if (linked.organizationId && !linked.removedAt && seat) this.seatMembership(userId, linked.organizationId, membershipRoleOf(linked.malafatRole), at);
       this.pushEvents(audit, at);
       return { kind: 'linked', identity: { ...linked } };
+    },
+  };
+
+  private readonly identityLinks = new Map<string, BarmajiyatIdentityRecord>();
+  readonly barmajiyatIdentities: BarmajiyatIdentityRepository = {
+    findByUid: async (uid) => [...this.identityLinks.values()].find((r) => r.uid === uid) ?? null,
+    findByUser: async (userId) => [...this.identityLinks.values()].find((r) => r.userId === userId) ?? null,
+    link: async ({ uid, userId, proof, at, audit }) => {
+      const byUid = [...this.identityLinks.values()].find((r) => r.uid === uid);
+      const byUser = [...this.identityLinks.values()].find((r) => r.userId === userId);
+      if (byUid && byUid.userId === userId) return { linked: true, identity: byUid };
+      if (byUid) return { linked: false, reason: 'UID_TAKEN' };
+      if (byUser) return { linked: false, reason: 'USER_LINKED' };
+      const identity: BarmajiyatIdentityRecord = { id: randomUUID(), uid, userId, proof, linkedAt: at };
+      this.identityLinks.set(identity.id, identity);
+      for (const event of audit) await this.audit.append(event);
+      return { linked: true, identity };
     },
   };
 

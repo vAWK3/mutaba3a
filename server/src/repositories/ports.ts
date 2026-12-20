@@ -648,7 +648,7 @@ export interface TwoFactorRecord {
 
 /** The first step a sign-in challenge carries to its session and audit (sign-in.ts SignInAudit). */
 export interface TwoFactorFirstStep {
-  method: 'password' | 'passkey' | 'malafat' | 'email-code';
+  method: 'password' | 'passkey' | 'malafat' | 'email-code' | 'identity';
   passkeyId?: string;
 }
 
@@ -860,6 +860,23 @@ export interface MalafatSignInRecord {
 }
 
 /** Each step is a conditional claim on one row, so a state, a result code or a ticket works once. */
+/** BAR-38 (ADR-711 d5): an MTB3A person's Barmajiyat Identity account. */
+export type IdentityProof = 'PASSWORD' | 'EMAIL' | 'OPERATOR';
+export interface BarmajiyatIdentityRecord {
+  id: string;
+  uid: string;
+  userId: string;
+  proof: IdentityProof;
+  linkedAt: Date;
+}
+export type LinkIdentityOutcome = { linked: true; identity: BarmajiyatIdentityRecord } | { linked: false; reason: 'UID_TAKEN' | 'USER_LINKED' };
+export interface BarmajiyatIdentityRepository {
+  findByUid(uid: string): Promise<BarmajiyatIdentityRecord | null>;
+  findByUser(userId: string): Promise<BarmajiyatIdentityRecord | null>;
+  /** One conditional write: refused when the uid belongs to another person or the person already has another uid. Same pair again = linked, nothing changed. `audit` is written only on a new link. */
+  link(input: { uid: string; userId: string; proof: IdentityProof; at: Date; audit: AuditEventInput[] }): Promise<LinkIdentityOutcome>;
+}
+
 export interface MalafatSignInRepository {
   create(input: { stateDigest: string; codeVerifier: string; tenantSlug: string; client: 'web' | 'app'; appChallenge: string | null; at: Date; expiresAt: Date }): Promise<MalafatSignInRecord>;
   /** The callback's claim: an unexpired attempt whose state was not used yet. Null otherwise. */
@@ -4079,6 +4096,8 @@ export interface LedgerStore {
   externalIdentities: ExternalIdentityRepository;
   /** MUT-595: Sign in with Malafat round trips. */
   malafatSignIns: MalafatSignInRepository;
+  /** BAR-38: the link between a person and their Barmajiyat Identity uid. */
+  barmajiyatIdentities: BarmajiyatIdentityRepository;
   audit: AuditRepository;
   idempotency: IdempotencyRepository;
   customers: CustomerRepository;

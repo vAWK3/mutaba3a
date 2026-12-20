@@ -25,6 +25,7 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 
 ### Done
 
+- **IDENTITY_PROJECT_ID (BAR-38 R1, not applied).** Server release with migration `20261220120000_bar38_barmajiyat_identities` (additive). `IDENTITY_PROJECT_ID=barmajiyat-identity` turns on `/v1/auth/identity`; leave unset until the passkey RP and Identity Platform upgrade (BAR-44, MUT-1875) are decided. Nothing else needs it.
 - [x] 2026-11-26: the auth-events sink checked (MUT-710).
 - [x] 2026-11-26: `software_house_vat_id` and `software_house_name` in `production.tfvars` (MUT-569).
 - [x] 2026-11-27: the live catalog, `billing:plans -- --apply --live`: nothing to change (Stage 1, step 3).

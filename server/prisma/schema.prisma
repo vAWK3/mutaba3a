@@ -560,6 +560,8 @@ model User {
 
   memberships      Membership[]
   sessions         Session[]
+  /// BAR-38 (ADR-711 d5): this person's Barmajiyat Identity account, linked by proof of control; null until linked.
+  barmajiyatIdentity BarmajiyatIdentity?
   /// MUT-235: one-time setup links; at most one open at a time.
   setupLinks       AccountSetupToken[]
   /// MUT-324: every terms version this person accepted.
@@ -6604,4 +6606,18 @@ model ContactImport {
   @@index([expiresAt])
   @@index([organizationId, createdAt])
   @@map("contact_imports")
+}
+
+/// BAR-38 (ADR-711 d5): one MTB3A person's Barmajiyat Identity account (the Firebase uid). Linked by proof of control, a
+/// password of this account or a fresh verified mailbox, never by email alone. One uid per person, one person per uid.
+model BarmajiyatIdentity {
+  id       String   @id @default(uuid()) @db.Uuid
+  uid      String   @unique @db.VarChar(128)
+  userId   String   @unique @db.Uuid
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// 'PASSWORD' | 'EMAIL' | 'OPERATOR': what proved control.
+  proof    String   @db.VarChar(16)
+  linkedAt DateTime
+
+  @@map("barmajiyat_identities")
 }

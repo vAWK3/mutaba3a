@@ -82,6 +82,7 @@ import { createRdapClient } from './email/domains/rdap.js';
 import { createReviewDigest, REVIEW_PAGE_PATH, scheduleReviewDigest } from './email/review-digest.js';
 import { webauthnConfigOf } from './auth/webauthn.js';
 import { pruneSecurity } from './security/attack-alerts.js';
+import { createIdentityVerifier } from './identity/token.js';
 
 const config = loadConfig();
 assertPacksFor(config.INVOICING_JURISDICTIONS);
@@ -530,6 +531,7 @@ const app = createApp({
   malafatDelegation: config.MALAFAT_DELEGATION,
   refuseKeyMoneyWrites: config.MALAFAT_REFUSE_KEY_MONEY_WRITES,
   oauthClientLocalHttp: config.OAUTH_CLIENT_LOCAL_HTTP,
+  identityVerifier: config.IDENTITY_PROJECT_ID ? createIdentityVerifier({ projectId: config.IDENTITY_PROJECT_ID }) : null,
   malafatSignIn: config.MALAFAT_SIGN_IN ? { originTemplate: config.MALAFAT_ORIGIN_TEMPLATE, clientId: config.MALAFAT_SIGN_IN_CLIENT_ID } : null,
   accountantsPerProfileMax: config.ACCOUNTANTS_PER_PROFILE_MAX,
   shareLinks: config.SHARE_LINKS,

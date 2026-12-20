@@ -12497,3 +12497,8 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 **Why this and not 1223 = net.** The receipt acknowledges the whole amount settled; the withheld part is paid to the Tax Authority for the business and credited against its income tax. Writing 1223 as the net would understate the document's total and disagree with the printed receipt (gross, withheld, net); a line "other" for the withholding states what happened. Re-run 191220261904: totals תקין, only the two expected errors (record minimum, A000 1006).
 
 **Consequences.** D120 counts grow by one per document with withholding (INI and the summary report count them). The accountant may still name a dedicated treatment (MUT-2306); the D120 line is unaffected by the WHTREC account choice.
+
+
+## ADR-719 (2026-12-20): Identity sign-in is a token exchange, linked in its own table
+**Decision.** 1. MTB3A verifies the Identity ID token (issuer and audience `barmajiyat-identity`) and issues its own session, so every downstream check is unchanged; it never accepts the Identity token as a bearer. 2. The link lives in `barmajiyat_identities` (not `ExternalIdentity`, which is Malafat-seat specific, and not a `User` column). 3. Linking needs proof of control (ADR-711 d5). 4. The Team service lives in `barmajiyat-platform/services/team` (BAR-41's repo), not a separate `barmajiyat-team` repo; Basel chose "new repo" before that repo's existence was known, to be confirmed. 5. The Team service holds a per-business `source` (MIRROR or TEAM); while MIRROR, only the service key writes (seed, mirror, flip) and people's edits are refused with NOT_AUTHORITATIVE.
+**Why.** Keeps MTB3A the core (ADR-541) and the cutover per-business and reversible (ADR-711 d3).
