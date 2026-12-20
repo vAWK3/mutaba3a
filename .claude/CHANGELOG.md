@@ -4,6 +4,21 @@
 - Tests on fixtures only: a SELECT-only gate, a check that every table and column in the census SQL exists in `schema.prisma`, the join's counts. Never run against production by an agent; Basel runs it.
 - Files: `server/src/scripts/census/{core,mtb3a,join}.ts`, `server/src/scripts/__tests__/census-{mtb3a,join}.test.ts`, `server/package.json`.
 
+## 2026-12-19 - Server (MUT-2306, MUT-1322, ADR-713): the uniform file writes a receipt's withholding as its own D120 line; the Tax Authority simulator's totals check passes
+- Why: the simulator (run 191220261856) refused the withholding fixture's totals: for type 400 it compares C100 1223 with the sum of D120 1312 (10,350.00 against 9,850.00), and 1224 is not deducted. A receipt's D120 lines held the money only.
+- Server: `writeDocument` (`jurisdictions/il/uniform-file/export.ts`) adds, after a 320/400's money lines, one D120 for `withheldMinor`: 1306 = 9 (other), 1312 the withheld shekels, 1311 the last money line's date. C100 1223/1224, the B100 journal (WHTREC), the withholding summary and the reports are unchanged.
+- Simulator re-run 191220261904: totals תקין (400: 10,350.00 = 10,350.00); counts match; only the expected record-minimum and A000 1006 errors.
+- Tests: `export.test.ts` (money line then the withholding line, adding up to 1223; none without withholding); `uniform-file-fixture-withholding.test.ts` (every 320/400's D120 lines add up to its 1223, one code-9 line per withholding). Fixture `fixture-withholding/` regenerated (D120 5 → 8).
+- Docs: uniform-file README (both runs, what the check compares, the rule), ADR-713 (amends ADR-705 d4), TEST_PLAN, before-release.md.
+- Files: `server/src/jurisdictions/il/uniform-file/export.ts`, `server/src/jurisdictions/il/uniform-file/__tests__/export.test.ts`, `server/src/__tests__/uniform-file-fixture-withholding.test.ts`, `docs/operations/tax-authority/uniform-file/{README.md,fixture-withholding/*,simulator-report-withholding-2026-12-19-final-*.png}`.
+
+## 2026-12-19 - Server (MUT-2305, MUT-1956 S4, ADR-712): the S4 refusal sits behind CUSTOMER_FIRST_STRICT, off by default
+- Why: Basel 2026-12-19: the refusal of a receipt with no customer and no Skip turns on later, in the same apply as the phone min-build floors reaching 50, not at the API release. Until then a bare request issues as in api-v0.37.0.
+- Server (API 1.505.0-mut2305): `CUSTOMER_FIRST_STRICT` (config default false, `customer_first_strict` in `variables.tf`, `main.tf` dynamic env, `production.tfvars.example`, `.env.example` false, `.env.next-release-flags` false). `issueOne` throws CUSTOMER_OR_SKIP_REQUIRED only when `c.get('customerFirstStrict')`. No `/v1/me` name (no client needs it); portal and phone always send a customer or `skipCustomer`.
+- Tests: `routes-next-step.test.ts` S4 refusal runs with `customerFirstStrict: true`; new flag-off test (bare Received and bare receipt issue, 201).
+- Docs: before-release.md MUT-1956 and MUT-2305 entries; openapi and `schema.d.ts` descriptions.
+- Files: `server/src/{config,index,app,app-shell,schemas,auth/middleware}.ts`, `server/src/routes/issuing.ts`, `server/infrastructure/terraform/*`, `server/.env.example`, `server/.env.next-release-flags`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`.
+
 ## 2026-12-19 - Server + portal (MUT-1322, phone 0.14.0 gate, ADR-710): Withholding tax hidden behind WITHHOLDING_TAX, turned on with the API release
 - Why: Basel 2026-12-19: the phone 0.14.0 ships before the API that has withholding tax; the phone must hide it until the API is live, and Basel turns it on at the API release with no new phone build. The old API (api-v0.37.0) never names the flag, which both clients read as off.
 - Server (API 1.504.0-mut1322): `WITHHOLDING_TAX` (config, `variables.tf` `withholding_tax`, `main.tf`, `production.tfvars.example`, `.env.example` true, `.env.next-release-flags` true). `/v1/me` features names `withholding_tax` when on. While off, `withholding` input is refused: 422 `VALIDATION_FAILED`, `details.reason` `WITHHOLDING_UNAVAILABLE`, `field` `withholding`, on settle, settle-and-issue (receivables and documents-due) and issue (`assertWithholdingAvailable`, one cheap per-request check); reads (a payment's `withheld`, the report) are never gated. Not grantable per person (a global flag, as `business_terms`). Signed-out local mode keeps it off, as `business_terms`.
@@ -296,6 +311,11 @@
 - Why: MUT-2057 added `returnedOn`, `returnReasonCode`, `returnReasonNote`, `bankFeeMinor`, `bankFeeCurrency`, `feeExpenseId` to cheques without a format bump, so the format fingerprint and cheques L1/L3/L5 failed.
 - Changed: format 44 to 45 with migration `addChequeReturn` (null on every device cheque); the fingerprint row and the fixture (a bounced cheque with its return and fee) carry the new fields; the local logger gains a no-op `info` (signed-out bounce threw 500 on the `cheque_bounced` event); the cheques test helper sends a JSON content type only with a body (as the client does).
 - Files: `server/src/repositories/memory.ts`, `src/hosted/local/migrations/index.ts`, `src/hosted/local/createLocalApp.ts`, `src/hosted/local/__tests__/{format-fingerprint,cheques,categoryGroups,migrations-projects-v2,paymentAccounts}.test.ts`, `helpers/everyRecord.ts`.
+## 2026-12-20 - Portal (MUT-1899, ADR-662 d7): the invoice inbox and copies address open on a Malafat-synced profile whose money MTB3A owns
+- Why: the server gate already opened (slice 1), but `inboxMayShow` still hid Income › From your system, the copies address and the quick-entry inbox action for any `managedInMalafat` profile, so Sader's 2026 import could not start in the portal.
+- Changed: `inboxMayShow` (and so `copiesMayShow`) treats `managedInMalafat` as not blocking when `/v1/me` says `moneyInMtb3a` and the person owns the profile. No API change.
+- Files: `src/hosted/data/{incomeInvoiceQueries,invoiceCopiesQueries}.ts`, test in `incomeInvoiceQueries.test.tsx`. hosted data and shell suites 1363 passed, tsc clean. QA owed: ios.invoice-inbox part on a switched profile (none run).
+
 ## 2026-12-18 - Server + portal (MUT-1899, ADR-662 amended): the two-way Malafat link on a switched profile
 - Why: Basel asked for the full Malafat × MTB3A integration for the next releases.
 - Changed: the hold (409 MALAFAT_SOURCED) and link-or-ask import are gone on a switched profile; `customer.changed` / `matter.created` partner events with `entityId` (migration `20261218233100_mut1899_partner_entity_events`); `linkTo` and tax-ID adoption on `POST /v1/customers|projects` by key; New matter allowed in the income drawer there. API 1.480.0-mut1899.

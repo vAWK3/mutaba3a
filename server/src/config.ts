@@ -528,6 +528,12 @@ const envSchema = z.object({
    */
   BUSINESS_TERMS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-2305 / MUT-1956 (CUSTOMER_FIRST_STRICT, ADR-712): the S4 refusal. On, an issue of a receipt (or an invoice-receipt from a Received) with
+   * neither a customerId nor skipCustomer (and no appliesToDocumentId) is 422 VALIDATION_FAILED, reason CUSTOMER_OR_SKIP_REQUIRED. Off (the default,
+   * and production until the phone min-build floors reach 50): that bare request issues as in api-v0.37.0. The portal and the phone always send a customer or Skip.
+   */
+  CUSTOMER_FIRST_STRICT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1322 (WITHHOLDING_TAX, ADR-705, phone 0.14.0 gate): withholding tax (ניכוי במקור) on a payment or receipt: the control on Record payment
    * and issue, and the withholding report. On, /v1/me names `withholding_tax` and the portal and the phone show them; `withholding` input is
    * accepted. Off (the default): both clients hide them (a missing name reads as off) and a request that carries `withholding` answers 422

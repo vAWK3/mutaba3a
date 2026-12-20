@@ -414,7 +414,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-538 | A statement row may link to a To-review receipt: Confirm approves it as the row's expense, Undo puts it back (MUT-1831, epic MUT-1369; builds on ADR-504, ADR-536), 2026-12-12 | Active. (Cleanup 2026-12-15.) | 2026-12-12 |
 | ADR-539 | Connecting your own AI is on for everyone; the person's own switch is the only gate (MUT-1158, epic MUT-432; overrides ADR-196 for `agent_access` only; builds on ADR-197), 2026-12-12 | Active (Basel, 2026-12-03); overrides ADR-196 for `agent_access` only. (Cleanup 2026-12-15.) | 2026-12-12 |
 | ADR-540 | The earlier accounts get one script-sent mail, split by real sign-in data; the welcome one is an advertisement (MUT-1852, epic MUT-466; builds on ADR-527), 2026-12-12 | Active (one-off script mail, gated by `EARLIER_MAIL_APPROVED`). (Cleanup 2026-12-15.) | 2026-12-12 |
-| ADR-541 | Barmajiyat Identity is the one sign-in for every app; MTB3A is a relying party and the core, not the identity provider; passkeys run in their own service under two RP IDs, then one (overrides ADR-514 d5), 2026-12-12 | Amended (see below); Accepted (Basel, 2026-12-12). (Cleanup 2026-12-15.) Earlier: Amended 2026-12-13 (Basel): Mthool has no live users or data, so it moves to … | 2026-12-12 |
+| ADR-541 | Barmajiyat Identity is the one sign-in for every app; MTB3A is a relying party and the core, not the identity provider; passkeys run in their own service under two RP IDs, then one (overrides ADR-514 d5), 2026-12-12 | Amended (see below); amended 2026-12-19 by ADR-711 (BAR-38: d2 link rule, d4 and d5 passkeys, Team service, dual-run); Accepted (Basel, 2026-12-12). (Cleanup 2… | 2026-12-12 |
 | ADR-542 | The firm's identity lives once on the platform business (the MTB3A profile): trading and legal name per language, logo and brand pack, address, tax ID, languages. It is edited in MTB3A only, read by every app, with no per-app overrides (twin of Malafat ADR-290; DRAFT), 2026-12-13 | Built by ADR-634 (MUT-1883, 2026-12-17). Partly superseded by ADR-557 (d2 and d3: partner apps read and write through the business-identity door, not `firm:rea… | 2026-12-13 |
 | ADR-543 | MTB3A is the mandatory core: every business in any app has an MTB3A profile; "standalone" Malafat or Mthool is a limited experience over MTB3A, not an app without it (amends ADR-514, ADR-515, ADR-516; Mthool ADR 0001 d4), 2026-12-13 | Accepted (Basel, 2026-12-13). | 2026-12-13 |
 | ADR-544 | Issued documents in a foreign currency carry a frozen rate and shekel figures; the Israel pack lists the foreign currencies (MUT-667, epic MUT-566; overrides ADR-260 d7 for the IL pack, builds on ADR-287 d2 and ADR-004) | Accepted (Basel, 2026-11-22: in v1 of issuing, export included; 2026-12-10: the Bank of Israel representative rate published on or before the document date, fr… | 2026-12-12 |
@@ -520,7 +520,9 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-706 | The currency is chosen on the document: a pill where the amounts are, the client's last currency offered, the start's currency locked (MUT-1955, epic MUT-566, 2026-12-19) | Accepted (Basel, 2026-12-19: layout B+C, Q2-Q8 answered). Number re-checked at merge (ADR-705 is used twice on main). | 2026-12-19 |
 | ADR-708 | An agent's expenses wait To review as TO_REVIEW and count nowhere until their person confirms them (MUT-2236, epic MUT-2232, 2026-12-19) | Accepted (Basel, 2026-12-19: review wireframe A, relayed from the orchestrator chat, with an amendment: no «مسجّلة» mark on phone rows, and the portal rows are… | 2026-12-19 |
 | ADR-710 | Withholding tax is hidden behind a server flag, WITHHOLDING_TAX, so the phone can ship before the API (MUT-1322, 2026-12-19) | Accepted (Basel, 2026-12-19, pre-release decision for phone 0.14.0). Number re-checked at merge (ADR-709 is unused here; ADR-705 is used twice). | 2026-12-19 |
-| ADR-711 | Barmajiyat Identity move: one Team service (ADMIN/MEMBER) for every business, accounts linked by proof of control, two-release dual-run, passkeys re-enrolled under brmajiyat.com (BAR-38; amends ADR-541 d2, d4, d5 and ADR-557, ADR-606; overrides BAR-37 decision 5 and BAR-39 acceptance), 2026-12-19 | Accepted (Basel, 2026-12-19, BAR-38 walkthrough of 15 decisions). Plan: Confluence PM page 45580289. Nothing built. | 2026-12-19 |
+| ADR-711 | Barmajiyat Identity move: one Team service (ADMIN/MEMBER) for every business, accounts linked by proof of control, two-release dual-run, passkeys re-enrolled under brmajiyat.com (BAR-38; amends ADR-541 d2, d4, d5 and ADR-557, ADR-606; overrides BAR-37 decision 5 and BAR-39 acceptance), 2026-12-19 | Accepted (Basel, 2026-12-19, one by one in the BAR-38 walkthrough). Plan with tickets, sizes, release order and QA scenarios: Confluence PM "BAR-38 Plan: the m… | 2026-12-19 |
+| ADR-712 | The S4 refusal of a receipt with no customer and no Skip is hidden behind a server flag, CUSTOMER_FIRST_STRICT (MUT-2305, MUT-1956, 2026-12-19) | Accepted (Basel, 2026-12-19). Amends ADR-705 (customer first, MUT-1956) decision 6, "S4 on now, no flag". | 2026-12-19 |
+| ADR-713 | A receipt's withholding tax is its own D120 line (1306 9, other) in the uniform file, so the D120 lines add up to C100 1223 (MUT-2306, MUT-1322, 2026-12-19; amends ADR-705 d4) | Accepted (technical, MUT-2306, 2026-12-19, proven on the Tax Authority simulator, receipt 191220261904). Number re-checked at merge. | 2026-12-19 |
 <!-- index:end -->
 
 ---
@@ -12467,3 +12469,31 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 - `memberSyncAt` (read by `isMalafatFirm` and `ownsProfile`) can only be deleted after a replacement marker exists; MUT-1893 owns that.
 - Malafat's 5-minute claim cache must drop to the one-minute budget (the plan page, section 5).
 - Open and not verified: production counts, Malafat's passkey RP ID, whether Malafat has Google sign-in, current Identity Platform prices, which of Basel's two MTB3A accounts holds data.
+
+## ADR-712: The S4 refusal of a receipt with no customer and no Skip is hidden behind a server flag, CUSTOMER_FIRST_STRICT (MUT-2305, MUT-1956, 2026-12-19)
+
+**Status:** Accepted (Basel, 2026-12-19). **Amends ADR-705 (customer first, MUT-1956) decision 6, "S4 on now, no flag".**
+
+**Context.** S4 refuses the bare issue request older phones send. Basel wants the floors raised to 50 and the refusal turned on together, after iOS 0.14.0 is live and Android is at 100%, not at the API release.
+**Decision.**
+1. `CUSTOMER_FIRST_STRICT` (terraform `customer_first_strict`), default off in code and in production. Off: the issue route accepts the bare request as in api-v0.37.0 (a customer-less receipt). On: ADR-705 d6 as written (422 VALIDATION_FAILED, reason CUSTOMER_OR_SKIP_REQUIRED, field customerId; a receipt with `appliesToDocumentId` is exempt).
+2. Turn it on in the same apply that raises `ios_min_build` / `android_min_build` to 50. Local and QA mirror production, so off; the portal and phone send a customer or `skipCustomer` and are unaffected.
+3. Not in `/v1/me` features: no client reads it.
+**Consequences.** Everything else of ADR-705 (To issue, private sales, NEEDS_CUSTOMER) is unchanged and not gated.
+
+## ADR-713: A receipt's withholding tax is its own D120 line (1306 9, other) in the uniform file, so the D120 lines add up to C100 1223 (MUT-2306, MUT-1322, 2026-12-19; amends ADR-705 d4)
+
+**Status:** Accepted (technical, MUT-2306, 2026-12-19, proven on the Tax Authority simulator, receipt 191220261904). Number re-checked at merge.
+
+**Override log.** *What changes:* ADR-705 d4 "D120 lists money only". *What replaces it:* the decision below. *Who/when:* MUT-2306, 2026-12-19, after the simulator refused the withholding fixture. The rest of ADR-705 stands.
+
+**Context.** The simulator's totals check (בדיקת סיכומים) compares, for type 400, the sum of C100 1223 with the sum of D120 1312, and does not deduct 1224. With D120 holding the money only, a ₪10,000 receipt with ₪500 withheld read 10,350 against 9,850, "אין התאמה" (run 191220261856). For 305 and 320 it compares C100 1219 with D110 1267 and never reads D120.
+
+**Decision.**
+1. On a 320 or 400 with `withheldMinor` > 0, after its money lines, the writer adds one D120: 1305 the next line number, 1306 = 9 ("other"; the 1.31 payment-means table has no withholding code), 1311 the last money line's date (the document date when it has none), 1312 the withheld amount in shekels (a foreign document's: base gross less base money), 1322 the document date. No bank, cheque or card fields.
+2. C100 1223 stays the document's gross and 1224 the withholding; the receipt's D120 lines now add up to 1223.
+3. The B100 journal, the withholding summary and every report read the money lines and `withheldMinor`, not D120, so they are unchanged (Dr bank + Dr WHTREC / Cr customer still balances).
+
+**Why this and not 1223 = net.** The receipt acknowledges the whole amount settled; the withheld part is paid to the Tax Authority for the business and credited against its income tax. Writing 1223 as the net would understate the document's total and disagree with the printed receipt (gross, withheld, net); a line "other" for the withholding states what happened. Re-run 191220261904: totals תקין, only the two expected errors (record minimum, A000 1006).
+
+**Consequences.** D120 counts grow by one per document with withholding (INI and the summary report count them). The accountant may still name a dedicated treatment (MUT-2306); the D120 line is unaffected by the WHTREC account choice.

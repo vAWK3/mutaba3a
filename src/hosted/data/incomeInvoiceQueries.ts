@@ -47,11 +47,13 @@ const VIEW_LOADING: Record<InvoiceView, { status: IncomeInvoiceListStatus; limit
 
 /**
  * Whether the person could have the inbox here, before asking (AC1, 1a): signed in, `/v1/me` names the feature, and
- * the profile is a Business profile they own or co-own that Malafat doesn't manage. The counts call settles the rest.
+ * the profile is a Business profile they own or co-own that Malafat doesn't manage, unless the operator switched MTB3A to own
+ * its money (MUT-1899, ADR-662 d7: `moneyInMtb3a`). The counts call settles the rest.
  */
-export function inboxMayShow(me: Pick<Me, 'user'> | null, profile: Pick<HostedProfile, 'type' | 'owned' | 'writerOfRecord' | 'managedInMalafat'>, local: boolean): boolean {
+export function inboxMayShow(me: Pick<Me, 'user'> | null, profile: Pick<HostedProfile, 'type' | 'owned' | 'writerOfRecord' | 'managedInMalafat'> & Partial<Pick<HostedProfile, 'moneyInMtb3a'>>, local: boolean): boolean {
   if (local || !me || !me.user.features.includes(INVOICE_INBOX_FEATURE)) return false;
-  return profile.type === 'BUSINESS' && profile.owned === true && profile.writerOfRecord !== 'MALAFAT' && !profile.managedInMalafat;
+  const malafatManages = profile.managedInMalafat && profile.moneyInMtb3a !== true;
+  return profile.type === 'BUSINESS' && profile.owned === true && profile.writerOfRecord !== 'MALAFAT' && !malafatManages;
 }
 
 /** 403 (not an owner's Business profile), 404 (the switch off, or signed out) and 503 mean "not here"; never retried. */

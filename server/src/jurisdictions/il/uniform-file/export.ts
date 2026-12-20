@@ -57,6 +57,8 @@ const TRANSACTION_SERVICE = 1;
 const TRANSACTION_SALE = 2;
 /** D120 1306: 1 cash, 2 cheque, 3 credit card, 4 bank transfer, 9 other (MUT-1481). */
 const PAYMENT_CODES = { CASH: 1, BANK: 4, CHEQUE: 2, CARD: 3, OTHER: 9 } as const satisfies Record<PaymentMethod, number>;
+/** D120 1306 for the withholding-tax line (MUT-2306, ADR-713): 1.31 has no code of its own for ניכוי במקור, so "other". */
+const WITHHOLDING_PAYMENT_CODE = 9;
 /** D120 1313, the clearing company (spec 1.31): 1 Isracard, 2 Cal, 3 Diners, 4 American Express, 6 Leumi Card (Max). */
 const CARD_COMPANY_CODES: ReadonlyArray<[RegExp, number]> = [
   [/isracard|ישראכרט|إسراكارد/i, 1],
@@ -473,7 +475,8 @@ export function writeDocument(out: RecordSink, doc: UniformFileDocument, input: 
       // MUT-1867 (MUT-667): a foreign-currency document's own total (two implied decimals) and its ISO code; the shekel
       // fields below hold the frozen shekel figures. [unverified against the 1.31 PDF: the simulator run is the proof]
       ...(doc.foreign ? { 1217: twoDecimals(doc.foreign.grossMinor, doc.foreign.currency), 1218: doc.foreign.currency } : {}),
-      // MUT-1322 (ADR-705): 1224 is the withholding tax (סכום הניכוי במקור); 1223 stays the document's gross and D120 the money.
+      // MUT-1322 (ADR-705): 1224 is the withholding tax (סכום הניכוי במקור); 1223 stays the document's gross. D120 lists the
+      // money and then the withholding as its own line (MUT-2306, ADR-713), so the receipt lines add up to 1223.
       1219: doc.subtotalMinor, 1220: -doc.discountMinor, 1221: doc.netMinor, 1222: doc.vatMinor, 1223: doc.grossMinor, 1224: doc.withheldMinor ?? 0n,
       // MUT-1925: no allocation number here; 1.31 has no field for it (see the C100 note in layout.ts).
       1225: customerKey(doc), 1230: date,
@@ -510,6 +513,21 @@ export function writeDocument(out: RecordSink, doc: UniformFileDocument, input: 
         // MUT-1481 (MUT-1273): a card's clearing company (when its issuer is one the spec codes), its name, a regular deal.
         ...(line.method === 'CARD' ? { 1313: cardCompanyCode(line.cardIssuer), 1314: line.cardIssuer ?? undefined, 1315: CARD_REGULAR } : {}),
         1322: date,
+      },
+      1301,
+    );
+  }
+  // MUT-2306 (ADR-713): what the client withheld at source settles the rest of the document, so it is a receipt line of its
+  // own, 1306 "other" (9), after the money: the D120 lines then add up to 1223, the Tax Authority simulator's totals check
+  // for a 400 (2026-12-19). C100 1224 still names the withholding; the journal and the reports read the money lines only.
+  const withheld = doc.withheldMinor ?? 0n;
+  if (withheld > 0n) {
+    const last = paymentLines.at(-1);
+    out.add(
+      'D120',
+      {
+        1300: 'D120', 1302: vat, 1303: type, 1304: number, 1305: (last ? last.index + 1 : 0) + 1, 1306: WITHHOLDING_PAYMENT_CODE,
+        1311: isoDate(last?.receivedOn ?? doc.documentDate), 1312: withheld, 1322: date,
       },
       1301,
     );
