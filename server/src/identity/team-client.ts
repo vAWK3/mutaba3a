@@ -54,6 +54,16 @@ export class TeamClient {
     return this.call('PUT', `/v1/orgs/${encodeURIComponent(orgId)}/source`, { source });
   }
 
+  /** The whole team, REMOVED rows included. null when the business has no team yet (404). */
+  async state(orgId: string): Promise<{ ownerId: string; source: TeamSource; members: SeedMember[] } | null> {
+    try {
+      return await this.call('GET', `/v1/orgs/${encodeURIComponent(orgId)}/state`);
+    } catch (e) {
+      if (e instanceof TeamClientError && e.status === 404) return null;
+      throw e;
+    }
+  }
+
   feed(after: number, limit = 100): Promise<{ events: TeamEvent[]; next: number }> {
     return this.call('GET', `/v1/feed?after=${after}&limit=${limit}`);
   }

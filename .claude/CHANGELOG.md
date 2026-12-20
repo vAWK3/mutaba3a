@@ -1,3 +1,9 @@
+## 2026-12-20 - Server scripts (BAR-46, ADR-711 d3): the MIRROR as a reconciler
+- Why: Basel approved building the mirror. Memberships change in many places (sign-up, invitation accept, role change, removal, the Malafat seat sync, account purge), so one idempotent diff replaces a hook on each write and cannot miss a path. The same diff is the drift check before a business flips to TEAM.
+- `planReconcile` / `reconcileAll`: the Team service's copy is brought to MTB3A (new person, role change, REMOVED for anyone MTB3A no longer lists, expired invitations; never deletes; skips a TEAM business or a changed owner; one failing business is reported, not fatal). `team:backfill -- --reconcile` is a dry run (counts only); `--reconcile --apply` writes. Team service gained a service-key `GET /v1/orgs/:orgId/state`.
+- Not done: a Cloud Scheduler job to run it every few minutes (deploy phase).
+- Files: `server/src/scripts/team-backfill/reconcile.ts`, `server/src/identity/team-client.ts`, tests alongside.
+
 ## 2026-12-20 - Server (BAR-38 R1, BAR-46, BAR-45, BAR-39; ADR-711): Sign in with Barmajiyat Identity, Team client, team backfill
 - Why: Basel asked to build the Barmajiyat Identity in sprint mode. This is MTB3A's side of release R1 (people can sign in with their Identity account), the client and seed planner for the Team service, and the services themselves (in `barmajiyat-platform`).
 - `POST /v1/auth/identity` exchanges a verified Identity ID token for MTB3A's normal session (or `needs_link`, creating nothing); `POST /v1/auth/identity/link` links by proof of control: the MTB3A password, or a verified mailbox with a fresh sign-in (ADR-711 d5, never email alone). 2FA still applies. Off (404) until `IDENTITY_PROJECT_ID` is set.

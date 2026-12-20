@@ -85,3 +85,12 @@ describe('TeamClient', () => {
     expect(calls[0]!.url).toBe('https://team.example/v1/feed?after=7&limit=50');
   });
 });
+
+describe('TeamClient.state', () => {
+  it('returns the team, or null on 404', async () => {
+    const ok = new TeamClient({ baseUrl: 'https://t', app: 'mtb3a', secret: 's', fetch: (async () => new Response(JSON.stringify({ ownerId: 'o', source: 'MIRROR', members: [] }), { status: 200 })) as unknown as typeof fetch });
+    expect(await ok.state('b')).toEqual({ ownerId: 'o', source: 'MIRROR', members: [] });
+    const none = new TeamClient({ baseUrl: 'https://t', app: 'mtb3a', secret: 's', fetch: (async () => new Response(JSON.stringify({ error: { code: 'ORG_NOT_FOUND' } }), { status: 404 })) as unknown as typeof fetch });
+    expect(await none.state('b')).toBeNull();
+  });
+});
