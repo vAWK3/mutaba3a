@@ -22,7 +22,7 @@ function open(linked: boolean) {
 describe('the passkeys drawer and a Barmajiyat account', () => {
   it('linked: the old row says so, a Barmajiyat row has Manage, and Add opens the Barmajiyat page', async () => {
     const assign = vi.fn();
-    vi.stubGlobal('location', { ...window.location, assign, origin: 'https://app.mtb3a.com' });
+    vi.stubGlobal('location', { ...window.location, assign, origin: 'https://portal.example.test' });
     const { user } = open(true);
     const dialog = await screen.findByRole('dialog', { name: 'Passkeys' });
     expect(await within(dialog).findByText(/MTB3A \(old\)/)).toBeInTheDocument();
