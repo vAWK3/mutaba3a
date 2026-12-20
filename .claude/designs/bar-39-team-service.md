@@ -29,7 +29,7 @@ A Cloud Run service `team-service` in `barmajiyat-identity`, Firestore in an EU 
 | `orgs/{orgId}` | orgId = MTB3A profile id | `ownerRef`, `source` (LEGACY, MIRROR, TEAM; used by BAR-46), `createdAt` |
 | `orgs/{orgId}/members/{memberId}` | uid, or `memberRef` until claimed | `uid?`, `memberRef?` (MTB3A user id), `role` ADMIN or MEMBER, `status` INVITED, ACTIVE, REMOVED, `invitedBy`, `addedAt`, `removedAt?`, `removedBy?` |
 | `orgs/{orgId}/requests/{id}` | | `kind` REMOVE_ADMIN or DEMOTE_ADMIN, `targetId`, `requestedBy`, `expiresAt` (24 h), `state` PENDING, APPROVED, DENIED, EXPIRED |
-| `orgs/{orgId}/events/{seq}` | append-only, per-org sequence | `type`, `actor`, `target`, `at`, `app`, `detail` |
+| `events/{seq}` (global) | append-only, one increasing sequence across all orgs (feed cursor is one number) | `type`, `actor`, `target`, `at`, `app`, `detail` |
 
 No app role is stored anywhere. Events are never updated or deleted.
 
