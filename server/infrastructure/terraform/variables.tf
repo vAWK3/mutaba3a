@@ -1130,6 +1130,12 @@ variable "email_receipts_auto_forward" {
   default     = true
 }
 
+variable "identity_project_id" {
+  description = "BAR-38 (ADR-711 R1): sets IDENTITY_PROJECT_ID: the Firebase project whose ID tokens POST /v1/auth/identity accepts (issuer and audience). Empty (default) = the two identity routes answer 404. Production: barmajiyat-identity."
+  type        = string
+  default     = ""
+}
+
 variable "malafat_sign_in" {
   description = "MUT-595 (ADR-254 D1): sets MALAFAT_SIGN_IN=true: Sign in with Malafat (GET /v1/self-service says malafatSignIn: true; the portal and phone doors show). false (default) = its routes answer 404. Turn on only after Malafat lists this server's callback in MTB3A_SIGN_IN_REDIRECT_URIS and releases it (MAL-1539)."
   type        = bool

@@ -1540,6 +1540,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # BAR-38 (ADR-711 R1): Sign in with Barmajiyat Identity; unset = its routes answer 404.
+        dynamic "env" {
+          for_each = var.identity_project_id != "" ? { IDENTITY_PROJECT_ID = var.identity_project_id } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-595 (ADR-254 D1): Sign in with Malafat; off = its routes answer 404.
         dynamic "env" {
           for_each = var.malafat_sign_in ? { MALAFAT_SIGN_IN = "true" } : {}
