@@ -7049,3 +7049,8 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `documentCurrency.test.ts`: `priceDecimalsOf` (JOD 3, others 2), `priceTooPrecise` (too many, exact, integer, not a number).
 - `IssueDocumentCurrency.test.tsx`: a JOD item with 3 decimals picked onto a USD document keeps its number and shows the line, editing clears it; the same item on a JOD document shows none and sends 3 decimals; ar/en/he each carry a distinct label and tip for income, owed, original and quote.
 - QA (sprint, not run): `portal.issuing.currency-price-decimals`, `currency-locked-tip-owed` (en/ar/he from the i18n files); two manual features.
+
+## BAR-58 / BAR-59 (2026-12-20): passkey in place
+- `src/hosted/passkeys/__tests__/barmajiyatPasskey.test.ts`: capability detection, `inPlaceUsable`, the ceremony's outcomes (ok, cancelled, unsupported, refused, network), the token exchange, `CancelCounter`.
+- `src/hosted/pages/auth/identity/__tests__/BarmajiyatPasskeyDoor.test.tsx`: the Passkey link in place, silent cancel plus the older-passkey line, two cancels focus email, origin refused goes to the page, refusal and unreachable lines, the older meaning where it cannot run in place.
+- Real-device matrix: manual (BAR-62), `qa/features/portal/barmajiyat-sign-in.yaml` id `passkey-in-place`.

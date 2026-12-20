@@ -28,6 +28,10 @@ declare const __PORTAL_URL__: string;
 declare const __HOSTED_OFFER_URL__: string;
 /** BAR-38 (ADR-720): the Barmajiyat page's origin (`MUTABA3A_IDENTITY_PAGE_ORIGIN`); portal build only (typeof guard, ADR-076). */
 declare const __IDENTITY_PAGE_ORIGIN__: string;
+/** BAR-58 (ADR-720): the passkey service's base URL (`MUTABA3A_PASSKEY_URL`); "" = no in-place passkey, the Barmajiyat page is used. Typeof guard. */
+declare const __PASSKEY_SERVICE_URL__: string;
+/** BAR-58: the Barmajiyat Identity project's public web API key (`MUTABA3A_IDENTITY_API_KEY`), for the custom-token exchange. Typeof guard. */
+declare const __IDENTITY_API_KEY__: string;
 /** MUT-324: the landing's /terms; portal build only (read through a typeof guard, ADR-076). */
 declare const __TERMS_URL__: string;
 /** MUT-1419: the landing's /get page the ways-to-log QR points to; portal build only (typeof guard, ADR-076). */

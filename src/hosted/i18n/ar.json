@@ -5335,6 +5335,7 @@
         "submit": "ربط",
         "quiet": {
           "passkey": "مفتاح المرور",
+          "olderPasskey": "جرّب مفتاح المرور القديم في MTB3A",
           "malafat": "Malafat"
         },
         "choice": {

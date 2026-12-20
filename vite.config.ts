@@ -761,6 +761,9 @@ function hostedConfig(command: "build" | "serve"): UserConfig {
       __HOSTED_OFFER_URL__: JSON.stringify(hostedOfferUrl(process.env.MUTABA3A_PUBLIC_ORIGIN)),
       // The Barmajiyat page the sign-in door sends people to (BAR-38, ADR-720); empty = id.brmajiyat.com
       __IDENTITY_PAGE_ORIGIN__: JSON.stringify(process.env.MUTABA3A_IDENTITY_PAGE_ORIGIN ?? ''),
+      // The Barmajiyat passkey service and the Identity project's public API key (BAR-58); empty = the passkey runs on the Barmajiyat page
+      __PASSKEY_SERVICE_URL__: JSON.stringify(process.env.MUTABA3A_PASSKEY_URL ?? ''),
+      __IDENTITY_API_KEY__: JSON.stringify(process.env.MUTABA3A_IDENTITY_API_KEY ?? ''),
       // The terms the setup page, the Updated-terms step and the account menu link to (MUT-324)
       __TERMS_URL__: JSON.stringify(termsUrl(process.env.MUTABA3A_PUBLIC_ORIGIN)),
       // The get-the-app page the ways-to-log QR points to (MUT-1419); a define, so the bundle never carries config/hosts.json

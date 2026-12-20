@@ -45,11 +45,26 @@ export function identityPageUrl(opts: { mode: IdentityMode; locale: IdentityLoca
   return url.toString();
 }
 
+/** Remember what we asked for (one answer per state). */
+function rememberState(next?: string): string {
+  const state = newState();
+  const pending: Pending = { state, at: Date.now(), ...(next ? { next } : {}) };
+  sessionStorage.setItem(STATE_KEY, JSON.stringify(pending));
+  return state;
+}
+
+/**
+ * BAR-58: an ID token got in place (the passkey ceremony run on this page) takes the same road as one the Barmajiyat
+ * page returns: the fragment to `/identity/return`, with a state made here, so the link, start and second-step screens
+ * are the one set. Returns the fragment (no leading `#`).
+ */
+export function handOffIdToken(idToken: string, next?: string): string {
+  return new URLSearchParams({ idToken, state: rememberState(next) }).toString();
+}
+
 /** Remember what we asked for, then go. `next` is where the person was headed (a safe in-app path). */
 export function goToIdentityPage(opts: { mode: IdentityMode; locale: IdentityLocale; next?: string | undefined; add?: 'passkey' }): void {
-  const state = newState();
-  const pending: Pending = { state, at: Date.now(), ...(opts.next ? { next: opts.next } : {}) };
-  sessionStorage.setItem(STATE_KEY, JSON.stringify(pending));
+  const state = rememberState(opts.next);
   window.location.assign(identityPageUrl({ mode: opts.mode, locale: opts.locale, state, ...(opts.add ? { add: opts.add } : {}) }));
 }
 
