@@ -99,6 +99,7 @@
     "issuing:retained": "tsx src/scripts/issuing-retained.ts",
     "report:income-backing": "tsx src/scripts/report-income-backing.ts",
     "census:mtb3a": "tsx src/scripts/census/mtb3a.ts",
+    "census:malafat": "tsx src/scripts/census/malafat.ts",
     "census:join": "tsx src/scripts/census/join.ts",
     "team:backfill": "tsx src/scripts/team-backfill/cli.ts",
     "smoke": "tsx src/scripts/smoke.ts",
