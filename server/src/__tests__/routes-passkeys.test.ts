@@ -125,7 +125,7 @@ describe('passkey management (MUT-115)', () => {
     expect(passkey).toMatchObject({ name: 'iCloud Keychain', lastUsedAt: null, deviceType: 'multiDevice', backedUp: true });
     expect(h.added).toEqual([passkey.id]);
     const list = await read(await h.app.request('/v1/passkeys', { headers: withSession(token) }));
-    expect(list).toEqual({ items: [passkey], limit: 10 });
+    expect(list).toEqual({ items: [passkey], limit: 10, barmajiyatLinked: false });
     const audit = await h.store.audit.listByOrganization(orgId, 50);
     expect(audit.find((e) => e.action === 'user.passkey_added')).toMatchObject({ actorType: 'USER', metadata: { sessionKind: 'cookie' } });
   });

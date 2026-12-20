@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { CodeSend, CodeVerdict } from '../identity/email-code-client.js';
 import type { IdentityClaims, IdentityVerifier } from '../identity/token.js';
 import { COOKIE, harness, json, person, read, SAME_ORIGIN, T0 } from './helpers/oauth-agent.js';
 
@@ -37,7 +38,7 @@ describe('sign in with Barmajiyat Identity', () => {
     const { h, identity, signIn } = setup();
     const res = await signIn(identity('uid-1'));
     expect(res.status).toBe(200);
-    expect(await read(res)).toEqual({ state: 'needs_link' });
+    expect(await read(res)).toEqual({ state: 'needs_link', email: null, emailVerified: false, accountExists: false });
     expect(await h.store.barmajiyatIdentities.findByUid('uid-1')).toBeNull();
   });
 
@@ -140,5 +141,153 @@ describe('the mailbox proof', () => {
     const res = await link(identity('uid-1', claims), { email });
     expect(res.status).toBe(401);
     expect(await h.store.barmajiyatIdentities.findByUid('uid-1')).toBeNull();
+  });
+});
+
+describe('needs_link facts and the sign-up (ADR-720)', () => {
+  it('tells a verified token the address and whether an MTB3A account has it; an unverified one learns nothing', async () => {
+    const { h, identity, signIn, emailOf } = setup();
+    const p = await person(h, { flag: false });
+    const email = await emailOf(p.userId);
+    expect(await read(await signIn(identity('u-1', { email, emailVerified: true })))).toEqual({ state: 'needs_link', email, emailVerified: true, accountExists: true });
+    expect(await read(await signIn(identity('u-2', { email: 'new.person@studio.ps', emailVerified: true })))).toEqual({ state: 'needs_link', email: 'new.person@studio.ps', emailVerified: true, accountExists: false });
+    expect(await read(await signIn(identity('u-3', { email, emailVerified: false })))).toEqual({ state: 'needs_link', email: null, emailVerified: false, accountExists: false });
+  });
+
+  const signup = (s: ReturnType<typeof setup>, token: string, extra: Record<string, unknown> = {}, headers: Record<string, string> = SAME_ORIGIN) =>
+    s.h.app.request('/v1/auth/identity/signup', json({ idToken: token, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', ...extra }, headers));
+
+  it('makes an ACTIVE account with no chosen password from a verified address, links it and signs in', async () => {
+    const s = setup();
+    const res = await signup(s, s.identity('uid-new', { email: 'New.Person@Studio.ps', emailVerified: true }));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('set-cookie')).toContain(`${COOKIE}=`);
+    const user = await s.h.store.users.findByEmail('new.person@studio.ps');
+    expect(user).toMatchObject({ status: 'ACTIVE', passwordChosen: false });
+    expect(user!.emailVerifiedAt).not.toBeNull();
+    expect(await s.h.store.barmajiyatIdentities.findByUid('uid-new')).toMatchObject({ userId: user!.id, proof: 'EMAIL' });
+    expect((await s.h.store.memberships.listByUser(user!.id)).length).toBe(1);
+    const again = await s.signIn(s.identity('uid-new', { email: 'new.person@studio.ps', emailVerified: true }));
+    expect((await read(again)).state).toBe('signed_in');
+  });
+
+  it('the phone gets a device token', async () => {
+    const s = setup();
+    const body = await read(await signup(s, s.identity('uid-new', { email: 'p@studio.ps', emailVerified: true }), { client: 'app' }, {}));
+    expect(body.token).toMatch(/^mds_/);
+  });
+
+  it('refuses an unverified address', async () => {
+    const s = setup();
+    const res = await signup(s, s.identity('uid-new', { email: 'p@studio.ps', emailVerified: false }));
+    expect(res.status).toBe(401);
+    expect((await read(res)).error.details).toMatchObject({ reason: 'EMAIL_NOT_VERIFIED' });
+    expect(await s.h.store.users.findByEmail('p@studio.ps')).toBeNull();
+  });
+
+  it('refuses when an MTB3A account has the address: link instead', async () => {
+    const s = setup();
+    const p = await person(s.h, { flag: false });
+    const email = await s.emailOf(p.userId);
+    const res = await signup(s, s.identity('uid-new', { email, emailVerified: true }));
+    expect(res.status).toBe(409);
+    expect((await read(res)).error.details).toMatchObject({ reason: 'ACCOUNT_EXISTS' });
+  });
+
+  it('refuses a Barmajiyat account that is already linked', async () => {
+    const s = setup();
+    const token = s.identity('uid-new', { email: 'p@studio.ps', emailVerified: true });
+    expect((await signup(s, token)).status).toBe(200);
+    const res = await signup(s, token);
+    expect(res.status).toBe(409);
+    expect((await read(res)).error.details).toMatchObject({ reason: 'ALREADY_LINKED' });
+  });
+
+  it('is off (404) without an Identity verifier and refuses another origin', async () => {
+    const h = harness();
+    expect((await h.app.request('/v1/auth/identity/signup', json({ idToken: 'x'.repeat(30), defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, SAME_ORIGIN))).status).toBe(404);
+    const s = setup();
+    expect((await signup(s, s.identity('u', { email: 'a@studio.ps', emailVerified: true }), {}, {})).status).not.toBe(200);
+  });
+});
+
+describe('the email-code link proof', () => {
+  function withCode(verdicts: { send?: CodeSend; verify?: (code: string) => CodeVerdict } = {}) {
+    const sent: unknown[] = [];
+    const emailCode = {
+      send: async (uid: string, email: string, locale: string): Promise<CodeSend> => { sent.push({ uid, email, locale }); return verdicts.send ?? { sent: true, expiresAt: 'x', resendAfterSeconds: 60 }; },
+      verify: async (_uid: string, code: string): Promise<CodeVerdict> => (verdicts.verify ? verdicts.verify(code) : code === '123456' ? { result: 'OK' } : { result: 'WRONG', attemptsLeft: 4 }),
+    };
+    const tokens = new Map<string, IdentityClaims>();
+    const h = harness({ app: { identityVerifier: { verify: async (t) => tokens.get(t) ?? null }, emailCode } });
+    const identity = (uid: string, extra: Partial<IdentityClaims> = {}) => { const t = `token-for-${uid}-`.padEnd(24, 'x'); tokens.set(t, { uid, email: null, emailVerified: false, authTime: null, ...extra }); return t; };
+    const post = (path: string, body: Record<string, unknown>) => h.app.request(path, json(body, SAME_ORIGIN));
+    return { h, sent, identity, post };
+  }
+  async function verifiedPerson(h: ReturnType<typeof withCode>['h']) {
+    const p = await person(h, { flag: false });
+    (h.store as unknown as { people: Map<string, { emailVerifiedAt: Date | null }> }).people.get(p.userId)!.emailVerifiedAt = h.now();
+    return { p, email: (await h.store.users.getById(p.userId))!.email };
+  }
+
+  it('sends a code to the shared verified address, then links on the right code (no fresh sign-in needed)', async () => {
+    const c = withCode();
+    const { p, email } = await verifiedPerson(c.h);
+    const token = c.identity('uid-1', { email, emailVerified: true, authTime: new Date(T0.getTime() - 3_600_000) });
+    const sent = await c.post('/v1/auth/identity/link/code', { idToken: token, email });
+    expect(sent.status).toBe(200);
+    expect(await read(sent)).toEqual({ sent: true, resendAfterSeconds: 60 });
+    expect(c.sent).toEqual([{ uid: 'uid-1', email, locale: expect.any(String) }]);
+    const res = await c.post('/v1/auth/identity/link', { idToken: token, email, code: '123456' });
+    expect(res.status).toBe(200);
+    expect(await c.h.store.barmajiyatIdentities.findByUid('uid-1')).toMatchObject({ userId: p.userId, proof: 'EMAIL' });
+  });
+
+  it('a wrong code links nothing and says so', async () => {
+    const c = withCode();
+    const { email } = await verifiedPerson(c.h);
+    const token = c.identity('uid-1', { email, emailVerified: true, authTime: T0 });
+    const res = await c.post('/v1/auth/identity/link', { idToken: token, email, code: '000000' });
+    expect(res.status).toBe(401);
+    expect((await read(res)).error.details).toMatchObject({ reason: 'CODE_WRONG', attemptsLeft: 4 });
+    expect(await c.h.store.barmajiyatIdentities.findByUid('uid-1')).toBeNull();
+  });
+
+  it('without a code the mailbox proof is refused while the code door is on', async () => {
+    const c = withCode();
+    const { email } = await verifiedPerson(c.h);
+    const res = await c.post('/v1/auth/identity/link', { idToken: c.identity('uid-1', { email, emailVerified: true, authTime: T0 }), email });
+    expect(res.status).toBe(401);
+  });
+
+  it('a locked code is a 429', async () => {
+    const c = withCode({ verify: () => ({ result: 'LOCKED' }) });
+    const { email } = await verifiedPerson(c.h);
+    const res = await c.post('/v1/auth/identity/link', { idToken: c.identity('uid-1', { email, emailVerified: true, authTime: T0 }), email, code: '123456' });
+    expect(res.status).toBe(429);
+  });
+
+  it('the cooldown comes back as 429 with the wait', async () => {
+    const c = withCode({ send: { sent: false, reason: 'COOLDOWN', retryAfterSeconds: 40 } });
+    const { email } = await verifiedPerson(c.h);
+    const res = await c.post('/v1/auth/identity/link/code', { idToken: c.identity('uid-1', { email, emailVerified: true }), email });
+    expect(res.status).toBe(429);
+    expect((await read(res)).error.details).toMatchObject({ reason: 'COOLDOWN', retryAfterSeconds: 40 });
+  });
+
+  it('sends nothing for an unverified or different address', async () => {
+    const c = withCode();
+    const { email } = await verifiedPerson(c.h);
+    expect((await c.post('/v1/auth/identity/link/code', { idToken: c.identity('a', { email, emailVerified: false }), email })).status).toBe(401);
+    expect((await c.post('/v1/auth/identity/link/code', { idToken: c.identity('b', { email: 'other@studio.ps', emailVerified: true }), email })).status).toBe(401);
+    expect(c.sent).toEqual([]);
+  });
+
+  it('the code door is 404 without the email-code service', async () => {
+    const s = setup();
+    const p = await person(s.h, { flag: false });
+    s.verify(p.userId);
+    const email = await s.emailOf(p.userId);
+    expect((await s.h.app.request('/v1/auth/identity/link/code', json({ idToken: s.identity('u', { email, emailVerified: true }), email }, SAME_ORIGIN))).status).toBe(404);
   });
 });

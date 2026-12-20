@@ -2500,6 +2500,8 @@ export interface CreateUserInput {
   personal: { name: string; slug: string; defaultCurrency: string; timezone: string };
   /** MUT-596: false for an account Sign in with Malafat creates with a random password nobody knows. Default true. */
   passwordChosen?: boolean;
+  /** BAR-38: an account made from an Identity-verified mailbox is verified from the start. Absent = null (not verified). */
+  emailVerifiedAt?: Date | null;
   /** MUT-1044 (ADR-378): how a self-made account came to be, when sign-in needs to know. Absent = null. */
   signedUpVia?: SignedUpVia | null;
   /**

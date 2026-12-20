@@ -272,6 +272,8 @@ export const ERROR_CODES = {
   REGISTRY_UNAVAILABLE: 502,
   /** MUT-571/572: the Tax Authority's Open API did not answer, or failed; nothing was issued. */
   TAX_AUTHORITY_UNAVAILABLE: 502,
+  /** BAR-38: a Barmajiyat service MTB3A leans on (the email-code service) did not answer; nothing was changed. */
+  SERVICE_UNAVAILABLE: 503,
   ATTACHMENTS_NOT_CONFIGURED: 503,
   /** MUT-2009: the malware scanner did not answer, so an uploaded file could not be checked; nothing was stored. `details.reason` SCAN_UNAVAILABLE. */
   SCAN_UNAVAILABLE: 503,

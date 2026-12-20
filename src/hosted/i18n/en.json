@@ -4996,6 +4996,60 @@
         }
       }
     },
+      "barmajiyat": {
+        "title": "Barmajiyat",
+        "button": "Continue with Barmajiyat",
+        "or": "or with your MTB3A account",
+        "back": "Back to sign in",
+        "submit": "Link",
+        "quiet": {
+          "passkey": "Passkey",
+          "malafat": "Malafat"
+        },
+        "choice": {
+          "title": "Continue to MTB3A",
+          "start": "Start with MTB3A",
+          "have": "I already have an MTB3A account"
+        },
+        "link": {
+          "title": "Link your MTB3A account",
+          "sendCode": "Send a code",
+          "usePassword": "Use my MTB3A password instead",
+          "email": "MTB3A email",
+          "password": "MTB3A password",
+          "none": "I have no MTB3A account"
+        },
+        "code": {
+          "title": "Enter the code",
+          "label": "Code",
+          "resend": "Send again",
+          "again": "Send again in {seconds}s"
+        },
+        "passkey": {
+          "title": "Add a passkey",
+          "add": "Add a passkey",
+          "later": "Not now"
+        },
+        "passkeys": {
+          "old": "MTB3A (old)",
+          "linked": "linked",
+          "manage": "Manage"
+        },
+        "error": {
+          "cancelled": "Sign-in was cancelled.",
+          "failed": "Barmajiyat sign-in didn’t finish. Try again.",
+          "state_invalid": "This sign-in has expired. Start again.",
+          "unreachable": "Couldn’t reach MTB3A. Check your connection and try again.",
+          "rateLimited": "Too many tries. Try again later.",
+          "wrongPassword": "Wrong password",
+          "alreadyLinked": "This address is already linked",
+          "invalidEmail": "Enter a valid email.",
+          "codeWrong": "Wrong code",
+          "codeExpired": "Code expired",
+          "codeLocked": "Too many wrong codes. Try again later.",
+          "codeCooldown": "A code was just sent. Wait a moment."
+        }
+      },
     "malafatSignIn": {
       "button": "Sign in with Malafat",
       "officeTitle": "Your Malafat office",

@@ -3951,6 +3951,173 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/identity/link/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mail a six-digit code to the address both sides verified (BAR-38, ADR-711 d5)
+         * @description The mailbox proof of a link. Needs the email-code service configured (404 otherwise), an Identity token whose verified address is the one given, and an MTB3A account with that address verified. One a minute, five an hour.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["IdentityLinkCodeRequest"];
+                };
+            };
+            responses: {
+                /** @description Sent */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IdentityLinkCodeSent"];
+                    };
+                };
+                /** @description UNAUTHENTICATED reason TOKEN_INVALID, or INVALID_CREDENTIALS: the addresses do not match or are not verified */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND: the code door is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED reason COOLDOWN or CODE_LIMIT; details.retryAfterSeconds */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/identity/signup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start an MTB3A account from a Barmajiyat account (BAR-38, ADR-720 d5)
+         * @description A Barmajiyat account opens any Barmajiyat product; MTB3A makes the person an ordinary ACTIVE account from the address Identity verified (no password anyone holds, the normal trial or Starter, the personal profile) and signs them in. Refused when Identity did not verify the address, when an MTB3A account already has it (link instead) or when the Barmajiyat account is already linked.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["IdentitySignupRequest"];
+                };
+            };
+            responses: {
+                /** @description Created, linked and signed in */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IdentitySignInState"];
+                    };
+                };
+                /** @description UNAUTHENTICATED reason TOKEN_INVALID or EMAIL_NOT_VERIFIED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description TWO_FACTOR_REQUIRED (never on a new account), CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT reason ACCOUNT_EXISTS (link instead) or ALREADY_LINKED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/{profileId}/accountants": {
         parameters: {
             query?: never;
@@ -73194,6 +73361,8 @@ export interface components {
             items: components["schemas"]["Passkey"][];
             /** @description The most passkeys a person may hold (409 PASSKEY_LIMIT past it) */
             limit: number;
+            /** @description BAR-38: this account is linked to a Barmajiyat account (so these rows are the old, MTB3A ones). Additive. */
+            barmajiyatLinked?: boolean;
         };
         Passkey: {
             /** Format: uuid */
@@ -73399,6 +73568,8 @@ export interface components {
             signup: boolean;
             recovery: boolean;
             malafatSignIn: boolean;
+            barmajiyatSignIn?: boolean;
+            barmajiyatLinkCode?: boolean;
             signInCode: boolean;
             starterPlan: boolean;
             openSignup: boolean;
@@ -73585,6 +73756,12 @@ export interface components {
         IdentitySignInState: {
             /** @enum {string} */
             state: "signed_in" | "needs_link";
+            /** @description needs_link: the address Identity knows, for the link screens */
+            email?: string | null;
+            /** @description needs_link: whether Identity verified that address */
+            emailVerified?: boolean;
+            /** @description needs_link: an MTB3A account has this address. Only disclosed when Identity verified the address; false otherwise */
+            accountExists?: boolean;
             me?: components["schemas"]["Me"] & unknown;
             /** @description signed_in with client=app: a device session token */
             token?: string;
@@ -73608,8 +73785,40 @@ export interface components {
             client: "web" | "app";
             /** @description The email of the MTB3A account being connected */
             email: string;
+            /** @description The six-digit code mailed by POST /v1/auth/identity/link/code: the mailbox proof (needs the same verified address on both sides). */
+            code?: string;
             /** @description That account’s password. Omit to prove it by the mailbox instead: Identity must have verified the same address in the last 10 minutes and MTB3A must have verified it too. */
             password?: string;
+        };
+        IdentityLinkCodeSent: {
+            /** @enum {boolean} */
+            sent: true;
+            resendAfterSeconds: number;
+        };
+        IdentityLinkCodeRequest: {
+            /** @description The Barmajiyat Identity (Firebase Auth) ID token */
+            idToken: string;
+            /**
+             * @default web
+             * @enum {string}
+             */
+            client: "web" | "app";
+            email: string;
+        };
+        IdentitySignupRequest: {
+            /** @description The Barmajiyat Identity (Firebase Auth) ID token */
+            idToken: string;
+            /**
+             * @default web
+             * @enum {string}
+             */
+            client: "web" | "app";
+            /** @enum {string} */
+            locale?: "ar" | "en" | "he";
+            defaultCurrency: string;
+            timezone: string;
+            acceptedTermsVersion?: string;
+            partnerCode?: string;
         };
         AccountantGrant: {
             /** Format: uuid */

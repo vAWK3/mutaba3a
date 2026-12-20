@@ -749,7 +749,7 @@ export class PrismaLedgerStore implements LedgerStore {
     create: (input) =>
       translate(() =>
         this.prisma.$transaction(async (tx) => {
-          const created = await insertPerson(tx, { ...input, status: 'ACTIVE', emailVerifiedAt: null, trialStartedAt: null });
+          const created = await insertPerson(tx, { ...input, status: 'ACTIVE', emailVerifiedAt: input.emailVerifiedAt ?? null, trialStartedAt: null });
           // MUT-235 review fix: the first setup link commits with the user, or neither does.
           if (input.setupLink) {
             await tx.accountSetupToken.create({ data: { userId: created.user.id, ...input.setupLink, createdAt: input.at } });

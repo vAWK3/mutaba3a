@@ -875,6 +875,9 @@ const envSchema = z.object({
   MALAFAT_SIGN_IN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** BAR-38 (ADR-541): the Barmajiyat Identity project whose ID tokens are accepted (`barmajiyat-identity`). Unset = Sign in with Barmajiyat is off. */
   IDENTITY_PROJECT_ID: z.string().min(1).max(64).optional(),
+  /** BAR-38/BAR-45: the email-code service (mailbox proof of a link). Both set = on; unset = the link falls back to a fresh Identity sign-in. */
+  EMAIL_CODE_URL: z.string().url().optional(),
+  EMAIL_CODE_SECRET: z.string().min(16).optional(),
   /** MUT-595: a firm's own Malafat origin, `{slug}` for its address. A local tenant host in dev. */
   MALAFAT_ORIGIN_TEMPLATE: z
     .string()

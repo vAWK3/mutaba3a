@@ -26,6 +26,8 @@ declare const __APP_VERSION__: string;
 declare const __PORTAL_URL__: string;
 /** The landing's public /hosted page, set by the hosted build only (MUT-188); absent elsewhere. */
 declare const __HOSTED_OFFER_URL__: string;
+/** BAR-38 (ADR-720): the Barmajiyat page's origin (`MUTABA3A_IDENTITY_PAGE_ORIGIN`); portal build only (typeof guard, ADR-076). */
+declare const __IDENTITY_PAGE_ORIGIN__: string;
 /** MUT-324: the landing's /terms; portal build only (read through a typeof guard, ADR-076). */
 declare const __TERMS_URL__: string;
 /** MUT-1419: the landing's /get page the ways-to-log QR points to; portal build only (typeof guard, ADR-076). */
