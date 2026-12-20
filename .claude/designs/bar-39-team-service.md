@@ -60,7 +60,7 @@ The service answers `members/me` with the last-known state cached by the caller 
 
 ## 4. Where the code lives
 
-`BAR-41` (repo layout and registry for shared services) is still open and decides this. Options: (a) a new repo `barmajiyat-team` (the BAR-1 shared service standard's template), (b) a folder in `mini-crm/server/services/team` sharing CI. Recommendation: a new repo, because Malafat and Mthool consume it and it must deploy independently of MTB3A's `api-v*` tags. **Basel's call; v0 cannot start without it.**
+`BAR-41` (repo layout and registry for shared services) is still open and decides this. Options: (a) a new repo `barmajiyat-team` (the BAR-1 shared service standard's template), (b) a folder in `mini-crm/server/services/team` sharing CI. Recommendation: a new repo, because Malafat and Mthool consume it and it must deploy independently of MTB3A's `api-v*` tags. **Decided: new repo (Basel, 2026-12-20).**
 
 ## 5. Reuse and impact
 
@@ -93,7 +93,7 @@ Unit: role matrix, last-ADMIN and owner guards, approval state machine (includin
 
 ## 10. Open questions
 
-- O1 Repo: new repo or `mini-crm/server/services/team` (BAR-41).
+- O1 DECIDED (Basel, 2026-12-20): a new repo `barmajiyat-team` under `~/Work/Barmajiyat`, deployed independently of MTB3A (BAR-41 records it). Local git only until Basel says otherwise; no push.
 - O2 The one-minute budget: pull every 60 s, or push a Pub/Sub hint on removal and pull as fallback? Pull-only meets "within about a minute" and is simpler; push cuts the median.
 - O3 Which Firestore region exactly: europe-west1 (matches MTB3A) or a multi-region `eur3`?
 - O4 Who is the "operator" for no-eligible-approver cases (the ops app MUT-2064 does not exist yet): a Jira ticket for now.
