@@ -5112,6 +5112,7 @@
         "submit": "קישור",
         "quiet": {
           "passkey": "מפתח גישה",
+          "olderPasskey": "נסו את מפתח הגישה הישן של MTB3A",
           "malafat": "Malafat"
         },
         "choice": {

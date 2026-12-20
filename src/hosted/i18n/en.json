@@ -5004,6 +5004,7 @@
         "submit": "Link",
         "quiet": {
           "passkey": "Passkey",
+          "olderPasskey": "Try your older MTB3A passkey",
           "malafat": "Malafat"
         },
         "choice": {

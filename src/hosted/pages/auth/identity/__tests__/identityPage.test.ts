@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_IDENTITY_PAGE_ORIGIN, goToIdentityPage, identityPageOrigin, identityPageUrl, identityReturnOf, maskEmail, newState, passkeyOffer } from '../identityPage';
+import { DEFAULT_IDENTITY_PAGE_ORIGIN, handOffIdToken, goToIdentityPage, identityPageOrigin, identityPageUrl, identityReturnOf, maskEmail, newState, passkeyOffer } from '../identityPage';
 
 const STATE = 'a'.repeat(32);
 const seed = (extra: object = {}) => sessionStorage.setItem('mtb3a.identity.pending', JSON.stringify({ state: STATE, at: Date.now(), ...extra }));
@@ -103,5 +103,19 @@ describe('the passkey offer (ADR-720 d4)', () => {
   it('stops once a passkey was added', () => {
     passkeyOffer.done();
     expect(passkeyOffer.due(Date.now() + 365 * 24 * 3_600_000)).toBe(false);
+  });
+});
+
+describe('handOffIdToken (BAR-58)', () => {
+  it('makes a state the return reads back, so an in-place token takes the page-return road', () => {
+    sessionStorage.clear();
+    const fragment = handOffIdToken('in.place.token', '/p/1/owed');
+    expect(identityReturnOf(`#${fragment}`)).toEqual({ kind: 'token', idToken: 'in.place.token', next: '/p/1/owed' });
+  });
+  it('answers once', () => {
+    sessionStorage.clear();
+    const fragment = handOffIdToken('t');
+    identityReturnOf(`#${fragment}`);
+    expect(identityReturnOf(`#${fragment}`)).toEqual({ kind: 'error', error: 'state_invalid' });
   });
 });

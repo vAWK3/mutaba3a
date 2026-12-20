@@ -22,7 +22,9 @@ import { useKeepWhileAway } from '../../session/keptStep';
 import { ErrorIcon, InfoIcon } from '../../../components/icons/generated';
 import { PasskeyIcon } from '../../components/Icons';
 import { MalafatMark } from '../../components/MalafatMark';
-import { goToIdentityPage } from './identity/identityPage';
+import { goToIdentityPage, handOffIdToken, IDENTITY_RETURN_PATH } from './identity/identityPage';
+import { inPlaceUsable, isRefusal, signInWithBarmajiyatPasskey } from '../../passkeys/barmajiyatPasskey';
+import { CancelCounter } from '../../passkeys/passkeyFlow';
 import { PasskeyCeremonyError, usePasskeySignIn } from '../../passkeys/usePasskeySignIn';
 import { useToast } from '../../components/Toast';
 import { TwoFactorStep } from '../../twoFactor/TwoFactorStep';
@@ -169,6 +171,43 @@ function SignInForm({ next, reason }: SignInPageProps) {
 
   const passkey = usePasskeySignIn({ onSignedIn, onError: (error) => showRefusal(error, 'passkey') });
 
+  // BAR-58/59 (ADR-720, passkey plan rules 1-2): the quiet "Passkey" link runs the Barmajiyat ceremony in place where the
+  // browser honours related origins; a cancel says nothing, shows one line for the older MTB3A passkey, and two in a
+  // row put the focus on the email field. Where it cannot run in place the link keeps its older meaning.
+  const [inPlace, setInPlace] = useState(false);
+  const [barmajiyatBusy, setBarmajiyatBusy] = useState(false);
+  const [olderLine, setOlderLine] = useState(false);
+  const cancels = useRef(new CancelCounter());
+  useEffect(() => {
+    let live = true;
+    void inPlaceUsable().then((yes) => live && setInPlace(yes));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  async function barmajiyatPasskey() {
+    setBanner(null);
+    passkey.pause();
+    setBarmajiyatBusy(true);
+    const outcome = await signInWithBarmajiyatPasskey();
+    setBarmajiyatBusy(false);
+    if (outcome.kind === 'ok') {
+      cancels.current.reset();
+      void navigate({ to: IDENTITY_RETURN_PATH, hash: handOffIdToken(outcome.idToken, next ? safeNext(next) : undefined), replace: true } as never);
+      return;
+    }
+    passkey.resume();
+    if (outcome.kind === 'unsupported') return goToIdentityPage({ mode: 'signin', locale: language, next: next ? safeNext(next) : undefined });
+    if (outcome.kind === 'cancelled') {
+      setOlderLine(passkey.supported);
+      if (cancels.current.cancel()) emailRef.current?.focus();
+      return;
+    }
+    cancels.current.reset();
+    setBanner(isRefusal(outcome.code) ? { kind: 'passkeyInvalid' } : { kind: 'unreachable' });
+  }
+
   // MUT-1627: the step on screen is kept while it is open, and again each time the page is left; any other screen drops it.
   const step: KeptSignIn | null = twoFactor ? { kind: 'twoFactor', challenge: twoFactor } : codeFor !== null && codeSentAt !== null ? { kind: 'code', email: codeFor, sentAt: codeSentAt } : null;
   const stepKey = step ? JSON.stringify(step) : null;
@@ -272,7 +311,7 @@ function SignInForm({ next, reason }: SignInPageProps) {
     );
   }
 
-  const pending = signIn.isPending || passkey.pending;
+  const pending = signIn.isPending || passkey.pending || barmajiyatBusy;
   /** BAR-38 (ADR-720): Barmajiyat is the main button; the MTB3A form stays below it, and passkey and Malafat become quiet links. */
   const barmajiyat = doors.barmajiyatSignIn === true;
   // MUT-460 (design 2A): an operator arriving from the digest signs in with the passkey first; it also opens their step-up.
@@ -417,14 +456,16 @@ function SignInForm({ next, reason }: SignInPageProps) {
           </>
         )}
 
-        {barmajiyat && (passkey.supported || doors.malafatSignIn) && (
+        {barmajiyat && (passkey.supported || inPlace || doors.malafatSignIn) && (
           <p className="hp-help">
-            {passkey.supported && (
+            {(passkey.supported || inPlace) && (
               <button
                 type="button"
                 className="hp-link-button press"
                 disabled={pending}
+                aria-busy={barmajiyatBusy}
                 onClick={() => {
+                  if (inPlace) return void barmajiyatPasskey();
                   setBanner(null);
                   void passkey.start();
                 }}
@@ -432,8 +473,24 @@ function SignInForm({ next, reason }: SignInPageProps) {
                 {t('hosted.barmajiyat.quiet.passkey')}
               </button>
             )}
-            {passkey.supported && doors.malafatSignIn && <span aria-hidden="true"> · </span>}
+            {(passkey.supported || inPlace) && doors.malafatSignIn && <span aria-hidden="true"> · </span>}
             {doors.malafatSignIn && <Link to="/malafat">{t('hosted.barmajiyat.quiet.malafat')}</Link>}
+          </p>
+        )}
+
+        {barmajiyat && inPlace && olderLine && passkey.supported && (
+          <p className="hp-help">
+            <button
+              type="button"
+              className="hp-link-button press"
+              disabled={pending}
+              onClick={() => {
+                setBanner(null);
+                void passkey.start();
+              }}
+            >
+              {t('hosted.barmajiyat.quiet.olderPasskey')}
+            </button>
           </p>
         )}
 

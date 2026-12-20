@@ -8,6 +8,8 @@ tier: secondary
 paths:
   - src/hosted/pages/auth/identity/**
   - src/hosted/pages/auth/SignInPage.tsx
+  - src/hosted/passkeys/barmajiyatPasskey.ts
+  - src/hosted/passkeys/passkeyFlow.ts
   - src/hosted/components/PasskeysDrawer.tsx
   - server/src/routes/identity-sign-in.ts
   - server/src/identity/**
@@ -35,3 +37,18 @@ features:
       - Open Account › Passkeys on a linked account
     expect:
       - Rows read "MTB3A (old)", a Barmajiyat row has Manage, and Add a passkey opens the Barmajiyat page
+  - id: passkey-in-place
+    title: The Passkey link opens the system sheet on the MTB3A screen (related origins), and a cancel says nothing
+    tier: secondary
+    manual: true
+    tickets: [BAR-58, BAR-59]
+    steps:
+      - On a device with a Barmajiyat passkey, open Sign in and press Passkey
+      - Choose the passkey in the system sheet
+      - Close the system sheet instead, and press Passkey again, and close it again
+    expect:
+      - The sheet opens without leaving the page (Chrome, Edge, Safari 18 and later)
+      - A passkey with a linked account signs in; with none, the link or start screens open
+      - A cancel shows no error, the line "Try your older MTB3A passkey" appears once, and after two cancels the email field has the focus
+      - Where the browser does not honour related origins, the Barmajiyat page opens instead
+    # Real devices only (BAR-62 owns the matrix); the unit and integration tests mock the sheet.
