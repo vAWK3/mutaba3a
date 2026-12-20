@@ -978,6 +978,8 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
   'GET /v1/list-exports/stream', 'POST /v1/list-exports/stream',
   // MUT-2274: the statement page's beacon, through the same guards (the token in the body).
   'POST /v1/statement-links/pay-event',
+  // BAR-38: Sign in with Barmajiyat Identity; the person is not signed in yet.
+  'POST /v1/auth/identity', 'POST /v1/auth/identity/link',
   // MUT-595: Sign in with Malafat; the person is not signed in yet.
   'GET /v1/auth/malafat/office', 'GET /v1/auth/malafat/start', 'GET /v1/auth/malafat/callback', 'POST /v1/auth/malafat/exchange', 'POST /v1/auth/malafat/link', 'POST /v1/auth/malafat/link/two-factor', 'POST /v1/auth/malafat/consent',
   // MUT-535 (D8): the monthly summary's opt-out page; the signed token in the body is its credential and it changes one switch.
