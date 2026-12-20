@@ -1,3 +1,9 @@
+## 2026-12-20 - Docs (BAR-43, BAR-39, plan BAR-38): infrastructure map with cost by service, and the Team service design brief
+- Why: Basel asked for a proper map of the infrastructure, the services running and cost by service and overall before the Identity build; BAR-39 needs its Phase 1 brief approved before code.
+- `docs/operations/infra-map-and-costs.md`: projects, Cloud Run, SQL, Scheduler (33 jobs), vendors, measured Malafat cost (Oct ILS 290, Nov 109, Dec 73 to the 20th), estimated MTB3A cost (about £10 to £17), and six gaps (no billing export on the Barmajiyat account, Malafat KMS and Secret Manager at 60% of its bill).
+- `.claude/designs/bar-39-team-service.md`: DRAFT, no code; open questions O1 to O5 (repo location, feed vs push, region, operator, API enablement).
+- Files: `docs/operations/infra-map-and-costs.md`, `.claude/designs/bar-39-team-service.md`.
+
 ## 2026-12-19 - Server scripts (BAR-43, plan BAR-38, ADR-711): census of real accounts, read-only
 - Why: BAR-38 decisions 6 and 7 and the backfill need counts of real people, businesses, duplicates, passkey holders and Sader's two accounts before anything is built. No shared Barmajiyat repo exists (BAR-41), so each app reads its own side.
 - `npm --prefix server run census:mtb3a -- --out <folder>` writes `mtb3a.json` (SELECT only, inside a READ ONLY transaction; refuses an output folder inside a git working tree). `census:join -- --out <folder>` joins it with Malafat's `malafat.json` by normalised email and writes `report.json` (counts and flags, no personal data) and `detail.json` (emails, local only).
