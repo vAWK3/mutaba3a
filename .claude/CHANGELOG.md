@@ -1,3 +1,12 @@
+## 2026-12-20 - Server (BAR-38 R1, BAR-46, BAR-45, BAR-39; ADR-711): Sign in with Barmajiyat Identity, Team client, team backfill
+- Why: Basel asked to build the Barmajiyat Identity in sprint mode. This is MTB3A's side of release R1 (people can sign in with their Identity account), the client and seed planner for the Team service, and the services themselves (in `barmajiyat-platform`).
+- `POST /v1/auth/identity` exchanges a verified Identity ID token for MTB3A's normal session (or `needs_link`, creating nothing); `POST /v1/auth/identity/link` links by proof of control: the MTB3A password, or a verified mailbox with a fresh sign-in (ADR-711 d5, never email alone). 2FA still applies. Off (404) until `IDENTITY_PROJECT_ID` is set.
+- New table `barmajiyat_identities` (uid unique, user unique, proof PASSWORD/EMAIL/OPERATOR). Additive Prisma migration `20261220120000_bar38_barmajiyat_identities`.
+- `server/src/identity/team-client.ts`: typed Team service client (seed, mirror member, set source, feed). `server/src/scripts/team-backfill/`: pure `planBackfill` (BUSINESS profiles only, OWNER to ADMIN, live invitations as opaque INVITED rows) and a CLI, dry run by default, `--apply` needs `TEAM_SERVICE_URL` and `TEAM_SERVICE_SECRET`.
+- Not done: the MIRROR outbox hook on every membership write, the Malafat census reader, any production run.
+- Tests written, run results recorded in TEST_PLAN once the heavy gate frees up.
+- Files: `server/prisma/**`, `server/src/{identity,routes/identity-sign-in.ts,repositories,auth,app.ts,config.ts,index.ts}`, `server/src/scripts/team-backfill/**`, tests alongside.
+
 ## 2026-12-20 - Docs (BAR-43, BAR-39, plan BAR-38): infrastructure map with cost by service, and the Team service design brief
 - Why: Basel asked for a proper map of the infrastructure, the services running and cost by service and overall before the Identity build; BAR-39 needs its Phase 1 brief approved before code.
 - `docs/operations/infra-map-and-costs.md`: projects, Cloud Run, SQL, Scheduler (33 jobs), vendors, measured Malafat cost (Oct ILS 290, Nov 109, Dec 73 to the 20th), estimated MTB3A cost (about £10 to £17), and six gaps (no billing export on the Barmajiyat account, Malafat KMS and Secret Manager at 60% of its bill).
