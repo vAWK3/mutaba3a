@@ -136,7 +136,7 @@ describe('the mailbox proof', () => {
     const p = await person(h, { flag: false });
     if (o.mtb3aVerified) verify(p.userId);
     const email = await emailOf(p.userId);
-    const claims = { email, emailVerified: true, authTime: fresh(), ...o.claims };
+    const claims = { email, authTime: fresh(), ...o.claims };
     const res = await link(identity('uid-1', claims), { email });
     expect(res.status).toBe(401);
     expect(await h.store.barmajiyatIdentities.findByUid('uid-1')).toBeNull();
