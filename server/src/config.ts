@@ -873,6 +873,8 @@ const envSchema = z.object({
    * on; Malafat's side must list this server's callback in MTB3A_SIGN_IN_REDIRECT_URIS (MAL-1539).
    */
   MALAFAT_SIGN_IN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** BAR-38 (ADR-541): the Barmajiyat Identity project whose ID tokens are accepted (`barmajiyat-identity`). Unset = Sign in with Barmajiyat is off. */
+  IDENTITY_PROJECT_ID: z.string().min(1).max(64).optional(),
   /** MUT-595: a firm's own Malafat origin, `{slug}` for its address. A local tenant host in dev. */
   MALAFAT_ORIGIN_TEMPLATE: z
     .string()

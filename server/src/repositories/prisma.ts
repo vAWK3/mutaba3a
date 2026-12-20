@@ -6,6 +6,7 @@ import { NON_PROOF_KINDS } from '../expenses/backing.js';
 import { allocationCheckColumns, clearsAllocationCheck } from './allocation-check-columns.js';
 import { clearanceOf } from '../issuing/clearance.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
+import type { BarmajiyatIdentityRecord, BarmajiyatIdentityRepository, IdentityProof } from './ports.js';
 import { assertOpenPeriod, CLOSE_PENDING_IDS, closeAuditRow, periodLockApplies, watermarkAfterReopen } from '../close/period.js';
 import type { StatementScheduleReadRecord, ContactImportRepository } from './ports.js';
 import type { ContactImportRecord, ImportMapping, ImportResult } from '../contact-import/types.js';
@@ -4392,6 +4393,22 @@ export class PrismaLedgerStore implements LedgerStore {
         }
         if (input.audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(input.audit, input.at) });
         return { kind: 'linked' as const, identity: toExternalIdentity(row) };
+      }),
+  };
+
+  readonly barmajiyatIdentities: BarmajiyatIdentityRepository = {
+    findByUid: async (uid) => mapNullable(await this.prisma.barmajiyatIdentity.findUnique({ where: { uid } }), toBarmajiyatIdentity),
+    findByUser: async (userId) => mapNullable(await this.prisma.barmajiyatIdentity.findUnique({ where: { userId } }), toBarmajiyatIdentity),
+    link: async ({ uid, userId, proof, at, audit }) =>
+      this.prisma.$transaction(async (tx) => {
+        const byUid = await tx.barmajiyatIdentity.findUnique({ where: { uid } });
+        const byUser = await tx.barmajiyatIdentity.findUnique({ where: { userId } });
+        if (byUid && byUid.userId === userId) return { linked: true as const, identity: toBarmajiyatIdentity(byUid) };
+        if (byUid) return { linked: false as const, reason: 'UID_TAKEN' as const };
+        if (byUser) return { linked: false as const, reason: 'USER_LINKED' as const };
+        const row = await tx.barmajiyatIdentity.create({ data: { uid, userId, proof, linkedAt: at } });
+        await writeAudit(tx, audit, at);
+        return { linked: true as const, identity: toBarmajiyatIdentity(row) };
       }),
   };
 
@@ -10542,6 +10559,10 @@ function toPasskey(row: Prisma.PasskeyGetPayload<object>): PasskeyRecord {
 
 function toMembership(row: Prisma.MembershipGetPayload<object>): MembershipRecord {
   return { userId: row.userId, organizationId: row.organizationId, role: row.role, createdAt: row.createdAt };
+}
+
+function toBarmajiyatIdentity(row: { id: string; uid: string; userId: string; proof: string; linkedAt: Date }): BarmajiyatIdentityRecord {
+  return { id: row.id, uid: row.uid, userId: row.userId, proof: row.proof as IdentityProof, linkedAt: row.linkedAt };
 }
 
 function mapNullable<A, B>(value: A | null, fn: (a: A) => B): B | null {

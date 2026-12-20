@@ -132,6 +132,8 @@ import { PARTNER_BUSINESS_IDENTITY_PATTERN, partnerBusinessIdentityRoutes } from
 import { adminAuth, adminRoutes, jobAuth, MALAFAT_DELEGATION_ADMIN_ENDPOINTS } from './routes/admin.js';
 import { adminOAuthClientRoutes } from './routes/admin-oauth-clients.js';
 import { MALAFAT_SIGN_IN_ENDPOINTS, malafatSignInRoutes } from './routes/malafat-sign-in.js';
+import { IDENTITY_SIGN_IN_ENDPOINTS, identitySignInRoutes } from './routes/identity-sign-in.js';
+import type { IdentityVerifier } from './identity/token.js';
 import type { MalafatSignInConfig } from './malafat/sign-in-client.js';
 import { adminBillingRoutes } from './routes/admin-billing.js';
 import { adminPlanLimitsRoutes } from './routes/admin-plan-limits.js';
@@ -844,6 +846,8 @@ export interface AppDependencies {
   oauthClientLocalHttp?: boolean;
   /** MUT-595 (MALAFAT_SIGN_IN): Sign in with Malafat; null or absent = its routes answer 404. */
   malafatSignIn?: MalafatSignInConfig | null;
+  /** BAR-38 (ADR-541, ADR-711): the Barmajiyat Identity token verifier. Absent = Sign in with Barmajiyat is off (404). */
+  identityVerifier?: IdentityVerifier | null;
   /** MUT-559: ACCOUNTANTS_PER_PROFILE_MAX. Default ACCOUNTANTS_PER_PROFILE_DEFAULT (5). */
   accountantsPerProfileMax?: number;
   /** MUT-559: invites per owner per hour. Defaults to ACCOUNTANT_INVITE_POLICY. */
@@ -1184,6 +1188,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     { endpoints: PERIOD_DOWNLOAD_ENDPOINTS, on: periodDownloads, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-593 (ADR-254 D10): Connected apps and the operator's per-firm switch.
     { endpoints: new Set([...CONNECTED_APPS_ENDPOINTS, ...MALAFAT_DELEGATION_OPERATOR_ENDPOINTS, ...MALAFAT_DELEGATION_ADMIN_ENDPOINTS]), on: malafatDelegation, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    // BAR-38: Sign in with Barmajiyat Identity (R1, beside the old sign-in).
+    { endpoints: IDENTITY_SIGN_IN_ENDPOINTS, on: Boolean(deps.identityVerifier), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-595: Sign in with Malafat.
     { endpoints: MALAFAT_SIGN_IN_ENDPOINTS, on: Boolean(deps.malafatSignIn), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-580: the partner's page and the operator's partner routes (GET /v1/join answers {valid:false} instead).
@@ -1313,6 +1319,10 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     '/',
     malafatSignInRoutes({ store: deps.store, passwordHasher, settings: sessions, throttle: signInThrottle, ipLimiter: signInIpLimiter, terms, webauthn: deps.webauthn ?? null, config: deps.malafatSignIn ?? null, twoFactor, partnerProgram }),
   );
+  // BAR-38: Sign in with Barmajiyat Identity, on the raw store like the other sign-ins, sharing their throttle and IP limiter.
+  if (deps.identityVerifier) {
+    app.route('/', identitySignInRoutes({ store: deps.store, passwordHasher, settings: sessions, throttle: signInThrottle, ipLimiter: signInIpLimiter, terms, twoFactor, verifier: deps.identityVerifier }));
+  }
   // MUT-559 (ADR-245): an owner's accountants, and the invite an accountant accepts or signs up from. The public pair
   // shares the sign-in IP limiter under its own key, and signup's Turnstile check.
   app.route(
