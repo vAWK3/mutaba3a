@@ -12,8 +12,8 @@
   .tabs label { padding:6px 14px; border:1px solid var(--line); border-radius:999px; cursor:pointer; background:var(--card); font-size:14px; }
   input[name=t] { display:none; }
   section.p { display:none; padding:24px 32px 64px; }
-  #t1:checked ~ .tabs label[for=t1], #t2:checked ~ .tabs label[for=t2], #t3:checked ~ .tabs label[for=t3], #t4:checked ~ .tabs label[for=t4], #t5:checked ~ .tabs label[for=t5], #t6:checked ~ .tabs label[for=t6] { background:var(--ink); color:#fff; border-color:var(--ink); }
-  #t1:checked ~ #p1, #t2:checked ~ #p2, #t3:checked ~ #p3, #t4:checked ~ #p4, #t5:checked ~ #p5, #t6:checked ~ #p6 { display:block; }
+  #t1:checked ~ .tabs label[for=t1], #t2:checked ~ .tabs label[for=t2], #t3:checked ~ .tabs label[for=t3], #t4:checked ~ .tabs label[for=t4], #t5:checked ~ .tabs label[for=t5], #t6:checked ~ .tabs label[for=t6], #t7:checked ~ .tabs label[for=t7] { background:var(--ink); color:#fff; border-color:var(--ink); }
+  #t1:checked ~ #p1, #t2:checked ~ #p2, #t3:checked ~ #p3, #t4:checked ~ #p4, #t5:checked ~ #p5, #t6:checked ~ #p6, #t7:checked ~ #p7 { display:block; }
   .row { display:flex; gap:32px; flex-wrap:wrap; align-items:flex-start; margin-bottom:28px; }
   .cap { font-size:13px; color:var(--mute); margin:0 0 8px; } .cap b { color:var(--ink); }
   .desk { width:560px; min-height:400px; padding:28px 0; background:var(--card); border:1px solid var(--line); border-radius:12px; display:grid; place-items:center; }
@@ -37,7 +37,7 @@
   <div class="sub">BAR-38 R1, ADR-711. Desktop portal and the phone app, side by side. Wireframes only: no code until you pick. Copy is minimal and in English here; Arabic (default, right to left) and Hebrew follow the arabic-copy pass after the pick. «Barmajiyat» is the account name in every language.</div>
 </header>
 
-<input type="radio" name="t" id="t1" checked><input type="radio" name="t" id="t2"><input type="radio" name="t" id="t3"><input type="radio" name="t" id="t4"><input type="radio" name="t" id="t5"><input type="radio" name="t" id="t6">
+<input type="radio" name="t" id="t1" checked><input type="radio" name="t" id="t2"><input type="radio" name="t" id="t3"><input type="radio" name="t" id="t4"><input type="radio" name="t" id="t5"><input type="radio" name="t" id="t6"><input type="radio" name="t" id="t7">
 <div class="tabs">
   <label for="t1">1 · Sign-in door (3 options)</label>
   <label for="t2">2 · Barmajiyat page</label>
@@ -45,6 +45,7 @@
   <label for="t4">4 · Add a passkey</label>
   <label for="t5">5 · Settings and removal</label>
   <label for="t6">6 · Decisions</label>
+  <label for="t7">7 · Picked</label>
 </div>
 
 <!-- 1 -->
@@ -222,6 +223,45 @@
     <tr><td>D7</td><td>Google / Apple sign-in on the Barmajiyat page</td><td><b>not in R1</b></td></tr>
   </table>
   <p class="note">Malafat gets the same Barmajiyat page and the same link step (its own sign-in screen, in its repo). The Arabic and Hebrew copy follows your pick.</p>
+</section>
+
+<!-- 7 -->
+<section class="p" id="p7">
+  <p class="note"><b>Decided by Basel, 2026-12-20:</b> sign-in door = a mix of B and C. Barmajiyat is the main button on top; the MTB3A form stays on screen below it, unchanged; passkey and Malafat are quiet links. D2 to D6 yes; D6 widened (a Barmajiyat account opens any Barmajiyat product; profile setup is per product); D7 yes (Google and Apple on the Barmajiyat page).</p>
+  <div class="row">
+    <div class="desk"><div class="box">
+      <div class="logo">M</div><h2>Sign in</h2>
+      <div class="btn dark">Continue with Barmajiyat</div>
+      <div class="sep">or with your MTB3A account</div>
+      <div class="field">Email</div><div class="field">Password</div>
+      <div class="btn">Sign in</div>
+      <div class="link">Passkey · Malafat</div>
+    </div></div>
+    <div class="phone"><div class="box">
+      <div class="logo">M</div><h2>Sign in</h2>
+      <div class="btn dark">Continue with Barmajiyat</div>
+      <div class="sep">or</div>
+      <div class="field">Email</div><div class="field">Password</div>
+      <div class="btn">Sign in</div>
+      <div class="link">Passkey · Malafat</div>
+    </div></div>
+    <div>
+      <p class="cap"><b>No MTB3A account yet</b> (replaces 3d): the Barmajiyat account is enough to be signed in; MTB3A then makes the account and asks for the profile.</p>
+      <div class="desk" style="width:420px"><div class="box">
+        <h2>Link or start</h2><p class="t2">a•••@studio.ps</p>
+        <div class="btn pri">Start with MTB3A</div>
+        <div class="btn">I already have an MTB3A account</div>
+      </div></div>
+    </div>
+  </div>
+  <p class="cap"><b>Barmajiyat page</b>: passkey on top, then Google and Apple, then email and password.</p>
+  <div class="row"><div class="desk"><div class="box">
+    <div class="logo">B</div><h2>Barmajiyat</h2>
+    <div class="btn dark">Sign in with a passkey</div>
+    <div class="btn">Continue with Google</div><div class="btn">Continue with Apple</div>
+    <div class="sep">or</div>
+    <div class="field">Email</div><div class="field">Password</div><div class="btn pri">Continue</div>
+  </div></div></div>
 </section>
 </body>
 </html>
