@@ -40,6 +40,10 @@ export interface SelfServiceOptions {
   signupEnabled: boolean;
   /** MUT-595: MALAFAT_SIGN_IN, published on the doors. */
   malafatSignIn?: boolean;
+  /** BAR-38: Sign in with Barmajiyat is open (an Identity verifier is configured), published on the doors. Absent = false. */
+  barmajiyatSignIn?: boolean;
+  /** BAR-38: the email-code service is configured, published on the doors. Absent = false. */
+  barmajiyatLinkCode?: boolean;
   /** MUT-731: STARTER_PLAN, published on the doors so the landing describes the free plan only while it is on. Absent = false. */
   starterPlan?: boolean;
   /** MUT-737 (ADR-289): OPEN_SIGNUP, published on the doors (the operator console reads it). Absent = false. */
@@ -197,7 +201,7 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
     async (c) => {
       const mails = options.mailsLinks ?? false;
       c.header('Access-Control-Allow-Origin', '*');
-      return c.json({ signup: mails && options.signupEnabled, recovery: mails && (options.mailHealth ? await options.mailHealth.healthy() : true), malafatSignIn: options.malafatSignIn ?? false, signInCode: mails, starterPlan: options.starterPlan ?? false, openSignup: options.openSignup ?? false, deviceSignupCaptcha: deviceSignup && Boolean(options.deviceSignupCaptcha), emailReceipts: options.emailReceipts ?? false, booksCheck: options.booksCheck ?? false, support: options.support ?? false }, 200);
+      return c.json({ signup: mails && options.signupEnabled, recovery: mails && (options.mailHealth ? await options.mailHealth.healthy() : true), malafatSignIn: options.malafatSignIn ?? false, barmajiyatSignIn: options.barmajiyatSignIn ?? false, barmajiyatLinkCode: options.barmajiyatLinkCode ?? false, signInCode: mails, starterPlan: options.starterPlan ?? false, openSignup: options.openSignup ?? false, deviceSignupCaptcha: deviceSignup && Boolean(options.deviceSignupCaptcha), emailReceipts: options.emailReceipts ?? false, booksCheck: options.booksCheck ?? false, support: options.support ?? false }, 200);
     },
   );
 

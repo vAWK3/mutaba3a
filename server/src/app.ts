@@ -132,6 +132,7 @@ import { PARTNER_BUSINESS_IDENTITY_PATTERN, partnerBusinessIdentityRoutes } from
 import { adminAuth, adminRoutes, jobAuth, MALAFAT_DELEGATION_ADMIN_ENDPOINTS } from './routes/admin.js';
 import { adminOAuthClientRoutes } from './routes/admin-oauth-clients.js';
 import { MALAFAT_SIGN_IN_ENDPOINTS, malafatSignInRoutes } from './routes/malafat-sign-in.js';
+import type { EmailCodeClient } from './identity/email-code-client.js';
 import { IDENTITY_SIGN_IN_ENDPOINTS, identitySignInRoutes } from './routes/identity-sign-in.js';
 import type { IdentityVerifier } from './identity/token.js';
 import type { MalafatSignInConfig } from './malafat/sign-in-client.js';
@@ -848,6 +849,8 @@ export interface AppDependencies {
   malafatSignIn?: MalafatSignInConfig | null;
   /** BAR-38 (ADR-541, ADR-711): the Barmajiyat Identity token verifier. Absent = Sign in with Barmajiyat is off (404). */
   identityVerifier?: IdentityVerifier | null;
+  /** BAR-38: the email-code service client (EMAIL_CODE_URL and EMAIL_CODE_SECRET). Absent = the code door answers 404. */
+  emailCode?: EmailCodeClient | null;
   /** MUT-559: ACCOUNTANTS_PER_PROFILE_MAX. Default ACCOUNTANTS_PER_PROFILE_DEFAULT (5). */
   accountantsPerProfileMax?: number;
   /** MUT-559: invites per owner per hour. Defaults to ACCOUNTANT_INVITE_POLICY. */
@@ -1310,7 +1313,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-235: the setup-link routes share the sign-in IP limiter, under their own key.
   app.route('/', accountSetupRoutes({ store, passwordHasher, settings: sessions, ipLimiter: signInIpLimiter, throttle: signInThrottle, terms, mailer, logger: deps.logger, reviewDigest: signupReview.digest, twoFactor, openSignup, welcomeMail, checkout: deps.stripe?.checkoutGateway ?? null, partnerProgram, trialEvents, serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger) }));
   // MUT-366: the routes that mail those links. Public, like sign-in; the switch closes signup, never recovery.
-  const selfService = { ...(deps.selfService ?? defaultSelfServiceOptions()), malafatSignIn: Boolean(deps.malafatSignIn), support: deps.supportDesk ?? false, onCreateMailCap: deps.selfService?.onCreateMailCap ?? ((scope: 'global' | 'domain', domain?: string) => reporter.captureMessage('warning', 'device_signup_mail_cap', { scope, ...(domain ? { domain } : {}) })) };
+  const selfService = { ...(deps.selfService ?? defaultSelfServiceOptions()), malafatSignIn: Boolean(deps.malafatSignIn), barmajiyatSignIn: Boolean(deps.identityVerifier), barmajiyatLinkCode: Boolean(deps.identityVerifier && deps.emailCode), support: deps.supportDesk ?? false, onCreateMailCap: deps.selfService?.onCreateMailCap ?? ((scope: 'global' | 'domain', domain?: string) => reporter.captureMessage('warning', 'device_signup_mail_cap', { scope, ...(domain ? { domain } : {}) })) };
   app.route('/', selfServiceRoutes({ store, settings: sessions, mailer, logger: deps.logger, options: selfService, now, partnerProgram }));
   // MUT-580 (ADR-374): the partner's link and counts, the public /join check and the daily referral sweep.
   app.route('/', partnerRoutes({ store, baseStore: deps.store, settings: sessions, config: partnerProgram, ipLimiter: signInIpLimiter, logger: deps.logger }));
@@ -1323,7 +1326,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   {
     // Always mounted so the dark-launch gate can answer 404 while off; the stub is never reached then.
     const offVerifier: IdentityVerifier = { verify: async () => { throw new ApiError('NOT_FOUND', 'Not found'); } };
-    app.route('/', identitySignInRoutes({ store: deps.store, passwordHasher, settings: sessions, throttle: signInThrottle, ipLimiter: signInIpLimiter, terms, twoFactor, verifier: deps.identityVerifier ?? offVerifier }));
+    app.route('/', identitySignInRoutes({ store: deps.store, passwordHasher, settings: sessions, throttle: signInThrottle, ipLimiter: signInIpLimiter, terms, twoFactor, verifier: deps.identityVerifier ?? offVerifier, emailCode: deps.emailCode ?? null, partnerProgram }));
   }
   // MUT-559 (ADR-245): an owner's accountants, and the invite an accountant accepts or signs up from. The public pair
   // shares the sign-in IP limiter under its own key, and signup's Turnstile check.

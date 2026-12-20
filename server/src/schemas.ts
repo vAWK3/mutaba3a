@@ -3249,6 +3249,10 @@ export const SelfServiceDoorsSchema = z
     recovery: z.boolean(),
     /** MUT-595: Sign in with Malafat is open (MALAFAT_SIGN_IN), so the sign-in doors show it. */
     malafatSignIn: z.boolean(),
+    /** BAR-38: Sign in with Barmajiyat is open (IDENTITY_PROJECT_ID is set), so the sign-in door shows it. Additive. */
+    barmajiyatSignIn: z.boolean().optional(),
+    /** BAR-38/BAR-45: the email-code service is configured, so a link can be proved by a mailed code. Additive. */
+    barmajiyatLinkCode: z.boolean().optional(),
     /** MUT-618: "Email me a sign-in code" can mail a code (the same condition as `recovery`). Additive since 1.114.0-mut618. */
     signInCode: z.boolean(),
     /** MUT-731: the free Starter plan is on (STARTER_PLAN), so the landing describes it. Additive since 1.144.0-landing. */

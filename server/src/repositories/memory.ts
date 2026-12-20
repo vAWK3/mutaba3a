@@ -1041,7 +1041,7 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly users: UserRepository = {
     create: async (input: CreateUserInput) => {
       if (input.setupLink) this.assertSetupDigestFree(input.setupLink.tokenDigest);
-      const created = this.insertPerson({ ...input, status: 'ACTIVE', emailVerifiedAt: null });
+      const created = this.insertPerson({ ...input, status: 'ACTIVE', emailVerifiedAt: input.emailVerifiedAt ?? null });
       if (input.setupLink) this.storeSetupLink(created.user.id, input.setupLink, input.at);
       return created;
     },
