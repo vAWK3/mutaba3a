@@ -1,3 +1,8 @@
+## 2026-12-20 - Infra (BAR-38 R1, ADR-711): IDENTITY_PROJECT_ID wired, set for production
+- Why: Basel asked to keep going until the Identity switch is set so MTB3A and Malafat can be turned on together. `identity_project_id` (Terraform variable, default empty = routes 404) sets `IDENTITY_PROJECT_ID` on Cloud Run; `production.tfvars` (gitignored, in the main checkout) now carries `barmajiyat-identity`; `.env.example` mirrors it for dev and QA (local mirrors prod).
+- Takes effect only at the next `terraform apply` and server release (held until all tickets are done, Basel 2026-12-20). The routes need a client to call them (portal and phone buttons, hosted sign-in page): not built.
+- Files: `server/infrastructure/terraform/{main,variables}.tf`, `server/.env.example`.
+
 ## 2026-12-20 - Server scripts (BAR-46, ADR-711 d3): the MIRROR as a reconciler
 - Why: Basel approved building the mirror. Memberships change in many places (sign-up, invitation accept, role change, removal, the Malafat seat sync, account purge), so one idempotent diff replaces a hook on each write and cannot miss a path. The same diff is the drift check before a business flips to TEAM.
 - `planReconcile` / `reconcileAll`: the Team service's copy is brought to MTB3A (new person, role change, REMOVED for anyone MTB3A no longer lists, expired invitations; never deletes; skips a TEAM business or a changed owner; one failing business is reported, not fatal). `team:backfill -- --reconcile` is a dry run (counts only); `--reconcile --apply` writes. Team service gained a service-key `GET /v1/orgs/:orgId/state`.
