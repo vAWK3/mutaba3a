@@ -305,6 +305,11 @@
 - Why: MUT-2057 added `returnedOn`, `returnReasonCode`, `returnReasonNote`, `bankFeeMinor`, `bankFeeCurrency`, `feeExpenseId` to cheques without a format bump, so the format fingerprint and cheques L1/L3/L5 failed.
 - Changed: format 44 to 45 with migration `addChequeReturn` (null on every device cheque); the fingerprint row and the fixture (a bounced cheque with its return and fee) carry the new fields; the local logger gains a no-op `info` (signed-out bounce threw 500 on the `cheque_bounced` event); the cheques test helper sends a JSON content type only with a body (as the client does).
 - Files: `server/src/repositories/memory.ts`, `src/hosted/local/migrations/index.ts`, `src/hosted/local/createLocalApp.ts`, `src/hosted/local/__tests__/{format-fingerprint,cheques,categoryGroups,migrations-projects-v2,paymentAccounts}.test.ts`, `helpers/everyRecord.ts`.
+## 2026-12-20 - Portal (MUT-1899, ADR-662 d7): the invoice inbox and copies address open on a Malafat-synced profile whose money MTB3A owns
+- Why: the server gate already opened (slice 1), but `inboxMayShow` still hid Income › From your system, the copies address and the quick-entry inbox action for any `managedInMalafat` profile, so Sader's 2026 import could not start in the portal.
+- Changed: `inboxMayShow` (and so `copiesMayShow`) treats `managedInMalafat` as not blocking when `/v1/me` says `moneyInMtb3a` and the person owns the profile. No API change.
+- Files: `src/hosted/data/{incomeInvoiceQueries,invoiceCopiesQueries}.ts`, test in `incomeInvoiceQueries.test.tsx`. hosted data and shell suites 1363 passed, tsc clean. QA owed: ios.invoice-inbox part on a switched profile (none run).
+
 ## 2026-12-18 - Server + portal (MUT-1899, ADR-662 amended): the two-way Malafat link on a switched profile
 - Why: Basel asked for the full Malafat × MTB3A integration for the next releases.
 - Changed: the hold (409 MALAFAT_SOURCED) and link-or-ask import are gone on a switched profile; `customer.changed` / `matter.created` partner events with `entityId` (migration `20261218233100_mut1899_partner_entity_events`); `linkTo` and tax-ID adoption on `POST /v1/customers|projects` by key; New matter allowed in the income drawer there. API 1.480.0-mut1899.

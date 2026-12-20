@@ -16,7 +16,7 @@ const STALE_MS = 30_000;
 
 const retryUnlessOff = (failures: number, error: unknown) => !isInboxOff(error) && failures < 1;
 
-export function copiesMayShow(me: Pick<Me, 'user'> | null, profile: Pick<HostedProfile, 'type' | 'owned' | 'writerOfRecord' | 'managedInMalafat'>, local: boolean): boolean {
+export function copiesMayShow(me: Pick<Me, 'user'> | null, profile: Pick<HostedProfile, 'type' | 'owned' | 'writerOfRecord' | 'managedInMalafat'> & Partial<Pick<HostedProfile, 'moneyInMtb3a'>>, local: boolean): boolean {
   return inboxMayShow(me, profile, local) && me !== null && me.user.features.includes(INVOICE_COPIES_FEATURE);
 }
 
