@@ -18,19 +18,19 @@ describe('the page address', () => {
   });
 
   it('carries the app, the return address, the state, the mode and the language', () => {
-    const url = new URL(identityPageUrl({ mode: 'signin', locale: 'ar', state: STATE, portalOrigin: 'https://app.mtb3a.com' }));
+    const url = new URL(identityPageUrl({ mode: 'signin', locale: 'ar', state: STATE, portalOrigin: 'https://portal.example.test' }));
     expect(url.origin).toBe(DEFAULT_IDENTITY_PAGE_ORIGIN);
-    expect(Object.fromEntries(url.searchParams)).toEqual({ app: 'mtb3a', return: 'https://app.mtb3a.com/identity/return', state: STATE, mode: 'signin', locale: 'ar' });
+    expect(Object.fromEntries(url.searchParams)).toEqual({ app: 'mtb3a', return: 'https://portal.example.test/identity/return', state: STATE, mode: 'signin', locale: 'ar' });
   });
 
   it('asks for the passkey ceremony in manage mode', () => {
-    const url = new URL(identityPageUrl({ mode: 'manage', locale: 'en', state: STATE, add: 'passkey', portalOrigin: 'https://app.mtb3a.com' }));
+    const url = new URL(identityPageUrl({ mode: 'manage', locale: 'en', state: STATE, add: 'passkey', portalOrigin: 'https://portal.example.test' }));
     expect(url.searchParams.get('add')).toBe('passkey');
   });
 
   it('keeps the state and the path the person was headed to before leaving', () => {
     const assign = vi.fn();
-    vi.stubGlobal('location', { ...window.location, assign, origin: 'https://app.mtb3a.com' });
+    vi.stubGlobal('location', { ...window.location, assign, origin: 'https://portal.example.test' });
     goToIdentityPage({ mode: 'signin', locale: 'he', next: '/p/1/owed' });
     const pending = JSON.parse(sessionStorage.getItem('mtb3a.identity.pending')!);
     expect(pending.next).toBe('/p/1/owed');

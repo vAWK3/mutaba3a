@@ -50,13 +50,13 @@ describe('the sign-in door', () => {
 
   it('leaves for the Barmajiyat page with a state it keeps, and where the person was headed', async () => {
     const assign = vi.fn();
-    vi.stubGlobal('location', { ...window.location, assign, origin: 'https://app.mtb3a.com' });
+    vi.stubGlobal('location', { ...window.location, assign, origin: 'https://portal.example.test' });
     stubApi(routes({ 'GET /v1/self-service': () => ok({ signup: false, recovery: false, malafatSignIn: false, barmajiyatSignIn: true, signInCode: false, starterPlan: false, openSignup: false, deviceSignupCaptcha: false, support: false }) }));
     const { user } = renderPortal('/sign-in?next=%2Fp%2F1%2Fowed');
     await user.click(await screen.findByRole('button', { name: 'Continue with Barmajiyat' }));
     const url = new URL(assign.mock.calls[0]![0] as string);
     expect(url.origin).toBe('https://id.brmajiyat.com');
-    expect(url.searchParams.get('return')).toBe('https://app.mtb3a.com/identity/return');
+    expect(url.searchParams.get('return')).toBe('https://portal.example.test/identity/return');
     expect(url.searchParams.get('locale')).toBe('en');
     expect(JSON.parse(sessionStorage.getItem('mtb3a.identity.pending')!)).toMatchObject({ state: url.searchParams.get('state'), next: '/p/1/owed' });
   });
