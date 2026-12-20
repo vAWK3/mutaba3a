@@ -3718,7 +3718,11 @@ export const PasskeySchema = z
   .openapi('Passkey');
 
 export const PasskeyListSchema = z
-  .object({ items: z.array(PasskeySchema), limit: z.number().int().openapi({ description: 'The most passkeys a person may hold (409 PASSKEY_LIMIT past it)' }) })
+  .object({
+    items: z.array(PasskeySchema),
+    limit: z.number().int().openapi({ description: 'The most passkeys a person may hold (409 PASSKEY_LIMIT past it)' }),
+    barmajiyatLinked: z.boolean().optional().openapi({ description: 'BAR-38: this account is linked to a Barmajiyat account (so these rows are the old, MTB3A ones). Additive.' }),
+  })
   .openapi('PasskeyList');
 
 export const RenamePasskeyRequestSchema = z

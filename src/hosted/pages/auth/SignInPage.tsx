@@ -22,6 +22,7 @@ import { useKeepWhileAway } from '../../session/keptStep';
 import { ErrorIcon, InfoIcon } from '../../../components/icons/generated';
 import { PasskeyIcon } from '../../components/Icons';
 import { MalafatMark } from '../../components/MalafatMark';
+import { goToIdentityPage } from './identity/identityPage';
 import { PasskeyCeremonyError, usePasskeySignIn } from '../../passkeys/usePasskeySignIn';
 import { useToast } from '../../components/Toast';
 import { TwoFactorStep } from '../../twoFactor/TwoFactorStep';
@@ -272,6 +273,8 @@ function SignInForm({ next, reason }: SignInPageProps) {
   }
 
   const pending = signIn.isPending || passkey.pending;
+  /** BAR-38 (ADR-720): Barmajiyat is the main button; the MTB3A form stays below it, and passkey and Malafat become quiet links. */
+  const barmajiyat = doors.barmajiyatSignIn === true;
   // MUT-460 (design 2A): an operator arriving from the digest signs in with the passkey first; it also opens their step-up.
   const passkeyFirst = passkey.supported && isOperatorPath(safeNext(next));
   const passkeyButton = passkey.supported && (
@@ -324,7 +327,18 @@ function SignInForm({ next, reason }: SignInPageProps) {
           </div>
         )}
 
-        {passkeyFirst && (
+        {barmajiyat && (
+          <>
+            <button type="button" className="btn btn-primary btn-md hp-block" disabled={pending} onClick={() => goToIdentityPage({ mode: 'signin', locale: language, next: next ? safeNext(next) : undefined })}>
+              <span>{t('hosted.barmajiyat.button')}</span>
+            </button>
+            <div className="hp-divider" role="separator">
+              <span>{t('hosted.barmajiyat.or')}</span>
+            </div>
+          </>
+        )}
+
+        {passkeyFirst && !barmajiyat && (
           <>
             {passkeyButton}
             {passkeyDivider}
@@ -390,21 +404,41 @@ function SignInForm({ next, reason }: SignInPageProps) {
           )}
         </div>
 
-        <button type="submit" className={`btn ${passkeyFirst ? 'btn-secondary' : 'btn-primary'} btn-md hp-block`} disabled={pending} aria-busy={signIn.isPending}>
+        <button type="submit" className={`btn ${passkeyFirst || barmajiyat ? 'btn-secondary' : 'btn-primary'} btn-md hp-block`} disabled={pending} aria-busy={signIn.isPending}>
           {signIn.isPending && <span className="btn-spinner hp-inline-spinner" aria-hidden="true" />}
           <span>{t(signIn.isPending ? 'hosted.auth.submitting' : 'hosted.auth.submit')}</span>
         </button>
 
         {/* MUT-115 (DR1): only where passkeys work on this host; the password stays the primary path, except for /operator */}
-        {passkey.supported && !passkeyFirst && (
+        {passkey.supported && !passkeyFirst && !barmajiyat && (
           <>
             {passkeyDivider}
             {passkeyButton}
           </>
         )}
 
+        {barmajiyat && (passkey.supported || doors.malafatSignIn) && (
+          <p className="hp-help">
+            {passkey.supported && (
+              <button
+                type="button"
+                className="hp-link-button press"
+                disabled={pending}
+                onClick={() => {
+                  setBanner(null);
+                  void passkey.start();
+                }}
+              >
+                {t('hosted.barmajiyat.quiet.passkey')}
+              </button>
+            )}
+            {passkey.supported && doors.malafatSignIn && <span aria-hidden="true"> · </span>}
+            {doors.malafatSignIn && <Link to="/malafat">{t('hosted.barmajiyat.quiet.malafat')}</Link>}
+          </p>
+        )}
+
         {/* MUT-596: another way in, when the server opens it (MALAFAT_SIGN_IN); it starts on the office page */}
-        {doors.malafatSignIn && (
+        {doors.malafatSignIn && !barmajiyat && (
           <>
             {(!passkey.supported || passkeyFirst) && passkeyDivider}
             <Link to="/malafat" className="btn btn-secondary btn-md hp-block" aria-disabled={pending || undefined}>

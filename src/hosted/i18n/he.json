@@ -5104,6 +5104,60 @@
         }
       }
     },
+      "barmajiyat": {
+        "title": "Barmajiyat",
+        "button": "המשך עם Barmajiyat",
+        "or": "או עם החשבון שלכם ב-MTB3A",
+        "back": "חזרה להתחברות",
+        "submit": "קישור",
+        "quiet": {
+          "passkey": "מפתח גישה",
+          "malafat": "Malafat"
+        },
+        "choice": {
+          "title": "המשך אל MTB3A",
+          "start": "התחלה ב-MTB3A",
+          "have": "כבר יש לי חשבון ב-MTB3A"
+        },
+        "link": {
+          "title": "קישור החשבון ב-MTB3A",
+          "sendCode": "שליחת קוד",
+          "usePassword": "להשתמש בסיסמה במקום",
+          "email": "הדוא״ל ב-MTB3A",
+          "password": "הסיסמה ב-MTB3A",
+          "none": "אין לי חשבון ב-MTB3A"
+        },
+        "code": {
+          "title": "הזינו את הקוד",
+          "label": "קוד",
+          "resend": "שליחה חוזרת",
+          "again": "שליחה חוזרת בעוד {seconds} שנ׳"
+        },
+        "passkey": {
+          "title": "הוספת מפתח גישה",
+          "add": "הוספת מפתח גישה",
+          "later": "לא עכשיו"
+        },
+        "passkeys": {
+          "old": "MTB3A (ישן)",
+          "linked": "מקושר",
+          "manage": "ניהול"
+        },
+        "error": {
+          "cancelled": "ההתחברות בוטלה.",
+          "failed": "ההתחברות עם Barmajiyat לא הושלמה. נסו שוב.",
+          "state_invalid": "תוקף ההתחברות פג. התחילו מחדש.",
+          "unreachable": "אין חיבור ל-MTB3A. בדקו את החיבור ונסו שוב.",
+          "rateLimited": "יותר מדי ניסיונות. נסו שוב מאוחר יותר.",
+          "wrongPassword": "סיסמה שגויה",
+          "alreadyLinked": "הכתובת הזו כבר מקושרת",
+          "invalidEmail": "הזינו כתובת דוא״ל תקינה.",
+          "codeWrong": "קוד שגוי",
+          "codeExpired": "תוקף הקוד פג",
+          "codeLocked": "יותר מדי קודים שגויים. נסו שוב מאוחר יותר.",
+          "codeCooldown": "קוד נשלח זה עתה. המתינו רגע."
+        }
+      },
     "malafatSignIn": {
       "button": "התחברות עם Malafat",
       "officeTitle": "העסק ב-Malafat",

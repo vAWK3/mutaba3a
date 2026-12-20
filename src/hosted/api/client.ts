@@ -518,6 +518,8 @@ export type TwoFactorChallenge = OkJson<'/v1/me/two-factor/challenge', 'post'>;
 export type SelfServiceDoors = Schemas['SelfServiceDoors'];
 /** MUT-596: Sign in with Malafat's next step, or the person signed in. */
 export type MalafatSignInState = Schemas['MalafatSignInState'];
+/** BAR-38 (ADR-720): Sign in with Barmajiyat. */
+export type IdentityState = Schemas['IdentitySignInState'];
 export type MalafatConsentRequest = Schemas['MalafatConsentRequest'];
 /** MUT-596: Malafat acting for the person in one firm (You › Connected apps). */
 export type ConnectedApp = Schemas['ConnectedApp'];
@@ -1176,6 +1178,11 @@ export const api = {
   /** MUT-596 (MUT-595): whether an address is a Malafat office (404 when not, or when Sign in with Malafat is off). */
   malafatOffice: (tenant: string, signal?: AbortSignal) => request<Schemas['MalafatOffice']>('GET', '/v1/auth/malafat/office', { query: { tenant }, signal }),
   /** MUT-596: the result code Malafat's return carries in the fragment; single use. A signed_in answer sets the session cookie. */
+  /** BAR-38: the Barmajiyat page's ID token for an MTB3A session: signed_in, or needs_link with what the link screens show. */
+  identitySignIn: (idToken: string) => request<IdentityState>('POST', '/v1/auth/identity', { body: { idToken, client: 'web' } }),
+  identityLink: (body: { idToken: string; email: string; password?: string; code?: string }) => request<IdentityState>('POST', '/v1/auth/identity/link', { body: { ...body, client: 'web' } }),
+  identityLinkCode: (idToken: string, email: string) => request<{ sent: true; resendAfterSeconds: number }>('POST', '/v1/auth/identity/link/code', { body: { idToken, email, client: 'web' } }),
+  identitySignup: (body: Omit<Schemas['IdentitySignupRequest'], 'client'>) => request<IdentityState>('POST', '/v1/auth/identity/signup', { body: { ...body, client: 'web' } }),
   malafatExchange: (result: string) => request<MalafatSignInState>('POST', '/v1/auth/malafat/exchange', { body: { result } }),
   /** MUT-596: prove the MTB3A account that has the email, with its password or a passkey assertion. */
   malafatLink: (body: Schemas['MalafatLinkRequest']) => request<MalafatSignInState>('POST', '/v1/auth/malafat/link', { body }),

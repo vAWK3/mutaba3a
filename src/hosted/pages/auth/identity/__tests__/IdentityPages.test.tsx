@@ -1,0 +1,196 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen, waitFor } from '@testing-library/react';
+import { emptyProfileRoutes, fail, locationOf, me, ok, renderPortal, stubApi, type Handler } from '../../../../__tests__/harness';
+import { PORTAL_LANGUAGE_KEY } from '../../../../i18n/HostedLanguageProvider';
+import { currentMode } from '../../../../session/mode';
+
+/** BAR-38 (ADR-720): the sign-in door, the return from the Barmajiyat page, and the link screens. */
+
+const STATE = 'b'.repeat(32);
+const TOKEN = 'barmajiyat.id.token';
+const SIGN_IN = 'POST /v1/auth/identity';
+const LINK = 'POST /v1/auth/identity/link';
+const CODE = 'POST /v1/auth/identity/link/code';
+const SIGNUP = 'POST /v1/auth/identity/signup';
+const callsTo = (api: { calls: Array<{ method: string; url: URL; body: unknown }> }, route: string) => api.calls.filter((c) => `${c.method} ${c.url.pathname}` === route);
+
+const routes = (extra: Record<string, Handler> = {}): Record<string, Handler> => ({ ...emptyProfileRoutes(), 'GET /v1/me': () => fail(401, 'UNAUTHENTICATED'), ...extra });
+const arrive = (hash = `#idToken=${TOKEN}&state=${STATE}`, extra: object = {}) => {
+  sessionStorage.setItem('mtb3a.identity.pending', JSON.stringify({ state: STATE, at: Date.now(), ...extra }));
+  return `/identity/return${hash}`;
+};
+const needsLink = (facts: object) => ok({ state: 'needs_link', email: null, emailVerified: false, accountExists: false, ...facts });
+
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('the sign-in door', () => {
+  it('puts Barmajiyat on top, the MTB3A form under it, and passkey and Malafat as quiet links', async () => {
+    stubApi(routes({ 'GET /v1/self-service': () => ok({ signup: false, recovery: false, malafatSignIn: true, barmajiyatSignIn: true, signInCode: false, starterPlan: false, openSignup: false, deviceSignupCaptcha: false, support: false }) }));
+    renderPortal('/sign-in');
+    expect(await screen.findByRole('button', { name: 'Continue with Barmajiyat' })).toBeInTheDocument();
+    expect(screen.getByRole('separator')).toHaveTextContent('or with your MTB3A account');
+    expect(screen.getByLabelText('Email')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sign in' })).toHaveClass('btn-secondary');
+    expect(screen.getByRole('link', { name: 'Malafat' })).toHaveAttribute('href', '/malafat');
+    expect(screen.queryByRole('link', { name: 'Sign in with Malafat' })).toBeNull();
+  });
+
+  it('is not there while the server has it off', async () => {
+    stubApi(routes({ 'GET /v1/self-service': () => ok({ signup: false, recovery: false, malafatSignIn: false, signInCode: false, starterPlan: false, openSignup: false, deviceSignupCaptcha: false, support: false }) }));
+    renderPortal('/sign-in');
+    await screen.findByLabelText('Email');
+    expect(screen.queryByRole('button', { name: 'Continue with Barmajiyat' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Sign in' })).toHaveClass('btn-primary');
+  });
+
+  it('leaves for the Barmajiyat page with a state it keeps, and where the person was headed', async () => {
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign, origin: 'https://app.mtb3a.com' });
+    stubApi(routes({ 'GET /v1/self-service': () => ok({ signup: false, recovery: false, malafatSignIn: false, barmajiyatSignIn: true, signInCode: false, starterPlan: false, openSignup: false, deviceSignupCaptcha: false, support: false }) }));
+    const { user } = renderPortal('/sign-in?next=%2Fp%2F1%2Fowed');
+    await user.click(await screen.findByRole('button', { name: 'Continue with Barmajiyat' }));
+    const url = new URL(assign.mock.calls[0]![0] as string);
+    expect(url.origin).toBe('https://id.brmajiyat.com');
+    expect(url.searchParams.get('return')).toBe('https://app.mtb3a.com/identity/return');
+    expect(url.searchParams.get('locale')).toBe('en');
+    expect(JSON.parse(sessionStorage.getItem('mtb3a.identity.pending')!)).toMatchObject({ state: url.searchParams.get('state'), next: '/p/1/owed' });
+  });
+});
+
+describe('the return: a linked account', () => {
+  it('signs in with one exchange and takes the fragment out of the address bar', async () => {
+    const api = stubApi(routes({ [SIGN_IN]: () => ok({ state: 'signed_in', me: me() }), 'GET /v1/me': () => ok(me()) }));
+    const { router } = renderPortal(arrive());
+    await waitFor(() => expect(locationOf(router)).not.toMatch(/^\/identity/));
+    expect(callsTo(api, SIGN_IN).map((c) => c.body)).toEqual([{ idToken: TOKEN, client: 'web' }]);
+    expect(router.history.location.href).not.toContain(TOKEN);
+    expect(currentMode()).toBe('remote');
+  });
+
+  it('refuses a return whose state is not the one we sent, and asks the server nothing', async () => {
+    const api = stubApi(routes());
+    renderPortal(arrive(`#idToken=${TOKEN}&state=${'c'.repeat(32)}`));
+    expect(await screen.findByText('This sign-in has expired. Start again.')).toBeInTheDocument();
+    expect(callsTo(api, SIGN_IN)).toHaveLength(0);
+  });
+
+  it('says so when the person cancelled on the Barmajiyat page', async () => {
+    renderPortal(arrive(`#error=cancelled&state=${STATE}`));
+    stubApi(routes());
+    expect(await screen.findByText('Sign-in was cancelled.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to sign in' })).toHaveAttribute('href', '/sign-in');
+  });
+});
+
+describe('same verified address on both sides: the code', () => {
+  const facts = { email: 'amal@studio.ps', emailVerified: true, accountExists: true };
+  const doors = { 'GET /v1/self-service': () => ok({ signup: false, recovery: false, malafatSignIn: false, barmajiyatSignIn: true, barmajiyatLinkCode: true, signInCode: false, starterPlan: false, openSignup: false, deviceSignupCaptcha: false, support: false }) };
+
+  it('sends a code to the shown address, then links with the six digits', async () => {
+    const api = stubApi(routes({ ...doors, [SIGN_IN]: () => needsLink(facts), [CODE]: () => ok({ sent: true, resendAfterSeconds: 60 }), [LINK]: () => ok({ state: 'signed_in', me: me() }), 'GET /v1/me': () => ok(me()) }));
+    const { user } = renderPortal(arrive());
+    expect(await screen.findByText('a•••@studio.ps')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Send a code' }));
+    await user.type(await screen.findByLabelText('Code'), '123456');
+    await user.click(screen.getByRole('button', { name: 'Link' }));
+    await waitFor(() => expect(callsTo(api, LINK)).toHaveLength(1));
+    expect(callsTo(api, CODE)[0]!.body).toEqual({ idToken: TOKEN, email: 'amal@studio.ps', client: 'web' });
+    expect(callsTo(api, LINK)[0]!.body).toEqual({ idToken: TOKEN, email: 'amal@studio.ps', code: '123456', client: 'web' });
+  });
+
+  it('a wrong code reads "Wrong code" and stays on the step', async () => {
+    stubApi(routes({ ...doors, [SIGN_IN]: () => needsLink(facts), [CODE]: () => ok({ sent: true, resendAfterSeconds: 60 }), [LINK]: () => fail(401, 'UNAUTHENTICATED', { reason: 'CODE_WRONG', attemptsLeft: 4 }) }));
+    const { user } = renderPortal(arrive());
+    await user.click(await screen.findByRole('button', { name: 'Send a code' }));
+    await user.type(await screen.findByLabelText('Code'), '000000');
+    await user.click(screen.getByRole('button', { name: 'Link' }));
+    expect(await screen.findByText('Wrong code')).toBeInTheDocument();
+  });
+
+  it('an expired code reads "Code expired"', async () => {
+    stubApi(routes({ ...doors, [SIGN_IN]: () => needsLink(facts), [CODE]: () => ok({ sent: true, resendAfterSeconds: 60 }), [LINK]: () => fail(401, 'UNAUTHENTICATED', { reason: 'CODE_EXPIRED' }) }));
+    const { user } = renderPortal(arrive());
+    await user.click(await screen.findByRole('button', { name: 'Send a code' }));
+    await user.type(await screen.findByLabelText('Code'), '111111');
+    await user.click(screen.getByRole('button', { name: 'Link' }));
+    expect(await screen.findByText('Code expired')).toBeInTheDocument();
+  });
+
+  it('"Use my MTB3A password instead" links by the password, the address fixed', async () => {
+    const api = stubApi(routes({ ...doors, [SIGN_IN]: () => needsLink(facts), [LINK]: () => ok({ state: 'signed_in', me: me() }), 'GET /v1/me': () => ok(me()) }));
+    const { user } = renderPortal(arrive());
+    await user.click(await screen.findByRole('button', { name: 'Use my MTB3A password instead' }));
+    expect(screen.getByLabelText('MTB3A email')).toHaveAttribute('readonly');
+    await user.type(screen.getByLabelText('MTB3A password'), 'the old password');
+    await user.click(screen.getByRole('button', { name: 'Link' }));
+    await waitFor(() => expect(callsTo(api, LINK)).toHaveLength(1));
+    expect(callsTo(api, LINK)[0]!.body).toEqual({ idToken: TOKEN, email: 'amal@studio.ps', password: 'the old password', client: 'web' });
+  });
+
+  it('without the email-code service the same address is proved by its password', async () => {
+    stubApi(routes({ 'GET /v1/self-service': () => ok({ signup: false, recovery: false, malafatSignIn: false, barmajiyatSignIn: true, signInCode: false, starterPlan: false, openSignup: false, deviceSignupCaptcha: false, support: false }), [SIGN_IN]: () => needsLink(facts) }));
+    renderPortal(arrive());
+    expect(await screen.findByLabelText('MTB3A password')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send a code' })).toBeNull();
+  });
+});
+
+describe('a different or unverified address: the password', () => {
+  it('a wrong password reads "Wrong password"; an already linked address reads so', async () => {
+    let answer: Response = fail(401, 'INVALID_CREDENTIALS');
+    stubApi(routes({ [SIGN_IN]: () => needsLink({ email: null, emailVerified: false }), [LINK]: () => answer }));
+    const { user } = renderPortal(arrive());
+    await user.type(await screen.findByLabelText('MTB3A email'), 'amal@studio.ps');
+    await user.type(screen.getByLabelText('MTB3A password'), 'not it at all');
+    await user.click(screen.getByRole('button', { name: 'Link' }));
+    expect(await screen.findByText('Wrong password')).toBeInTheDocument();
+    answer = fail(409, 'CONFLICT', { reason: 'ACCOUNT_ALREADY_LINKED' });
+    await user.type(screen.getByLabelText('MTB3A password'), 'again not it');
+    await user.click(screen.getByRole('button', { name: 'Link' }));
+    expect(await screen.findByText('This address is already linked')).toBeInTheDocument();
+  });
+
+  it('an account with two-step sign-in gets its second step after linking', async () => {
+    stubApi(routes({ [SIGN_IN]: () => needsLink({}), [LINK]: () => fail(403, 'TWO_FACTOR_REQUIRED', { challengeToken: 'chal-app', method: 'totp', expiresAt: '2026-11-24T10:10:00.000Z' }) }));
+    const { user } = renderPortal(arrive());
+    await user.type(await screen.findByLabelText('MTB3A email'), 'amal@studio.ps');
+    await user.type(screen.getByLabelText('MTB3A password'), 'the old password');
+    await user.click(screen.getByRole('button', { name: 'Link' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Two-step sign-in' })).toBeInTheDocument();
+  });
+});
+
+describe('link or start', () => {
+  const facts = { email: 'new.person@studio.ps', emailVerified: true, accountExists: false };
+
+  it('Start with MTB3A makes the account and signs in', async () => {
+    const api = stubApi(routes({ [SIGN_IN]: () => needsLink(facts), [SIGNUP]: () => ok({ state: 'signed_in', me: me() }), 'GET /v1/me': () => ok(me()) }));
+    const { router, user } = renderPortal(arrive());
+    expect(await screen.findByText('n•••@studio.ps')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Start with MTB3A' }));
+    await waitFor(() => expect(locationOf(router)).not.toMatch(/^\/identity/));
+    expect(callsTo(api, SIGNUP)[0]!.body).toMatchObject({ idToken: TOKEN, client: 'web', locale: 'en', defaultCurrency: expect.stringMatching(/^[A-Z]{3}$/), timezone: expect.any(String) });
+  });
+
+  it('"I already have an MTB3A account" goes to the password step, and back with "I have no MTB3A account"', async () => {
+    stubApi(routes({ [SIGN_IN]: () => needsLink(facts) }));
+    const { user } = renderPortal(arrive());
+    await user.click(await screen.findByRole('button', { name: 'I already have an MTB3A account' }));
+    expect(screen.getByLabelText('MTB3A email')).not.toHaveAttribute('readonly');
+    await user.click(screen.getByRole('button', { name: 'I have no MTB3A account' }));
+    expect(await screen.findByRole('button', { name: 'Start with MTB3A' })).toBeInTheDocument();
+  });
+
+  it('an address Barmajiyat did not verify cannot start an account here', async () => {
+    stubApi(routes({ [SIGN_IN]: () => needsLink({ email: null, emailVerified: false }) }));
+    renderPortal(arrive());
+    await screen.findByLabelText('MTB3A password');
+    expect(screen.queryByRole('button', { name: 'Start with MTB3A' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'I have no MTB3A account' })).toBeNull();
+  });
+});

@@ -6,6 +6,7 @@ import { SignInPage, type ArrivalReason } from './pages/auth/SignInPage';
 import { SetupPage } from './pages/auth/SetupPage';
 import { MalafatOfficePage } from './pages/auth/malafat/MalafatOfficePage';
 import { MalafatReturnPage } from './pages/auth/malafat/MalafatReturnPage';
+import { IdentityReturnPage } from './pages/auth/identity/IdentityReturnPage';
 import { SignupPage } from './pages/auth/SignupPage';
 import { ChoosePlanPage } from './pages/auth/ChoosePlanPage';
 import { parseChoosePlan } from './pages/auth/choosePlan';
@@ -181,6 +182,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
   /** MUT-596: Sign in with Malafat, public like sign-in: the office step, and the return that runs the exchange. */
   const malafatRoute = createRoute({ getParentRoute: () => rootRoute, path: '/malafat', component: MalafatOfficePage });
   const malafatReturnRoute = createRoute({ getParentRoute: () => rootRoute, path: '/malafat/return', component: MalafatReturnPage });
+  // BAR-38 (ADR-720): where the Barmajiyat page sends the person back, signed in there (the token rides in the fragment).
+  const identityReturnRoute = createRoute({ getParentRoute: () => rootRoute, path: '/identity/return', component: IdentityReturnPage });
 
   /** MUT-368: the two self-service doors, public like sign-in; each asks GET /v1/self-service whether it is open. */
   const signupRoute = createRoute({
@@ -1047,6 +1050,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     setupRoute,
     malafatRoute,
     malafatReturnRoute,
+    identityReturnRoute,
     signupRoute,
     choosePlanRoute,
     joinRoute,
