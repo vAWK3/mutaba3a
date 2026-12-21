@@ -4129,7 +4129,7 @@ export interface paths {
         put?: never;
         /**
          * The portal reports a passkey sign-in that did not finish (BAR-77)
-         * @description Sends passkey_sign_in_cancelled, passkey_sign_in_failed or passkey_fallback_used to analytics with a coarse browser family and nothing else: no account, no address, no token. Same-site portal calls only. 204 always, whether or not analytics is on.
+         * @description Sends passkey_sign_in_cancelled, passkey_sign_in_unfinished or passkey_fallback_used to analytics with a coarse browser family and nothing else: no account, no address, no token. Same-site portal calls only. 204 always, whether or not analytics is on.
          */
         post: {
             parameters: {

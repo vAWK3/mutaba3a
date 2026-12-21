@@ -344,7 +344,7 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
       path: '/v1/auth/identity/passkey-ceremony',
       tags: ['Sign in with Barmajiyat'],
       summary: 'The portal reports a passkey sign-in that did not finish (BAR-77)',
-      description: 'Sends passkey_sign_in_cancelled, passkey_sign_in_failed or passkey_fallback_used to analytics with a coarse browser family and nothing else: no account, no address, no token. Same-site portal calls only. 204 always, whether or not analytics is on.',
+      description: 'Sends passkey_sign_in_cancelled, passkey_sign_in_unfinished or passkey_fallback_used to analytics with a coarse browser family and nothing else: no account, no address, no token. Same-site portal calls only. 204 always, whether or not analytics is on.',
       security: [],
       request: { body: { required: true, content: { 'application/json': { schema: CeremonyReportSchema } } } },
       responses: { 204: { description: 'Noted' }, 403: errorResponse('CROSS_SITE_REQUEST'), 429: errorResponse('RATE_LIMITED') },
@@ -356,7 +356,7 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
       const events = c.get('serverEventSink');
       try {
         if (body.outcome === 'cancelled') events.emit('passkey_sign_in_cancelled', { browser_family });
-        else events.emit(body.outcome === 'failed' ? 'passkey_sign_in_failed' : 'passkey_fallback_used', { reason: body.reason, browser_family });
+        else events.emit(body.outcome === 'failed' ? 'passkey_sign_in_unfinished' : 'passkey_fallback_used', { reason: body.reason, browser_family });
       } catch {
         // Analytics never fails the portal.
       }

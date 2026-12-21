@@ -3225,7 +3225,7 @@
       "description": "BAR-77 (contract 2.216.0, ADR-720): sent by the API where a session is made, only from a production API (ADR-236), elsewhere a log line. No person profile; never an account, an address or a token. The R3 gate \"no legacy sign-in for 30 days\" counts it.",
       "properties": {
         "method": { "type": "enum", "values": ["password", "passkey_legacy", "barmajiyat", "barmajiyat_passkey", "malafat", "email_code"], "description": "password = MTB3A email and password; passkey_legacy = a passkey on mtb3a.com; barmajiyat = Sign in with Barmajiyat; barmajiyat_passkey = the same with a Barmajiyat passkey; malafat = Sign in with Malafat; email_code = a sign-in code mailed to the phone. A sign-in that needed a second step counts as barmajiyat even when its first step was a passkey." },
-        "client": { "type": "enum", "values": ["web", "app"], "description": "web = a portal cookie session; app = a phone device session." },
+        "platform": { "type": "enum", "values": ["web", "app"], "description": "web = a portal cookie session; app = a phone device session." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },
@@ -3233,7 +3233,7 @@
       "description": "BAR-77 (contract 2.216.0, ADR-721): a passkey was the way in (passkey_legacy or barmajiyat_passkey). Sent with `signed_in`. The success rate under 85% of attempts raises the PostHog alert.",
       "properties": {
         "method": { "type": "enum", "values": ["passkey_legacy", "barmajiyat_passkey"], "description": "Which passkey." },
-        "client": { "type": "enum", "values": ["web", "app"], "description": "web or phone." },
+        "platform": { "type": "enum", "values": ["web", "app"], "description": "web or phone." },
         "browser_family": { "type": "enum", "values": ["chrome", "safari", "firefox", "edge", "samsung", "other"], "description": "A coarse family from the browser's own name; never a version or a device." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
@@ -3245,7 +3245,7 @@
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },
-    "passkey_sign_in_failed": {
+    "passkey_sign_in_unfinished": {
       "description": "BAR-77 (contract 2.216.0): the portal's Passkey sign-in ended in a failure, not a cancel. Errors themselves go to Sentry.",
       "properties": {
         "reason": { "type": "enum", "values": ["refused", "network", "timeout", "other"], "description": "refused = the service did not accept the passkey; network = it could not be reached; timeout = the sheet timed out; other." },

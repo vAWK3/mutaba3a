@@ -100,7 +100,7 @@ describe('signed_in', () => {
   it('a password sign-in on the web says method password, client web, and nothing else', async () => {
     const t = setup();
     await person(t.h, { flag: false });
-    expect(t.sink.events.filter((e) => e.name === 'signed_in')).toEqual([{ name: 'signed_in', properties: { method: 'password', client: 'web' } }]);
+    expect(t.sink.events.filter((e) => e.name === 'signed_in')).toEqual([{ name: 'signed_in', properties: { method: 'password', platform: 'web' } }]);
     expect(t.sink.events.some((e) => e.name === 'passkey_sign_in_success')).toBe(false);
   });
 
@@ -113,9 +113,9 @@ describe('signed_in', () => {
     const viaPasskey = await t.h.app.request('/v1/auth/identity', json({ idToken: t.token('uid-1', { authMethod: 'passkey' }), client: 'app' }, { 'user-agent': CHROME }));
     expect(viaPasskey.status).toBe(200);
     expect(t.sink.events.slice(before)).toEqual([
-      { name: 'signed_in', properties: { method: 'barmajiyat', client: 'web' } },
-      { name: 'signed_in', properties: { method: 'barmajiyat_passkey', client: 'app' } },
-      { name: 'passkey_sign_in_success', properties: { method: 'barmajiyat_passkey', client: 'app', browser_family: 'chrome' } },
+      { name: 'signed_in', properties: { method: 'barmajiyat', platform: 'web' } },
+      { name: 'signed_in', properties: { method: 'barmajiyat_passkey', platform: 'app' } },
+      { name: 'passkey_sign_in_success', properties: { method: 'barmajiyat_passkey', platform: 'app', browser_family: 'chrome' } },
     ]);
     expect(p.userId).toBeTruthy();
   });
@@ -138,7 +138,7 @@ describe('POST /v1/auth/identity/passkey-ceremony', () => {
     expect((await report(t, { outcome: 'fallback_used', reason: 'related_origins' }, { ...SAME_ORIGIN, 'user-agent': SAFARI })).status).toBe(204);
     expect(t.sink.events).toEqual([
       { name: 'passkey_sign_in_cancelled', properties: { browser_family: 'chrome' } },
-      { name: 'passkey_sign_in_failed', properties: { reason: 'refused', browser_family: 'chrome' } },
+      { name: 'passkey_sign_in_unfinished', properties: { reason: 'refused', browser_family: 'chrome' } },
       { name: 'passkey_fallback_used', properties: { reason: 'related_origins', browser_family: 'safari' } },
     ]);
   });

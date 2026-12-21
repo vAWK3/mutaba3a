@@ -40,8 +40,8 @@ export function emitSignedIn(c: Context<AppEnv>, audit: SignInAudit): void {
     const events = c.get('serverEventSink');
     const method = signedInMethodOf(audit);
     const client = audit.sessionKind === 'device' ? 'app' : 'web';
-    events.emit('signed_in', { method, client });
-    if (method === 'passkey_legacy' || method === 'barmajiyat_passkey') events.emit('passkey_sign_in_success', { method, client, browser_family: browserFamilyOf(c.req.header('user-agent')) });
+    events.emit('signed_in', { method, platform: client });
+    if (method === 'passkey_legacy' || method === 'barmajiyat_passkey') events.emit('passkey_sign_in_success', { method, platform: client, browser_family: browserFamilyOf(c.req.header('user-agent')) });
   } catch {
     // Analytics never fails a sign-in.
   }

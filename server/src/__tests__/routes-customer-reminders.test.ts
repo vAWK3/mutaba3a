@@ -82,7 +82,7 @@ describe('the customer reminder (MUT-2006)', () => {
     const owed = await read(await h.app.request('/v1/receivables?status=OPEN', { headers: w.on }));
     expect(owed.items[0].lastRemindedAt).toBe(h.now().toISOString());
     // BAR-77: the world's own password sign-in now emits signed_in first.
-    expect(h.events.events).toEqual([{ name: 'signed_in', properties: { client: 'app', method: 'password' } }, { name: 'customer_reminded', properties: { channel: 'email', items_bucket: 'one', days_late_bucket: expect.stringMatching(/^d/), is_repeat: false, has_pay_methods: false } }]);
+    expect(h.events.events).toEqual([{ name: 'signed_in', properties: { platform: 'app', method: 'password' } }, { name: 'customer_reminded', properties: { channel: 'email', items_bucket: 'one', days_late_bucket: expect.stringMatching(/^d/), is_repeat: false, has_pay_methods: false } }]);
     expect(JSON.stringify(h.events.events)).not.toMatch(/Acme|972|1000|1180/);
   });
 
