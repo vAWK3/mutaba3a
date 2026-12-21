@@ -3,12 +3,11 @@
 - What: `POST /jobs/v1/team-reconcile` (job token; a dry run unless `dryRun=false`; 404 unless `TEAM_RECONCILER_ENABLED`) runs the existing plan and `reconcileAll` over the businesses (PERSONAL never, ADR-722), skips a business already TEAM, logs one summary line `{businesses, inSync, drift, changed, seeded, skipped, oldestUnmirroredSeconds, undatedChanges}` and sends the Sentry message `team_mirror_lag` when the oldest dated missing person is over 120 s. Terraform: `team_reconciler_enabled` (default false), `team_service_url`, `team_service_secret`; the 5-minute Cloud Scheduler job `mutaba3a-team-reconcile` in MTB3A's project exists only when on.
 - Limit: MTB3A holds no timestamp for a role change or a removal, so only an added person can be dated (`membership.createdAt`); the rest is counted in `undatedChanges`.
 - Files: `server/src/identity/{team-reconciler,team-snapshot-db}.ts`, `server/src/routes/team-reconcile.ts`, `server/src/scripts/team-backfill/reconcile.ts` (an optional callback), `server/src/{app,config,index}.ts`, `server/openapi/openapi.yaml`, `server/infrastructure/terraform/{team_reconciler.tf,main.tf,variables.tf}`, `server/.env.example`, `docs/operations/before-release.md`, tests alongside. No analytics events (no person-facing surface).
-=======
+
 ## 2026-12-21 - Docs and tests (BAR-73, BAR-75, ADR-722): org-less token, personal profiles have no team
 - Why: Basel decided that personal profiles stay in MTB3A as a free starter feature and that each app picks the org after the Barmajiyat page returns.
 - What: ADR-722; "Organisations" section in `.claude/designs/bar-38-hosted-page-contract.md`; tests that a PERSONAL profile (with members and a live invitation) never appears in `planBackfill` output or in any `reconcileAll` client call.
 - Files: `.claude/DECISIONS.md`, `.claude/designs/bar-38-hosted-page-contract.md`, `server/src/scripts/__tests__/team-backfill.test.ts`. No code behaviour changed.
->>>>>>> origin/mac-main
 
 ## 2026-12-20 - Portal (BAR-58, BAR-59, ADR-721): the Barmajiyat passkey runs in place; one Passkey link
 - Why: Basel approved the passkey plan (P1 to P4, `.claude/designs/bar-44-passkey-ux.md`). A redirect when someone taps Passkey breaks the promise of the system sheet; a cancel must never show an error or trap.
