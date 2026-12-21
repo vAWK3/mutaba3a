@@ -181,6 +181,8 @@ describe('no self-registration route exists (MUT-37)', () => {
       'POST /v1/auth/identity',
       'POST /v1/auth/identity/link',
       'POST /v1/auth/identity/link/code',
+      // BAR-77: the portal reports a passkey sign-in that did not finish; a coarse browser family goes to analytics, same-site only, and it creates no account.
+      'POST /v1/auth/identity/passkey-ceremony',
       'POST /v1/auth/identity/signup',
       'POST /v1/auth/malafat/consent',
       'POST /v1/auth/malafat/exchange',
