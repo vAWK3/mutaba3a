@@ -374,7 +374,8 @@ test('A business whose team you are on with no MTB3A role is listed greyed in th
     const row = page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: /Zeituna Restaurant/ });
     await expect(row).toContainText('No access in MTB3A');
     await expect(row).toHaveAttribute('aria-disabled', 'true');
-    await row.click();
+    await row.focus();
+    await page.keyboard.press('Enter');
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/clients`));
   });
 });
