@@ -1,12 +1,20 @@
 /**
- * BAR-39 / BAR-46 (ADR-711 d1, d3): MTB3A's client for the Team service (`barmajiyat-platform/services/team`, contract
- * `openapi.yaml` vendored by hand: consumers never install a service). Service-key calls only: the seed, the mirror and
- * the feed. Person calls (a person's own token plus the key) arrive with the Team screens.
+ * BAR-39 / BAR-46 (ADR-711 d1, d3): MTB3A's client for the Team service (`barmajiyat-platform/services/team`; the
+ * contract is vendored in `team-openapi.yaml`, BAR-66: consumers never install a service). Service-key calls only: the
+ * seed, the mirror, the feed and the by-uid reads (MTB3A never holds the person's Identity token, ADR-719 d1).
+ * The types below are written by hand and checked against the vendored YAML by `__tests__/team-contract.test.ts`.
  */
+/** The vendored contract this client is written against (`npm run team:check`). */
+export const TEAM_CONTRACT_VERSION = '0.4.0';
+
 export type TeamRole = 'ADMIN' | 'MEMBER';
 export type TeamMemberStatus = 'INVITED' | 'ACTIVE' | 'REMOVED';
 export type TeamSource = 'MIRROR' | 'TEAM';
 export interface SeedMember { id: string; role: TeamRole; status: TeamMemberStatus }
+/** One row of `/v1/people/{uid}/orgs` (OrgRow): REMOVED is never listed. */
+export interface TeamOrgRow { orgId: string; name: string | null; role: TeamRole; status: 'INVITED' | 'ACTIVE'; source: TeamSource; isOwner: boolean }
+/** `/v1/orgs/{orgId}/members/{id}` (Membership): REMOVED included. */
+export interface TeamMembership { id: string; role: TeamRole; status: TeamMemberStatus; isOwner: boolean; source: TeamSource; cacheTtlSeconds: number; outageGraceSeconds: number }
 export interface TeamEvent { seq: number; orgId: string; type: string; actor: string; target: string | null; app: string; at: string; detail?: Record<string, unknown> }
 
 export class TeamClientError extends Error {
@@ -58,6 +66,22 @@ export class TeamClient {
   async state(orgId: string): Promise<{ ownerId: string; source: TeamSource; members: SeedMember[] } | null> {
     try {
       return await this.call('GET', `/v1/orgs/${encodeURIComponent(orgId)}/state`);
+    } catch (e) {
+      if (e instanceof TeamClientError && e.status === 404) return null;
+      throw e;
+    }
+  }
+
+  /** BAR-63: the businesses a person belongs to, by uid (REMOVED excluded). */
+  async orgsOf(uid: string): Promise<TeamOrgRow[]> {
+    const { orgs } = await this.call<{ orgs: TeamOrgRow[] }>('GET', `/v1/people/${encodeURIComponent(uid)}/orgs`);
+    return orgs;
+  }
+
+  /** BAR-63: one person's row in one business, REMOVED included. null when the business has no team or no such row (404). */
+  async memberOf(orgId: string, uid: string): Promise<TeamMembership | null> {
+    try {
+      return await this.call('GET', `/v1/orgs/${encodeURIComponent(orgId)}/members/${encodeURIComponent(uid)}`);
     } catch (e) {
       if (e instanceof TeamClientError && e.status === 404) return null;
       throw e;
