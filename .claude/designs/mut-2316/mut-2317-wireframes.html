@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-2317 · Email-first sign-in and sign-up</title>
+<meta name="claude:search" content="Three wireframes for the portal's email-first sign-in (code, passkey, password as equal choices) and sign-up with explicit terms and optional marketing consent; desktop and phone.">
+<style>
+  :root { --bg:#f6f5f2; --ink:#1d1d1f; --mute:#6e6e73; --line:#e3e1dc; --card:#fff; --accent:#5b4bb7; --accent-sub:#ece9fa; --err:#b3261e; --warm:#fff4dc; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 -apple-system, "SF Arabic", "Geeza Pro", system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  header.top { padding:24px 28px 8px; }
+  header.top h1 { font-size:20px; margin:0 0 4px; }
+  header.top p { margin:0 0 4px; color:var(--mute); max-width:980px; }
+  section.opt { padding:20px 28px 12px; border-top:1px solid var(--line); }
+  section.opt h2 { font-size:16px; margin:0 0 2px; }
+  section.opt .note { color:var(--mute); max-width:980px; margin:0 0 12px; font-size:13px; }
+  .frames { display:flex; gap:22px; align-items:flex-start; flex-wrap:wrap; }
+  .fr { display:flex; flex-direction:column; }
+  .cap { font-size:12px; color:var(--mute); margin-top:6px; max-width:420px; }
+  .desk { width:430px; height:430px; background:var(--bg); border:1px solid var(--line); border-radius:10px; overflow:hidden; direction:rtl; display:flex; flex-direction:column; align-items:center; padding:18px 16px 0; }
+  .phone { width:250px; height:470px; background:var(--card); border:1px solid var(--line); border-radius:28px; overflow:hidden; direction:rtl; display:flex; flex-direction:column; padding:16px 14px 0; }
+  .brand { font-weight:700; font-size:15px; margin-bottom:10px; color:var(--accent); align-self:center; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; width:100%; display:flex; flex-direction:column; gap:10px; }
+  .phone .card { border:0; padding:6px 0; }
+  h3 { margin:0; font-size:17px; }
+  .field { border:1px solid #cfccc5; border-radius:8px; padding:8px 10px; font-size:13px; color:var(--mute); background:#fff; direction:ltr; text-align:left; }
+  .field.on { color:var(--ink); border-color:var(--accent); }
+  .btn { background:var(--accent); color:#fff; text-align:center; border-radius:8px; padding:8px; font-size:13.5px; font-weight:600; }
+  .btn.off { opacity:.35; }
+  .btn.sec { background:#fff; color:var(--ink); border:1px solid #cfccc5; font-weight:500; }
+  .chip { display:flex; justify-content:space-between; align-items:center; background:var(--accent-sub); border-radius:8px; padding:6px 10px; font-size:12.5px; }
+  .chip span:first-child { direction:ltr; }
+  .link { color:var(--accent); font-size:12.5px; }
+  .row { display:flex; align-items:center; gap:10px; border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:13.5px; }
+  .row i { width:22px; height:22px; border-radius:6px; background:var(--accent-sub); display:inline-block; flex:none; }
+  .row.pri { border-color:var(--accent); }
+  .row .go { margin-inline-start:auto; color:var(--mute); }
+  .seg { display:flex; border:1px solid #cfccc5; border-radius:8px; overflow:hidden; font-size:12px; }
+  .seg span { flex:1; text-align:center; padding:6px 2px; }
+  .seg span.on { background:var(--accent); color:#fff; }
+  .codebox { display:flex; gap:5px; direction:ltr; justify-content:center; }
+  .codebox b { width:30px; height:36px; border:1px solid #cfccc5; border-radius:6px; background:#fff; }
+  .phone .codebox b { width:26px; }
+  .chk { display:flex; gap:8px; align-items:flex-start; font-size:12.5px; }
+  .chk i { flex:none; width:16px; height:16px; border:1.5px solid #8a8780; border-radius:4px; margin-top:1px; background:#fff; }
+  .chk i.on { background:var(--accent); border-color:var(--accent); }
+  .chk u { color:var(--accent); }
+  .opt-tag { color:var(--mute); font-size:11.5px; }
+  .tog { margin-inline-start:auto; flex:none; width:32px; height:18px; border-radius:9px; background:#cfccc5; position:relative; }
+  .tog::after { content:""; position:absolute; top:2px; inset-inline-start:2px; width:14px; height:14px; border-radius:50%; background:#fff; }
+  .foot { margin-top:auto; padding:10px 0 12px; font-size:11.5px; color:var(--mute); display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+  .below { font-size:12.5px; color:var(--mute); text-align:center; margin-top:10px; }
+  .sep { text-align:center; font-size:11.5px; color:var(--mute); }
+  .state { font-size:11.5px; color:var(--err); }
+  .qs { padding:16px 28px 28px; border-top:1px solid var(--line); }
+  .qs h2 { font-size:16px; margin:0 0 6px; }
+  .qs li { margin:3px 0; max-width:980px; }
+  code { background:#eceae5; padding:0 4px; border-radius:4px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>MUT-2317 · Email-first sign-in and sign-up</h1>
+  <p>Epic MUT-2316. Decisions: provider-neutral (works on today's auth and on Barmajiyat Identity), email first and then a choice of code, passkey or password as equal options, consent on the sign-up screen.</p>
+  <p>Arabic shown (default, RTL); English and Hebrew mirror it. <b>All Arabic is draft</b> until it has been through <code>arabic-copy-pass</code> and Basel approves. Words reused from today's strings where they exist. The sign-in screen goes from up to 9 controls to an email field, then a choice of three. Help, Terms and Continue on this device move out of the card into a muted footer line.</p>
+  <p>Every option has the same sign-up consent: a required box for the Terms of service and Privacy policy, and a separate optional marketing box that starts unticked. Neither is ever pre-ticked. Phone frames are the same layout in a narrower width; the first sign-in step on a phone is the same as on the desktop.</p>
+</header>
+
+<!-- ============ OPTION A ============ -->
+<section class="opt">
+  <h2>A · Email, then a list of three</h2>
+  <p class="note">Step 1 is only the email. Step 2 shows the address (tap to change) and three equal rows. The code row is first. Password opens its field in place. Fewest decisions per screen; one extra screen.</p>
+  <div class="frames">
+    <div class="fr"><div class="desk"><div class="brand">MTB3A</div>
+      <div class="card"><h3>تسجيل الدخول</h3>
+        <div class="field on">rana@studio.com</div>
+        <div class="btn">التالي</div></div>
+      <div class="below">لا حساب لديك؟ <span class="link">أنشئ حسابًا</span></div>
+      <div class="foot"><span>مساعدة</span><span>الشروط</span><span>المتابعة على هذا الجهاز</span></div></div>
+      <div class="cap">A1 · desktop · step 1. Passkey autofill still offered inside the email field where the browser supports it.</div></div>
+
+    <div class="fr"><div class="desk"><div class="brand">MTB3A</div>
+      <div class="card"><h3>كيف تريد الدخول؟</h3>
+        <div class="chip"><span>rana@studio.com</span><span class="link">تغيير</span></div>
+        <div class="row pri"><i></i><span>رمز عبر البريد الإلكتروني</span><span class="go">‹</span></div>
+        <div class="row"><i></i><span>مفتاح المرور</span><span class="go">‹</span></div>
+        <div class="row"><i></i><span>كلمة المرور</span><span class="go">‹</span></div>
+      </div>
+      <div class="foot"><span>مساعدة</span><span>الشروط</span><span>المتابعة على هذا الجهاز</span></div></div>
+      <div class="cap">A2 · desktop · step 2. A method the account doesn't have is not shown (no passkey → two rows).</div></div>
+
+    <div class="fr"><div class="phone">
+      <div class="brand">MTB3A</div>
+      <div class="card"><h3>كيف تريد الدخول؟</h3>
+        <div class="chip"><span>rana@studio.com</span><span class="link">تغيير</span></div>
+        <div class="row pri"><i></i><span>رمز عبر البريد الإلكتروني</span><span class="go">‹</span></div>
+        <div class="row"><i></i><span>مفتاح المرور</span><span class="go">‹</span></div>
+        <div class="row"><i></i><span>كلمة المرور</span><span class="go">‹</span></div>
+      </div>
+      <div class="foot"><span>مساعدة</span><span>الشروط</span></div></div>
+      <div class="cap">A2 · phone</div></div>
+
+    <div class="fr"><div class="phone">
+      <div class="brand">MTB3A</div>
+      <div class="card"><h3>أدخل الرمز</h3>
+        <div class="chip"><span>rana@studio.com</span><span class="link">تغيير</span></div>
+        <div class="codebox"><b></b><b></b><b></b><b></b><b></b><b></b></div>
+        <div class="link" style="text-align:center">أرسل مرة أخرى</div>
+        <div class="link" style="text-align:center">طريقة أخرى</div>
+      </div></div>
+      <div class="cap">A3 · code step. Signs in on the sixth digit, no button. "Another way" returns to the list.</div></div>
+
+    <div class="fr"><div class="desk"><div class="brand">MTB3A</div>
+      <div class="card"><h3>أنشئ حسابك</h3>
+        <div class="field">rana@studio.com</div>
+        <div class="chk"><i class="on"></i><span>أوافق على <u>شروط الخدمة</u> و<u>سياسة الخصوصية</u></span></div>
+        <div class="chk"><i></i><span>أوافق على استلام رسائل تسويقية بالبريد <span class="opt-tag">· اختياري</span></span></div>
+        <div class="btn">التالي</div></div>
+      <div class="below">لديك حساب؟ <span class="link">تسجيل الدخول</span></div></div>
+      <div class="cap">A4 · sign-up · desktop. The button stays dimmed until the terms box is ticked. If tapped dimmed, the box is focused with one line: "ضع علامة للموافقة على شروط الخدمة وسياسة الخصوصية.".</div></div>
+
+    <div class="fr"><div class="phone">
+      <div class="brand">MTB3A</div>
+      <div class="card"><h3>أنشئ حسابك</h3>
+        <div class="field">rana@studio.com</div>
+        <div class="chk"><i class="on"></i><span>أوافق على <u>شروط الخدمة</u> و<u>سياسة الخصوصية</u></span></div>
+        <div class="chk"><i></i><span>أوافق على استلام رسائل تسويقية بالبريد <span class="opt-tag">· اختياري</span></span></div>
+        <div class="btn">التالي</div></div>
+      <div class="below">لديك حساب؟ <span class="link">تسجيل الدخول</span></div></div>
+      <div class="cap">A4 · sign-up · phone</div></div>
+  </div>
+</section>
+
+<!-- ============ OPTION B ============ -->
+<section class="opt">
+  <h2>B · Email, then one screen with three tabs</h2>
+  <p class="note">After the email, one screen holds a three-way switch: code (selected), password, passkey. Switching never leaves the screen, so someone who changes their mind loses nothing. The marketing choice is a switch, not a box, so the two consents look different from each other.</p>
+  <div class="frames">
+    <div class="fr"><div class="desk"><div class="brand">MTB3A</div>
+      <div class="card"><h3>تسجيل الدخول</h3>
+        <div class="chip"><span>rana@studio.com</span><span class="link">تغيير</span></div>
+        <div class="seg"><span class="on">رمز عبر البريد الإلكتروني</span><span>كلمة المرور</span><span>مفتاح المرور</span></div>
+        <div class="btn">أرسل الرمز</div></div>
+      <div class="foot"><span>مساعدة</span><span>الشروط</span><span>المتابعة على هذا الجهاز</span></div></div>
+      <div class="cap">B1 · desktop · step 2, code tab. Step 1 is the same as A1.</div></div>
+
+    <div class="fr"><div class="desk"><div class="brand">MTB3A</div>
+      <div class="card"><h3>تسجيل الدخول</h3>
+        <div class="chip"><span>rana@studio.com</span><span class="link">تغيير</span></div>
+        <div class="seg"><span>رمز عبر البريد الإلكتروني</span><span class="on">كلمة المرور</span><span>مفتاح المرور</span></div>
+        <div class="field">••••••••</div>
+        <div class="btn">تسجيل الدخول</div>
+        <div class="link">نسيت كلمة المرور؟</div></div>
+      <div class="foot"><span>مساعدة</span><span>الشروط</span><span>المتابعة على هذا الجهاز</span></div></div>
+      <div class="cap">B2 · desktop · password tab. "Forgot password" appears only here.</div></div>
+
+    <div class="fr"><div class="phone">
+      <div class="brand">MTB3A</div>
+      <div class="card"><h3>تسجيل الدخول</h3>
+        <div class="chip"><span>rana@studio.com</span><span class="link">تغيير</span></div>
+        <div class="seg"><span class="on">رمز عبر البريد الإلكتروني</span><span>كلمة المرور</span><span>مفتاح المرور</span></div>
+        <div class="btn">أرسل الرمز</div></div>
+      <div class="foot"><span>مساعدة</span><span>الشروط</span></div></div>
+      <div class="cap">B1 · phone</div></div>
+
+    <div class="fr"><div class="desk"><div class="brand">MTB3A</div>
+      <div class="card"><h3>أنشئ حسابك</h3>
+        <div class="field">rana@studio.com</div>
+        <div class="chk"><i class="on"></i><span>أوافق على <u>شروط الخدمة</u> و<u>سياسة الخصوصية</u></span></div>
+        <div class="chk"><span>رسائل تسويقية <span class="opt-tag">· اختياري</span></span><span class="tog"></span></div>
+        <div class="btn">التالي</div></div>
+      <div class="below">لديك حساب؟ <span class="link">تسجيل الدخول</span></div></div>
+      <div class="cap">B3 · sign-up · desktop. Required box, optional switch (off).</div></div>
+
+    <div class="fr"><div class="phone">
+      <div class="brand">MTB3A</div>
+      <div class="card"><h3>أنشئ حسابك</h3>
+        <div class="field">rana@studio.com</div>
+        <div class="chk"><i class="on"></i><span>أوافق على <u>شروط الخدمة</u> و<u>سياسة الخصوصية</u></span></div>
+        <div class="chk"><span>رسائل تسويقية <span class="opt-tag">· اختياري</span></span><span class="tog"></span></div>
+        <div class="btn">التالي</div></div></div>
+      <div class="cap">B3 · sign-up · phone</div></div>
+  </div>
+</section>
+
+<!-- ============ OPTION C ============ -->
+<section class="opt">
+  <h2>C · One screen, the choice appears under the email</h2>
+  <p class="note">No second page. Typing a valid email reveals the three methods as equal buttons under it. Code sends at once; password opens its field in the same card. One fewer screen than A and B, at the cost of a busier first frame.</p>
+  <div class="frames">
+    <div class="fr"><div class="desk"><div class="brand">MTB3A</div>
+      <div class="card"><h3>تسجيل الدخول</h3>
+        <div class="field">البريد الإلكتروني</div>
+        <div class="sep">— يظهر بعد كتابة البريد —</div></div>
+      <div class="below">لا حساب لديك؟ <span class="link">أنشئ حسابًا</span></div>
+      <div class="foot"><span>مساعدة</span><span>الشروط</span><span>المتابعة على هذا الجهاز</span></div></div>
+      <div class="cap">C1 · desktop · empty. Passkey autofill offered in the field.</div></div>
+
+    <div class="fr"><div class="desk"><div class="brand">MTB3A</div>
+      <div class="card"><h3>تسجيل الدخول</h3>
+        <div class="field on">rana@studio.com</div>
+        <div class="btn">رمز عبر البريد الإلكتروني</div>
+        <div class="btn sec">مفتاح المرور</div>
+        <div class="btn sec">كلمة المرور</div></div>
+      <div class="below">لا حساب لديك؟ <span class="link">أنشئ حسابًا</span></div>
+      <div class="foot"><span>مساعدة</span><span>الشروط</span><span>المتابعة على هذا الجهاز</span></div></div>
+      <div class="cap">C2 · desktop · valid email. Code is the filled button but all three are one tap.</div></div>
+
+    <div class="fr"><div class="phone">
+      <div class="brand">MTB3A</div>
+      <div class="card"><h3>تسجيل الدخول</h3>
+        <div class="field on">rana@studio.com</div>
+        <div class="btn">رمز عبر البريد الإلكتروني</div>
+        <div class="btn sec">مفتاح المرور</div>
+        <div class="btn sec">كلمة المرور</div></div>
+      <div class="foot"><span>مساعدة</span><span>الشروط</span></div></div>
+      <div class="cap">C2 · phone</div></div>
+
+    <div class="fr"><div class="desk"><div class="brand">MTB3A</div>
+      <div class="card"><h3>أنشئ حسابك</h3>
+        <div class="field">rana@studio.com</div>
+        <div class="chk"><i class="on"></i><span>أوافق على <u>شروط الخدمة</u> و<u>سياسة الخصوصية</u></span></div>
+        <div class="chk"><i></i><span>أوافق على استلام رسائل تسويقية بالبريد <span class="opt-tag">· اختياري</span></span></div>
+        <div class="btn">التالي</div></div>
+      <div class="below">لديك حساب؟ <span class="link">تسجيل الدخول</span></div></div>
+      <div class="cap">C3 · sign-up · desktop. Same as A4.</div></div>
+  </div>
+</section>
+
+<!-- ============ CHOSEN ============ -->
+<section class="opt" style="background:#fbfaff">
+  <h2>Chosen direction · C (one screen) with A's checkbox consent</h2>
+  <p class="note">Basel, 2026-12-20: C best (B as fallback), consent as two checkboxes. States below finish C. Existing screens are reused where they already do the job: the two-step screen (<code>TwoFactorStep</code>) and the under-review notice (<code>UnderReviewNotice</code>) appear after the first step exactly as today.</p>
+  <div class="frames">
+    <div class="fr"><div class="desk"><div class="brand">MTB3A</div>
+      <div class="card"><h3>تسجيل الدخول</h3>
+        <div class="field on">rana@studio.com</div>
+        <div class="codebox"><b></b><b></b><b></b><b></b><b></b><b></b></div>
+        <div class="link" style="text-align:center">أرسل مرة أخرى</div>
+        <div class="link" style="text-align:center">طريقة أخرى</div></div>
+      <div class="foot"><span>مساعدة</span><span>الشروط</span><span>المتابعة على هذا الجهاز</span></div></div>
+      <div class="cap">C-code · tapping "رمز عبر البريد الإلكتروني" sends the code and swaps the three buttons for six boxes in the same card. Signs in on the sixth digit. "Another way" brings the buttons back.</div></div>
+
+    <div class="fr"><div class="desk"><div class="brand">MTB3A</div>
+      <div class="card"><h3>تسجيل الدخول</h3>
+        <div class="field on">rana@studio.com</div>
+        <div class="field on">••••••••</div>
+        <div class="btn">تسجيل الدخول</div>
+        <div class="link">نسيت كلمة المرور؟</div>
+        <div class="link">طريقة أخرى</div></div>
+      <div class="foot"><span>مساعدة</span><span>الشروط</span><span>المتابعة على هذا الجهاز</span></div></div>
+      <div class="cap">C-password · the field opens in place; "Forgot password" lives only here.</div></div>
+
+    <div class="fr"><div class="desk"><div class="brand">MTB3A</div>
+      <div class="card"><h3>تسجيل الدخول</h3>
+        <div class="state">البريد أو كلمة المرور غير صحيحة</div>
+        <div class="field on">rana@studio.com</div>
+        <div class="field on" style="border-color:var(--err)">••••••••</div>
+        <div class="btn">تسجيل الدخول</div></div>
+      <div class="foot"><span>مساعدة</span><span>الشروط</span><span>المتابعة على هذا الجهاز</span></div></div>
+      <div class="cap">C-error · same wording for every refusal, as today. The rate-limited state uses today's banner (minutes to wait) in the same place and disables the buttons.</div></div>
+
+    <div class="fr"><div class="phone">
+      <div class="brand">MTB3A</div>
+      <div class="card"><h3>تسجيل الدخول</h3>
+        <div class="field">البريد الإلكتروني</div></div>
+      <div class="below">لا حساب لديك؟ <span class="link">أنشئ حسابًا</span></div>
+      <div class="foot"><span>مساعدة</span><span>الشروط</span><span>المتابعة على هذا الجهاز</span></div></div>
+      <div class="cap">C1 · phone · empty. After a valid email the buttons appear, as in C2 · phone above.</div></div>
+
+    <div class="fr"><div class="phone">
+      <div class="brand">MTB3A</div>
+      <div class="card"><h3>أنشئ حسابك</h3>
+        <div class="field">rana@studio.com</div>
+        <div class="chk"><i class="on"></i><span>أوافق على <u>شروط الخدمة</u> و<u>سياسة الخصوصية</u></span></div>
+        <div class="chk"><i></i><span>أوافق على استلام رسائل تسويقية بالبريد <span class="opt-tag">· اختياري</span></span></div>
+        <div class="btn">التالي</div></div>
+      <div class="below">لديك حساب؟ <span class="link">تسجيل الدخول</span></div></div>
+      <div class="cap">C-signup · phone. The terms links open the exact version in a new tab. An email that already has an account gets the sign-in screen with its address filled in.</div></div>
+
+    <div class="fr"><div class="desk" style="direction:ltr"><div class="brand">MTB3A</div>
+      <div class="card" style="direction:ltr"><h3>Sign in</h3>
+        <div class="field on">rana@studio.com</div>
+        <div class="btn">Email code</div>
+        <div class="btn sec">Passkey</div>
+        <div class="btn sec">Password</div></div>
+      <div class="below">No account? <span class="link">Create one</span></div>
+      <div class="foot"><span>Help</span><span>Terms</span><span>Continue on this device</span></div></div>
+      <div class="cap">English · sign-in. Draft wording.</div></div>
+
+    <div class="fr"><div class="desk" style="direction:ltr"><div class="brand">MTB3A</div>
+      <div class="card" style="direction:ltr"><h3>Create your account</h3>
+        <div class="field">rana@studio.com</div>
+        <div class="chk"><i class="on"></i><span>I agree to the <u>Terms of service</u> and <u>Privacy policy</u></span></div>
+        <div class="chk"><i></i><span>I agree to receive marketing emails<span class="opt-tag">· optional</span></span></div>
+        <div class="btn">Next</div></div>
+      <div class="below">Already have an account? <span class="link">Sign in</span></div></div>
+      <div class="cap">English · sign-up. Draft wording.</div></div>
+
+    <div class="fr"><div class="desk"><div class="brand">MTB3A</div>
+      <div class="card"><h3>התחברות</h3>
+        <div class="field on">rana@studio.com</div>
+        <div class="btn">קוד בדוא״ל</div>
+        <div class="btn sec">מפתח גישה</div>
+        <div class="btn sec">סיסמה</div></div>
+      <div class="below">אין לך חשבון? <span class="link">פתח חשבון</span></div>
+      <div class="foot"><span>עזרה</span><span>תנאים</span><span>להמשיך במכשיר הזה</span></div></div>
+      <div class="cap">Hebrew · sign-in (RTL). Draft wording, to be checked against <code>docs/i18n/glossary.md</code>.</div></div>
+
+    <div class="fr"><div class="desk"><div class="brand">MTB3A</div>
+      <div class="card"><h3>פתיחת חשבון</h3>
+        <div class="field">rana@studio.com</div>
+        <div class="chk"><i class="on"></i><span>הסכמה ל<u>תנאי השימוש</u> ול<u>מדיניות הפרטיות</u></span></div>
+        <div class="chk"><i></i><span>הסכמה לקבלת דוא״ל שיווקי<span class="opt-tag">· אופציונלי</span></span></div>
+        <div class="btn">הבא</div></div>
+      <div class="below">כבר יש לך חשבון? <span class="link">התחברות</span></div></div>
+      <div class="cap">Hebrew · sign-up. Draft wording.</div></div>
+  </div>
+</section>
+
+<section class="qs">
+  <h2>What I need from you</h2>
+  <ol>
+    <li><b>Decided (Basel, 2026-12-20):</b> C for sign-in; checkboxes, not switches, for consent; the marketing box covers <b>email only</b> (push is on by default through the app and is turned off per channel in notification settings).</li>
+    <li><b>Decided (Basel, 2026-12-20): Sign in with Malafat is retired from the sign-in screen now.</b> Not drawn in any frame. It returns only as part of Barmajiyat Identity (MUT-1784).</li>
+    <li><b>Continue on this device</b> stays as a footer link in all three. Say so if it should go.</li>
+    <li>Not drawn yet: the error, rate-limited, under-review and two-step states, and the Hebrew and English frames. They follow once one option is picked.</li>
+  </ol>
+</section>
+</body>
+</html>
