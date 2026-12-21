@@ -7054,3 +7054,4 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `src/hosted/passkeys/__tests__/barmajiyatPasskey.test.ts`: capability detection, `inPlaceUsable`, the ceremony's outcomes (ok, cancelled, unsupported, refused, network), the token exchange, `CancelCounter`.
 - `src/hosted/pages/auth/identity/__tests__/BarmajiyatPasskeyDoor.test.tsx`: the Passkey link in place, silent cancel plus the older-passkey line, two cancels focus email, origin refused goes to the page, refusal and unreachable lines, the older meaning where it cannot run in place.
 - Real-device matrix: manual (BAR-62), `qa/features/portal/barmajiyat-sign-in.yaml` id `passkey-in-place`.
+- `server/src/email/inbound/__tests__/attribute-exchange.test.ts` (ADR-722): a forward whose signature omits To files marked `to_unsigned`; one whose signature covers To files unmarked; one not naming receipts@ is `NOT_ADDRESSED` with `reason: not_named` and the signed header names.
