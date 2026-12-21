@@ -26,9 +26,9 @@ function setup(answers: Array<TeamMembership | null | Error>) {
 describe('team membership cache (BAR-66)', () => {
   it('serves a fresh answer for 60 s without asking again', async () => {
     const s = setup([row('ACTIVE')]);
-    expect(await s.checker.check('org', 'u1')).toEqual({ verdict: 'ACTIVE', stale: false });
+    expect(await s.checker.check('org', 'u1')).toEqual({ verdict: 'ACTIVE', stale: false, source: 'TEAM' });
     s.advance(59);
-    expect(await s.checker.check('org', 'u1')).toEqual({ verdict: 'ACTIVE', stale: false });
+    expect(await s.checker.check('org', 'u1')).toEqual({ verdict: 'ACTIVE', stale: false, source: 'TEAM' });
     expect(s.memberOf).toHaveBeenCalledTimes(1);
   });
 
@@ -36,7 +36,7 @@ describe('team membership cache (BAR-66)', () => {
     const s = setup([row('ACTIVE'), row('REMOVED')]);
     await s.checker.check('org', 'u1');
     s.advance(60);
-    expect(await s.checker.check('org', 'u1')).toEqual({ verdict: 'REMOVED', stale: false });
+    expect(await s.checker.check('org', 'u1')).toEqual({ verdict: 'REMOVED', stale: false, source: 'TEAM' });
     expect(s.memberOf).toHaveBeenCalledTimes(2);
   });
 
@@ -44,7 +44,7 @@ describe('team membership cache (BAR-66)', () => {
     const s = setup([row('ACTIVE'), new Error('503')]);
     await s.checker.check('org', 'u1');
     s.advance(599);
-    expect(await s.checker.check('org', 'u1')).toEqual({ verdict: 'ACTIVE', stale: true });
+    expect(await s.checker.check('org', 'u1')).toEqual({ verdict: 'ACTIVE', stale: true, source: 'TEAM' });
   });
 
   it('refuses once the grace is over', async () => {
@@ -53,7 +53,7 @@ describe('team membership cache (BAR-66)', () => {
     s.advance(300);
     expect((await s.checker.check('org', 'u1')).verdict).toBe('ACTIVE');
     s.advance(300);
-    expect(await s.checker.check('org', 'u1')).toEqual({ verdict: 'UNAVAILABLE', stale: false });
+    expect(await s.checker.check('org', 'u1')).toEqual({ verdict: 'UNAVAILABLE', stale: false, source: 'TEAM' });
   });
 
   it('never serves REMOVED (or INVITED, or no row) from grace', async () => {
@@ -61,7 +61,7 @@ describe('team membership cache (BAR-66)', () => {
       const s = setup([first, new Error('503')]);
       await s.checker.check('org', 'u1');
       s.advance(61);
-      expect(await s.checker.check('org', 'u1')).toEqual({ verdict: 'UNAVAILABLE', stale: false });
+      expect(await s.checker.check('org', 'u1')).toMatchObject({ verdict: 'UNAVAILABLE', stale: false });
     }
   });
 
@@ -78,7 +78,7 @@ describe('team membership cache (BAR-66)', () => {
     expect(await s.checker.forAccess('MIRROR', 'org', 'u1')).toBeNull();
     expect(await s.checker.forAccess('LEGACY', 'org', 'u1')).toBeNull();
     expect(s.memberOf).not.toHaveBeenCalled();
-    expect(await s.checker.forAccess('TEAM', 'org', 'u1')).toEqual({ verdict: 'ACTIVE', stale: false });
+    expect(await s.checker.forAccess('TEAM', 'org', 'u1')).toEqual({ verdict: 'ACTIVE', stale: false, source: 'TEAM' });
     expect(s.memberOf).toHaveBeenCalledTimes(1);
   });
 

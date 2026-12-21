@@ -1,5 +1,6 @@
 import { loggedServerEvents, type ServerEvents } from './analytics/server-events.js';
 import type { PasskeyServiceClient } from './identity/passkey-client.js';
+import type { TeamProfilesView } from './identity/team-profiles.js';
 import { validationDetails } from './auth/common-passwords.js';
 import { PeriodClosed } from './close/period.js';
 import { randomUUID } from 'node:crypto';
@@ -73,6 +74,8 @@ export interface ApiShellDependencies {
   customerFirstStrict?: boolean;
   /** MUT-1322 (WITHHOLDING_TAX, ADR-710): `withholding_tax` in /v1/me features; `withholding` input answers 422 while off. Absent = off. */
   withholdingTax?: boolean;
+  /** BAR-69 (TEAM_PROFILE_LIST): /v1/me's profile list merged with the Team service. Absent = off. */
+  teamProfiles?: TeamProfilesView | null;
   /** MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): `business_home` in /v1/me features and GET /v1/profiles/{id}/home. Absent = off. */
   businessHome?: boolean;
   /** MUT-2088 (ADR-640): statements are on here (BANK_STATEMENTS with OCR and attachments): Home carries the statement schedule. Absent = off. */
@@ -223,6 +226,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('sectionTools', deps.sectionTools ?? false);
     c.set('businessTerms', deps.businessTerms ?? false);
     c.set('withholdingTax', deps.withholdingTax ?? false);
+    c.set('teamProfiles', deps.teamProfiles ?? null);
     c.set('customerFirstStrict', deps.customerFirstStrict ?? false);
     c.set('businessHome', deps.businessHome ?? false);
     c.set('statements', deps.statements ?? false);

@@ -640,7 +640,10 @@
       "signOut": "Sign out",
       "signOutFailed": "Couldn't sign out. Check your connection and try again.",
       "changePassword": "Change password",
-      "lostAccess": "You no longer have access to {profile}.",
+      "removedFromTeam": {
+        "title": "You're no longer on {biz}'s team",
+        "switch": "Switch profile"
+      },
       "forgot": "Forgot your password?",
       "create": {
         "lead": "No account?",
@@ -835,6 +838,8 @@
           "personal": "Personal",
           "member": "Member"
         },
+        "noAccess": "No access in MTB3A",
+        "unnamed": "Business profile",
         "firm": "Team"
       },
       "attention": "New reply"

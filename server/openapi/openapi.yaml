@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.506.0-bar76
+  version: 1.507.0-bar69
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -369,6 +369,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/HostedProfile"
+        teamNoAccess:
+          type: array
+          items:
+            $ref: "#/components/schemas/TeamNoAccessProfile"
+          description: "BAR-69: TEAM businesses the person is on without an MTB3A role; listed greyed, never opened. Absent when none."
         limits:
           $ref: "#/components/schemas/ProfileLimits"
         currencies:
@@ -969,6 +974,17 @@ components:
         - MISSING
         - LATER
         - ANSWERED
+    TeamNoAccessProfile:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          nullable: true
+      required:
+        - id
+        - name
     ProfileLimits:
       type: object
       properties:

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Mtb3aCensus } from '../census/mtb3a.js';
-import type { SeedMember, TeamRole } from '../../identity/team-client.js';
+import type { SeedMember } from '../../identity/team-client.js';
+import { teamRoleOf } from '../../identity/team-roles.js';
 
 /**
  * BAR-46 (ADR-711 d3): which teams to seed from MTB3A. Pure: takes the census snapshot (the same read-only collection
@@ -17,8 +18,7 @@ export interface BackfillPlan {
   counts: { businesses: number; seeded: number; skipped: number; members: number; invited: number; claimedMembers: number };
 }
 
-/** Owner and co-owner are ADMIN; every other MTB3A role is MEMBER (ADR-711 d2). */
-export const teamRoleOf = (mtb3aRole: string): TeamRole => (mtb3aRole === 'OWNER' ? 'ADMIN' : 'MEMBER');
+export { teamRoleOf } from '../../identity/team-roles.js';
 
 export const inviteRef = (orgId: string, email: string): string => `invite:${createHash('sha256').update(`${orgId}:${email}`).digest('hex').slice(0, 24)}`;
 

@@ -658,7 +658,10 @@
       "signOut": "התנתקות",
       "signOutFailed": "לא ניתן להתנתק. בדקו את החיבור ונסו שוב.",
       "changePassword": "שינוי סיסמה",
-      "lostAccess": "אין עוד גישה אל {profile}.",
+      "removedFromTeam": {
+        "title": "כבר לא בצוות של {biz}",
+        "switch": "החלפת פרופיל"
+      },
       "forgot": "לא זוכרים את הסיסמה?",
       "create": {
         "lead": "אין חשבון?",
@@ -853,6 +856,8 @@
           "personal": "אישי",
           "member": "חבר צוות"
         },
+        "noAccess": "ללא גישה ב-MTB3A",
+        "unnamed": "פרופיל עסקי",
         "firm": "צוות"
       },
       "attention": "תשובה חדשה"

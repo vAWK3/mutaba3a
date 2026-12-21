@@ -57046,6 +57046,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/v1/team-reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring the Team service copy of every MIRROR business to MTB3A (every 5 minutes; a dry run unless dryRun=false)
+         * @description BAR-78 (BAR-46, ADR-711 d3). Idempotent. A business already TEAM is skipped. Counts only. Sentry gets one message when the oldest dated change the copy was missing is over 120 seconds.
+         */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description false writes to the Team service; anything else is a dry run. */
+                    dryRun?: "true" | "false";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The run’s counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TeamReconcile"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description This is off on this server (TEAM_RECONCILER_ENABLED) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/v1/daily-checkin/sweep": {
         parameters: {
             query?: never;
@@ -72947,6 +73007,8 @@ export interface components {
                 personalHidden: boolean;
             };
             profiles: components["schemas"]["HostedProfile"][];
+            /** @description BAR-69: TEAM businesses the person is on without an MTB3A role; listed greyed, never opened. Absent when none. */
+            teamNoAccess?: components["schemas"]["TeamNoAccessProfile"][];
             limits: components["schemas"]["ProfileLimits"];
             /**
              * @description Every currency code this server accepts, in its supported order. Clients offer only the codes they also know and ignore the rest. Servers older than MUT-280 omit the field.
@@ -73158,6 +73220,10 @@ export interface components {
         MembershipRole: "OWNER" | "BOOKKEEPER" | "SUBMITTER" | null;
         /** @enum {string} */
         TaxIdentityState: "MISSING" | "LATER" | "ANSWERED";
+        TeamNoAccessProfile: {
+            id: string;
+            name: string | null;
+        };
         ProfileLimits: {
             ownedProfiles: number;
             maxOwnedProfiles: number;
@@ -88050,6 +88116,22 @@ export interface components {
                 MALAFAT?: number;
                 MTHOOL?: number;
             };
+        };
+        TeamReconcile: {
+            dryRun: boolean;
+            /** @description Business profiles planned (PERSONAL profiles never are). */
+            businesses: number;
+            inSync: number;
+            /** @description Operations needed (dry run) or sent (apply). */
+            drift: number;
+            changed: number;
+            seeded: number;
+            /** @description Businesses left alone: already TEAM, owner changed, or the Team service failed for them. */
+            skipped: number;
+            /** @description Age of the oldest dated change the copy was missing. */
+            oldestUnmirroredSeconds: number | null;
+            /** @description Changes MTB3A holds no timestamp for (first seed, role change, removal). */
+            undatedChanges: number;
         };
         DailyCheckinSweepSummary: {
             looked: number;

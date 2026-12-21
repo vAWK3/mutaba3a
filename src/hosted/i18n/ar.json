@@ -712,7 +712,10 @@
       "signOut": "تسجيل الخروج",
       "signOutFailed": "تعذّر تسجيل الخروج. تحقّق من اتصالك وحاول مجدداً.",
       "changePassword": "تغيير كلمة المرور",
-      "lostAccess": "لم يعد لك وصول إلى {profile}.",
+      "removedFromTeam": {
+        "title": "لم تعد في فريق {biz}",
+        "switch": "تبديل الملف"
+      },
       "forgot": "نسيت كلمة المرور؟",
       "create": {
         "lead": "ليس لديك حساب؟",
@@ -907,6 +910,8 @@
           "personal": "شخصي",
           "member": "عضو"
         },
+        "noAccess": "بلا وصول في متابعة",
+        "unnamed": "ملف تجاري",
         "firm": "الفريق"
       },
       "attention": "رد جديد"

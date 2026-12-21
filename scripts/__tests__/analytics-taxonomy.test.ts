@@ -446,6 +446,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.216.0': '2d1e8391da7a6aa19e0e7d841a8a9819a39da6f9572aa0e0d6037eaf3712ccd3',
   // BAR-76 (epic BAR-37): plan_cap_reached gains place (new_profile_row, plan_change) and plan_upgrade_chosen gains place (new_profile_row): the business count by plan. Portal only.
   '2.217.0': 'd27c56117e23f712f9d613af4dba971543449f8fdfa50be67bb6ba256515a939',
+  // BAR-69 (epic BAR-37): team_access_lost (trigger refused | background) on the portal and the phone. The phone's fixture must carry the same bytes.
+  '2.218.0': 'fe060d76fdf8d329f1ac1affa250c61ef0101aed5ca46051189a4feb66319e73',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -761,6 +763,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       payment_account_picked: ['portal', 'ios', 'android'],
       client_manager_set: ['portal'],
       team_access_granted: ['portal'],
+      // BAR-69 (2.218.0): the removed-from-team screen on the portal and the phone.
+      team_access_lost: ['portal', 'ios', 'android'],
       client_manager_reassigned: ['portal'],
       accountant_entry_recorded: ['portal', 'ios', 'android'],
       accountant_entry_amended: ['portal', 'ios', 'android'],

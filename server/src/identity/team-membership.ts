@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import type { Redis } from '@upstash/redis';
-import type { TeamClient, TeamMemberStatus } from './team-client.js';
+import type { TeamClient, TeamMemberStatus, TeamSource } from './team-client.js';
 
 /**
  * BAR-66 (ADR-711 d10): is this person a member of this business, by uid, within the one-minute budget and the outage
@@ -21,8 +21,11 @@ export type BusinessTeamSource = 'TEAM' | 'MIRROR' | 'LEGACY';
 
 export const FRESH_SECONDS = 60;
 export const GRACE_SECONDS = 600;
+/** BAR-69: an entry outlives the grace so a TEAM business is still known as TEAM when the service is down past it. */
+export const ENTRY_TTL_SECONDS = 86_400;
 
-export interface CachedMembership { answer: MembershipAnswer; fetchedAt: number }
+/** BAR-69: `source` is the business's Team source when the Team knows the row (null for no team or no row). */
+export interface CachedMembership { answer: MembershipAnswer; fetchedAt: number; source?: TeamSource | null }
 
 export interface MembershipCacheStore {
   get(key: string): Promise<CachedMembership | null>;
@@ -33,6 +36,8 @@ export interface MembershipCheck {
   verdict: MembershipVerdict;
   /** True when the answer came from the outage grace (the Team service didn't answer). */
   stale: boolean;
+  /** BAR-69: the business's Team source as last known; null when unknown (no team, no row, or nothing cached). */
+  source: TeamSource | null;
 }
 
 /** In-process store: the fallback, and the whole cache where Upstash isn't configured (dev, tests). */
@@ -129,16 +134,17 @@ export function createTeamMembershipChecker(options: {
   const check = async (orgId: string, uid: string): Promise<MembershipCheck> => {
     const key = membershipCacheKey(pepper, orgId, uid);
     const cached = await store.get(key);
-    if (cached && ageSeconds(cached) < FRESH_SECONDS) return { verdict: cached.answer, stale: false };
+    if (cached && ageSeconds(cached) < FRESH_SECONDS) return { verdict: cached.answer, stale: false, source: cached.source ?? null };
     try {
       const row = await client.memberOf(orgId, uid);
-      const entry: CachedMembership = { answer: row ? row.status : 'UNKNOWN', fetchedAt: clock() };
-      await store.set(key, entry, GRACE_SECONDS);
-      return { verdict: entry.answer, stale: false };
+      const entry: CachedMembership = { answer: row ? row.status : 'UNKNOWN', fetchedAt: clock(), source: row?.source ?? null };
+      await store.set(key, entry, ENTRY_TTL_SECONDS);
+      return { verdict: entry.answer, stale: false, source: entry.source ?? null };
     } catch (error) {
       const graced = cached?.answer === 'ACTIVE' && ageSeconds(cached) < GRACE_SECONDS;
       logger?.warn({ graced, error: error instanceof Error ? error.message : String(error) }, 'team service did not answer a membership check');
-      return graced ? { verdict: 'ACTIVE', stale: true } : { verdict: 'UNAVAILABLE', stale: false };
+      const source = cached?.source ?? null;
+      return graced ? { verdict: 'ACTIVE', stale: true, source } : { verdict: 'UNAVAILABLE', stale: false, source };
     }
   };
 

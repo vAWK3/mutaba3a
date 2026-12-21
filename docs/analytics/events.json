@@ -1,5 +1,5 @@
 {
-  "version": "2.217.0",
+  "version": "2.218.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -845,6 +845,13 @@
       "properties": {
         "destination": { "type": "enum", "values": ["income", "expenses", "customers", "clients", "messages", "home"], "description": "Which bar item was tapped. `clients` (MUT-1819) is Client books on an accountant's bar; `messages` is the Messages item every bar has. `home` (MUT-2043, contract 2.172.0) is the business and firm bar's Home." },
         "profile_kind": { "type": "enum", "values": ["personal", "business", "firm", "signed_out"], "description": "MUT-1537 (contract 2.60.0): the kind of Capture's recording profile when the bar item was tapped; signed_out when nobody is signed in. Additive: `destination` keeps its values." }
+      }
+    },
+    "team_access_lost": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "BAR-69 (contract 2.218.0, epic BAR-37): the removed-from-team screen took over a profile that was open, because the person is no longer on its team. Never the profile, its name or an id.",
+      "properties": {
+        "trigger": { "type": "enum", "values": ["refused", "background"], "description": "refused = it answered a request the server refused (a tap); background = /v1/me's own re-read showed it." }
       }
     },
     "page_profile_switched": {

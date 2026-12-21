@@ -42,6 +42,7 @@ import { officeViewOf } from '../accountants/office.js';
 import { receiptAiViewFor } from '../receipts/ai/view.js';
 import { teamRefusal, withOwnerTeamAccess, withOwnerTeamAccessOne } from '../firm.js';
 import { consentStatesFor } from '../consent/view.js';
+import { applyTeamDecision } from '../identity/team-profiles.js';
 
 /** MUT-370 (D9): `buildMe`'s `passkeysAt`: the request's clock where this server offers passkeys, else null. */
 export const passkeysClockOf = (c: Context<AppEnv>): Date | null => (c.get('passkeys') ? c.get('now')() : null);
@@ -626,8 +627,16 @@ export async function withIdentity(c: Context<AppEnv>, store: LedgerStore, user:
   return { ...me, user: { ...me.user, ...(passkeyPrompt && suppressed ? { passkeyPrompt: { ...passkeyPrompt, due: false } } : {}), identity: { passkeys, passkeyDoor } } } as MeBody;
 }
 
+/**
+ * BAR-69: with the Team profile list on (`teamProfiles`), a person linked to Identity gets the server-merged list:
+ * TEAM businesses they were removed from leave `profiles`, and TEAM businesses without an MTB3A role come as `teamNoAccess`.
+ * BAR-77's identity facts are added after it.
+ */
 export async function buildMeFor(c: Context<AppEnv>, store: LedgerStore, user: UserRecord, terms: CurrentTerms | null, billingAt: Date | null) {
-  return withIdentity(c, store, user, await buildMeBase(c, store, user, terms, billingAt));
+  const base = await buildMeBase(c, store, user, terms, billingAt);
+  const view = c.get('teamProfiles');
+  const me = view ? applyTeamDecision(base, await view.decide(user.id, base.profiles.filter((p) => p.type === 'BUSINESS').map((p) => p.id))) : base;
+  return withIdentity(c, store, user, me);
 }
 
 /** MUT-1158: `agentAccess` in Me; typed nullable so a delegated Me (delegatedMe) can leave it out. */
