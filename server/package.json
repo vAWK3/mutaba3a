@@ -103,6 +103,7 @@
     "census:mtb3a": "tsx src/scripts/census/mtb3a.ts",
     "census:malafat": "tsx src/scripts/census/malafat.ts",
     "census:join": "tsx src/scripts/census/join.ts",
+    "transfer": "tsx src/scripts/account-transfer/cli.ts",
     "team:backfill": "tsx src/scripts/team-backfill/cli.ts",
     "smoke": "tsx src/scripts/smoke.ts",
     "sentry:smoke": "tsx src/scripts/sentry-smoke.ts",
