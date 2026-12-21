@@ -289,7 +289,7 @@ describe('S12 profile unavailable', () => {
     await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}`));
   });
 
-  it('turns a 404 into S12 when /v1/me no longer lists the profile', async () => {
+  it('turns a 404 into the removed-from-team screen when /v1/me no longer lists the open profile (BAR-69)', async () => {
     let meCalls = 0;
     stubApi({
       ...emptyProfileRoutes(),
@@ -297,7 +297,9 @@ describe('S12 profile unavailable', () => {
       'GET /v1/receivables': () => fail(404, 'NOT_FOUND'),
     });
     renderPortal(`/p/${ORG_A}/owed`);
-    expect(await screen.findByText("This profile isn't available")).toBeInTheDocument();
+    // BAR-69: a profile that was open and drops out of /v1/me shows the removed-from-team screen (not S12).
+    expect(await screen.findByText(/no longer on/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Switch profile' })).toBeInTheDocument();
   });
 
   it('keeps an ordinary not-found when the profile is still listed', async () => {
