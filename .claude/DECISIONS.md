@@ -4481,6 +4481,8 @@ The owner decided on 2026-10-15 to remove both, quote: "drop data it's ok, remov
 
 ## ADR-099: Firm Books — Firms Are Flagged Organizations With Roles, Approval, Bills and a Month Lock; Receipts Are Read on the Device (Partial Overrides of ADR-037 Decision 1 and Its MUT-182 Amendment, MUT-252 Decision 5, Minimize-to-Core Decision 3)
 
+**Amended by ADR-725 (2026-12-21):** the phone gets its own way to every firm action (Members, Close, the pack, approvals); "portal-only in v3–v5" in the plan is sequencing, not a decision. Role hiding ("Portal and phone hiding") stays as the role exemption.
+
 **Status**: Partly superseded — d1 (operator-enabled firm, `firmEnabledAt`) by ADR-512 (a team opens by the owner's `team_access` flag); D11 and ID9 (income and payments never locked; double-entry rejected) by ADR-564 (a closed month locks every posting; Basel 2026-12-10); ADR-502 amends it for the books check. Rest Active; built by MUT-300..314; Basel approved the brief as written, including DR1–DR14, on 2026-10-19. (Cleanup 2026-12-15.)
 **Date**: 2026-10-19
 **Context**: Epic MUT-298. Basel turned "receipts sharing via PDF/OCR + a mini accounting ledger for small firms" into six versions over Nov 2026 – Apr 2027 (intake decisions ID1–ID9). Small firms (law and accounting offices, agencies) are the paying audience; freelancers stay on the lean core. Brief: `.claude/designs/firm-books.md`. Plan, eng review (D1–D15) and design review (DR1–DR14): `.claude/designs/mut-299-firm-books-plan.md`. Tests: `.claude/designs/firm-books-tests.md`.
@@ -5471,6 +5473,8 @@ pass and a red team) found that billing could fail open. Accepted fixes:
 ---
 
 ## ADR-181: The Lapse Gate Is Enforced Once, at the Door: READ_ONLY Takes Reads Only, LOCKED Only the Records Export; 402 SUBSCRIPTION_LAPSED (MUT-361) (Amends ADR-160 Decision 4)
+
+**Amended by ADR-725 (2026-12-21):** "the phone never sells" stays as the store-rules exemption (no payment, no offers). The phone still shows the person's plan, usage and state.
 
 **Status:** Partly superseded — an unpaid trial no longer locks while `STARTER_PLAN` is on, and a failed payment past grace drops to Starter (ADR-284, noted inline). Rest Accepted (build choices confirmed by Basel 2026-12-15). Built 2026-10-24, MUT-361, unattended run on Basel's "go". Decisions D1–D12 and review amendments R1–R9 in `.claude/designs/mut-361-lapse-gate.md`. Builds on ADR-160 (states), ADR-162 (the resolver) and ADR-180.
 
@@ -8121,6 +8125,8 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 
 ## ADR-330: Billing Says "Pilot Ended" for 30 Days; the Pilot Panel Has No Action but Write to Us (MUT-753, epic MUT-751; extends ADR-296)
 
+**Amended by ADR-725 (2026-12-21):** "the phone shows no pilot price" stays as the store-rules exemption; the phone still shows the pilot's state and end date.
+
 **Status:** Partly superseded — d3 (no Subscribe, no upsell on the pilot panel) by ADR-388 (the pilot offer shows on the Subscribe step and the mail links `&step=subscribe` from day 7: d16, d24). Rest Active. (Cleanup 2026-12-15.) Original: Accepted (2026-11-27; plan `docs/designs/pilot-testers-business-plan.md`, design review 1A, 2A, 2B and the interaction states; built without Basel on the approved plan).
 
 **Decision:**
@@ -9921,6 +9927,8 @@ Amends ADR-477 (who may join a thread by mail), ADR-476 (acknowledgements, P1 al
 **Consequences:** API 1.339.0-mut1511. No migration. People whose mail domain publishes no DMARC record (or fails it) reach the desk only as "Sender not verified" threads with no acknowledgement; staff answer them by mail as usual.
 
 ## ADR-474 amendment: the business type is asked at setup, once on Home, and missing is a Books check finding (MUT-1409, epic MUT-1400), 2026-12-08
+
+**Amended by ADR-725 (2026-12-21):** the Home card for a missing business type also shows on the phone's Home; "portal only" below is sequencing. Ticket listed in `docs/surface-parity.md`.
 Basel's answers (inbox 2026-12-08): ask the income tax track too, as the step after a licensed or exempt dealer's type (Regular / Small business; a company's is its own, a partnership and a nonprofit have none); an onboarding moment makes existing profiles choose. Decisions that follow:
 1. **Setup:** the New profile drawer's «Business type» (plain noun) with Later · Create; Later is `POST …/tax-identity/later`. No small-business figures anywhere (MTB3A asks for the track only).
 2. **Existing profiles:** one Home card through the moments arbiter (`ask.business_type`, client detector `business_type_missing`, portal only, MUT-1222's budget). The profile's own state ends it (`taxIdentityState` ANSWERED or LATER), on every device.
@@ -10370,6 +10378,8 @@ Context: MUT-1663 put `cohort` on the eleven pilot events, but the pilot dashboa
 3. After the grace the grant no longer covers anyone (`source: STARTER`), so `usePilot` does not read billing for them. `usePilotStarter` reads it for an owner whose profiles are all on Starter, only with the moments engine on. A free user who never had a pilot costs one cached GET /v1/billing per session; a server-side hint in `/v1/me` would remove it (tech debt).
 4. Creators only: a co-owner's billing read carries no `pilotEnded`, and the server records nothing for them.
 ### ADR-497 addendum (MUT-1654, 2026-12-10): the Books check period picker replaces D4's fixed window (Basel, MUT-1650 comment 16814, D11)
+
+**Amended by ADR-725 (2026-12-21):** the phone's period picker is owed, not optional; listed in `docs/surface-parity.md`.
 - **Override log:** replaces plan D4 of MUT-1055 (a fixed window, R4 at 3 months) and ADR-497 decision 2's "stays 3 full months". Why: the person decides how far back the check looks. Date and who: 2026-12-10, Basel.
 - **Decision:** one period for every rule, `MONTH | M3 | M12` (this month; the last 3 full months and this one; the last 12 and this one), applied to each finding's own day (`subjectOn`; a finding about no day is in every window). Default M3. The run stores the widest window (R4's `needsReceiptIds` ask for 12 months); `GET /v1/books-check/latest?window=` filters. The stored `run.counts` are M3's: Home's count, the Expenses tab and the reminder always read M3, so changing the picker never moves them. Dismissals and fingerprints are unchanged. R4 still drops bill payments (D13).
 - **Remembered per person on the server:** `users.booksCheckWindow`, set by `PATCH /v1/me/books-check-window` (beside `/v1/me/locale`), read by `latest` when `window` is absent. The accountant's client check page is the same component and the person's own preference.
@@ -11677,6 +11687,8 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 
 ## ADR-628: Payslip pay is read on our server from the PDF's text layer only, proposed never stored on the employee, and an owner may file payslips (MUT-1575, epic MUT-989; amends ADR-396 d1 and d5, ADR-395 d2 and ADR-396 d10's "the accountant files"; builds on ADR-517), 2026-12-14
 
+**Amended by ADR-725 (2026-12-21):** the phone's payslip, Salaries-expense and ask-for-payslip actions are owed, not optional; "a follow-up Flutter ticket" is a gap row with a ticket.
+
 Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, its net pay becomes a Salaries expense, the expense says how it was paid, and a Salaries expense with no payslip asks for one. Plan: `.claude/designs/mut-1575/plan.md`. Renumber at merge if 559 is taken.
 
 1. **Where the read runs.** In the API, in memory, for one request, with `pdfjs-dist` on the PDF's text layer, after the file is READY and scanned CLEAN. No OCR sidecar, no LLM, no third party; an image-only payslip reads as NONE and the person types the amount. **MUT-1006 (ADR-371) is not extended to payslips:** no model sees an ID number or a salary.
@@ -11986,6 +11998,8 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 ## ADR-641: On a business profile's Home, this month's income and expenses may be shown behind a reveal, hidden by default (MUT-2146, MUT-2166, epic MUT-2131; overrides "no totals on Home" of MUT-657 and ADR-630's "no amounts" for this block only), 2026-12-17
 
+**Amended by ADR-725 (2026-12-21):** MUT-2166 (the phone's reveal) is owed with the same behaviour; "not built" is a gap, not a decision.
+
 **Status:** Decided (Basel, 2026-12-17). Built on the portal in MUT-2146 (2026-12-18); the phone is MUT-2166, not built.
 
 **Override log.** MUT-657 and ADR-630 kept every amount off Home. A pilot business owner asked to see how the month is going from Home. This replaces that rule for one block, on business profiles only.
@@ -12206,6 +12220,8 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 **Consequences.** One additive migration, one route, one pack field. Not done here: the document log's PAYMENT_REVERSED line carrying the reason (its facts do not read cheques yet).
 ## ADR-671: Contact import is upload, preview, commit on the server; one parser for portal and phone (MUT-2009, epic MUT-2005, 2026-12-18)
+
+**Amended by ADR-725 (2026-12-21):** consistent: the server carries the parser, the phone carries the action. The phone's import entry is a row in `docs/surface-parity.md`.
 
 **Context.** Switching from another tool means retyping customers and suppliers. The API-key `/v1/import` is JSON rows for integrations. (Contract 2.211.0, API 1.491.0 and ADR-671 are the next free numbers at build time; the first MUT-2005 branches collide on 2.203.0 and ADR-649.)
 
@@ -12514,3 +12530,31 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 **Decision.** 1. **P1:** `https://brmajiyat.com/.well-known/webauthn` lists the product origins (MTB3A first; at most 5 distinct sites) so the portal runs the Barmajiyat passkey ceremony in place; the passkey service accepts those origins (`PASSKEY_ALLOWED_ORIGINS`) while the RP ID stays `brmajiyat.com`. Browsers without it (or a `SecurityError`) go to the Barmajiyat page. This **amends ADR-711 d8** ("no related-origins list") for product origins only: the legacy `mtb3a.com` passkeys are still not copied or listed. 2. **P2:** one "Passkey" link runs the Barmajiyat ceremony; a cancel or none-found says nothing and shows one line, "Try your older MTB3A passkey" (the legacy ceremony, until R3). 3. **P3:** a passkey sign-in counts as the second factor for team ADMINs (enforced with BAR-51). 4. **P4:** staged rollout (Basel's account and the pilot businesses for a week, then everyone), kill switch and telemetry (BAR-61), real-device matrix first (BAR-62). Rules and failure cases: `.claude/designs/bar-44-passkey-ux.md`.
 **Why.** A redirect at the moment of tapping "Passkey" breaks the promise of Face ID; a cancel that shows an error or traps the person costs trust once and is not retried.
 **Consequences.** The ID token from the in-place ceremony takes the same road as one the Barmajiyat page returns (`/identity/return`), so the link, start and second-step screens are one set. The Firebase SDK stays out of the portal: the custom token is exchanged with the Identity Toolkit REST call and the public API key (`MUTABA3A_IDENTITY_API_KEY`); the passkey service URL is `MUTABA3A_PASSKEY_URL` (both unset = the page is used). The portal door keeps the **older passkey autofill** in the email field until R3 (a page can run one conditional ceremony, and 11 people hold older passkeys); Barmajiyat autofill lives on the Barmajiyat page.
+
+## ADR-725 (2026-12-21): Every action has at least one way on every surface; planning covers both (Basel, 2026-12-21; amends ADR-099, ADR-474, ADR-497, ADR-628, ADR-641, ADR-671 and the "phone has no X" lines of the design briefs)
+
+**Status:** Decided (Basel, 2026-12-21). Number claimed at 725; renumber on merge if taken. The matrix is `docs/surface-parity.md`.
+
+**Context.** The phone grew into a smaller app than the portal without anyone deciding it. About 75 design briefs say "portal only" or "phone: nothing" and about 25 say "phone has no X", nearly all as a build-order choice with the phone ticket left as "a follow-up". The result is a phone that cannot finish things a person can finish on the web. Basel: the phone should be like the web, able to do everything, though not fully for power users, but at least every action in one way.
+
+**Decision.**
+1. **The rule.** Every action a person can do on one surface (portal, phone) can be done on the other, in at least one way. Ways may differ and may be more than one: a drawer on the portal, a sheet, a share-sheet entry or a scan on the phone, extra entry points, shortcuts. Each surface uses its own layout (`DESIGN.md` for the portal, the phone's design for the phone); the portal's layout is not squeezed onto the phone, and the phone's is not stretched on the portal.
+2. **Depth may differ, the action may not.** Bulk work, wide tables, export tuning and keyboard shortcuts may be fuller on the portal. The phone still offers the action in a form that completes it.
+3. **Exemptions are four, each listed in the matrix with its reason:** *store rules* (the phone never takes payment: ADR-181, ADR-330, the MUT-364 D1 designs), *role* (what a role cannot do on one surface it cannot do on the other: ADR-099 "Portal and phone hiding"), *hardware or OS* (scan, push, share sheet, biometrics) and *security* (a ceremony that can run only on one surface). "Later", "not yet" and "follow-up" are not exemptions; they are gaps and need a ticket.
+4. **Planning covers both.** A design brief carries a **Surfaces** section: for each action, the portal's way and the phone's way, with wireframes for both (as the desktop-and-phone rule already asks). Its QA scenarios cover both. The tickets for both surfaces are filed with the brief, in the same epic, label `phone-parity` on the phone's while it trails. A brief may not say "phone: nothing" or "portal only" without an exemption from point 3.
+5. **Shipping may trail, planning may not.** The phone may ship after the portal (store review, build train). The portal may not ship an action whose phone ticket does not exist, and the same the other way round. A gap is a row in the matrix with its ticket; it is closed when the ticket is Done and the row says "both".
+6. **The matrix is kept in the change.** A change that adds, moves or removes an action updates `docs/surface-parity.md` in the same commit. A check reads the matrix (`parity:check`, a follow-up ticket; by hand at QA until it exists): a gap with no ticket, or an exemption with no reason, fails.
+7. **Old scoping lines are read as sequencing, not decisions.** The ADRs and briefs below keep their reasoning and gain an "Amended by ADR-725" line; their "portal only" or "phone has no X" scope now means "the phone's way is a ticket", not "never".
+
+**Override log.**
+- *ADR-099 / firm-books plan (`.claude/designs/mut-299-firm-books-plan.md`), "Phone UI for Members, Close and the pack: portal-only in v3–v5".* What: no phone screens for these. Replaced by: the phone gets its own way for each (point 1); role hiding stays. Why: this ADR. Date: 2026-12-21.
+- *ADR-474 amendment, the Home card for a missing business type is "portal only".* Replaced by: the phone shows the same ask on its Home.
+- *ADR-497 addendum (books-check period picker, "the phone's picker … a separate change").* Not an override; the separate change is now owed and listed.
+- *ADR-628, the payslip-to-expense work "is a follow-up Flutter ticket".* Same: owed, listed.
+- *ADR-641, the Home totals reveal "the phone is MUT-2166, not built".* Same: owed, listed.
+- *ADR-671, "one parser for portal and phone so the phone stays thin".* Consistent; it is the pattern for point 2 (the server carries the depth, the phone carries the action).
+- *"The phone never sells" (ADR-181, ADR-330, MUT-364 D1 and the briefs that quote it).* Stays as the store-rules exemption. It means the phone never takes payment or shows offers; it does not mean the phone hides the plan, the usage or the state, which are actions-to-read and belong in the matrix like any other.
+
+**Alternatives rejected.** *Phone as a capture app with the rest on the web* (what the briefs drifted into): people on the phone hit dead ends. *One identical way everywhere:* forces the portal's drawers onto a small screen or the phone's sheets onto a wide one. *A parity ticket after each feature:* that is how the gaps formed.
+
+**Consequences.** One inventory of both surfaces' actions (`docs/surface-parity.md`) and an epic of phone gaps under label `phone-parity`. `CLAUDE.md` gains the rule and two checklist lines (brief and QA). The Flutter repo's `CLAUDE.md` gets the same rule. No code, no API change, no migration.

@@ -26,6 +26,7 @@ MTB3A (Arabic **متابعة**; English is always "MTB3A", ADR-173) tracks who o
 - **Drawer-first:** no "create pages". Adding and editing happen in drawers over the page.
 - **Arabic first, right to left** (ADR-077): every surface opens in Arabic until the person chooses. All user-facing text goes through i18n keys; the portal is Arabic, English and Hebrew (ADR-354).
 - **Arabic copy goes through `docs/i18n/arabic-copy.md`**: any Arabic a person reads (landing, guides, portal, phone app, store listings, release notes, mail) is written or reviewed with the `arabic-copy-pass` skill (routes official, UI, marketing and support text to the right Arabic skills; MSA), and `/slopmonster` for the English side. Draft until Basel or a native reviewer approves.
+- **Every action has at least one way on every surface** (ADR-725): anything a person can do on the portal they can do on the phone, and the reverse, in at least one way each (ways may differ and may be several; depth for power users may differ). Exemptions only for store rules, role, hardware/OS and security, each listed with its reason in `docs/surface-parity.md`. "Portal only", "phone: nothing" and "a follow-up" are gaps that need a ticket, not decisions.
 - **Money keeps its currency** (ADR-004): store the original amount in minor units with its currency, total per currency by default, and when converting, show the base currency and the rate's source and date.
 - **Words come from `docs/i18n/glossary.md` (ADR-567)**: one wording per term in ar, en and he; documents carry the Tax Authority's own names; `npm run i18n:glossary` guards it. A new string uses a glossary word or adds a row in the same change.
 - **Owed** is income not yet fully paid; overdue is owed past its due date. Paying keeps the income's own date; the payment carries its own. On business profiles it reads **To collect** / **Collected** (ar للتحصيل / محصَّل, he לגבייה / התקבל), the state following its document (ADR-567); personal profiles keep Owed / Received / Spent and no document requirement (MUT-2031, ADR-644; words in `docs/i18n/glossary.md` "Personal profiles").
@@ -119,6 +120,7 @@ Before writing implementation code:
    - API contracts + error states
    - reuse analysis (COMPONENT_REGISTRY)
    - impact analysis
+   - **Surfaces** (ADR-725): per action, the portal's way and the phone's way, wireframes for both, both tickets filed in the same epic; `docs/surface-parity.md` updated
    - i18n/l10n considerations
    - cost implications
    - infra requirements
@@ -151,7 +153,7 @@ No task is “done” until all pass.
 
 ### Phase 5: Release-QA coverage (every new feature)
 Every new feature is specced so the `/release-qa` skill can test it on **web** (Playwright, recorded video). Engine and format: `~/.claude/skills/release-qa/SKILL.md`.
-1. The design brief carries a **QA scenarios** section: each user-visible flow, its steps as the user would say them, and the outcome it promises.
+1. The design brief carries a **QA scenarios** section: each user-visible flow, its steps as the user would say them, and the outcome it promises. Each scenario names the surface(s) it runs on; an action on both surfaces has a scenario for each (the phone's through the phone QA standard).
 2. Each scenario becomes a feature in `qa/features/<app>/<area>.yaml` (`web` for the app, `portal` for `src/hosted/**`): `id`, `title`, `tier`, `steps`, `expect`, and `paths` that cover the new code. `tier: core` only if everyone is broken when it breaks.
 3. Automate it: one `test` per feature in `qa/specs/<app>/<area>.spec.ts`, tagged `@<app>.<area>.<id>`, every user-visible action wrapped in `step(...)`, ending on the `expect` outcome. Run it once until it passes (`release-qa run --attach --only <id>`); a spec that has never passed is not done. `manual: true` only when it genuinely cannot be automated.
 4. `release-qa lint` reports no errors and no new unmapped files.
@@ -343,6 +345,7 @@ Before considering ANY task complete:
 □ Lint passes
 □ Build succeeds
 □ Typecheck passes
+□ Surfaces: portal and phone ways planned and ticketed (ADR-725), docs/surface-parity.md updated
 □ Release-QA: feature in qa/features/<app>/*.yaml with paths covering the new code, a passing tagged spec in qa/specs/<app>/, release-qa lint clean
 □ CHANGELOG updated
 □ SYSTEM_OVERVIEW updated (if needed)
