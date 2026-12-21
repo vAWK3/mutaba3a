@@ -875,6 +875,14 @@ const envSchema = z.object({
   MALAFAT_SIGN_IN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** BAR-38 (ADR-541): the Barmajiyat Identity project whose ID tokens are accepted (`barmajiyat-identity`). Unset = Sign in with Barmajiyat is off. */
   IDENTITY_PROJECT_ID: z.string().min(1).max(64).optional(),
+  /**
+   * BAR-78 (BAR-46, ADR-711 d3): the Team service (`barmajiyat-platform/services/team`) and this server's key in its list
+   * (`mtb3a.<secret>`). TEAM_RECONCILER_ENABLED turns on the 5-minute MIRROR reconciler job (POST /jobs/v1/team-reconcile);
+   * off (the default) it answers 404. On needs both of the others.
+   */
+  TEAM_RECONCILER_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  TEAM_SERVICE_URL: z.string().url().optional(),
+  TEAM_SERVICE_SECRET: z.string().min(16).optional(),
   /** BAR-38/BAR-45: the email-code service (mailbox proof of a link). Both set = on; unset = the link falls back to a fresh Identity sign-in. */
   EMAIL_CODE_URL: z.string().url().optional(),
   EMAIL_CODE_SECRET: z.string().min(16).optional(),
@@ -1280,6 +1288,7 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   if (config.CLIENT_IDENTITY && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.PROFILE_PII_KEY) {
     refuse('PROFILE_PII_KEY', `business profiles' ID numbers need their own key on ${config.NODE_ENV}`);
   }
+  if (config.TEAM_RECONCILER_ENABLED && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET)) refuse('TEAM_RECONCILER_ENABLED', 'the reconciler needs TEAM_SERVICE_URL and TEAM_SERVICE_SECRET');
   if (config.ONE_BUSINESS_IDENTITY && !config.CLIENT_IDENTITY) refuse('ONE_BUSINESS_IDENTITY', 'Business details own the identity: turn CLIENT_IDENTITY on first');
   if (config.FORM_101 && !config.PAYROLL) refuse('FORM_101', 'Form 101 lives inside payroll: turn PAYROLL on first');
   if (config.FORM_101_SIGNER === 'inApp' && !config.FORM_101_SIGNER_A) refuse('FORM_101_SIGNER', 'signing in the app waits for the Tax Authority: turn FORM_101_SIGNER_A on first');
