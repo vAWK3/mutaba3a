@@ -719,6 +719,8 @@ const OPERATOR_OPERATIONS = [
 
 /** MUT-593 (ADR-254): You › Connected apps, from the portal or the phone; never a delegated token. */
 const CONNECTED_APP_OPERATIONS = ['GET /v1/me/connected-apps', 'DELETE /v1/me/connected-apps/{grantId}'];
+/** BAR-85: team changes confirmed on the Barmajiyat page; a person's own session only. */
+const TEAM_CONFIRM_OPERATIONS = ['POST /v1/team/confirm/start', 'POST /v1/team/confirm/complete', 'POST /v1/team/changes'];
 /** MUT-1158: the person's own switch for connecting an AI (portal and phone sessions; never an API key or an agent). */
 const AGENT_SWITCH_OPERATIONS = ['PUT /v1/me/agent-access'];
 /** MUT-596: who is on the selected profile, read-only (a Malafat firm's seats); a person's, never a key's. */
@@ -753,6 +755,7 @@ const NEVER_DELEGATED_PREFIXES = [
   '/v1/me/password',
   '/v1/me/closure',
   '/v1/me/connected-apps',
+  '/v1/team',
   '/v1/me/passkey-prompt',
   '/v1/me/terms-acceptance',
   '/v1/me/malafat-suggestions',
@@ -803,6 +806,7 @@ const SESSION_OPERATIONS = [
   ...ENTRIES_OPERATIONS,
   ...RECORDS_EXPORT_OPERATIONS,
   ...CONNECTED_APP_OPERATIONS,
+  ...TEAM_CONFIRM_OPERATIONS,
   'DELETE /v1/sessions/current',
   'GET /v1/agreements',
   'GET /v1/agreements/{agreementId}',
@@ -1064,6 +1068,8 @@ beforeAll(async () => {
     // MUT-1072/1073: receipts by email on, so its routes answer their auth refusals rather than the dark-launch 404.
     emailReceipts: { on: true, allPaid: true },
     malafatDelegation: true,
+    // BAR-85: team changes confirmed on the Barmajiyat page, so their doors answer their auth refusals.
+    teamConfirm: {} as never,
     // MUT-560: and share links (SHARE_LINKS).
     shareLinks: true,
     // MUT-1098: and owner invites (OWNER_INVITES), whose routes otherwise answer 404 first.
@@ -1239,7 +1245,7 @@ describe('authenticate() enforces each declaration', () => {
 
   it('an API key is refused on every session-only operation', async () => {
     const sessionOnly = operations.filter((o) => accepts(o, 'session') && !accepts(o, 'apiKey'));
-    expect(sessionOnly.map((o) => o.key).sort()).toEqual([...AGENT_CONSENT_OPERATIONS, ...AGENT_SWITCH_OPERATIONS, ...OPERATOR_OPERATIONS, ...IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...INCOME_INVOICE_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...MEMBER_OPERATIONS, ...FIRM_BOOKS_OPERATIONS, ...PROJECT_PERSON_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
+    expect(sessionOnly.map((o) => o.key).sort()).toEqual([...AGENT_CONSENT_OPERATIONS, ...AGENT_SWITCH_OPERATIONS, ...OPERATOR_OPERATIONS, ...IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...INCOME_INVOICE_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...TEAM_CONFIRM_OPERATIONS, ...MEMBER_OPERATIONS, ...FIRM_BOOKS_OPERATIONS, ...PROJECT_PERSON_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
     for (const op of sessionOnly) {
       const res = await request(op, { authorization: `Bearer ${fullKey}` });
       expect(res.status, op.key).toBe(403);
@@ -1249,7 +1255,7 @@ describe('authenticate() enforces each declaration', () => {
 
   it('an API key is refused on every device-session-only operation (MUT-64)', async () => {
     const deviceOnly = operations.filter((o) => accepts(o, 'deviceSession') && !accepts(o, 'apiKey'));
-    expect(deviceOnly.map((o) => o.key).sort()).toEqual([...DEVICE_IDENTITY_OPERATIONS, ...AGENT_SWITCH_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...INCOME_INVOICE_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...MEMBER_OPERATIONS, ...FIRM_BOOKS_OPERATIONS, ...PROJECT_PERSON_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
+    expect(deviceOnly.map((o) => o.key).sort()).toEqual([...DEVICE_IDENTITY_OPERATIONS, ...AGENT_SWITCH_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...INCOME_INVOICE_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...TEAM_CONFIRM_OPERATIONS, ...MEMBER_OPERATIONS, ...FIRM_BOOKS_OPERATIONS, ...PROJECT_PERSON_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
     for (const op of deviceOnly) {
       const res = await request(op, { authorization: `Bearer ${fullKey}` });
       expect(res.status, op.key).toBe(403);

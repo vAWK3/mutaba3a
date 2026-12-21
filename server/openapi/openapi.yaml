@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.507.0-bar69
+  version: 1.508.0-bar85
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -42680,6 +42680,212 @@ components:
         - scopes
         - connectedAt
         - lastUsedAt
+    TeamConfirmStarted:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        state:
+          type: string
+        expiresAt:
+          type: string
+      required:
+        - url
+        - state
+        - expiresAt
+    TeamChangeRequest:
+      type: object
+      properties:
+        orgId:
+          type: string
+          format: uuid
+        change:
+          $ref: "#/components/schemas/TeamChange"
+        locale:
+          type: string
+          enum:
+            - ar
+            - en
+            - he
+          default: ar
+      required:
+        - orgId
+        - change
+    TeamChange:
+      oneOf:
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - add
+            id:
+              type: string
+              minLength: 1
+              maxLength: 128
+            role:
+              type: string
+              enum:
+                - ADMIN
+                - MEMBER
+            status:
+              type: string
+              enum:
+                - INVITED
+                - ACTIVE
+          required:
+            - kind
+            - id
+            - role
+          additionalProperties: false
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - invite
+            email:
+              type: string
+              minLength: 3
+              maxLength: 254
+            role:
+              type: string
+              enum:
+                - ADMIN
+                - MEMBER
+          required:
+            - kind
+            - email
+            - role
+          additionalProperties: false
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - role
+            id:
+              type: string
+              minLength: 1
+              maxLength: 128
+            role:
+              type: string
+              enum:
+                - ADMIN
+                - MEMBER
+          required:
+            - kind
+            - id
+            - role
+          additionalProperties: false
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - remove
+            id:
+              type: string
+              minLength: 1
+              maxLength: 128
+          required:
+            - kind
+            - id
+          additionalProperties: false
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - approve
+            requestId:
+              type: string
+              minLength: 1
+              maxLength: 128
+          required:
+            - kind
+            - requestId
+          additionalProperties: false
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - deny
+            requestId:
+              type: string
+              minLength: 1
+              maxLength: 128
+          required:
+            - kind
+            - requestId
+          additionalProperties: false
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - cancel_invite
+            inviteId:
+              type: string
+              minLength: 1
+              maxLength: 128
+          required:
+            - kind
+            - inviteId
+          additionalProperties: false
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - resend_invite
+            inviteId:
+              type: string
+              minLength: 1
+              maxLength: 128
+          required:
+            - kind
+            - inviteId
+          additionalProperties: false
+    TeamChangeApplied:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+            - applied
+        status:
+          type: integer
+        result:
+          type: object
+          additionalProperties:
+            nullable: true
+        grantExpiresAt:
+          type: string
+      required:
+        - state
+        - status
+        - result
+    TeamConfirmComplete:
+      type: object
+      properties:
+        state:
+          type: string
+          minLength: 16
+          maxLength: 128
+        idToken:
+          type: string
+          minLength: 20
+          maxLength: 8192
+        error:
+          type: string
+          enum:
+            - cancelled
+            - failed
+      required:
+        - state
     OAuthCleanupSummary:
       type: object
       properties:
@@ -89576,6 +89782,138 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: NOT_FOUND — no such live connection of yours, or Malafat access is switched off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/team/confirm/start:
+    post:
+      tags:
+        - Team
+      summary: The Barmajiyat confirm page for a pending team change (BAR-85)
+      description: Returns the page URL (`mode=confirm`) with a state bound to this session and this change, good for 10 minutes and one use. The caller must be an ACTIVE team ADMIN of a business whose team is authoritative.
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamChangeRequest"
+      responses:
+        "200":
+          description: Open the URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamConfirmStarted"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: ROLE_NOT_PERMITTED reason NOT_LINKED or NOT_TEAM_ADMIN; PRINCIPAL_NOT_ACCEPTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/team/confirm/complete:
+    post:
+      tags:
+        - Team
+      summary: "The confirm page came back: verify the token, make the pending change (BAR-85)"
+      description: Verifies the Identity token (issuer, audience, the same Barmajiyat account as this session, a sign-in at most 10 minutes old), keeps a confirm window for this session until the token's 10 minutes are up and makes the pending change at once. A cancel or failure from the page leaves nothing changed. The token is never stored outside memory, logged or returned.
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamConfirmComplete"
+      responses:
+        "200":
+          description: The change was made
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamChangeApplied"
+        "401":
+          description: UNAUTHENTICATED reason STATE_INVALID, TOKEN_INVALID or CONFIRM_REQUIRED (the sign-in is too old)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: ROLE_NOT_PERMITTED reason OTHER_ACCOUNT, STRONG_REQUIRED or one the Team service gave
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT reason CANCELLED, FAILED or one the Team service gave
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/team/changes:
+    post:
+      tags:
+        - Team
+      summary: Make a team change inside the confirm window (BAR-85)
+      description: "Add, invite, role, remove, approve, deny, cancel or resend an invite, made with the Team service's two keys (the service key and the confirmed token). Outside the window: 401 UNAUTHENTICATED reason CONFIRM_REQUIRED with details.confirmUrl for this very change."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamChangeRequest"
+      responses:
+        "200":
+          description: Made (or a pending request for an admin's removal)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamChangeApplied"
+        "401":
+          description: UNAUTHENTICATED reason CONFIRM_REQUIRED + confirmUrl, windowSeconds
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: ROLE_NOT_PERMITTED, PRINCIPAL_NOT_ACCEPTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT reason: the Team service's code (LAST_ADMIN, OWNER_PROTECTED, ALREADY_MEMBER …)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: SERVICE_UNAVAILABLE
           content:
             application/json:
               schema:

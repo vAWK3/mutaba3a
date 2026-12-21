@@ -85,6 +85,7 @@ import { pruneSecurity } from './security/attack-alerts.js';
 import { createEmailCodeClient } from './identity/email-code-client.js';
 import { createPasskeyServiceClient } from './identity/passkey-client.js';
 import { TeamClient } from './identity/team-client.js';
+import { createTeamConfirm } from './identity/team-confirm.js';
 import { createTeamReconciler } from './identity/team-reconciler.js';
 import { createTeamProfilesView } from './identity/team-profiles.js';
 import { Redis } from '@upstash/redis';
@@ -556,6 +557,18 @@ const app = createApp({
   // BAR-69: /v1/me's profile list follows the Team service (off = MTB3A's own list).
   teamProfiles: config.TEAM_PROFILE_LIST && config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET
     ? teamProfilesViewOf(new TeamClient({ baseUrl: config.TEAM_SERVICE_URL, app: 'mtb3a', secret: config.TEAM_SERVICE_SECRET }))
+    : null,
+  // BAR-85: team changes confirmed on the Barmajiyat page (off = /v1/team/* answers 404).
+  teamConfirm: config.TEAM_CONFIRM && config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET && config.IDENTITY_PROJECT_ID && config.IDENTITY_RETURN_URL
+    ? createTeamConfirm({
+        verifier: createIdentityVerifier({ projectId: config.IDENTITY_PROJECT_ID }),
+        team: new TeamClient({ baseUrl: config.TEAM_SERVICE_URL, app: 'mtb3a', secret: config.TEAM_SERVICE_SECRET }),
+        uidOf: async (userId) => (await store.barmajiyatIdentities.findByUser(userId))?.uid ?? null,
+        pageOrigin: config.IDENTITY_PAGE_ORIGIN,
+        returnUrl: config.IDENTITY_RETURN_URL,
+        requireStrong: config.TEAM_CONFIRM_STRONG,
+        now: () => new Date(),
+      })
     : null,
   teamReconciler: config.TEAM_RECONCILER_ENABLED && config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET
     ? createTeamReconciler({ load: prismaTeamSnapshotLoader(config.DATABASE_URL), client: new TeamClient({ baseUrl: config.TEAM_SERVICE_URL, app: 'mtb3a', secret: config.TEAM_SERVICE_SECRET }), now: () => new Date() })

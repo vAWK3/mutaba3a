@@ -448,6 +448,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.217.0': 'd27c56117e23f712f9d613af4dba971543449f8fdfa50be67bb6ba256515a939',
   // BAR-69 (epic BAR-37): team_access_lost (trigger refused | background) on the portal and the phone. The phone's fixture must carry the same bytes.
   '2.218.0': 'fe060d76fdf8d329f1ac1affa250c61ef0101aed5ca46051189a4feb66319e73',
+  // BAR-85 (epic BAR-37): serverEvents team_change_confirmed (method) and team_change_confirm_cancelled; no client sends them.
+  '2.219.0': '41484d8d7e5d90c6211b39df8bddf711f762e9d1cfd01245b1cd425701ede653',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

@@ -17,6 +17,17 @@ export interface TeamOrgRow { orgId: string; name: string | null; role: TeamRole
 export interface TeamMembership { id: string; role: TeamRole; status: TeamMemberStatus; isOwner: boolean; source: TeamSource; cacheTtlSeconds: number; outageGraceSeconds: number }
 export interface TeamEvent { seq: number; orgId: string; type: string; actor: string; target: string | null; app: string; at: string; detail?: Record<string, unknown> }
 
+/** BAR-85: the team changes a person can make (the Team service's person routes; `invite` carries an address). */
+export type TeamChange =
+  | { kind: 'add'; id: string; role: TeamRole; status?: 'INVITED' | 'ACTIVE' | undefined }
+  | { kind: 'invite'; email: string; role: TeamRole }
+  | { kind: 'role'; id: string; role: TeamRole }
+  | { kind: 'remove'; id: string }
+  | { kind: 'approve'; requestId: string }
+  | { kind: 'deny'; requestId: string }
+  | { kind: 'cancel_invite'; inviteId: string }
+  | { kind: 'resend_invite'; inviteId: string };
+
 export class TeamClientError extends Error {
   constructor(readonly status: number, readonly code: string) {
     super(`team service: ${status} ${code}`);
@@ -86,6 +97,33 @@ export class TeamClient {
       if (e instanceof TeamClientError && e.status === 404) return null;
       throw e;
     }
+  }
+
+  /**
+   * BAR-85: a person's team change, made with the person's fresh Identity token AND this app's service key (the Team
+   * service's two-key rule). The token is used for this one call and never kept here. 401 CONFIRM_REQUIRED means the
+   * token's auth_time is past the window; the caller sends the person to the Barmajiyat page (mode=confirm).
+   */
+  async personChange(orgId: string, change: TeamChange, idToken: string): Promise<{ status: number; body: Record<string, unknown> }> {
+    const o = encodeURIComponent(orgId);
+    const req = ((): { method: string; path: string; body?: unknown } => {
+      switch (change.kind) {
+        case 'add': return { method: 'POST', path: `/v1/orgs/${o}/members`, body: { id: change.id, role: change.role, status: change.status ?? 'ACTIVE' } };
+        case 'invite': return { method: 'POST', path: `/v1/orgs/${o}/invites`, body: { email: change.email, role: change.role } };
+        case 'role': return { method: 'PATCH', path: `/v1/orgs/${o}/members/${encodeURIComponent(change.id)}`, body: { role: change.role } };
+        case 'remove': return { method: 'DELETE', path: `/v1/orgs/${o}/members/${encodeURIComponent(change.id)}` };
+        case 'approve': return { method: 'POST', path: `/v1/orgs/${o}/requests/${encodeURIComponent(change.requestId)}/approve` };
+        case 'deny': return { method: 'POST', path: `/v1/orgs/${o}/requests/${encodeURIComponent(change.requestId)}/deny` };
+        case 'cancel_invite': return { method: 'DELETE', path: `/v1/orgs/${o}/invites/${encodeURIComponent(change.inviteId)}` };
+        case 'resend_invite': return { method: 'POST', path: `/v1/orgs/${o}/invites/${encodeURIComponent(change.inviteId)}/resend` };
+      }
+    })();
+    const res = await this.fetchImpl(new URL(req.path, this.config.baseUrl), {
+      method: req.method,
+      headers: { 'content-type': 'application/json', 'x-service-key': `${this.config.app}.${this.config.secret}`, authorization: `Bearer ${idToken}` },
+      ...(req.body === undefined ? {} : { body: JSON.stringify(req.body) }),
+    });
+    return { status: res.status, body: ((await res.json().catch(() => ({}))) as Record<string, unknown>) };
   }
 
   feed(after: number, limit = 100): Promise<{ events: TeamEvent[]; next: number }> {
