@@ -34950,7 +34950,7 @@ export interface paths {
         put?: never;
         /**
          * Create a standalone profile you own
-         * @description Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to 6 owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-1406: `taxIdentity.businessType` (and optionally `taxIdentity.incomeTaxTrack`) answers setup's question for a BUSINESS profile (CLIENT_IDENTITY on); a track that does not fit the type is 422 VALIDATION_FAILED, details.reason FIELD_NOT_FOR_TYPE. MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless `carriedOver`. MUT-787: a BUSINESS profile gives you the business role (/v1/me `user.roles.business`) when you don't have it. MUT-1606 (ADR-488, BUSINESS_DETAILS; 422 FEATURE_OFF while off): a BUSINESS profile may answer `customersPayByTransfer` and give its `transferAccount`, made its BANK account printed on invoices in the same transaction (the checks of POST /v1/payment-accounts).
+         * @description Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to 6 owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT), where no plan caps the person. BAR-76: where one does (Starter; Solo, Business and Firm with PAID_BUSINESS_CAPS on), the plan's business count decides instead (409 PLAN_LIMIT, details.limit businesses, `used` the businesses owned and `cap`): only businesses you created count, never a co-owned one, the personal profile or a Malafat-covered business; someone past it keeps them all and adds none. The type picks the expense categories. MUT-1406: `taxIdentity.businessType` (and optionally `taxIdentity.incomeTaxTrack`) answers setup's question for a BUSINESS profile (CLIENT_IDENTITY on); a track that does not fit the type is 422 VALIDATION_FAILED, details.reason FIELD_NOT_FOR_TYPE. MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless `carriedOver`. MUT-787: a BUSINESS profile gives you the business role (/v1/me `user.roles.business`) when you don't have it. MUT-1606 (ADR-488, BUSINESS_DETAILS; 422 FEATURE_OFF while off): a BUSINESS profile may answer `customersPayByTransfer` and give its `transferAccount`, made its BANK account printed on invoices in the same transaction (the checks of POST /v1/payment-accounts).
          */
         post: {
             parameters: {
@@ -41677,7 +41677,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT; `details.reason` is PLAN_CHECKOUT_OFF, NOT_SUBSCRIBED (use Checkout), SAME_PLAN, PAUSED, PAST_DUE, CANCELLING, SCHEDULE_PENDING (undo it first), LEGACY_PLAN (Freelancer and founder plans move with MUT-707), PRICES_NOT_SET, PREVIEW_EXPIRED (preview again), AMOUNT_CHANGED (nothing charged), PAYMENT_FAILED (the plan stays as it was), or NOTHING_SCHEDULED (undo) */
+                /** @description CONFLICT; `details.reason` is PLAN_CHECKOUT_OFF, NOT_SUBSCRIBED (use Checkout), SAME_PLAN, PAUSED, PAST_DUE, CANCELLING, SCHEDULE_PENDING (undo it first), LEGACY_PLAN (Freelancer and founder plans move with MUT-707), PRICES_NOT_SET, PREVIEW_EXPIRED (preview again), AMOUNT_CHANGED (nothing charged), PAYMENT_FAILED (the plan stays as it was), or NOTHING_SCHEDULED (undo). BAR-76: PLAN_LIMIT (limit businesses, `used` the businesses owned, `cap` the target plan’s) when PAID_BUSINESS_CAPS is on and a change down would leave more businesses than the target includes */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -41792,7 +41792,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT; `details.reason` is PLAN_CHECKOUT_OFF, NOT_SUBSCRIBED (use Checkout), SAME_PLAN, PAUSED, PAST_DUE, CANCELLING, SCHEDULE_PENDING (undo it first), LEGACY_PLAN (Freelancer and founder plans move with MUT-707), PRICES_NOT_SET, PREVIEW_EXPIRED (preview again), AMOUNT_CHANGED (nothing charged), PAYMENT_FAILED (the plan stays as it was), or NOTHING_SCHEDULED (undo) */
+                /** @description CONFLICT; `details.reason` is PLAN_CHECKOUT_OFF, NOT_SUBSCRIBED (use Checkout), SAME_PLAN, PAUSED, PAST_DUE, CANCELLING, SCHEDULE_PENDING (undo it first), LEGACY_PLAN (Freelancer and founder plans move with MUT-707), PRICES_NOT_SET, PREVIEW_EXPIRED (preview again), AMOUNT_CHANGED (nothing charged), PAYMENT_FAILED (the plan stays as it was), or NOTHING_SCHEDULED (undo). BAR-76: PLAN_LIMIT (limit businesses, `used` the businesses owned, `cap` the target plan’s) when PAID_BUSINESS_CAPS is on and a change down would leave more businesses than the target includes */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -41881,7 +41881,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT; `details.reason` is PLAN_CHECKOUT_OFF, NOT_SUBSCRIBED (use Checkout), SAME_PLAN, PAUSED, PAST_DUE, CANCELLING, SCHEDULE_PENDING (undo it first), LEGACY_PLAN (Freelancer and founder plans move with MUT-707), PRICES_NOT_SET, PREVIEW_EXPIRED (preview again), AMOUNT_CHANGED (nothing charged), PAYMENT_FAILED (the plan stays as it was), or NOTHING_SCHEDULED (undo) */
+                /** @description CONFLICT; `details.reason` is PLAN_CHECKOUT_OFF, NOT_SUBSCRIBED (use Checkout), SAME_PLAN, PAUSED, PAST_DUE, CANCELLING, SCHEDULE_PENDING (undo it first), LEGACY_PLAN (Freelancer and founder plans move with MUT-707), PRICES_NOT_SET, PREVIEW_EXPIRED (preview again), AMOUNT_CHANGED (nothing charged), PAYMENT_FAILED (the plan stays as it was), or NOTHING_SCHEDULED (undo). BAR-76: PLAN_LIMIT (limit businesses, `used` the businesses owned, `cap` the target plan’s) when PAID_BUSINESS_CAPS is on and a change down would leave more businesses than the target includes */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -73098,6 +73098,15 @@ export interface components {
         ProfileLimits: {
             ownedProfiles: number;
             maxOwnedProfiles: number;
+            /** @description BAR-76: present only where a plan caps the caller’s businesses (Starter; the paid plans with PAID_BUSINESS_CAPS on). Additive since 1.507.0-bar76. */
+            businesses?: {
+                /** @description The businesses the caller created that the plan counts: never a co-owned one, the personal profile or a Malafat-covered business. Past `cap` when the person already had more (kept, none added). */
+                owned: number;
+                /** @description The plan’s business count (PLAN_LIMITS.businesses). */
+                cap: number;
+                /** @description The plan whose count it is (starter, solo, business, firm). */
+                plan: string;
+            };
         };
         AccountantClient: {
             /** Format: uuid */

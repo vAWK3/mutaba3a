@@ -16,7 +16,10 @@ import type { Entitlement } from '../billing/entitlement.js';
 import { ACCOUNTANT_PLAN_OFF, clientBooksSummaryOf, clientCapOf, resolveAccountantPlan, type AccountantPlan, type AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { personStanding } from '../billing/gate.js';
 import type { BusinessCapState } from '../billing/business-cap.js';
-import { currentPlanOf, FREE_PLAN, PLAN_FEATURES, planOfTier } from '../billing/plans.js';
+import { currentPlanOf, enforcedBusinessCapsOf, FREE_PLAN, PLAN_FEATURES, planOfTier } from '../billing/plans.js';
+import type { LimitsTable } from '../billing/plan-limits.js';
+import { stockLimitOf } from '../usage/caps.js';
+import type { UsagePlan } from '../usage/kinds.js';
 import { limitsOf } from '../billing/plan-limits-store.js';
 import { ownerCapForPlan } from '../billing/owner-cap.js';
 import { resolveTrialPrompt } from '../billing/trial-prompt.js';
@@ -515,6 +518,10 @@ export async function buildMe(
   const ownEntitlements = billingRead ? loaded.filter(({ organization }) => profileOwnerOf(organization) === user.id).map(({ organization }) => billingRead.entitlements.get(organization.id)!) : [];
   const currentPlan = billingRead ? currentPlanOf(ownEntitlements) : null;
   const starterCap = currentPlan === FREE_PLAN ? (await limitsOf(store, billingAt ?? new Date())).starter.businesses + 1 : null;
+  // BAR-76: the plan's business count as POST /v1/profiles applies it, from the same billing read.
+  const businesses = billingRead && currentPlan && enforcedBusinessCapsOf(store.billing.paidBusinessCaps).has(currentPlan)
+    ? planBusinessesView(currentPlan as UsagePlan, await limitsOf(store, billingAt ?? new Date()), loaded.map(({ organization }) => organization).filter((o) => profileOwnerOf(o) === user.id), (id) => billingRead.entitlements.get(id)?.source === 'MALAFAT')
+    : null;
   // MUT-1013: AI receipt reading, from the same billing read (no query of its own beyond the person's row and meter).
   const receiptAi = billingRead
     ? await receiptAiViewFor(store, user.id, billingAt!, receiptAiOn, loaded.map(({ organization }) => ({ organization, entitlement: billingRead.entitlements.get(organization.id) ?? null })))
@@ -559,7 +566,9 @@ export async function buildMe(
       personalHidden: user.personalHidden === true,
     },
     profiles,
-    limits: { ownedProfiles, maxOwnedProfiles: starterCap === null ? maxOwnedProfiles : Math.min(maxOwnedProfiles, starterCap) },
+    limits: businesses
+      ? { ownedProfiles, maxOwnedProfiles: businesses.storeCap, businesses: { owned: businesses.owned, cap: businesses.cap, plan: businesses.plan } }
+      : { ownedProfiles, maxOwnedProfiles: starterCap === null ? maxOwnedProfiles : Math.min(maxOwnedProfiles, starterCap) },
     currencies: [...SUPPORTED_CURRENCIES],
     terms: termsNow,
     billingStanding: entitlements && billingGate ? personStanding([...entitlements.values()].map((e) => e.state)) : null,
@@ -639,6 +648,17 @@ function booksCheckMeAccess(entitlements: readonly Entitlement[]): 'full' | 'cou
 }
 
 /** MUT-731: the pick-your-business state, only while there is something to pick. */
+/**
+ * BAR-76: the businesses a plan counts (`planBusinessCountOf`'s rule, from profiles already read): the person's own
+ * profiles but the personal one and Malafat-covered businesses. Null where the plan has no business count.
+ */
+function planBusinessesView(plan: UsagePlan, limits: LimitsTable, own: readonly Organization[], malafat: (id: string) => boolean): { plan: UsagePlan; cap: number; owned: number; storeCap: number } | null {
+  const cap = stockLimitOf(plan, 'businesses', limits);
+  if (cap === null) return null;
+  const uncounted = own.filter((o) => o.personalOwnerUserId !== null || malafat(o.id)).length;
+  return { plan, cap, owned: own.length - uncounted, storeCap: cap + uncounted };
+}
+
 function businessesView(state: BusinessCapState | null) {
   if (!state || state.businesses.length <= state.cap) return null;
   return { cap: state.cap, active: state.active, readOnly: state.readOnly, mustChoose: state.mustChoose };

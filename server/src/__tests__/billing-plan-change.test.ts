@@ -224,8 +224,8 @@ describe('the mirror settles plan changes (MUT-734)', () => {
   });
 });
 
-describe('PAID_BUSINESS_CAPS (MUT-734, MUT-704 AC1/AC6)', () => {
-  it('on: Solo keeps one business active (the rest read-only until picked) and refuses another; off: unlimited as today', async () => {
+describe('PAID_BUSINESS_CAPS (MUT-734, MUT-704 AC1/AC6; BAR-76)', () => {
+  it('on: Solo refuses another business but keeps those it has open (BAR-76 A: none read-only); off: unlimited as today', async () => {
     const h = harness({ paidBusinessCaps: true });
     const u = await person(h);
     await subscribed(h, u.userId, 'SOLO');
@@ -233,15 +233,56 @@ describe('PAID_BUSINESS_CAPS (MUT-734, MUT-704 AC1/AC6)', () => {
     const b = await business(h, u, 'Studio B');
     const res = await u.send('POST', '/v1/profiles', { name: 'Studio C', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', type: 'BUSINESS' });
     expect(res.status).toBe(409);
-    expect((await read(res)).error).toMatchObject({ code: 'PLAN_LIMIT', details: { limit: 'businesses' } });
+    expect((await read(res)).error).toMatchObject({ code: 'PLAN_LIMIT', details: { limit: 'businesses', used: 2, cap: 1 } });
     const orgs = await Promise.all([a, b].map(async (id) => ({ organization: (await h.store.organizations.getById(id))!, malafatConnected: false })));
     const states = await entitlementsFor(h.store, orgs, NOW);
-    expect([states.get(a)!.state, states.get(b)!.state]).toEqual(['READ_ONLY', 'READ_ONLY']);
+    expect([states.get(a)!.state, states.get(b)!.state]).toEqual(['ACTIVE', 'ACTIVE']);
 
     const off = harness();
     const v = await person(off);
     await subscribed(off, v.userId, 'SOLO');
     await business(off, v, 'Studio A');
     expect((await v.send('POST', '/v1/profiles', { name: 'Studio B', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', type: 'BUSINESS' })).status).toBe(201);
+  });
+});
+
+describe('a change down below the businesses owned is refused (BAR-76 AC4)', () => {
+  it('on: preview and confirm to Solo are 409 PLAN_LIMIT {used, cap}; nothing is scheduled or recorded', async () => {
+    const h = harness({ paidBusinessCaps: true });
+    const u = await person(h);
+    await subscribed(h, u.userId, 'BUSINESS');
+    await business(h, u, 'Studio A');
+    await business(h, u, 'Studio B');
+    for (const path of ['/v1/billing/plan-change/preview', '/v1/billing/plan-change']) {
+      const res = await u.send('POST', path, { plan: 'solo' });
+      expect(res.status, path).toBe(409);
+      expect((await read(res)).error, path).toMatchObject({ code: 'PLAN_LIMIT', details: { limit: 'businesses', plan: 'solo', used: 2, cap: 1, nextPlan: null, canUpgrade: false } });
+    }
+    const starter = await u.send('POST', '/v1/billing/plan-change', { plan: 'starter' });
+    expect((await read(starter)).error).toMatchObject({ code: 'PLAN_LIMIT', details: { plan: 'starter', used: 2, cap: 1 } });
+    expect(await h.store.billing.planChangesOf(u.userId)).toEqual([]);
+    expect(h.plan.calls.filter((call) => !call.startsWith('plan:'))).toEqual([]);
+  });
+
+  it('on: at the target’s count (a Malafat-covered business uncounted) the change down goes ahead, and an upgrade is never refused for it', async () => {
+    const h = harness({ paidBusinessCaps: true });
+    const u = await person(h);
+    await subscribed(h, u.userId, 'BUSINESS');
+    const covered = await business(h, u, 'Malafat books');
+    await h.store.integrations.connect({ organizationId: covered, provider: 'MALAFAT', externalTenantId: `t-bar76-${++seq}`, displayName: 'Firm', connectedByApiKeyId: null, at: NOW } as Loose);
+    await business(h, u, 'Studio A');
+    const down = await u.send('POST', '/v1/billing/plan-change/preview', { plan: 'solo' });
+    expect(down.status).toBe(200);
+    expect(await read(down)).toMatchObject({ kind: 'downgrade', plan: 'solo' });
+    expect((await u.send('POST', '/v1/billing/plan-change/preview', { plan: 'firm' })).status).toBe(200);
+  });
+
+  it('off: the change down still previews the pick, as before', async () => {
+    const h = harness();
+    const u = await person(h);
+    await subscribed(h, u.userId, 'BUSINESS');
+    await business(h, u, 'Studio A');
+    await business(h, u, 'Studio B');
+    expect(await read(await u.send('POST', '/v1/billing/plan-change/preview', { plan: 'solo' }))).toMatchObject({ kind: 'downgrade', mustChoose: true });
   });
 });

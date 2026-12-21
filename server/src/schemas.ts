@@ -2196,8 +2196,25 @@ export const MeSchema = z
     }),
     /** Firm profiles in membership order (oldest first), then profiles the caller created (oldest first), then their own personal profile last (MUT-120, MUT-182). */
     profiles: z.array(HostedProfileSchema),
-    /** MUT-182: how many profiles the caller owns (the personal one included) and how many they may. */
-    limits: z.object({ ownedProfiles: z.number().int().min(0), maxOwnedProfiles: z.number().int().min(1) }).openapi('ProfileLimits'),
+    /**
+     * MUT-182: how many profiles the caller owns (the personal one included) and how many they may. BAR-76: where a plan
+     * caps the caller's businesses, `maxOwnedProfiles` is that plan's count plus the profiles that never count (the
+     * personal one, Malafat-covered businesses), and `businesses` says it as the portal writes it ("2 of 3 businesses").
+     */
+    limits: z
+      .object({
+        ownedProfiles: z.number().int().min(0),
+        maxOwnedProfiles: z.number().int().min(1),
+        businesses: z
+          .object({
+            owned: z.number().int().min(0).openapi({ description: 'The businesses the caller created that the plan counts: never a co-owned one, the personal profile or a Malafat-covered business. Past `cap` when the person already had more (kept, none added).' }),
+            cap: z.number().int().min(0).openapi({ description: 'The plan’s business count (PLAN_LIMITS.businesses).' }),
+            plan: z.string().openapi({ description: 'The plan whose count it is (starter, solo, business, firm).' }),
+          })
+          .optional()
+          .openapi({ description: 'BAR-76: present only where a plan caps the caller’s businesses (Starter; the paid plans with PAID_BUSINESS_CAPS on). Additive since 1.507.0-bar76.' }),
+      })
+      .openapi('ProfileLimits'),
     /**
      * MUT-280 (ADR-098): plain three-letter strings, not the Currency enum, so a client built against this spec
      * never rejects a code a newer server adds.

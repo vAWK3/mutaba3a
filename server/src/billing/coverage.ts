@@ -1,6 +1,6 @@
 import { profileOwnerOf } from '../personal-profile.js';
 import type { BillingFactsRecord, LedgerStore, MembershipRecord, Organization } from '../repositories/ports.js';
-import { applyBusinessCap, enforcedBusinessCapOf, type BusinessCapState } from './business-cap.js';
+import { applyBusinessCap, type BusinessCapState } from './business-cap.js';
 import { enforcedBusinessCapsOf } from './plans.js';
 import { highWaterLimitsOf } from './plan-limits-store.js';
 import { resolveEntitlement, wireSource, type Entitlement, type ResolveOptions } from './entitlement.js';
@@ -74,8 +74,8 @@ async function applyStarterBusinessCap(
   for (const { organization } of profiles) {
     const isBusiness = organization.ownerUserId !== null && organization.personalOwnerUserId === null;
     const entitlement = entitlements.get(organization.id);
-    // MUT-734: a paid plan's businesses too, once PAID_BUSINESS_CAPS enforces their count.
-    if (isBusiness && entitlement && (entitlement.source === 'STARTER' || enforcedBusinessCapOf(entitlement, enforced, table) !== null)) owners.add(organization.ownerUserId!);
+    // BAR-76: Starter's only; a paid plan never turns a business read-only for its count (business-cap.ts cappedSource).
+    if (isBusiness && entitlement?.source === 'STARTER') owners.add(organization.ownerUserId!);
   }
   if (owners.size === 0) return new Map();
   const owned = await store.billing.ownedBusinessesOf([...owners]);
