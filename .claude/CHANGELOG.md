@@ -2,6 +2,12 @@
 - Why: MTB3A never holds the person's Identity token (ADR-719 d1), so membership of a TEAM business is read by uid with the service key, within the one-minute budget and the outage grace.
 - What: the Team contract is vendored (`server/src/identity/team-openapi.yaml`, 0.4.0 from barmajiyat-platform `main`, stamped with commit, version and SHA-256; `npm --prefix server run team:vendor` / `team:check`, refuses an older contract). `TeamClient` gains `orgsOf(uid)` and `memberOf(orgId, uid)` (hand types checked against the YAML by `team-contract.test.ts`). `team-membership.ts`: `createTeamMembershipChecker` (fresh 60 s; on a Team error the last ACTIVE serves until 600 s from its fetch, then UNAVAILABLE; REMOVED, INVITED and no row never from grace; `forAccess` never calls for MIRROR or LEGACY), stores in Upstash under an HMAC of org and uid with an in-process fallback.
 - Not done: wiring into each request's access check (MUT-1893).
+=======
+## 2026-12-21 - Docs and tests (BAR-73, BAR-75, ADR-722): org-less token, personal profiles have no team
+- Why: Basel decided that personal profiles stay in MTB3A as a free starter feature and that each app picks the org after the Barmajiyat page returns.
+- What: ADR-722; "Organisations" section in `.claude/designs/bar-38-hosted-page-contract.md`; tests that a PERSONAL profile (with members and a live invitation) never appears in `planBackfill` output or in any `reconcileAll` client call.
+- Files: `.claude/DECISIONS.md`, `.claude/designs/bar-38-hosted-page-contract.md`, `server/src/scripts/__tests__/team-backfill.test.ts`. No code behaviour changed.
+>>>>>>> origin/mac-main
 
 ## 2026-12-20 - Portal (BAR-58, BAR-59, ADR-721): the Barmajiyat passkey runs in place; one Passkey link
 - Why: Basel approved the passkey plan (P1 to P4, `.claude/designs/bar-44-passkey-ux.md`). A redirect when someone taps Passkey breaks the promise of the system sheet; a cancel must never show an error or trap.
