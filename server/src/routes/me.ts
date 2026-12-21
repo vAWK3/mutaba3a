@@ -596,8 +596,30 @@ export async function buildMe(
  * (sessions, device sessions, Malafat sign-in) all answer through it, so they can never disagree (MUT-1158).
  * `billingAt` is the caller's own: GET /v1/me reads it only on a billing server.
  */
-export const buildMeFor = (c: Context<AppEnv>, store: LedgerStore, user: UserRecord, terms: CurrentTerms | null, billingAt: Date | null) =>
+const buildMeBase = (c: Context<AppEnv>, store: LedgerStore, user: UserRecord, terms: CurrentTerms | null, billingAt: Date | null) =>
   buildMe(store, user, terms, billingAt, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'), c.get('accountantWrite'), c.get('supplierCredits'), c.get('paymentLines'), c.get('writeOff'), c.get('agentAccessForAll'), c.get('taxDetailsRequired'), c.get('form101'), c.get('form101SignInApp'), c.get('oneBusinessIdentity'), c.get('sectionTools'), c.get('businessTerms'), c.get('accountantRequests'), c.get('quotes'), c.get('businessHome'), c.get('issueFirst'), c.get('documentFlow'), c.get('deliveryNotes'), c.get('linkedPapers'), c.get('categorySetup'), c.get('savedItems'), c.get('customerReminders'), c.get('quoteAccept'), c.get('businessPapers'), c.get('repeatDocuments'), c.get('contactImport'), c.get('listExport'), c.get('howToPay'), c.get('pageLayout'), c.get('withholdingTax'));
+
+/**
+ * BAR-77 (ADR-720, ADR-721): for a person with a Barmajiyat link, `identity` says how many Barmajiyat passkeys they hold
+ * (asked of the passkey service by uid) and whether the passkey door is on. An unknown count (the service is down or not
+ * configured) hides the passkey suggestion rather than risk offering one to someone who has it; the door stays on.
+ * Nothing changes for a person with no link.
+ */
+type MeBody = Awaited<ReturnType<typeof buildMeBase>>;
+export async function withIdentity(c: Context<AppEnv>, store: LedgerStore, user: UserRecord, me: MeBody): Promise<MeBody> {
+  const service = c.get('passkeyService');
+  if (!service) return me;
+  const link = await store.barmajiyatIdentities.findByUser(user.id);
+  if (!link) return me;
+  const [passkeys, passkeyDoor] = await Promise.all([service.count(link.uid), service.door()]);
+  const suppressed = passkeys === null || passkeys > 0;
+  const { passkeyPrompt } = me.user;
+  return { ...me, user: { ...me.user, ...(passkeyPrompt && suppressed ? { passkeyPrompt: { ...passkeyPrompt, due: false } } : {}), identity: { passkeys, passkeyDoor } } } as MeBody;
+}
+
+export async function buildMeFor(c: Context<AppEnv>, store: LedgerStore, user: UserRecord, terms: CurrentTerms | null, billingAt: Date | null) {
+  return withIdentity(c, store, user, await buildMeBase(c, store, user, terms, billingAt));
+}
 
 /** MUT-1158: `agentAccess` in Me; typed nullable so a delegated Me (delegatedMe) can leave it out. */
 function agentAccessView(on: boolean): { on: boolean } | null {

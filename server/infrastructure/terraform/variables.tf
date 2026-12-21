@@ -1279,6 +1279,12 @@ variable "malafat_service_token_secret" {
   default     = ""
 }
 
+variable "passkey_service_url" {
+  description = "BAR-77 (ADR-720, ADR-721): the passkey service's base URL (barmajiyat-platform/services/passkey on Cloud Run). With passkey_service_secret it sets PASSKEY_SERVICE_URL: /v1/me says `identity.passkeys` so the passkey offer never shows to an account that has one, and the sign-in doors read the service's kill switch. Empty (default) = neither: the offer is hidden for linked accounts and the door stays on. Needs identity_project_id to matter."
+  type        = string
+  default     = ""
+}
+
 variable "team_reconciler_enabled" {
   description = "BAR-78 (BAR-46, ADR-711 d3): sets TEAM_RECONCILER_ENABLED=true and creates the 5-minute Cloud Scheduler job that runs POST /jobs/v1/team-reconcile: the Team service's copy of every MIRROR business is brought to MTB3A's memberships. false (default) = the route answers 404 and no job exists. Needs team_service_url and team_service_secret. The scheduler_paused switch still applies."
   type        = bool
@@ -1287,6 +1293,12 @@ variable "team_reconciler_enabled" {
 
 variable "team_service_url" {
   description = "BAR-78: the Team service's base URL (barmajiyat-platform/services/team on Cloud Run). Used only with team_reconciler_enabled."
+  type        = string
+  default     = ""
+}
+
+variable "passkey_service_secret" {
+  description = "BAR-77: the id of the EXISTING Secret Manager secret holding this server's key for the passkey service (the raw secret; the service holds its SHA-256 under the app name mtb3a). Created by hand, only referenced here. Empty (default) = no passkey service."
   type        = string
   default     = ""
 }

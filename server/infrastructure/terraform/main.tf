@@ -1549,6 +1549,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # BAR-77: the passkey service (the offer's passkey count, the door's kill switch); unset = the offer is hidden for linked accounts and the door stays on.
+        dynamic "env" {
+          for_each = local.passkey_service_enabled ? { PASSKEY_SERVICE_URL = var.passkey_service_url } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # BAR-78 (BAR-46): the MIRROR reconciler job; off (default) = POST /jobs/v1/team-reconcile answers 404. The Team service URL
         # and this server's key in its list (a hand-made Secret Manager secret, team_service_secret) come with it (team_reconciler.tf).
         dynamic "env" {
@@ -1556,6 +1564,18 @@ resource "google_cloud_run_v2_service" "api" {
           content {
             name  = env.key
             value = env.value
+          }
+        }
+        dynamic "env" {
+          for_each = local.passkey_service_enabled ? [var.passkey_service_secret] : []
+          content {
+            name = "PASSKEY_SERVICE_SECRET"
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
           }
         }
         dynamic "env" {
@@ -1918,6 +1938,7 @@ resource "google_cloud_run_v2_service" "api" {
     google_secret_manager_secret_iam_member.api_reads_front_door_token,
     google_secret_manager_secret_iam_member.api_reads_mthool_service_token,
     google_secret_manager_secret_iam_member.api_reads_malafat_service_token,
+    google_secret_manager_secret_iam_member.api_reads_passkey_service_secret,
     google_secret_manager_secret_iam_member.api_reads_team_service_secret,
     google_secret_manager_secret_iam_member.api_reads_job_token,
     google_secret_manager_secret_iam_member.api_reads_stripe_secret_key,

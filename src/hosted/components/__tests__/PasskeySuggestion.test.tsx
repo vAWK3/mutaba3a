@@ -17,6 +17,9 @@ vi.mock('@simplewebauthn/browser', async (importOriginal) => ({
   browserSupportsWebAuthnAutofill: async () => false,
 }));
 
+const track = vi.hoisted(() => ({ offer: vi.fn() }));
+vi.mock('../../analytics/portalAnalytics', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../analytics/portalAnalytics')>()), trackPasskeyOffer: track.offer }));
+
 const DAY = 24 * 60 * 60 * 1000;
 const iso = (days: number) => new Date(Date.now() + days * DAY).toISOString();
 const DUE: PasskeyPrompt = { due: true, notNowCount: 0, hiddenUntil: null };
@@ -39,6 +42,7 @@ beforeEach(() => {
   browser.supported.value = true;
   browser.startRegistration.mockReset().mockResolvedValue(REGISTRATION);
   resetTrialWelcomeOffer();
+  track.offer.mockReset();
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -179,5 +183,49 @@ describe('the "Add a passkey" card on Home (MUT-370)', () => {
     await user.click(await within(dialog).findByRole('button', { name: 'Add a passkey' }));
     expect(await screen.findByText('Passkey added')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText(TITLE)).toBeNull());
+  });
+});
+
+/** BAR-77: the card's telemetry, and the Barmajiyat passkey count that keeps it away from an account that has one. */
+describe('the card’s telemetry and the Barmajiyat count (BAR-77)', () => {
+  it('counts the card once when it shows, with the offers left', async () => {
+    portal({ prompt: { due: true, notNowCount: 1, hiddenUntil: null } });
+    await card();
+    await waitFor(() => expect(track.offer).toHaveBeenCalledTimes(1));
+    expect(track.offer).toHaveBeenCalledWith('passkey_offer_shown', 1);
+  });
+
+  it('counts an add, and a Not now', async () => {
+    const first = portal();
+    await first.user.click(within(await card()).getByRole('button', { name: 'Add a passkey' }));
+    await waitFor(() => expect(track.offer).toHaveBeenCalledWith('passkey_offer_accepted'));
+    first.unmount();
+    track.offer.mockReset();
+    const second = portal();
+    await second.user.click(within(await card()).getByRole('button', { name: 'Not now' }));
+    await waitFor(() => expect(track.offer).toHaveBeenCalledWith('passkey_offer_dismissed'));
+  });
+
+  it('counts nothing when no card shows', async () => {
+    portal({ prompt: { due: false, notNowCount: 3, hiddenUntil: null } });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
+    expect(track.offer).not.toHaveBeenCalled();
+  });
+
+  it('never shows to an account that holds a Barmajiyat passkey, or whose count is unknown, even if the prompt says due', async () => {
+    for (const passkeys of [1, null]) {
+      const base = me([profile({ isPersonalDefault: true, owned: true, type: 'PERSONAL', writerOfRecord: null })], 'en');
+      const { unmount } = portal({ routes: { 'GET /v1/me': () => ok({ ...base, user: { ...base.user, passkeyPrompt: DUE, identity: { passkeys, passkeyDoor: true } } }) } });
+      expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
+      expect(screen.queryByText(TITLE)).toBeNull();
+      unmount();
+    }
+    expect(track.offer).not.toHaveBeenCalled();
+  });
+
+  it('still shows to a linked account with none', async () => {
+    const base = me([profile({ isPersonalDefault: true, owned: true, type: 'PERSONAL', writerOfRecord: null })], 'en');
+    portal({ routes: { 'GET /v1/me': () => ok({ ...base, user: { ...base.user, passkeyPrompt: DUE, identity: { passkeys: 0, passkeyDoor: true } } }) } });
+    expect(await card()).toBeInTheDocument();
   });
 });

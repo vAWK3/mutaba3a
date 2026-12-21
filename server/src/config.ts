@@ -876,6 +876,13 @@ const envSchema = z.object({
   /** BAR-38 (ADR-541): the Barmajiyat Identity project whose ID tokens are accepted (`barmajiyat-identity`). Unset = Sign in with Barmajiyat is off. */
   IDENTITY_PROJECT_ID: z.string().min(1).max(64).optional(),
   /**
+   * BAR-77 (ADR-720, ADR-721): the passkey service (`barmajiyat-platform/services/passkey`) and this server's key in its list
+   * (`mtb3a.<secret>`). Both set = on: /v1/me says `identity.passkeys` (so the offer never shows when one exists) and the
+   * sign-in doors read the kill switch (`GET /v1/config`). Unset = the offer is hidden for linked accounts and the door stays on.
+   */
+  PASSKEY_SERVICE_URL: z.string().url().optional(),
+  PASSKEY_SERVICE_SECRET: z.string().min(16).optional(),
+  /**
    * BAR-78 (BAR-46, ADR-711 d3): the Team service (`barmajiyat-platform/services/team`) and this server's key in its list
    * (`mtb3a.<secret>`). TEAM_RECONCILER_ENABLED turns on the 5-minute MIRROR reconciler job (POST /jobs/v1/team-reconcile);
    * off (the default) it answers 404. On needs both of the others.
@@ -1288,6 +1295,7 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   if (config.CLIENT_IDENTITY && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.PROFILE_PII_KEY) {
     refuse('PROFILE_PII_KEY', `business profiles' ID numbers need their own key on ${config.NODE_ENV}`);
   }
+  if (Boolean(config.PASSKEY_SERVICE_URL) !== Boolean(config.PASSKEY_SERVICE_SECRET)) refuse('PASSKEY_SERVICE_URL', 'the passkey service needs both PASSKEY_SERVICE_URL and PASSKEY_SERVICE_SECRET, or neither');
   if (config.TEAM_RECONCILER_ENABLED && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET)) refuse('TEAM_RECONCILER_ENABLED', 'the reconciler needs TEAM_SERVICE_URL and TEAM_SERVICE_SECRET');
   if (config.ONE_BUSINESS_IDENTITY && !config.CLIENT_IDENTITY) refuse('ONE_BUSINESS_IDENTITY', 'Business details own the identity: turn CLIENT_IDENTITY on first');
   if (config.FORM_101 && !config.PAYROLL) refuse('FORM_101', 'Form 101 lives inside payroll: turn PAYROLL on first');

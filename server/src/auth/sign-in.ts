@@ -4,6 +4,7 @@ import { ApiError } from '../errors.js';
 import { ForeignKeyViolation, StateConflict } from '../repositories/memory.js';
 import type { LedgerStore, SessionRecord, UserRecord } from '../repositories/ports.js';
 import type { AppEnv } from './middleware.js';
+import { emitSignedIn } from '../analytics/sign-in-events.js';
 import { generateDeviceSessionToken, generateSessionToken, sessionDigest, SIGN_IN_POLICY, type SessionKind, type SignInThrottle } from './sessions.js';
 import { SIGN_IN_CODE_POLICY, signInCodeDigest } from './sign-in-code.js';
 import { generateOneTimePassword, normalizeEmail, type PasswordHasher } from './users.js';
@@ -250,6 +251,8 @@ export interface SignInAudit {
   passkeyId?: string;
   /** MUT-710 (D2): the second step this sign-in passed, when the person has it on. */
   twoFactor?: SecondStepUsed;
+  /** BAR-77: a Barmajiyat sign-in whose token came from a passkey (`auth_method: passkey`); only for analytics. */
+  identityPasskey?: boolean;
 }
 
 /**
@@ -362,6 +365,7 @@ async function issueSession(c: Context<AppEnv>, deps: SignInDeps, user: UserReco
   deps.twoFactor.log(c, 'sign_in.succeeded', user.id, { method: audit.method, sessionKind: audit.sessionKind, ...(audit.twoFactor ? { outcome: `two_factor:${audit.twoFactor}` } : {}) });
   // MUT-1151 (ADR-420): a device this account hasn't used before is told to the person.
   await deps.twoFactor.alerts?.signedIn(c, user, audit.sessionKind);
+  emitSignedIn(c, audit);
   return { user: signedIn, token, session };
 }
 

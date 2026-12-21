@@ -42,6 +42,8 @@ export interface SelfServiceOptions {
   malafatSignIn?: boolean;
   /** BAR-38: Sign in with Barmajiyat is open (an Identity verifier is configured), published on the doors. Absent = false. */
   barmajiyatSignIn?: boolean;
+  /** BAR-77: the passkey service's kill switch (false = the Passkey link is hidden). Absent = no switch, the door stays on. */
+  barmajiyatPasskeyDoor?: () => Promise<boolean>;
   /** BAR-38: the email-code service is configured, published on the doors. Absent = false. */
   barmajiyatLinkCode?: boolean;
   /** MUT-731: STARTER_PLAN, published on the doors so the landing describes the free plan only while it is on. Absent = false. */
@@ -201,7 +203,7 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
     async (c) => {
       const mails = options.mailsLinks ?? false;
       c.header('Access-Control-Allow-Origin', '*');
-      return c.json({ signup: mails && options.signupEnabled, recovery: mails && (options.mailHealth ? await options.mailHealth.healthy() : true), malafatSignIn: options.malafatSignIn ?? false, barmajiyatSignIn: options.barmajiyatSignIn ?? false, barmajiyatLinkCode: options.barmajiyatLinkCode ?? false, signInCode: mails, starterPlan: options.starterPlan ?? false, openSignup: options.openSignup ?? false, deviceSignupCaptcha: deviceSignup && Boolean(options.deviceSignupCaptcha), emailReceipts: options.emailReceipts ?? false, booksCheck: options.booksCheck ?? false, support: options.support ?? false }, 200);
+      return c.json({ signup: mails && options.signupEnabled, recovery: mails && (options.mailHealth ? await options.mailHealth.healthy() : true), malafatSignIn: options.malafatSignIn ?? false, barmajiyatSignIn: options.barmajiyatSignIn ?? false, ...(options.barmajiyatSignIn && options.barmajiyatPasskeyDoor ? { barmajiyatPasskeyDoor: await options.barmajiyatPasskeyDoor() } : {}), barmajiyatLinkCode: options.barmajiyatLinkCode ?? false, signInCode: mails, starterPlan: options.starterPlan ?? false, openSignup: options.openSignup ?? false, deviceSignupCaptcha: deviceSignup && Boolean(options.deviceSignupCaptcha), emailReceipts: options.emailReceipts ?? false, booksCheck: options.booksCheck ?? false, support: options.support ?? false }, 200);
     },
   );
 

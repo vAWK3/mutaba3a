@@ -442,6 +442,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.214.0': 'f4623cc5925a767689dd3c27ba601b5d7369d9a26feaca07c52d4e8718f46a1e',
   // MUT-2236 (epic MUT-2232, ADR-708): agent_expense_reviewed (confirm, confirm_all, delete; count) and home_review_group_opened gains group agent and the phone as an emitter.
   '2.215.0': '7d3be1afbe40f46b498bf173968110660f44e28a4da72867e6109479e0debef7',
+  // BAR-77 (ADR-720, ADR-721): passkey_offer_shown, passkey_offer_accepted, passkey_offer_dismissed (portal); serverEvents signed_in (method, platform), passkey_sign_in_success, passkey_sign_in_cancelled, passkey_sign_in_unfinished, passkey_fallback_used.
+  '2.216.0': '2d1e8391da7a6aa19e0e7d841a8a9819a39da6f9572aa0e0d6037eaf3712ccd3',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -1021,6 +1023,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-582: the partner funnel (the link page is the portal's; the rest follow on the phone with MUT-584).
       partner_link_opened: ['portal'],
       partner_signup_attributed: ['portal', 'ios', 'android'],
+      // BAR-77 (ADR-721 P4): the Add a passkey card on Home.
+      passkey_offer_shown: ['portal'],
+      passkey_offer_accepted: ['portal'],
+      passkey_offer_dismissed: ['portal'],
       // MUT-2006, MUT-2274 (epic MUT-2005): reminders and the ways to pay they carry.
       customer_reminder_sent: ['portal', 'ios', 'android'],
       pay_methods_changed: ['portal', 'ios', 'android'],

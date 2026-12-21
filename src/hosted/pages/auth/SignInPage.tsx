@@ -24,6 +24,7 @@ import { PasskeyIcon } from '../../components/Icons';
 import { MalafatMark } from '../../components/MalafatMark';
 import { goToIdentityPage, handOffIdToken, IDENTITY_RETURN_PATH } from './identity/identityPage';
 import { inPlaceUsable, isRefusal, signInWithBarmajiyatPasskey } from '../../passkeys/barmajiyatPasskey';
+import { failureReason, reportCeremony } from '../../passkeys/ceremonyReport';
 import { CancelCounter } from '../../passkeys/passkeyFlow';
 import { PasskeyCeremonyError, usePasskeySignIn } from '../../passkeys/usePasskeySignIn';
 import { useToast } from '../../components/Toast';
@@ -198,13 +199,18 @@ function SignInForm({ next, reason }: SignInPageProps) {
       return;
     }
     passkey.resume();
-    if (outcome.kind === 'unsupported') return goToIdentityPage({ mode: 'signin', locale: language, next: next ? safeNext(next) : undefined });
+    if (outcome.kind === 'unsupported') {
+      reportCeremony({ outcome: 'fallback_used', reason: 'related_origins' });
+      return goToIdentityPage({ mode: 'signin', locale: language, next: next ? safeNext(next) : undefined });
+    }
     if (outcome.kind === 'cancelled') {
+      reportCeremony({ outcome: 'cancelled' });
       setOlderLine(passkey.supported);
       if (cancels.current.cancel()) emailRef.current?.focus();
       return;
     }
     cancels.current.reset();
+    reportCeremony({ outcome: 'failed', reason: failureReason(outcome.code) });
     setBanner(isRefusal(outcome.code) ? { kind: 'passkeyInvalid' } : { kind: 'unreachable' });
   }
 
@@ -314,6 +320,8 @@ function SignInForm({ next, reason }: SignInPageProps) {
   const pending = signIn.isPending || passkey.pending || barmajiyatBusy;
   /** BAR-38 (ADR-720): Barmajiyat is the main button; the MTB3A form stays below it, and passkey and Malafat become quiet links. */
   const barmajiyat = doors.barmajiyatSignIn === true;
+  // BAR-77: the passkey service's kill switch (`GET /v1/config`, read by the API) hides the Passkey link; the other ways in stay.
+  const passkeyLink = doors.barmajiyatPasskeyDoor !== false && (passkey.supported || inPlace);
   // MUT-460 (design 2A): an operator arriving from the digest signs in with the passkey first; it also opens their step-up.
   const passkeyFirst = passkey.supported && isOperatorPath(safeNext(next));
   const passkeyButton = passkey.supported && (
@@ -456,9 +464,9 @@ function SignInForm({ next, reason }: SignInPageProps) {
           </>
         )}
 
-        {barmajiyat && (passkey.supported || inPlace || doors.malafatSignIn) && (
+        {barmajiyat && (passkeyLink || doors.malafatSignIn) && (
           <p className="hp-help">
-            {(passkey.supported || inPlace) && (
+            {passkeyLink && (
               <button
                 type="button"
                 className="hp-link-button press"
@@ -473,12 +481,12 @@ function SignInForm({ next, reason }: SignInPageProps) {
                 {t('hosted.barmajiyat.quiet.passkey')}
               </button>
             )}
-            {(passkey.supported || inPlace) && doors.malafatSignIn && <span aria-hidden="true"> · </span>}
+            {passkeyLink && doors.malafatSignIn && <span aria-hidden="true"> · </span>}
             {doors.malafatSignIn && <Link to="/malafat">{t('hosted.barmajiyat.quiet.malafat')}</Link>}
           </p>
         )}
 
-        {barmajiyat && inPlace && olderLine && passkey.supported && (
+        {barmajiyat && passkeyLink && inPlace && olderLine && passkey.supported && (
           <p className="hp-help">
             <button
               type="button"
@@ -486,6 +494,7 @@ function SignInForm({ next, reason }: SignInPageProps) {
               disabled={pending}
               onClick={() => {
                 setBanner(null);
+                reportCeremony({ outcome: 'fallback_used', reason: 'older_passkey' });
                 void passkey.start();
               }}
             >

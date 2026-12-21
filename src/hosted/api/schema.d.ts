@@ -4118,6 +4118,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/identity/passkey-ceremony": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The portal reports a passkey sign-in that did not finish (BAR-77)
+         * @description Sends passkey_sign_in_cancelled, passkey_sign_in_unfinished or passkey_fallback_used to analytics with a coarse browser family and nothing else: no account, no address, no token. Same-site portal calls only. 204 always, whether or not analytics is on.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PasskeyCeremonyReport"];
+                };
+            };
+            responses: {
+                /** @description Noted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/{profileId}/accountants": {
         parameters: {
             query?: never;
@@ -72870,6 +72929,10 @@ export interface components {
                 ownPassword: boolean;
                 trialPrompt: components["schemas"]["TrialPrompt"];
                 passkeyPrompt: components["schemas"]["PasskeyPrompt"];
+                identity?: {
+                    passkeys: number | null;
+                    passkeyDoor: boolean;
+                };
                 status: components["schemas"]["UserStatus"];
                 closure: components["schemas"]["AccountClosure"];
                 features: string[];
@@ -73569,6 +73632,7 @@ export interface components {
             recovery: boolean;
             malafatSignIn: boolean;
             barmajiyatSignIn?: boolean;
+            barmajiyatPasskeyDoor?: boolean;
             barmajiyatLinkCode?: boolean;
             signInCode: boolean;
             starterPlan: boolean;
@@ -73819,6 +73883,20 @@ export interface components {
             timezone: string;
             acceptedTermsVersion?: string;
             partnerCode?: string;
+        };
+        PasskeyCeremonyReport: {
+            /** @enum {string} */
+            outcome: "cancelled";
+        } | {
+            /** @enum {string} */
+            outcome: "failed";
+            /** @enum {string} */
+            reason: "refused" | "network" | "timeout" | "other";
+        } | {
+            /** @enum {string} */
+            outcome: "fallback_used";
+            /** @enum {string} */
+            reason: "related_origins" | "older_passkey";
         };
         AccountantGrant: {
             /** Format: uuid */

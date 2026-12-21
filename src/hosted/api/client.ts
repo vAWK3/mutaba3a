@@ -1179,6 +1179,8 @@ export const api = {
   malafatOffice: (tenant: string, signal?: AbortSignal) => request<Schemas['MalafatOffice']>('GET', '/v1/auth/malafat/office', { query: { tenant }, signal }),
   /** MUT-596: the result code Malafat's return carries in the fragment; single use. A signed_in answer sets the session cookie. */
   /** BAR-38: the Barmajiyat page's ID token for an MTB3A session: signed_in, or needs_link with what the link screens show. */
+  /** BAR-77: a passkey sign-in that did not finish, for analytics (enums only). 204. */
+  passkeyCeremony: (report: Schemas['PasskeyCeremonyReport']) => request<void>('POST', '/v1/auth/identity/passkey-ceremony', { body: report }),
   identitySignIn: (idToken: string) => request<IdentityState>('POST', '/v1/auth/identity', { body: { idToken, client: 'web' } }),
   identityLink: (body: { idToken: string; email: string; password?: string; code?: string }) => request<IdentityState>('POST', '/v1/auth/identity/link', { body: { ...body, client: 'web' } }),
   identityLinkCode: (idToken: string, email: string) => request<{ sent: true; resendAfterSeconds: number }>('POST', '/v1/auth/identity/link/code', { body: { idToken, email, client: 'web' } }),

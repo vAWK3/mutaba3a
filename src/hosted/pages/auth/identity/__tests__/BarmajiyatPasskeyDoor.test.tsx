@@ -107,3 +107,68 @@ describe('where it cannot run in place', () => {
     expect(door.signIn).not.toHaveBeenCalled();
   });
 });
+
+/** BAR-77: the kill switch, and what the portal reports when the ceremony does not finish. */
+const CEREMONY = '/v1/auth/identity/passkey-ceremony';
+const reportsOf = (api: ReturnType<typeof stubApi>) => api.calls.filter((c) => c.url.pathname === CEREMONY).map((c) => c.body);
+
+describe('the kill switch (BAR-77)', () => {
+  it('hides the Passkey link when the passkey service says the door is off, and keeps the other ways', async () => {
+    stubApi(routes({ 'GET /v1/self-service': () => ok({ ...DOORS, barmajiyatPasskeyDoor: false }) }));
+    renderPortal('/sign-in');
+    expect(await screen.findByRole('button', { name: /Continue with Barmajiyat/ })).toBeInTheDocument();
+    expect(await screen.findByLabelText('Email')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Passkey' })).toBeNull();
+  });
+
+  it('shows the link when the switch is on or absent', async () => {
+    stubApi(routes({ 'GET /v1/self-service': () => ok({ ...DOORS, barmajiyatPasskeyDoor: true }) }));
+    renderPortal('/sign-in');
+    expect(await passkeyLink()).toBeInTheDocument();
+  });
+});
+
+describe('what the portal reports (BAR-77)', () => {
+  it('reports a cancel, with nothing else', async () => {
+    door.signIn.mockResolvedValue({ kind: 'cancelled' });
+    const api = stubApi(routes({ [`POST ${CEREMONY}`]: () => ok(null, 204) }));
+    const { user } = renderPortal('/sign-in');
+    await user.click(await passkeyLink());
+    await waitFor(() => expect(reportsOf(api)).toEqual([{ outcome: 'cancelled' }]));
+  });
+
+  it('reports a failure by reason: refused and network', async () => {
+    door.signIn.mockResolvedValueOnce({ kind: 'failed', code: 'PASSKEY_REFUSED' }).mockResolvedValueOnce({ kind: 'failed', code: 'NETWORK' });
+    const api = stubApi(routes({ [`POST ${CEREMONY}`]: () => ok(null, 204) }));
+    const { user } = renderPortal('/sign-in');
+    await user.click(await passkeyLink());
+    await waitFor(() => expect(reportsOf(api)).toHaveLength(1));
+    await user.click(screen.getByRole('button', { name: 'Passkey' }));
+    await waitFor(() => expect(reportsOf(api)).toEqual([{ outcome: 'failed', reason: 'refused' }, { outcome: 'failed', reason: 'network' }]));
+  });
+
+  it('reports the fallbacks: the Barmajiyat page, and the older MTB3A passkey', async () => {
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign, origin: 'https://portal.example.test' });
+    door.signIn.mockResolvedValueOnce({ kind: 'unsupported' });
+    const api = stubApi(routes({ [`POST ${CEREMONY}`]: () => ok(null, 204), 'POST /v1/passkey-challenges': () => ok(CHALLENGE, 201) }));
+    const first = renderPortal('/sign-in');
+    await first.user.click(await passkeyLink());
+    await waitFor(() => expect(reportsOf(api)).toEqual([{ outcome: 'fallback_used', reason: 'related_origins' }]));
+    first.unmount();
+    door.signIn.mockResolvedValueOnce({ kind: 'cancelled' });
+    const second = renderPortal('/sign-in');
+    await second.user.click(await passkeyLink());
+    await second.user.click(await screen.findByRole('button', { name: 'Try your older MTB3A passkey' }));
+    await waitFor(() => expect(reportsOf(api)).toContainEqual({ outcome: 'fallback_used', reason: 'older_passkey' }));
+  });
+
+  it('a report that fails changes nothing for the person', async () => {
+    door.signIn.mockResolvedValue({ kind: 'cancelled' });
+    stubApi(routes({ [`POST ${CEREMONY}`]: () => fail(500, 'INTERNAL') }));
+    const { user } = renderPortal('/sign-in');
+    await user.click(await passkeyLink());
+    expect(await screen.findByRole('button', { name: 'Try your older MTB3A passkey' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
