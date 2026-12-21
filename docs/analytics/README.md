@@ -167,7 +167,7 @@ Four events, epic MUT-579. PostHog carries the top of the funnel only: the hoste
 | `passkey_offer_shown`, `passkey_offer_accepted`, `passkey_offer_dismissed` | portal, the Home card (signed in, consent on) | `offers_left` (three, two, one) on shown |
 
 - The signed-out sign-in page loads no analytics: it reports to the API, which sends the event. Never an account, an address, a uid or a token.
-- PostHog project 304889: dashboard "Barmajiyat sign-in" and the alert "Passkey sign-in success under 85%". The R3 gate "no legacy sign-in for 30 days" reads `signed_in` by `method`.
+- PostHog project 304889: dashboard "Barmajiyat sign-in" and the alert "Passkey sign-in success under 85%" are created after the first release sends these events (docs/operations/before-release.md). The R3 gate "no legacy sign-in for 30 days" reads `signed_in` by `method`.
 
 ## Site leads (MUT-2266, MUT-2268, contract 2.211.0)
 
