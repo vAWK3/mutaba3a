@@ -58,7 +58,9 @@ test('At 3 of 3 businesses, New profile is inert and Change plan beside it opens
   });
 
   await step('Choose New profile', async () => {
-    await youRow(page, '+ New profile').click();
+    await youRow(page, '+ New profile').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog', { name: 'New profile' })).toHaveCount(0);
     await expect(page).not.toHaveURL(/newProfile/);
   });
 
