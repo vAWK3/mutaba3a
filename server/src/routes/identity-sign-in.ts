@@ -3,6 +3,7 @@ import type { Context } from 'hono';
 import { setCookie } from 'hono/cookie';
 import type { AppEnv, SessionSettings } from '../auth/middleware.js';
 import { isSamePortalOrigin, requestClientIp, sessionCookieName, sessionLifetime, type SignInThrottle } from '../auth/sessions.js';
+import { browserFamilyOf } from '../analytics/sign-in-events.js';
 import { beginOrIssue, invalidCredentials, verifyPassword } from '../auth/sign-in.js';
 import type { TwoFactorFlow } from '../auth/two-factor-flow.js';
 import { normalizeEmail, type PasswordHasher } from '../auth/users.js';
@@ -37,6 +38,7 @@ export const IDENTITY_SIGN_IN_ENDPOINTS: ReadonlySet<string> = new Set([
   'POST /v1/auth/identity/link',
   'POST /v1/auth/identity/link/code',
   'POST /v1/auth/identity/signup',
+  'POST /v1/auth/identity/passkey-ceremony',
 ]);
 
 export interface IdentitySignInRouteOptions {
@@ -55,6 +57,14 @@ export interface IdentitySignInRouteOptions {
 
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 const ClientSchema = z.enum(['web', 'app']).default('web');
+/** BAR-77: a passkey sign-in the portal could not finish, reported so PostHog can count it (the service sees only the ends it handles). */
+const CeremonyReportSchema = z
+  .discriminatedUnion('outcome', [
+    z.object({ outcome: z.literal('cancelled') }).strict(),
+    z.object({ outcome: z.literal('failed'), reason: z.enum(['refused', 'network', 'timeout', 'other']) }).strict(),
+    z.object({ outcome: z.literal('fallback_used'), reason: z.enum(['related_origins', 'older_passkey']) }).strict(),
+  ])
+  .openapi('PasskeyCeremonyReport');
 const IdTokenSchema = z.string().min(20).max(8192).openapi({ description: 'The Barmajiyat Identity (Firebase Auth) ID token' });
 const SignInRequestSchema = z.object({ idToken: IdTokenSchema, client: ClientSchema }).openapi('IdentitySignInRequest');
 const LinkRequestSchema = z
@@ -118,9 +128,9 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
   const usable = (user: UserRecord | null): user is UserRecord => user !== null && user.status === 'ACTIVE';
   // ADR-720: an account may have no password anyone holds (made from a Barmajiyat account); the link, not a password, is its way in.
 
-  async function signedIn(c: Context<AppEnv>, kind: 'web' | 'app', user: UserRecord) {
+  async function signedIn(c: Context<AppEnv>, kind: 'web' | 'app', user: UserRecord, claims: IdentityClaims) {
     const sessionKind = kind === 'app' ? 'device' : 'cookie';
-    const { user: person, token } = await beginOrIssue(c, signInDeps, user, { sessionKind, method: 'identity' }, sessionLifetime(sessionKind, settings));
+    const { user: person, token } = await beginOrIssue(c, signInDeps, user, { sessionKind, method: 'identity', ...(claims.authMethod === 'passkey' ? { identityPasskey: true } : {}) }, sessionLifetime(sessionKind, settings));
     if (kind === 'web') setCookie(c, cookieName, token, { ...cookieOptions, maxAge: settings.absoluteHours * 3600 });
     const me = await buildMeFor(c, store, person, terms, c.get('now')());
     return { state: 'signed_in' as const, me, ...(kind === 'app' ? { token } : {}) };
@@ -155,7 +165,7 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
       }
       const user = await store.users.getById(link.userId);
       if (!usable(user)) throw invalidCredentials();
-      return c.json(await signedIn(c, body.client, user), 200);
+      return c.json(await signedIn(c, body.client, user, claims), 200);
     },
   );
 
@@ -212,7 +222,7 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
           reason: linked.reason === 'UID_TAKEN' ? 'IDENTITY_UID_TAKEN' : 'ACCOUNT_ALREADY_LINKED',
         });
       }
-      return c.json(await signedIn(c, body.client, user), 200);
+      return c.json(await signedIn(c, body.client, user, claims), 200);
     },
   );
 
@@ -324,7 +334,33 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
         : [];
       const linked = await store.barmajiyatIdentities.link({ uid: claims.uid, userId: created.user.id, proof: 'EMAIL', at: now, audit });
       if (!linked.linked) throw new ApiError('CONFLICT', 'This Barmajiyat account is already connected to an MTB3A account', { reason: 'ALREADY_LINKED' });
-      return c.json(await signedIn(c, body.client, created.user), 200);
+      return c.json(await signedIn(c, body.client, created.user, claims), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/auth/identity/passkey-ceremony',
+      tags: ['Sign in with Barmajiyat'],
+      summary: 'The portal reports a passkey sign-in that did not finish (BAR-77)',
+      description: 'Sends passkey_sign_in_cancelled, passkey_sign_in_failed or passkey_fallback_used to analytics with a coarse browser family and nothing else: no account, no address, no token. Same-site portal calls only. 204 always, whether or not analytics is on.',
+      security: [],
+      request: { body: { required: true, content: { 'application/json': { schema: CeremonyReportSchema } } } },
+      responses: { 204: { description: 'Noted' }, 403: errorResponse('CROSS_SITE_REQUEST'), 429: errorResponse('RATE_LIMITED') },
+    }),
+    async (c) => {
+      const body = c.req.valid('json');
+      await guard(c, 'web');
+      const browser_family = browserFamilyOf(c.req.header('user-agent'));
+      const events = c.get('serverEventSink');
+      try {
+        if (body.outcome === 'cancelled') events.emit('passkey_sign_in_cancelled', { browser_family });
+        else events.emit(body.outcome === 'failed' ? 'passkey_sign_in_failed' : 'passkey_fallback_used', { reason: body.reason, browser_family });
+      } catch {
+        // Analytics never fails the portal.
+      }
+      return c.body(null, 204);
     },
   );
 

@@ -1,3 +1,5 @@
+import { loggedServerEvents, type ServerEvents } from './analytics/server-events.js';
+import type { PasskeyServiceClient } from './identity/passkey-client.js';
 import { validationDetails } from './auth/common-passwords.js';
 import { PeriodClosed } from './close/period.js';
 import { randomUUID } from 'node:crypto';
@@ -21,6 +23,10 @@ export interface ApiShellDependencies {
   billingGate?: boolean;
   /** MUT-370 (D9): whether this server offers passkeys (WEBAUTHN_RP_ID set). Absent = off (the portal's local mode). */
   passkeys?: boolean;
+  /** BAR-77: the passkey service client; absent = none. */
+  passkeyService?: PasskeyServiceClient | null;
+  /** BAR-77: the sink of the API's own analytics events (signed_in, passkey_sign_in_*); absent = a log line. */
+  serverEventSink?: ServerEvents;
   /** MUT-474: a dev server's owned-profile cap (QA_MAX_OWNED_PROFILES). Absent = the product limit. */
   maxOwnedProfiles?: number | undefined;
   /** MUT-559 (ACCOUNTANT_ACCESS): whether /v1/me lists `clients`. Absent = off (the portal's local mode). */
@@ -182,6 +188,8 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('now', now);
     c.set('billingGate', deps.billingGate ?? false);
     c.set('passkeys', deps.passkeys ?? false);
+    c.set('passkeyService', deps.passkeyService ?? null);
+    c.set('serverEventSink', deps.serverEventSink ?? loggedServerEvents(logger));
     c.set('twoFactorIssuingGate', deps.twoFactorIssuingGate ?? false);
     c.set('invoicingForAll', deps.invoicingForAll ?? false);
     c.set('agentAccessForAll', deps.agentAccessForAll ?? false);

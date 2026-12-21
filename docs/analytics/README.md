@@ -157,6 +157,18 @@ Four events, epic MUT-579. PostHog carries the top of the funnel only: the hoste
 - **Helpers (portal):** `trackPartnerLinkOpened()`, `trackPartnerSignupAttributed(referred)`, `trackPartnerPageViewed()`, `trackPartnerLinkCopied(method)` in `src/hosted/analytics/portalAnalytics.ts`. The UI tickets (MUT-1019, MUT-583, MUT-584) only call them; the phone's `guardEvent()` allowlist gains the three phone events with MUT-584.
 - **Dashboard:** "Partner funnel" in PostHog project 304889 (test accounts filtered): link to checkout, sign-up to checkout referred vs organic (breakdown by `referred`, first touch), links opened and sign-ups, Partner area use. The cookieless events do not join a later consented ID, so the link-to-checkout steps only match within PostHog's daily cookieless hash; paid truth is the server report.
 
+## Barmajiyat sign-in and the passkey (BAR-77, contract 2.216.0)
+
+| Event | Where | Properties |
+|---|---|---|
+| `signed_in` | API, where a session is made (`serverEvents`) | `method` (password, passkey_legacy, barmajiyat, barmajiyat_passkey, malafat, email_code), `client` (web, app) |
+| `passkey_sign_in_success` | API, with `signed_in` when a passkey was the way in | `method`, `client`, `browser_family` |
+| `passkey_sign_in_cancelled`, `passkey_sign_in_failed`, `passkey_fallback_used` | API, from the portal's `POST /v1/auth/identity/passkey-ceremony` (`serverEvents`) | `reason` (failed: refused, network, timeout, other; fallback: related_origins, older_passkey), `browser_family` |
+| `passkey_offer_shown`, `passkey_offer_accepted`, `passkey_offer_dismissed` | portal, the Home card (signed in, consent on) | `offers_left` (three, two, one) on shown |
+
+- The signed-out sign-in page loads no analytics: it reports to the API, which sends the event. Never an account, an address, a uid or a token.
+- PostHog project 304889: dashboard "Barmajiyat sign-in" and the alert "Passkey sign-in success under 85%". The R3 gate "no legacy sign-in for 30 days" reads `signed_in` by `method`.
+
 ## Site leads (MUT-2266, MUT-2268, contract 2.211.0)
 
 | Step | Where | Properties |

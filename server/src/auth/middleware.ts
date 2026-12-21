@@ -1,3 +1,5 @@
+import type { ServerEvents } from '../analytics/server-events.js';
+import type { PasskeyServiceClient } from '../identity/passkey-client.js';
 import type { UsagePlan } from '../usage/kinds.js';
 import type { Context, MiddlewareHandler } from 'hono';
 import { getCookie } from 'hono/cookie';
@@ -135,6 +137,9 @@ export type AppEnv = {
     partnerProgram: boolean;
     /** MUT-370 (D9): whether this server offers passkeys (app-shell.ts, from WEBAUTHN_RP_ID); /v1/me's suggestion reads it. */
     passkeys: boolean;
+    /** BAR-77: the passkey service client (count by uid, kill switch); null = none configured. */
+    serverEventSink: ServerEvents;
+    passkeyService: PasskeyServiceClient | null;
     /** MUT-474: a dev server's owned-profile cap (app-shell.ts, from QA_MAX_OWNED_PROFILES); unset = the product limit. */
     maxOwnedProfiles: number | undefined;
     /** MUT-559 (app-shell.ts, from ACCOUNTANT_ACCESS): whether /v1/me lists the person's `clients`. */

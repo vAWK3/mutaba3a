@@ -308,6 +308,19 @@ components:
               $ref: "#/components/schemas/TrialPrompt"
             passkeyPrompt:
               $ref: "#/components/schemas/PasskeyPrompt"
+            identity:
+              type: object
+              properties:
+                passkeys:
+                  type: integer
+                  nullable: true
+                  minimum: 0
+                passkeyDoor:
+                  type: boolean
+              required:
+                - passkeys
+                - passkeyDoor
+              additionalProperties: false
             status:
               $ref: "#/components/schemas/UserStatus"
             closure:
@@ -2277,6 +2290,8 @@ components:
           type: boolean
         barmajiyatSignIn:
           type: boolean
+        barmajiyatPasskeyDoor:
+          type: boolean
         barmajiyatLinkCode:
           type: boolean
         signInCode:
@@ -2841,6 +2856,49 @@ components:
         - idToken
         - defaultCurrency
         - timezone
+    PasskeyCeremonyReport:
+      oneOf:
+        - type: object
+          properties:
+            outcome:
+              type: string
+              enum:
+                - cancelled
+          required:
+            - outcome
+          additionalProperties: false
+        - type: object
+          properties:
+            outcome:
+              type: string
+              enum:
+                - failed
+            reason:
+              type: string
+              enum:
+                - refused
+                - network
+                - timeout
+                - other
+          required:
+            - outcome
+            - reason
+          additionalProperties: false
+        - type: object
+          properties:
+            outcome:
+              type: string
+              enum:
+                - fallback_used
+            reason:
+              type: string
+              enum:
+                - related_origins
+                - older_passkey
+          required:
+            - outcome
+            - reason
+          additionalProperties: false
     AccountantGrant:
       type: object
       properties:
@@ -48662,6 +48720,34 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/auth/identity/passkey-ceremony:
+    post:
+      tags:
+        - Sign in with Barmajiyat
+      summary: The portal reports a passkey sign-in that did not finish (BAR-77)
+      description: "Sends passkey_sign_in_cancelled, passkey_sign_in_failed or passkey_fallback_used to analytics with a coarse browser family and nothing else: no account, no address, no token. Same-site portal calls only. 204 always, whether or not analytics is on."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasskeyCeremonyReport"
+      responses:
+        "204":
+          description: Noted
+        "403":
+          description: CROSS_SITE_REQUEST
           content:
             application/json:
               schema:

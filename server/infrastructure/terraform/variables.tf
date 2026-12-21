@@ -1278,3 +1278,15 @@ variable "malafat_service_token_secret" {
   type        = string
   default     = ""
 }
+
+variable "passkey_service_url" {
+  description = "BAR-77 (ADR-720, ADR-721): the passkey service's base URL (barmajiyat-platform/services/passkey on Cloud Run). With passkey_service_secret it sets PASSKEY_SERVICE_URL: /v1/me says `identity.passkeys` so the passkey offer never shows to an account that has one, and the sign-in doors read the service's kill switch. Empty (default) = neither: the offer is hidden for linked accounts and the door stays on. Needs identity_project_id to matter."
+  type        = string
+  default     = ""
+}
+
+variable "passkey_service_secret" {
+  description = "BAR-77: the id of the EXISTING Secret Manager secret holding this server's key for the passkey service (the raw secret; the service holds its SHA-256 under the app name mtb3a). Created by hand, only referenced here. Empty (default) = no passkey service."
+  type        = string
+  default     = ""
+}
