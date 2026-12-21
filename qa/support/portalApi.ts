@@ -1215,6 +1215,11 @@ export interface PaidSeed {
   gift?: { used?: boolean; running?: 'documents' | 'scans' };
   /** MUT-734: a change already scheduled for the period end. */
   scheduled?: { plan: 'starter' | 'solo' | 'business'; kind: 'DOWNGRADE' | 'TO_STARTER' };
+  /**
+   * BAR-76: the server's PAID_BUSINESS_CAPS on: /v1/me `limits.businesses` names the count, and a change down below the
+   * businesses owned is refused (409 PLAN_LIMIT {used, cap}) instead of asking which stay active. Off by default (MUT-734).
+   */
+  businessCaps?: boolean;
 }
 
 /** MUT-734: the ladder the fake's plan changes rank by (ADR-275 RANK). */
@@ -1897,7 +1902,7 @@ export class FakeApi {
       ...(this.receiptAi ? { receiptAi: this.receiptAiState() } : {}),
       ...(this.booksCheck ? { booksCheck: { access: this.booksCheck.access } } : {}),
       ...(this.starter ? { plan: this.starterPlan() } : {}),
-      ...(this.paid ? { plan: this.paidPlan(), limits: { ...body.limits, maxOwnedProfiles: PAID_CAPS[this.paid.plan].businesses + 1 } } : {}),
+      ...(this.paid ? { plan: this.paidPlan(), limits: { ...body.limits, maxOwnedProfiles: PAID_CAPS[this.paid.plan].businesses + 1, ...(this.paid.businessCaps ? { businesses: { owned: this.ownedBusinesses().length, cap: PAID_CAPS[this.paid.plan].businesses, plan: this.paid.plan } } : {}) } } : {}),
       // MUT-731: the server publishes Starter's one business plus the personal profile as the owned-profile cap (me.ts).
       ...(this.starter && !this.starter.cancelled ? { limits: { ...body.limits, maxOwnedProfiles: Math.min(body.limits.maxOwnedProfiles, 2) } } : {}),
       profiles: body.profiles.map((p) => {
@@ -2216,6 +2221,10 @@ export class FakeApi {
       });
     }
     // MUT-734: Change plan: the preview, the change (up applied now, down scheduled), and Undo.
+    if (e.method === 'POST' && id === 'plan-change') {
+      const refused = this.belowCount(((e.body ?? {}) as { plan: 'starter' | 'solo' | 'business' | 'firm' }).plan);
+      if (refused) return refused;
+    }
     if (e.method === 'POST' && id === 'plan-change' && sub === 'preview') return json(this.planChangePreview(((e.body ?? {}) as { plan: 'starter' | 'solo' | 'business' | 'firm' }).plan));
     if (e.method === 'POST' && id === 'plan-change' && !sub) {
       const body = (e.body ?? {}) as { plan: 'starter' | 'solo' | 'business' | 'firm'; activeBusinessIds?: string[] };
@@ -2255,6 +2264,21 @@ export class FakeApi {
       return json({ cap: PAID_CAPS[p.plan].businesses, active: p.businesses.active, readOnly: p.businesses.readOnly, mustChoose: false });
     }
     return null;
+  }
+
+  /** The person's own businesses, as the plan counts them. */
+  private ownedBusinesses() {
+    return this.profiles.filter((s) => s.stub.owned && s.stub.type === 'BUSINESS');
+  }
+
+  /** BAR-76: with `businessCaps`, a change down below the businesses owned is 409 PLAN_LIMIT, as the server answers it. */
+  private belowCount(plan: 'starter' | 'solo' | 'business' | 'firm') {
+    const p = this.paid!;
+    if (!p.businessCaps || (plan !== 'starter' && PLAN_RANK[plan] > PLAN_RANK[p.plan])) return null;
+    const cap = plan === 'starter' ? 1 : PAID_CAPS[plan].businesses;
+    const used = this.ownedBusinesses().length;
+    if (used <= cap) return null;
+    return json({ error: { code: 'PLAN_LIMIT', message: 'limit', details: { limit: 'businesses', plan, nextPlan: null, canUpgrade: false, used, cap } } }, 409);
   }
 
   /** MUT-734: POST /v1/billing/plan-change/preview, as the server answers it (the proration fixed for QA). */

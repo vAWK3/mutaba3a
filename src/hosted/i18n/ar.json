@@ -3170,6 +3170,7 @@
         "title": "هذا الشهر",
         "documents": "{used} من {cap} مستندات",
         "scans": "{used} من {cap} مسحًا",
+        "businesses": "{used} من {cap} ملفات تجارية",
         "thisMonth": "{usage} هذا الشهر",
         "resets": "يبدأ العدّ من جديد في {date}",
         "documentsLeft": {
@@ -3325,6 +3326,14 @@
           "changed": "تحدّث المبلغ",
           "chooseBusinesses": "اختر الأنشطة التي تبقى فعّالة",
           "failed": "تعذّر تغيير برنامج الاشتراك"
+        },
+        "businessesOwned": {
+          "zero": "ليس لديك ملفات تجارية",
+          "one": "لديك ملف تجاري واحد",
+          "two": "لديك ملفان تجاريان",
+          "few": "لديك {count} ملفات تجارية",
+          "many": "لديك {count} ملفًا تجاريًا",
+          "other": "لديك {count} ملف تجاري"
         }
       },
       "accountantTrial": {

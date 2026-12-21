@@ -615,10 +615,12 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
   - **The gift screens:** the portal's gift notice and held-request retry (MUT-733 portal, merged 2026-11-28), and phone 0.3.0 with the gift sheet (MUT-706, merged) **live in both stores**. Older phone builds would show a hard cap where a gift was due.
 - **Operator steps:**
   1. The live restricted key adds Write on Subscription Schedules.
-  2. Before `paid_business_caps`: `npm run billing:uncovered` and Operator › Usage for Solo, Business and Firm payers over their count. They will be asked to pick.
+  2. Before `paid_business_caps`: `npm run billing:uncovered` and Operator › Usage for Solo, Business and Firm payers over their count. BAR-76 (API 1.507.0-bar76): they keep every business open and can't add one (no pick, nothing read-only); a change down below their count is refused (409 `PLAN_LIMIT`).
 - **tfvars:** `paid_business_caps = true` and `paid_hard_caps = true`.
 - **Check:**
-  - A Solo payer's second business answers 409 `PLAN_LIMIT` `businesses`.
+  - A Solo payer's second business answers 409 `PLAN_LIMIT` `businesses`. BAR-76: a Firm payer can own six businesses beside Personal (the flat six-profile cap no longer applies to a payer the plan caps); co-owned and Malafat-covered businesses don't count; `/v1/me` `limits.businesses` reads `{owned, cap, plan}`.
+  - BAR-76: a Business payer with two businesses previewing Solo gets 409 `PLAN_LIMIT` (`used` 2, `cap` 1); the portal's Change plan shows the count.
+  - BAR-76: the portal's New profile row reads "N of C businesses"; at the count it is inert with Change plan beside it. The phone keeps the MUT-731 limit sheet (no link, no price); it reads `limits.maxOwnedProfiles`, now the plan's count plus Personal and Malafat-covered businesses.
   - A Solo or Business payer at the document cap gets 409 `PLAN_LIMIT` with `gift: 'available'` once. After the gift the meter lifts until the 1st.
   - Firm is never refused.
 

@@ -7,6 +7,7 @@ import { useToast } from '../components/Toast';
 import { formatInstant } from '../format/dates';
 import { ME_KEY } from '../session/me';
 import { BILLING_KEY } from './billingQueries';
+import { planLimitOf } from './planUsage';
 
 /**
  * MUT-734: change plan from Billing (server half ADR-291). Up now with Stripe's proration, down at the period end, to
@@ -48,7 +49,7 @@ export const planChangePreviewQuery = (plan: PlanChangeTarget) =>
     retry: false,
   });
 
-export type ChangeFailure = 'declined' | 'changed' | 'chooseBusinesses' | 'failed';
+export type ChangeFailure = 'declined' | 'changed' | 'chooseBusinesses' | 'businesses' | 'failed';
 
 /** What a refused confirm means on screen: the card, a stale preview (preview again), the pick, or anything else. */
 export function changeFailureOf(error: unknown): ChangeFailure | null {
@@ -58,6 +59,8 @@ export function changeFailureOf(error: unknown): ChangeFailure | null {
   if (reason === 'PAYMENT_FAILED') return 'declined';
   if (reason === 'PREVIEW_EXPIRED' || reason === 'AMOUNT_CHANGED') return 'changed';
   if (reason === 'ACTIVE_BUSINESSES_REQUIRED') return 'chooseBusinesses';
+  // BAR-76: a change down below the businesses owned (PAID_BUSINESS_CAPS on); the pane shows the count.
+  if (planLimitOf(error)?.limit === 'businesses') return 'businesses';
   return 'failed';
 }
 

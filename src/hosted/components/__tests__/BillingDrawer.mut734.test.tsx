@@ -186,3 +186,16 @@ describe('Cancel → Move to Starter (AC8)', () => {
     expect(within(pane).getByRole('button', { name: 'Confirm' })).toBeEnabled();
   });
 });
+
+describe('BAR-76: a change down below the businesses owned', () => {
+  it('is refused with the count; Confirm stays off', async () => {
+    const { user } = portal(`/p/${ORG_B}?billing=true&step=change`, () => billingOn('business'), {
+      'POST /v1/billing/plan-change/preview': () => fail(409, 'PLAN_LIMIT', { limit: 'businesses', plan: 'solo', used: 2, cap: 1, nextPlan: null, canUpgrade: false }),
+    }, 'business');
+    const pane = await screen.findByRole('dialog', { name: 'Change plan' });
+    await user.click(await within(pane).findByRole('radio', { name: /^Solo/ }));
+    const over = await within(pane).findByTestId('change-businesses-over');
+    expect(over).toHaveTextContent('Solo includes 1 business · You have 2 businesses');
+    expect(within(pane).getByTestId('change-confirm')).toBeDisabled();
+  });
+});

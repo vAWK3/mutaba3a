@@ -3947,6 +3947,8 @@ div.hp-msg-row-main { cursor: default; }
 .hp-profile-gear:hover { color: var(--text); }
 .hp-profile-gear:active { background: var(--surface-2); }
 .hp-profile-gear:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* BAR-76: at the plan's business count, New profile is inert and Change plan sits at its inline end (44px target). */
+.hp-new-profile-change { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding-inline: var(--space-4); }
 .hp-sheet[data-leaving='true'] { opacity: 0; transition: opacity 150ms linear; pointer-events: none; }
 
 /* MUT-289: signed out, one slim bar under the top bar: on this device only, then Create account, the phone app,

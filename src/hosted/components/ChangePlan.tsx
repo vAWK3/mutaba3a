@@ -1,7 +1,10 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { useLanguage, useT } from '../../lib/i18n/core';
+import { useTp } from '../../lib/i18n/plural';
+import { trackPlanEvent } from '../analytics/portalAnalytics';
+import { planLimitOf, type PlanLimit } from '../data/planUsage';
 import type { BillingOverview, PlanChangePreview, PlanChangeResult, PlanChangeTarget } from '../api/client';
 import type { Language } from '../../lib/i18n/types';
 import { useLocation } from '@tanstack/react-router';
@@ -52,7 +55,7 @@ export function ChangePlanBody({ billing, flow }: { billing: BillingOverview; fl
   const ladder: PlanChangeTarget[] = ['starter', 'solo', 'business', 'firm'];
   return (
     <div className="hp-billing hp-change-plan" data-testid="change-plan">
-      {flow.failure && <ChangeFailureBanner failure={flow.failure} />}
+      {flow.failure === 'businesses' ? <BusinessesOver limit={planLimitOf(flow.confirm.error)} plan={flow.picked} /> : flow.failure && <ChangeFailureBanner failure={flow.failure} />}
       <div className="hp-change-list" role="radiogroup" aria-labelledby={group}>
         <span id={group} className="sr-only">
           {t('hosted.billing.change.title')}
@@ -91,7 +94,11 @@ function PreviewCard({ flow }: { flow: ChangePlanState }) {
   const limits = useLimitsLine();
   const { language } = useLanguage();
   const data = flow.data;
-  if (flow.preview.isError) return <Banner tone="error" text={t('hosted.billing.states.loadFailed')} />;
+  if (flow.preview.isError) {
+    const over = planLimitOf(flow.preview.error);
+    if (over?.limit === 'businesses') return <BusinessesOver limit={over} plan={flow.picked} />;
+    return <Banner tone="error" text={t('hosted.billing.states.loadFailed')} />;
+  }
   if (!data) return <div className="hp-change-preview hp-billing-skeleton hp-billing-skeleton-headline" aria-busy="true" />;
   const limitsLine = data.plan === 'starter' ? t('hosted.plan.starter.monthly') : limits(data.limits);
   if (data.kind === 'upgrade') {
@@ -128,6 +135,27 @@ function PreviewCard({ flow }: { flow: ChangePlanState }) {
         />
       )}
     </>
+  );
+}
+
+/**
+ * BAR-76 (Basel, edge rules A): a change down to a plan with fewer businesses than the person owns is refused, with the
+ * count: "Solo includes 1 business · You have 2 businesses".
+ */
+function BusinessesOver({ limit, plan }: { limit: PlanLimit | null; plan: PlanChangeTarget | null }) {
+  const t = useT();
+  const tp = useTp();
+  const name = usePlanName();
+  const cap = limit?.cap ?? 0;
+  const owned = limit?.used ?? 0;
+  useEffect(() => {
+    if (plan) trackPlanEvent('plan_cap_reached', { limit: 'businesses', plan, place: 'plan_change' });
+  }, [plan]);
+  if (!plan) return null;
+  return (
+    <div data-testid="change-businesses-over">
+      <Banner tone="info" text={`${t('hosted.planLimit.includes', { plan: name(plan), items: tp('hosted.billing.plans.businesses', cap) })} · ${tp('hosted.billing.change.businessesOwned', owned)}`} />
+    </div>
   );
 }
 
