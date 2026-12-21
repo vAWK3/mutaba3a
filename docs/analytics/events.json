@@ -417,6 +417,21 @@
         "reason": { "type": "enum", "values": ["cancelled", "offline", "other"], "description": "cancelled = the person closed the system sheet (or it timed out); offline = MTB3A couldn't be reached; other = the device or the server refused." }
       }
     },
+    "passkey_offer_shown": {
+      "emitters": ["portal"],
+      "description": "BAR-77 (contract 2.216.0, ADR-720, bar-44-passkey-ux.md rule 4): the Add a passkey card showed on Home after a sign-in on a device that can hold a passkey, for an account with no passkey. Once per card shown.",
+      "properties": {
+        "offers_left": { "type": "enum", "values": ["three", "two", "one"], "description": "How many of the three offers were left when it showed." }
+      }
+    },
+    "passkey_offer_accepted": {
+      "emitters": ["portal"],
+      "description": "BAR-77 (contract 2.216.0): Add a passkey on the card registered one."
+    },
+    "passkey_offer_dismissed": {
+      "emitters": ["portal"],
+      "description": "BAR-77 (contract 2.216.0): Not now on the card; it hides the card for 30 days and spends one of the three offers."
+    },
     "report_viewed": {
       "emitters": ["portal"],
       "description": "MUT-175: Reports was opened, or its period or scope changed (debounced 1 s). MUT-448: also the account-level Glance, told apart by layer. Never amounts, names or profile ids; signed out never sends.",
@@ -3208,6 +3223,46 @@
     }
   },
   "serverEvents": {
+    "signed_in": {
+      "description": "BAR-77 (contract 2.216.0, ADR-720): sent by the API where a session is made, only from a production API (ADR-236), elsewhere a log line. No person profile; never an account, an address or a token. The R3 gate \"no legacy sign-in for 30 days\" counts it.",
+      "properties": {
+        "method": { "type": "enum", "values": ["password", "passkey_legacy", "barmajiyat", "barmajiyat_passkey", "malafat", "email_code"], "description": "password = MTB3A email and password; passkey_legacy = a passkey on mtb3a.com; barmajiyat = Sign in with Barmajiyat; barmajiyat_passkey = the same with a Barmajiyat passkey; malafat = Sign in with Malafat; email_code = a sign-in code mailed to the phone. A sign-in that needed a second step counts as barmajiyat even when its first step was a passkey." },
+        "platform": { "type": "enum", "values": ["web", "app"], "description": "web = a portal cookie session; app = a phone device session." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "passkey_sign_in_success": {
+      "description": "BAR-77 (contract 2.216.0, ADR-721): a passkey was the way in (passkey_legacy or barmajiyat_passkey). Sent with `signed_in`. The success rate under 85% of attempts raises the PostHog alert.",
+      "properties": {
+        "method": { "type": "enum", "values": ["passkey_legacy", "barmajiyat_passkey"], "description": "Which passkey." },
+        "platform": { "type": "enum", "values": ["web", "app"], "description": "web or phone." },
+        "browser_family": { "type": "enum", "values": ["chrome", "safari", "firefox", "edge", "samsung", "other"], "description": "A coarse family from the browser's own name; never a version or a device." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "passkey_sign_in_cancelled": {
+      "description": "BAR-77 (contract 2.216.0): the portal's Passkey sheet was closed or timed out. Reported by the portal to POST /v1/auth/identity/passkey-ceremony.",
+      "properties": {
+        "browser_family": { "type": "enum", "values": ["chrome", "safari", "firefox", "edge", "samsung", "other"], "description": "A coarse family from the browser's own name; never a version or a device." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "passkey_sign_in_unfinished": {
+      "description": "BAR-77 (contract 2.216.0): the portal's Passkey sign-in ended in a failure, not a cancel. Errors themselves go to Sentry.",
+      "properties": {
+        "reason": { "type": "enum", "values": ["refused", "network", "timeout", "other"], "description": "refused = the service did not accept the passkey; network = it could not be reached; timeout = the sheet timed out; other." },
+        "browser_family": { "type": "enum", "values": ["chrome", "safari", "firefox", "edge", "samsung", "other"], "description": "A coarse family from the browser's own name; never a version or a device." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "passkey_fallback_used": {
+      "description": "BAR-77 (contract 2.216.0): after the Passkey link the person was sent another way: the Barmajiyat page (the browser does not honour related origins) or the older MTB3A passkey line.",
+      "properties": {
+        "reason": { "type": "enum", "values": ["related_origins", "older_passkey"], "description": "related_origins = this browser cannot run the Barmajiyat passkey here, so the Barmajiyat page opened; older_passkey = the person tried \"Try your older MTB3A passkey\"." },
+        "browser_family": { "type": "enum", "values": ["chrome", "safari", "firefox", "edge", "samsung", "other"], "description": "A coarse family from the browser's own name; never a version or a device." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
     "customer_reminded": {
       "description": "MUT-2006 (contract 2.204.0, epic MUT-2005): sent by the API when a customer reminder is recorded, only from a production API (ADR-236), elsewhere a log line. No person profile; never the customer, the phone, the text, an amount or a date.",
       "properties": {

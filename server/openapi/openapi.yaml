@@ -308,6 +308,19 @@ components:
               $ref: "#/components/schemas/TrialPrompt"
             passkeyPrompt:
               $ref: "#/components/schemas/PasskeyPrompt"
+            identity:
+              type: object
+              properties:
+                passkeys:
+                  type: integer
+                  nullable: true
+                  minimum: 0
+                passkeyDoor:
+                  type: boolean
+              required:
+                - passkeys
+                - passkeyDoor
+              additionalProperties: false
             status:
               $ref: "#/components/schemas/UserStatus"
             closure:
@@ -2296,6 +2309,8 @@ components:
           type: boolean
         barmajiyatSignIn:
           type: boolean
+        barmajiyatPasskeyDoor:
+          type: boolean
         barmajiyatLinkCode:
           type: boolean
         signInCode:
@@ -2860,6 +2875,49 @@ components:
         - idToken
         - defaultCurrency
         - timezone
+    PasskeyCeremonyReport:
+      oneOf:
+        - type: object
+          properties:
+            outcome:
+              type: string
+              enum:
+                - cancelled
+          required:
+            - outcome
+          additionalProperties: false
+        - type: object
+          properties:
+            outcome:
+              type: string
+              enum:
+                - failed
+            reason:
+              type: string
+              enum:
+                - refused
+                - network
+                - timeout
+                - other
+          required:
+            - outcome
+            - reason
+          additionalProperties: false
+        - type: object
+          properties:
+            outcome:
+              type: string
+              enum:
+                - fallback_used
+            reason:
+              type: string
+              enum:
+                - related_origins
+                - older_passkey
+          required:
+            - outcome
+            - reason
+          additionalProperties: false
     AccountantGrant:
       type: object
       properties:
@@ -38125,6 +38183,43 @@ components:
         - checked
         - drifted
         - byField
+    TeamReconcile:
+      type: object
+      properties:
+        dryRun:
+          type: boolean
+        businesses:
+          type: integer
+          description: Business profiles planned (PERSONAL profiles never are).
+        inSync:
+          type: integer
+        drift:
+          type: integer
+          description: Operations needed (dry run) or sent (apply).
+        changed:
+          type: integer
+        seeded:
+          type: integer
+        skipped:
+          type: integer
+          description: "Businesses left alone: already TEAM, owner changed, or the Team service failed for them."
+        oldestUnmirroredSeconds:
+          type: integer
+          nullable: true
+          description: Age of the oldest dated change the copy was missing.
+        undatedChanges:
+          type: integer
+          description: Changes MTB3A holds no timestamp for (first seed, role change, removal).
+      required:
+        - dryRun
+        - businesses
+        - inSync
+        - drift
+        - changed
+        - seeded
+        - skipped
+        - oldestUnmirroredSeconds
+        - undatedChanges
     DailyCheckinSweepSummary:
       type: object
       properties:
@@ -48681,6 +48776,34 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/auth/identity/passkey-ceremony:
+    post:
+      tags:
+        - Sign in with Barmajiyat
+      summary: The portal reports a passkey sign-in that did not finish (BAR-77)
+      description: "Sends passkey_sign_in_cancelled, passkey_sign_in_unfinished or passkey_fallback_used to analytics with a coarse browser family and nothing else: no account, no address, no token. Same-site portal calls only. 204 always, whether or not analytics is on."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasskeyCeremonyReport"
+      responses:
+        "204":
+          description: Noted
+        "403":
+          description: CROSS_SITE_REQUEST
           content:
             application/json:
               schema:
@@ -85357,6 +85480,45 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: This is off on this server (ONE_BUSINESS_IDENTITY)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/team-reconcile:
+    post:
+      tags:
+        - Sign in with Barmajiyat
+      summary: Bring the Team service copy of every MIRROR business to MTB3A (every 5 minutes; a dry run unless dryRun=false)
+      description: BAR-78 (BAR-46, ADR-711 d3). Idempotent. A business already TEAM is skipped. Counts only. Sentry gets one message when the oldest dated change the copy was missing is over 120 seconds.
+      security:
+        - jobToken: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+            default: "true"
+            description: false writes to the Team service; anything else is a dry run.
+          required: false
+          description: false writes to the Team service; anything else is a dry run.
+          name: dryRun
+          in: query
+      responses:
+        "200":
+          description: The run’s counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamReconcile"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: This is off on this server (TEAM_RECONCILER_ENABLED)
           content:
             application/json:
               schema:

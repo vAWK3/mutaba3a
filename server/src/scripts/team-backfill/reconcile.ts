@@ -39,13 +39,21 @@ export function planReconcile(desired: TeamPlan, actual: TeamState | null): Reco
 export interface ReconcileReport { businesses: number; inSync: number; seeded: number; changed: number; skipped: Array<{ orgId: string; reason: string }>; operations: number }
 
 /** Reads each business's copy, diffs, and (unless `dryRun`) applies. Never throws on one business: it is reported. */
-export async function reconcileAll(client: Pick<TeamClient, 'state' | 'seed' | 'mirrorMember'>, plans: readonly TeamPlan[], dryRun: boolean): Promise<ReconcileReport> {
+export async function reconcileAll(
+  client: Pick<TeamClient, 'state' | 'seed' | 'mirrorMember'>,
+  plans: readonly TeamPlan[],
+  dryRun: boolean,
+  /** BAR-78: sees each business's diff before it is applied (the job dates the oldest unmirrored change from it). */
+  onOps?: (orgId: string, ops: readonly MirrorOp[], actual: TeamState | null) => void,
+): Promise<ReconcileReport> {
   const report: ReconcileReport = { businesses: plans.length, inSync: 0, seeded: 0, changed: 0, skipped: [], operations: 0 };
   for (const desired of plans) {
     try {
-      const diff = planReconcile(desired, await client.state(desired.orgId));
+      const actual = await client.state(desired.orgId);
+      const diff = planReconcile(desired, actual);
       if (diff.kind === 'skip') { report.skipped.push({ orgId: desired.orgId, reason: diff.reason }); continue; }
       if (diff.ops.length === 0) { report.inSync += 1; continue; }
+      onOps?.(desired.orgId, diff.ops, actual);
       report.operations += diff.ops.length;
       if (diff.ops[0]!.op === 'seed') report.seeded += 1; else report.changed += 1;
       if (dryRun) continue;

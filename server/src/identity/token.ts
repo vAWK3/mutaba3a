@@ -13,6 +13,8 @@ export interface IdentityClaims {
   emailVerified: boolean;
   /** When the person last signed in to Identity (`auth_time`); null when the token carries none. */
   authTime: Date | null;
+  /** BAR-77: `passkey` when the token's `auth_method` claim says the person signed in with a Barmajiyat passkey; analytics only. */
+  authMethod?: 'passkey' | 'other';
 }
 
 export interface IdentityVerifier {
@@ -35,6 +37,7 @@ export function createIdentityVerifier(config: { projectId: string; keys?: JWTVe
           email: typeof payload.email === 'string' ? payload.email : null,
           emailVerified: payload.email_verified === true,
           authTime: typeof payload.auth_time === 'number' ? new Date(payload.auth_time * 1000) : null,
+          authMethod: payload.auth_method === 'passkey' ? 'passkey' : 'other',
         };
       } catch {
         return null;
