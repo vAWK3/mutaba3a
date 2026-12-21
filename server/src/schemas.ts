@@ -2214,7 +2214,7 @@ export const MeSchema = z
             plan: z.string().openapi({ description: 'The plan whose count it is (starter, solo, business, firm).' }),
           })
           .optional()
-          .openapi({ description: 'BAR-76: present only where a plan caps the caller’s businesses (Starter; the paid plans with PAID_BUSINESS_CAPS on). Additive since 1.507.0-bar76.' }),
+          .openapi({ description: 'BAR-76: present only where a plan caps the caller’s businesses (Starter; the paid plans with PAID_BUSINESS_CAPS on). Additive since 1.506.0-bar76.' }),
       })
       .openapi('ProfileLimits'),
     /**

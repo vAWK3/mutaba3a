@@ -73161,7 +73161,7 @@ export interface components {
         ProfileLimits: {
             ownedProfiles: number;
             maxOwnedProfiles: number;
-            /** @description BAR-76: present only where a plan caps the caller’s businesses (Starter; the paid plans with PAID_BUSINESS_CAPS on). Additive since 1.507.0-bar76. */
+            /** @description BAR-76: present only where a plan caps the caller’s businesses (Starter; the paid plans with PAID_BUSINESS_CAPS on). Additive since 1.506.0-bar76. */
             businesses?: {
                 /** @description The businesses the caller created that the plan counts: never a co-owned one, the personal profile or a Malafat-covered business. Past `cap` when the person already had more (kept, none added). */
                 owned: number;
