@@ -882,6 +882,7 @@ const envSchema = z.object({
    */
   PASSKEY_SERVICE_URL: z.string().url().optional(),
   PASSKEY_SERVICE_SECRET: z.string().min(16).optional(),
+  /**
    * BAR-78 (BAR-46, ADR-711 d3): the Team service (`barmajiyat-platform/services/team`) and this server's key in its list
    * (`mtb3a.<secret>`). TEAM_RECONCILER_ENABLED turns on the 5-minute MIRROR reconciler job (POST /jobs/v1/team-reconcile);
    * off (the default) it answers 404. On needs both of the others.
