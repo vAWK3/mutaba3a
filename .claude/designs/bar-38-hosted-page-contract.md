@@ -29,3 +29,9 @@ Passkey first, then Google, Apple, then email and password (Basel, 2026-12-20, A
 
 ## Open point for the hosted-page fork
 The passkey service answers CORS only for `brmajiyat.com` origins, so a browser on `app.mtb3a.com` cannot call it. Therefore "Add a passkey" after claiming is a **redirect to the page with `mode=manage&add=passkey`**, which runs the ceremony there and returns `#error=cancelled` or `#done=passkey&state=...`. The portal never calls the passkey service itself.
+
+## Organisations
+- The token is org-less. It carries `uid`, `email`, `email_verified`, `auth_time`, `auth_method` and, when the person passed one on the page, `second_factor` (BAR-51). It names no organisation.
+- The page takes no org parameter. The query string above is complete; an `org` parameter is ignored.
+- The app picks the active org after return, in this order: the org in the URL path, else the last one used on this device, else its own switcher.
+- A personal MTB3A profile is never an org: it has no team, never reaches the Team service and is not listed in another app's switcher (ADR-722, BAR-75).

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TeamClient, TeamClientError } from '../../identity/team-client.js';
 import { inviteRef, planBackfill, teamRoleOf } from '../team-backfill/plan.js';
+import { reconcileAll } from '../team-backfill/reconcile.js';
 
 const NOW = new Date('2026-12-20T10:00:00Z');
 const org = (organizationId: string, profileType: string | null, ownerUserId: string | null = null) => ({ organizationId, profileType, ownerUserId, personalOwnerUserId: null, memberSynced: false, firmEnabled: false });
@@ -92,5 +93,35 @@ describe('TeamClient.state', () => {
     expect(await ok.state('b')).toEqual({ ownerId: 'o', source: 'MIRROR', members: [] });
     const none = new TeamClient({ baseUrl: 'https://t', app: 'mtb3a', secret: 's', fetch: (async () => new Response(JSON.stringify({ error: { code: 'ORG_NOT_FOUND' } }), { status: 404 })) as unknown as typeof fetch });
     expect(await none.state('b')).toBeNull();
+  });
+});
+
+/** BAR-75: personal profiles have no team; nothing that reaches the Team service may carry one. */
+describe('personal profiles never reach the Team service (BAR-75)', () => {
+  const census = {
+    orgs: [org('b1', 'BUSINESS', 'u1'), org('p1', 'PERSONAL', 'u1'), org('p2', 'PERSONAL', 'u2')],
+    memberships: [m('u1', 'b1', 'OWNER'), m('u1', 'p1', 'OWNER'), m('u3', 'p1', 'BOOKKEEPER'), m('u2', 'p2', 'OWNER')],
+    invitations: [{ organizationId: 'p1', email: 'p@x.ps', role: 'BOOKKEEPER', expiresAt: '2026-12-25T00:00:00Z' }],
+  };
+
+  it('planBackfill drops a personal profile even when it has members and a live invitation', () => {
+    const plan = planBackfill(census, new Map(), NOW);
+    expect(plan.plans.map((p) => p.orgId)).toEqual(['b1']);
+    expect(plan.counts.businesses).toBe(1);
+    expect(JSON.stringify(plan)).not.toMatch(/"(p1|p2)"|p@x\.ps/);
+  });
+
+  it('apply and dry run through the reconciler never read, seed or mirror a personal profile', async () => {
+    const touched: string[] = [];
+    const client = {
+      state: async (orgId: string) => { touched.push(orgId); return null; },
+      seed: async (orgId: string) => { touched.push(orgId); return { created: true, changed: true }; },
+      mirrorMember: async (orgId: string) => { touched.push(orgId); return { changed: true }; },
+    };
+    const plan = planBackfill(census, new Map(), NOW);
+    await reconcileAll(client, plan.plans, false);
+    await reconcileAll(client, plan.plans, true);
+    expect(touched.length).toBeGreaterThan(0);
+    expect(touched.filter((id) => id.startsWith('p'))).toEqual([]);
   });
 });
