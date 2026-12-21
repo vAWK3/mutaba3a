@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.509.0-mut2318
+  version: 1.510.0-mut2330
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -47271,7 +47271,7 @@ paths:
       tags:
         - Device sessions
       summary: Sign in from a native app with an emailed code (returns a bearer token) (MUT-618); finishes Create an account (MUT-1044)
-      description: "Send the address and the 6-digit code from POST /v1/device-sign-in-codes. The same IP budget, throttle and lockout as the password sign-in; the session is not step-up stamped. MUT-1044 (ADR-378): a code a create ask mailed to an address with no account creates the account here (ACTIVE on Starter, the address verified, no terms recorded: GET /v1/me asks for them as for anyone whose terms are due), at most 3 a day per client address; `defaultCurrency` and `timezone` set its personal profile (ILS and Asia/Jerusalem when absent). `referred` is in the answer only then, and only while the partner program is on."
+      description: "Send the address and the 6-digit code from POST /v1/device-sign-in-codes. The same IP budget, throttle and lockout as the password sign-in; the session is not step-up stamped. MUT-1044 (ADR-378): a code a create ask mailed to an address with no account creates the account here (ACTIVE on Starter, the address verified), at most 3 a day per client address; `defaultCurrency` and `timezone` set its personal profile (ILS and Asia/Jerusalem when absent). `referred` is in the answer only then, and only while the partner program is on. MUT-2330 (ADR-724): when the ask carried the sign-up screen's `consent`, the terms it named (if still current) are recorded with the account (surface phone, client release from X-App-Build) and marketing_email as ticked (surface from X-App-Platform); otherwise no terms are recorded and GET /v1/me asks for them as for anyone whose terms are due."
       security: []
       requestBody:
         required: true
@@ -48397,8 +48397,8 @@ paths:
     post:
       tags:
         - Device sessions
-      summary: Email me a sign-in code, from the phone app (same answer for every address) (MUT-618); with partnerCode, Create an account (MUT-1044)
-      description: "As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen's budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with. MUT-1045 (ADR-378 §9): with DEVICE_SIGNUP_CAPTCHA on, a create ask also needs `turnstileToken` (action device-signup, from the portal's /device-check page), checked before any budget is spent (403 CHECK_FAILED). A sign-in ask never needs it."
+      summary: Email me a sign-in code, from the phone app (same answer for every address) (MUT-618); with partnerCode (MUT-1044) or consent (MUT-2330), Create an account
+      description: "As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen's budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with. MUT-1045 (ADR-378 §9): with DEVICE_SIGNUP_CAPTCHA on, a create ask also needs `turnstileToken` (action device-signup, from the portal's /device-check page), checked before any budget is spent (403 CHECK_FAILED). A sign-in ask never needs it. MUT-2330 (ADR-724): `consent` without `partnerCode` is the phone's own sign-up: while DEVICE_SIGNUP is open it is a create ask under every guard above (captcha, the 5-a-day network budget, the domain screen, the per-domain and server-wide mail caps, the floor), and the code it mails creates the account at POST /v1/device-sessions/code with the terms and the marketing answer recorded. An address that has an account gets its ordinary sign-in code and the consent is ignored. A `consent.termsVersion` that is not the current terms is 409 TERMS_VERSION_STALE, whatever the address. DEVICE_SIGNUP closed: the ask is a plain sign-in ask."
       security: []
       requestBody:
         required: true

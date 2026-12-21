@@ -480,11 +480,12 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       method: 'post',
       path: DEVICE_SIGN_IN_CODE_PATH,
       tags: ['Device sessions'],
-      summary: 'Email me a sign-in code, from the phone app (same answer for every address) (MUT-618); with partnerCode, Create an account (MUT-1044)',
+      summary: 'Email me a sign-in code, from the phone app (same answer for every address) (MUT-618); with partnerCode (MUT-1044) or consent (MUT-2330), Create an account',
       description:
         'As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. ' +
         'MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen\'s budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with. ' +
-        'MUT-1045 (ADR-378 §9): with DEVICE_SIGNUP_CAPTCHA on, a create ask also needs `turnstileToken` (action device-signup, from the portal\'s /device-check page), checked before any budget is spent (403 CHECK_FAILED). A sign-in ask never needs it.',
+        'MUT-1045 (ADR-378 §9): with DEVICE_SIGNUP_CAPTCHA on, a create ask also needs `turnstileToken` (action device-signup, from the portal\'s /device-check page), checked before any budget is spent (403 CHECK_FAILED). A sign-in ask never needs it. ' +
+        'MUT-2330 (ADR-724): `consent` without `partnerCode` is the phone\'s own sign-up: while DEVICE_SIGNUP is open it is a create ask under every guard above (captcha, the 5-a-day network budget, the domain screen, the per-domain and server-wide mail caps, the floor), and the code it mails creates the account at POST /v1/device-sessions/code with the terms and the marketing answer recorded. An address that has an account gets its ordinary sign-in code and the consent is ignored. A `consent.termsVersion` that is not the current terms is 409 TERMS_VERSION_STALE, whatever the address. DEVICE_SIGNUP closed: the ask is a plain sign-in ask.',
       security: [],
       request: { body: { required: true, content: { 'application/json': { schema: DeviceSignInCodeRequestSchema } } } },
       responses: {
@@ -501,13 +502,16 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       const now = c.get('now')();
       const ip = await ipBudget(c, now, 'sign-in-code');
       const body = c.req.valid('json');
-      checkedConsent(body.consent);
+      const consent = checkedConsent(body.consent);
       const email = normalizeEmail(body.email);
+      // MUT-2330 (ADR-724): a create ask is the partner's (`partnerCode`, MUT-1044) or, while DEVICE_SIGNUP is open, the
+      // phone's own sign-up (`consent`); both pass the same guards below. Neither depends on the address.
+      const createAsk = body.partnerCode !== undefined || (consent !== undefined && deviceSignup);
       // MUT-1045 (ADR-378 §9): with DEVICE_SIGNUP_CAPTCHA on, a create ask passes the bot check first, as POST
       // /v1/signups does, so a request without a passing token never spends a person's budget. A sign-in ask never reads it.
-      if (body.partnerCode !== undefined && options.deviceSignupCaptcha) await botCheck(ip, body.turnstileToken ?? '', 'device-signup');
+      if (createAsk && options.deviceSignupCaptcha) await botCheck(ip, body.turnstileToken ?? '', 'device-signup');
       await addressBudget(c, `sign-in-code:${email}`, now);
-      if (body.partnerCode === undefined) return runBranch(c, startedMs, options.floors.recoveryMs, () => signInCodeBranch({ email, locale: body.locale, now, client: 'app' }));
+      if (!createAsk) return runBranch(c, startedMs, options.floors.recoveryMs, () => signInCodeBranch({ email, locale: body.locale, now, client: 'app' }));
       // MUT-1044 (ADR-378): a create ask. Its own client-address budget and the sign-up screen, both depending only on
       // the request, then the same branch: whether this address has an account shows neither in the answer nor in its
       // timing (the floor runs from before the screen and covers its budget, as POST /v1/signups).
@@ -515,7 +519,7 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       const screenStartedMs = clock.now();
       const screened = await domainScreen().screen(email);
       if (screened.kind === 'refused') throw new ApiError('EMAIL_NOT_ACCEPTED', 'Please use a permanent email address', { reason: screened.reason });
-      const create = { partnerCode: body.partnerCode, domain: { domainClass: screened.domainClass, domainReasons: screened.reasons } };
+      const create: CreateAsk = { partnerCode: body.partnerCode, consent, domain: { domainClass: screened.domainClass, domainReasons: screened.reasons } };
       const floorMs = options.floors.recoveryMs + (options.floors.screenMs ?? 0);
       return runBranch(c, screenStartedMs, floorMs, () => signInCodeBranch({ email, locale: body.locale, now, client: 'app', create }));
     },
@@ -533,7 +537,7 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
     locale: UserLocale | undefined;
     now: Date;
     client: 'portal' | 'app';
-    create?: { partnerCode: string; domain: { domainClass: EmailDomainClass; domainReasons: string[] } };
+    create?: CreateAsk;
   }): Promise<PendingMail | null> {
     const person = await store.users.findByEmail(input.email);
     const suppressed = await store.email.isSuppressed(input.email);
@@ -550,7 +554,7 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       expiresAt,
     });
     // D1: the evidence to revisit the phone's bot check on. Never the address or the code. MUT-1044: and the create asks.
-    logger.info({ client: input.client, mailed: mails || creates, create: input.create !== undefined, creates }, 'sign_in_code.requested');
+    logger.info({ client: input.client, mailed: mails || creates, create: input.create !== undefined, creates, ...(input.create ? { kind: input.create.partnerCode !== undefined ? 'partner' : 'self' } : {}) }, 'sign_in_code.requested');
     if (creates) {
       return {
         sending: send({
@@ -610,8 +614,8 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
    * code that opens no partner link attributes nothing (dropped silently, ADR-374 §10); absent, the address's newest
    * open link hands its own on, as a second web ask does.
    */
-  async function issueDeviceSignupLink(input: { email: string; locale: UserLocale; code: string; at: Date; expiresAt: Date; create: { partnerCode: string; domain: { domainClass: EmailDomainClass; domainReasons: string[] } } }): Promise<void> {
-    const partnerLink = await linkForCode(store, deps.partnerProgram ?? PARTNER_PROGRAM_OFF, input.create.partnerCode);
+  async function issueDeviceSignupLink(input: { email: string; locale: UserLocale; code: string; at: Date; expiresAt: Date; create: CreateAsk }): Promise<void> {
+    const partnerLink = input.create.partnerCode !== undefined ? await linkForCode(store, deps.partnerProgram ?? PARTNER_PROGRAM_OFF, input.create.partnerCode) : null;
     await store.accountSetup.issueSignup({
       email: input.email,
       locale: input.locale,
@@ -620,6 +624,8 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       expiresAt: input.expiresAt,
       ...input.create.domain,
       ...(partnerLink ? { partnerLinkId: partnerLink.id } : {}),
+      // MUT-2330 (ADR-724): the phone's sign-up screen's two boxes; the code sign-in that creates the account records them.
+      ...(input.create.consent ? { consent: input.create.consent } : {}),
     });
   }
 
@@ -638,6 +644,16 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
   }
 
   return app;
+}
+
+/**
+ * A create ask (MUT-1044, MUT-2330): the partner's code when it came through a /join link, the sign-up screen's answers
+ * when the phone's own sign-up sent them (either or both), and the domain screen's verdict.
+ */
+interface CreateAsk {
+  partnerCode?: string | undefined;
+  consent?: SignupConsent | undefined;
+  domain: { domainClass: EmailDomainClass; domainReasons: string[] };
 }
 
 /** `reason` (MUT-1045): names which budget refused (`details.reason`); absent, the plain wait the other budgets answer. */
