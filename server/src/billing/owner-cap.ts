@@ -58,6 +58,29 @@ export async function businessCapFor(
   return { plan, cap, uncounted: await malafatBusinessesOf(store, userId) };
 }
 
+/**
+ * BAR-76: where a plan cap is enforced (`businessCapFor`), the businesses `userId` owns against it, and the cap on every
+ * profile they own that the store checks under the user's row lock (`createOwned`): the plan's businesses plus the
+ * profiles that never count (the personal one, Malafat-covered businesses). Only businesses whose `ownerUserId` is the
+ * person count: a co-owned profile is its creator's. Null = no plan cap: the flat safety ceiling (MAX_OWNED_PROFILES).
+ */
+export interface PlanBusinessCount {
+  plan: UsagePlan;
+  cap: number;
+  /** The businesses counted against `cap`; past it (a carried-over business, a lowered plan) they are kept, none added. */
+  owned: number;
+  /** The cap on `countOwnedBy` that holds `owned` at `cap`. */
+  storeCap: number;
+}
+
+export async function planBusinessCountOf(store: Parameters<typeof businessCapFor>[0] & Pick<LedgerStore, 'organizations'>, userId: string, now: Date): Promise<PlanBusinessCount | null> {
+  const cap = await businessCapFor(store, userId, now);
+  if (!cap) return null;
+  const all = await store.organizations.listOwnedBy(userId);
+  const uncounted = all.filter((o) => o.personalOwnerUserId !== null).length + cap.uncounted;
+  return { plan: cap.plan, cap: cap.cap, owned: Math.max(0, all.length - uncounted), storeCap: cap.cap + uncounted };
+}
+
 /** MUT-1722: the businesses `userId` created that Malafat covers (a CONNECTED integration); never their personal profile. */
 export async function malafatBusinessesOf(store: Pick<LedgerStore, 'memberships' | 'organizations' | 'integrations'>, userId: string): Promise<number> {
   const businesses = (await ownedProfilesOf(store, userId)).filter((p) => p.personalOwnerUserId === null);

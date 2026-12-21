@@ -1,0 +1,65 @@
+app: portal
+area: business-cap
+title: Businesses by plan (Starter 1, Solo 1, Business 3, Firm 6) on the New profile row, its refusal, and a change down refused, stubbed API
+tier: secondary
+# BAR-76 (epic BAR-37, layout A bar-37-1221110959, edge rules A bar-76-1221025750). The FakeApi's `paid.businessCaps`
+# stands for the server's PAID_BUSINESS_CAPS: /v1/me `limits.businesses` and the 409 PLAN_LIMIT of a change down. The
+# server's own count (co-owned, personal and Malafat-covered never counted) is server/src/__tests__/plan-business-cap.test.ts.
+paths:
+  - src/hosted/shell/NewProfileRow.tsx
+  - src/hosted/data/profileRules.ts
+features:
+  - id: row-count
+    title: On Business, the New profile row reads 1 of 3, then 2 of 3 businesses, and still opens New profile
+    tier: secondary
+    tickets: [BAR-76]
+    paths:
+      - src/hosted/shell/ProfileSheet.tsx
+    steps:
+      - As a Business subscriber with one business, open the profile sheet
+      - Create a second business from New profile
+      - Open the profile sheet again
+    expect:
+      - The New profile row reads "1 of 3 businesses" and has no Change plan beside it
+      - The new business is created and opens
+      - The row reads "2 of 3 businesses" and New profile opens its drawer
+  - id: row-at-cap
+    title: At 3 of 3 businesses, New profile is inert and Change plan beside it opens Billing's Change plan on Firm
+    tier: secondary
+    tickets: [BAR-76]
+    paths:
+      - src/hosted/hosted.css
+    steps:
+      - As a Business subscriber with three businesses, open the profile sheet
+      - Choose New profile
+      - Choose Change plan
+    expect:
+      - The row reads "3 of 3 businesses", is marked unavailable, and Change plan sits beside it
+      - Nothing opens
+      - Billing's Change plan opens with Firm chosen
+  - id: refused
+    title: A create the server refuses at the plan's count shows the plan's limit in the drawer's banner
+    tier: secondary
+    tickets: [BAR-76]
+    paths:
+      - src/hosted/components/PlanLimitNotice.tsx
+      - src/hosted/components/profileApiErrors.ts
+    steps:
+      - As a Business subscriber at 2 of 3, open New profile and fill in a business
+      - The server refuses it (another tab took the last one); choose Create profile
+    expect:
+      - The drawer is open with the name and Business chosen
+      - The banner reads "Business includes 3 businesses" and nothing is created
+  - id: downgrade-refused
+    title: On Business with two businesses, Change plan › Solo is refused with the count and Confirm stays off
+    tier: secondary
+    tickets: [BAR-76]
+    paths:
+      - src/hosted/components/ChangePlan.tsx
+      - src/hosted/data/planChangeQueries.ts
+    steps:
+      - As a Business subscriber with two businesses, open Billing's Change plan
+      - Choose Solo
+    expect:
+      - The four plans are listed, Business marked Current
+      - The pane reads "Solo includes 1 business · You have 2 businesses" and Confirm is off

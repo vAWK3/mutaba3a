@@ -21,6 +21,21 @@ export function atProfileCap(me: Me): boolean {
   return me.limits.ownedProfiles >= me.limits.maxOwnedProfiles;
 }
 
+/** BAR-76: the plan's business count as `/v1/me` gives it ("2 of 3 businesses"); null where no plan caps the person. */
+export interface BusinessLimit {
+  owned: number;
+  cap: number;
+  plan: string;
+  /** At or past the cap: New profile is inert (someone past it keeps theirs and adds none). */
+  atCap: boolean;
+}
+
+export function businessLimitOf(me: Pick<Me, 'limits'>): BusinessLimit | null {
+  const businesses = me.limits.businesses;
+  if (!businesses) return null;
+  return { ...businesses, atCap: businesses.owned >= businesses.cap };
+}
+
 /** OPERATOR: set up for the user by an operator (MUT-300 D5: "firm" now means firm features are on, owned or not). */
 export type ProfileEditability = { editable: false; reason: 'MALAFAT' | 'OPERATOR' } | { editable: true; typeLocked: boolean };
 

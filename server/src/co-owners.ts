@@ -85,7 +85,7 @@ export type HandoverRefusal =
   | { kind: 'not_creator' }
   /** The receiver is not a current co-owner of the profile. */
   | { kind: 'not_co_owner' }
-  /** The receiver already owns as many profiles as one person may (MAX_OWNED_PROFILES). */
+  /** The receiver already owns as many profiles as one person may (MAX_OWNED_PROFILES), where no plan caps them (BAR-76). */
   | { kind: 'profile_limit'; count: number; limit: number }
   /** The receiver's plan has no room for another business (MUT-731 / MUT-734 business caps). */
   | { kind: 'plan_limit'; used: number; cap: number };
@@ -116,10 +116,12 @@ export function handoverRefusal(facts: HandoverFacts): HandoverRefusal | null {
   if (!creator || !canCoOwn(organization)) return { kind: 'not_co_ownable' };
   if (facts.fromUserId !== null && facts.fromUserId !== creator) return { kind: 'not_creator' };
   if (facts.toUserId === creator || facts.toRole !== 'OWNER') return { kind: 'not_co_owner' };
-  if (facts.toOwnedCount >= facts.maxOwnedProfiles) return { kind: 'profile_limit', count: facts.toOwnedCount, limit: facts.maxOwnedProfiles };
+  // BAR-76: a receiver their plan caps is held to the plan's count only; the flat ceiling is for one no plan caps.
+  if (facts.businessCap === null) {
+    return facts.toOwnedCount >= facts.maxOwnedProfiles ? { kind: 'profile_limit', count: facts.toOwnedCount, limit: facts.maxOwnedProfiles } : null;
+  }
   const businesses = Math.max(0, facts.toOwnedCount - 1);
-  if (facts.businessCap !== null && businesses >= facts.businessCap) return { kind: 'plan_limit', used: businesses, cap: facts.businessCap };
-  return null;
+  return businesses >= facts.businessCap ? { kind: 'plan_limit', used: businesses, cap: facts.businessCap } : null;
 }
 
 /** Why a handover request (Q2 = B) is refused before any write, or null. Caps are checked at accept, not here (ux D9). */

@@ -1,8 +1,6 @@
 import type { LimitsTable } from './plan-limits.js';
 import { ENFORCED_BUSINESS_CAPS, PLAN_LIMITS, planOfTier } from './plans.js';
 
-/** MUT-734 (ADR-291): which entitlements a cap applies to: Starter's always; a paid plan's with PAID_BUSINESS_CAPS on. */
-const PAID_CAPPED_TIERS: ReadonlySet<string> = new Set(['SOLO', 'BUSINESS', 'FIRM']);
 import type { Entitlement } from './entitlement.js';
 
 /**
@@ -74,7 +72,7 @@ export function applyBusinessCap(
   const capOf = new Map<string, number>();
   for (const { organizationId, ownerUserId } of owned) {
     const entitlement = entitlements.get(organizationId);
-    const ownerCap = entitlement && cappedSource(entitlement, enforced) ? enforcedBusinessCapOf(entitlement, enforced, table) : null;
+    const ownerCap = entitlement && cappedSource(entitlement) ? enforcedBusinessCapOf(entitlement, enforced, table) : null;
     if (ownerCap === null) continue;
     capOf.set(ownerUserId, Math.min(capOf.get(ownerUserId) ?? ownerCap, ownerCap));
     byOwner.set(ownerUserId, [...(byOwner.get(ownerUserId) ?? []), organizationId]);
@@ -91,10 +89,13 @@ export function applyBusinessCap(
   return states;
 }
 
-/** Starter's fallback always; a paid plan's own subscription only once its cap is enforced (PAID_BUSINESS_CAPS). */
-function cappedSource(entitlement: Entitlement, enforced: ReadonlySet<string>): boolean {
-  if (entitlement.source === 'STARTER') return true;
-  return entitlement.source === 'STRIPE' && entitlement.tier !== null && PAID_CAPPED_TIERS.has(entitlement.tier) && enforced !== ENFORCED_BUSINESS_CAPS;
+/**
+ * Starter's fallback only. BAR-76 (Basel, edge rules A, 2026-12-21): a paid plan never turns businesses read-only: a
+ * person already past their paid plan's count keeps every business and only can't add one (POST /v1/profiles), and a
+ * change down below the count is refused (billing-plan-change.ts), so no paid business is ever over the cap by choice.
+ */
+function cappedSource(entitlement: Entitlement): boolean {
+  return entitlement.source === 'STARTER';
 }
 
 /** The wire shape (GET /v1/billing `activeBusinesses`, PUT /v1/billing/active-businesses). */

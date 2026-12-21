@@ -1,5 +1,5 @@
 {
-  "version": "2.216.0",
+  "version": "2.217.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1292,7 +1292,8 @@
       "description": "MUT-731 / MUT-733: a plan's limit was reached: the portal showed its notice (from a 409 PLAN_LIMIT, or from the month's usage before the person typed). Once per page view per limit.",
       "properties": {
         "limit": { "type": "enum", "values": ["documents", "scans", "businesses", "partners", "tax_authority", "members"], "description": "Which limit: the monthly documents or scans, the businesses count, partners, the Tax Authority connection, or a firm's staff seats." },
-        "plan": { "type": "enum", "values": ["starter", "solo", "business", "firm"], "description": "MUT-733: the plan whose limit was reached." }
+        "plan": { "type": "enum", "values": ["starter", "solo", "business", "firm"], "description": "MUT-733: the plan whose limit was reached." },
+        "place": { "type": "enum", "values": ["new_profile_row", "plan_change"], "description": "BAR-76 (contract 2.217.0): where a businesses limit showed: new_profile_row = the profile sheet's New profile row at the plan's count (inert, Change plan beside it); plan_change = Billing's Change plan refused a change down below the businesses owned (`plan` is the target). Absent elsewhere (a refusal's notice in a drawer)." }
       }
     },
     "plan_upgrade_offered": {
@@ -1307,7 +1308,8 @@
       "description": "MUT-731 / MUT-705: Upgrade to <plan> was pressed (Billing's Subscribe step on that plan; Billing's Change plan for a subscriber). Never an amount.",
       "properties": {
         "from": { "type": "enum", "values": ["starter", "solo", "business", "firm", "freelancer"], "description": "The plan the person was on." },
-        "to": { "type": "enum", "values": ["solo", "business", "firm"], "description": "The plan offered." }
+        "to": { "type": "enum", "values": ["solo", "business", "firm"], "description": "The plan offered." },
+        "place": { "type": "enum", "values": ["new_profile_row"], "description": "BAR-76 (contract 2.217.0): Change plan beside the profile sheet's New profile row at the plan's business count. Absent for a limit notice's Upgrade to <plan>." }
       }
     },
     "plan_gift_shown": {

@@ -5,7 +5,7 @@ import type { HostedProfile } from '../api/client';
 import { ProfileLogo } from '../components/ProfileLogo';
 import { RowButton, RowGroup } from '../components/YouRows';
 import { SettingsIcon } from '../../components/icons/generated';
-import { atProfileCap, canCreateProfile, profileMarkOf } from '../data/profileRules';
+import { profileMarkOf } from '../data/profileRules';
 import { useMe } from '../session/me';
 import { isVisibleProfile } from '../data/visibleProfiles';
 import { usePersonalVisibility } from '../session/personalVisibility';
@@ -13,10 +13,10 @@ import { useIsLocalMode } from '../session/mode';
 import { PROFILE_CHIP_ID, PROFILE_SHEET_ID } from './ProfileChip';
 import { useProfileDrawers } from './ProfileDrawers';
 import { keepTabInside } from './focusLoop';
+import { NewProfileRow } from './NewProfileRow';
 import { switchTarget } from './profileSwitch';
 import { profilePagePath } from './youRoutes';
 import type { ProfileSettingsEntry } from '../analytics/profileSettingsAnalytics';
-import { useTp } from '../../lib/i18n/plural';
 import { doorTarget } from '../conversations/conversationRules';
 import { useConversationDrawers } from '../conversations/useConversationDrawers';
 import { useConversationsOn, useProfileConversations, useStartConversation, useUnreadByProfile } from '../conversations/useConversations';
@@ -54,7 +54,6 @@ export function ProfileSheet({ active }: { active: HostedProfile | null }) {
 
 function OpenSheet({ active }: { active: HostedProfile | null }) {
   const t = useT();
-  const tp = useTp();
   const me = useMe();
   const local = useIsLocalMode();
   const drawers = useProfileDrawers();
@@ -90,13 +89,6 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
   // MUT-2125: a hidden Personal is not listed (the open one stays, so a direct link still reads), and its last row brings it back.
   const personalVisibility = usePersonalVisibility();
   const listedProfiles = me.profiles.filter((profile) => isVisibleProfile(me, profile) || profile.id === active?.id);
-  const canCreate = canCreateProfile(me);
-  const atCap = atProfileCap(me);
-  const newProfileSub = atCap
-    ? tp('hosted.profiles.used', me.limits.maxOwnedProfiles, { owned: String(me.limits.ownedProfiles) })
-    : !canCreate
-      ? t('hosted.billing.gate.newProfileBlocked')
-      : undefined;
 
   const dismiss = useCallback(() => {
     drawers.close();
@@ -213,7 +205,7 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
             />
           )}
           {active && <RowButton tone="action" label={t('hosted.shell.chip.settingsOf', { name: active.name })} onClick={() => openSettings(active, 'chip')} />}
-          <RowButton tone="action" inert={!canCreate} label={t('hosted.shell.switcher.newProfile')} sub={newProfileSub} onClick={drawers.openNew} />
+          <NewProfileRow />
         </RowGroup>
       </div>
     </div>

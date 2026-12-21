@@ -3042,6 +3042,7 @@
         "title": "החודש הזה",
         "documents": "{used} מתוך {cap} מסמכים",
         "scans": "{used} מתוך {cap} סריקות",
+        "businesses": "{used} מתוך {cap} עסקים",
         "thisMonth": "{usage} החודש",
         "resets": "מתאפס ב-{date}",
         "documentsLeft": {
@@ -3176,6 +3177,11 @@
           "changed": "הסכום עודכן",
           "chooseBusinesses": "בחירת העסקים שיישארו פעילים",
           "failed": "לא הצלחנו לשנות את המסלול"
+        },
+        "businessesOwned": {
+          "one": "יש לך עסק אחד",
+          "two": "יש לך {count} עסקים",
+          "other": "יש לך {count} עסקים"
         }
       },
       "accountantTrial": {

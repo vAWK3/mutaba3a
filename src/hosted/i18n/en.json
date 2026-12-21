@@ -2966,6 +2966,7 @@
         "title": "This month",
         "documents": "{used} of {cap} documents",
         "scans": "{used} of {cap} scans",
+        "businesses": "{used} of {cap} businesses",
         "thisMonth": "{usage} this month",
         "resets": "Resets on {date}",
         "documentsLeft": {
@@ -3093,6 +3094,10 @@
           "changed": "Amount updated",
           "chooseBusinesses": "Choose which businesses stay active",
           "failed": "Couldn't change the plan"
+        },
+        "businessesOwned": {
+          "one": "You have {count} business",
+          "other": "You have {count} businesses"
         }
       },
       "accountantTrial": {

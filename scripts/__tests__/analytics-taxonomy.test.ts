@@ -444,6 +444,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.215.0': '7d3be1afbe40f46b498bf173968110660f44e28a4da72867e6109479e0debef7',
   // BAR-77 (ADR-720, ADR-721): passkey_offer_shown, passkey_offer_accepted, passkey_offer_dismissed (portal); serverEvents signed_in (method, platform), passkey_sign_in_success, passkey_sign_in_cancelled, passkey_sign_in_unfinished, passkey_fallback_used.
   '2.216.0': '2d1e8391da7a6aa19e0e7d841a8a9819a39da6f9572aa0e0d6037eaf3712ccd3',
+  // BAR-76 (epic BAR-37): plan_cap_reached gains place (new_profile_row, plan_change) and plan_upgrade_chosen gains place (new_profile_row): the business count by plan. Portal only.
+  '2.217.0': 'd27c56117e23f712f9d613af4dba971543449f8fdfa50be67bb6ba256515a939',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -1140,8 +1142,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
   it('2.14.0: the plan ladder (MUT-705), the gift (MUT-733), changing plan (MUT-734) and the first-run choice (MUT-737); never an amount', () => {
     const shape = (event: string) =>
       Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, p.type === 'enum' ? p.values : p.type]));
-    expect(shape('plan_upgrade_chosen')).toEqual({ from: ['starter', 'solo', 'business', 'firm', 'freelancer'], to: ['solo', 'business', 'firm'] });
-    expect(shape('plan_cap_reached')).toEqual({ limit: ['documents', 'scans', 'businesses', 'partners', 'tax_authority', 'members'], plan: ['starter', 'solo', 'business', 'firm'] });
+    // BAR-76 (2.217.0): `place` on both, for the business count by plan.
+    expect(shape('plan_upgrade_chosen')).toEqual({ from: ['starter', 'solo', 'business', 'firm', 'freelancer'], to: ['solo', 'business', 'firm'], place: ['new_profile_row'] });
+    expect(shape('plan_cap_reached')).toEqual({ limit: ['documents', 'scans', 'businesses', 'partners', 'tax_authority', 'members'], plan: ['starter', 'solo', 'business', 'firm'], place: ['new_profile_row', 'plan_change'] });
     expect(shape('plan_gift_shown')).toEqual({ limit: ['documents', 'scans'] });
     expect(shape('plan_change_confirmed')).toEqual({ from: ['solo', 'business', 'firm', 'freelancer', 'starter'], to: ['starter', 'solo', 'business', 'firm'], kind: ['upgrade', 'downgrade', 'to_starter'] });
     expect(shape('plan_change_undone')).toEqual({});
