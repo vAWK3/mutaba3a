@@ -1,5 +1,6 @@
 import type { ServerEvents } from '../analytics/server-events.js';
 import type { PasskeyServiceClient } from '../identity/passkey-client.js';
+import type { TeamProfilesView } from '../identity/team-profiles.js';
 import type { UsagePlan } from '../usage/kinds.js';
 import type { Context, MiddlewareHandler } from 'hono';
 import { getCookie } from 'hono/cookie';
@@ -198,6 +199,8 @@ export type AppEnv = {
     businessTerms: boolean;
     /** MUT-1322 (app-shell.ts, from WITHHOLDING_TAX, ADR-710): /v1/me names `withholding_tax`; `withholding` input is refused while off. */
     withholdingTax: boolean;
+    /** BAR-69 (app-shell.ts, from TEAM_PROFILE_LIST): /v1/me's profile list merged with the Team service; null = off. */
+    teamProfiles: TeamProfilesView | null;
     /** MUT-2305 (app-shell.ts, from CUSTOMER_FIRST_STRICT, ADR-712): the S4 refusal is on. */
     customerFirstStrict: boolean;
     /** MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): /v1/me names `business_home`; the Home payload route answers. */

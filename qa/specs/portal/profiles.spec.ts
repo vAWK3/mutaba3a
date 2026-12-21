@@ -340,7 +340,7 @@ test('A co-owner leaves the open shared profile and lands on their personal prof
   });
 });
 
-test('Someone removed while working on the shared profile lands on their personal profile with a banner naming it', { tag: '@portal.profiles.co-owner-removed' }, async ({ page, step }) => {
+test('Someone removed while working on the shared profile gets one screen naming it, and Switch profile opens the profiles', { tag: '@portal.profiles.co-owner-removed' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [sharedByBasel, personal], clients: 1 });
 
   await step('Work on the shared profile’s Clients', async () => {
@@ -353,12 +353,29 @@ test('Someone removed while working on the shared profile lands on their persona
     await page.getByRole('link', { name: 'Expenses', exact: true }).click();
   });
 
-  await step('The portal moves to the personal profile with a banner naming the shared one; Close dismisses it', async () => {
-    const banner = page.getByText('You no longer have access to Sader & Haddad.');
-    await expect(banner).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}`));
-    await page.getByRole('button', { name: 'Close' }).click();
-    await expect(banner).toHaveCount(0);
+  await step('One screen says you are no longer on the team; Switch profile opens the profiles on your personal profile', async () => {
+    const screenTitle = page.getByRole('heading', { name: "You're no longer on Sader & Haddad's team" });
+    await expect(screenTitle).toBeVisible();
+    await page.getByRole('button', { name: 'Switch profile' }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}.*profiles=1`));
+    await expect(page.getByRole('dialog', { name: 'Profiles' })).toBeVisible();
+  });
+});
+
+test('A business whose team you are on with no MTB3A role is listed greyed in the profiles, and opens nothing', { tag: '@portal.profiles.team-no-access' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [sharedByBasel, personal], clients: 1, teamNoAccess: [{ id: uid(0x9, 1), name: 'Zeituna Restaurant' }] });
+
+  await step('Open the profiles from the chip', async () => {
+    await api.open(page, `/p/${OFFICE_A}/clients`);
+    await openProfileSheet(page);
+  });
+
+  await step('Zeituna Restaurant is listed with "No access in MTB3A", and a tap keeps you where you are', async () => {
+    const row = page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: /Zeituna Restaurant/ });
+    await expect(row).toContainText('No access in MTB3A');
+    await expect(row).toHaveAttribute('aria-disabled', 'true');
+    await row.click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/clients`));
   });
 });
 

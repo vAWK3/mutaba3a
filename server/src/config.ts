@@ -888,6 +888,12 @@ const envSchema = z.object({
    * off (the default) it answers 404. On needs both of the others.
    */
   TEAM_RECONCILER_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * BAR-69 (ADR-711 d10): /v1/me's profile list follows the Team service for a person linked to Identity: removed from a
+   * TEAM business = gone within a minute, a TEAM business without an MTB3A role listed as `teamNoAccess`. Off (the
+   * default) = the list is MTB3A's own. On needs TEAM_SERVICE_URL and TEAM_SERVICE_SECRET.
+   */
+  TEAM_PROFILE_LIST: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   TEAM_SERVICE_URL: z.string().url().optional(),
   TEAM_SERVICE_SECRET: z.string().min(16).optional(),
   /** BAR-38/BAR-45: the email-code service (mailbox proof of a link). Both set = on; unset = the link falls back to a fresh Identity sign-in. */
@@ -1297,6 +1303,7 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   }
   if (Boolean(config.PASSKEY_SERVICE_URL) !== Boolean(config.PASSKEY_SERVICE_SECRET)) refuse('PASSKEY_SERVICE_URL', 'the passkey service needs both PASSKEY_SERVICE_URL and PASSKEY_SERVICE_SECRET, or neither');
   if (config.TEAM_RECONCILER_ENABLED && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET)) refuse('TEAM_RECONCILER_ENABLED', 'the reconciler needs TEAM_SERVICE_URL and TEAM_SERVICE_SECRET');
+  if (config.TEAM_PROFILE_LIST && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET)) refuse('TEAM_PROFILE_LIST', 'the Team profile list needs TEAM_SERVICE_URL and TEAM_SERVICE_SECRET');
   if (config.ONE_BUSINESS_IDENTITY && !config.CLIENT_IDENTITY) refuse('ONE_BUSINESS_IDENTITY', 'Business details own the identity: turn CLIENT_IDENTITY on first');
   if (config.FORM_101 && !config.PAYROLL) refuse('FORM_101', 'Form 101 lives inside payroll: turn PAYROLL on first');
   if (config.FORM_101_SIGNER === 'inApp' && !config.FORM_101_SIGNER_A) refuse('FORM_101_SIGNER', 'signing in the app waits for the Tax Authority: turn FORM_101_SIGNER_A on first');

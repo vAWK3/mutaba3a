@@ -86,6 +86,9 @@ import { createEmailCodeClient } from './identity/email-code-client.js';
 import { createPasskeyServiceClient } from './identity/passkey-client.js';
 import { TeamClient } from './identity/team-client.js';
 import { createTeamReconciler } from './identity/team-reconciler.js';
+import { createTeamProfilesView } from './identity/team-profiles.js';
+import { Redis } from '@upstash/redis';
+import { createLayeredMembershipStore, createLocalMembershipStore, createTeamMembershipChecker, createUpstashMembershipStore } from './identity/team-membership.js';
 import { prismaTeamSnapshotLoader } from './identity/team-snapshot-db.js';
 import { createIdentityVerifier } from './identity/token.js';
 
@@ -106,6 +109,16 @@ const reporter = createSentryReporter({
 const store = PrismaLedgerStore.connect(config.DATABASE_URL, { starterPlan: config.STARTER_PLAN, pilotEnd: config.PILOT_END, paidBusinessCaps: config.PAID_BUSINESS_CAPS, paidHardCaps: config.PAID_HARD_CAPS, onPlanLimitsError: (error) => logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'plan limits could not be read; serving the last good rows or the code values') });
 // MUT-872 (ADR-550): every budget below is counted in Upstash when it is configured (always, on production and staging),
 // so the limits hold across Cloud Run instances; it is installed before the first limiter is built.
+/** BAR-66/BAR-69: the membership cache in Upstash when configured (shared by every instance), this process as the fallback. */
+function teamProfilesViewOf(client: TeamClient) {
+  const shared = config.UPSTASH_REDIS_REST_URL && config.UPSTASH_REDIS_REST_TOKEN
+    ? createUpstashMembershipStore(new Redis({ url: config.UPSTASH_REDIS_REST_URL, token: config.UPSTASH_REDIS_REST_TOKEN, retry: false, enableTelemetry: false }))
+    : null;
+  const store = createLayeredMembershipStore({ shared, local: createLocalMembershipStore(), onSharedError: (error) => logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'team membership cache unreachable; this instance only') });
+  const checker = createTeamMembershipChecker({ client, store, pepper: config.SESSION_TOKEN_PEPPER, logger });
+  return createTeamProfilesView({ identities: store.barmajiyatIdentities, client, checker, logger });
+}
+
 const sharedRateLimits = config.UPSTASH_REDIS_REST_URL && config.UPSTASH_REDIS_REST_TOKEN
   ? createSharedRateLimits({ store: createUpstashWindowStore({ url: config.UPSTASH_REDIS_REST_URL, token: config.UPSTASH_REDIS_REST_TOKEN }), pepper: config.SESSION_TOKEN_PEPPER, logger })
   : null;
@@ -540,6 +553,10 @@ const app = createApp({
   // BAR-77: the passkey service (the offer's passkey count, the door's kill switch); unset = the offer is hidden for linked accounts, the door stays on.
   passkeyService: config.PASSKEY_SERVICE_URL && config.PASSKEY_SERVICE_SECRET ? createPasskeyServiceClient({ baseUrl: config.PASSKEY_SERVICE_URL, app: 'mtb3a', secret: config.PASSKEY_SERVICE_SECRET }) : null,
   // BAR-78: the MIRROR reconciler (every 5 minutes on the scheduler); off = the job answers 404.
+  // BAR-69: /v1/me's profile list follows the Team service (off = MTB3A's own list).
+  teamProfiles: config.TEAM_PROFILE_LIST && config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET
+    ? teamProfilesViewOf(new TeamClient({ baseUrl: config.TEAM_SERVICE_URL, app: 'mtb3a', secret: config.TEAM_SERVICE_SECRET }))
+    : null,
   teamReconciler: config.TEAM_RECONCILER_ENABLED && config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET
     ? createTeamReconciler({ load: prismaTeamSnapshotLoader(config.DATABASE_URL), client: new TeamClient({ baseUrl: config.TEAM_SERVICE_URL, app: 'mtb3a', secret: config.TEAM_SERVICE_SECRET }), now: () => new Date() })
     : null,

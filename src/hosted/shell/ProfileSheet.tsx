@@ -192,6 +192,23 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
                 onClick={() => void navigate({ to: '/firm-invite', search: { id: invitation.id } })}
               />
             ))}
+          {/* BAR-69 (ux.md §3.2): a business whose team the person is on with no MTB3A role stays in view, greyed, never opened. */}
+          {!local &&
+            (me.teamNoAccess ?? []).map((row) => (
+              <RowButton
+                key={`team-${row.id}`}
+                inert
+                className="hp-profile-no-access"
+                lead={<span className="hp-check" aria-hidden="true" />}
+                label={
+                  <span className="hp-option-line">
+                    <span dir="auto">{row.name ?? t('hosted.shell.chip.unnamed')}</span>
+                  </span>
+                }
+                tail={<span className="hp-profile-mark">{t('hosted.shell.chip.noAccess')}</span>}
+                onClick={() => undefined}
+              />
+            ))}
           {!local && personalVisibility.hidden && (
             <RowButton tone="action" label={t('hosted.personalVisibility.show')} inert={personalVisibility.show.isPending} onClick={() => personalVisibility.show.mutate()} />
           )}

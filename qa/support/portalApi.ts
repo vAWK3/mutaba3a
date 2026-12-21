@@ -582,6 +582,8 @@ export interface FakeApiSeed {
   ownerInvite?: { check?: Record<string, unknown>; joins?: StubProfile; refuse?: { status: number; code: string; details?: Record<string, unknown> } };
   /** MUT-834: /v1/me `handoverOffers` (the receiver's Take over card). */
   handoverOffers?: Array<{ inviteId: string; profileId: string; profileName: string; fromName: string | null; fromEmail: string | null; expiresAt: string }>;
+  /** BAR-69: TEAM businesses the person is on without an MTB3A role (`/v1/me` `teamNoAccess`). */
+  teamNoAccess?: Array<{ id: string; name: string | null }>;
   /** MUT-309: the firm's vendor bills (qa/support/billsApi.ts); none when absent, and every bills route still answers. */
   bills?: StubBill[];
   /** MUT-2178 (LINKED_PAPERS): a bill's `linked[]` by bill id, answered on its read; the list is the caller's, so its own paper routes can change it. */
@@ -1392,6 +1394,7 @@ export class FakeApi {
   /** MUT-1099: the `/owner-invite` page's seed, and the receiver's handover offers. */
   private ownerInviteSeed: FakeApiSeed['ownerInvite'] | null = null;
   private handoverOffers: NonNullable<FakeApiSeed['handoverOffers']> | null = null;
+  private teamNoAccess: NonNullable<FakeApiSeed['teamNoAccess']> = [];
   /** MUT-373: profiles the person lost access to elsewhere; a request naming one answers 404, as the server does. */
   private readonly gone = new Set<string>();
   /** MUT-175: per-profile Reports records. */
@@ -1585,6 +1588,7 @@ export class FakeApi {
     this.defaultProfileId = seed.defaultProfileId !== undefined ? seed.defaultProfileId : seed.profiles.length >= 2 ? (seed.profiles.find((p) => !p.personalDefault) ?? seed.profiles[0]).id : null;
     this.ownerInviteSeed = seed.ownerInvite ?? null;
     this.handoverOffers = seed.handoverOffers ? [...seed.handoverOffers] : null;
+    this.teamNoAccess = seed.teamNoAccess ? [...seed.teamNoAccess] : [];
     this.customers = Array.from({ length: seed.clients ?? 0 }, (_, i) => ({ ...customer(i), ...(seed.clientNames?.[i] ? { name: seed.clientNames[i] } : {}), ...(seed.clientPreference ? { documentsPreference: seed.clientPreference } : {}), ...(seed.clientTaxIds?.[i] ? { taxId: seed.clientTaxIds[i], noTaxId: false } : {}), country: seed.clientCountries?.[i] ?? null, ...(seed.clientKinds?.[i] ? { kind: seed.clientKinds[i] } : {}) }));
     this.foreign = seed.foreignCurrency ?? null;
     this.lastCurrencies = seed.clientLastCurrencies ?? [];
@@ -1897,6 +1901,7 @@ export class FakeApi {
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)
       ...(this.accountants ? { clients: [] } : {}),
       ...(this.handoverOffers && this.handoverOffers.length > 0 ? { handoverOffers: this.handoverOffers } : {}),
+      ...(this.teamNoAccess.length > 0 ? { teamNoAccess: this.teamNoAccess } : {}),
       billingStanding: this.billingStanding,
       consents: [this.usageConsentState(), this.agreementState()],
       ...(this.receiptAi ? { receiptAi: this.receiptAiState() } : {}),

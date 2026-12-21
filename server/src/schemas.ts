@@ -2199,6 +2199,15 @@ export const MeSchema = z
     /** Firm profiles in membership order (oldest first), then profiles the caller created (oldest first), then their own personal profile last (MUT-120, MUT-182). */
     profiles: z.array(HostedProfileSchema),
     /**
+     * BAR-69 (ADR-711, ux.md §3.2): businesses whose team the person is on in Barmajiyat Identity but where they hold no
+     * MTB3A role. Clients list them greyed, "No access in MTB3A", and never open them. Absent when there are none, and
+     * for a person not linked to Identity. Additive.
+     */
+    teamNoAccess: z
+      .array(z.object({ id: z.string(), name: z.string().nullable() }).openapi('TeamNoAccessProfile'))
+      .optional()
+      .openapi({ description: 'BAR-69: TEAM businesses the person is on without an MTB3A role; listed greyed, never opened. Absent when none.' }),
+    /**
      * MUT-182: how many profiles the caller owns (the personal one included) and how many they may. BAR-76: where a plan
      * caps the caller's businesses, `maxOwnedProfiles` is that plan's count plus the profiles that never count (the
      * personal one, Malafat-covered businesses), and `businesses` says it as the portal writes it ("2 of 3 businesses").

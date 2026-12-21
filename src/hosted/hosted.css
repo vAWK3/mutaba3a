@@ -1081,6 +1081,15 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
 .hp-you-row--action .hp-you-row-label { color: var(--accent-text); font-weight: var(--weight-medium); }
 .hp-you-row--action[aria-disabled='true'] { cursor: not-allowed; }
 .hp-you-row--action[aria-disabled='true'] .hp-you-row-label { color: var(--muted); }
+/* BAR-69: a business the person has no MTB3A role in: greyed, no hover, never opened. */
+.hp-profile-no-access[aria-disabled='true'] { cursor: default; }
+.hp-profile-no-access[aria-disabled='true']:hover { background: transparent; }
+.hp-profile-no-access .hp-you-row-label, .hp-profile-no-access .hp-profile-mark { color: var(--muted); }
+/* BAR-69 (moments.md): removed while a business is open, a full screen with one action; fade only. */
+.hp-removed-team { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-4); padding: var(--space-6) var(--hp-gutter); background: var(--bg); text-align: center; animation: hp-removed-in var(--duration-toggle) var(--ease-spring); }
+.hp-removed-team h1 { margin: 0; max-width: 520px; }
+@keyframes hp-removed-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .hp-removed-team { animation: none; } }
 .hp-you-row--danger .hp-you-row-label { color: var(--error); font-weight: var(--weight-medium); }
 .hp-you-row--static, .hp-you-row--static:hover, .hp-you-row--note, .hp-you-row--note:hover { cursor: default; background: transparent; }
 .hp-you-row--note { color: var(--muted); }
@@ -1656,8 +1665,6 @@ a.hp-glance-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 /* MUT-373: the shared cue truncates with its full text in title (DR12); the cap hint sits under the count (DR2); the lost-access banner (DR3). */
 .hp-profile-kind { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hp-profiles-cap-hint { display: block; font-size: var(--text-label); }
-.hp-lost-access { margin-block-end: var(--space-4); }
-.hp-lost-access .hp-link-button { min-height: 44px; padding-inline: var(--space-2); }
 /* MUT-362: Settings › Billing. Status first (DR1), chip colour by meaning on the AAA pairs (DR8), amounts in <bdi>
    figures (MUT-109), logical properties only, 44 px targets and a pinned full-width Continue on a phone (DR10). */
 .hp-billing { display: flex; flex-direction: column; gap: var(--space-4); }
