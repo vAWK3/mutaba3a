@@ -114,8 +114,8 @@ function teamProfilesViewOf(client: TeamClient) {
   const shared = config.UPSTASH_REDIS_REST_URL && config.UPSTASH_REDIS_REST_TOKEN
     ? createUpstashMembershipStore(new Redis({ url: config.UPSTASH_REDIS_REST_URL, token: config.UPSTASH_REDIS_REST_TOKEN, retry: false, enableTelemetry: false }))
     : null;
-  const store = createLayeredMembershipStore({ shared, local: createLocalMembershipStore(), onSharedError: (error) => logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'team membership cache unreachable; this instance only') });
-  const checker = createTeamMembershipChecker({ client, store, pepper: config.SESSION_TOKEN_PEPPER, logger });
+  const cache = createLayeredMembershipStore({ shared, local: createLocalMembershipStore(), onSharedError: (error) => logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'team membership cache unreachable; this instance only') });
+  const checker = createTeamMembershipChecker({ client, store: cache, pepper: config.SESSION_TOKEN_PEPPER, logger });
   return createTeamProfilesView({ identities: store.barmajiyatIdentities, client, checker, logger });
 }
 
