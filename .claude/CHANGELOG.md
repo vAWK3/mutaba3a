@@ -6,6 +6,11 @@
 - Deviations from the plan: the "not now" and three-offer cap stay in the existing `users.passkeyPrompt` (MUT-370), which already holds across devices; `signed_in` has a sixth method `email_code` (the phone's mailed sign-in code); a sign-in that needed a second step counts as `barmajiyat` even when its first step was a passkey.
 - Files: `server/src/{identity/passkey-client,analytics/sign-in-events,routes/me,routes/self-service,routes/identity-sign-in,auth/sign-in,auth/middleware,app-shell,app,config,index,schemas}.ts`, `src/hosted/{passkeys/ceremonyReport,components/PasskeySuggestion,pages/auth/SignInPage,data/passkeyPrompt,analytics/portalAnalytics,api/*}`, `docs/analytics/events.json`, `qa/features/portal/barmajiyat-sign-in.yaml`, Terraform, tests alongside.
 
+## 2026-12-21 - Server (BAR-66, ADR-711 d10): typed Team client by uid, per-org membership cache
+- Why: MTB3A never holds the person's Identity token (ADR-719 d1), so membership of a TEAM business is read by uid with the service key, within the one-minute budget and the outage grace.
+- What: the Team contract is vendored (`server/src/identity/team-openapi.yaml`, 0.4.0 from barmajiyat-platform `main`, stamped with commit, version and SHA-256; `npm --prefix server run team:vendor` / `team:check`, refuses an older contract). `TeamClient` gains `orgsOf(uid)` and `memberOf(orgId, uid)` (hand types checked against the YAML by `team-contract.test.ts`). `team-membership.ts`: `createTeamMembershipChecker` (fresh 60 s; on a Team error the last ACTIVE serves until 600 s from its fetch, then UNAVAILABLE; REMOVED, INVITED and no row never from grace; `forAccess` never calls for MIRROR or LEGACY), stores in Upstash under an HMAC of org and uid with an in-process fallback.
+- Not done: wiring into each request's access check (MUT-1893).
+
 ## 2026-12-21 - Docs and tests (BAR-73, BAR-75, ADR-722): org-less token, personal profiles have no team
 - Why: Basel decided that personal profiles stay in MTB3A as a free starter feature and that each app picks the org after the Barmajiyat page returns.
 - What: ADR-722; "Organisations" section in `.claude/designs/bar-38-hosted-page-contract.md`; tests that a PERSONAL profile (with members and a live invitation) never appears in `planBackfill` output or in any `reconcileAll` client call.
