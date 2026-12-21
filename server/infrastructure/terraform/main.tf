@@ -55,6 +55,7 @@ locals {
   usage_prune_job = "mutaba3a-usage-prune${local.suffix}"
   # MUT-1962 (ADR-554): the daily business identity drift count.
   business_identity_drift_job = "mutaba3a-business-identity-drift${local.suffix}"
+  team_reconcile_job          = "mutaba3a-team-reconcile${local.suffix}"
   # MUT-767 (ADR-300): the daily sweep of accounts an accountant created that nobody claimed.
   accountant_unclaimed_sweep_job = "mutaba3a-accountant-unclaimed-sweep${local.suffix}"
   # MUT-580 (ADR-374): the daily expiry of partner referrals with no first payment after 90 days.
@@ -1556,10 +1557,31 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # BAR-78 (BAR-46): the MIRROR reconciler job; off (default) = POST /jobs/v1/team-reconcile answers 404. The Team service URL
+        # and this server's key in its list (a hand-made Secret Manager secret, team_service_secret) come with it (team_reconciler.tf).
+        dynamic "env" {
+          for_each = var.team_reconciler_enabled ? { TEAM_RECONCILER_ENABLED = "true", TEAM_SERVICE_URL = var.team_service_url } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         dynamic "env" {
           for_each = local.passkey_service_enabled ? [var.passkey_service_secret] : []
           content {
             name = "PASSKEY_SERVICE_SECRET"
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
+          }
+        }
+        dynamic "env" {
+          for_each = var.team_reconciler_enabled ? [var.team_service_secret] : []
+          content {
+            name = "TEAM_SERVICE_SECRET"
             value_source {
               secret_key_ref {
                 secret  = env.value
@@ -1917,6 +1939,7 @@ resource "google_cloud_run_v2_service" "api" {
     google_secret_manager_secret_iam_member.api_reads_mthool_service_token,
     google_secret_manager_secret_iam_member.api_reads_malafat_service_token,
     google_secret_manager_secret_iam_member.api_reads_passkey_service_secret,
+    google_secret_manager_secret_iam_member.api_reads_team_service_secret,
     google_secret_manager_secret_iam_member.api_reads_job_token,
     google_secret_manager_secret_iam_member.api_reads_stripe_secret_key,
     google_secret_manager_secret_iam_member.api_reads_stripe_webhook_secret,

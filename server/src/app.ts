@@ -37,6 +37,8 @@ import { WRITE_OFF_ENDPOINTS } from './routes/receivables.js';
 import { CHEQUE_READ_ENDPOINTS, chequeReadRoutes } from './routes/cheque-read.js';
 import { businessBrandRoutes } from './routes/business-brand.js';
 import { businessIdentityJobRoutes } from './routes/business-identity.js';
+import { teamReconcileJobRoutes } from './routes/team-reconcile.js';
+import type { TeamReconciler } from './identity/team-reconciler.js';
 import { TAX_IDENTITY_ENDPOINTS, TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, taxIdentityJobRoutes, taxIdentityRoutes } from './routes/tax-identity.js';
 import { profileIdVault, type SealedIdVault } from './pii/sealed-id.js';
 import { payrollJobRoutes } from './routes/payroll-jobs.js';
@@ -854,6 +856,8 @@ export interface AppDependencies {
   emailCode?: EmailCodeClient | null;
   /** BAR-77: the passkey service (count by uid, kill switch). Null or absent = the offer is hidden for linked accounts and the door stays on. */
   passkeyService?: PasskeyServiceClient | null;
+  /** BAR-78: the MIRROR reconciler the 5-minute job runs. Null or absent = POST /jobs/v1/team-reconcile answers 404. */
+  teamReconciler?: TeamReconciler | null;
   /** MUT-559: ACCOUNTANTS_PER_PROFILE_MAX. Default ACCOUNTANTS_PER_PROFILE_DEFAULT (5). */
   accountantsPerProfileMax?: number;
   /** MUT-559: invites per owner per hour. Defaults to ACCOUNTANT_INVITE_POLICY. */
@@ -1900,6 +1904,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', taxIdentityJobRoutes({ store: deps.store, vault: clientIdentityVault, logger: deps.logger, enabled: Boolean(deps.clientIdentity) }));
   // MUT-1962 (ADR-554): the daily drift count of the issuer copy against Business details.
   app.route('/', businessIdentityJobRoutes({ store: deps.store, vault: clientIdentityVault, logger: deps.logger, enabled: Boolean(deps.oneBusinessIdentity && deps.clientIdentity), reconcile: Boolean(deps.clientIdentity) }));
+  // BAR-78 (BAR-46): the MIRROR reconciler on the scheduler, every 5 minutes; TEAM_RECONCILER_ENABLED off answers 404 after the job token.
+  app.route('/', teamReconcileJobRoutes({ reconciler: deps.teamReconciler ?? null, logger: deps.logger, reporter }));
   // MUT-1002 (ADR-385): the daily check-in, every 15 minutes.
   app.route(
     '/',
