@@ -1,5 +1,5 @@
 {
-  "version": "2.218.0",
+  "version": "2.219.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -3235,6 +3235,19 @@
       "properties": {
         "method": { "type": "enum", "values": ["password", "passkey_legacy", "barmajiyat", "barmajiyat_passkey", "malafat", "email_code"], "description": "password = MTB3A email and password; passkey_legacy = a passkey on mtb3a.com; barmajiyat = Sign in with Barmajiyat; barmajiyat_passkey = the same with a Barmajiyat passkey; malafat = Sign in with Malafat; email_code = a sign-in code mailed to the phone. A sign-in that needed a second step counts as barmajiyat even when its first step was a passkey." },
         "platform": { "type": "enum", "values": ["web", "app"], "description": "web = a portal cookie session; app = a phone device session." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "team_change_confirmed": {
+      "description": "BAR-85 (decision A): a team change was confirmed on the Barmajiyat page (mode=confirm) and made. Sent by the API when the page's fresh token comes back. No business, person or address.",
+      "properties": {
+        "method": { "type": "enum", "values": ["passkey", "second_factor", "password"], "description": "passkey = a Barmajiyat passkey sign-in; second_factor = the page's authenticator or email step; password = a fresh sign-in with neither." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "team_change_confirm_cancelled": {
+      "description": "BAR-85: the person came back from the Barmajiyat confirm page without confirming (cancel or failure); nothing changed.",
+      "properties": {
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },
