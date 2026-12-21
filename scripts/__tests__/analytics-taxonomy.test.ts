@@ -450,6 +450,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.218.0': 'fe060d76fdf8d329f1ac1affa250c61ef0101aed5ca46051189a4feb66319e73',
   // BAR-85 (epic BAR-37): serverEvents team_change_confirmed (method) and team_change_confirm_cancelled; no client sends them.
   '2.219.0': '41484d8d7e5d90c6211b39df8bddf711f762e9d1cfd01245b1cd425701ede653',
+  // MUT-2318 (epic MUT-2316, ADR-724): sign_in_method_chosen (method, again) and signup_submitted (marketing_email) on the portal and the phone; serverEvents marketing_email_consent_changed (choice, source, surface). The phone's fixture must carry the same bytes.
+  '2.220.0': 'bcedb67ea5eb188e0e30dd10b6fd3c000e8afa67fc015bf91c4dc31b3949e02d',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

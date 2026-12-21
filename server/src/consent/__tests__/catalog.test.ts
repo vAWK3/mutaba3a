@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answerableVersions, catalogProblems, CONSENT_CATALOG, consentEntry, parseCatalog, personConsents } from '../catalog.js';
+import { answerableVersions, askedByEngine, catalogProblems, CONSENT_CATALOG, consentEntry, parseCatalog, personConsents } from '../catalog.js';
 
 /**
  * MUT-1112 AC4, AC5 (ADR-386): the catalog the server boots with, and the rules it is checked against (unique ids, 3–4
@@ -34,9 +34,18 @@ describe('the consent catalog', () => {
       strings: { title: 'receiptAi.title', points: ['receiptAi.point1', 'receiptAi.point2', 'receiptAi.point3'], accept: 'receiptAi.accept', decline: 'receiptAi.decline' },
       reask: { accepted: 'never', declinedOlderVersion: 'never' },
     });
-    expect(personConsents().map((c) => c.id)).toEqual(['usage_analytics', 'receipt_ai']);
+    expect(personConsents().map((c) => c.id)).toEqual(['usage_analytics', 'receipt_ai', 'marketing_email']);
     expect(answerableVersions(consentEntry('usage_analytics')!)).toEqual([2, 1]);
     expect(consentEntry('nope')).toBeNull();
+  });
+
+  it('MUT-2318 (ADR-724): marketing_email is a person consent the engine never asks (no strings, no art)', () => {
+    expect(consentEntry('marketing_email')).toEqual({ id: 'marketing_email', version: 1, history: [], scope: 'person', surfaces: ['ios', 'android', 'portal'], reask: { accepted: 'never', declinedOlderVersion: 'never' } });
+    expect(askedByEngine(consentEntry('marketing_email')!)).toBe(false);
+    expect(personConsents().filter(askedByEngine).map((c) => c.id)).toEqual(['usage_analytics', 'receipt_ai']);
+    const art = clone();
+    art.consents.at(-1)!.illustration = 'consent_usage';
+    expect(catalogProblems(art)).toContain('marketing_email: an entry without strings is never shown, so it has no illustration or motif');
   });
 
   it('refuses duplicate ids', () => {

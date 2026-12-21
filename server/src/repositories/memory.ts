@@ -4834,6 +4834,7 @@ export class MemoryLedgerStore implements LedgerStore {
         partnerLinkId,
         wantedPlan: input.wantedPlan ? { ...input.wantedPlan } : null,
         acquisition: input.acquisition ? { ...input.acquisition } : null,
+        consent: input.consent ? { ...input.consent } : null,
       };
       this.setupLinks.set(record.id, record);
       return { ...record };
@@ -4871,6 +4872,8 @@ export class MemoryLedgerStore implements LedgerStore {
       if (input.terms) this.recordTermsAcceptance(user.id, input.terms, input.at);
       // MUT-580: the account's referral, with the account.
       if (input.referral) this.partners.recordNow(user.id, input.referral, input.at);
+      // MUT-2318 (ADR-724): the sign-up screen's marketing answer and its first history row, with the account.
+      if (input.consentChange) this.consents.recordChangeNow({ userId: user.id, ...input.consentChange });
       for (const event of input.auditFor({ userId: user.id, personalOrganizationId: personalOrganization.id })) this.events.push({ id: randomUUID(), createdAt: input.at, ...event });
       return { user, personalOrganization };
     },
@@ -9069,6 +9072,8 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly productNews = new MemoryProductNews(
     () => this.people.values(),
     () => new Set([...this.accountantGrantMap.values()].flatMap((g) => (g.accountantUserId ? [g.accountantUserId] : [])).concat([...this.provisionApprovals].filter(([, a]) => a.enabled).map(([id]) => id))),
+    // MUT-2318 (ADR-724): Product news goes only to a yes to marketing_email.
+    (userId) => this.consents.answerNow(userId, 'marketing_email')?.choice === 'yes',
   );
   readonly momentProfiles: MomentProfileRepository = {
     of: async (userId) => {

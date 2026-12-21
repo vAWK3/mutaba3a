@@ -2656,6 +2656,12 @@ export const SetupLinkCheckResponseSchema = z
       claim: z.object({ accountantName: z.string().nullable(), businessName: z.string().nullable(), codeLocked: z.boolean() }).optional(),
       /** MUT-365: SIGNUP only: the plan chosen with the sign-up (null when none); absent on other links. Additive since 1.323.0-mut365. */
       wantedPlan: WantedPlanSchema.nullable().optional(),
+      /**
+       * MUT-2318 (ADR-724): SIGNUP only: true when the sign-up screen already took the current terms, so the page shows
+       * no terms box and the redeem needs no `acceptedTermsVersion`. False or absent: the page asks as before.
+       * Additive since 1.509.0-mut2318.
+       */
+      termsAccepted: z.boolean().optional(),
     }),
     z.object({
       state: z.enum(['expired', 'used', 'superseded', 'invalid']),
@@ -3123,6 +3129,18 @@ const SelfServiceEmailSchema = z
 /** The Turnstile widget's token for this form. Empty fails the check (403 CHECK_FAILED); missing is a 422. */
 const TurnstileTokenSchema = z.string().max(TURNSTILE_TOKEN_MAX_LENGTH);
 
+/**
+ * MUT-2318 (epic MUT-2316, ADR-724): the sign-up screen's two boxes. `termsVersion` is the terms version the person
+ * ticked (the current one, else 409 TERMS_VERSION_STALE); `marketingEmail` is the unticked-by-default marketing box.
+ */
+export const SignupConsentSchema = z
+  .object({
+    termsVersion: TermsVersionSchema,
+    marketingEmail: z.boolean(),
+  })
+  .strict()
+  .openapi('SignupConsent');
+
 export const SignupRequestSchema = z
   .object({
     email: SelfServiceEmailSchema,
@@ -3147,6 +3165,13 @@ export const SignupRequestSchema = z
      * Unknown values are dropped, never refused. Additive since 1.498.0-mut2266.
      */
     acquisition: SiteAcquisitionInputSchema.optional(),
+    /**
+     * MUT-2318 (ADR-724): the sign-up screen's answers. Kept on the link: its check then answers `termsAccepted: true`
+     * and the redeem records the terms without a second box, and marketing_email as ticked. A version that is not the
+     * current terms is 409 TERMS_VERSION_STALE (the address plays no part). An address that already has an account
+     * ignores it. Absent = the older screens: terms on the setup page, no marketing mail. Additive since 1.509.0-mut2318.
+     */
+    consent: SignupConsentSchema.optional(),
   })
   .openapi('SignupRequest');
 
@@ -3189,6 +3214,11 @@ export const DeviceSignInCodeRequestSchema = z
      * passing one); ignored otherwise, so a sign-in ask and phones that send none are unaffected. Additive since 1.243.0-mut1045.
      */
     turnstileToken: z.string().min(1).max(2048).optional(),
+    /**
+     * MUT-2318 (ADR-724): the phone's sign-up screen's answers, as on POST /v1/signups. A version that is not the
+     * current terms is 409 TERMS_VERSION_STALE. Accepted from 1.509.0-mut2318; MUT-2330 makes it a create ask.
+     */
+    consent: SignupConsentSchema.optional(),
   })
   .openapi('DeviceSignInCodeRequest');
 
@@ -3303,6 +3333,11 @@ export const SelfServiceDoorsSchema = z
      * DEVICE_SIGNUP_CAPTCHA are both on. Additive since 1.243.0-mut1045; a server without it means no captcha.
      */
     deviceSignupCaptcha: z.boolean(),
+    /**
+     * MUT-2318 (epic MUT-2316, ADR-724): EMAIL_FIRST_SIGN_IN: the portal and the phone show the email-first sign-in and
+     * the sign-up screen with its two boxes. Additive since 1.509.0-mut2318; absent = false.
+     */
+    emailFirstSignIn: z.boolean().optional(),
   })
   .openapi('SelfServiceDoors');
 

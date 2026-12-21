@@ -973,6 +973,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2318 (ADR-724): the email-first sign-in and the sign-up screen with its two boxes (the doors' emailFirstSignIn).
+        dynamic "env" {
+          for_each = var.email_first_sign_in ? { EMAIL_FIRST_SIGN_IN = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1044 (ADR-378): the phone's Create an account; needs self_signup_enabled and open_signup.
         dynamic "env" {
           for_each = var.device_signup ? { DEVICE_SIGNUP = "true" } : {}

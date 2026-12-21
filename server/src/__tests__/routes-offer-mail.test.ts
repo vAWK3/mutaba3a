@@ -85,14 +85,19 @@ async function harness(opts: { stripeOff?: boolean } = {}) {
   return { store, outbox, request, person };
 }
 
+/** MUT-2318 (ADR-724): the offers' switch is marketing_email (the answer on file; null = none, which is off). */
+const marketing = async (h: { store: { consents: { answersOf(id: string): Promise<Array<{ consentId: string; choice: string; source: string }>> } } }, userId: string) =>
+  (await h.store.consents.answersOf(userId)).find((a) => a.consentId === 'marketing_email') ?? null;
+
 describe('the offers opt-out page’s door', () => {
   it('turns promotional mail off with the mail’s token, and back on', async () => {
     const h = await harness();
     const p = await h.person();
     const token = mailOffToken(PEPPER, p.userId);
     expect(await read(await h.request(OFFERS, { headers: SAME_ORIGIN, body: { token, on: false } }))).toEqual({ on: false });
-    expect((await h.store.users.getById(p.userId))?.offerMail).toBe('OFF');
+    expect(await marketing(h, p.userId)).toMatchObject({ choice: 'no', source: 'unsubscribe' });
     expect(await read(await h.request(OFFERS, { headers: SAME_ORIGIN, body: { token, on: true } }))).toEqual({ on: true });
+    expect(await marketing(h, p.userId)).toMatchObject({ choice: 'yes', source: 'unsubscribe' });
     expect((await h.store.users.getById(p.userId))?.offerMail).toBeNull();
   });
 
@@ -101,7 +106,7 @@ describe('the offers opt-out page’s door', () => {
     const p = await h.person();
     expect((await h.request(OFFERS, { headers: SAME_ORIGIN, body: { token: 'garbage', on: false } })).status).toBe(404);
     expect((await h.request(OFFERS, { headers: { origin: 'https://evil.example' }, body: { token: mailOffToken(PEPPER, p.userId), on: false } })).status).toBe(403);
-    expect((await h.store.users.getById(p.userId))?.offerMail).toBeNull();
+    expect(await marketing(h, p.userId)).toBeNull();
   });
 });
 
@@ -114,7 +119,7 @@ describe('the one-click unsubscribe door (RFC 8058)', () => {
     const p = await h.person();
     const res = await oneClick(h, `mail=offers&token=${unsubscribeToken(PEPPER, 'offers', p.userId)}`);
     expect(res.status).toBe(200);
-    expect((await h.store.users.getById(p.userId))?.offerMail).toBe('OFF');
+    expect(await marketing(h, p.userId)).toMatchObject({ choice: 'no', source: 'unsubscribe' });
   });
 
   it('turns the monthly summary off', async () => {
@@ -132,6 +137,6 @@ describe('the one-click unsubscribe door (RFC 8058)', () => {
     expect((await oneClick(h, `mail=offers&token=${mailOffToken(PEPPER, p.userId)}`)).status).toBe(404);
     expect((await oneClick(h, `mail=offers&token=${unsubscribeToken(PEPPER, 'monthly-summary', p.userId)}`)).status).toBe(404);
     expect((await oneClick(h, `mail=everything&token=${unsubscribeToken(PEPPER, 'offers', p.userId)}`)).status).toBe(422);
-    expect((await h.store.users.getById(p.userId))?.offerMail).toBeNull();
+    expect(await marketing(h, p.userId)).toBeNull();
   });
 });

@@ -230,6 +230,12 @@ const envSchema = z.object({
    */
   OPEN_SIGNUP: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-2318 (epic MUT-2316, ADR-724): the email-first sign-in and the sign-up screen with its terms and marketing boxes
+   * (portal MUT-2319, phone MUT-2320), published as `emailFirstSignIn` on GET /v1/self-service. Recording the boxes'
+   * answers never depends on it. Only "true" turns it on.
+   */
+  EMAIL_FIRST_SIGN_IN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1044 (ADR-378): the phone's Create an account. Only exactly "true" turns it on: a create ask (a `partnerCode` on
    * POST /v1/device-sign-in-codes) mails an address with no account a code, and signing in with it creates the account,
    * with no Turnstile unless DEVICE_SIGNUP_CAPTCHA (the per-address, per-client-address and server-wide budgets, the domain

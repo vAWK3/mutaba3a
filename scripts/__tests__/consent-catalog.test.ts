@@ -27,6 +27,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '1.3.0': 'b0e3e664ee1e1be8f34ebf2a9cb94fc4cf095ecc21e8ce8c9e3629697e73f756',
   // MUT-778 (Basel, 2026-12-12): usage_analytics re-asks a prompt decline after 90 days (reask.declinedPromptAfterDays).
   '1.4.0': '00cd47324bfa0662c7feb403be50ee755e00a5067115ccda213931f52958a93c',
+  // MUT-2318 (ADR-724): + marketing_email v1 (person, no strings: asked on the sign-up screen, never by the engine).
+  '1.5.0': '0209a7e0de35426b87c998b644378b0a6495e91146fb3e5ae0abaa8562f84994',
 };
 
 /** sha256 of reask-cases.json per its `version`, append-only, for the phone's copy (MUT-1113). */
@@ -53,9 +55,10 @@ describe('consent catalog contract', () => {
 
   it('keeps every list at 3 to 4 string ids, points at 1 to 4, and every string id unique across the catalog', () => {
     type Strings = { title: string; taken?: string[]; notTaken?: string[]; points?: string[]; accept: string; decline: string };
-    const catalog = JSON.parse(readFileSync(CATALOG_PATH, 'utf8')) as { consents: Array<{ id: string; strings: Strings }> };
+    const catalog = JSON.parse(readFileSync(CATALOG_PATH, 'utf8')) as { consents: Array<{ id: string; strings?: Strings }> };
     const all: string[] = [];
-    for (const entry of catalog.consents) {
+    // MUT-2318: an entry without strings is never shown by the engine (marketing_email).
+    for (const entry of catalog.consents.filter((e): e is { id: string; strings: Strings } => e.strings !== undefined)) {
       const { taken = [], notTaken = [], points = [] } = entry.strings;
       for (const list of [taken, notTaken].filter((l) => l.length > 0)) {
         expect(list.length, entry.id).toBeGreaterThanOrEqual(3);

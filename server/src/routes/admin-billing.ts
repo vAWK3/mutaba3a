@@ -1,6 +1,7 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import type { AppEnv } from '../auth/middleware.js';
+import type { ServerEvents } from '../analytics/server-events.js';
 import { TOKEN_ACTOR, type ActionContext } from '../operator/actor.js';
 import { assertFutureExpiry, billingGrantActions } from '../operator/actions/billingGrants.js';
 import { normalizeEmail } from '../auth/users.js';
@@ -43,12 +44,14 @@ export interface AdminBillingOptions {
   countries: BillingCountries;
   /** MUT-580: a pilot grant naming a partner makes the tester his referral (operator/actions/billingGrants.ts). Absent = never. */
   partners?: { config: PartnerProgramConfig; pepper: string };
+  /** MUT-2318: where a pilot grant's `marketing_email_consent_changed` goes. Absent = nowhere. */
+  serverEvents?: ServerEvents;
 }
 
 export function adminBillingRoutes(store: LedgerStore, options: AdminBillingOptions): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
   // MUT-462 (ADR-212 D1): grants live in operator/actions/billingGrants.ts, shared with /v1/operator/accounts.
-  const grants = billingGrantActions({ store, ...(options.partners ? { partners: options.partners } : {}) });
+  const grants = billingGrantActions({ store, ...(options.partners ? { partners: options.partners } : {}), ...(options.serverEvents ? { serverEvents: options.serverEvents } : {}) });
   /** The admin token's request facts: no identity, so the audit rows keep actorId null and grantedBy 'admin'. */
   const ctxOf = (c: Context<AppEnv>): ActionContext => ({ actor: TOKEN_ACTOR, at: c.get('now')(), requestId: c.get('requestId'), requestUrl: c.req.url });
 

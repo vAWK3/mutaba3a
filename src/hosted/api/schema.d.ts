@@ -2682,7 +2682,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description TERMS_VERSION_STALE — acceptedTermsVersion is missing or not the current terms; details.current names it */
+                /** @description TERMS_VERSION_STALE — acceptedTermsVersion is missing or not the current terms; details.current names it. MUT-2318: a SIGNUP link whose check answered termsAccepted needs none (one sent must still be current) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2814,6 +2814,15 @@ export interface paths {
                 };
                 /** @description NOT_FOUND: signup is not open on this server */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description TERMS_VERSION_STALE (MUT-2318): consent.termsVersion is not the current terms; details.current names it. Depends only on the request */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3030,6 +3039,15 @@ export interface paths {
                 };
                 /** @description CHECK_FAILED (a create ask only, while DEVICE_SIGNUP_CAPTCHA is on): the Turnstile check, action device-signup, is missing or didn’t pass; nothing is sent (MUT-1045) */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description TERMS_VERSION_STALE (MUT-2318): consent.termsVersion is not the current terms; details.current names it. Depends only on the request */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -63997,6 +64015,234 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/team/confirm/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The Barmajiyat confirm page for a pending team change (BAR-85)
+         * @description Returns the page URL (`mode=confirm`) with a state bound to this session and this change, good for 10 minutes and one use. The caller must be an ACTIVE team ADMIN of a business whose team is authoritative.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TeamChangeRequest"];
+                };
+            };
+            responses: {
+                /** @description Open the URL */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TeamConfirmStarted"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ROLE_NOT_PERMITTED reason NOT_LINKED or NOT_TEAM_ADMIN; PRINCIPAL_NOT_ACCEPTED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/team/confirm/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The confirm page came back: verify the token, make the pending change (BAR-85)
+         * @description Verifies the Identity token (issuer, audience, the same Barmajiyat account as this session, a sign-in at most 10 minutes old), keeps a confirm window for this session until the token's 10 minutes are up and makes the pending change at once. A cancel or failure from the page leaves nothing changed. The token is never stored outside memory, logged or returned.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TeamConfirmComplete"];
+                };
+            };
+            responses: {
+                /** @description The change was made */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TeamChangeApplied"];
+                    };
+                };
+                /** @description UNAUTHENTICATED reason STATE_INVALID, TOKEN_INVALID or CONFIRM_REQUIRED (the sign-in is too old) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ROLE_NOT_PERMITTED reason OTHER_ACCOUNT, STRONG_REQUIRED or one the Team service gave */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT reason CANCELLED, FAILED or one the Team service gave */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/team/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a team change inside the confirm window (BAR-85)
+         * @description Add, invite, role, remove, approve, deny, cancel or resend an invite, made with the Team service's two keys (the service key and the confirmed token). Outside the window: 401 UNAUTHENTICATED reason CONFIRM_REQUIRED with details.confirmUrl for this very change.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TeamChangeRequest"];
+                };
+            };
+            responses: {
+                /** @description Made (or a pending request for an admin's removal) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TeamChangeApplied"];
+                    };
+                };
+                /** @description UNAUTHENTICATED reason CONFIRM_REQUIRED + confirmUrl, windowSeconds */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ROLE_NOT_PERMITTED, PRINCIPAL_NOT_ACCEPTED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT reason: the Team service's code (LAST_ADMIN, OWNER_PROTECTED, ALREADY_MEMBER …) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/v1/oauth/cleanup": {
         parameters: {
             query?: never;
@@ -73643,6 +73889,7 @@ export interface components {
                 codeLocked: boolean;
             };
             wantedPlan?: components["schemas"]["WantedPlan"];
+            termsAccepted?: boolean;
         } | {
             /** @enum {string} */
             state: "expired" | "used" | "superseded" | "invalid";
@@ -73716,6 +73963,7 @@ export interface components {
             booksCheck?: boolean;
             support: boolean;
             deviceSignupCaptcha: boolean;
+            emailFirstSignIn?: boolean;
         };
         SelfServiceAccepted: {
             /** @enum {string} */
@@ -73729,6 +73977,7 @@ export interface components {
             partnerCode?: string;
             wantedPlan?: components["schemas"]["WantedPlan"];
             acquisition?: components["schemas"]["SiteAcquisitionInput"];
+            consent?: components["schemas"]["SignupConsent"];
         };
         SiteAcquisitionInput: {
             from?: string;
@@ -73737,6 +73986,10 @@ export interface components {
             ref_kind?: string;
             ai_source?: string;
             utm_campaign?: string;
+        };
+        SignupConsent: {
+            termsVersion: components["schemas"]["TermsVersion"];
+            marketingEmail: boolean;
         };
         AccountRecoveryRequest: {
             /** @description Normalised (trim, NFKC, lower-case) before use. */
@@ -73756,6 +74009,7 @@ export interface components {
             locale?: components["schemas"]["UserLocale"];
             partnerCode?: string;
             turnstileToken?: string;
+            consent?: components["schemas"]["SignupConsent"];
         };
         PartnerView: {
             termsAccepted: boolean;
@@ -89811,6 +90065,78 @@ export interface components {
             connectedAt: string;
             /** Format: date-time */
             lastUsedAt: string | null;
+        };
+        TeamConfirmStarted: {
+            /** Format: uri */
+            url: string;
+            state: string;
+            expiresAt: string;
+        };
+        TeamChangeRequest: {
+            /** Format: uuid */
+            orgId: string;
+            change: components["schemas"]["TeamChange"];
+            /**
+             * @default ar
+             * @enum {string}
+             */
+            locale: "ar" | "en" | "he";
+        };
+        TeamChange: {
+            /** @enum {string} */
+            kind: "add";
+            id: string;
+            /** @enum {string} */
+            role: "ADMIN" | "MEMBER";
+            /** @enum {string} */
+            status?: "INVITED" | "ACTIVE";
+        } | {
+            /** @enum {string} */
+            kind: "invite";
+            email: string;
+            /** @enum {string} */
+            role: "ADMIN" | "MEMBER";
+        } | {
+            /** @enum {string} */
+            kind: "role";
+            id: string;
+            /** @enum {string} */
+            role: "ADMIN" | "MEMBER";
+        } | {
+            /** @enum {string} */
+            kind: "remove";
+            id: string;
+        } | {
+            /** @enum {string} */
+            kind: "approve";
+            requestId: string;
+        } | {
+            /** @enum {string} */
+            kind: "deny";
+            requestId: string;
+        } | {
+            /** @enum {string} */
+            kind: "cancel_invite";
+            inviteId: string;
+        } | {
+            /** @enum {string} */
+            kind: "resend_invite";
+            inviteId: string;
+        };
+        TeamChangeApplied: {
+            /** @enum {string} */
+            state: "applied";
+            status: number;
+            result: {
+                [key: string]: unknown;
+            };
+            grantExpiresAt?: string;
+        };
+        TeamConfirmComplete: {
+            state: string;
+            idToken?: string;
+            /** @enum {string} */
+            error?: "cancelled" | "failed";
         };
         OAuthCleanupSummary: {
             requests: number;

@@ -280,6 +280,8 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'books_check_fix_alls.appliedByUserId': 'anonymize',
   // MUT-1112: the person's consent answers (also ON DELETE CASCADE); consent_counts name no one.
   'consent_answers.userId': 'delete',
+  // MUT-2318 (ADR-724): the history of the person's marketing_email answers (also ON DELETE CASCADE).
+  'consent_events.userId': 'delete',
   // MUT-1240: the person's support threads go with them (their messages cascade; also ON DELETE CASCADE). Threads an
   // operator owned, and the replies they wrote, stay without their id (SET NULL).
   // M3 (epic MUT-1238 security review): threads whose requesterEmail is the person's address go too (prisma.ts purge).
