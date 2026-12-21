@@ -83,6 +83,9 @@ import { createReviewDigest, REVIEW_PAGE_PATH, scheduleReviewDigest } from './em
 import { webauthnConfigOf } from './auth/webauthn.js';
 import { pruneSecurity } from './security/attack-alerts.js';
 import { createEmailCodeClient } from './identity/email-code-client.js';
+import { TeamClient } from './identity/team-client.js';
+import { createTeamReconciler } from './identity/team-reconciler.js';
+import { prismaTeamSnapshotLoader } from './identity/team-snapshot-db.js';
 import { createIdentityVerifier } from './identity/token.js';
 
 const config = loadConfig();
@@ -533,6 +536,10 @@ const app = createApp({
   refuseKeyMoneyWrites: config.MALAFAT_REFUSE_KEY_MONEY_WRITES,
   oauthClientLocalHttp: config.OAUTH_CLIENT_LOCAL_HTTP,
   emailCode: config.EMAIL_CODE_URL && config.EMAIL_CODE_SECRET ? createEmailCodeClient({ baseUrl: config.EMAIL_CODE_URL, app: 'mtb3a', secret: config.EMAIL_CODE_SECRET }) : null,
+  // BAR-78: the MIRROR reconciler (every 5 minutes on the scheduler); off = the job answers 404.
+  teamReconciler: config.TEAM_RECONCILER_ENABLED && config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET
+    ? createTeamReconciler({ load: prismaTeamSnapshotLoader(config.DATABASE_URL), client: new TeamClient({ baseUrl: config.TEAM_SERVICE_URL, app: 'mtb3a', secret: config.TEAM_SERVICE_SECRET }), now: () => new Date() })
+    : null,
   identityVerifier: config.IDENTITY_PROJECT_ID ? createIdentityVerifier({ projectId: config.IDENTITY_PROJECT_ID }) : null,
   malafatSignIn: config.MALAFAT_SIGN_IN ? { originTemplate: config.MALAFAT_ORIGIN_TEMPLATE, clientId: config.MALAFAT_SIGN_IN_CLIENT_ID } : null,
   accountantsPerProfileMax: config.ACCOUNTANTS_PER_PROFILE_MAX,
