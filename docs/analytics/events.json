@@ -1,5 +1,5 @@
 {
-  "version": "2.224.0",
+  "version": "2.225.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -3348,6 +3348,7 @@
       "description": "MUT-2322 (contract 2.221.0, epic MUT-2321): the API started a collection sequence for a customer in one currency, only from a production API (ADR-236), elsewhere a log line. No person profile; never the customer, an amount or a date.",
       "properties": {
         "trigger": { "type": "enum", "values": ["owner", "auto"], "description": "A person started it, or the daily run did where the profile turned auto start on." },
+        "level": { "type": "enum", "values": ["reminders", "escalate"], "description": "The customer's level (MUT-2338, contract 2.225.0)." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },
@@ -3429,6 +3430,14 @@
       "properties": {
         "stage": { "type": "enum", "values": ["final", "prelegal"], "description": "The step." },
         "language": { "type": "enum", "values": ["ar", "en", "he"], "description": "The letter's language." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "collection_level_set": {
+      "description": "MUT-2338 (contract 2.225.0): an owner set how far a customer is chased.",
+      "properties": {
+        "level": { "type": "enum", "values": ["reminders", "escalate"], "description": "Reminders only, or through the final and pre-legal notices." },
+        "source": { "type": "enum", "values": ["page", "start"], "description": "Set on its own, or while starting a collection." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },

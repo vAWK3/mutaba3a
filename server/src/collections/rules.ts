@@ -1,6 +1,6 @@
 import type { IsoDate } from '../dates.js';
 import type { Weekday } from '../reminders/prefs.js';
-import type { CaseEvidenceKind, CollectionStageRule } from './records.js';
+import type { CaseEvidenceKind, CollectionLevel, CollectionStageRule } from './records.js';
 
 /**
  * MUT-2322 (epic MUT-2321, plan T2): what a jurisdiction pack says about chasing a late customer. Every figure is data
@@ -20,6 +20,8 @@ export interface CollectionsRules {
   readonly stages: readonly CollectionStageRule[];
   /** No step is due sooner than this many days after the previous one was sent. */
   readonly minDaysBetweenSteps: number;
+  /** MUT-2338: the level a customer with none of their own is chased at. */
+  readonly defaultLevel: CollectionLevel;
   /** The most steps Home shows on one day. */
   readonly homeDailyCap: number;
   /** When a draft says "quiet now" (the client asks before handing it off). */

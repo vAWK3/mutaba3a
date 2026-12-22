@@ -7090,3 +7090,5 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 ## MUT-2233 (2026-12-22): /admin, /jobs, /openapi.json closed at the front door (epic MUT-2232)
 - `server/src/http/__tests__/edge-closed.test.ts` (404 on the three paths with a valid front-door token, case/encoding/double-slash variants, direct calls without the token untouched); `server/src/__tests__/routes-admin-token-limit.test.ts` (10 failed admin/job token tries a minute per address, 429 + Retry-After, a good token is not blocked, real /jobs route); `scripts/__tests__/front-door-worker.test.ts` (the Worker answers 404 for the paths).
 - Not covered: the deployed edge (operator runs `server/scripts/check-edge-closed.sh` after the front-door apply). Release QA: none (no user-visible flow).
+## Collection level (MUT-2338)
+- `collections/__tests__/engine.test.ts` (both levels, lower mid-run, raise), `__tests__/routes-collections.test.ts` ("the customer’s level": default, set, start with level, access, flag off), `store-contract-collections.ts` (memory + Postgres). No recorded flow: MUT-2324 / MUT-2325.

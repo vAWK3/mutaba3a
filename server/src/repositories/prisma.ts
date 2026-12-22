@@ -419,7 +419,7 @@ import { postingFor } from '../bills/posting.js';
 import { billOutstanding, billStatusFor, changesPaidMoney } from '../bills/state.js';
 import { creditLeft, creditStatusFor, leavesReview, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
 import type { CustomerPayMethodsRepository, PayMethodKind, PayMethodRecord, PayMethodRepository, PayMethodSet } from './ports.js';
-import type { CollectionEndReason, CollectionPauseReason, CollectionPolicyRecord, CollectionPolicyRepository, CollectionSequenceRecord, CollectionSequenceRepository, CollectionSequenceState, CollectionStage, CollectionStageRule } from '../collections/records.js';
+import type { CollectionEndReason, CollectionPauseReason, CollectionPolicyRecord, CollectionPolicyRepository, CollectionSequenceRecord, CollectionSequenceRepository, CollectionSequenceState, CollectionStage, CollectionLevel, CollectionStageRule } from '../collections/records.js';
 import type { CustomerReminderLogRecord, CustomerReminderRepository, SavedItemNames, SavedItemRecord, SavedItemRepository, NotificationReminderKind, NotificationRepository, ReminderChannel } from './ports.js';
 
 /** MUT-2007: a stored saved item as the port reads it. */
@@ -433,8 +433,8 @@ function reminderLogOf(r: { id: string; organizationId: string; customerId: stri
 }
 
 /** MUT-2322: a stored collection policy as the port reads it. */
-function collectionPolicyOf(r: { organizationId: string; stages: Prisma.JsonValue; autoStart: boolean; minDaysBetweenSteps: number | null; caseMinDaysOverdue: number | null; caseMinAmount: Prisma.JsonValue; caseMinAttempts: number | null; version: number; updatedAt: Date; updatedByUserId: string | null }): CollectionPolicyRecord {
-  return { organizationId: r.organizationId, stages: (r.stages as unknown as CollectionStageRule[] | null) ?? null, autoStart: r.autoStart, minDaysBetweenSteps: r.minDaysBetweenSteps, caseMinDaysOverdue: r.caseMinDaysOverdue, caseMinAmount: (r.caseMinAmount as Record<string, string> | null) ?? null, caseMinAttempts: r.caseMinAttempts, version: r.version, updatedAt: r.updatedAt, updatedByUserId: r.updatedByUserId };
+function collectionPolicyOf(r: { organizationId: string; stages: Prisma.JsonValue; autoStart: boolean; minDaysBetweenSteps: number | null; caseMinDaysOverdue: number | null; caseMinAmount: Prisma.JsonValue; caseMinAttempts: number | null; defaultLevel: string | null; version: number; updatedAt: Date; updatedByUserId: string | null }): CollectionPolicyRecord {
+  return { organizationId: r.organizationId, stages: (r.stages as unknown as CollectionStageRule[] | null) ?? null, autoStart: r.autoStart, minDaysBetweenSteps: r.minDaysBetweenSteps, caseMinDaysOverdue: r.caseMinDaysOverdue, caseMinAmount: (r.caseMinAmount as Record<string, string> | null) ?? null, caseMinAttempts: r.caseMinAttempts, defaultLevel: r.defaultLevel as CollectionLevel | null, version: r.version, updatedAt: r.updatedAt, updatedByUserId: r.updatedByUserId };
 }
 
 /** MUT-2322: a stored collection sequence as the port reads it. */
@@ -4793,7 +4793,7 @@ export class PrismaLedgerStore implements LedgerStore {
     put: async ({ organizationId, expectedVersion, policy, userId, at }) => {
       const org = await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { id: true } });
       if (!org) return { kind: 'not_found' as const };
-      const data = { stages: policy.stages === null ? Prisma.DbNull : (policy.stages as unknown as Prisma.InputJsonValue), autoStart: policy.autoStart, minDaysBetweenSteps: policy.minDaysBetweenSteps, caseMinDaysOverdue: policy.caseMinDaysOverdue, caseMinAmount: policy.caseMinAmount === null ? Prisma.DbNull : (policy.caseMinAmount as Prisma.InputJsonValue), caseMinAttempts: policy.caseMinAttempts, version: expectedVersion + 1, updatedAt: at, updatedByUserId: userId };
+      const data = { stages: policy.stages === null ? Prisma.DbNull : (policy.stages as unknown as Prisma.InputJsonValue), autoStart: policy.autoStart, minDaysBetweenSteps: policy.minDaysBetweenSteps, caseMinDaysOverdue: policy.caseMinDaysOverdue, caseMinAmount: policy.caseMinAmount === null ? Prisma.DbNull : (policy.caseMinAmount as Prisma.InputJsonValue), caseMinAttempts: policy.caseMinAttempts, defaultLevel: policy.defaultLevel, version: expectedVersion + 1, updatedAt: at, updatedByUserId: userId };
       if (expectedVersion === 1) {
         // The first write: a row at version 2, unless one appeared meanwhile.
         const created = await this.prisma.collectionPolicy.createMany({ data: [{ organizationId, ...data }], skipDuplicates: true });
@@ -4892,6 +4892,9 @@ export class PrismaLedgerStore implements LedgerStore {
     findByTaxId: (organizationId, taxId) => this.prisma.customer.findFirst({ where: { organizationId, taxId, status: 'ACTIVE' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
     findByName: (organizationId, name) => this.prisma.customer.findFirst({ where: { organizationId, name, status: 'ACTIVE' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
     listRecent: (organizationId, limit) => this.prisma.customer.findMany({ where: { organizationId, status: 'ACTIVE' }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit }),
+    collectionLevelOf: async (organizationId, id) => (await this.prisma.customer.findFirst({ where: { id, organizationId }, select: { collectionLevel: true } }))?.collectionLevel ?? null,
+    // Raw, so Prisma's @updatedAt handling leaves the customer's own `updatedAt` alone.
+    setCollectionLevel: async (organizationId, id, level) => (await this.prisma.$executeRaw`UPDATE "customers" SET "collectionLevel" = ${level} WHERE "id" = ${id}::uuid AND "organizationId" = ${organizationId}::uuid`) === 1,
     list: async (organizationId, filter, page) => {
       const ids = await this.entityIdsForExternal(organizationId, 'CUSTOMER', filter);
       if (ids !== null && ids.length === 0) return { items: [], nextCursor: null };

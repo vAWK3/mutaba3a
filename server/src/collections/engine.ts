@@ -1,6 +1,6 @@
 import { addDays, type IsoDate } from '../dates.js';
 import { localClock } from '../reminders/local-time.js';
-import { COLLECTION_STAGES, type CollectionSequenceState, type CollectionStage, type CollectionStageRule } from './records.js';
+import { COLLECTION_STAGES, stagesForLevel, type CollectionLevel, type CollectionSequenceState, type CollectionStage, type CollectionStageRule } from './records.js';
 import type { QuietHoursRule } from './rules.js';
 
 /**
@@ -49,14 +49,14 @@ export function stageReached(sent: readonly SentStep[]): CollectionStage | null 
 
 /**
  * The next step of a sequence, or null: not ACTIVE, nothing overdue (the customer paid, was credited or written off),
- * or every stage sent. A stage once sent never comes back, and a later stage sent passes the earlier ones. Its day is
+ * or every stage of the customer's level sent (MUT-2338). A stage once sent never comes back, and a later stage sent passes the earlier ones. Its day is
  * the latest of: the anchor plus the stage's offset, the previous step plus the spacing, and the day after a promise.
  */
-export function nextStep(input: { sequence: EngineSequence; policy: EnginePolicy; overdue: { oldestDueOn: IsoDate | null }; sent: readonly SentStep[]; today: IsoDate }): NextStep | null {
+export function nextStep(input: { sequence: EngineSequence; policy: EnginePolicy; level: CollectionLevel; overdue: { oldestDueOn: IsoDate | null }; sent: readonly SentStep[]; today: IsoDate }): NextStep | null {
   const { sequence, policy, overdue, sent, today } = input;
   if (sequence.state !== 'ACTIVE' || overdue.oldestDueOn === null) return null;
   const reached = stageReached(sent);
-  const next = policy.stages.find((s) => reached === null || stageIndex(s.key) > stageIndex(reached));
+  const next = stagesForLevel(input.level, policy.stages).find((s) => reached === null || stageIndex(s.key) > stageIndex(reached));
   if (!next) return null;
   const lastSentOn = sent.length > 0 ? sent.map((s) => s.on).reduce((a, b) => (b > a ? b : a)) : null;
   const dueOn = maxDate(addDays(sequence.anchorOn, next.offsetDays), lastSentOn === null ? null : addDays(lastSentOn, policy.minDaysBetweenSteps), sequence.promisedOn === null ? null : addDays(sequence.promisedOn, 1));

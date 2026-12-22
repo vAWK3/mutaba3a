@@ -32,6 +32,8 @@ async function world(h: H) {
   expect((await h.app.request('/v1/issuer', json(ISSUER, on, 'PUT'))).status).toBe(200);
   expect((await h.app.request('/v1/issuing/numbering', json({ alreadyIssuing: false }, on, 'PUT'))).status).toBe(200);
   const customer = await read(await h.app.request('/v1/customers', json({ name: 'Acme Digital Ltd.', phone: '+972 52-123-4567' }, { ...on, ...idem() })));
+  // MUT-2338: these flows run the whole sequence and the collection file.
+  await h.store.customers.setCollectionLevel(profileId, customer.id, 'ESCALATE');
   const post = (path: string, body: Record<string, unknown>, headers = on) => h.app.request(path, json(body, { ...headers, ...idem() }));
   const get = (path: string, headers = on) => h.app.request(path, { headers });
   expect((await post('/v1/issued-documents', { docType: 'TAX_INVOICE', documentDate: '2026-07-20', dueDate: '2026-08-01', currency: 'ILS', language: 'en', customerId: customer.id, lines: [{ description: 'Work', kind: 'SERVICE', quantity: '1', unitPrice: '1000.00' }] })).status).toBe(201);
