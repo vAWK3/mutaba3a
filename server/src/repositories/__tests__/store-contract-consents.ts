@@ -160,6 +160,70 @@ export function describeLedgerStoreConsentsContract(name: string, makeStore: () 
       expect(await countsOf(store, id)).toEqual([]);
     });
 
+    it('MUT-2375: a provisioner never replaces the person’s own answer; the person’s own always replaces a provisioner’s, the same choice included', async () => {
+      const store = await makeStore();
+      const recorder = (await store.users.create(userInput())).user.id;
+      const { user } = await store.users.create(userInput());
+      const id = consentId();
+      const by = { source: 'by_accountant', recordedByUserId: recorder } as const;
+      expect(await store.consents.recordWithHistory(change(user.id, id, 'yes', T0, by))).toMatchObject({ changed: true });
+      expect(await store.consents.recordWithHistory(change(user.id, id, 'yes', plus(1), by))).toMatchObject({ changed: false });
+      expect(await store.consents.recordWithHistory(change(user.id, id, 'yes', plus(2)))).toMatchObject({ changed: true, answer: { source: 'settings' } });
+      expect(await store.consents.recordWithHistory(change(user.id, id, 'no', plus(3), by))).toMatchObject({ changed: false, answer: { choice: 'yes', source: 'settings' } });
+      expect(await store.consents.historyOf(user.id, id)).toEqual([change(user.id, id, 'yes', T0, by), change(user.id, id, 'yes', plus(2))]);
+    });
+
+    it('MUT-2375: the recorder’s purge keeps the other person’s history, naming no one; an outside recorder’s reference is kept', async () => {
+      const store = await makeStore();
+      const recorder = (await store.users.create(userInput())).user.id;
+      const { user } = await store.users.create({ ...userInput(), consentChange: { consentId: 'marketing_email', version: 1, choice: 'yes', source: 'by_malafat', surface: 'malafat', at: T0, recordedByRef: 'mal-admin' } });
+      expect(await store.consents.historyOf(user.id, 'marketing_email')).toEqual([change(user.id, 'marketing_email', 'yes', T0, { source: 'by_malafat', surface: 'malafat', recordedByRef: 'mal-admin' })]);
+      const id = consentId();
+      await store.consents.recordWithHistory(change(user.id, id, 'yes', T0, { source: 'by_accountant', recordedByUserId: recorder }));
+      const session = await store.sessions.create({ userId: recorder, tokenDigest: unique().padEnd(64, '0'), kind: 'cookie', at: T0, idleExpiresAt: plus(60), absoluteExpiresAt: plus(60), userAgent: null });
+      await store.users.requestClosure({ userId: recorder, at: T0, deleteAfter: closureDeadline(T0), endedSubscriptionIds: [], exceptSessionId: session.id, audit: [] });
+      const due = new Date(T0.getTime() + GRACE_MS + 1000);
+      await store.accountPurge.claim(recorder, due);
+      await store.accountPurge.purge(recorder, due);
+      expect(await store.consents.historyOf(user.id, id)).toEqual([change(user.id, id, 'yes', T0, { source: 'by_accountant' })]);
+    });
+
+    it('MUT-2375: Product news leaves out a provisioner’s yes until the account has a password', async () => {
+      const store = await makeStore();
+      const yes = (source: 'by_operator' | 'pilot_offline') => ({ consentId: 'marketing_email', version: 1, choice: 'yes', source, surface: 'operator', at: T0 }) as const;
+      const held = (await store.users.create({ ...userInput(), passwordHash: null, consentChange: yes('by_operator') })).user.id;
+      const optedOut = async (userId: string) => {
+        // The page after the id just below this one, so a shared test database doesn't matter.
+        const before = userId.slice(0, -1) + (parseInt(userId.slice(-1), 16) === 0 ? '0' : (parseInt(userId.slice(-1), 16) - 1).toString(16));
+        const rows = await store.productNews.recipientsPage({ after: before === userId ? null : before, limit: before === userId ? 100_000 : 5 });
+        return rows.find((r) => r.userId === userId)?.optedOut;
+      };
+      expect(await optedOut(held)).toBe(true);
+      await store.users.setPassword(held, 'hash', plus(1));
+      expect(await optedOut(held)).toBe(false);
+    });
+
+    it('MUT-2375: Malafat’s value is held on a pending seat, kept when absent, and dropped when the seat is removed or linked', async () => {
+      const store = await makeStore();
+      const org = await store.organizations.create({ name: 'Firm', slug: `firm-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
+      const tenantId = `tenant-${unique()}`;
+      const held = { on: true, askedAt: T0, bySubject: 'mal-admin' };
+      const sync = (members: Array<{ marketingEmail?: typeof held }>) => store.externalIdentities.syncMembers({ organizationId: org.id, tenantId, members: members.map((m) => ({ subject: 's-1', email: 'rana@sader.law', role: 'PARTNER', ...m })), at: plus(1), audit: [] });
+      const seat = async () => (await store.externalIdentities.findBySubject('MALAFAT', tenantId, 's-1'))!.marketingEmail;
+      await sync([{ marketingEmail: held }]);
+      expect(await seat()).toEqual(held);
+      await sync([{}]);
+      expect(await seat()).toEqual(held);
+      await sync([]);
+      expect(await seat()).toBeNull();
+      await sync([{ marketingEmail: held }]);
+      const { user } = await store.users.create(userInput());
+      await store.externalIdentities.link({ provider: 'MALAFAT', tenantId, subject: 's-1', userId: user.id, email: 'rana@sader.law', malafatRole: 'PARTNER', organizationId: org.id, at: plus(2), audit: [] });
+      expect(await seat()).toBeNull();
+      await sync([{ marketingEmail: held }]);
+      expect(await seat()).toBeNull();
+    });
+
     it('MUT-2318: the history is the person’s own and goes with the purge', async () => {
       const store = await makeStore();
       const a = await store.users.create(userInput());
