@@ -56,3 +56,6 @@ Its Income is still the Owed and Received lists, which show every entry already.
 - Only for people who see these lists today: not submitters, not the accountant desk, not the client page.
 - **QA**: `portal.income-documents.show-without-document`, `portal.expenses-documents.show-without-document`, and scenarios added to the matching `ios.income` / `ios.expenses` features. Written with the build, run in the one QA pass before the release (Basel, 2026-12-19).
 - **Store text (MUT-2039 leftover, goes with MUT-2388's branch, not uploaded):** in the phone repo, line 6 of the ios and android descriptions says payment requests / طلبات دفع / דרישות תשלום; the glossary word is transaction invoices / فواتير صفقة / חשבוניות עסקה. Recheck the store length limits. The Hebrew release notes' "להנפקה" is "להפקה"; leave notes of a release that already shipped.
+
+## 3. Pick
+Basel picked **layout A** on 2026-12-22: the switch stands in the open beside the existing control (the State control on Income, the All / To pay / Paid tabs on Expenses), on its own line on a phone. B and C are not built.
