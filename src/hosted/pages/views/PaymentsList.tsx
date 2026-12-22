@@ -170,7 +170,7 @@ export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, 
   const columns = useMemo<Column<PaymentRow>[]>(
     () => [
       {
-        key: 'number',
+        key: 'number', phone: fixedCustomerId ? 'title' : 'detail',
         header: t('hosted.payments.columns.number'),
         cell: (r) => (
           <span className="hp-expander">
@@ -200,12 +200,12 @@ export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, 
           </span>
         ),
       },
-      ...(fixedCustomerId ? [] : [{ key: 'client', header: t('hosted.payments.columns.client'), cell: (r: PaymentRow) => r.client }]),
-      { key: 'received', header: t('hosted.payments.columns.received'), cell: (r) => r.received },
+      ...(fixedCustomerId ? [] : [{ key: 'client', phone: 'title' as const, header: t('hosted.payments.columns.client'), cell: (r: PaymentRow) => r.client }]),
+      { key: 'received', phone: 'detail', header: t('hosted.payments.columns.received'), cell: (r) => r.received },
       { key: 'method', header: t('hosted.payments.columns.method'), cell: (r) => r.method },
-      { key: 'amount', header: t('hosted.payments.columns.amount'), numeric: true, cell: (r) => <DecimalAmount value={r.amount} currency={r.currency} /> },
+      { key: 'amount', phone: 'amount', header: t('hosted.payments.columns.amount'), numeric: true, cell: (r) => <DecimalAmount value={r.amount} currency={r.currency} /> },
       { key: 'unallocated', header: t('hosted.payments.columns.unallocated'), numeric: true, cell: (r) => <DecimalAmount value={r.unallocated} currency={r.currency} /> },
-      { key: 'status', header: t('hosted.payments.columns.status'), cell: (r) => (
+      { key: 'status', phone: (r) => (r.status === 'REVERSED' ? 'detail' : 'hide'), header: t('hosted.payments.columns.status'), cell: (r) => (
           <span className="hp-badges">
             <StatusBadge family="payment" status={r.status} />
             <CaptureSourceBadge source={r.captureSource} />

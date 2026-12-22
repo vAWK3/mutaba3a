@@ -122,7 +122,7 @@ export function ToClearList({ profileId, direction, today, writable, from, onOpe
   const columns = useMemo<Column<ChequeRow>[]>(
     () => [
       {
-        key: 'who',
+        key: 'who', phone: 'title',
         header: t(direction === 'RECEIVED' ? 'hosted.cheques.columns.client' : 'hosted.cheques.columns.supplier'),
         cell: (row) => (
           <>
@@ -136,7 +136,7 @@ export function ToClearList({ profileId, direction, today, writable, from, onOpe
         ),
       },
       {
-        key: 'due',
+        key: 'due', phone: 'detail',
         header: t('hosted.cheques.fields.maturityOn'),
         cell: (row) => {
           const standing = dueStanding(row, today);
@@ -154,8 +154,8 @@ export function ToClearList({ profileId, direction, today, writable, from, onOpe
           );
         },
       },
-      { key: 'state', header: t('hosted.cheques.columns.state'), cell: (row) => <Badge variant="neutral" size="sm">{t(`hosted.cheques.state.${row.state}`)}</Badge> },
-      { key: 'amount', header: t('hosted.cheques.fields.amount'), numeric: true, cell: (row) => <DecimalAmount value={row.amount} currency={row.currency} /> },
+      { key: 'state', phone: (row) => (row.state === 'BOUNCED' || row.state === 'RETURNED' ? 'detail' : 'hide'), header: t('hosted.cheques.columns.state'), cell: (row) => <Badge variant="neutral" size="sm">{t(`hosted.cheques.state.${row.state}`)}</Badge> },
+      { key: 'amount', phone: 'amount', header: t('hosted.cheques.fields.amount'), numeric: true, cell: (row) => <DecimalAmount value={row.amount} currency={row.currency} /> },
       {
         key: 'actions',
         header: <span className="sr-only">{t('hosted.cheques.columns.actions')}</span>,

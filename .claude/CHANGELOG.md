@@ -1,3 +1,7 @@
+## 2026-12-23 - MUT-823: list rows stack on a phone instead of scrolling sideways
+- Below 760px every HostedTable list shows title and amount, then details (date always; a status only when late, due or actionable, never "paid"). Layout and rule are Basel's pick. `Column.phone` says where a cell goes; a column without one is left out on a phone.
+- Not covered: the portal's hand-written tables (Issued documents, group members, client ledger, client invoices).
+
 ## 2026-12-23 - MUT-896: paused-plan lines for a refused write, New profile and the active trial
 - A paused plan's write refusal and the capped New profile row say until when (never "Subscribe"); the active trial points to Billing. Wording approved by Basel. ar/en/he.
 - Files: src/hosted/components/pausedRefusal.ts and its callers, src/hosted/shell/NewProfileRow.tsx, src/hosted/i18n/*.json.

@@ -16,7 +16,7 @@ import { SupplierDateBar } from '../../components/SupplierDateFilters';
 import { clearedSupplierDate, hasSupplierDate, matchesSupplierDate, suppliersOf } from '../../data/supplierDateFilter';
 import { useBills, usePayablesSummary } from '../../data/billQueries';
 import { useExpenseVatPeriod } from '../../data/expenseQueries';
-import { billsVisible, billsWritable, payablesBlock, BILL_FILTERS, type BillFilter } from '../../data/billRules';
+import { billTone, billsVisible, billsWritable, payablesBlock, BILL_FILTERS, type BillFilter } from '../../data/billRules';
 import type { BillPane, BillsPageSearch } from '../../data/filters';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay, todayInZone } from '../../format/dates';
@@ -81,7 +81,7 @@ function BillsList({ profile, search, setSearch }: BillsPageProps & { profile: H
   const columns = useMemo<Column<BillRow>[]>(
     () => [
       {
-        key: 'vendor',
+        key: 'vendor', phone: 'title',
         header: t('hosted.bills.columns.vendor'),
         cell: ({ bill }) => (
           <>
@@ -94,10 +94,10 @@ function BillsList({ profile, search, setSearch }: BillsPageProps & { profile: H
           </>
         ),
       },
-      { key: 'due', header: t('hosted.bills.columns.due'), cell: ({ bill }) => formatDay(bill.dueDate, language) },
-      { key: 'status', header: t('hosted.bills.columns.status'), cell: ({ bill }) => <BillStatusBadge bill={bill} today={today} /> },
-      { key: 'amount', header: t('hosted.bills.columns.amount'), numeric: true, cell: ({ bill }) => <DecimalAmount value={bill.amount} currency={bill.currency} /> },
-      { key: 'left', header: t('hosted.bills.columns.left'), numeric: true, stickyEnd: true, cell: ({ bill }) => <DecimalAmount value={bill.outstanding} currency={bill.currency} /> },
+      { key: 'due', phone: 'detail', header: t('hosted.bills.columns.due'), cell: ({ bill }) => formatDay(bill.dueDate, language) },
+      { key: 'status', phone: ({ bill }) => (['overdue', 'dueToday', 'dueSoon'].includes(billTone(bill, today)) ? 'detail' : 'hide'), header: t('hosted.bills.columns.status'), cell: ({ bill }) => <BillStatusBadge bill={bill} today={today} /> },
+      { key: 'amount', phone: ({ bill }) => (/[1-9]/.test(bill.outstanding) ? 'hide' : 'amount'), header: t('hosted.bills.columns.amount'), numeric: true, cell: ({ bill }) => <DecimalAmount value={bill.amount} currency={bill.currency} /> },
+      { key: 'left', phone: ({ bill }) => (/[1-9]/.test(bill.outstanding) ? 'amount' : 'hide'), header: t('hosted.bills.columns.left'), numeric: true, stickyEnd: true, cell: ({ bill }) => <DecimalAmount value={bill.outstanding} currency={bill.currency} /> },
     ],
     [t, language, today],
   );

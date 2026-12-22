@@ -121,7 +121,7 @@ function ClientsTable({ customers, summary, balances, query }: { customers: Map<
 
   const columns = useMemo<Column<ClientRow>[]>(
     () => [
-      { key: 'name', header: t('hosted.clients.columns.name'), cell: (row) => (
+      { key: 'name', phone: 'title', header: t('hosted.clients.columns.name'), cell: (row) => (
           <>
             <Link to={`/p/${profile.id}/clients/${row.id}`}>{row.name}</Link>
             {row.writer && (
@@ -144,7 +144,7 @@ function ClientsTable({ customers, summary, balances, query }: { customers: Map<
         },
       },
       {
-        key: 'outstanding',
+        key: 'outstanding', phone: 'amount',
         header: t('hosted.clients.columns.outstanding'),
         numeric: true,
         cell: (row) => (row.amounts.length ? row.amounts.map((a) => <div key={a.currency}><DecimalAmount value={a.outstanding} currency={a.currency} /></div>) : '—'),
@@ -155,8 +155,8 @@ function ClientsTable({ customers, summary, balances, query }: { customers: Map<
         numeric: true,
         cell: (row) => (row.amounts.length ? row.amounts.map((a) => <div key={a.currency}><DecimalAmount value={a.overdue} currency={a.currency} /></div>) : '—'),
       },
-      { key: 'lastPayment', header: t('hosted.clients.columns.lastPayment'), cell: (row) => formatDay(row.lastPaymentOn, language) },
-      { key: 'status', header: t('hosted.clients.columns.status'), cell: (row) => (row.status ? <StatusBadge family="customer" status={row.status} /> : '—') },
+      { key: 'lastPayment', phone: 'detail', header: t('hosted.clients.columns.lastPayment'), cell: (row) => formatDay(row.lastPaymentOn, language) },
+      { key: 'status', phone: (row) => (row.status === 'OVERDUE' ? 'detail' : 'hide'), header: t('hosted.clients.columns.status'), cell: (row) => (row.status ? <StatusBadge family="customer" status={row.status} /> : '—') },
     ],
     [t, language, profile.id, balances],
   );

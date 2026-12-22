@@ -20,11 +20,11 @@ export function ReceivablesByCustomer({ profile, items, names, canRemind }: { pr
   const rows = useMemo(() => groupOwed(items, names), [items, names]);
   const columns = useMemo<Column<OwedGroup>[]>(
     () => [
-      { key: 'client', header: t('hosted.receivables.columns.client'), cell: (g) => <Link to={`/p/${profile.id}/clients/${g.customerId}` as never}>{g.client}</Link> },
-      { key: 'late', header: t('hosted.receivables.columns.due'), cell: (g) => (g.late > 0 ? tp('hosted.remind.lateDocs', g.late) : '—') },
-      { key: 'outstanding', header: t('hosted.receivables.columns.outstanding'), numeric: true, cell: (g) => <DecimalAmount value={g.outstanding} currency={g.currency} /> },
+      { key: 'client', phone: 'title', header: t('hosted.receivables.columns.client'), cell: (g) => <Link to={`/p/${profile.id}/clients/${g.customerId}` as never}>{g.client}</Link> },
+      { key: 'late', phone: (g) => (g.late > 0 ? 'detail' : 'hide'), header: t('hosted.receivables.columns.due'), cell: (g) => (g.late > 0 ? tp('hosted.remind.lateDocs', g.late) : '—') },
+      { key: 'outstanding', phone: 'amount', header: t('hosted.receivables.columns.outstanding'), numeric: true, cell: (g) => <DecimalAmount value={g.outstanding} currency={g.currency} /> },
       {
-        key: 'actions',
+        key: 'actions', phone: 'action',
         header: t('hosted.settle.actions'),
         stickyEnd: true,
         cell: (g) => (

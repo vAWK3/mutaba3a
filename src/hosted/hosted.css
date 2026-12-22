@@ -879,6 +879,29 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
   .hp-receipt-pdf { height: 60vh; }
 }
 
+/* MUT-823: on a phone a list row is two lines (title and amount, then details), never a sideways scroll. */
+@media (max-width: 760px) {
+  .hp-table-wrapper .table.hp-stack, .hp-stack > thead, .hp-stack > tbody { display: block; }
+  .hp-stack > thead > tr { display: flex; flex-wrap: wrap; }
+  /* Only the headers that do something stay (sort, select all). */
+  .hp-stack > thead > tr > th:not(:has(button, input)) { display: none; }
+  .hp-stack > tbody > tr { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--table-border); }
+  .hp-stack > tbody > tr:last-child { border-bottom: none; }
+  /* The break between the two lines. */
+  .hp-stack > tbody > tr:not(.hp-detail-row)::after { content: ''; order: 3; flex-basis: 100%; }
+  .hp-stack > tbody > tr > td { display: block; min-width: 0; padding: 0; border: 0; }
+  .hp-table-wrapper .hp-stack td[data-phone='hide'] { display: none; }
+  .hp-stack td:empty { display: none; }
+  .hp-stack td[data-phone='lead'] { order: 0; width: auto; }
+  .hp-table-wrapper .hp-stack td[data-phone='title'] { order: 1; flex: 1 1 0; text-align: start; overflow-wrap: anywhere; }
+  .hp-table-wrapper .hp-stack td[data-phone='amount'] { order: 2; margin-inline-start: auto; text-align: end; }
+  .hp-stack td[data-phone='detail'] { order: 4; font-size: var(--text-label); color: var(--muted); overflow-wrap: anywhere; }
+  .hp-stack td[data-phone='detail'] ~ td[data-phone='detail']:not(:empty)::before { content: '·'; margin-inline-end: var(--space-2); }
+  .hp-stack td[data-phone='action'] { order: 5; margin-inline-start: auto; }
+  .hp-table-wrapper .hp-stack td.hp-sticky-end { position: static; background: none; border: 0; }
+  .hp-stack > tbody > tr.hp-detail-row, .hp-stack > tbody > tr.hp-detail-row > td { display: block; width: 100%; }
+}
+
 /* ---------- States ---------- */
 
 .hp-empty { max-width: 480px; margin: var(--space-12) auto 0; text-align: center; }

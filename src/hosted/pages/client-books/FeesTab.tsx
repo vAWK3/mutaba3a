@@ -32,14 +32,14 @@ export function FeesTab({ officeProfileId, officeCurrency, today, openId, onOpen
 
   const columns: Column<BillingRow>[] = [
     { key: 'no', header: t('hosted.desk.identity.number'), cell: (r) => (numbers.get(r.profileId) != null ? <bdi dir="ltr">{numbers.get(r.profileId)}</bdi> : <span className="hp-muted">—</span>) },
-    { key: 'client', header: t('hosted.desk.cols.client'), cell: (r) => <bdi dir="auto">{r.name}</bdi> },
+    { key: 'client', phone: 'title', header: t('hosted.desk.cols.client'), cell: (r) => <bdi dir="auto">{r.name}</bdi> },
     {
-      key: 'customer',
+      key: 'customer', phone: (r) => (r.linked ? 'hide' : 'detail'),
       header: t('hosted.fees.cols.inOffice'),
       cell: (r) => (r.linked ? <span aria-hidden="true">✓</span> : <span className="hp-fee-unlinked-chip" data-testid="fee-unlinked">{t('hosted.fees.notLinked')}</span>),
     },
     {
-      key: 'fee',
+      key: 'fee', phone: 'detail',
       header: t('hosted.fees.cols.fee'),
       cell: (r) =>
         r.fee ? (
@@ -50,9 +50,9 @@ export function FeesTab({ officeProfileId, officeCurrency, today, openId, onOpen
           <span className="hp-muted">—</span>
         ),
     },
-    { key: 'next', header: t('hosted.fees.cols.next'), cell: (r) => (r.fee?.nextBillingDate ? formatDay(r.fee.nextBillingDate, language) : <span className="hp-muted">—</span>) },
+    { key: 'next', phone: (r) => (r.fee?.nextBillingDate ? 'detail' : 'hide'), header: t('hosted.fees.cols.next'), cell: (r) => (r.fee?.nextBillingDate ? formatDay(r.fee.nextBillingDate, language) : <span className="hp-muted">—</span>) },
     {
-      key: 'owed',
+      key: 'owed', phone: 'amount',
       header: t('hosted.fees.cols.owed'),
       numeric: true,
       cell: (r) =>

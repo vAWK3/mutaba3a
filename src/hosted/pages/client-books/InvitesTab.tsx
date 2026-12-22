@@ -82,7 +82,7 @@ export function InvitesTab({ approved, openId, onSend }: { approved: boolean; op
   const columns = useMemo<Column<AccountantInviteRow>[]>(
     () => [
       {
-        key: 'who',
+        key: 'who', phone: 'title',
         header: t('hosted.invites.cols.client'),
         cell: (row) => (
           <>
@@ -94,12 +94,12 @@ export function InvitesTab({ approved, openId, onSend }: { approved: boolean; op
         ),
       },
       {
-        key: 'date',
+        key: 'date', phone: 'detail',
         header: t('hosted.invites.cols.date'),
         cell: (row) => t(row.direction === 'incoming' ? 'hosted.invites.dir.in' : 'hosted.invites.dir.out', { date: formatInstantTime(row.createdAt, language) }),
       },
       {
-        key: 'state',
+        key: 'state', phone: (row) => (row.status === 'accepted' ? 'hide' : 'detail'),
         header: t('hosted.invites.cols.status'),
         cell: (row) => <StateCell row={row} />,
       },
