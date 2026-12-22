@@ -259,6 +259,8 @@ Every word a person reads comes from `docs/i18n/glossary.md` / `glossary.json` (
 
 ---
 
+**Show without document (MUT-2386, ADR-729).** `GET /v1/income/amounts` merges the billing documents with the Owed and Received money no document covers, each amount once and marked; the income and expense exports follow it with `undocumented=with`. The portal and phone switches are MUT-2387 / MUT-2388.
+
 ## 5. Deployment Architecture
 
 ### Release entry points (since 2026-10-12, ADR-043)

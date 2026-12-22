@@ -75,6 +75,8 @@ const ALLOWED_GETS = [
   'GET /v1/repeat-schedules/{scheduleId}',
   // MUT-1651 (D9): income marked not for invoice; money, never an expense row without a receipt.
   'GET /v1/income/without-document',
+  // MUT-2386: the documents and the Owed and Received money beside them; money only, never an expense row.
+  'GET /v1/income/amounts',
   // MUT-568: issued documents, read under the grant when the owner holds `invoicing`.
   'GET /v1/issued-documents',
   'GET /v1/issued-documents/{documentId}',

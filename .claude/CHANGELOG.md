@@ -1,3 +1,9 @@
+## 2026-12-22 - Server (MUT-2386, epic MUT-2025, ADR-729): the read behind "Show without document"
+- Why: Basel's decision: Income and Expenses stay document-first; a switch mixes undocumented records into the same list by date, each marked.
+- Server: `GET /v1/income/amounts` (documents + undocumented Owed and Received, each amount once, filters, paging, `count=only`); the income export follows `undocumented=with` and both exports add a mark column then. Expenses need no new read (pinned by test).
+- API 1.519.0-mut2386; analytics 2.229.0 (`undocumented_shown_changed`, emitted by MUT-2387/2388). No migration, no flag.
+- Files: `server/src/income/{undocumented-amounts,undocumented-load}.ts`, `server/src/routes/{income-amounts,issued-list-items,issuing,list-exports}.ts`, `server/src/list-exports/sources.ts`, `server/src/repositories/{ports,memory,prisma}.ts`, OpenAPI, `src/hosted/api/schema.d.ts`, `docs/analytics/events.json`
+
 ## 2026-12-22 - Server (MUT-2375, epic MUT-2316, ADR-728): who opens an account for someone else may record their yes to marketing email
 - Why: Basel's decision on MUT-2337: the accountant, the operator or Malafat asks the person and sets the choice; the person's own answer always wins.
 - Server: `marketingEmail` on `POST /v1/accountant/customers` and `POST /admin/v1/users` (true only is recorded, in the create transaction); `PUT /v1/accountant/customers/{userId}/marketing-email` while unclaimed; the desk row's `marketingEmail` true, false or null; `members[].marketingEmail {on, askedAt, bySubject}` on `PUT /v1/integration/members`, held on the pending seat and recorded when Sign in with Malafat makes the account; users script `--marketing-email on|off`. Sources `by_accountant`, `by_operator`, `by_malafat`; `consent_events.recordedByUserId` / `recordedByRef`.

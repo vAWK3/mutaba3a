@@ -1,3 +1,8 @@
+## MUT-2386 (2026-12-22): the read behind "Show without document" (epic MUT-2025)
+- Pure (`server/src/income/__tests__/undocumented-amounts.test.ts`): each case of the rule, filters, order, and a seeded property test (500 books): documents plus entries sum per currency to what is owed plus what was received, once.
+- Routes (`server/src/__tests__/routes-income-amounts.test.ts`): merge and paging across a tie day, filters and counts, partial / settle / write-off, outside invoice, 404s, read grants, export on and off, the expense rows' `backing.awaiting`.
+- Store contract (`store-contract-issuing.ts`): `dueInputs` fields, memory and Postgres. Recorded flows come with MUT-2387 / MUT-2388.
+
 ## MUT-2375 (a provisioner records a person's marketing choice, server)
 - Server: `server/src/__tests__/provisioned-marketing-mut2375.test.ts` (one block per path: accountant create, exists/requested untouched, change until the claim, another accountant 404, own answers never replaced, new link/code/email keep it, Settings and mail link win; operator; pilot; Product news held until claimed; Malafat held value, created vs linked, removed, future time, malformed), `server/src/scripts/__tests__/users-cli.test.ts` (`--marketing-email`).
 - Both stores: `store-contract-consents.ts` (who replaces whom, the recorder's purge, Product news, Malafat's held value), `store-contract-accountant-provision.ts` (create transaction, change, claim). Postgres: `migration-mut2375.test.ts`.

@@ -17293,6 +17293,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/income/amounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Income with the amounts no document stands for (MUT-2386)
+         * @description The documents list with `billing=true` (the same items, `paidBy` included) merged by date with the Owed and Received that have no document, each amount once. Filters mean what they mean on the documents list; newest first only; the cursor is opaque. 404 unless invoicing is on. Since 1.519.0-mut2386.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The profile the request is on; 422 PROFILE_MISMATCH when it names another. */
+                    profileId?: string;
+                    /** @description As on the documents list: unpaid (to collect, partly or wholly, overdue or not), overdue, paid. */
+                    state?: "unpaid" | "overdue" | "paid";
+                    customerId?: string;
+                    /** @description MUT-664 */
+                    currency?: components["schemas"]["Currency"] & unknown;
+                    /** @description Dated on or after: a document’s date, an Owed’s posting day, the day money was received. */
+                    from?: string;
+                    /** @description Dated on or before (as `from`). */
+                    to?: string;
+                    /** @description As on the documents list: the client’s name, the number as shown, or an amount equal to the total or to what is still to collect. */
+                    q?: string;
+                    /** @description MUT-1988: amount at least this, in `currency` (422 AMOUNT_NEEDS_CURRENCY without it; 422 AMOUNT_RANGE_INVALID above `amountMax`). */
+                    amountMin?: string;
+                    /** @description MUT-1988: amount at most this, in `currency`. */
+                    amountMax?: string;
+                    /** @description MUT-1988: `only` answers a page with `items` empty and `count` set (the rows the filters keep, capped at 9999); `limit` and `cursor` are ignored. */
+                    count?: "only";
+                    /** @description MUT-2152 (ADR-637): flow adds each item's `nextSteps` and `chain` (read for the whole page at once), while `document_flow` is on; ignored otherwise. Off by default. Since 1.461.0-mut2152. */
+                    include?: "flow";
+                    limit?: number;
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IncomeAmounts"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/books-check/runs": {
         parameters: {
             query?: never;
@@ -44856,7 +44964,7 @@ export interface paths {
         put?: never;
         /**
          * Export a list as CSV or Excel, as filtered on screen
-         * @description The list's own route is read with `filters` (the same query it takes, so 422 and 403 are its own), page by page, so the rows are the list's rows. Up to 20000 rows (422 EXPORT_TOO_LARGE with `count`, at least that many: narrow the filter). CSV: UTF-8 with a BOM and the formula guard; XLSX: right to left for ar and he. Each amount in its own currency with a currency column. Answers a 120-second ticket for the stream. income = the Income list (`/v1/receivables`). Since 1.477.0-mut2005, contract 2.204.0; 404 while LIST_EXPORT is off.
+         * @description The list's own route is read with `filters` (the same query it takes, so 422 and 403 are its own), page by page, so the rows are the list's rows. Up to 20000 rows (422 EXPORT_TOO_LARGE with `count`, at least that many: narrow the filter). CSV: UTF-8 with a BOM and the formula guard; XLSX: right to left for ar and he. Each amount in its own currency with a currency column. Answers a 120-second ticket for the stream. income = the Income list (`/v1/receivables`). Since 1.477.0-mut2005, contract 2.204.0; 404 while LIST_EXPORT is off. MUT-2386 (1.519.0-mut2386): `filters.undocumented=with` on `documents` reads `/v1/income/amounts` (newest first; the filters that list takes) and on `expenses` drops `receipt`; both gain a Document column that marks the rows with none.
          */
         post: {
             parameters: {
@@ -79881,6 +79989,510 @@ export interface components {
             /** @description The day the money was received. */
             date: string;
         };
+        IncomeAmounts: {
+            /** @description Newest day first; on one day the documents, then the Owed, then the Received. */
+            items: components["schemas"]["IncomeAmountItem"][];
+            nextCursor: string | null;
+            /** @description Only with `count=only`: how many rows the filters keep, capped at 9999. */
+            count?: number;
+        };
+        IncomeAmountItem: {
+            /** @enum {string} */
+            source: "document";
+            document: components["schemas"]["IssuedDocumentListItem"];
+        } | components["schemas"]["UndocumentedAmount"];
+        /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
+        IssuedDocumentListItem: components["schemas"]["IssuedDocument"] & {
+            /** @description MUT-2069: with `billing=true` only: the receipts and tax invoice/receipts that refer to this document or pay its Owed, oldest first; [] when none. A receipt paying several documents is in each one's list. Absent without `billing`. Since 1.444.0-mut2069. */
+            paidBy?: components["schemas"]["IssuedDocumentPaidBy"][];
+        };
+        /**
+         * @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.468.0-mut2143). Clients skip types they don't know.
+         * @enum {string}
+         */
+        IssuedDocType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE" | "DELIVERY_NOTE";
+        IssuedPaymentLine: {
+            index: number;
+            method: components["schemas"]["PaymentMethod"];
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            amount: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            receivedOn: string;
+            reference: string | null;
+            cheque: {
+                number: string;
+                bankCode: string;
+                branch: string;
+                account: string;
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                maturityOn: string;
+            } | null;
+            cardLast4: string | null;
+            cardIssuer: string | null;
+            /** @description CASH: what was handed over; null otherwise */
+            tendered: string | null;
+            /** @description CASH with `tendered`: the change given (tendered − amount), never money in; null otherwise */
+            change: string | null;
+            /**
+             * Format: uuid
+             * @description The Received this line is
+             */
+            paymentId: string | null;
+            /** Format: uuid */
+            chequeId: string | null;
+        };
+        /** @description MUT-667 (ADR-544): the shekel equivalent of a foreign-currency document, frozen at issue; null in ILS (and on every document before). Since 1.417.0-mut667. */
+        IssuedFx: {
+            /** @description The currency of the legal figures (ILS) */
+            baseCurrency: string;
+            /**
+             * @description Base per 1 unit of the document's currency, 8 decimals
+             * @example 3.65120000
+             */
+            rate: string;
+            /** @description BOI: the day the Bank of Israel published the rate (on or before the document date). ISSUER: the document date. */
+            rateDate: string;
+            /** @description BOI: the Bank of Israel representative rate. ISSUER: the person's own rate (`fxRateOverride`). */
+            source: string;
+            /** @description With source ISSUER: the official rate that was proposed (null when none was available). Null with source BOI. */
+            proposed: {
+                rate: string;
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                rateDate: string;
+                source: string;
+            } | null;
+            /** @description The net at the rate, in the base currency: what the allocation threshold, the Tax Authority, the VAT report and the books take */
+            netBase: string;
+            /** @description VAT computed in the base currency from `netBase`: the VAT due */
+            vatBase: string;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            grossBase: string;
+        } | null;
+        /** @description MUT-662: a payment request's derived status; null for other types */
+        PaymentRequestFacts: {
+            /** @enum {string} */
+            status: "UNPAID" | "PARTLY_PAID" | "PAID" | "CANCELLED";
+            /** @description What the referring invoice-receipts and receipts cover, after their credit notes */
+            covered: string;
+            linked: {
+                /** Format: uuid */
+                id: string;
+                docType: components["schemas"]["IssuedDocType"];
+                number: number;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                gross: string;
+            }[];
+            cancellation: {
+                number: number;
+                displayNumber: string;
+                /** Format: date-time */
+                cancelledAt: string;
+                reason: string | null;
+            } | null;
+        } | null;
+        /** @description MUT-1975: a quote's derived facts; null for other types (and where a document is only issued). Since 1.450.0-mut1975. */
+        QuoteFacts: {
+            /**
+             * @description CANCELLED, then CONVERTED (nothing remains), then PARTLY_CONVERTED, then EXPIRED (past validUntil in the profile's day), then OPEN.
+             * @enum {string}
+             */
+            status: "OPEN" | "PARTLY_CONVERTED" | "CONVERTED" | "EXPIRED" | "CANCELLED";
+            /** @description Past validUntil, whatever the status (a partly converted quote may be expired too). */
+            expired: boolean;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            validUntil: string;
+            /** @description The quote's gross. */
+            quoted: string;
+            /** @description What the live conversions cover (each counts the share chosen, N3). */
+            converted: string;
+            /** @description Quoted less converted, never below 0. */
+            remaining: string;
+            /** @description Oldest first. */
+            conversions: {
+                /** Format: uuid */
+                documentId: string;
+                docType: components["schemas"]["IssuedDocType"];
+                number: number;
+                displayNumber: string;
+                /** @enum {string} */
+                mode: "FULL" | "PERCENT" | "AMOUNT";
+                /** @description PERCENT: the share in percent (up to 2 decimals, "12.5"); null otherwise. */
+                percent: string | null;
+                /** @description The share of the quote this conversion covers. */
+                covers: string;
+                /** @description The gross the document was issued for (it may differ: negotiated). */
+                issued: string;
+                amended: boolean;
+                /** @enum {string} */
+                outcome: "AS_QUOTED" | "NEGOTIATED" | "COUNTER_OFFER";
+                /** @description The person's note on why it changed. Members and the accountant read it; it is never printed (N7). */
+                note: string | null;
+                /** @description False once its payment request is cancelled or its invoice fully credited: its share is returned (N4). */
+                live: boolean;
+                /** Format: date-time */
+                at: string;
+            }[];
+            cancellation: {
+                number: number;
+                displayNumber: string;
+                /** Format: date-time */
+                cancelledAt: string;
+                reason: string | null;
+            } | null;
+        } | null;
+        /** @description MUT-2143 (ADR-639): a delivery note's facts; null for other types. Since 1.468.0-mut2143. */
+        DeliveryNoteFacts: {
+            /** @description It was issued with prices (printed; they count nowhere). False: no prices and no totals. */
+            pricesShown: boolean;
+            /** @enum {string} */
+            status: "ISSUED" | "CANCELLED";
+            /** @description Null while it stands (and where a document is only issued, never read back). */
+            cancellation: {
+                number: number;
+                displayNumber: string;
+                /** Format: date-time */
+                cancelledAt: string;
+                reason: string | null;
+            } | null;
+        } | null;
+        /** @description MUT-2176 (epic MUT-2175, ADR-643): a paper from outside MTB3A linked to an issued document. It carries no money: never counted, never a VAT document, never a next step, never in `chain`. Since 1.470.0-mut2176. */
+        IssuedPaper: {
+            /**
+             * Format: uuid
+             * @description The attachment: its file is GET /v1/attachments/{id}/download.
+             */
+            id: string;
+            kind: components["schemas"]["IssuedPaperKind"];
+            /** @description The number the paper prints, as the person gave it. */
+            number: string | null;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            date: string | null;
+            filename: string;
+            /** @enum {string} */
+            fileType: "PDF" | "IMAGE";
+            /** @enum {string} */
+            status: "UPLOADING" | "READY";
+            /** Format: date-time */
+            linkedAt: string | null;
+        };
+        /** @enum {string} */
+        IssuedPaperKind: "DELIVERY_NOTE" | "ORDER" | "TAX_INVOICE" | "RECEIPT" | "CREDIT_NOTE" | "OTHER";
+        IssuedDelivery: {
+            /**
+             * @description SENT: MTB3A emailed it. SHARED: a copy went to the share sheet or an email app. NOT_SENT: neither. Since 1.340.0-mut1605.
+             * @enum {string}
+             */
+            state: "NOT_SENT" | "SENT" | "SHARED";
+            /**
+             * Format: date-time
+             * @description When the latest SENT or SHARED copy was produced; null when NOT_SENT
+             */
+            at: string | null;
+            /**
+             * @description EMAIL or SMS (MUT-1436): sent by MTB3A. SHARE: shared by the person. Null when NOT_SENT
+             * @enum {string|null}
+             */
+            channel: "EMAIL" | "SMS" | "SHARE" | null;
+            /** @description The address MTB3A sent it to; null for a share and when NOT_SENT */
+            to: string | null;
+            /**
+             * @description MUT-1435 (MUT-1436: also the SMS provider): what the mail provider says of the latest send: SENT (accepted), DELIVERED, BOUNCED (the address did not take it), FAILED (never handed over). Null when MTB3A sent nothing. A bounced or failed send is not counted as SENT. Since 1.347.0-mut1435.
+             * @enum {string|null}
+             */
+            emailState: "SENT" | "DELIVERED" | "BOUNCED" | "FAILED" | null;
+            /** @description MUT-1641: how many times MTB3A sent it (EMAIL and SMS sends that did not fail or bounce). Since 1.362.0-mut1641. */
+            sendCount: number;
+        };
+        /** @description MUT-2152 (ADR-637): the document's legal next steps from the jurisdiction pack's flow map: none when nothing is left to do; a payment recorded elsewhere without its document comes first (the same item To issue shows); an exempt dealer never gets a tax document. Only while `document_flow` is on (on the list, with `include=flow`); absent otherwise. Since 1.461.0-mut2152. */
+        DocumentNextSteps: {
+            main: components["schemas"]["DocumentNextStep"];
+            /** @description The other legal next steps, in the order offered. */
+            others: components["schemas"]["DocumentNextStep"][];
+        };
+        /** @description The main next step; null when nothing is left to do. */
+        DocumentNextStep: {
+            /**
+             * @description ISSUE: issue `docType`. RECORD_PAYMENT: record a payment and issue `docType` (a receipt or tax invoice/receipt) for it. ISSUE_FROM_QUOTE: issue `docType` from the quote `quoteId` (the issue request's `fromQuote`).
+             * @enum {string}
+             */
+            action: "ISSUE" | "RECORD_PAYMENT" | "ISSUE_FROM_QUOTE";
+            docType: components["schemas"]["IssuedDocType"] & unknown;
+            /**
+             * Format: uuid
+             * @description The document it pays or settles (the issue request's `appliesToDocumentId`) or, on a credit note, the one it credits (`originalId`); null on Issue from quote.
+             */
+            appliesToDocumentId: string | null;
+            /**
+             * Format: uuid
+             * @description ISSUE_FROM_QUOTE: the quote; null otherwise.
+             */
+            quoteId: string | null;
+            /** @description A payment already recorded without its document (the same item To issue shows): issue with `fromEntry: {kind: received, id: received, shareOf}`; nothing new is recorded. Null otherwise. */
+            fromEntry: {
+                /** Format: uuid */
+                received: string;
+                /** Format: uuid */
+                shareOf: string | null;
+            } | null;
+            /** @description What the step starts with, in `currency`: what is still to collect, what remains of the quote, or the recorded payment. */
+            amount: string;
+            currency: string;
+        } | null;
+        DocumentChainItem: {
+            /** Format: uuid */
+            id: string;
+            docType: components["schemas"]["IssuedDocType"];
+            number: number;
+            displayNumber: string;
+            /** Format: date-time */
+            issuedAt: string;
+            /**
+             * @description OPEN, PARTLY_COLLECTED, COLLECTED (a bill or a money document), CANCELLED (a transaction invoice cancelled by its record, or a cancelled quote), CREDITED (a tax invoice or tax invoice/receipt credit notes cover in full), PARTLY_ISSUED, ISSUED (a quote; a credit note is ISSUED), EXPIRED (a quote).
+             * @enum {string}
+             */
+            state: "OPEN" | "PARTLY_COLLECTED" | "COLLECTED" | "CANCELLED" | "CREDITED" | "PARTLY_ISSUED" | "ISSUED" | "EXPIRED";
+            /**
+             * @description How it is linked to the document it was issued against: ROOT (the first), ISSUED_FROM_QUOTE, PAYS (a receipt of a tax invoice), CREDITS (a credit note), SETTLES_REQUEST (a tax invoice/receipt or receipt of a transaction invoice), DOCUMENTS_RECEIPT (MUT-2167: a tax invoice for a receipt's amount), INVOICES_REQUEST (MUT-2168: a tax invoice for a transaction invoice's open amount).
+             * @enum {string}
+             */
+            relation: "ROOT" | "ISSUED_FROM_QUOTE" | "PAYS" | "CREDITS" | "SETTLES_REQUEST" | "DOCUMENTS_RECEIPT" | "INVOICES_REQUEST";
+            /** @description The document this chain was read for. */
+            current: boolean;
+        };
+        IssueWarning: {
+            /**
+             * @description CASH_OVER_LIMIT: the cash lines pass the jurisdiction's cash limit for the payer (a walk-in counts as a private person)
+             * @enum {string}
+             */
+            code: "CASH_OVER_LIMIT";
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            limit: string;
+            currency: string;
+        };
+        IssuedDocumentPaidBy: {
+            /** Format: uuid */
+            id: string;
+            docType: components["schemas"]["IssuedDocType"];
+            number: number;
+            displayNumber: string;
+        };
+        /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
+        IssuedDocument: components["schemas"]["IssuedDocumentBase"] & {
+            /** @description MUT-2010 (ADR-655): a quote's acceptance, a fact beside `quote.status` (an accepted quote can be partly converted too); null when none. Absent on other types and while QUOTE_ACCEPT is off. Since 1.477.0-mut2005. */
+            acceptance?: {
+                /** @description The name typed on the link, or given with Mark as accepted. Never called a signature. */
+                name: string;
+                /**
+                 * Format: date-time
+                 * @description When it was recorded (server time).
+                 */
+                at: string;
+                /** @description The day it was accepted: the profile's day of `at`, or the day the owner gave. */
+                on: string;
+                /**
+                 * @description CUSTOMER: typed on the link. OWNER: marked by the business.
+                 * @enum {string}
+                 */
+                source: "CUSTOMER" | "OWNER";
+            } | null;
+            /** @description MUT-2176 (ADR-643): the papers linked to this document, in link order, at most 50; absent while LINKED_PAPERS is off. Never part of `chain`. Since 1.470.0-mut2176. */
+            papers?: components["schemas"]["IssuedPaper"][];
+            /** @description Paid + credited on its Owed, at most its gross; null on a credit note */
+            settled: string | null;
+            /**
+             * @description CANCELLED: credit notes cover its gross. Null on a credit note. Since 1.340.0-mut1605 on the single document too.
+             * @enum {string|null}
+             */
+            settlement: "OPEN" | "PARTLY_PAID" | "PAID" | "CANCELLED" | null;
+            /** @description MUT-1605: what is still owed, in the document’s own currency; 0 when cancelled; null on a credit note, receipt and invoice-receipt. Since 1.340.0-mut1605. */
+            outstanding: string | null;
+            /** @description MUT-1605: the Owed’s due date; null when it has none. Since 1.340.0-mut1605. */
+            dueDate: string | null;
+            /** @description MUT-1605: unpaid or partly paid and past its due date (the profile’s today). Since 1.340.0-mut1605. */
+            overdue: boolean;
+            delivery: components["schemas"]["IssuedDelivery"];
+            nextSteps?: components["schemas"]["DocumentNextSteps"];
+            /** @description MUT-2152 (ADR-637): every document linked to this one (through what each was issued against, quote conversions and the receipts paying a bill), from the first, then in issue order, at most 50, this one marked `current`; cancelled and credited ones included with their state. Only while `document_flow` is on (on the list, with `include=flow`); absent otherwise. Since 1.461.0-mut2152. */
+            chain?: components["schemas"]["DocumentChainItem"][];
+            /** @description MUT-1481 (L5): on the issue response only: what the issue warns about (it went through). Absent on reads. Since 1.408.0-mut1481. */
+            warnings?: components["schemas"]["IssueWarning"][];
+        };
+        /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
+        IssuedDocumentBase: {
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            subtotal: string;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            discount: string;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            net: string;
+            vatRateBasisPoints: number;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            vat: string;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            gross: string;
+            pricesIncludeVat: boolean;
+            lines: {
+                index: number;
+                description: string;
+                kind: string;
+                quantity: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                unitPrice: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                discount: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                net: string;
+                pricesIncludeVat: boolean;
+                vatRateBasisPoints: number;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                vat: string;
+                /** @description MUT-2143: a delivery-note line's unit of measure; null on every other line. Since 1.468.0-mut2143. */
+                unit?: string | null;
+            }[];
+            /** Format: uuid */
+            id: string;
+            docType: components["schemas"]["IssuedDocType"];
+            number: number;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            documentDate: string;
+            /** Format: date-time */
+            issuedAt: string;
+            currency: string;
+            language: string;
+            style: string;
+            ink: string;
+            /** Format: uuid */
+            customerId: string | null;
+            customer: {
+                [key: string]: unknown;
+            };
+            issuer: {
+                [key: string]: unknown;
+            };
+            notes: string | null;
+            /** Format: uuid */
+            originalId: string | null;
+            /**
+             * @deprecated
+             * @description Deprecated since 1.408.0-mut1481: the first of `paymentLines`, kept for older readers.
+             */
+            paymentDetails: {
+                method: string;
+                reference: string | null;
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                receivedOn: string;
+                /** @description MUT-1443: the cheque the document prints (a CHEQUE line). Since 1.353.0-mut1443. */
+                cheque?: {
+                    number: string;
+                    bankCode: string;
+                    branch: string;
+                    account: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    maturityOn: string;
+                };
+            } | null;
+            /** @description MUT-1322 (ADR-705): a 320/400's withholding tax; its payment lines hold gross − withheld. "0.00" when none, and on other types. Since 1.501.0-mut1322. */
+            withheld: string;
+            /** @description MUT-1322: the percent chosen ("5"); null when none, or an amount was given. Since 1.501.0-mut1322. */
+            withholdingPercent: string | null;
+            /** @description MUT-1481 (ADR-534): how an invoice-receipt or receipt was paid, one line per Received, adding up to the gross; empty on other types. Documents issued before read back one line. Since 1.408.0-mut1481. */
+            paymentLines: components["schemas"]["IssuedPaymentLine"][];
+            allocationNumber: string | null;
+            /**
+             * @description MUT-711: where the allocation number came from: requested by MTB3A (API) or entered by the business (MANUAL). Null when there is none. Since 1.133.0-mut711.
+             * @enum {string|null}
+             */
+            allocationSource: "API" | "MANUAL" | null;
+            /** Format: uuid */
+            receivableId: string | null;
+            /** Format: uuid */
+            paymentId: string | null;
+            /**
+             * Format: uuid
+             * @description MUT-85 (ADR-372): a lump sum’s per-entry document: the Owed whose share of paymentId it covers. Since 1.234.0-mut85.
+             */
+            shareReceivableId: string | null;
+            /**
+             * Format: uuid
+             * @description MUT-643: a credit note whose paid part was refunded. Since 1.137.0-mut643.
+             */
+            refundId: string | null;
+            /**
+             * Format: uuid
+             * @description MUT-725 (ADR-513 d4): the matter (project) the document is for: its Owed's or Received's project when issued from an entry, a credit note's original's, else the request's `projectId`. Null when none. Since 1.389.0-mut725.
+             */
+            projectId: string | null;
+            coreVersion: string;
+            /** @description MUT-742 (ADR-287): the country (ISO 3166-1) whose jurisdiction pack the document was issued under. Documents issued before it read IL. Since 1.148.0-mut742. */
+            jurisdiction: string;
+            /** @description MUT-742: the version of that pack; with `coreVersion` it names the rules the document was issued under. Since 1.148.0-mut742. */
+            jurisdictionPackVersion: string;
+            /** @description MUT-1607: the due date the document printed (tax invoice, payment request); null when none, and before 1.345.0-mut1607. `dueDate` beside it is the Owed's live due date. */
+            printedDueDate: string | null;
+            fx: components["schemas"]["IssuedFx"];
+            /**
+             * @description MUT-667/MUT-1866: the document's VAT treatment; documents before read STANDARD. Since 1.417.0-mut667.
+             * @enum {string}
+             */
+            vatTreatment: "STANDARD" | "ZERO_RATED_EXPORT";
+            /** @description The number as shown: PR-0007 for a payment request, the plain number otherwise */
+            displayNumber: string;
+            paymentRequest: components["schemas"]["PaymentRequestFacts"];
+            /** @description MUT-1975: until when a quote stands; null on every other type. Since 1.450.0-mut1975. */
+            validUntil: string | null;
+            quote: components["schemas"]["QuoteFacts"];
+            /** @description MUT-2056: the customer's own order number; null when none (and on every receipt). Since 1.477.0-mut2005. */
+            customerOrderRef: string | null;
+            /** @description MUT-2143: when a delivery note's goods left (HH:mm); null when not given and on every other type. Since 1.468.0-mut2143. */
+            exitTime: string | null;
+            /** @description MUT-2017 (ADR-673): the PDF carries an iQR (a QR with the document's own data for the buyer's expense app). Decided at issue; false on every document issued before it. Since 1.477.0-mut2005, contract 2.204.0. */
+            hasIqr: boolean;
+            deliveryNote: components["schemas"]["DeliveryNoteFacts"];
+            /** @description MUT-1975: the quote this document was converted from, and the share it covers; null otherwise (and where a document is only issued). Since 1.450.0-mut1975. */
+            fromQuote: {
+                /** Format: uuid */
+                id: string;
+                number: number;
+                displayNumber: string;
+                /** @enum {string} */
+                mode: "FULL" | "PERCENT" | "AMOUNT";
+                percent: string | null;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                covers: string;
+                /** @enum {string} */
+                outcome: "AS_QUOTED" | "NEGOTIATED" | "COUNTER_OFFER";
+                note: string | null;
+            } | null;
+        };
+        UndocumentedAmount: {
+            /** @enum {string} */
+            source: "owed" | "received";
+            /** Format: uuid */
+            id: string;
+            number: string;
+            title: string | null;
+            /** Format: uuid */
+            customerId: string | null;
+            /** @description The client’s name. */
+            client: string | null;
+            /** @description An Owed’s posting day, or the day the money was received. */
+            date: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            dueDate: string | null;
+            overdue: boolean;
+            /** @description What no document stands for: an Owed’s open rest plus what undocumented payments paid of it; a Received’s unallocated money. Written-off and credited money is never in it. */
+            amount: string;
+            /** @description Still to collect. */
+            left: string;
+            currency: components["schemas"]["Currency"];
+            /** @enum {string} */
+            state: "TO_COLLECT" | "PARTLY_COLLECTED" | "COLLECTED";
+            /**
+             * @description TO_ISSUE (TO_ATTACH while the profile issues its invoices elsewhere) when the entry, or a payment on it, has a document due; else WITHOUT_DOCUMENT.
+             * @enum {string}
+             */
+            mark: "TO_ISSUE" | "TO_ATTACH" | "WITHOUT_DOCUMENT";
+        };
         BooksCheckRunResponse: {
             run: components["schemas"]["BooksCheckRun"];
         };
@@ -83273,11 +83885,6 @@ export interface components {
                 }[];
             } | null;
         };
-        /**
-         * @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.468.0-mut2143). Clients skip types they don't know.
-         * @enum {string}
-         */
-        IssuedDocType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE" | "DELIVERY_NOTE";
         /** @description MUT-743 (ADR-287): what the clients show and ask for in the invoicing setup and the issue drawer, from the issuer’s jurisdiction pack. Since 1.149.0-mut743. */
         IssuingRules: {
             country: string;
@@ -83440,7 +84047,7 @@ export interface components {
                 /** @description MUT-2143: a delivery-note line's unit of measure; null on every other line. Since 1.468.0-mut2143. */
                 unit?: string | null;
             }[];
-            fx: components["schemas"]["IssuedFx"];
+            fx: components["schemas"]["IssuedFx"] & unknown;
             /**
              * @description MUT-667/MUT-1866: the document's VAT treatment. Since 1.417.0-mut667.
              * @enum {string}
@@ -83469,33 +84076,6 @@ export interface components {
                 deltaPercent: string;
             } | null;
         };
-        /** @description MUT-667: the shekel equivalent the issue would freeze (null in ILS). The issue's answer is the truth: the official rate may be published in between. Since 1.417.0-mut667. */
-        IssuedFx: {
-            /** @description The currency of the legal figures (ILS) */
-            baseCurrency: string;
-            /**
-             * @description Base per 1 unit of the document's currency, 8 decimals
-             * @example 3.65120000
-             */
-            rate: string;
-            /** @description BOI: the day the Bank of Israel published the rate (on or before the document date). ISSUER: the document date. */
-            rateDate: string;
-            /** @description BOI: the Bank of Israel representative rate. ISSUER: the person's own rate (`fxRateOverride`). */
-            source: string;
-            /** @description With source ISSUER: the official rate that was proposed (null when none was available). Null with source BOI. */
-            proposed: {
-                rate: string;
-                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
-                rateDate: string;
-                source: string;
-            } | null;
-            /** @description The net at the rate, in the base currency: what the allocation threshold, the Tax Authority, the VAT report and the books take */
-            netBase: string;
-            /** @description VAT computed in the base currency from `netBase`: the VAT due */
-            vatBase: string;
-            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-            grossBase: string;
-        } | null;
         /** @description MUT-711: null when the document needs no allocation number. Since 1.133.0-mut711. */
         IssueAllocation: {
             /**
@@ -83533,16 +84113,6 @@ export interface components {
             /** @description The most a credit note may credit now: the original less the credit notes on it (only what is still owed when the original does not own its Owed) */
             maximum: string;
         } | null;
-        IssueWarning: {
-            /**
-             * @description CASH_OVER_LIMIT: the cash lines pass the jurisdiction's cash limit for the payer (a walk-in counts as a private person)
-             * @enum {string}
-             */
-            code: "CASH_OVER_LIMIT";
-            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-            limit: string;
-            currency: string;
-        };
         IssueDocumentRequest: {
             docType: components["schemas"]["IssuedDocType"];
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
@@ -83793,432 +84363,11 @@ export interface components {
             /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
             amount: string;
         };
-        /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
-        IssuedDocument: components["schemas"]["IssuedDocumentBase"] & {
-            /** @description MUT-2010 (ADR-655): a quote's acceptance, a fact beside `quote.status` (an accepted quote can be partly converted too); null when none. Absent on other types and while QUOTE_ACCEPT is off. Since 1.477.0-mut2005. */
-            acceptance?: {
-                /** @description The name typed on the link, or given with Mark as accepted. Never called a signature. */
-                name: string;
-                /**
-                 * Format: date-time
-                 * @description When it was recorded (server time).
-                 */
-                at: string;
-                /** @description The day it was accepted: the profile's day of `at`, or the day the owner gave. */
-                on: string;
-                /**
-                 * @description CUSTOMER: typed on the link. OWNER: marked by the business.
-                 * @enum {string}
-                 */
-                source: "CUSTOMER" | "OWNER";
-            } | null;
-            /** @description MUT-2176 (ADR-643): the papers linked to this document, in link order, at most 50; absent while LINKED_PAPERS is off. Never part of `chain`. Since 1.470.0-mut2176. */
-            papers?: components["schemas"]["IssuedPaper"][];
-            /** @description Paid + credited on its Owed, at most its gross; null on a credit note */
-            settled: string | null;
-            /**
-             * @description CANCELLED: credit notes cover its gross. Null on a credit note. Since 1.340.0-mut1605 on the single document too.
-             * @enum {string|null}
-             */
-            settlement: "OPEN" | "PARTLY_PAID" | "PAID" | "CANCELLED" | null;
-            /** @description MUT-1605: what is still owed, in the document’s own currency; 0 when cancelled; null on a credit note, receipt and invoice-receipt. Since 1.340.0-mut1605. */
-            outstanding: string | null;
-            /** @description MUT-1605: the Owed’s due date; null when it has none. Since 1.340.0-mut1605. */
-            dueDate: string | null;
-            /** @description MUT-1605: unpaid or partly paid and past its due date (the profile’s today). Since 1.340.0-mut1605. */
-            overdue: boolean;
-            delivery: components["schemas"]["IssuedDelivery"];
-            nextSteps?: components["schemas"]["DocumentNextSteps"];
-            /** @description MUT-2152 (ADR-637): every document linked to this one (through what each was issued against, quote conversions and the receipts paying a bill), from the first, then in issue order, at most 50, this one marked `current`; cancelled and credited ones included with their state. Only while `document_flow` is on (on the list, with `include=flow`); absent otherwise. Since 1.461.0-mut2152. */
-            chain?: components["schemas"]["DocumentChainItem"][];
-            /** @description MUT-1481 (L5): on the issue response only: what the issue warns about (it went through). Absent on reads. Since 1.408.0-mut1481. */
-            warnings?: components["schemas"]["IssueWarning"][];
-        };
-        IssuedPaymentLine: {
-            index: number;
-            method: components["schemas"]["PaymentMethod"];
-            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-            amount: string;
-            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
-            receivedOn: string;
-            reference: string | null;
-            cheque: {
-                number: string;
-                bankCode: string;
-                branch: string;
-                account: string;
-                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
-                maturityOn: string;
-            } | null;
-            cardLast4: string | null;
-            cardIssuer: string | null;
-            /** @description CASH: what was handed over; null otherwise */
-            tendered: string | null;
-            /** @description CASH with `tendered`: the change given (tendered − amount), never money in; null otherwise */
-            change: string | null;
-            /**
-             * Format: uuid
-             * @description The Received this line is
-             */
-            paymentId: string | null;
-            /** Format: uuid */
-            chequeId: string | null;
-        };
-        /** @description MUT-662: a payment request's derived status; null for other types */
-        PaymentRequestFacts: {
-            /** @enum {string} */
-            status: "UNPAID" | "PARTLY_PAID" | "PAID" | "CANCELLED";
-            /** @description What the referring invoice-receipts and receipts cover, after their credit notes */
-            covered: string;
-            linked: {
-                /** Format: uuid */
-                id: string;
-                docType: components["schemas"]["IssuedDocType"];
-                number: number;
-                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-                gross: string;
-            }[];
-            cancellation: {
-                number: number;
-                displayNumber: string;
-                /** Format: date-time */
-                cancelledAt: string;
-                reason: string | null;
-            } | null;
-        } | null;
-        /** @description MUT-1975: a quote's derived facts; null for other types (and where a document is only issued). Since 1.450.0-mut1975. */
-        QuoteFacts: {
-            /**
-             * @description CANCELLED, then CONVERTED (nothing remains), then PARTLY_CONVERTED, then EXPIRED (past validUntil in the profile's day), then OPEN.
-             * @enum {string}
-             */
-            status: "OPEN" | "PARTLY_CONVERTED" | "CONVERTED" | "EXPIRED" | "CANCELLED";
-            /** @description Past validUntil, whatever the status (a partly converted quote may be expired too). */
-            expired: boolean;
-            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
-            validUntil: string;
-            /** @description The quote's gross. */
-            quoted: string;
-            /** @description What the live conversions cover (each counts the share chosen, N3). */
-            converted: string;
-            /** @description Quoted less converted, never below 0. */
-            remaining: string;
-            /** @description Oldest first. */
-            conversions: {
-                /** Format: uuid */
-                documentId: string;
-                docType: components["schemas"]["IssuedDocType"];
-                number: number;
-                displayNumber: string;
-                /** @enum {string} */
-                mode: "FULL" | "PERCENT" | "AMOUNT";
-                /** @description PERCENT: the share in percent (up to 2 decimals, "12.5"); null otherwise. */
-                percent: string | null;
-                /** @description The share of the quote this conversion covers. */
-                covers: string;
-                /** @description The gross the document was issued for (it may differ: negotiated). */
-                issued: string;
-                amended: boolean;
-                /** @enum {string} */
-                outcome: "AS_QUOTED" | "NEGOTIATED" | "COUNTER_OFFER";
-                /** @description The person's note on why it changed. Members and the accountant read it; it is never printed (N7). */
-                note: string | null;
-                /** @description False once its payment request is cancelled or its invoice fully credited: its share is returned (N4). */
-                live: boolean;
-                /** Format: date-time */
-                at: string;
-            }[];
-            cancellation: {
-                number: number;
-                displayNumber: string;
-                /** Format: date-time */
-                cancelledAt: string;
-                reason: string | null;
-            } | null;
-        } | null;
-        /** @description MUT-2143 (ADR-639): a delivery note's facts; null for other types. Since 1.468.0-mut2143. */
-        DeliveryNoteFacts: {
-            /** @description It was issued with prices (printed; they count nowhere). False: no prices and no totals. */
-            pricesShown: boolean;
-            /** @enum {string} */
-            status: "ISSUED" | "CANCELLED";
-            /** @description Null while it stands (and where a document is only issued, never read back). */
-            cancellation: {
-                number: number;
-                displayNumber: string;
-                /** Format: date-time */
-                cancelledAt: string;
-                reason: string | null;
-            } | null;
-        } | null;
-        /** @description MUT-2176 (epic MUT-2175, ADR-643): a paper from outside MTB3A linked to an issued document. It carries no money: never counted, never a VAT document, never a next step, never in `chain`. Since 1.470.0-mut2176. */
-        IssuedPaper: {
-            /**
-             * Format: uuid
-             * @description The attachment: its file is GET /v1/attachments/{id}/download.
-             */
-            id: string;
-            kind: components["schemas"]["IssuedPaperKind"];
-            /** @description The number the paper prints, as the person gave it. */
-            number: string | null;
-            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
-            date: string | null;
-            filename: string;
-            /** @enum {string} */
-            fileType: "PDF" | "IMAGE";
-            /** @enum {string} */
-            status: "UPLOADING" | "READY";
-            /** Format: date-time */
-            linkedAt: string | null;
-        };
-        /** @enum {string} */
-        IssuedPaperKind: "DELIVERY_NOTE" | "ORDER" | "TAX_INVOICE" | "RECEIPT" | "CREDIT_NOTE" | "OTHER";
-        IssuedDelivery: {
-            /**
-             * @description SENT: MTB3A emailed it. SHARED: a copy went to the share sheet or an email app. NOT_SENT: neither. Since 1.340.0-mut1605.
-             * @enum {string}
-             */
-            state: "NOT_SENT" | "SENT" | "SHARED";
-            /**
-             * Format: date-time
-             * @description When the latest SENT or SHARED copy was produced; null when NOT_SENT
-             */
-            at: string | null;
-            /**
-             * @description EMAIL or SMS (MUT-1436): sent by MTB3A. SHARE: shared by the person. Null when NOT_SENT
-             * @enum {string|null}
-             */
-            channel: "EMAIL" | "SMS" | "SHARE" | null;
-            /** @description The address MTB3A sent it to; null for a share and when NOT_SENT */
-            to: string | null;
-            /**
-             * @description MUT-1435 (MUT-1436: also the SMS provider): what the mail provider says of the latest send: SENT (accepted), DELIVERED, BOUNCED (the address did not take it), FAILED (never handed over). Null when MTB3A sent nothing. A bounced or failed send is not counted as SENT. Since 1.347.0-mut1435.
-             * @enum {string|null}
-             */
-            emailState: "SENT" | "DELIVERED" | "BOUNCED" | "FAILED" | null;
-            /** @description MUT-1641: how many times MTB3A sent it (EMAIL and SMS sends that did not fail or bounce). Since 1.362.0-mut1641. */
-            sendCount: number;
-        };
-        /** @description MUT-2152 (ADR-637): the document's legal next steps from the jurisdiction pack's flow map: none when nothing is left to do; a payment recorded elsewhere without its document comes first (the same item To issue shows); an exempt dealer never gets a tax document. Only while `document_flow` is on (on the list, with `include=flow`); absent otherwise. Since 1.461.0-mut2152. */
-        DocumentNextSteps: {
-            main: components["schemas"]["DocumentNextStep"];
-            /** @description The other legal next steps, in the order offered. */
-            others: components["schemas"]["DocumentNextStep"][];
-        };
-        /** @description The main next step; null when nothing is left to do. */
-        DocumentNextStep: {
-            /**
-             * @description ISSUE: issue `docType`. RECORD_PAYMENT: record a payment and issue `docType` (a receipt or tax invoice/receipt) for it. ISSUE_FROM_QUOTE: issue `docType` from the quote `quoteId` (the issue request's `fromQuote`).
-             * @enum {string}
-             */
-            action: "ISSUE" | "RECORD_PAYMENT" | "ISSUE_FROM_QUOTE";
-            docType: components["schemas"]["IssuedDocType"] & unknown;
-            /**
-             * Format: uuid
-             * @description The document it pays or settles (the issue request's `appliesToDocumentId`) or, on a credit note, the one it credits (`originalId`); null on Issue from quote.
-             */
-            appliesToDocumentId: string | null;
-            /**
-             * Format: uuid
-             * @description ISSUE_FROM_QUOTE: the quote; null otherwise.
-             */
-            quoteId: string | null;
-            /** @description A payment already recorded without its document (the same item To issue shows): issue with `fromEntry: {kind: received, id: received, shareOf}`; nothing new is recorded. Null otherwise. */
-            fromEntry: {
-                /** Format: uuid */
-                received: string;
-                /** Format: uuid */
-                shareOf: string | null;
-            } | null;
-            /** @description What the step starts with, in `currency`: what is still to collect, what remains of the quote, or the recorded payment. */
-            amount: string;
-            currency: string;
-        } | null;
-        DocumentChainItem: {
-            /** Format: uuid */
-            id: string;
-            docType: components["schemas"]["IssuedDocType"];
-            number: number;
-            displayNumber: string;
-            /** Format: date-time */
-            issuedAt: string;
-            /**
-             * @description OPEN, PARTLY_COLLECTED, COLLECTED (a bill or a money document), CANCELLED (a transaction invoice cancelled by its record, or a cancelled quote), CREDITED (a tax invoice or tax invoice/receipt credit notes cover in full), PARTLY_ISSUED, ISSUED (a quote; a credit note is ISSUED), EXPIRED (a quote).
-             * @enum {string}
-             */
-            state: "OPEN" | "PARTLY_COLLECTED" | "COLLECTED" | "CANCELLED" | "CREDITED" | "PARTLY_ISSUED" | "ISSUED" | "EXPIRED";
-            /**
-             * @description How it is linked to the document it was issued against: ROOT (the first), ISSUED_FROM_QUOTE, PAYS (a receipt of a tax invoice), CREDITS (a credit note), SETTLES_REQUEST (a tax invoice/receipt or receipt of a transaction invoice), DOCUMENTS_RECEIPT (MUT-2167: a tax invoice for a receipt's amount), INVOICES_REQUEST (MUT-2168: a tax invoice for a transaction invoice's open amount).
-             * @enum {string}
-             */
-            relation: "ROOT" | "ISSUED_FROM_QUOTE" | "PAYS" | "CREDITS" | "SETTLES_REQUEST" | "DOCUMENTS_RECEIPT" | "INVOICES_REQUEST";
-            /** @description The document this chain was read for. */
-            current: boolean;
-        };
-        /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
-        IssuedDocumentBase: {
-            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-            subtotal: string;
-            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-            discount: string;
-            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-            net: string;
-            vatRateBasisPoints: number;
-            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-            vat: string;
-            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-            gross: string;
-            pricesIncludeVat: boolean;
-            lines: {
-                index: number;
-                description: string;
-                kind: string;
-                quantity: string;
-                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-                unitPrice: string;
-                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-                discount: string;
-                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-                net: string;
-                pricesIncludeVat: boolean;
-                vatRateBasisPoints: number;
-                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-                vat: string;
-                /** @description MUT-2143: a delivery-note line's unit of measure; null on every other line. Since 1.468.0-mut2143. */
-                unit?: string | null;
-            }[];
-            /** Format: uuid */
-            id: string;
-            docType: components["schemas"]["IssuedDocType"];
-            number: number;
-            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
-            documentDate: string;
-            /** Format: date-time */
-            issuedAt: string;
-            currency: string;
-            language: string;
-            style: string;
-            ink: string;
-            /** Format: uuid */
-            customerId: string | null;
-            customer: {
-                [key: string]: unknown;
-            };
-            issuer: {
-                [key: string]: unknown;
-            };
-            notes: string | null;
-            /** Format: uuid */
-            originalId: string | null;
-            /**
-             * @deprecated
-             * @description Deprecated since 1.408.0-mut1481: the first of `paymentLines`, kept for older readers.
-             */
-            paymentDetails: {
-                method: string;
-                reference: string | null;
-                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
-                receivedOn: string;
-                /** @description MUT-1443: the cheque the document prints (a CHEQUE line). Since 1.353.0-mut1443. */
-                cheque?: {
-                    number: string;
-                    bankCode: string;
-                    branch: string;
-                    account: string;
-                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
-                    maturityOn: string;
-                };
-            } | null;
-            /** @description MUT-1322 (ADR-705): a 320/400's withholding tax; its payment lines hold gross − withheld. "0.00" when none, and on other types. Since 1.501.0-mut1322. */
-            withheld: string;
-            /** @description MUT-1322: the percent chosen ("5"); null when none, or an amount was given. Since 1.501.0-mut1322. */
-            withholdingPercent: string | null;
-            /** @description MUT-1481 (ADR-534): how an invoice-receipt or receipt was paid, one line per Received, adding up to the gross; empty on other types. Documents issued before read back one line. Since 1.408.0-mut1481. */
-            paymentLines: components["schemas"]["IssuedPaymentLine"][];
-            allocationNumber: string | null;
-            /**
-             * @description MUT-711: where the allocation number came from: requested by MTB3A (API) or entered by the business (MANUAL). Null when there is none. Since 1.133.0-mut711.
-             * @enum {string|null}
-             */
-            allocationSource: "API" | "MANUAL" | null;
-            /** Format: uuid */
-            receivableId: string | null;
-            /** Format: uuid */
-            paymentId: string | null;
-            /**
-             * Format: uuid
-             * @description MUT-85 (ADR-372): a lump sum’s per-entry document: the Owed whose share of paymentId it covers. Since 1.234.0-mut85.
-             */
-            shareReceivableId: string | null;
-            /**
-             * Format: uuid
-             * @description MUT-643: a credit note whose paid part was refunded. Since 1.137.0-mut643.
-             */
-            refundId: string | null;
-            /**
-             * Format: uuid
-             * @description MUT-725 (ADR-513 d4): the matter (project) the document is for: its Owed's or Received's project when issued from an entry, a credit note's original's, else the request's `projectId`. Null when none. Since 1.389.0-mut725.
-             */
-            projectId: string | null;
-            coreVersion: string;
-            /** @description MUT-742 (ADR-287): the country (ISO 3166-1) whose jurisdiction pack the document was issued under. Documents issued before it read IL. Since 1.148.0-mut742. */
-            jurisdiction: string;
-            /** @description MUT-742: the version of that pack; with `coreVersion` it names the rules the document was issued under. Since 1.148.0-mut742. */
-            jurisdictionPackVersion: string;
-            /** @description MUT-1607: the due date the document printed (tax invoice, payment request); null when none, and before 1.345.0-mut1607. `dueDate` beside it is the Owed's live due date. */
-            printedDueDate: string | null;
-            fx: components["schemas"]["IssuedFx"] & unknown;
-            /**
-             * @description MUT-667/MUT-1866: the document's VAT treatment; documents before read STANDARD. Since 1.417.0-mut667.
-             * @enum {string}
-             */
-            vatTreatment: "STANDARD" | "ZERO_RATED_EXPORT";
-            /** @description The number as shown: PR-0007 for a payment request, the plain number otherwise */
-            displayNumber: string;
-            paymentRequest: components["schemas"]["PaymentRequestFacts"];
-            /** @description MUT-1975: until when a quote stands; null on every other type. Since 1.450.0-mut1975. */
-            validUntil: string | null;
-            quote: components["schemas"]["QuoteFacts"];
-            /** @description MUT-2056: the customer's own order number; null when none (and on every receipt). Since 1.477.0-mut2005. */
-            customerOrderRef: string | null;
-            /** @description MUT-2143: when a delivery note's goods left (HH:mm); null when not given and on every other type. Since 1.468.0-mut2143. */
-            exitTime: string | null;
-            /** @description MUT-2017 (ADR-673): the PDF carries an iQR (a QR with the document's own data for the buyer's expense app). Decided at issue; false on every document issued before it. Since 1.477.0-mut2005, contract 2.204.0. */
-            hasIqr: boolean;
-            deliveryNote: components["schemas"]["DeliveryNoteFacts"];
-            /** @description MUT-1975: the quote this document was converted from, and the share it covers; null otherwise (and where a document is only issued). Since 1.450.0-mut1975. */
-            fromQuote: {
-                /** Format: uuid */
-                id: string;
-                number: number;
-                displayNumber: string;
-                /** @enum {string} */
-                mode: "FULL" | "PERCENT" | "AMOUNT";
-                percent: string | null;
-                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-                covers: string;
-                /** @enum {string} */
-                outcome: "AS_QUOTED" | "NEGOTIATED" | "COUNTER_OFFER";
-                note: string | null;
-            } | null;
-        };
         IssuedDocumentPage: {
             items: components["schemas"]["IssuedDocumentListItem"][];
             nextCursor: string | null;
             /** @description MUT-1988: only with `count=only`: how many rows the filters keep, capped at 9999; `items` is then empty. Since 1.434.0-mut1988. */
             count?: number;
-        };
-        /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
-        IssuedDocumentListItem: components["schemas"]["IssuedDocument"] & {
-            /** @description MUT-2069: with `billing=true` only: the receipts and tax invoice/receipts that refer to this document or pay its Owed, oldest first; [] when none. A receipt paying several documents is in each one's list. Absent without `billing`. Since 1.444.0-mut2069. */
-            paidBy?: components["schemas"]["IssuedDocumentPaidBy"][];
-        };
-        IssuedDocumentPaidBy: {
-            /** Format: uuid */
-            id: string;
-            docType: components["schemas"]["IssuedDocType"];
-            number: number;
-            displayNumber: string;
         };
         /** @description MUT-1641: how many documents each status chip holds, for the same filters as the list. Counts only, never money (ADR-004). With notSent=true every count is of documents not sent. Since 1.362.0-mut1641. */
         IssuedDocumentCounts: {

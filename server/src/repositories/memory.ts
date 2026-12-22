@@ -345,6 +345,7 @@ import type {
   UpdateInboxEntryPatch,
   CustomerFilter,
   CustomerRecord,
+  DueInputsRecord,
   CustomerRepository,
   ExternalEntityType,
   ExternalReferenceInput,
@@ -446,7 +447,7 @@ import { lockedShareOf, quoteFacts } from '../issuing/quote.js';
 import { inAmountRange, textMatches, type ListSearch } from '../search/list-search.js';
 import { compareIssued, cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, matchesSearch, parseSearch, type SearchableDocument } from '../issuing/list-filter.js';
 import { blocksCancel, paymentRequestFacts, referringToRequest, requestCoverRefusal, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
-import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DueReceivableInput } from '../issuing/documents-due.js';
+import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
 import { clearanceOf } from '../issuing/clearance.js';
 import { DOC_TYPE_RANK, isNoMoneyDocType, SIGN_IMAGE_SLOT, type DealerType } from '../issuing/types.js';
@@ -3015,6 +3016,8 @@ export class MemoryLedgerStore implements LedgerStore {
           documentedShares: this.documentedShares(p),
           externalInvoice: this.hasLiveExternal(organizationId, 'RECEIVED', p.id),
           allocations: this.liveAllocations(p.id),
+          allocatedMinor: p.allocatedMinor,
+          customerName: p.customerId ? (this.custs.get(p.customerId)?.name ?? null) : null,
         }));
       // MUT-1296: the switch rides along; documentsDue answers nothing while it is on.
       const issuesElsewhere = this.orgs.get(organizationId)?.issuesInvoicesElsewhere === true;
@@ -3385,7 +3388,7 @@ export class MemoryLedgerStore implements LedgerStore {
     return new Map([...this.custs.values()].filter((c) => c.organizationId === organizationId).map((c) => [c.id, c.documentsPreference]));
   }
 
-  private dueReceivable(r: ReceivableRecord): DueReceivableInput {
+  private dueReceivable(r: ReceivableRecord): DueInputsRecord['receivables'][number] {
     const docs = this.linkedDocuments(r.organizationId, 'receivable', r.id).filter((d) => d.docType === 'TAX_INVOICE' || d.docType === 'TAX_INVOICE_RECEIPT');
     return {
       id: r.id,
@@ -3396,6 +3399,10 @@ export class MemoryLedgerStore implements LedgerStore {
       grossMinor: r.grossMinor,
       paidMinor: r.paidMinor,
       creditedMinor: r.creditedMinor,
+      writtenOffMinor: r.writtenOffMinor ?? 0n,
+      dueDate: r.dueDate,
+      title: r.title,
+      customerName: this.custs.get(r.customerId)?.name ?? null,
       postingDate: r.postingDate,
       notForInvoice: r.notForInvoice,
       deleted: !!r.deletedAt,

@@ -45,8 +45,7 @@ import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, ORDER_REF_TYPES, issueAccent, isNoMo
 import { documentTypeSettings, isTypeOn, type DocumentTypeSetting } from '../issuing/document-switches.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE } from '../issuing/documents-due.js';
 import { customerSkipAllowed } from '../issuing/next-step.js';
-import { deriveStates } from '../issuing/derive-states.js';
-import { documentFlowsOf } from '../issuing/document-flow-load.js';
+import { documentsWithState, issuedListItems } from './issued-list-items.js';
 import { MAX_ISSUED_PAPERS, serializePaper } from '../linked/issued-papers.js';
 import { resolveIssuedFilter } from '../issuing/selection.js';
 import { classifyBatch, inPool, SEND_BATCH_CONCURRENCY, SEND_BATCH_MAX, type BatchSkip } from '../issuing/send-batch.js';
@@ -129,9 +128,9 @@ import {
   StartingNumberRequestSchema,
 } from '../schemas.js';
 import { actorNamesOf } from '../issuing/actor-names.js';
-import { serializeAcceptance, withAcceptedEvent } from '../issuing/quote-accept.js';
+import { withAcceptedEvent } from '../issuing/quote-accept.js';
 import { afterRepeatIssue, assertRepeatIssue, registerRepeatRoutes } from './repeat-schedules.js';
-import { percentOfBasisPoints, serializeComposedTotals, serializeDocumentEvent, serializeDocumentFlow, serializeFx, serializeIssuedDocumentWithState, serializeIssuer } from '../serializers.js';
+import { percentOfBasisPoints, serializeComposedTotals, serializeDocumentEvent, serializeFx, serializeIssuer } from '../serializers.js';
 import { z } from '@hono/zod-openapi';
 import { amountRangeOf, cappedCount } from '../search/list-search.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
@@ -2071,9 +2070,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         return c.json({ items: [], nextCursor: null, count: cappedCount(q.state ? counts[q.state] : counts.all) }, 200);
       }
       const page = await store.issuing.list(organization.id, { ...filter, sort: q.sort }, { limit: q.limit, cursor: q.cursor ? decodeSortedCursor(q.cursor, q.sort) : null });
-      const [stated, paidBy] = await Promise.all([withState(c, organization, page.items, q.customerId, q.include === 'flow'), q.billing === 'true' ? store.issuing.paidByOf(organization.id, page.items) : null]);
-      // MUT-2069: with `billing`, each row names the receipts that paid it (one read for the page).
-      const items = paidBy ? stated.map((item) => ({ ...item, paidBy: (paidBy.get(item.id) ?? []).map((p) => ({ ...p, displayNumber: documentNumberLabel(p.docType, p.number) })) })) : stated;
+      const items = await issuedListItems(store, c, organization, page.items, { customerId: q.customerId, flow: q.include === 'flow', billing: q.billing === 'true' });
       return c.json({ items, nextCursor: page.nextCursor ? encodeSortedCursor(q.sort, page.nextCursor) : null }, 200);
     },
   );
@@ -2267,27 +2264,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     return { ...(q.q ? { q: q.q } : {}), ...(q.docType ? { docType: q.docType } : {}), ...(q.customerId ? { customerId: q.customerId } : {}), ...(q.projectId ? { projectId: q.projectId } : {}), ...(q.currency ? { currency: q.currency } : {}), ...(q.from ? { from: q.from } : {}), ...(q.to ? { to: q.to } : {}), ...(q.amountMin !== undefined || q.amountMax !== undefined ? { amountRange: amountRangeOf(q) } : {}), ...(q.billing === 'true' ? { billing: true } : {}) };
   }
 
-  /**
-   * MUT-664 (D22), MUT-662, MUT-1605, MUT-1641: every document read carries its state (`deriveStates`, the one
-   * definition). M6: an accountant never sees the address or number a document was sent to.
-   */
-  async function withState(c: Context<AppEnv>, organization: Organization, docs: readonly IssuedDocumentRecord[], customerId?: string, flow = false) {
-    const hideRecipients = sessionAuth(c).access === 'accountant';
-    const today = todayFor(organization, c.get('now')());
-    const derived = await deriveStates(store, organization.id, docs, today, customerId);
-    // MUT-2152 (ADR-637): next steps and chains, for the whole page at once, only while DOCUMENT_FLOW is on.
-    const flows = flow && c.get('documentFlow') ? await documentFlowsOf(store, organization, derived, { today, quotesOn: c.get('quotes') }) : null;
-    // MUT-2010 (ADR-655): each quote's acceptance, for the whole page at once, only while QUOTE_ACCEPT is on.
-    const quoteIds = (await featureOn(c, store, 'quote_accept')) ? docs.filter((d) => d.docType === 'QUOTE').map((d) => d.id) : [];
-    const acceptances = quoteIds.length > 0 ? await store.quoteLinks.acceptancesOf(organization.id, quoteIds) : null;
-    return derived.map(({ document, request, quote, fromQuote, cancellation, state, delivery, sendCount }) => {
-      const base = serializeIssuedDocumentWithState(document, request, state, hideRecipients ? { ...delivery, to: null } : delivery, sendCount, quote, fromQuote, cancellation);
-      const accepted = acceptances?.get(document.id);
-      const read = acceptances && document.docType === 'QUOTE' ? { ...base, acceptance: accepted ? serializeAcceptance(accepted) : null } : base;
-      const own = flows?.get(document.id);
-      return own ? { ...read, ...serializeDocumentFlow(own) } : read;
-    });
-  }
+  const withState = (c: Context<AppEnv>, organization: Organization, docs: readonly IssuedDocumentRecord[], customerId?: string, flow = false) =>
+    documentsWithState(store, c, organization, docs, customerId, flow);
 
   function registerPdfRoutes(renderIssuedDocumentPdf: IssuedPdfRenderer) {
     // ---- MUT-640: the PDF. Copies are produced only through POST …/pdf, so the original is always printed (review fix 7).

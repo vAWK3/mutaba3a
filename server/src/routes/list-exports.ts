@@ -6,7 +6,7 @@ import type { AttachmentStorage } from '../attachments/storage.js';
 import { sessionAuth, type AppEnv, type SessionSettings } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
 import { buildCsv, buildXlsx, CSV_MIME } from '../list-exports/file.js';
-import { LIST_SOURCES, type ListName, type Lookups } from '../list-exports/sources.js';
+import { LIST_SOURCES, UNDOCUMENTED_SOURCES, type ListName, type Lookups } from '../list-exports/sources.js';
 import { mintListExportTicket, verifyListExportTicket } from '../list-exports/ticket.js';
 import { XLSX_MIME, type Lang } from '../period-pack/index.js';
 import type { LedgerStore } from '../repositories/ports.js';
@@ -25,7 +25,9 @@ export const EXPORT_MAX_ROWS = 20_000;
 /** Headers a sub-request carries so the list route sees the same person, profile and origin. */
 const FORWARD = ['cookie', 'authorization', 'x-mutaba3a-profile', 'origin', 'user-agent', 'x-forwarded-for', 'accept-language'] as const;
 const EXPORT_KEY_PREFIX = 'list-exports';
-const DROPPED_FILTERS = new Set(['limit', 'cursor', 'count']);
+const DROPPED_FILTERS = new Set(['limit', 'cursor', 'count', 'undocumented']);
+/** MUT-2386: the documents list's filters `/v1/income/amounts` does not take; a file must never hold more than the screen. */
+const NOT_ON_AMOUNTS = ['docType', 'projectId', 'externalProjectId', 'externalCustomerId', 'notSent', 'quoteState', 'accepted'];
 
 export function bucketOf(n: number): 'none' | 'up_to_10' | 'up_to_50' | 'up_to_200' | 'up_to_1000' | 'up_to_20000' {
   if (n <= 0) return 'none';
@@ -107,7 +109,7 @@ export function listExportRoutes(store: LedgerStore, options: ListExportOptions)
       path: '/v1/list-exports',
       tags: ['Your data'],
       summary: 'Export a list as CSV or Excel, as filtered on screen',
-      description: `The list's own route is read with \`filters\` (the same query it takes, so 422 and 403 are its own), page by page, so the rows are the list's rows. Up to ${EXPORT_MAX_ROWS} rows (422 EXPORT_TOO_LARGE with \`count\`, at least that many: narrow the filter). CSV: UTF-8 with a BOM and the formula guard; XLSX: right to left for ar and he. Each amount in its own currency with a currency column. Answers a 120-second ticket for the stream. income = the Income list (\`/v1/receivables\`). Since 1.477.0-mut2005, contract 2.204.0; 404 while LIST_EXPORT is off.`,
+      description: `The list's own route is read with \`filters\` (the same query it takes, so 422 and 403 are its own), page by page, so the rows are the list's rows. Up to ${EXPORT_MAX_ROWS} rows (422 EXPORT_TOO_LARGE with \`count\`, at least that many: narrow the filter). CSV: UTF-8 with a BOM and the formula guard; XLSX: right to left for ar and he. Each amount in its own currency with a currency column. Answers a 120-second ticket for the stream. income = the Income list (\`/v1/receivables\`). Since 1.477.0-mut2005, contract 2.204.0; 404 while LIST_EXPORT is off. MUT-2386 (1.519.0-mut2386): \`filters.undocumented=with\` on \`documents\` reads \`/v1/income/amounts\` (newest first; the filters that list takes) and on \`expenses\` drops \`receipt\`; both gain a Document column that marks the rows with none.`,
       security: PERSON,
       request: { body: { required: true, content: { 'application/json': { schema: ListExportRequestSchema } } } },
       responses: { 200: { description: 'The file is ready', content: { 'application/json': { schema: ListExportStartedSchema } } }, ...validationResponse, ...errorResponses },
@@ -117,10 +119,17 @@ export function listExportRoutes(store: LedgerStore, options: ListExportOptions)
       const { organization } = sessionAuth(c);
       const body = c.req.valid('json');
       const list = body.list as ListName;
-      const source = LIST_SOURCES[list];
+      const on = body.filters?.['undocumented'] === 'with' ? UNDOCUMENTED_SOURCES[list] : undefined;
+      const source = on ?? LIST_SOURCES[list];
+      if (on && list === 'documents') {
+        const refused = NOT_ON_AMOUNTS.find((key) => body.filters?.[key] !== undefined) ?? (body.filters?.['sort'] !== undefined && body.filters['sort'] !== 'date_desc' ? 'sort' : undefined);
+        if (refused) throw new ApiError('VALIDATION_FAILED', `${refused} does not go with undocumented`, { field: refused });
+      }
+      // MUT-2386: switched on, the expense list is every expense, not only the ones with a receipt.
+      const dropped = on && list === 'expenses' ? 'receipt' : null;
       const filters = new URLSearchParams();
       for (const [key, value] of Object.entries(body.filters ?? {})) {
-        if (DROPPED_FILTERS.has(key)) continue;
+        if (DROPPED_FILTERS.has(key) || key === dropped) continue;
         for (const v of Array.isArray(value) ? value : [value]) filters.append(key, String(v));
       }
       const maxRows = options.maxRows ?? EXPORT_MAX_ROWS;
