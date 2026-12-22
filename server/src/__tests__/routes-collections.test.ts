@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { memoryServerEvents } from '../analytics/server-events.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import { overdueItemsOf } from '../reminders/customer-reminder.js';
+import { collectionsDueToday } from '../collections/due.js';
+import { renderPush } from '../push/messages.js';
+import type { PushRequest } from '../push/ports.js';
+import type { PushService } from '../push/service.js';
+import type { HomeCard } from '../home/types.js';
+import { reroleMember } from './helpers/roles.js';
 import { ADMIN, businessOf, idem, issuingHarness, JOB, json, person, read, shared, type AccountantHarness } from './helpers/accountants.js';
 
 /**
@@ -11,9 +17,9 @@ import { ADMIN, businessOf, idem, issuingHarness, JOB, json, person, read, share
  */
 const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 
-function harness(options: { on?: boolean; reminders?: boolean } = {}) {
+function harness(options: { on?: boolean; reminders?: boolean; push?: PushService } = {}) {
   const events = memoryServerEvents();
-  return { ...issuingHarness({ store: new MemoryLedgerStore(), customerReminders: options.reminders ?? true, collections: options.on ?? true, businessHome: true, serverEvents: events }), events };
+  return { ...issuingHarness({ store: new MemoryLedgerStore(), customerReminders: options.reminders ?? true, collections: options.on ?? true, businessHome: true, serverEvents: events, ...(options.push ? { push: options.push } : {}) }), events };
 }
 type H = ReturnType<typeof harness> & AccountantHarness;
 
@@ -25,6 +31,8 @@ async function world(h: H) {
   expect((await h.app.request('/v1/issuer', json(ISSUER, on, 'PUT'))).status).toBe(200);
   expect((await h.app.request('/v1/issuing/numbering', json({ alreadyIssuing: false }, on, 'PUT'))).status).toBe(200);
   const customer = await read(await h.app.request('/v1/customers', json({ name: 'Acme Digital Ltd.', phone: '+972 52-123-4567', email: 'acme@example.test' }, { ...on, ...idem() })));
+  // MUT-2338: these flows run the whole sequence and the collection file.
+  await h.store.customers.setCollectionLevel(profileId, customer.id, 'ESCALATE');
   const post = (path: string, body: Record<string, unknown>, headers: Record<string, string> = {}) => h.app.request(path, json(body, { ...on, ...idem(), ...headers }));
   const get = (path: string) => h.app.request(path, { headers: on });
   const invoice = (over: Record<string, unknown> = {}) =>
@@ -50,7 +58,7 @@ describe('Collections: sequences (MUT-2322)', () => {
     expect(await reasonOf(await w.post(`/v1/customers/${w.customerId}/collections/USD/start`, {}))).toEqual({ status: 409, reason: 'NOTHING_OVERDUE' });
     const audit = await h.store.audit.list(w.profileId, { action: 'collections.sequence_started' }, { limit: 5, cursor: null });
     expect(audit.items[0]?.metadata).toEqual({ currency: 'ILS' });
-    expect(h.events.events.filter((e) => e.name.startsWith('collection_'))).toEqual([{ name: 'collection_sequence_started', properties: { trigger: 'owner' } }]);
+    expect(h.events.events.filter((e) => e.name.startsWith('collection_'))).toEqual([{ name: 'collection_sequence_started', properties: { trigger: 'owner', level: 'escalate' } }]);
   });
 
   it('a send through Remind records the due step (manual Remind counts), then the next stage; a stage asked for must be the next', async () => {
@@ -102,7 +110,7 @@ describe('Collections: sequences (MUT-2322)', () => {
     expect(stopped).toMatchObject({ state: 'ENDED', endReason: 'STOPPED', nextStep: null });
     expect(await reasonOf(await w.post(`${w.seq}/stop`, {}))).toEqual({ status: 404, reason: 'NO_SEQUENCE' });
     expect(h.events.events.filter((e) => e.name.startsWith('collection_sequence')).map((e) => [e.name, e.properties])).toEqual([
-      ['collection_sequence_started', { trigger: 'owner' }],
+      ['collection_sequence_started', { trigger: 'owner', level: 'escalate' }],
       ['collection_sequence_paused', { reason: 'disputed' }],
       ['collection_sequence_resumed', { by: 'owner' }],
       ['collection_sequence_ended', { reason: 'stopped', stage_reached: 'none' }],
@@ -194,7 +202,7 @@ describe('Collections: sequences (MUT-2322)', () => {
     expect(await reasonOf(await put({ autoStart: false, stages: null, minDaysBetweenSteps: null }, 1))).toEqual({ status: 409, reason: 'VERSION_MISMATCH' });
     expect((await sweep()).started).toBe(1);
     expect((await sweep()).started).toBe(0);
-    expect(h.events.events.filter((e) => e.name === 'collection_sequence_started').map((e) => e.properties)).toEqual([{ trigger: 'auto' }]);
+    expect(h.events.events.filter((e) => e.name === 'collection_sequence_started').map((e) => e.properties)).toEqual([{ trigger: 'auto', level: 'escalate' }]);
     expect((await read(await w.get(`/v1/customers/${w.customerId}/collections`))).currencies[0].sequence.startedBy).toBe('auto');
     await w.post(`${w.seq}/stop`, {});
     expect((await sweep()).started).toBe(0);
@@ -225,12 +233,12 @@ describe('Collections: sequences (MUT-2322)', () => {
     await w.post(`${w.seq}/start`, {});
     const cards = await home();
     expect(cards.map((c) => c.type)).not.toContain('overdue_owed');
-    const step = cards.find((c) => c.type === 'collection_step_due')!;
-    expect(step).toMatchObject({ dueOn: '2026-10-18', subject: { name: 'Acme Digital Ltd.' }, target: { route: 'remind', params: { customerId: w.customerId, currency: 'ILS', stage: 'friendly' } } });
+    const step = cards.find((c) => c.type === 'collection_steps_due')!;
+    expect(step).toMatchObject({ dueOn: '2026-10-18', items: [{ name: 'Acme Digital Ltd.' }], target: { route: 'remind', params: { customerId: w.customerId, currency: 'ILS', stage: 'friendly' } } });
     expect(JSON.stringify(cards)).not.toMatch(/1180|1000/);
     // Sent: no step due today; the overdue card stays away while the customer is chased.
     await w.post(`/v1/customers/${w.customerId}/reminders`, { currency: 'ILS', channel: 'copy' });
-    expect((await home()).map((c) => c.type)).not.toContain('collection_step_due');
+    expect((await home()).map((c) => c.type)).not.toContain('collection_steps_due');
   });
 
   it('is dark while off (404, no feature, no job), needs customer reminders, and is for business profiles only', async () => {
@@ -282,5 +290,215 @@ describe('overdueItemsOf: a written-off part is never owed (MUT-2322 T8 regressi
     expect((await h.store.receivables.undoWriteOff(w.profileId, receivableId, { amountMinor: 18_000n }, h.now())).kind).toBe('done');
     const items = await overdueItemsOf(h.store, org, w.customerId, 'ILS', h.now());
     expect(items.map((i) => i.outstandingMinor)).toEqual([18_000n]);
+  });
+});
+
+describe('Collections: the customer’s level (MUT-2338)', () => {
+  async function late(h: H) {
+    const w = await world(h);
+    // Back to a customer with no level of their own.
+    const fresh = await read(await w.post('/v1/customers', { name: 'Fresh Ltd.' }));
+    const base = `/v1/customers/${fresh.id}/collections`;
+    expect((await w.invoice({ customerId: fresh.id })).status).toBe(201);
+    const put = (level: string) => h.app.request(`${base}/level`, json({ level }, w.on, 'PUT'));
+    const read_ = async () => read(await w.get(base));
+    return { ...w, customerId: fresh.id as string, base, put, view: read_ };
+  }
+  const events = (h: H, name: string) => h.events.events.filter((e) => e.name === name).map((e) => e.properties);
+
+  it('defaults to reminders only: two stages, no collection file; escalating is audited, idempotent and brings the file', async () => {
+    const h = harness();
+    const w = await late(h);
+    expect((await w.post(`${w.base}/ILS/start`, {})).status).toBe(201);
+    const before = await w.view();
+    expect(before).toMatchObject({ level: 'REMINDERS', levelSource: 'default', levelEditable: true });
+    expect(before.currencies[0].sequence.stages).toEqual(['friendly', 'firm']);
+    expect(before.currencies[0].case).toEqual({ available: false });
+    expect((await read(await w.get('/v1/collections'))).items[0]).toMatchObject({ level: 'REMINDERS', stages: ['friendly', 'firm'], sent: [] });
+
+    expect(await read(await w.put('ESCALATE'))).toEqual({ customerId: w.customerId, level: 'ESCALATE', levelSource: 'customer' });
+    expect((await w.put('ESCALATE')).status).toBe(200);
+    const after = await w.view();
+    expect(after).toMatchObject({ level: 'ESCALATE', levelSource: 'customer' });
+    expect(after.currencies[0].sequence.stages).toEqual(['friendly', 'firm', 'final', 'prelegal']);
+    expect(after.currencies[0].case.available).toBe(true);
+    const audit = await h.store.audit.list(w.profileId, { action: 'collections.level_changed' }, { limit: 5, cursor: null });
+    expect(audit.items.map((a) => a.metadata)).toEqual([{ from: 'REMINDERS', to: 'ESCALATE' }]);
+    expect(events(h, 'collection_level_set')).toEqual([{ level: 'escalate', source: 'page' }]);
+  });
+
+  it('start takes a level; after firm a reminders-only run has no next step and stays active, and raising continues at final', async () => {
+    const h = harness();
+    const w = await late(h);
+    const started = await read(await w.post(`${w.base}/ILS/start`, { level: 'REMINDERS' }));
+    expect(started.stages).toEqual(['friendly', 'firm']);
+    expect(events(h, 'collection_level_set')).toEqual([{ level: 'reminders', source: 'start' }]);
+    expect(events(h, 'collection_sequence_started')).toEqual([{ trigger: 'owner', level: 'reminders' }]);
+    const reminders = `/v1/customers/${w.customerId}/reminders`;
+    expect((await read(await w.post(reminders, { currency: 'ILS', channel: 'copy', stage: 'friendly' }))).stage).toBe('friendly');
+    expect((await read(await w.post(reminders, { currency: 'ILS', channel: 'copy', stage: 'firm' }))).stage).toBe('firm');
+    expect((await w.view()).currencies[0].sequence).toMatchObject({ state: 'ACTIVE', nextStep: null });
+    expect(await reasonOf(await w.post(reminders, { currency: 'ILS', channel: 'copy', stage: 'final' }))).toEqual({ status: 409, reason: 'STAGE_NOT_NEXT' });
+    await w.put('ESCALATE');
+    expect((await w.view()).currencies[0].sequence).toMatchObject({ state: 'ACTIVE', nextStep: { stage: 'final', dueOn: '2026-11-13' } });
+    // Lowering again: nothing further is due, what was sent stays.
+    await w.put('REMINDERS');
+    expect((await w.view()).currencies[0].sequence).toMatchObject({ nextStep: null, stepsSent: [{ stage: 'friendly' }, { stage: 'firm' }] });
+  });
+
+  it('a refused start changes no level', async () => {
+    const h = harness();
+    const w = await late(h);
+    expect(await reasonOf(await w.post(`${w.base}/USD/start`, { level: 'ESCALATE' }))).toEqual({ status: 409, reason: 'NOTHING_OVERDUE' });
+    expect((await w.view()).levelSource).toBe('default');
+  });
+
+  it('owners only: not an accountant or a stranger; 404 while the flag is off', async () => {
+    const h = harness();
+    const w = await late(h);
+    const acc = await shared(h, w.owner, w.profileId);
+    expect((await h.app.request(`${w.base}/level`, json({ level: 'ESCALATE' }, acc.on(w.profileId), 'PUT'))).status).toBe(403);
+    const stranger = await person(h);
+    expect((await h.app.request(`${w.base}/level`, json({ level: 'ESCALATE' }, stranger.on(w.profileId), 'PUT'))).status).toBeGreaterThanOrEqual(403);
+    expect((await h.app.request(`${w.base}/level`, json({ level: 'SOMETIMES' }, w.on, 'PUT'))).status).toBe(422);
+    const off = harness({ on: false });
+    const o = await world(off);
+    expect((await off.app.request(`/v1/customers/${o.customerId}/collections/level`, json({ level: 'ESCALATE' }, o.on, 'PUT'))).status).toBe(404);
+  });
+});
+
+describe('Collections: the Reminders to send card and dismiss for today (MUT-2341)', () => {
+  type W = Awaited<ReturnType<typeof world>>;
+  const home = async (h: H, w: W, headers = w.on) => (await read(await h.app.request(`/v1/profiles/${w.profileId}/home`, { headers }))).needsYou.cards as HomeCard[];
+  const card = async (h: H, w: W, headers?: Record<string, string>) => (await home(h, w, headers)).find((c) => c.type === 'collection_steps_due');
+  const dismiss = (h: H, w: W, headers = w.on) => h.app.request(`/v1/profiles/${w.profileId}/home/dismissals`, json({ item: 'collection_steps_due' }, headers));
+  const undo = (h: H, w: W) => h.app.request(`/v1/profiles/${w.profileId}/home/dismissals/collection_steps_due`, { method: 'DELETE', headers: w.on });
+  async function chased(w: W, count: number) {
+    await w.invoice();
+    await w.post(`${w.seq}/start`, {});
+    for (let i = 1; i < count; i++) {
+      const customer = await read(await w.post('/v1/customers', { name: `Client ${i}` }));
+      await w.invoice({ customerId: customer.id, dueDate: `2026-10-${16 + i}` });
+      expect((await w.post(`/v1/customers/${customer.id}/collections/ILS/start`, {})).status).toBe(201);
+    }
+  }
+
+  it('is one card with a row per due step, oldest first, capped, with the track and no amount', async () => {
+    const h = harness();
+    const w = await world(h);
+    await chased(w, 6);
+    const cards = await home(h, w);
+    expect(cards.map((c) => c.type)).not.toContain('collection_step_due');
+    const found = cards.filter((c) => c.type === 'collection_steps_due');
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ id: 'collection_steps_due', urgency: 'overdue', dueOn: '2026-10-18', count: 5, target: { route: 'remind', params: { customerId: w.customerId, currency: 'ILS', stage: 'friendly' } } });
+    const rows = found[0]!.items!;
+    expect(rows).toHaveLength(5);
+    expect(rows[0]).toEqual({ customerId: w.customerId, name: 'Acme Digital Ltd.', currency: 'ILS', stage: 'friendly', dueOn: '2026-10-18', level: 'ESCALATE', stages: ['friendly', 'firm', 'final', 'prelegal'], sent: [] });
+    expect(rows.map((i) => i.name)).toEqual(['Acme Digital Ltd.', 'Client 1', 'Client 2', 'Client 3', 'Client 4']);
+    expect(Object.keys(rows[0]!)).not.toContain('outstanding');
+  });
+
+  it('dismissed until tomorrow for that person only, later steps included; undo brings it back; the next day it returns', async () => {
+    const h = harness();
+    const w = await world(h);
+    await chased(w, 1);
+    const acc = await person(h);
+    await h.store.memberships.grant(acc.userId, w.profileId, h.now());
+    await reroleMember(h.store, acc.userId, w.profileId, 'BOOKKEEPER');
+    expect((await read(await dismiss(h, w)))).toEqual({ item: 'collection_steps_due', until: '2026-11-07' });
+    expect((await dismiss(h, w)).status).toBe(200);
+    expect(await card(h, w)).toBeUndefined();
+    expect(await card(h, w, acc.on(w.profileId))).toBeDefined();
+    // A step falling due later the same day does not bring it back.
+    const later = await read(await w.post('/v1/customers', { name: 'Later Ltd.' }));
+    await w.invoice({ customerId: later.id });
+    await w.post(`/v1/customers/${later.id}/collections/ILS/start`, {});
+    expect(await card(h, w)).toBeUndefined();
+    expect((await undo(h, w)).status).toBe(204);
+    expect((await undo(h, w)).status).toBe(204);
+    expect((await card(h, w))?.count).toBe(2);
+    await dismiss(h, w);
+    h.setNow(new Date('2026-11-07T06:00:00Z'));
+    expect((await card(h, w))?.count).toBe(2);
+    expect(h.events.events.filter((e) => e.name.startsWith('home_item')).map((e) => [e.name, e.properties])).toEqual([
+      ['home_item_dismissed', { item: 'collection_steps_due', count_bucket: 'one' }],
+      ['home_item_undismissed', { item: 'collection_steps_due' }],
+      ['home_item_dismissed', { item: 'collection_steps_due', count_bucket: 'two_to_five' }],
+    ]);
+  });
+
+  it('collectionsDueToday counts across business profiles and leaves out a dismissed one (the push reads it)', async () => {
+    const h = harness();
+    const w = await world(h);
+    await chased(w, 2);
+    expect(await collectionsDueToday(h.store, w.owner.userId, h.now())).toEqual({ count: 2, profiles: [{ organizationId: w.profileId, count: 2, oldestDueOn: '2026-10-18' }] });
+    await dismiss(h, w);
+    expect(await collectionsDueToday(h.store, w.owner.userId, h.now())).toEqual({ count: 0, profiles: [] });
+  });
+
+  it('access: a stranger and an accountant are refused; flag off 404; an unknown item 422', async () => {
+    const h = harness();
+    const w = await world(h);
+    const stranger = await person(h);
+    expect((await dismiss(h, w, stranger.on(w.profileId))).status).toBe(404);
+    const acc = await shared(h, w.owner, w.profileId);
+    expect((await dismiss(h, w, acc.on(w.profileId))).status).toBe(403);
+    expect((await h.app.request(`/v1/profiles/${w.profileId}/home/dismissals`, json({ item: 'other' }, w.on))).status).toBe(422);
+    const off = harness({ on: false });
+    const o = await world(off);
+    expect((await dismiss(off, o)).status).toBe(404);
+    expect((await undo(off, o)).status).toBe(404);
+  });
+});
+
+describe('Collections: the daily push (MUT-2339)', () => {
+  const PUSH = '/jobs/v1/collections/push';
+  const run = async (h: H) => read(await h.app.request(PUSH, { method: 'POST', headers: JOB }));
+  async function phoned(options: Parameters<typeof harness>[0] = {}) {
+    const sent: PushRequest[] = [];
+    const push: PushService = { enabled: true, sendTest: async () => [], notifyUser: async (_userId, request) => (sent.push(request), { sent: 1, failed: 0, removed: 0 }) };
+    const h = harness({ ...options, push });
+    const w = await world(h);
+    expect((await h.app.request('/v1/push-devices', json({ platform: 'ios', token: 'owner-phone' }, w.owner.auth))).status).toBeLessThan(300);
+    await w.invoice();
+    await w.post(`${w.seq}/start`, {});
+    return { h, w, sent };
+  }
+
+  it('one push a day with the count across profiles, the profile with the most due first', async () => {
+    const { h, w, sent } = await phoned();
+    expect(await run(h)).toEqual({ people: 1, sent: 1, failed: 0 });
+    expect(sent).toEqual([{ kind: 'collections_due', vars: { count: 1 }, data: { profileId: w.profileId, route: `/p/${w.profileId}/home?item=collection_steps_due` } }]);
+    expect(await run(h)).toEqual({ people: 0, sent: 0, failed: 0 });
+    expect(h.events.events.filter((e) => e.name === 'collection_push_sent').map((e) => e.properties)).toEqual([{ count_bucket: 'one' }]);
+    h.setNow(new Date('2026-11-08T07:00:00Z'));
+    expect((await run(h)).sent).toBe(1);
+  });
+
+  it('nothing on a quiet day or hour, when dismissed, or with the Owed reminder off; a job token is needed', async () => {
+    const { h, w, sent } = await phoned();
+    const now = h.now();
+    h.setNow(new Date('2026-11-07T07:00:00Z')); // Saturday
+    expect((await run(h)).people).toBe(0);
+    h.setNow(new Date('2026-11-06T14:30:00Z')); // Friday 16:30
+    expect((await run(h)).people).toBe(0);
+    h.setNow(now);
+    await h.app.request(`/v1/profiles/${w.profileId}/home/dismissals`, json({ item: 'collection_steps_due' }, w.on));
+    expect((await run(h)).people).toBe(0);
+    await h.app.request(`/v1/profiles/${w.profileId}/home/dismissals/collection_steps_due`, { method: 'DELETE', headers: w.on });
+    await h.store.reminders.updatePrefs({ userId: w.owner.userId, patch: { kinds: { owed: false } }, at: h.now() });
+    expect((await run(h)).people).toBe(0);
+    expect(sent).toEqual([]);
+    expect((await h.app.request(PUSH, { method: 'POST' })).status).toBe(401);
+    const off = harness({ on: false });
+    expect((await off.app.request(PUSH, { method: 'POST', headers: JOB })).status).toBe(404);
+  });
+
+  it('words the count in each language', () => {
+    const body = (count: number, locale: 'ar' | 'en' | 'he') => renderPush('collections_due', { count }, locale).body;
+    expect([1, 2, 3, 11].map((n) => body(n, 'ar'))).toEqual(['تذكير واحد للإرسال اليوم', 'تذكيران للإرسال اليوم', '3 تذكيرات للإرسال اليوم', '11 تذكيرًا للإرسال اليوم']);
+    expect([1, 2].map((n) => body(n, 'en'))).toEqual(['1 reminder to send today', '2 reminders to send today']);
+    expect([1, 2].map((n) => body(n, 'he'))).toEqual(['תזכורת אחת לשליחה היום', '2 תזכורות לשליחה היום']);
   });
 });

@@ -1,3 +1,5 @@
+import type { CollectionPushLogRepository } from '../collections/push.js';
+import type { HomeDismissal, HomeDismissalRepository } from '../home/dismissals.js';
 import { PAYING_SUBSCRIPTION_STATUSES, type SiteAcquisition } from '../analytics/site-acquisition.js';
 import { MemoryCaseEvidence, MemoryCollectionCases } from './memory-collection-cases.js';
 import { storageKey } from '../attachments/rules.js';
@@ -5636,7 +5638,25 @@ export class MemoryLedgerStore implements LedgerStore {
 
   /** MUT-2322 (epic MUT-2321): collection policies and sequences. Hosted only, so not in snapshot()/restore() (as ways to pay). */
   private readonly collectionPolicyMap = new Map<string, CollectionPolicyRecord>();
+  /** MUT-2338: customerId → collection level. Not in the snapshot: a device has no Collections. */
+  private readonly collectionLevelMap = new Map<string, string>();
   private readonly collectionSequenceMap = new Map<string, CollectionSequenceRecord>();
+  private readonly collectionPushDays = new Map<string, string>();
+  readonly collectionPushLog: CollectionPushLogRepository = {
+    claim: async (userId, day) => {
+      if (this.collectionPushDays.get(userId) === day) return false;
+      this.collectionPushDays.set(userId, day);
+      return true;
+    },
+  };
+
+  private readonly homeDismissalMap = new Map<string, HomeDismissal & { organizationId: string; userId: string }>();
+  readonly homeDismissals: HomeDismissalRepository = {
+    listOf: async (organizationId, userId) => [...this.homeDismissalMap.values()].filter((d) => d.organizationId === organizationId && d.userId === userId).map(({ item, until }) => ({ item, until })),
+    put: async ({ organizationId, userId, item, until }) => void this.homeDismissalMap.set(`${organizationId}|${userId}|${item}`, { organizationId, userId, item, until }),
+    remove: async (organizationId, userId, item) => this.homeDismissalMap.delete(`${organizationId}|${userId}|${item}`),
+  };
+
   readonly collectionPolicies: CollectionPolicyRepository = {
     get: async (organizationId) => {
       const row = this.collectionPolicyMap.get(organizationId);
@@ -5755,6 +5775,12 @@ export class MemoryLedgerStore implements LedgerStore {
         (c) => c.organizationId === organizationId && (!filter.status || c.status === filter.status) && (!filter.q || c.name.toLocaleLowerCase().includes(filter.q.toLocaleLowerCase())) && (ids === null || ids.has(c.id)),
       );
       return paginate(rows, page);
+    },
+    collectionLevelOf: async (organizationId, id) => (this.custs.get(id)?.organizationId === organizationId ? (this.collectionLevelMap.get(id) ?? null) : null),
+    setCollectionLevel: async (organizationId, id, level) => {
+      if (this.custs.get(id)?.organizationId !== organizationId) return false;
+      this.collectionLevelMap.set(id, level);
+      return true;
     },
     update: async (organizationId, id, expectedVersion, patch: UpdateCustomerPatch, at) => {
       const c = this.custs.get(id);

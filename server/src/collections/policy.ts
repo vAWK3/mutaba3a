@@ -1,6 +1,6 @@
 import { issuerPackOf } from '../issuing/issuer-pack.js';
 import type { LedgerStore } from '../repositories/ports.js';
-import { COLLECTION_STAGES, type CollectionPolicyRecord, type CollectionStageRule } from './records.js';
+import { COLLECTION_LEVELS, COLLECTION_STAGES, type CollectionLevel, type CollectionPolicyRecord, type CollectionStageRule } from './records.js';
 import type { CollectionsRules } from './rules.js';
 
 /**
@@ -12,6 +12,8 @@ export interface EffectivePolicy {
   stages: readonly CollectionStageRule[];
   minDaysBetweenSteps: number;
   autoStart: boolean;
+  /** MUT-2338: the level of a customer with none of their own. */
+  defaultLevel: CollectionLevel;
   /** The stored row (null = the pack's defaults throughout); its version is 1 when there is none. */
   record: CollectionPolicyRecord | null;
   version: number;
@@ -23,9 +25,21 @@ export function mergePolicy(rules: CollectionsRules, record: CollectionPolicyRec
     stages: record?.stages ?? rules.stages,
     minDaysBetweenSteps: record?.minDaysBetweenSteps ?? rules.minDaysBetweenSteps,
     autoStart: record?.autoStart ?? false,
+    defaultLevel: record?.defaultLevel ?? rules.defaultLevel,
     record,
     version: record?.version ?? 1,
   };
+}
+
+/** MUT-2338: a customer's level and where it comes from (their own, or the policy's default). */
+export interface CustomerLevel {
+  level: CollectionLevel;
+  levelSource: 'customer' | 'default';
+}
+
+export function levelOf(stored: string | null, policy: Pick<EffectivePolicy, 'defaultLevel'>): CustomerLevel {
+  const own = COLLECTION_LEVELS.find((l) => l === stored);
+  return own ? { level: own, levelSource: 'customer' } : { level: policy.defaultLevel, levelSource: 'default' };
 }
 
 export async function effectivePolicyOf(store: Pick<LedgerStore, 'issuing' | 'collectionPolicies'>, organizationId: string): Promise<EffectivePolicy | null> {

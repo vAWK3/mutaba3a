@@ -11,7 +11,7 @@ export function describeCollectionsStoreContract(name: string, makeStore: () => 
   const unique = () => Math.random().toString(36).slice(2, 10);
   const year = 1950 + Math.floor(Math.random() * 50);
   const at = (minute: number) => new Date(Date.UTC(year, 2, 3, 8, minute));
-  const policy = (over: Partial<CollectionPolicyInput> = {}): CollectionPolicyInput => ({ stages: null, autoStart: false, minDaysBetweenSteps: null, caseMinDaysOverdue: null, caseMinAmount: null, caseMinAttempts: null, ...over });
+  const policy = (over: Partial<CollectionPolicyInput> = {}): CollectionPolicyInput => ({ stages: null, autoStart: false, minDaysBetweenSteps: null, caseMinDaysOverdue: null, caseMinAmount: null, caseMinAttempts: null, defaultLevel: null, ...over });
 
   async function world(store: LedgerStore) {
     const { user, personalOrganization } = await store.users.create({ email: `t-${unique()}@collect.ps`, displayName: 'Rana Haddad', passwordHash: null, locale: 'ar', personal: { name: 'Personal', slug: `p-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: at(0) });
@@ -20,6 +20,41 @@ export function describeCollectionsStoreContract(name: string, makeStore: () => 
   }
 
   describe(`${name} collections store (MUT-2322)`, () => {
+    it('collectionPushLog (MUT-2339): a person is claimed once a day', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      expect(await store.collectionPushLog.claim(w.user.id, '2026-11-06', at(1))).toBe(true);
+      expect(await store.collectionPushLog.claim(w.user.id, '2026-11-06', at(2))).toBe(false);
+      expect(await store.collectionPushLog.claim(w.user.id, '2026-11-07', at(3))).toBe(true);
+    });
+
+    it('homeDismissals (MUT-2341): one row per profile, person and item; put replaces; remove says whether there was one', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      expect(await store.homeDismissals.listOf(w.org, w.user.id)).toEqual([]);
+      await store.homeDismissals.put({ organizationId: w.org, userId: w.user.id, item: 'collection_steps_due', until: '2026-11-07', at: at(1) });
+      await store.homeDismissals.put({ organizationId: w.org, userId: w.user.id, item: 'collection_steps_due', until: '2026-11-08', at: at(2) });
+      expect(await store.homeDismissals.listOf(w.org, w.user.id)).toEqual([{ item: 'collection_steps_due', until: '2026-11-08' }]);
+      const other = await world(store);
+      expect(await store.homeDismissals.listOf(w.org, other.user.id)).toEqual([]);
+      expect(await store.homeDismissals.remove(w.org, w.user.id, 'collection_steps_due')).toBe(true);
+      expect(await store.homeDismissals.remove(w.org, w.user.id, 'collection_steps_due')).toBe(false);
+    });
+
+    it('customers.setCollectionLevel and the policy’s defaultLevel (MUT-2338): kept, without moving the customer’s version', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      expect(await store.customers.collectionLevelOf(w.org, w.customer.id)).toBeNull();
+      expect(await store.customers.setCollectionLevel(w.org, w.customer.id, 'ESCALATE')).toBe(true);
+      expect(await store.customers.collectionLevelOf(w.org, w.customer.id)).toBe('ESCALATE');
+      expect(await store.customers.getById(w.org, w.customer.id)).toMatchObject({ version: w.customer.version, updatedAt: w.customer.updatedAt });
+      const other = (await world(store)).org;
+      expect(await store.customers.setCollectionLevel(other, w.customer.id, 'REMINDERS')).toBe(false);
+      expect(await store.customers.collectionLevelOf(other, w.customer.id)).toBeNull();
+      await store.collectionPolicies.put({ organizationId: w.org, expectedVersion: 1, policy: policy({ defaultLevel: 'ESCALATE' }), userId: w.user.id, at: at(1) });
+      expect((await store.collectionPolicies.get(w.org))?.defaultLevel).toBe('ESCALATE');
+    });
+
     it('collectionPolicies: none is version 1; each write moves it by one; a stale version changes nothing; auto start is listed', async () => {
       const store = await makeStore();
       const w = await world(store);

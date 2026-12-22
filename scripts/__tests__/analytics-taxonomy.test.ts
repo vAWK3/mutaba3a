@@ -460,6 +460,12 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.223.0': '7e67d7cfa0a983ac3543b0c51347ce6db803181b7d7c87b5ad229ebf7590f65d',
   // MUT-2314 (epic MUT-2310): current_profile_switched (source, profile_kind, visible_profiles), profile_tag_tapped (page, profile_kind), intake_profile_picked (flow, differs_from_current, profile_kind), phone only; page_profile_switched is retired with ONE_PROFILE on. The phone's fixture must carry the same bytes (MUT-2312).
   '2.224.0': 'fe4799f3b7fb414eb0375d5253e4dd82f6b0b39b64ea107d0a8b9224d65f24b1',
+  // MUT-2338 (epic MUT-2321): serverEvents collection_level_set (level, source); collection_sequence_started gains level.
+  '2.225.0': 'f83d8ff25e360bc23f837c5224a0b6a18f0566b60cd297e198c91d7cb0958303',
+  // MUT-2341: serverEvents home_item_dismissed (item, count_bucket) and home_item_undismissed (item); Home card type collection_steps_due.
+  '2.226.0': '87cc92e9b9f3566608db4c744f79e97afb5f4a9cb8dd2fef3ae600613028a283',
+  // MUT-2339: serverEvents collection_push_sent (count_bucket).
+  '2.227.0': '0046d18dcc77aa6ab2ae40f1ab5f8ebef99cec7016e135a7416b1b17b374b2ac',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

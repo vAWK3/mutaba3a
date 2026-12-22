@@ -7086,3 +7086,15 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 ## MUT-2333 (2026-12-22): the collection file ZIP and the printed letter (epic MUT-2321)
 - Pure (`server/src/collections/case-file/__tests__/summary-model.test.ts`): the debt in one currency with its total, the contact log on the profile's day (registered letter named), the checklist and facts, Arabic and Hebrew right to left, template filling, ASCII entry names.
 - Routes (`server/src/__tests__/routes-case-file.test.ts`, real PDF engine and the development signer): the ZIP's entries (summary, statement, a signed document, the evidence bytes), the summary's text (pdfjs), headers (no-store, ASCII filename), `lastExportedAt`, audit and event without names, amounts or file names; Arabic and Hebrew summaries with no missing glyphs; 413 by files and by bytes, 429, 409 NOTHING_OVERDUE, 404 flag off, 403 accountant; the letter (letterhead, subject, customer, amount, pay-by day), STAGE_NOT_IN_POLICY, 403 accountant, events.
+
+## MUT-2233 (2026-12-22): /admin, /jobs, /openapi.json closed at the front door (epic MUT-2232)
+- `server/src/http/__tests__/edge-closed.test.ts` (404 on the three paths with a valid front-door token, case/encoding/double-slash variants, direct calls without the token untouched); `server/src/__tests__/routes-admin-token-limit.test.ts` (10 failed admin/job token tries a minute per address, 429 + Retry-After, a good token is not blocked, real /jobs route); `scripts/__tests__/front-door-worker.test.ts` (the Worker answers 404 for the paths).
+- Not covered: the deployed edge (operator runs `server/scripts/check-edge-closed.sh` after the front-door apply). Release QA: none (no user-visible flow).
+## Collection level (MUT-2338)
+- `collections/__tests__/engine.test.ts` (both levels, lower mid-run, raise), `__tests__/routes-collections.test.ts` ("the customer’s level": default, set, start with level, access, flag off), `store-contract-collections.ts` (memory + Postgres). No recorded flow: MUT-2324 / MUT-2325.
+
+## Reminders to send and dismissals (MUT-2341)
+- `__tests__/routes-collections.test.ts` (grouped card and cap, dismiss, undo, next day, other person, access, `collectionsDueToday`), `store-contract-collections.ts` (`homeDismissals`, memory + Postgres). No recorded flow: MUT-2324 / MUT-2325.
+
+## Daily collections push (MUT-2339)
+- `__tests__/routes-collections.test.ts` (one a day, count and profile, quiet day and hour, dismissed, Owed reminder off, job token, flag off, copy per locale), `store-contract-collections.ts` (`collectionPushLog`, memory + Postgres). No recorded flow: the tap is MUT-2325.

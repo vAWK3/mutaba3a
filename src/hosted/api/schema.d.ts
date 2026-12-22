@@ -10743,7 +10743,7 @@ export interface paths {
         };
         /**
          * The business Home: what needs the person, the newest documents and the accountant (MUT-2043)
-         * @description BUSINESS_HOME only (404 off). Needs you: up to 8 cards, ranked overdue → due (within 7 days) → open → nudge, then by days late or soonest, then a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, collection_step_due, collection_case_ready, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type, the rest counted in `overflow`; nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. `statements` is null where statements are off. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`.
+         * @description BUSINESS_HOME only (404 off). Needs you: up to 8 cards, ranked overdue → due (within 7 days) → open → nudge, then by days late or soonest, then a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, collection_steps_due (one card with a row per due reminder; it replaced collection_step_due, which is no longer sent; absent while the caller dismissed it, POST …/home/dismissals), collection_case_ready, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type, the rest counted in `overflow`; nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. `statements` is null where statements are off. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`.
          */
         get: {
             parameters: {
@@ -10867,6 +10867,145 @@ export interface paths {
             };
         };
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/home/dismissals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a Home item away until tomorrow (MUT-2341)
+         * @description For the caller on this profile, on every device: GET …/home leaves the item out until `until` (tomorrow in the profile’s zone), steps falling due meanwhile included. Others on the profile still see it. Idempotent. Same access as GET …/home.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["HomeDismissalRequest"];
+                };
+            };
+            responses: {
+                /** @description Dismissed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HomeDismissal"];
+                    };
+                };
+                /** @description ROLE_NOT_PERMITTED: a submitter, or an accountant without a membership */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description BUSINESS_HOME or COLLECTIONS off, or no such profile for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason NOT_BUSINESS_PROFILE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/home/dismissals/{item}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Undo a Home dismissal (MUT-2341)
+         * @description The item is back on the next GET …/home. Idempotent. Same access as GET …/home.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    item: "collection_steps_due";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Undone */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description ROLE_NOT_PERMITTED: a submitter, or an accountant without a membership */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description BUSINESS_HOME or COLLECTIONS off, or no such profile for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason NOT_BUSINESS_PROFILE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -38828,6 +38967,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/customers/{customerId}/collections/level": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set how far a customer is chased: reminders only, or escalate (MUT-2338)
+         * @description For every currency of the customer, running collections too: lowering stops further steps after the firm one (what was sent stays), raising continues from the next step not sent. No If-Match: the last write wins. Owners and co-owners (403 ROLE_NOT_PERMITTED).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    customerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PutCollectionLevelRequest"];
+                };
+            };
+            responses: {
+                /** @description The level now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CustomerCollectionLevel"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/customers/{customerId}/collections/{currency}/start": {
         parameters: {
             query?: never;
@@ -38839,7 +39068,7 @@ export interface paths {
         put?: never;
         /**
          * Start chasing a late customer in one currency (MUT-2322)
-         * @description Counts the steps from the oldest overdue due day. 409 NOTHING_OVERDUE; 409 SEQUENCE_EXISTS (one open per customer and currency; `details.sequenceId`). Owners, co-owners and bookkeepers.
+         * @description Counts the steps from the oldest overdue due day. 409 NOTHING_OVERDUE; 409 SEQUENCE_EXISTS (one open per customer and currency; `details.sequenceId`). Owners, co-owners and bookkeepers. `level` also sets the customer’s level (MUT-2338; owners and co-owners only, 403 ROLE_NOT_PERMITTED).
          */
         post: {
             parameters: {
@@ -38851,7 +39080,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["StartCollectionRequest"];
+                };
+            };
             responses: {
                 /** @description Started */
                 201: {
@@ -39963,7 +40196,7 @@ export interface paths {
         };
         /**
          * The final or pre-legal step as a printed letter (MUT-2333)
-         * @description A PDF on the business’s letterhead: the date, the customer, the step’s wording with the amount owed in this currency, the oldest due day and the pay-by day (today plus the step’s days), and room for a signature. No statement link (paper). Records nothing: log the letter as a contact when it is sent. 409 NOTHING_OVERDUE; 409 STAGE_NOT_IN_POLICY when the profile’s steps leave it out. Owners, co-owners and bookkeepers.
+         * @description A PDF on the business’s letterhead: the date, the customer, the step’s wording with the amount owed in this currency, the oldest due day and the pay-by day (today plus the step’s days), and room for a signature. No statement link (paper). Records nothing: log the letter as a contact when it is sent. 409 NOTHING_OVERDUE; 409 STAGE_NOT_IN_POLICY when the profile’s steps or the customer’s level (MUT-2338) leave it out. Owners, co-owners and bookkeepers.
          */
         get: {
             parameters: {
@@ -58806,6 +59039,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/v1/collections/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Daily at 09:00: one push per person with reminders due (Cloud Scheduler)
+         * @description For each person who sends collection steps (owners, co-owners, bookkeepers), has a live phone and keeps the Owed reminder on: one push across their business profiles with the number of reminders due (capped per profile as on Home, dismissed profiles left out). Never a name or an amount. Nothing is sent or queued on a profile in the jurisdiction’s quiet hours, or on the person’s days off. A second run the same day sends nothing again.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The run’s counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CollectionsPushSummary"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The feature is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description JOBS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/v1/vat-periods/sweep": {
         parameters: {
             query?: never;
@@ -77010,7 +77309,7 @@ export interface components {
             /** @description Stable for the same thing across reads (type and subject): count `home_card_shown` once a day by it. */
             id: string;
             /** @enum {string} */
-            type: "vat_period_due" | "accountant_request" | "business_details_missing" | "to_issue" | "overdue_owed" | "collection_step_due" | "collection_case_ready" | "needs_receipt" | "cheque_to_clear" | "cheque_received_to_clear" | "bill_due" | "books_check" | "nudge_business_details" | "nudge_first_document" | "nudge_first_receipt";
+            type: "vat_period_due" | "accountant_request" | "business_details_missing" | "to_issue" | "overdue_owed" | "collection_step_due" | "collection_steps_due" | "collection_case_ready" | "needs_receipt" | "cheque_to_clear" | "cheque_received_to_clear" | "bill_due" | "books_check" | "nudge_business_details" | "nudge_first_document" | "nudge_first_receipt";
             rank: number;
             /** @enum {string} */
             urgency: "overdue" | "due" | "open" | "nudge";
@@ -77033,8 +77332,10 @@ export interface components {
                  */
                 direction?: "received" | "issued";
             };
-            /** @description How many, where the object is plural (expenses needing a receipt, findings, items asked for, Owed late). */
+            /** @description How many, where the object is plural (expenses needing a receipt, findings, items asked for, Owed late, reminders to send). */
             count?: number;
+            /** @description MUT-2341: `collection_steps_due` only: one row per customer and currency, oldest due first, at most the policy’s daily cap. Never an amount. */
+            items?: components["schemas"]["HomeCollectionStep"][];
             target: {
                 /** @enum {string} */
                 route: "vat_period" | "profile_invoicing" | "issue" | "remind" | "needs_receipt" | "cheque" | "bill" | "books_check" | "period_request" | "scan" | "customer";
@@ -77042,6 +77343,22 @@ export interface components {
                     [key: string]: string;
                 };
             };
+        };
+        HomeCollectionStep: {
+            /** Format: uuid */
+            customerId: string;
+            name: string;
+            currency: components["schemas"]["Currency"];
+            /** @enum {string} */
+            stage: "friendly" | "firm" | "final" | "prelegal";
+            /** Format: date */
+            dueOn: string;
+            /** @enum {string} */
+            level: "REMINDERS" | "ESCALATE";
+            /** @description The stages the level runs: the row’s track. */
+            stages: ("friendly" | "firm" | "final" | "prelegal")[];
+            /** @description Those already sent. */
+            sent: ("friendly" | "firm" | "final" | "prelegal")[];
         };
         HomeDocument: {
             /** Format: uuid */
@@ -77148,6 +77465,16 @@ export interface components {
         HomeRemindedRequest: {
             /** Format: uuid */
             customerId: string;
+        };
+        HomeDismissal: {
+            /** @enum {string} */
+            item: "collection_steps_due";
+            /** Format: date */
+            until: string;
+        };
+        HomeDismissalRequest: {
+            /** @enum {string} */
+            item: "collection_steps_due";
         };
         NotificationList: {
             items: components["schemas"]["NotificationItem"][];
@@ -85633,10 +85960,28 @@ export interface components {
             pauseReason: "DISPUTED" | "PROMISED" | "PAYMENT_PLAN" | "OTHER" | null;
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
             promisedOn: string | null;
+            level: components["schemas"]["CollectionLevel"];
+            /** @description The stages the level runs. */
+            stages: components["schemas"]["CollectionStage"][];
+            /** @description The stages already sent, oldest first. */
+            sent: components["schemas"]["CollectionStage"][];
         };
+        /**
+         * @description REMINDERS: the friendly and firm steps only. ESCALATE: through the final and pre-legal notices, with a collection file.
+         * @enum {string}
+         */
+        CollectionLevel: "REMINDERS" | "ESCALATE";
         CustomerCollections: {
             /** Format: uuid */
             customerId: string;
+            level: components["schemas"]["CollectionLevel"];
+            /**
+             * @description The customer’s own choice, or the profile’s default.
+             * @enum {string}
+             */
+            levelSource: "customer" | "default";
+            /** @description True for owners and co-owners. */
+            levelEditable: boolean;
             currencies: {
                 currency: components["schemas"]["Currency"];
                 /** @description What is overdue now in this currency, a decimal string. */
@@ -85682,6 +86027,8 @@ export interface components {
             endReason: "PAID" | "STOPPED" | "CASE" | "CUSTOMER_ARCHIVED" | null;
             version: number;
             nextStep: components["schemas"]["CollectionNextStep"];
+            /** @description MUT-2338: the stages the customer’s level runs, in order (the track to draw). After the last one is sent the sequence stays ACTIVE with no next step. */
+            stages: components["schemas"]["CollectionStage"][];
             stepsSent: {
                 stage: components["schemas"]["CollectionStage"];
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
@@ -85710,7 +86057,7 @@ export interface components {
         };
         /** @description MUT-2323: the collection file for this customer in this currency. */
         CollectionFile: {
-            /** @description False where the profile’s country has no collection file; the other fields are then absent. */
+            /** @description False where the profile’s country has no collection file, or the customer is on Reminders only; the other fields are then absent. */
             available: boolean;
             /** @description Days overdue, the amount and the contacts are at their minimums, and it is not dismissed. The checklist is shown, not required. */
             ready?: boolean;
@@ -85760,6 +86107,22 @@ export interface components {
                 /** @description Uploaded, scanned and clean: it counts and can be opened. */
                 ready: boolean;
             };
+        };
+        CustomerCollectionLevel: {
+            /** Format: uuid */
+            customerId: string;
+            level: components["schemas"]["CollectionLevel"];
+            /**
+             * @description The customer’s own choice, or the profile’s default.
+             * @enum {string}
+             */
+            levelSource: "customer" | "default";
+        };
+        PutCollectionLevelRequest: {
+            level: components["schemas"]["CollectionLevel"];
+        };
+        StartCollectionRequest: {
+            level?: components["schemas"]["CollectionLevel"];
         };
         PauseCollectionRequest: {
             /** @enum {string} */
@@ -90313,6 +90676,11 @@ export interface components {
             started: number;
             casesReady: number;
             evidencePurged: number;
+            failed: number;
+        };
+        CollectionsPushSummary: {
+            people: number;
+            sent: number;
             failed: number;
         };
         VatPeriodSweepSummary: {

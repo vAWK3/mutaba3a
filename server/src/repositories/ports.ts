@@ -1,3 +1,5 @@
+import type { CollectionPushLogRepository } from '../collections/push.js';
+import type { HomeDismissalRepository } from '../home/dismissals.js';
 import type { SiteAcquisition } from '../analytics/site-acquisition.js';
 import type { ContactImportRecord, ImportMapping, ImportResult } from '../contact-import/types.js';
 import type { PaidByRef } from '../issuing/billing-documents.js';
@@ -1314,6 +1316,13 @@ export interface CustomerRepository {
   findByName(organizationId: string, name: string): Promise<CustomerRecord | null>;
   /** MUT-2163: the newest `limit` ACTIVE customers by `(createdAt desc, id desc)` (the business Home's recent customers). */
   listRecent(organizationId: string, limit: number): Promise<CustomerRecord[]>;
+  /**
+   * MUT-2338: the customer's own collection level (collections/records.ts `CollectionLevel`), or null = the policy's
+   * default. Not a field of CustomerRecord: it is not the customer's own form, and a device's records never carry it.
+   */
+  collectionLevelOf(organizationId: string, id: string): Promise<string | null>;
+  /** MUT-2338: last write wins; the version and `updatedAt` stay. False: not the profile's. */
+  setCollectionLevel(organizationId: string, id: string, level: string): Promise<boolean>;
 }
 
 export interface ProjectRepository {
@@ -4276,6 +4285,10 @@ export interface LedgerStore {
   customerReminders: CustomerReminderRepository;
   /** MUT-2322 (epic MUT-2321): a profile's collection policy over the jurisdiction pack's defaults. */
   collectionPolicies: CollectionPolicyRepository;
+  /** MUT-2341: Home items a person put away until tomorrow. */
+  homeDismissals: HomeDismissalRepository;
+  /** MUT-2339: one daily collections push per person. */
+  collectionPushLog: CollectionPushLogRepository;
   /** MUT-2322: collection sequences, the owner's decisions per customer and currency (steps are computed from the reminder log). */
   collectionSequences: CollectionSequenceRepository;
   /** MUT-2323: a collection file's decisions (act, dismiss, exported, noted ready); readiness is computed. */

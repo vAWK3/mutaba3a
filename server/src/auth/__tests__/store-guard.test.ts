@@ -190,6 +190,8 @@ describe('STORE_ACCESS', () => {
       'chequeIntakes.create',
       // MUT-2322: the daily collections run reads every profile's open sequences and the auto-start profiles, unguarded.
       'collectionPolicies.autoStartProfiles',
+      // MUT-2339: the daily collections push job's claim.
+      'collectionPushLog.claim',
       'collectionSequences.listOpen',
       // MUT-1112: the operator's anonymous consent counts.
       'consents.counts',

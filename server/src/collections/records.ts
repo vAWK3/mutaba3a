@@ -11,6 +11,17 @@ import type { AttachmentRecord, Page, PageRequest, UpdateResult } from '../repos
 export const COLLECTION_STAGES = ['friendly', 'firm', 'final', 'prelegal'] as const;
 export type CollectionStage = (typeof COLLECTION_STAGES)[number];
 
+/** MUT-2338: how far a customer is chased: the two reminders only, or through the final and pre-legal notices. */
+export const COLLECTION_LEVELS = ['REMINDERS', 'ESCALATE'] as const;
+export type CollectionLevel = (typeof COLLECTION_LEVELS)[number];
+
+const REMINDER_STAGES: readonly CollectionStage[] = ['friendly', 'firm'];
+
+/** The stages a level runs, from the policy's (MUT-2338). */
+export function stagesForLevel<T extends { key: CollectionStage }>(level: CollectionLevel, stages: readonly T[]): T[] {
+  return stages.filter((s) => level === 'ESCALATE' || REMINDER_STAGES.includes(s.key));
+}
+
 export const COLLECTION_SEQUENCE_STATES = ['ACTIVE', 'PAUSED', 'ENDED'] as const;
 export type CollectionSequenceState = (typeof COLLECTION_SEQUENCE_STATES)[number];
 
@@ -39,6 +50,8 @@ export interface CollectionPolicyRecord {
   /** MUT-2323: per currency, minor units as a decimal string. */
   caseMinAmount: Record<string, string> | null;
   caseMinAttempts: number | null;
+  /** MUT-2338: the level of a customer with none of their own; null reads the pack. No API sets it yet. */
+  defaultLevel: CollectionLevel | null;
   version: number;
   updatedAt: Date;
   updatedByUserId: string | null;

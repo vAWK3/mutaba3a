@@ -1,3 +1,15 @@
+## 2026-12-22 - Server (MUT-2233, epic MUT-2232): /admin, /jobs and /openapi.json closed to the public front door; failed admin/job token tries limited per address
+- Why: pen-test finding (Infoguard Gray-Box): operator and job endpoints and the API spec were reachable from the public internet.
+- Server: `http/edge-closed.ts` answers 404 for `/admin/*`, `/jobs/*` and `/openapi.json` on any request that carries a valid front-door token (the server's own copy of the edge rule); the front-door Worker answers 404 at the edge. `routes/admin.ts` `tokenFailureGuard`: 10 failed `X-Admin-Token` / `X-Job-Token` tries a minute per client address (`adminBadToken` limiter), 429 + Retry-After, also on the direct run.app host. `scripts/check-edge-closed.sh` checks a deployment.
+- Operator step (not applied): `terraform plan` + `apply` in `server/infrastructure/frontdoor`, then the check script (see before-release.md, Basel's inbox).
+- No migration, no flag, no API contract change.
+- Files: `server/src/http/edge-closed.ts`, `server/src/app.ts`, `server/src/routes/admin.ts`, `server/infrastructure/frontdoor/worker/front-door.js`, `server/scripts/check-edge-closed.sh`, `docs/operations/before-release.md`; tests `server/src/http/__tests__/edge-closed.test.ts`, `server/src/__tests__/routes-admin-token-limit.test.ts`, `scripts/__tests__/front-door-worker.test.ts`.
+
+## 2026-12-22 - Server (MUT-2339, epic MUT-2321, ADR-725): one daily "reminders due" push (dark behind COLLECTIONS)
+- Why: Basel's decision: one push a day at 09:00, count only, never in quiet hours.
+- Server: `POST /jobs/v1/collections/push` (job token; Cloud Scheduler `collections_push`, 09:00 Asia/Jerusalem) sends one `collections_due` push per person across their business profiles; `collection_push_log` (migration `20261222220000_mut2339_collection_push_log`, additive) keeps it to one a day.
+- API 1.517.0-mut2339; analytics 2.227.0 (`collection_push_sent`). Also pins events.json 2.225.0 and 2.226.0, which MUT-2338 and MUT-2341 had left unpinned.
+
 ## 2026-12-22 - Server (MUT-2314, epic MUT-2310, ADR-726): ONE_PROFILE flag, current-profile analytics events, ADR-487 override
 - Why: the phone gets one app-wide current profile (Basel, 2026-12-19); this is the server flag, the analytics contract and the decision record the phone tickets (MUT-2312, MUT-2313) build on. No UI.
 - Server: `ONE_PROFILE` (env, default false) → `one_profile` in `/v1/me` `user.features`, wired like the other features flags (`config.ts`, `index.ts`, `app.ts`, `app-shell.ts`, `auth/middleware.ts`, `routes/me.ts`). Terraform `one_profile` (default false) in `variables.tf` and `main.tf`; `production.tfvars.example` lists it off. `server/.env.next-release-flags` untouched.
@@ -5,6 +17,16 @@
 - Decisions: ADR-726; ADR-487 points 1-3 and ADR-638 d3 overridden on the phone with the flag on (override log in ADR-726).
 - API 1.514.0-mut2314. No migration. OpenAPI changes only its version.
 - Files: `server/src/{config,index,app,app-shell}.ts`, `server/src/auth/middleware.ts`, `server/src/routes/me.ts`, `server/infrastructure/terraform/{main.tf,variables.tf,production.tfvars.example}`, `server/openapi/openapi.yaml`, `docs/analytics/events.json`, `docs/operations/before-release.md`, `.claude/DECISIONS.md`; tests `server/src/__tests__/routes-me-one-profile.test.ts`, `scripts/__tests__/analytics-taxonomy.test.ts`.
+
+## 2026-12-22 - Server (MUT-2341, epic MUT-2321, ADR-725): one Reminders to send card on Home, dismissable until tomorrow (dark behind COLLECTIONS)
+- Why: Basel's layout answer: due steps are one To-do item the person can put away for the day, the same on phone and portal.
+- Server: `GET …/home` sends one `collection_steps_due` card (`items[]`, `count`, cap 5) instead of a `collection_step_due` card per customer; `POST /v1/profiles/{id}/home/dismissals` and `DELETE …/dismissals/{item}`; `home_dismissals` (migration `20261222210000_mut2341_home_dismissals`, additive, in the purge catalog); `collectionsDueToday` for the daily push.
+- API 1.516.0-mut2341; analytics 2.226.0 (`home_item_dismissed`, `home_item_undismissed`).
+
+## 2026-12-22 - Server (MUT-2338, epic MUT-2321, ADR-725): per-customer collection level (dark behind COLLECTIONS)
+- Why: the owner chooses per customer whether to only remind or to escalate (Basel, 2026-12-22).
+- Server: `customers.collectionLevel` and `collection_policies.defaultLevel` (migration `20261222200000_mut2338_collection_level`, additive); IL default `REMINDERS` (data; inbox `mut-2338-1222105218` open). `REMINDERS` runs friendly and firm only and has no collection file. `PUT /v1/customers/{id}/collections/level`; `…/start` takes optional `level`; reads carry `level`, `levelSource`, `levelEditable`, `stages`, `sent`. Audit `collections.level_changed`.
+- API 1.515.0-mut2338; analytics 2.225.0 (`collection_level_set`; `collection_sequence_started` gains `level`).
 
 ## 2026-12-22 - Server (MUT-2333, epic MUT-2321, ADR-725): the collection file as one ZIP, and the printed letter (dark behind COLLECTIONS)
 - Why: the owner hands a lawyer or the court one file: what is owed, the contact log, the checklist, the documents and the evidence. The final and pre-legal steps print as a letter for registered mail.
