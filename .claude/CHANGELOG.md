@@ -5,6 +5,13 @@
 - API 1.519.0-mut2377; analytics 2.229.0. No migration.
 - Files: `server/src/consent/{rules,marketing-email}.ts`, `server/src/routes/account-setup.ts`, `server/src/repositories/{ports,prisma,memory}.ts`, `server/src/schemas.ts`; tests `provisioned-marketing-mut2375.test.ts`, `signup-consent-mut2318.test.ts`, `store-contract-account-setup.ts`.
 
+## 2026-12-22 - Server (MUT-2049, epic MUT-2048): `mail:effect`, a read-only script that counts what the MUT-1852 earlier-accounts mail did
+- Why: PostHog cannot answer it (no tagged links, no click log); the send log is pruned at 30 days, so it must run before 2027-01-11.
+- Server: `npm --prefix server run mail:effect -- --read-only-ack` rebuilds who was mailed from `email_deliveries.keyDigest` (`earlier:<audience>:<id>`), and prints counts per audience (setup, welcome, baseline of unmailed earlier accounts) for 7 days and to now: mailed, sent, bounced, signed in, finished setup, first entry, any entry. Refuses without the flag or `DATABASE_URL`; reads in `SET TRANSACTION READ ONLY`; cells under 3 print `<3`; no id, address or name printed.
+- Not run against production yet: Basel's answer is an agent may run it as a separate logged step after the merge.
+- No migration, flag, API or analytics change.
+- Files: `server/src/scripts/mail-effect.ts`, `server/src/scripts/mail-effect-core.ts`, `server/package.json`, `qa/features/portal-selfservice/mail.yaml` (manual `effect-read`); test `server/src/scripts/__tests__/mail-effect.test.ts`.
+
 ## 2026-12-22 - Server (MUT-2375, epic MUT-2316, ADR-728): who opens an account for someone else may record their yes to marketing email
 - Why: Basel's decision on MUT-2337: the accountant, the operator or Malafat asks the person and sets the choice; the person's own answer always wins.
 - Server: `marketingEmail` on `POST /v1/accountant/customers` and `POST /admin/v1/users` (true only is recorded, in the create transaction); `PUT /v1/accountant/customers/{userId}/marketing-email` while unclaimed; the desk row's `marketingEmail` true, false or null; `members[].marketingEmail {on, askedAt, bySubject}` on `PUT /v1/integration/members`, held on the pending seat and recorded when Sign in with Malafat makes the account; users script `--marketing-email on|off`. Sources `by_accountant`, `by_operator`, `by_malafat`; `consent_events.recordedByUserId` / `recordedByRef`.

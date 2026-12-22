@@ -130,6 +130,22 @@ features:
       - The never-signed-in account gets the setup mail with a fresh link that opens /setup; the signed-in one gets the welcome and one feature
       - The opted-out and closing accounts get nothing, and the second run sends and issues nothing
 
+  - id: effect-read
+    title: The read-only script prints what the earlier-accounts mail did, as counts only
+    tier: secondary
+    tickets: [MUT-2049]
+    manual: true
+    paths:
+      - server/src/scripts/mail-effect.ts
+      - server/src/scripts/mail-effect-core.ts
+    steps:
+      - Run the script without --read-only-ack, then with it against a database holding the earlier-accounts send log
+      - Read the table
+    expect:
+      - Without the flag it refuses and prints no table
+      - The table lists per audience (setup, welcome, baseline) mailed, sent, bounced, signed in, finished setup, first entry and any entry, for 7 days and to now
+      - Cells under 3 read "<3" and no address, name or id appears
+
   - id: office-write-notice
     title: The one-time script tells each client owner their accountant can now add and edit, once
     tier: secondary

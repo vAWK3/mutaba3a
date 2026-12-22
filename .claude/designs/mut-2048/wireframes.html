@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weekly Guide Wireframes</title>
+<style>
+:root{
+  --canvas:#FCF6ED;--surface:#FFFCF7;--line:#E6E2ED;--field:#F4F2FB;--ink:#392F4B;--ink2:#564E68;
+  --primary:#795DBA;--on-primary:#FDF8F0;--lavender:#E0D7FF;--lavender-ink:#4D387E;
+  --mint:#BAEBD4;--mint-ink:#00513E;--rose:#FFCED5;--rose-ink:#742B35;--rose-strong:#D16B7A;
+  --butter:#F6E8B3;--butter-ink:#67450A;--peach-strong:#E89960;
+  --chrome-bg:#EFEAE2;--chrome-ink:#2A2333;--note-bg:#FFF7D6;--note-ink:#5A4300;
+  --mailapp-bg:#FFFFFF;--mailapp-ink:#1C1B1F;--mailapp-ink2:#6B6870;--mailapp-line:#E7E4EA;
+  --font:"Thmanyah Sans",-apple-system,"Segoe UI",Tahoma,"Geeza Pro","Noto Naskh Arabic",Roboto,Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;
+    --primary:#BCA9F7;--on-primary:#2B1F3F;--lavender:#453A64;--lavender-ink:#DBCEFF;
+    --mint:#134E39;--mint-ink:#A5E9CA;--rose:#62313A;--rose-ink:#FFC2CB;--rose-strong:#E58491;
+    --butter:#57451E;--butter-ink:#F0DE99;
+    --chrome-bg:#17121F;--chrome-ink:#EDE7F5;--note-bg:#3A3220;--note-ink:#F3E2A6;
+    --mailapp-bg:#1C1B1F;--mailapp-ink:#EDEBF0;--mailapp-ink2:#A7A3AD;--mailapp-line:#36333B;
+  }
+}
+:root[data-theme="dark"]{
+  --canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;
+  --primary:#BCA9F7;--on-primary:#2B1F3F;--lavender:#453A64;--lavender-ink:#DBCEFF;
+  --mint:#134E39;--mint-ink:#A5E9CA;--rose:#62313A;--rose-ink:#FFC2CB;--rose-strong:#E58491;
+  --butter:#57451E;--butter-ink:#F0DE99;
+  --chrome-bg:#17121F;--chrome-ink:#EDE7F5;--note-bg:#3A3220;--note-ink:#F3E2A6;
+  --mailapp-bg:#1C1B1F;--mailapp-ink:#EDEBF0;--mailapp-ink2:#A7A3AD;--mailapp-line:#36333B;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--chrome-bg);color:var(--chrome-ink);font-family:var(--font);font-size:15px;line-height:1.45}
+button{font:inherit;color:inherit}
+svg{display:block}
+.wrap{max-width:1500px;margin:0 auto;padding:16px}
+.bar{position:sticky;top:0;z-index:5;background:var(--chrome-bg);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.bar h1{font-size:17px;margin:0 8px 0 0}
+.ctl{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ctl > span{font-size:12px;opacity:.75}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:transparent;padding:6px 12px;cursor:pointer;color:var(--ink);font-size:13px;min-height:32px}
+.seg button[aria-pressed="true"]{background:var(--primary);color:var(--on-primary)}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
+h2.sec{font-size:20px;margin:22px 0 6px}
+.thesis{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:8px 0 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 18px}
+.thesis b{display:block;font-size:12px;color:var(--ink2);font-weight:500}
+.thesis .lead{grid-column:1/-1;font-size:16px;font-weight:700}
+.badge{display:inline-block;font-size:11px;font-weight:500;padding:2px 8px;border-radius:999px;background:var(--mint);color:var(--mint-ink);margin-inline-start:8px;vertical-align:middle}
+.badge.warn{background:var(--butter);color:var(--butter-ink)}
+.edges{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:6px 0 12px}
+.frames{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.flabel{font-size:12px;opacity:.8;margin:0 0 6px}
+.note{background:var(--note-bg);color:var(--note-ink);border-radius:10px;padding:8px 12px;font-size:12.5px;max-width:380px}
+.note code{font-size:12px}
+.log{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;white-space:pre-wrap;margin-top:6px}
+
+/* ---------- portal (desktop) ---------- */
+.portal{width:1000px;max-width:100%;height:600px;background:var(--canvas);color:var(--ink);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex}
+.p-nav{width:200px;flex:none;border-inline-end:1px solid var(--line);padding:18px 10px;background:var(--surface)}
+.p-brand{font-weight:700;font-size:18px;padding:0 10px 14px;display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:4px;background:var(--peach-strong);display:inline-block}
+.p-nav a{display:block;padding:9px 10px;border-radius:12px;color:var(--ink);text-decoration:none;font-size:15px}
+.p-nav a[aria-current]{background:var(--lavender);color:var(--lavender-ink);font-weight:700}
+.p-main{flex:1;overflow:auto;padding:24px 32px}
+.p-main h1{font-size:20px;margin:0 0 4px}
+.p-tabs{display:flex;gap:4px;margin:10px 0 18px}
+.p-tabs span{padding:6px 12px;border-radius:999px;font-size:13px;color:var(--ink2)}
+.p-tabs span.on{background:var(--lavender);color:var(--lavender-ink);font-weight:700}
+.p-col{max-width:600px}
+.group-label{font-size:13px;color:var(--ink2);margin:0 4px 6px;font-weight:500}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.row{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 16px;border-top:1px solid var(--line)}
+.box > .row:first-child,.box > .fold:first-child .row{border-top:0}
+.row .txt{flex:1;display:flex;flex-direction:column;min-width:0}
+.row .lbl{font-size:16px}
+.row small{font-size:13px;color:var(--ink2)}
+.row.child{padding-inline-start:44px;background:color-mix(in srgb,var(--field) 45%,var(--surface))}
+.row.busy{opacity:.6}
+.info-btn{width:44px;height:44px;display:grid;place-items:center;border:0;background:transparent;color:var(--ink2);cursor:pointer;border-radius:22px;flex:none}
+.info-btn svg{width:20px;height:20px}
+.info-line{padding:0 16px 12px 16px;padding-inline-start:16px;font-size:13px;color:var(--ink2);background:inherit}
+.row.child + .info-line{padding-inline-start:44px}
+.sw{width:44px;height:26px;border-radius:13px;border:0;background:var(--line);position:relative;cursor:pointer;flex:none;transition:background .2s}
+.sw::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:20px;height:20px;border-radius:10px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:inset-inline-start .25s cubic-bezier(.32,.72,0,1)}
+.sw[aria-checked="true"]{background:var(--primary)}
+.sw[aria-checked="true"]::after{inset-inline-start:21px}
+.err-line{color:var(--rose-strong);font-size:13px;padding:8px 16px;border-top:1px solid var(--line)}
+.fold{overflow:hidden;animation:unfold .35s cubic-bezier(.32,.72,0,1)}
+@keyframes unfold{from{max-height:0;opacity:0}to{max-height:200px;opacity:1}}
+@media (prefers-reduced-motion: reduce){.fold{animation:fade .2s}.sw::after{transition:none}@keyframes fade{from{opacity:0}to{opacity:1}}}
+
+/* ---------- phone ---------- */
+.phone{width:390px;height:844px;border-radius:44px;border:10px solid #111;background:var(--canvas);color:var(--ink);overflow:hidden;display:flex;flex-direction:column;flex:none}
+.ph-status{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font-size:14px;font-weight:600;direction:ltr}
+.ph-bar{height:56px;display:flex;align-items:center;gap:4px;padding:0 4px}
+.ph-bar .back{width:48px;height:48px;display:grid;place-items:center;border:0;background:transparent;color:var(--ink)}
+.ph-bar .back svg{width:24px;height:24px}
+[dir="rtl"] .ph-bar .back svg,[dir="rtl"] .mirror{transform:scaleX(-1)}
+.ph-bar .t{font-size:20px;font-weight:700}
+.ph-body{flex:1;overflow:auto}
+.ph-head{padding:16px 16px 8px;color:var(--primary);font-weight:700;font-size:14px}
+.tile{display:flex;align-items:center;gap:16px;min-height:64px;padding:8px 16px}
+.tile .lead-ic{width:40px;display:grid;place-items:center;color:var(--ink2);flex:none}
+.tile .lead-ic svg{width:24px;height:24px}
+.tile .txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.tile .lbl{font-size:16px}
+.tile small{font-size:14px;color:var(--ink2)}
+.tile.child{padding-inline-start:72px}
+.tile.busy{opacity:.6}
+.tile .info-btn{width:40px;height:40px}
+.msw{width:52px;height:32px;border-radius:16px;border:2px solid var(--ink2);background:var(--field);position:relative;cursor:pointer;flex:none}
+.msw::after{content:"";position:absolute;top:6px;inset-inline-start:6px;width:16px;height:16px;border-radius:8px;background:var(--ink2);transition:all .25s cubic-bezier(.32,.72,0,1)}
+.msw[aria-checked="true"]{background:var(--primary);border-color:var(--primary)}
+.msw[aria-checked="true"]::after{inset-inline-start:22px;top:2px;width:24px;height:24px;border-radius:12px;background:var(--on-primary)}
+.ph-info{padding:0 16px 10px 72px;padding-inline-start:72px;padding-inline-end:16px;font-size:14px;color:var(--ink2)}
+.ph-err{padding:0 16px 8px;padding-inline-start:72px;color:var(--rose-strong);font-size:14px}
+.divider{height:1px;background:var(--line);margin:8px 0}
+.offline-pill{margin:8px 16px;padding:6px 12px;border-radius:999px;background:var(--butter);color:var(--butter-ink);font-size:13px;display:inline-block}
+
+/* ---------- browser (mail-off) ---------- */
+.browser{width:390px;height:720px;border-radius:30px;border:10px solid #111;overflow:hidden;background:var(--canvas);color:var(--ink);display:flex;flex-direction:column;flex:none}
+.urlbar{direction:ltr;margin:8px 12px;padding:8px 12px;border-radius:12px;background:var(--field);font-size:13px;color:var(--ink2);text-align:center}
+.auth{flex:1;display:flex;flex-direction:column;align-items:center;padding:28px 16px}
+.auth .p-brand{justify-content:center;padding:0 0 22px}
+.card{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:24px 20px;display:flex;flex-direction:column;gap:12px}
+.card h3{font-size:20px;margin:0 0 4px;font-weight:700}
+.card p{margin:0;color:var(--ink2)}
+.btn{min-height:44px;border-radius:14px;border:1px solid transparent;font-size:16px;cursor:pointer;padding:0 16px;width:100%}
+.btn-primary{background:var(--primary);color:var(--on-primary)}
+.btn-secondary{background:var(--surface);color:var(--ink);border-color:var(--line)}
+.btn-text{background:transparent;color:var(--lavender-ink);text-decoration:underline;text-underline-offset:3px}
+[data-theme="dark"] .btn-text{color:var(--primary)}
+.banner{display:flex;gap:8px;align-items:flex-start;background:var(--rose);color:var(--rose-ink);border-radius:12px;padding:10px 12px;font-size:14px}
+.banner svg{width:20px;height:20px;flex:none}
+.stage-ctl{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;max-width:390px}
+.mini{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer}
+
+/* ---------- mail client + mail ---------- */
+.mailapp{width:390px;height:844px;border-radius:44px;border:10px solid #111;background:var(--mailapp-bg);color:var(--mailapp-ink);overflow:hidden;display:flex;flex-direction:column;flex:none}
+.ma-top{display:flex;align-items:center;justify-content:space-between;padding:6px 14px;font-size:15px;color:#3478F6}
+.ma-head{padding:4px 16px 10px;border-bottom:1px solid var(--mailapp-line)}
+.ma-subj{font-size:19px;font-weight:700;margin:0 0 8px}
+.ma-from{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--mailapp-ink2)}
+.ma-av{width:36px;height:36px;border-radius:18px;background:#FBE5D1;color:#392F4B;display:grid;place-items:center;font-weight:700;flex:none}
+.ma-from b{color:var(--mailapp-ink);font-size:15px}
+.ma-body{flex:1;overflow:auto}
+.inbox{width:390px;background:var(--mailapp-bg);color:var(--mailapp-ink);border-radius:14px;border:1px solid var(--mailapp-line);padding:10px 14px;margin-bottom:12px}
+.inbox .r1{display:flex;justify-content:space-between;font-size:15px}
+.inbox .r1 b{font-weight:700}
+.inbox .s{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inbox .p{font-size:13.5px;color:var(--mailapp-ink2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.inbox .len{font-size:11px;color:var(--mailapp-ink2);margin-top:4px}
+/* the mail itself: always light (ADR-214 color-scheme: light only) */
+.mail{color-scheme:light;background:#FCF6ED;color:#392F4B;font-family:-apple-system,"Segoe UI",Tahoma,"Geeza Pro","Noto Naskh Arabic",Arial,sans-serif;font-size:16px;line-height:1.5;padding-bottom:20px}
+.m-band{background:#FBE5D1;padding:18px 0 46px;text-align:center}
+.m-word{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:20px;color:#392F4B}
+.m-word .dot{background:#E89960}
+.m-hero{width:150px;height:120px;margin:12px auto 0}
+.m-hero svg{width:150px;height:120px}
+.m-card{background:#FFFCF7;margin:-30px 14px 0;border-radius:18px;padding:22px 20px;position:relative}
+.m-plain-word{text-align:center;padding:20px 0 14px}
+.m-plain .m-card{margin-top:0;border:1px solid #E6E2ED}
+.m-h{font-size:22px;font-weight:700;margin:0 0 10px;color:#392F4B}
+.m-p{margin:0 0 18px;color:#392F4B}
+.m-btn{display:block;text-align:center;background:#4D387E;color:#fff;border-radius:12px;padding:13px 16px;font-weight:700;text-decoration:none;border:0;width:100%;cursor:pointer;font-size:16px}
+.m-copy{font-size:12.5px;color:#564E68;margin:14px 0 0}
+.m-url{font-size:12.5px;color:#4D387E;word-break:break-all}
+.m-steps{list-style:none;margin:0 0 18px;padding:0}
+.m-steps li{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid #E6E2ED}
+.m-steps li:first-child{border-top:0}
+.m-num{width:28px;height:28px;border-radius:14px;background:#FDF1E6;color:#392F4B;font-weight:700;display:grid;place-items:center;flex:none;font-size:14px}
+.m-foot{text-align:center;font-size:12.5px;color:#564E68;padding:16px 20px 0}
+.m-foot a{color:#4D387E;cursor:pointer}
+.m-foot .sep{display:inline-block;width:4px;height:4px;border-radius:2px;background:#E89960;vertical-align:middle;margin:0 8px}
+.mailnote{margin-top:10px}
+.ph{border:1.5px dashed #795DBA;border-radius:12px;color:#4D387E;font-size:11px;display:grid;place-items:center;text-align:center;padding:6px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (max-width:700px){.bar{position:static}.portal{height:auto;flex-direction:column}.p-nav{width:auto;display:flex;flex-wrap:wrap}.p-main{padding:16px}}
+</style>
+</head>
+<body>
+<div class="bar" id="bar"></div>
+<div class="wrap" id="app"></div>
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- icons: copied from assets/icons/source (email, info, error, back) ---------- */
+  var IC = {
+    email: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M3.5 6.5l8.5 6.5 8.5-6.5"></path><circle cx="12" cy="16.2" r="1.4" fill="currentColor" stroke="none"></circle></svg>',
+    info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5.5"></path><circle cx="12" cy="7.5" r="1.5" fill="currentColor" stroke="none"></circle></svg>',
+    error: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5"></path><circle cx="12" cy="16.5" r="1.5" fill="currentColor" stroke="none"></circle></svg>',
+    back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 12H5m6-6-6 6 6 6"/><circle cx="19.5" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg>'
+  };
+
+  /* ---------- guide heroes: copied from assets/illustrations/source (ltr + rtl) ---------- */
+  var S = 'fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"';
+  var L = 'fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"';
+  var HERO = {
+    scan: {
+      ltr: '<rect x="38" y="4" width="44" height="88" rx="10" ' + S + '/><path d="M 53,11 l 14,0" ' + L + '/><path d="M 46,25 l 0,-1 a 6,6 0 0,1 6,-6 l 1,0 M 67,18 l 1,0 a 6,6 0 0,1 6,6 l 0,1 M 74,71 l 0,1 a 6,6 0 0,1 -6,6 l -1,0 M 53,78 l -1,0 a 6,6 0 0,1 -6,-6 l 0,-1" ' + L + '/><path d="M 51,24 l 18,0 l 0,40 l -1.5,-4 l -1.5,4 l -1.5,-4 l -1.5,4 l -1.5,-4 l -1.5,4 l -1.5,-4 l -1.5,4 l -1.5,-4 l -1.5,4 l -1.5,-4 l -1.5,4 z" ' + S + '/><path d="M 44,48 l 30,0" fill="none" stroke="#E89960" stroke-width="3" stroke-linecap="round"/><circle cx="78" cy="48" r="4" fill="#E89960"/>',
+      rtl: '<rect x="38" y="4" width="44" height="88" rx="10" ' + S + '/><path d="M 67,11 l -14,0" ' + L + '/><path d="M 74,25 l 0,-1 a 6,6 180 0,0 -6,-6 l -1,0 M 53,18 l -1,0 a 6,6 180 0,0 -6,6 l 0,1 M 46,71 l 0,1 a 6,6 180 0,0 6,6 l 1,0 M 67,78 l 1,0 a 6,6 180 0,0 6,-6 l 0,-1" ' + L + '/><path d="M 69,24 l -18,0 l 0,40 l 1.5,-4 l 1.5,4 l 1.5,-4 l 1.5,4 l 1.5,-4 l 1.5,4 l 1.5,-4 l 1.5,4 l 1.5,-4 l 1.5,4 l 1.5,-4 l 1.5,4 z" ' + S + '/><path d="M 76,48 l -30,0" fill="none" stroke="#E89960" stroke-width="3" stroke-linecap="round"/><circle cx="42" cy="48" r="4" fill="#E89960"/>'
+    },
+    email: {
+      ltr: '<rect x="8" y="18" width="40" height="28" rx="4" ' + S + '/><path d="M 9.5,20 L 28,33.4 L 46.5,20" ' + L + '/><circle cx="28" cy="33.4" r="4" fill="#E89960"/><path d="M 50,30 Q 60,26 66,32" ' + L + ' stroke-dasharray="1 7"/><path d="M 72.24,20.76 L 96.01,24.1 L 89.88,67.67 L 87.99,63.87 L 85.13,67 L 83.24,63.2 L 80.38,66.33 L 78.49,62.53 L 75.62,65.67 L 73.73,61.87 L 70.87,65 L 68.98,61.2 L 66.12,64.33 Z" ' + S + '/><path d="M 76.79,31.5 L 88.67,33.17 M 75.68,39.42 L 83.6,40.53" fill="none" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round"/><rect x="58" y="60" width="54" height="30" rx="6" ' + S + '/><path d="M 58,68 L 72,68 L 76,76 L 94,76 L 98,68 L 112,68" ' + L + '/>',
+      rtl: '<rect x="72" y="18" width="40" height="28" rx="4" ' + S + '/><path d="M 110.5,20 L 92,33.4 L 73.5,20" ' + L + '/><circle cx="92" cy="33.4" r="4" fill="#E89960"/><path d="M 70,30 Q 60,26 54,32" ' + L + ' stroke-dasharray="1 7"/><path d="M 47.76,20.76 L 23.99,24.1 L 30.12,67.67 L 32.01,63.87 L 34.87,67 L 36.76,63.2 L 39.62,66.33 L 41.51,62.53 L 44.38,65.67 L 46.27,61.87 L 49.13,65 L 51.02,61.2 L 53.88,64.33 Z" ' + S + '/><path d="M 43.21,31.5 L 31.33,33.17 M 44.32,39.42 L 36.4,40.53" fill="none" stroke="#795DBA" stroke-width="2.5" stroke-linecap="round"/><rect x="8" y="60" width="54" height="30" rx="6" ' + S + '/><path d="M 62,68 L 48,68 L 44,76 L 26,76 L 22,68 L 8,68" ' + L + '/>'
+    },
+    invoice: {
+      ltr: '<path d="M 19.94,18.74 L 49.29,12.5 A 5,5 -12 0,1 55.22,16.35 L 65.61,65.26 A 5,5 -12 0,1 61.76,71.19 L 32.42,77.42 A 5,5 -12 0,1 26.49,73.57 L 16.09,24.67 A 5,5 -12 0,1 19.94,18.74 Z" ' + S + '/><path d="M 42.87,8.75 L 46.78,7.92 A 2.5,2.5 -12 0,1 49.75,9.85 L 50.16,11.8 A 2.5,2.5 -12 0,1 48.24,14.77 L 44.32,15.6 A 2.5,2.5 -12 0,1 41.36,13.67 L 40.94,11.72 A 2.5,2.5 -12 0,1 42.87,8.75 Z" ' + S + '/><path d="M 25.37,29.85 l 18.58,-3.95 M 27.24,38.65 l 12.72,-2.7 M 29.11,47.46 l 18.58,-3.95" ' + L + '/><rect x="44" y="18" width="42" height="62" rx="5" ' + S + '/><rect x="73" y="13" width="9" height="7" rx="2.5" ' + S + '/><path d="M 52,30 l 21,0 M 52,39 l 14,0 M 52,48 l 21,0 M 52,57 l 14,0" ' + L + '/><circle cx="84" cy="74" r="12" ' + S + '/><circle cx="84" cy="74" r="5" fill="#E89960"/>',
+      rtl: '<path d="M 100.06,18.74 L 70.71,12.5 A 5,5 -168 0,0 64.78,16.35 L 54.39,65.26 A 5,5 -168 0,0 58.24,71.19 L 87.58,77.42 A 5,5 -168 0,0 93.51,73.57 L 103.91,24.67 A 5,5 -168 0,0 100.06,18.74 Z" ' + S + '/><path d="M 77.13,8.75 L 73.22,7.92 A 2.5,2.5 -168 0,0 70.25,9.85 L 69.84,11.8 A 2.5,2.5 -168 0,0 71.76,14.77 L 75.68,15.6 A 2.5,2.5 -168 0,0 78.64,13.67 L 79.06,11.72 A 2.5,2.5 -168 0,0 77.13,8.75 Z" ' + S + '/><path d="M 94.63,29.85 l -18.58,-3.95 M 92.76,38.65 l -12.72,-2.7 M 90.89,47.46 l -18.58,-3.95" ' + L + '/><rect x="34" y="18" width="42" height="62" rx="5" ' + S + '/><rect x="38" y="13" width="9" height="7" rx="2.5" ' + S + '/><path d="M 68,30 l -21,0 M 68,39 l -14,0 M 68,48 l -21,0 M 68,57 l -14,0" ' + L + '/><circle cx="36" cy="74" r="12" ' + S + '/><circle cx="36" cy="74" r="5" fill="#E89960"/>'
+    }
+  };
+  function hero(g, rtl) {
+    return '<svg viewBox="0 0 120 96" width="150" height="120" role="img" aria-label="' + esc(GUIDES[g].title[st.lang]) + '">' + HERO[g][rtl ? 'rtl' : 'ltr'] + '</svg>';
+  }
+
+  /* ---------- guide content: title, lead, steps from src/content/guides/*.json (approved); subject + button new (draft) ---------- */
+  var GUIDES = {
+    scan: {
+      file: 'scan-a-receipt', heroFile: 'guide-scan-hero',
+      title: { ar: 'مسح إيصال', en: 'Scan a receipt' },
+      lead: { ar: 'صوّر الإيصال فيقرأ «متابعة» المورّد والمجموع والعملة والتاريخ.', en: 'Photograph a receipt and MTB3A reads the supplier, total, currency and date.' },
+      steps: [
+        { ar: 'في شاشة التسجيل اختر «إيصال».', en: 'On Capture, select Receipt.' },
+        { ar: 'وجّه الكاميرا إلى الإيصال والمس زر التصوير.', en: 'Point the camera at the receipt and tap the shutter.' },
+        { ar: 'افتح الصف وراجع الحقول التي عليها «تحقّق» أو «مطلوب».', en: 'Open the row and check the fields marked Check or Needed.' },
+        { ar: 'اختر فئة ثم اضغط «أضف المصروف».', en: 'Choose a category and press Add expense.' }
+      ],
+      subject: { ar: 'امسح إيصالًا في ثوانٍ', en: 'Scan a receipt in seconds' },
+      button: { ar: 'مسح إيصال', en: 'Scan a receipt' },
+      path: 'scan', dest: 'Phone app: Capture › Receipt (camera). Portal: Expenses › Receipts.'
+    },
+    email: {
+      file: 'receipts-by-email', heroFile: 'guide-emailin-hero',
+      title: { ar: 'الإيصالات بالبريد', en: 'Receipts by email' },
+      lead: { ar: 'أعِد توجيه إيصالاتك من بريدك إلى «متابعة» فتصل إلى «للمراجعة».', en: 'Forward your receipts from your email to MTB3A and they land in To review.' },
+      steps: [
+        { ar: 'في صفحة «الإيصالات» افتح «الإيصالات بالبريد» وانسخ «عنوان الإيصالات».', en: 'On the Receipts page, open Receipts by email and copy the Receipts address.' },
+        { ar: 'أعِد توجيه إيصال من عنوان موثَّق إلى عنوان الإيصالات. وإن طلب Gmail تأكيد إعادة التوجيه فاضغط «أكِّد في Gmail».', en: 'Forward a receipt from a verified address to the Receipts address. If Gmail asks to confirm forwarding, press Confirm in Gmail.' },
+        { ar: 'افتح «للمراجعة»، وراجع الإيصال الذي وصل وأدرِجه.', en: 'Open To review, check the receipt that arrived and file it.' }
+      ],
+      subject: { ar: 'أعِد توجيه الإيصالات بدل كتابتها', en: 'Forward receipts instead of typing them' },
+      button: { ar: 'عنوان الإيصالات', en: 'Get your receipts address' },
+      path: 'receipts-address', dest: 'Portal: Expenses › Receipts › Receipts by email (the address, ready to copy). Phone app: the guide page (the feature is portal-only today).'
+    },
+    invoice: {
+      file: 'issue-first-invoice', heroFile: 'guide-invoice-hero',
+      title: { ar: 'إصدار أول فاتورة', en: 'Issue your first invoice' },
+      lead: { ar: 'أصدِر أول مستند من «متابعة».', en: 'Issue your first document from MTB3A.' },
+      steps: [
+        { ar: 'افتح «الفوترة» في ملفك وأكمِل الإعداد.', en: 'Open Invoicing on your profile and finish the setup.' },
+        { ar: 'اضغط «إصدار مستند».', en: 'Press Issue a document.' },
+        { ar: 'اختر الزبون ونوع المستند ثم أضِف البنود.', en: 'Choose the client and the document type, then add the lines.' },
+        { ar: 'راجع المجاميع ثم أصدِر المستند.', en: 'Check the totals and issue.' }
+      ],
+      subject: { ar: 'أصدِر أول فاتورة من متابعة', en: 'Issue your first invoice from MTB3A' },
+      button: { ar: 'إصدار مستند', en: 'Issue a document' },
+      path: 'issue-document', dest: 'Phone app and portal: Income › Issue a document (setup first if invoicing is not set up).'
+    }
+  };
+
+  /* ---------- copy (ar = draft for arabic-copy-pass) ---------- */
+  var T = {
+    en: {
+      notifications: 'Notifications', email: 'Email', push: 'On this phone',
+      accNotices: 'Accountant notices', periods: 'Periods', monthly: 'Monthly summary email', monthlySub: "On the 1st: what came in and what's owed",
+      mkt: 'Marketing email', mktInfoA: 'Product news, offers and the weekly guide. Off stops all three.', mktInfoB: 'Product news, offers and the weekly guide.',
+      wg: 'Weekly guide', wgSub: 'Sundays', wgInfo: "One feature you haven't used yet, by mail.",
+      newsOffers: 'Product news and offers', onceMonth: 'Once a month', unsub: 'Unsubscribed', saveFailed: "Couldn't save. Try again.",
+      offAsk: 'Turn off “{kind}”?', offButton: 'Turn it off', offDone: 'Turned off: {kind}', onButton: 'Turn it back on', onDone: 'Turned on: {kind}',
+      stopAll: 'Stop all marketing mail', allOff: 'All marketing mail is off.',
+      linkBroken: 'This link no longer works. You can change it in Settings › Notifications.',
+      unreachable: "Couldn't reach MTB3A. Check your connection and try again.", infoA11y: 'About this setting', back: 'Back',
+      nav: ['Home', 'Income', 'Expenses', 'Reports', 'You'], tabs: ['Account', 'Notifications', 'Your data'],
+      sentTo: 'Sent to', privacy: 'Privacy', stopGuide: 'Stop the weekly guide', copyHint: "If the button doesn't work, copy this link into your browser:",
+      inbox: 'Inbox', toMe: 'to me', when: 'Sun 10:00', offline: 'Offline'
+    },
+    ar: {
+      notifications: 'الإشعارات', email: 'البريد', push: 'على هذا الهاتف',
+      accNotices: 'إشعارات المحاسب', periods: 'الفترات', monthly: 'الملخّص الشهري بالبريد', monthlySub: 'في أول كل شهر: ما وصلك وما زال مستحقًا لك',
+      mkt: 'الرسائل التسويقية', mktInfoA: 'أخبار المنتج والعروض والدليل الأسبوعي. إيقافها يوقف الثلاثة.', mktInfoB: 'أخبار المنتج والعروض والدليل الأسبوعي.',
+      wg: 'الدليل الأسبوعي', wgSub: 'كل أحد', wgInfo: 'ميزة لم تستخدمها بعد، بالبريد.',
+      newsOffers: 'أخبار المنتج والعروض', onceMonth: 'مرة في الشهر', unsub: 'أُلغي من البريد', saveFailed: 'تعذّر الحفظ. حاول مرة أخرى.',
+      offAsk: 'إيقاف «{kind}»؟', offButton: 'أوقفها', offDone: 'أُوقفت: {kind}', onButton: 'أعِدها', onDone: 'أُعيدت: {kind}',
+      stopAll: 'إيقاف كل الرسائل التسويقية', allOff: 'أُوقفت كل الرسائل التسويقية.',
+      linkBroken: 'هذا الرابط لم يعد يعمل. يمكنك التغيير من الإعدادات › الإشعارات.',
+      unreachable: 'تعذّر الوصول إلى متابعة. تحقّق من اتصالك وحاول مجدداً.', infoA11y: 'عن هذا الإعداد', back: 'رجوع',
+      nav: ['الرئيسية', 'الدخل', 'المصاريف', 'التقارير', 'أنت'], tabs: ['الحساب', 'الإشعارات', 'بياناتك'],
+      sentTo: 'أُرسلت إلى', privacy: 'الخصوصية', stopGuide: 'إيقاف الدليل الأسبوعي', copyHint: 'إذا لم يعمل الزر، انسخ هذا الرابط إلى متصفحك:',
+      inbox: 'الوارد', toMe: 'إليّ', when: 'الأحد 10:00', offline: 'دون اتصال'
+    }
+  };
+
+  var ALTS = {
+    A: { name: 'A · Nested', rec: true,
+      thesis: 'One consent, one dependent opt-out: Weekly guide lives under Marketing email and only exists while it is on.',
+      best: 'The screen can never show an impossible state; weekly unsubscribe keeps the monthly news; stop-all is one press away.',
+      costs: 'One extra row; what Marketing email covers sits behind its (i).',
+      learns: 'iOS Settings (dependent switches fold under the parent); Wave (per-type off + stop all).' },
+    B: { name: 'B · Folded', rec: false, warn: 'Overrides ADR-602 d3',
+      thesis: 'One Marketing email switch covers news, offers and the weekly guide; no row of its own.',
+      best: 'Nothing to understand: one switch, one meaning.',
+      costs: 'A weekly unsubscribe also kills the monthly news and offers; the guide mail\'s one-click stops all marketing; overrides ADR-602 d3 (own opt-out).',
+      learns: 'Linear (one changelog switch).' },
+    C: { name: 'C · Two peers', rec: false, warn: 'Reverses ADR-724 d6',
+      thesis: 'Two peer rows, Product news and offers / Weekly guide. Either on records the marketing yes; both off records no.',
+      best: 'Each mail is named in the list and has its own switch.',
+      costs: 'A hidden rule: the legal consent is the OR of two rows, so turning the last one off records a "no" the person never saw as such; Product news becomes its own pref again (reverses ADR-724 d6).',
+      learns: 'Duolingo (one switch per mail type).' }
+  };
+  var MAILS = {
+    M1: { name: 'M1 · Guide card', rec: true, thesis: 'The guide\'s picture in the band, its title, its one-line lead, one button into the feature.',
+      best: 'Read in two seconds on a phone; one decision; reuses approved guide copy and repo art.', costs: 'The heroes are SVG; mail needs PNG exports (build step, no new art).', learns: 'Duolingo, Notion: one thing per mail.' },
+    M2: { name: 'M2 · Steps', rec: false, thesis: 'Title, lead, then the guide\'s own numbered steps, then the button.',
+      best: 'Someone can learn the feature without leaving the mail.', costs: 'Long on a phone (3 to 4 steps); step text names screens out of context; fewer reasons to tap.', learns: 'MUT-1852 walkthrough mail.' },
+    M3: { name: 'M3 · Text only', rec: false, thesis: 'Wordmark on the canvas, title, lead, one button. No picture.',
+      best: 'Lightest; nothing breaks when images are blocked.', costs: 'Loses the warmth the mail kit was made for (MUT-466); reads like a service mail.', learns: 'Linear changelog mail.' }
+  };
+
+  /* ---------- state ---------- */
+  var st = {
+    alt: 'A', mail: 'M1', lang: 'ar', theme: 'light', guide: 'scan',
+    acct: 'owner', failSave: false, offline: false, failNet: false,
+    consent: true, wg: true, wgByMail: false, news: true,
+    pending: null, err: { portal: false, phone: false }, info: {},
+    mo: 'ask', moBanner: false, log: [], mailNote: ''
+  };
+  try { var saved = JSON.parse(window.localStorage.getItem('mut2048-wf') || 'null'); if (saved) { ['alt', 'mail', 'lang', 'theme', 'guide'].forEach(function (k) { if (saved[k]) st[k] = saved[k]; }); } } catch (e) { /* sandboxed viewer */ }
+  function persist() { try { window.localStorage.setItem('mut2048-wf', JSON.stringify({ alt: st.alt, mail: st.mail, lang: st.lang, theme: st.theme, guide: st.guide })); } catch (e) { /* ignore */ } }
+
+  function resetAccount(kind) {
+    st.acct = kind; st.err = { portal: false, phone: false }; st.pending = null; st.wgByMail = false; st.mo = 'ask'; st.moBanner = false; st.log = [];
+    if (kind === 'never') { st.consent = null; st.wg = true; st.news = false; if (st.alt === 'C') st.wg = false; }
+    else { st.consent = true; st.wg = true; st.news = true; }
+  }
+  function record(choice, source, surface) { st.log.unshift('marketing_email ' + choice + ' · source ' + source + ' · surface ' + surface); st.log = st.log.slice(0, 4); }
+
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function t(k, vars) { var s = T[st.lang][k]; if (vars) Object.keys(vars).forEach(function (v) { s = s.replace('{' + v + '}', vars[v]); }); return s; }
+  function rtl() { return st.lang === 'ar'; }
+  function dirAttr() { return ' dir="' + (rtl() ? 'rtl' : 'ltr') + '" lang="' + st.lang + '"'; }
+  function seg(group, opts, cur) {
+    return '<span class="seg" role="group">' + opts.map(function (o) { return '<button type="button" data-act="set" data-k="' + group + '" data-v="' + o[0] + '" aria-pressed="' + (cur === o[0]) + '">' + esc(o[1]) + '</button>'; }).join('') + '</span>';
+  }
+
+  /* ---------- the rows each alternative shows ---------- */
+  function rows() {
+    var out = [
+      { id: 'acc', label: t('accNotices'), on: true, fixed: true },
+      { id: 'per', label: t('periods'), on: true, fixed: true },
+      { id: 'mon', label: t('monthly'), sub: null, on: true, fixed: true }
+    ];
+    var owner = st.acct !== 'accountant';
+    var mktOn = st.consent === true;
+    if (st.alt === 'A') {
+      out.push({ id: 'mkt', label: t('mkt'), on: mktOn, info: t('mktInfoA'), sub: (!mktOn && st.log.length && /unsubscribe/.test(st.log[0])) ? t('unsub') : null });
+      if (mktOn && owner) out.push({ id: 'wg', label: t('wg'), on: st.wg, child: true, info: t('wgInfo'), sub: st.wg ? t('wgSub') : (st.wgByMail ? t('unsub') : null) });
+    } else if (st.alt === 'B') {
+      out.push({ id: 'mkt', label: t('mkt'), on: mktOn, info: t('mktInfoB'), sub: (!mktOn && st.log.length && /unsubscribe/.test(st.log[0])) ? t('unsub') : null });
+    } else {
+      out.push({ id: 'news', label: t('newsOffers'), on: st.news && mktOn, sub: (st.news && mktOn) ? t('onceMonth') : null });
+      if (owner) out.push({ id: 'wg', label: t('wg'), on: st.wg && mktOn, info: t('wgInfo'), sub: (st.wg && mktOn) ? t('wgSub') : (st.wgByMail ? t('unsub') : null) });
+    }
+    return out;
+  }
+  function shown(r, surface) {
+    var p = st.pending;
+    if (p && p.k === r.id && p.surface === surface) return { on: p.to, busy: true };
+    return { on: r.on, busy: false };
+  }
+
+  function portalFrame() {
+    var nav = T[st.lang].nav.map(function (n, i) { return '<a href="#"' + (i === 4 ? ' aria-current="page"' : '') + ' data-act="noop">' + esc(n) + '</a>'; }).join('');
+    var tabs = T[st.lang].tabs.map(function (n, i) { return '<span' + (i === 1 ? ' class="on"' : '') + '>' + esc(n) + '</span>'; }).join('');
+    var body = rows().map(function (r) {
+      var s = shown(r, 'portal');
+      var infoKey = 'portal-' + r.id;
+      var html = '<div class="row' + (r.child ? ' child' : '') + (s.busy ? ' busy' : '') + '">' +
+        '<span class="txt"><span class="lbl">' + esc(r.label) + '</span>' + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') + '</span>' +
+        (r.info ? '<button type="button" class="info-btn" data-act="info" data-k="' + infoKey + '" aria-label="' + esc(t('infoA11y')) + '" aria-expanded="' + (!!st.info[infoKey]) + '">' + IC.info + '</button>' : '') +
+        '<button type="button" class="sw" role="switch" aria-checked="' + s.on + '" aria-label="' + esc(r.label) + '" ' + (r.fixed ? 'data-act="noop"' : 'data-act="toggle" data-k="' + r.id + '" data-surface="portal"') + (s.busy ? ' aria-busy="true"' : '') + '></button></div>';
+      if (r.info && st.info[infoKey]) html += '<div class="info-line" role="note"' + (r.child ? ' style="padding-inline-start:44px"' : '') + '>' + esc(r.info) + '</div>';
+      return r.child ? '<div class="fold">' + html + '</div>' : html;
+    }).join('');
+    if (st.err.portal) body += '<p class="err-line" role="status">' + esc(t('saveFailed')) + '</p>';
+    return '<div><p class="flabel">Portal · You › Notifications (desktop, 1000 px)</p><div class="portal"' + dirAttr() + '>' +
+      '<nav class="p-nav"><div class="p-brand">' + (rtl() ? 'متابعة' : 'MTB3A') + '<span class="dot"></span></div>' + nav + '</nav>' +
+      '<main class="p-main"><h1>' + esc(T[st.lang].nav[4]) + '</h1><div class="p-tabs">' + tabs + '</div><div class="p-col">' +
+      '<p class="group-label">' + esc(t('email')) + '</p><div class="box">' + body + '</div></div></main></div></div>';
+  }
+
+  function phoneFrame() {
+    var body = rows().map(function (r) {
+      var s = shown(r, 'phone');
+      var infoKey = 'phone-' + r.id;
+      var html = '<div class="tile' + (r.child ? ' child' : '') + (s.busy ? ' busy' : '') + '">' +
+        (r.child ? '' : '<span class="lead-ic">' + IC.email + '</span>') +
+        '<span class="txt"><span class="lbl">' + esc(r.label) + '</span>' + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') + '</span>' +
+        (r.info ? '<button type="button" class="info-btn" data-act="info" data-k="' + infoKey + '" aria-label="' + esc(t('infoA11y')) + '" aria-expanded="' + (!!st.info[infoKey]) + '">' + IC.info + '</button>' : '') +
+        '<button type="button" class="msw" role="switch" aria-checked="' + s.on + '" aria-label="' + esc(r.label) + '" ' + (r.fixed ? 'data-act="noop"' : 'data-act="toggle" data-k="' + r.id + '" data-surface="phone"') + '></button></div>';
+      if (r.info && st.info[infoKey]) html += '<div class="ph-info" role="note">' + esc(r.info) + '</div>';
+      return r.child ? '<div class="fold">' + html + '</div>' : html;
+    }).join('');
+    if (st.err.phone) body += '<p class="ph-err" role="status">' + esc(t('saveFailed')) + '</p>';
+    return '<div><p class="flabel">Phone · Settings › Notifications › Email (390 × 844)</p><div class="phone"' + dirAttr() + '>' +
+      '<div class="ph-status"><span>10:02</span><span>5G ▮▮▮</span></div>' +
+      '<div class="ph-bar"><button type="button" class="back" aria-label="' + esc(t('back')) + '" data-act="noop">' + IC.back + '</button><span class="t">' + esc(t('notifications')) + '</span></div>' +
+      '<div class="ph-body">' + (st.offline ? '<span class="offline-pill">' + esc(t('offline')) + '</span>' : '') +
+      '<div class="ph-head">' + esc(t('email')) + '</div>' + body + '<div class="divider"></div></div></div></div>';
+  }
+
+  function mailOffFrame() {
+    var kind = st.alt === 'B' ? t('mkt') : t('wg');
+    var c = '';
+    var busy = st.pending && st.pending.surface === 'mailoff';
+    function b(act, label, cls) { return '<button type="button" class="btn ' + cls + '" data-act="mo" data-v="' + act + '"' + (busy ? ' disabled aria-busy="true"' : '') + '>' + esc(label) + '</button>'; }
+    if (st.mo === 'ask') c = '<h3>' + esc(t('offAsk', { kind: kind })) + '</h3>' + b('off', t('offButton'), 'btn-primary');
+    else if (st.mo === 'off') c = '<h3>' + esc(t('offDone', { kind: kind })) + '</h3>' + b('on', t('onButton'), 'btn-secondary') + (st.alt === 'B' ? '' : b('all', t('stopAll'), 'btn-text'));
+    else if (st.mo === 'alloff') c = '<h3>' + esc(t('allOff')) + '</h3>' + b('allon', t('onButton'), 'btn-secondary');
+    else if (st.mo === 'on') c = '<h3>' + esc(t('onDone', { kind: kind })) + '</h3>' + b('off', t('offButton'), 'btn-secondary');
+    else c = '<p>' + esc(t('linkBroken')) + '</p>';
+    if (st.moBanner) c += '<div class="banner" role="alert">' + IC.error + '<span>' + esc(t('unreachable')) + '</span></div>';
+    return '<div><p class="flabel">Mail-off page after the guide mail\'s link (phone browser)</p><div class="browser"' + dirAttr() + '>' +
+      '<div class="ph-status"><span>10:04</span><span>5G ▮▮▮</span></div><div class="urlbar">app.mtb3a.com/mail-off</div>' +
+      '<div class="auth"><div class="p-brand">' + (rtl() ? 'متابعة' : 'MTB3A') + '<span class="dot"></span></div><section class="card" aria-live="polite">' + c + '</section></div></div>' +
+      '<div class="stage-ctl"><button type="button" class="mini" data-act="mostage" data-v="ask">Fresh link (ask)</button><button type="button" class="mini" data-act="mostage" data-v="broken">Broken / expired link</button>' +
+      '<label class="chk"><input type="checkbox" data-act="flag" data-k="failNet"' + (st.failNet ? ' checked' : '') + '> network fails on press</label></div>' +
+      '<p class="note" style="margin-top:8px">Error banner = the shipped <code>.hp-banner-error</code> with the set error icon. Header one-click (Gmail "Unsubscribe") turns the same thing off with no page.</p></div>';
+  }
+
+  function recordPanel() {
+    var mkt = st.consent === true ? 'YES on file' : st.consent === false ? 'NO on file' : 'no answer (off)';
+    var send = st.consent === true && st.acct !== 'accountant' && (st.alt === 'B' ? true : st.wg);
+    return '<div class="note"><b>What the server holds (annotation, not UI)</b><div class="log">marketing_email: ' + mkt +
+      (st.alt === 'C' ? '\nproductNews pref: ' + (st.news ? 'on' : 'off') : '') +
+      (st.alt === 'B' ? '' : '\nweeklyGuide: ' + (st.wg ? 'on' : 'off') + (st.wgByMail ? ' (from a mail)' : '')) +
+      '\nnext Sunday\'s guide: ' + (send ? 'SENT' : 'not sent') +
+      (st.log.length ? '\n\nlatest consent_events:\n' + st.log.join('\n') : '') + '</div></div>';
+  }
+
+  function mailFrame() {
+    var g = GUIDES[st.guide];
+    var L = st.lang;
+    var url = 'https://app.mtb3a.com/go/' + g.path + '?m=wg-2027-01-03-7Q2K';
+    var btn = '<button type="button" class="m-btn" data-act="mailbtn">' + esc(g.button[L]) + '</button>' +
+      '<p class="m-copy">' + esc(t('copyHint')) + '</p><bdi dir="ltr" class="m-url">' + esc(url) + '</bdi>';
+    var card;
+    if (st.mail === 'M2') {
+      card = '<h2 class="m-h">' + esc(g.title[L]) + '</h2><p class="m-p">' + esc(g.lead[L]) + '</p><ol class="m-steps">' +
+        g.steps.map(function (s, i) { return '<li><span class="m-num">' + (i + 1) + '</span><span>' + esc(s[L]) + '</span></li>'; }).join('') + '</ol>' + btn;
+    } else {
+      card = '<h2 class="m-h">' + esc(g.title[L]) + '</h2><p class="m-p">' + esc(g.lead[L]) + '</p>' + btn;
+    }
+    var word = '<span class="m-word">' + (rtl() ? 'متابعة' : 'MTB3A') + '<span class="dot"></span></span>';
+    var top;
+    if (st.mail === 'M1') top = '<div class="m-band">' + word + '<div class="m-hero">' + hero(st.guide, rtl()) + '</div></div>';
+    else if (st.mail === 'M2') top = '<div class="m-band" style="padding-bottom:40px">' + word + '</div>';
+    else top = '<div class="m-plain-word">' + word + '</div>';
+    var foot = '<div class="m-foot">' + esc(t('sentTo')) + ' <bdi dir="ltr">rana.haddad@gmail.com</bdi><br><a data-act="noop">' + esc(t('privacy')) + '</a><span class="sep"></span><a data-act="stopguide">' + esc(t('stopGuide')) + '</a></div>';
+    var mail = '<div class="mail' + (st.mail === 'M3' ? ' m-plain' : '') + '">' + top + '<div class="m-card">' + card + '</div>' + foot + '</div>';
+    var inbox = '<div class="inbox"' + dirAttr() + '><div class="r1"><b>' + (rtl() ? 'متابعة' : 'MTB3A') + '</b><span style="font-size:13px;opacity:.7">10:00</span></div><div class="s">' + esc(g.subject[L]) + '</div><div class="p">' + esc(g.lead[L]) + '</div></div>' +
+      '<p class="flabel">Subject: ' + g.subject[L].length + ' characters (limit 45). Preview line = the guide\'s lead.</p>';
+    return '<div><p class="flabel">Inbox row (Gmail-style, phone)</p>' + inbox +
+      '<p class="flabel">The mail open on the phone (frame stays light in a dark client: ADR-214)</p><div class="mailapp"' + dirAttr() + '>' +
+      '<div class="ph-status"><span>10:01</span><span>5G ▮▮▮</span></div><div class="ma-top"><span>‹ ' + esc(t('inbox')) + '</span><span></span></div>' +
+      '<div class="ma-head"><p class="ma-subj">' + esc(g.subject[L]) + '</p><div class="ma-from"><span class="ma-av">' + (rtl() ? 'م' : 'M') + '</span><span><b>' + (rtl() ? 'متابعة' : 'MTB3A') + '</b><br>' + esc(t('toMe')) + ' · ' + esc(t('when')) + '</span></div></div>' +
+      '<div class="ma-body">' + mail + '</div></div>' +
+      (st.mailNote ? '<p class="note mailnote" role="status">' + esc(st.mailNote) + '</p>' : '') + '</div>';
+  }
+
+  function thesisBlock(o) {
+    return '<div class="thesis"><div class="lead">' + esc(o.name) + (o.rec ? '<span class="badge">Recommended</span>' : '') + (o.warn ? '<span class="badge warn">' + esc(o.warn) + '</span>' : '') + '<div style="font-weight:400;font-size:15px;margin-top:4px">' + esc(o.thesis) + '</div></div>' +
+      '<div><b>Best at</b>' + esc(o.best) + '</div><div><b>Costs</b>' + esc(o.costs) + '</div><div><b>Learns from</b>' + esc(o.learns) + '</div></div>';
+  }
+
+  function renderBar() {
+    document.getElementById('bar').innerHTML = '<h1>MUT-2048 · Weekly guide</h1>' +
+      '<span class="ctl"><span>Settings + mail-off</span>' + seg('alt', [['A', 'A Nested'], ['B', 'B Folded'], ['C', 'C Peers']], st.alt) + '</span>' +
+      '<span class="ctl"><span>Mail layout</span>' + seg('mail', [['M1', 'M1 Card'], ['M2', 'M2 Steps'], ['M3', 'M3 Text']], st.mail) + '</span>' +
+      '<span class="ctl"><span>Language</span>' + seg('lang', [['ar', 'العربية'], ['en', 'English']], st.lang) + '</span>' +
+      '<span class="ctl"><span>Theme</span>' + seg('theme', [['light', 'Light'], ['dark', 'Dark']], st.theme) + '</span>';
+  }
+
+  function render() {
+    document.documentElement.setAttribute('data-theme', st.theme);
+    renderBar();
+    var acctSeg = seg('acct', [['owner', 'Owner, yes on file'], ['never', 'Never answered (made by accountant)'], ['accountant', 'Accountant only']], st.acct);
+    var html = '<h2 class="sec">1 · Settings and the mail-off page</h2>' + thesisBlock(ALTS[st.alt]) +
+      '<div class="edges"><span class="ctl"><span>Account</span>' + acctSeg + '</span>' +
+      '<label class="chk"><input type="checkbox" data-act="flag" data-k="failSave"' + (st.failSave ? ' checked' : '') + '> save fails (server)</label>' +
+      '<label class="chk"><input type="checkbox" data-act="flag" data-k="offline"' + (st.offline ? ' checked' : '') + '> phone offline</label>' +
+      '<button type="button" class="mini" data-act="reset">Reset</button></div>' +
+      '<div class="frames">' + portalFrame() + phoneFrame() + mailOffFrame() + recordPanel() + '</div>' +
+      '<h2 class="sec">2 · The weekly guide mail</h2>' + thesisBlock(MAILS[st.mail]) +
+      '<div class="edges"><span class="ctl"><span>Guide</span>' + seg('guide', [['scan', 'Scan a receipt'], ['email', 'Receipts by email'], ['invoice', 'Issue first invoice']], st.guide) + '</span></div>' +
+      '<div class="frames">' + mailFrame() +
+      '<div class="note"><b>Notes</b><br>Title, lead, steps and picture come from <code>src/content/guides/' + GUIDES[st.guide].file + '.json</code> and <code>assets/illustrations/source/' + GUIDES[st.guide].heroFile + (rtl() ? '-rtl' : '') + '.svg</code> (repo art; mail gets a PNG export, no new drawing). New copy: subject and button only (Arabic draft).<br><br>' +
+      'Footer: recipient, Privacy, Stop the weekly guide. No «إعلان» / «פרסומת» / "promotional" line (ADR-602 d1).<br><br>' +
+      'Tap the button or "' + esc(t('stopGuide')) + '" in the mail.<br><br>[D? still: none needed for v1. Only if Basel wants mail-specific art per guide.]</div></div>';
+    document.getElementById('app').innerHTML = html;
+  }
+
+  /* ---------- actions ---------- */
+  function commit(k) {
+    if (k === 'mkt') {
+      var to = !(st.consent === true);
+      st.consent = to;
+      record(to ? 'IN' : 'OUT', 'settings', st.pending.surface === 'phone' ? 'ios' : 'portal');
+    } else if (st.alt === 'C') {
+      var news = st.news && st.consent === true, wg = st.wg && st.consent === true;
+      if (k === 'news') news = !news; else wg = !wg;
+      var was = st.consent === true, now = news || wg;
+      st.news = news; st.wg = wg; st.consent = now;
+      if (k === 'wg') st.wgByMail = false;
+      if (was !== now) record(now ? 'IN' : 'OUT', 'settings', st.pending.surface === 'phone' ? 'ios' : 'portal');
+    } else if (k === 'wg') {
+      st.wg = !st.wg; st.wgByMail = false;
+    }
+  }
+  function currentOn(k, surface) {
+    var r = rows().filter(function (x) { return x.id === k; })[0];
+    return r ? r.on : false;
+  }
+  function toggle(k, surface) {
+    if (st.pending) return;
+    st.err[surface] = false;
+    st.pending = { k: k, surface: surface, to: !currentOn(k, surface) };
+    render();
+    window.setTimeout(function () {
+      var fail = st.failSave || (surface === 'phone' && st.offline);
+      if (fail) st.err[surface] = true; else commit(k);
+      st.pending = null;
+      render();
+    }, 450);
+  }
+  function mailOff(act) {
+    if (st.pending) return;
+    st.moBanner = false;
+    st.pending = { surface: 'mailoff' };
+    render();
+    window.setTimeout(function () {
+      st.pending = null;
+      if (st.failNet) { st.moBanner = true; render(); return; }
+      if (st.alt === 'B') {
+        if (act === 'off') { st.consent = false; record('OUT', 'unsubscribe', 'email'); st.mo = 'off'; }
+        else { st.consent = true; record('IN', 'settings', 'email'); st.mo = 'on'; }
+      } else if (act === 'off') {
+        st.wg = false; st.wgByMail = true;
+        if (st.alt === 'C' && st.consent === true && !st.news) { st.consent = false; record('OUT', 'unsubscribe', 'email'); }
+        st.mo = st.consent === true ? 'off' : 'alloff';
+      } else if (act === 'on') {
+        st.wg = true; st.wgByMail = false; st.mo = 'on';
+      } else if (act === 'all') {
+        st.consent = false; if (st.alt === 'C') st.news = false; record('OUT', 'unsubscribe', 'email'); st.mo = 'alloff';
+      } else if (act === 'allon') {
+        st.consent = true; if (st.alt === 'C') st.news = true; record('IN', 'settings', 'email'); st.mo = 'off';
+      }
+      render();
+    }, 450);
+  }
+
+  document.addEventListener('click', function (ev) {
+    var el = ev.target.closest ? ev.target.closest('[data-act]') : null;
+    if (!el) return;
+    var act = el.getAttribute('data-act');
+    if (act === 'noop') { ev.preventDefault(); return; }
+    if (act === 'flag') return;
+    ev.preventDefault();
+    var k = el.getAttribute('data-k'), v = el.getAttribute('data-v');
+    if (act === 'set') {
+      if (k === 'acct') { resetAccount(v); }
+      else if (k === 'alt') { st.alt = v; resetAccount(st.acct); }
+      else { st[k] = v; if (k === 'guide' || k === 'mail') st.mailNote = ''; }
+      persist(); render();
+    } else if (act === 'toggle') toggle(k, el.getAttribute('data-surface'));
+    else if (act === 'info') { st.info[k] = !st.info[k]; render(); }
+    else if (act === 'mo') mailOff(v);
+    else if (act === 'mostage') { st.mo = v; st.moBanner = false; render(); }
+    else if (act === 'reset') { resetAccount(st.acct); st.failSave = false; st.offline = false; st.failNet = false; st.info = {}; render(); }
+    else if (act === 'mailbtn') { st.mailNote = 'Opens: ' + GUIDES[st.guide].dest + ' The link is on app.mtb3a.com (/go/*) so the installed app opens it directly; GET counted, HEAD and clicks under 60 s after send ignored.'; render(); }
+    else if (act === 'stopguide') {
+      st.mo = 'ask'; st.moBanner = false; render();
+      var target = document.querySelector('.browser');
+      if (target && target.scrollIntoView) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  });
+  document.addEventListener('change', function (ev) {
+    var el = ev.target;
+    if (el && el.getAttribute && el.getAttribute('data-act') === 'flag') { st[el.getAttribute('data-k')] = el.checked; if (!el.checked) st.err = { portal: false, phone: false }; render(); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
