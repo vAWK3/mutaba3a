@@ -1,3 +1,10 @@
+## 2026-12-22 - Server (MUT-2049, epic MUT-2048): `mail:effect`, a read-only script that counts what the MUT-1852 earlier-accounts mail did
+- Why: PostHog cannot answer it (no tagged links, no click log); the send log is pruned at 30 days, so it must run before 2027-01-11.
+- Server: `npm --prefix server run mail:effect -- --read-only-ack` rebuilds who was mailed from `email_deliveries.keyDigest` (`earlier:<audience>:<id>`), and prints counts per audience (setup, welcome, baseline of unmailed earlier accounts) for 7 days and to now: mailed, sent, bounced, signed in, finished setup, first entry, any entry. Refuses without the flag or `DATABASE_URL`; reads in `SET TRANSACTION READ ONLY`; cells under 3 print `<3`; no id, address or name printed.
+- Not run against production yet: Basel's answer is an agent may run it as a separate logged step after the merge.
+- No migration, flag, API or analytics change.
+- Files: `server/src/scripts/mail-effect.ts`, `server/src/scripts/mail-effect-core.ts`, `server/package.json`, `qa/features/portal-selfservice/mail.yaml` (manual `effect-read`); test `server/src/scripts/__tests__/mail-effect.test.ts`.
+
 ## 2026-12-22 - Server (MUT-2233, epic MUT-2232): /admin, /jobs and /openapi.json closed to the public front door; failed admin/job token tries limited per address
 - Why: pen-test finding (Infoguard Gray-Box): operator and job endpoints and the API spec were reachable from the public internet.
 - Server: `http/edge-closed.ts` answers 404 for `/admin/*`, `/jobs/*` and `/openapi.json` on any request that carries a valid front-door token (the server's own copy of the edge rule); the front-door Worker answers 404 at the edge. `routes/admin.ts` `tokenFailureGuard`: 10 failed `X-Admin-Token` / `X-Job-Token` tries a minute per client address (`adminBadToken` limiter), 429 + Retry-After, also on the direct run.app host. `scripts/check-edge-closed.sh` checks a deployment.
