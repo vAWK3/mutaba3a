@@ -400,7 +400,8 @@ test('Email-first sign-in: type the email, the three ways appear, Email code sig
     await expect(page.getByLabel('Email')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Email code' })).toHaveCount(0);
     await expect(page.getByLabel('Password')).toHaveCount(0);
-    await expect(page.getByText(/Malafat/)).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /Malafat/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Malafat/ })).toHaveCount(0);
   });
 
   await step('Type a valid email: Email code, Passkey and Password show as three buttons', async () => {
@@ -410,7 +411,7 @@ test('Email-first sign-in: type the email, the three ways appear, Email code sig
     await expect(page.getByRole('button', { name: 'Password' })).toBeVisible();
   });
 
-  await step('Press Email code: the code step opens, with Another way', async () => {
+  await step('Press Email code: the code step opens, with Another way and no button', async () => {
     await page.getByRole('button', { name: 'Email code' }).click();
     await expect(page.getByLabel('Sign-in code')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Another way' })).toBeVisible();

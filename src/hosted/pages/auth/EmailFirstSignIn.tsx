@@ -39,45 +39,67 @@ interface EmailFirstSignInProps {
   onOtherWay: () => void;
 }
 
-export function EmailFirstSignIn(props: EmailFirstSignInProps) {
+export function EmailFirstSignIn({
+  step,
+  email,
+  onEmail,
+  emailError,
+  emailRef,
+  password,
+  onPassword,
+  passwordError,
+  passwordRef,
+  showPassword,
+  onShowPassword,
+  pending,
+  passkeySupported,
+  passkeyPending,
+  passwordPending,
+  recoveryDoor,
+  notice,
+  onCode,
+  onPasskey,
+  onPasswordMethod,
+  onSubmitPassword,
+  onOtherWay,
+}: EmailFirstSignInProps) {
   const t = useT();
   const ids = useId();
-  const { step, pending } = props;
-  const validEmail = EMAIL_SHAPE.test(props.email.trim());
+  const validEmail = EMAIL_SHAPE.test(email.trim());
   const typingEmail = step === 'choose';
 
   return (
-    <form className="hp-card hp-signin-card" noValidate onSubmit={props.onSubmitPassword}>
+    <form className="hp-card hp-signin-card" noValidate onSubmit={onSubmitPassword}>
       <h1>{t('hosted.auth.title')}</h1>
-      {props.notice}
+      {notice}
 
       <div className="hp-field">
         <label htmlFor={`${ids}-email`}>{t('hosted.auth.email')}</label>
         <input
-          ref={props.emailRef}
+          ref={emailRef}
           id={`${ids}-email`}
-          className={`input hp-ltr-input ${props.emailError ? 'input-error' : ''}`}
+          className={`input hp-ltr-input ${emailError ? 'input-error' : ''}`}
           type="email"
           inputMode="email"
-          autoComplete={props.passkeySupported ? 'username webauthn' : 'username'}
+          autoComplete={passkeySupported ? 'username webauthn' : 'username'}
           autoCapitalize="none"
           spellCheck={false}
           dir="ltr"
           autoFocus
           readOnly={pending || !typingEmail}
-          value={props.email}
-          aria-invalid={Boolean(props.emailError)}
-          aria-describedby={props.emailError ? `${ids}-email-error` : undefined}
-          onChange={(e) => props.onEmail(e.target.value)}
+          value={email}
+          aria-invalid={Boolean(emailError)}
+          aria-describedby={emailError ? `${ids}-email-error` : undefined}
+          onChange={(e) => onEmail(e.target.value)}
         />
-        {props.emailError && (
+        {emailError && (
           <p className="hp-field-error" id={`${ids}-email-error`}>
-            {props.emailError}
+            {emailError}
           </p>
         )}
         {!typingEmail && (
           <p className="hp-help">
-            <button type="button" className="hp-link-button press" disabled={pending} onClick={props.onOtherWay}>
+            <button type="button" className="hp-link-button press" disabled={pending} onClick={onOtherWay}>
               {t('hosted.auth.changeEmail')}
             </button>
           </p>
@@ -86,14 +108,14 @@ export function EmailFirstSignIn(props: EmailFirstSignInProps) {
 
       {typingEmail && validEmail && (
         <div className="hp-signin-methods" role="group" aria-label={t('hosted.auth.title')}>
-          <button type="button" className="btn btn-primary btn-md hp-block" disabled={pending} onClick={props.onCode}>
+          <button type="button" className="btn btn-primary btn-md hp-block" disabled={pending} onClick={onCode}>
             <span>{t('hosted.auth.method.code')}</span>
           </button>
-          <button type="button" className="btn btn-secondary btn-md hp-block" disabled={pending} aria-busy={props.passkeyPending} onClick={props.onPasskey}>
-            {props.passkeyPending ? <span className="btn-spinner hp-inline-spinner" aria-hidden="true" /> : <PasskeyIcon />}
+          <button type="button" className="btn btn-secondary btn-md hp-block" disabled={pending} aria-busy={passkeyPending} onClick={onPasskey}>
+            {passkeyPending ? <span className="btn-spinner hp-inline-spinner" aria-hidden="true" /> : <PasskeyIcon />}
             <span>{t('hosted.auth.method.passkey')}</span>
           </button>
-          <button type="button" className="btn btn-secondary btn-md hp-block" disabled={pending} onClick={props.onPasswordMethod}>
+          <button type="button" className="btn btn-secondary btn-md hp-block" disabled={pending} onClick={onPasswordMethod}>
             <span>{t('hosted.auth.password')}</span>
           </button>
         </div>
@@ -105,37 +127,37 @@ export function EmailFirstSignIn(props: EmailFirstSignInProps) {
             <label htmlFor={`${ids}-password`}>{t('hosted.auth.password')}</label>
             <div className="hp-password">
               <input
-                ref={props.passwordRef}
+                ref={passwordRef}
                 id={`${ids}-password`}
-                className={`input hp-ltr-input ${props.passwordError ? 'input-error' : ''}`}
-                type={props.showPassword ? 'text' : 'password'}
+                className={`input hp-ltr-input ${passwordError ? 'input-error' : ''}`}
+                type={showPassword ? 'text' : 'password'}
                 autoComplete="current-password"
                 dir="ltr"
                 autoFocus
                 readOnly={pending}
-                value={props.password}
-                aria-invalid={Boolean(props.passwordError)}
-                aria-describedby={props.passwordError ? `${ids}-password-error` : undefined}
-                onChange={(e) => props.onPassword(e.target.value)}
+                value={password}
+                aria-invalid={Boolean(passwordError)}
+                aria-describedby={passwordError ? `${ids}-password-error` : undefined}
+                onChange={(e) => onPassword(e.target.value)}
               />
-              <button type="button" className="hp-password-toggle press" aria-pressed={props.showPassword} aria-controls={`${ids}-password`} onClick={() => props.onShowPassword(!props.showPassword)}>
-                {t(props.showPassword ? 'hosted.auth.hide' : 'hosted.auth.show')}
+              <button type="button" className="hp-password-toggle press" aria-pressed={showPassword} aria-controls={`${ids}-password`} onClick={() => onShowPassword(!showPassword)}>
+                {t(showPassword ? 'hosted.auth.hide' : 'hosted.auth.show')}
               </button>
             </div>
-            {props.passwordError && (
+            {passwordError && (
               <p className="hp-field-error" id={`${ids}-password-error`}>
-                {props.passwordError}
+                {passwordError}
               </p>
             )}
           </div>
-          <button type="submit" className="btn btn-primary btn-md hp-block" disabled={pending} aria-busy={props.passwordPending}>
-            {props.passwordPending && <span className="btn-spinner hp-inline-spinner" aria-hidden="true" />}
-            <span>{t(props.passwordPending ? 'hosted.auth.submitting' : 'hosted.auth.submit')}</span>
+          <button type="submit" className="btn btn-primary btn-md hp-block" disabled={pending} aria-busy={passwordPending}>
+            {passwordPending && <span className="btn-spinner hp-inline-spinner" aria-hidden="true" />}
+            <span>{t(passwordPending ? 'hosted.auth.submitting' : 'hosted.auth.submit')}</span>
           </button>
           <p className="hp-help">
-            {props.recoveryDoor && <Link to="/recover">{t('hosted.auth.forgot')}</Link>}
-            {props.recoveryDoor && <span aria-hidden="true"> · </span>}
-            <button type="button" className="hp-link-button press" disabled={pending} onClick={props.onOtherWay}>
+            {recoveryDoor && <Link to="/recover">{t('hosted.auth.forgot')}</Link>}
+            {recoveryDoor && <span aria-hidden="true"> · </span>}
+            <button type="button" className="hp-link-button press" disabled={pending} onClick={onOtherWay}>
               {t('hosted.auth.otherWay')}
             </button>
           </p>

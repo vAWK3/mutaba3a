@@ -101,4 +101,4 @@ features:
       - Type a password and press Create account
     expect:
       - There is no terms checkbox on the page
-      - The redeem sends the token and the password and no acceptedTermsVersion, then signs in and lands on Home
+      - The redeem sends the token and the password and no acceptedTermsVersion, then signs in and the private path opens

@@ -66,6 +66,18 @@ describe('the email-first card', () => {
     expect(screen.getByRole('button', { name: 'Password' })).toBeInTheDocument();
   });
 
+  it('the code step signs in on the sixth digit, with no Sign in button', async () => {
+    const view = page(DOORS_OPEN, { 'POST /v1/sessions/code': () => ok(me([profile()], 'en'), 201) });
+    await view.user.type(await screen.findByLabelText('Email'), 'rana@studio.ps');
+    await view.user.click(screen.getByRole('button', { name: 'Email code' }));
+    const code = await screen.findByLabelText('Sign-in code');
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+    await view.user.type(code, '48291');
+    expect(view.api.calls.some((c) => c.url.pathname === '/v1/sessions/code')).toBe(false);
+    await view.user.type(code, '3');
+    await vi.waitFor(() => expect(view.api.calls.find((c) => c.url.pathname === '/v1/sessions/code')?.body).toEqual({ email: 'rana@studio.ps', code: '482913' }));
+  });
+
   it('Password opens its field in the card, with Forgot; signing in posts the credentials', async () => {
     const view = page();
     await view.user.type(await screen.findByLabelText('Email'), 'rana@studio.ps');

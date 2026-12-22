@@ -316,10 +316,10 @@ test('A sign-up link that carries the accepted terms shows no terms box and crea
     await expect(page.getByRole('checkbox')).toHaveCount(0);
   });
 
-  await step('Type a password and press Create account: signed in on Home, no terms version sent', async () => {
+  await step('Type a password and press Create account: the account is made and the private path opens, no terms version sent', async () => {
     await page.getByLabel('New password').fill(PASSWORD);
     await page.getByRole('button', { name: 'Create account' }).click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}`));
+    await expect(page.getByRole('heading', { level: 1, name: 'Photograph a receipt' })).toBeVisible();
     const body = api.last('POST', REDEEM)?.body as Record<string, unknown>;
     expect(body).toMatchObject({ token: TOKEN, password: PASSWORD });
     expect(body).not.toHaveProperty('acceptedTermsVersion');

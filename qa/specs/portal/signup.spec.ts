@@ -22,9 +22,10 @@ test('Sign-up asks for the terms and, separately, for marketing email; Next wait
   });
 
   await step('Type an email and tap the dimmed Next: the terms box takes the focus and says what is missing', async () => {
-    await page.getByLabel('Email').fill('rana@studio.example');
+    await page.getByLabel('Email', { exact: true }).fill('rana@studio.example');
     await expect(page.getByRole('button', { name: 'Next' })).toHaveAttribute('aria-disabled', 'true');
-    await page.getByRole('button', { name: 'Next' }).click();
+    // aria-disabled, not disabled: a tap on the dimmed button must reach the form (Playwright would wait for it to enable)
+    await page.getByRole('button', { name: 'Next' }).click({ force: true });
     await expect(page.getByRole('checkbox', { name: /Terms of service/ })).toBeFocused();
     await expect(page.getByText(TERMS_MISSING)).toBeVisible();
   });

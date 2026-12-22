@@ -37,6 +37,8 @@ interface SignInCodeStepProps {
   onUsePassword: () => void;
   /** MUT-2319: the way back's label in the email-first card ("Another way"); default "Use my password instead". */
   otherWayLabel?: string;
+  /** MUT-2319: the sixth digit signs in, with no button (the email-first card). */
+  autoSubmit?: boolean;
   /** MUT-710: the code was right and the account asks for its second step (an authenticator app's code). */
   onTwoFactor: (challenge: TwoFactorChallenge) => void;
 }
@@ -47,7 +49,7 @@ function isUnexpected(error: unknown): boolean {
   return error.status >= 500;
 }
 
-export function SignInCodeStep({ email, sentAt: resumedAt = null, onSent, onSignedIn, onUnderReview, onUsePassword, otherWayLabel, onTwoFactor }: SignInCodeStepProps) {
+export function SignInCodeStep({ email, sentAt: resumedAt = null, onSent, onSignedIn, onUnderReview, onUsePassword, otherWayLabel, autoSubmit = false, onTwoFactor }: SignInCodeStepProps) {
   const t = useT();
   const tp = useTp();
   const { language } = useLanguage();
@@ -137,8 +139,12 @@ export function SignInCodeStep({ email, sentAt: resumedAt = null, onSent, onSign
     waiting.current = true;
   }
 
-  async function onSubmit(event: FormEvent) {
+  function onSubmit(event: FormEvent) {
     event.preventDefault();
+    void signInWith(code);
+  }
+
+  async function signInWith(code: string) {
     if (phase !== 'code') return;
     if (code.length !== CODE_LENGTH) {
       setCodeMissing(true);
@@ -162,7 +168,7 @@ export function SignInCodeStep({ email, sentAt: resumedAt = null, onSent, onSign
       if (failure.kind === 'underReview') return onUnderReview();
       setRefusal(failure);
       setPhase('code');
-      if (failure.kind !== 'wrong') setCode('');
+      if (failure.kind !== 'wrong' || autoSubmit) setCode('');
       window.setTimeout(() => codeRef.current?.focus(), 0);
     }
   }
@@ -235,7 +241,11 @@ export function SignInCodeStep({ email, sentAt: resumedAt = null, onSent, onSign
               value={code}
               aria-invalid={codeMissing || refusal?.kind === 'wrong'}
               aria-describedby={describedBy}
-              onChange={(e) => setCode(codeDigits(e.target.value))}
+              onChange={(e) => {
+                const digits = codeDigits(e.target.value);
+                setCode(digits);
+                if (autoSubmit && digits.length === CODE_LENGTH) void signInWith(digits);
+              }}
             />
             {codeMissing && (
               <p className="hp-field-error" id={codeErrorId}>
@@ -245,10 +255,12 @@ export function SignInCodeStep({ email, sentAt: resumedAt = null, onSent, onSign
             <p className="hp-field-hint">{t('hosted.selfService.spam')}</p>
           </div>
 
-          <button type="submit" className="btn btn-primary btn-md hp-block" disabled={phase === 'signingIn'} aria-busy={phase === 'signingIn'}>
-            {phase === 'signingIn' && <span className="btn-spinner hp-inline-spinner" aria-hidden="true" />}
-            <span>{t(phase === 'signingIn' ? 'hosted.auth.submitting' : 'hosted.signInCode.submit')}</span>
-          </button>
+          {!autoSubmit && (
+            <button type="submit" className="btn btn-primary btn-md hp-block" disabled={phase === 'signingIn'} aria-busy={phase === 'signingIn'}>
+              {phase === 'signingIn' && <span className="btn-spinner hp-inline-spinner" aria-hidden="true" />}
+              <span>{t(phase === 'signingIn' ? 'hosted.auth.submitting' : 'hosted.signInCode.submit')}</span>
+            </button>
+          )}
 
           <button type="button" className="btn btn-secondary btn-md hp-block" disabled={cooling || phase === 'signingIn'} onClick={onResend}>
             {cooling ? tp('hosted.signInCode.resendIn', seconds) : t('hosted.signInCode.resend')}

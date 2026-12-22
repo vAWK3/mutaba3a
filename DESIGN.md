@@ -144,6 +144,10 @@ Spacing is `--space-*` (N × 4px, from the token file's one scale, MUT-165); rad
 
 - **Divider:** `.hp-divider` (`src/hosted/hosted.css`, MUT-115 DR1). A `--text-label` word between two `--border` rules, in `--muted`. Its only use today is between the password form and "Sign in with a passkey" (`src/hosted/pages/auth/SignInPage.tsx`). It isn't rendered when the second way in isn't offered (no passkey support).
 
+### Consent checkboxes (MUT-2319)
+
+- **Component:** `ConsentBoxes` (`src/hosted/components/ConsentBoxes.tsx`): native checkboxes in `.hp-check-row` rows inside `.hp-field`, as the setup page's terms box. Required box: `aria-invalid` and `.hp-field-error` with `aria-describedby` when missing. The button it gates stays focusable (`aria-disabled`, dimmed by the global rule) so a tap can explain.
+
 ### Icons
 
 - **Portal icons:** `src/hosted/components/Icons.tsx`: `InfoIcon`, `AlertIcon`, `LockIcon`, `ChartIcon` (Reports), `PasskeyIcon`. They're inline SVG in `currentColor`, `aria-hidden`, and the control carries the label.

@@ -328,7 +328,7 @@ function SignInForm({ next, reason }: SignInPageProps) {
             setUnderReview(true);
           }}
           onUsePassword={leaveCode}
-          {...(emailFirst ? { otherWayLabel: t('hosted.auth.otherWay') } : {})}
+          {...(emailFirst ? { otherWayLabel: t('hosted.auth.otherWay'), autoSubmit: true } : {})}
           onTwoFactor={askSecondStep}
         />
       </AuthLayout>
