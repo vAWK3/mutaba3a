@@ -252,6 +252,26 @@ test('An accountant’s customer: who set it up, the code, the password, the acc
   });
 });
 
+test('An accountant’s customer: the marketing box starts as the accountant set it and the customer’s answer is sent', { tag: '@portal.setup.claim-marketing' }, async ({ page, step }) => {
+  const api = seedClaim(claimLink({ marketingEmail: true }));
+  const box = page.getByRole('checkbox', { name: 'I agree to receive marketing emails (optional)' });
+
+  await step('Open the link and enter the code', async () => {
+    await openLink(page, api);
+    await expect(box).toHaveCount(0);
+    await typeClaimCode(page, CLAIM_CODE);
+    await page.getByRole('button', { name: 'Verify' }).click();
+    await expect(box).toBeChecked();
+  });
+
+  await step('Untick it, set a password and save', async () => {
+    await box.uncheck();
+    await typeAndSave(page, PASSWORD);
+    await expect(page.getByRole('heading', { level: 1, name: 'The account is yours' })).toBeVisible();
+    expect(api.last('POST', REDEEM)?.body).toMatchObject({ marketingEmail: false });
+  });
+});
+
 test('An accountant’s customer in Arabic: the context line and the code step read right to left, the code left to right', { tag: '@portal.setup.claim-code' }, async ({ page, step }) => {
   const api = seedClaim(claimLink({ accountantName: 'هادي الخطيب', businessName: 'مقهى نور' }, { locale: 'ar' }));
 

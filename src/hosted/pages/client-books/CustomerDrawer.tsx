@@ -9,8 +9,9 @@ import { InPlaceConfirm } from '../../components/InPlaceConfirm';
 import { ProfileBanner } from '../../components/ProfileBanner';
 import { Scene } from '../../components/Scene';
 import { hasSeenClaimed, markClaimedSeen } from '../../data/claimedSeen';
-import { ACCOUNTANT_CUSTOMERS_KEY, useChangeCustomerEmail, useReissueLink } from '../../data/accountantCustomersQueries';
+import { ACCOUNTANT_CUSTOMERS_KEY, useChangeCustomerEmail, useReissueLink, useSetCustomerMarketing } from '../../data/accountantCustomersQueries';
 import { useAttemptKey } from '../../data/attemptKey';
+import { ClientMarketingRow } from './ClientMarketingRow';
 import { DeskBadge } from './DeskBadge';
 import { canTakeCardFor, type DeskRow } from './deskRules';
 import { TakeCardPane } from './TakeCardPane';
@@ -43,6 +44,7 @@ export function CustomerDrawer({ row, pane, onClose, onPane }: CustomerDrawerPro
   const codeLabelId = useId();
   const reissue = useReissueLink();
   const changeEmail = useChangeCustomerEmail();
+  const marketing = useSetCustomerMarketing();
   const reissueAttempt = useAttemptKey();
   const emailAttempt = useAttemptKey();
   const [banner, setBanner] = useState<DeskBanner | null>(null);
@@ -66,6 +68,25 @@ export function CustomerDrawer({ row, pane, onClose, onPane }: CustomerDrawerPro
     if (mapped.refetchDesk) void queryClient.invalidateQueries({ queryKey: ACCOUNTANT_CUSTOMERS_KEY });
     setBanner(mapped.banner);
     setReveal(null);
+  };
+
+  // MUT-2337 (ADR-728): null (or absent) once the customer claimed or answered themselves: the row is gone.
+  const recorded = marketing.isPending ? marketing.variables.on : customer.marketingEmail;
+
+  /** A refused save puts the switch back and keeps a code that is on screen. */
+  const saveMarketing = (on: boolean) => {
+    if (marketing.isPending) return;
+    setBanner(null);
+    marketing.mutate(
+      { userId: customer.userId, on },
+      {
+        onError: (error) => {
+          const mapped = mapDeskError(error);
+          if (mapped.refetchDesk) void queryClient.invalidateQueries({ queryKey: ACCOUNTANT_CUSTOMERS_KEY });
+          setBanner(mapped.banner);
+        },
+      },
+    );
   };
 
   /** Resend link and New code are the same call. */
@@ -114,6 +135,7 @@ export function CustomerDrawer({ row, pane, onClose, onPane }: CustomerDrawerPro
       {/* MUT-1353 (ADR-469): the trial this accountant gave, with Change length while it can change. */}
       {customer.trial && <TrialSummary key={`${customer.trial.lastDay}-${customer.trial.maxDays}`} userId={customer.userId} trial={customer.trial} />}
       {showSpot && <Scene name="claimed-spot" size={96} />}
+      {unclaimed && typeof recorded === 'boolean' && <ClientMarketingRow checked={recorded} onChange={saveMarketing} />}
       {pane === 'card' && canTakeCard ? (
         <TakeCardPane userId={customer.userId} onBack={() => onPane(undefined)} />
       ) : (

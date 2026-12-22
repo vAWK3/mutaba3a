@@ -129,6 +129,8 @@ export interface StubCustomer {
   email: string;
   displayName: string;
   state: 'awaiting_claim' | 'link_expired' | 'code_locked' | 'claimed';
+  /** MUT-2337: what the accountant recorded about marketing email; the list answers null once claimed. */
+  marketingEmail?: boolean;
   paid: boolean;
   /** The Stripe webhook is slow: after Checkout the list says paid only from this moment (ms since epoch). */
   paidAt?: number;
@@ -533,6 +535,7 @@ export class ClientBooksApi {
           provisionedAt: ago(1),
           state: c.state,
           link: c.state === 'claimed' ? null : { expiresAt: linkEnds(), mailStatus: 'SENT' },
+          marketingEmail: c.state === 'claimed' ? null : (c.marketingEmail ?? false),
           paid: c.paid || (c.paidAt !== undefined && now >= c.paidAt),
           trial: c.trial ? { ...trialView(c.trial), maxDays: c.trial.maxDays, changeable: c.trial.changeable } : null,
         })),
@@ -551,11 +554,11 @@ export class ClientBooksApi {
       const policy = this.options.trialPolicy;
       if (asked && !policy) return error(422, 'VALIDATION_FAILED', { reason: 'TRIALS_OFF' });
       const trial = asked && policy ? { phase: policy.phase, tier: asked.plan ?? 'BUSINESS', startDay: jerusalemDay(), days: asked.days, maxDays: policy.maxDays, changeable: true } : null;
-      customers.push({ userId, profileId, name, email, displayName, state: 'awaiting_claim', paid: false, trial });
+      customers.push({ userId, profileId, name, email, displayName, state: 'awaiting_claim', paid: false, trial, marketingEmail: body?.marketingEmail === true });
       this.clients.push({ profileId, name, ownerName: displayName, status: 'active', entriesThisMonth: 0, lastActivityAt: null });
       return json({ status: 'created', customer: { userId, email, displayName }, profile: { id: profileId, name }, claimCode: FIRST_CODE, linkExpiresAt: linkEnds(), mailSent: true, trial: trial ? trialView(trial) : null }, 201);
     }
-    const match = /^\/v1\/accountant\/customers\/([^/]+)\/(link|email|checkout-session|trial)$/.exec(path);
+    const match = /^\/v1\/accountant\/customers\/([^/]+)\/(link|email|checkout-session|trial|marketing-email)$/.exec(path);
     const customer = match ? customers.find((c) => c.userId === match[1]) : undefined;
     if (!match || !customer) return error(404, 'NOT_FOUND');
     if (match[2] === 'trial') {
@@ -573,6 +576,10 @@ export class ClientBooksApi {
       return json({ url: 'https://checkout.stripe.com/c/pay/qa-customer' });
     }
     if (customer.state === 'claimed') return error(403, 'CUSTOMER_CLAIMED');
+    if (match[2] === 'marketing-email') {
+      customer.marketingEmail = body?.on === true;
+      return json({ marketingEmail: customer.marketingEmail });
+    }
     if (match[2] === 'email') customer.email = String(body?.email ?? customer.email);
     return json({ claimCode: NEW_CODE, email: customer.email, linkExpiresAt: linkEnds(), mailSent: true });
   }

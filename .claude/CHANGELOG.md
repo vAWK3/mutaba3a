@@ -1,3 +1,9 @@
+## 2026-12-22 - Portal (MUT-2337, ADR-728): the marketing-email choice on a client's account
+- Why: Basel's pick (layouts A + C): an accountant records that a client agreed to marketing emails; the client answers for themselves when they claim.
+- Add client: a last-row switch, off; on sends `marketingEmail: true`, off sends nothing. The unclaimed client's drawer shows and changes it (`PUT …/marketing-email`), puts it back on a failed save; gone once claimed or answered.
+- Setup page of a claim link: an optional box under the terms, starting as the accountant set it (`claimMarketingStart`), sent with the password only when it was shown.
+- Files: `pages/client-books/{AddCustomerDrawer,CustomerDrawer,ClientMarketingRow}.tsx`, `pages/auth/{SetupPage,ClaimCodeStep,claimStep}`, `data/accountantCustomersQueries.ts`, `api/client.ts`, ar/en/he. QA `portal.accountant-desk.marketing-consent`, `portal.setup.claim-marketing` (written, never run).
+
 ## 2026-12-22 - Website build: no parameter property in BarmajiyatPasskeyError (MUT-2374)
 - Why: `tsc -b` (erasableSyntaxOnly) refused `constructor(readonly code)`, so `build:web` and the portal typecheck failed on main.
 - `src/hosted/passkeys/barmajiyatPasskey.ts`: `code` is a declared field. No behaviour change.

@@ -1968,6 +1968,9 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-desk-trial { border: 0; padding: 0; margin: var(--space-4) 0 0; min-inline-size: 0; }
 .hp-desk-trial-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 44px; margin-bottom: var(--space-2); }
 .hp-desk-trial-head .form-label { margin: 0; }
+/* MUT-2337: the marketing-consent switch row, last in Add client and in the unclaimed customer's drawer. */
+.hp-desk-marketing { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 44px; margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--border); }
+.hp-desk-marketing .form-label { margin: 0; }
 .hp-desk-trial-plan { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; }
 .hp-desk-trial-plan .hp-muted { margin-inline-start: auto; }
 .hp-desk-trial-days { max-inline-size: 8rem; }
