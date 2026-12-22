@@ -25,6 +25,12 @@ import { CurrencySchema, CustomerIdParamSchema, ErrorEnvelopeSchema, IsoDateSche
 import { ensureLiveLink, statementLinkToken, statementLinkUrl } from '../statements/links.js';
 import { errorResponses, notFoundResponse, validationResponse } from './shared.js';
 import { prevLinkOf, recordPayOnLink, resolveForSend, waysToPayApply } from '../pay-methods/send.js';
+import { isQuiet } from '../collections/engine.js';
+import { collectionsOn } from '../collections/flag.js';
+import { effectivePolicyOf } from '../collections/policy.js';
+import { COLLECTION_STAGES } from '../collections/records.js';
+import { stepOfSend } from '../collections/steps.js';
+import { idempotentWhenKeyed } from '../idempotency.js';
 
 /**
  * MUT-2006 (epic MUT-2005, amends ADR-630 d7): remind a customer about overdue amounts. A draft (the overdue items in one
@@ -61,8 +67,15 @@ const OwnerPayMethodSchema = z
   })
   .openapi('OwnerPayMethod');
 
+/** MUT-2322: a collection step this send is (ignored while COLLECTIONS is off, so the shipped phone's bodies are unchanged). */
+const StepFields = {
+  stage: z.enum(COLLECTION_STAGES).optional().openapi({ description: 'MUT-2322 (COLLECTIONS). The collection step this send is: it must be the sequence’s next one (409 STAGE_NOT_NEXT). Absent: a step that is due is recorded anyway.' }),
+  sequenceId: z.string().uuid().optional().openapi({ description: 'MUT-2322 (COLLECTIONS). The active sequence the client read; 409 SEQUENCE_NOT_ACTIVE when it is not the open active one.' }),
+};
+
 const DraftRequestSchema = z
   .object({
+    ...StepFields,
     currency: CurrencySchema,
     language: LanguageSchema.optional().openapi({ description: 'The language of the message and of the statement link the draft makes. Default: ar.' }),
     payMethodIds: PayMethodIdsSchema.optional(),
@@ -92,11 +105,16 @@ const DraftSchema = z
     payMethods: z.array(OwnerPayMethodSchema).optional().openapi({ description: 'MUT-2275. The same ways as objects (kind and a short label: bank name and last 4 of the account, the payment link’s host, the cheque payee, the office’s city; never a full number), what the link will show. Absent while HOW_TO_PAY is off.' }),
     payMethodsSource: z.enum(['request', 'customer', 'business', 'none']).optional().openapi({ description: 'MUT-2275. Where they came from: this send’s ticks, the customer’s own choice, the business’s defaults, or none.' }),
     payMethodIds: z.array(z.string().uuid()).optional().openapi({ description: 'MUT-2275. The ways to pay this send would show (this send’s ticks, else the customer’s, else the business’s), in the business’s order. Absent while HOW_TO_PAY is off and on personal profiles. Non-empty: the message gains its one “View and pay” line.' }),
+    stage: z.enum(COLLECTION_STAGES).nullable().optional().openapi({ description: 'MUT-2322 (COLLECTIONS). The collection step this send would record (the one asked for, or the one due); null: a plain reminder. Absent while COLLECTIONS is off.' }),
+    sequenceId: z.string().uuid().nullable().optional(),
+    deadlineOn: IsoDateSchema.nullable().optional().openapi({ description: 'MUT-2322. The pay-by day the step’s message names (final and pre-legal); null otherwise.' }),
+    quietNow: z.boolean().optional().openapi({ description: 'MUT-2322. True inside the profile’s quiet hours (its zone): the client asks before handing the message off. Absent while COLLECTIONS is off.' }),
   })
   .openapi('CustomerReminderDraft');
 
 const RecordRequestSchema = z
   .object({
+    ...StepFields,
     currency: CurrencySchema,
     channel: z.enum(['whatsapp', 'email', 'copy', 'document_email']),
     language: LanguageSchema.optional(),
@@ -106,7 +124,9 @@ const RecordRequestSchema = z
   })
   .openapi('CustomerReminderRecordRequest');
 
-const RecordedSchema = z.object({ id: z.string().uuid(), remindedAt: z.string().datetime() }).openapi('CustomerReminderRecorded');
+const RecordedSchema = z
+  .object({ id: z.string().uuid(), remindedAt: z.string().datetime(), stage: z.enum(COLLECTION_STAGES).nullable().optional().openapi({ description: 'MUT-2322. The collection step recorded; null: a plain reminder. Absent while COLLECTIONS is off.' }) })
+  .openapi('CustomerReminderRecorded');
 
 const HistorySchema = z
   .object({
@@ -135,6 +155,14 @@ export function customerReminderRoutes(options: CustomerReminderRouteOptions): O
   }
 
   const nothingOverdue = () => new ApiError('CONFLICT', 'Nothing is overdue in this currency', { reason: 'NOTHING_OVERDUE' });
+
+  /** MUT-2322: a draft's collection fields: the step it would record, its pay-by day, and whether it is quiet now. */
+  async function draftStepOf(organization: Parameters<typeof stepOfSend>[1], customerId: string, body: { currency: string; stage?: (typeof COLLECTION_STAGES)[number] | undefined; sequenceId?: string | undefined }, now: Date) {
+    const step = await stepOfSend(store, organization, { customerId, currency: body.currency, stage: body.stage ?? null, sequenceId: body.sequenceId ?? null, now });
+    const policy = step?.policy ?? (await effectivePolicyOf(store, organization.id));
+    const next = step?.view.nextStep ?? null;
+    return { stage: step?.stage ?? null, sequenceId: step?.sequence.id ?? null, deadlineOn: next?.deadlineOn ?? null, quietNow: policy ? isQuiet(policy.rules.quietHours, organization.timezone, now) : false };
+  }
 
   app.openapi(
     createRoute({
@@ -165,9 +193,12 @@ export function customerReminderRoutes(options: CustomerReminderRouteOptions): O
       const last = (await store.customerReminders.lastByCurrency(organization.id, customer.id)).get(body.currency) ?? null;
       // MUT-2275: what this send would show, so the Remind drawer can tick and the message knows whether to carry its line. Writes nothing.
       const resolved = (await waysToPayApply(store, organization, c.get('howToPay'))) ? await resolveForSend(store, organization, customer.id, body.payMethodIds) : null;
+      // MUT-2322: with COLLECTIONS, the step this send would record, its pay-by day and whether it is quiet now. Writes nothing.
+      const collections = (await collectionsOn(c, store)) ? await draftStepOf(organization, customer.id, body, now) : null;
       return c.json(
         {
           ...(resolved ? { payMethodIds: resolved.ids, payMethods: resolved.methods, payMethodsSource: resolved.source } : {}),
+          ...(collections ?? {}),
           customerName: customer.name,
           contact: contactOf(customer),
           language,
@@ -190,8 +221,9 @@ export function customerReminderRoutes(options: CustomerReminderRouteOptions): O
       tags: ['Customers'],
       summary: 'Record that the person reminded a customer (MUT-2006)',
       description:
-        'Writes one dated history row (who, when, channel, currency, the Owed listed, the message language) and moves the customer’s latest reminder, which Home’s 3-day hide reads. Never the message. MUT-2275: with HOW_TO_PAY, `payMethodIds` (this send’s ticks; null or absent follows the customer, then the business) and the message language are stored on the live link with a 60-day window, and Undo puts the link back; 422 PAY_METHOD_UNKNOWN, 409 BANK_SHARE_NOT_CONFIRMED for a bad tick. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off.',
+        'Writes one dated history row (who, when, channel, currency, the Owed listed, the message language) and moves the customer’s latest reminder, which Home’s 3-day hide reads. Never the message. MUT-2275: with HOW_TO_PAY, `payMethodIds` (this send’s ticks; null or absent follows the customer, then the business) and the message language are stored on the live link with a 60-day window, and Undo puts the link back; 422 PAY_METHOD_UNKNOWN, 409 BANK_SHARE_NOT_CONFIRMED for a bad tick. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off. Send an optional `Idempotency-Key` to make a retry safe (MUT-2389): the same key and body replays the first answer and writes nothing; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED.',
       security: SESSION_ONLY,
+      middleware: [idempotentWhenKeyed(store, 'customer_reminders.record')] as const,
       request: { params: CustomerIdParamSchema, body: jsonBody(RecordRequestSchema) },
       responses: { 201: { description: 'Recorded', content: { 'application/json': { schema: RecordedSchema } } }, 409: { description: 'NOTHING_OVERDUE', content: { 'application/json': { schema: ErrorEnvelopeSchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses },
     }),
@@ -204,6 +236,9 @@ export function customerReminderRoutes(options: CustomerReminderRouteOptions): O
       if (items.length === 0) throw nothingOverdue();
       const listed = body.receivableIds ? items.filter((i) => body.receivableIds!.includes(i.receivable.id)) : items;
       const last = (await store.customerReminders.lastByCurrency(organization.id, customer.id)).get(body.currency) ?? null;
+      // MUT-2322: with COLLECTIONS, the step this send records (checked before anything is written).
+      const withSteps = await collectionsOn(c, store);
+      const step = withSteps ? await stepOfSend(store, organization, { customerId: customer.id, currency: body.currency, stage: body.stage ?? null, sequenceId: body.sequenceId ?? null, now }) : null;
       // MUT-2275: this send's ways to pay and language go onto the customer's live link for the currency (the latest send wins). Checked first, so a refused tick writes nothing.
       const language: DocumentLanguage = body.language ?? 'ar';
       const applies = await waysToPayApply(store, organization, c.get('howToPay'));
@@ -219,6 +254,7 @@ export function customerReminderRoutes(options: CustomerReminderRouteOptions): O
         messageLanguage: language,
         receivableIds: listed.map((i) => i.receivable.id),
         ...(link ? { prevLink: prevLinkOf(link) } : {}),
+        ...(step ? { sequenceId: step.sequence.id, stage: step.stage } : {}),
       });
       if (!row) throw new ApiError('NOT_FOUND', 'No such customer');
       const payIds = link ? await recordPayOnLink(store, organization, link, { requested: body.payMethodIds, language, now }) : null;
@@ -231,7 +267,11 @@ export function customerReminderRoutes(options: CustomerReminderRouteOptions): O
         // MUT-2274 / MUT-2275: whether the link this reminder carries shows at least one way to pay.
         has_pay_methods: payIds !== null && payIds.length > 0,
       });
-      return c.json({ id: row.id, remindedAt: row.remindedAt.toISOString() }, 201);
+      if (step) {
+        await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'collections.step_sent', entityType: 'collection_sequence', entityId: step.sequence.id, metadata: { currency: body.currency, stage: step.stage }, requestId: c.get('requestId') });
+        events.emit('collection_step_sent', { stage: step.stage, channel: body.channel, days_late_bucket: daysLateBucket(Math.max(0, ...listed.map((i) => i.daysLate))), is_manual_remind: step.auto });
+      }
+      return c.json({ id: row.id, remindedAt: row.remindedAt.toISOString(), ...(withSteps ? { stage: step?.stage ?? null } : {}) }, 201);
     },
   );
 

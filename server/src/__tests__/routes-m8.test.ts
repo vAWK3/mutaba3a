@@ -269,7 +269,7 @@ describe('the M8 contract', () => {
   it('publishes 1.7.0-m8 with the three-state lifecycle, the approve body and the summary fields; the agree route and feeProposalId are gone', async () => {
     const h = harness();
     const doc = await read(await h.app.request('/openapi.json'));
-    expect(API_VERSION).toMatch(/^1\.\d+\.0-mut\d+$/);
+    expect(API_VERSION).toMatch(/^1\.\d+\.0-(mut|bar)\d+$/);
     expect(doc.info.version).toBe(API_VERSION);
     for (const path of ['/v1/fee-proposals', '/v1/fee-proposals/{proposalId}', '/v1/fee-proposals/{proposalId}/approve', '/v1/fee-proposals/{proposalId}/withdraw']) expect(doc.paths[path], path).toBeDefined();
     expect(doc.paths['/v1/fee-proposals/{proposalId}/agree']).toBeUndefined();

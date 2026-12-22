@@ -6,6 +6,9 @@ import { isSamePortalOrigin, requestClientIp } from '../auth/sessions.js';
 import { choiceForSwitch, mailProfilesOf } from '../billing/monthly-summary.js';
 import { coveredProfilesOf, MONTHLY_SUMMARY_DAILY_SENDS, runMonthlySummaryMail } from '../billing/monthly-summary-mail.js';
 import type { CheckoutGateway } from '../billing/stripe/checkout-gateway.js';
+import type { ServerEvents } from '../analytics/server-events.js';
+import { clientSurfaceOf, marketingEmailOf, setMarketingEmail, type MarketingEmailSource } from '../consent/marketing-email.js';
+import type { ConsentEventSurface } from '../repositories/ports.js';
 import type { PlanGateway } from '../billing/stripe/plan-gateway.js';
 import { offerCatalogsOf } from '../billing/yearly-switch-line.js';
 import { verifyMailOffToken } from '../email/mail-off-token.js';
@@ -49,6 +52,8 @@ export interface MonthlySummaryMailRouteOptions {
   sendBudget?: number;
   /** Production: refuse a real operator run whose links would point at a loopback origin (the trial mail's R11). */
   refuseLoopbackLinks: boolean;
+  /** MUT-2318 (ADR-724): where `marketing_email_consent_changed` goes. Absent = nowhere. */
+  serverEvents?: ServerEvents;
 }
 
 const LOOPBACK = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
@@ -225,12 +230,17 @@ export function monthlySummaryMailRoutes(options: MonthlySummaryMailRouteOptions
     return person;
   }
 
-  const setOffers = async (userId: string, on: boolean, now: Date) => {
-    const user = await store.users.setOfferMail(userId, on ? null : 'OFF', now);
-    if (!user) throw new ApiError('NOT_FOUND', 'No such person');
-    options.logger.info({ userId, offerMail: user.offerMail ?? 'DEFAULT' }, 'offer mail choice changed');
-    return { on: user.offerMail !== 'OFF' };
+  /**
+   * MUT-2318 (ADR-724): the come-back offer's switch and the Product news switch are one consent, marketing_email; both
+   * write it (with its history) and read it. `offerMail` and `mailPrefs.productNews` are no longer read or written.
+   */
+  const setMarketing = async (on: LedgerStore, userId: string, wanted: boolean, source: MarketingEmailSource, surface: ConsentEventSurface, now: Date) => {
+    const result = await setMarketingEmail(on, userId, { on: wanted, source, surface, at: now }, options.serverEvents);
+    options.logger.info({ userId, marketingEmail: result.on ? 'IN' : 'OUT', source, changed: result.changed }, 'marketing email choice changed');
+    return result.on;
   };
+
+  const setOffers = async (userId: string, wanted: boolean, now: Date) => ({ on: await setMarketing(store, userId, wanted, 'unsubscribe', 'email', now) });
 
   app.openapi(
     createRoute({
@@ -258,20 +268,24 @@ export function monthlySummaryMailRoutes(options: MonthlySummaryMailRouteOptions
     },
   );
 
-  /** MUT-615: the reminder mail categories. `off` is stored; the answer says what the person now gets. */
-  const setCategory = async (on: LedgerStore, userId: string, category: MailCategory, off: boolean, now: Date) => {
+  /**
+   * MUT-615: the reminder mail categories. `off` is stored; the answer says what the person now gets. MUT-2318: Product
+   * news is marketing_email (`via` says where the change came from: a signed-in switch or a mail's link).
+   */
+  const setCategory = async (on: LedgerStore, userId: string, category: MailCategory, off: boolean, now: Date, via: { source: MarketingEmailSource; surface: ConsentEventSurface }) => {
+    if (category === 'productNews') return { category, on: await setMarketing(on, userId, !off, via.source, via.surface, now) };
     const user = await on.users.setMailCategory(userId, category, off, now);
     if (!user) throw new ApiError('NOT_FOUND', 'No such person');
     options.logger.info({ userId, category, mail: off ? 'OFF' : 'ON' }, 'mail category changed');
     return { category, on: mailWanted(user.mailPrefs, category) };
   };
-  const prefsView = (user: UserRecord) => ({
+  const prefsView = (user: UserRecord, marketingEmail: boolean) => ({
     accountantNotices: { on: mailWanted(user.mailPrefs, 'accountantNotices') },
     periodNotices: { on: mailWanted(user.mailPrefs, 'periodNotices') },
     dailyCheckin: { on: mailWanted(user.mailPrefs, 'dailyCheckin') },
     pilotEnd: { on: mailWanted(user.mailPrefs, 'pilotEnd') },
-    // MUT-1233: the monthly product-news email's own switch (default on).
-    productNews: { on: mailWanted(user.mailPrefs, 'productNews') },
+    // MUT-1233: the monthly product-news email's own switch. MUT-2318 (ADR-724): it shows marketing_email (no answer = off).
+    productNews: { on: marketingEmail },
     documentNotices: { on: mailWanted(user.mailPrefs, 'documentNotices') },
   });
 
@@ -289,7 +303,10 @@ export function monthlySummaryMailRoutes(options: MonthlySummaryMailRouteOptions
         403: errorResponse('PRINCIPAL_NOT_ACCEPTED'),
       },
     }),
-    async (c) => c.json(prefsView((await options.sessionStore.users.getById(c.get('identity').user.id)) ?? c.get('identity').user), 200),
+    async (c) => {
+      const userId = c.get('identity').user.id;
+      return c.json(prefsView((await options.sessionStore.users.getById(userId)) ?? c.get('identity').user, await marketingEmailOf(options.sessionStore, userId)), 200);
+    },
   );
 
   app.openapi(
@@ -310,7 +327,7 @@ export function monthlySummaryMailRoutes(options: MonthlySummaryMailRouteOptions
     }),
     async (c) => {
       const { category, on } = c.req.valid('json');
-      return c.json(await setCategory(options.sessionStore, c.get('identity').user.id, category, !on, c.get('now')()), 200);
+      return c.json(await setCategory(options.sessionStore, c.get('identity').user.id, category, !on, c.get('now')(), { source: 'settings', surface: clientSurfaceOf(c.req.header('x-app-platform')) }), 200);
     },
   );
 
@@ -337,7 +354,7 @@ export function monthlySummaryMailRoutes(options: MonthlySummaryMailRouteOptions
     async (c) => {
       const now = await publicGuard(c);
       const { token, category, on } = c.req.valid('json');
-      return c.json(await setCategory(store, (await personOf(token)).id, category, !on, now), 200);
+      return c.json(await setCategory(store, (await personOf(token)).id, category, !on, now, { source: 'unsubscribe', surface: 'email' }), 200);
     },
   );
 
@@ -373,8 +390,10 @@ export function monthlySummaryMailRoutes(options: MonthlySummaryMailRouteOptions
       const person = userId ? await store.users.getById(userId) : null;
       if (!person || person.status !== 'ACTIVE') throw new ApiError('NOT_FOUND', 'This link no longer works');
       if (mail === 'offers') await setOffers(person.id, false, now);
-      else if (isCategoryMail(mail)) await setCategory(store, person.id, CATEGORY_OF[mail], true, now);
+      else if (isCategoryMail(mail)) await setCategory(store, person.id, CATEGORY_OF[mail], true, now, { source: 'unsubscribe', surface: 'email' });
       else await setSwitch(store, person.id, false, now);
+      // MUT-2051: the one-click POST has no page, so no portal event; the contract's `mail_one_click_unsubscribed` counts it.
+      options.serverEvents?.emit('mail_one_click_unsubscribed', { mail: mail.replace('-', '_') });
       return c.json({ unsubscribed: true as const }, 200);
     },
   );

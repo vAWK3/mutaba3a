@@ -9,7 +9,7 @@ import { incomeStatesFor, useIncomeViewFacts, type IncomeStateValue } from '../v
  * To issue (To attach while the profile issues elsewhere) and To review (the invoice inbox, or To review's income view, shown in place, MUT-2227) are its entries; a dot
  * on the button says invoices wait. It replaces Income's row of view tabs on a business profile.
  */
-export function IncomeStateFilter({ active, setSearch }: { active: IncomeStateValue; setSearch: (next: IncomePageSearch) => void }) {
+export function IncomeStateFilter({ active, setSearch, children }: { active: IncomeStateValue; setSearch: (next: IncomePageSearch) => void; /** MUT-2387: what stands beside the control. */ children?: React.ReactNode }) {
   const { t } = useLanguage();
   const facts = useIncomeViewFacts();
   const options = incomeStatesFor(facts);
@@ -37,11 +37,14 @@ export function IncomeStateFilter({ active, setSearch }: { active: IncomeStateVa
   const current = options.find((option) => option.value === active) ?? options[0]!;
   const waiting = (facts.invoices?.toReview ?? 0) > 0;
   return (
-    <div className="hp-income-state">
+    <div className="hp-undoc-bar">
+      <div className="hp-income-state">
       <MoreActionsMenu label={t('hosted.incomeDocuments.filter.label')} actions={actions} buttonClassName="btn btn-secondary btn-sm">
         <span data-testid="income-state-button">{current.value === 'all' ? t('hosted.incomeDocuments.state.label') : labelOf(current)} ▾</span>
         {waiting && <span className="hp-income-state-dot" data-testid="income-state-dot" aria-hidden="true" />}
       </MoreActionsMenu>
+      </div>
+      {children}
     </div>
   );
 }

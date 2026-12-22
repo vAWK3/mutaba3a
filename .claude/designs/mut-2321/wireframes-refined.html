@@ -1,0 +1,1245 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collections refined</title>
+<meta name="description" content="MUT-2321 Collections, Basel's pick A + C refined: a dismissable Reminders to send item in Home To-do and the chase card on the customer page, with a per-customer level. Portal and phone, ar/en/he, light/dark.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=IBM+Plex+Sans+Hebrew:wght@400;500;700&display=swap">
+<style>
+:root{
+  --bg:#FCF6ED;--surface:#FFFCF7;--surface-2:#F4F2FB;--line:#E6E2ED;--line-strong:#CFC9DA;
+  --text:#392F4B;--muted:#564E68;--accent:#795DBA;--accent-solid:#5E439E;--on-accent:#FDF8F0;
+  --lav:#E0D7FF;--lav-ink:#4D387E;--mint:#BAEBD4;--mint-ink:#00513E;--rose:#FFCED5;--rose-ink:#742B35;
+  --butter:#F6E8B3;--butter-ink:#67450A;--overlay:rgba(34,27,45,.38);--shadow:0 12px 40px rgba(57,47,75,.16);
+  --glass:rgba(255,252,247,.78);--page:#EFE8DC;
+  --font:'Thmanyah Sans','IBM Plex Sans Arabic','IBM Plex Sans Hebrew',system-ui,sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,monospace;
+  --spring:cubic-bezier(.32,.72,0,1);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#221B2D;--surface:#2E273C;--surface-2:#3B334C;--line:#4B435A;--line-strong:#5E5570;--text:#F4EEE4;--muted:#BAB3C8;
+  --accent:#BCA9F7;--accent-solid:#BCA9F7;--on-accent:#2B1F3F;--lav:#453A64;--lav-ink:#DBCEFF;--mint:#134E39;--mint-ink:#A5E9CA;
+  --rose:#62313A;--rose-ink:#FFC2CB;--butter:#57451E;--butter-ink:#F0DE99;--overlay:rgba(0,0,0,.5);--shadow:0 12px 40px rgba(0,0,0,.45);
+  --glass:rgba(46,39,60,.8);--page:#17121F;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#221B2D;--surface:#2E273C;--surface-2:#3B334C;--line:#4B435A;--line-strong:#5E5570;--text:#F4EEE4;--muted:#BAB3C8;
+  --accent:#BCA9F7;--accent-solid:#BCA9F7;--on-accent:#2B1F3F;--lav:#453A64;--lav-ink:#DBCEFF;--mint:#134E39;--mint-ink:#A5E9CA;
+  --rose:#62313A;--rose-ink:#FFC2CB;--butter:#57451E;--butter-ink:#F0DE99;--overlay:rgba(0,0,0,.5);--shadow:0 12px 40px rgba(0,0,0,.45);
+  --glass:rgba(46,39,60,.8);--page:#17121F;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--page);color:var(--text);font:16px/1.5 var(--font);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+input,textarea,select{font:inherit;color:var(--text)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;unicode-bidi:isolate;direction:ltr;display:inline-block}
+/* ---------- wireframe chrome ---------- */
+.wf-top{position:sticky;top:0;z-index:50;background:var(--surface);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.wf-title{font-weight:700;font-size:15px;margin-inline-end:auto}
+.wf-title small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.wf-group{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.wf-group>span{font-size:12px;color:var(--muted);margin-inline-end:4px}
+.seg{border:1px solid var(--line-strong);background:var(--bg);border-radius:999px;padding:4px 11px;font-size:13px;min-height:32px}
+.seg[aria-pressed="true"]{background:var(--lav);color:var(--lav-ink);border-color:transparent;font-weight:600}
+.wf-main{padding:16px;max-width:1520px;margin:0 auto}
+.alt-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 18px;margin-bottom:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 22px}
+.alt-card h2{grid-column:1/-1;margin:0;font-size:18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.alt-card p{margin:0;font-size:14px}
+.alt-card b{display:block;font-size:12px;color:var(--muted);font-weight:500}
+.rec{background:var(--mint);color:var(--mint-ink);font-size:12px;border-radius:999px;padding:2px 10px;font-weight:600}
+.notrec{background:var(--surface-2);color:var(--muted);font-size:12px;border-radius:999px;padding:2px 10px}
+.wf-note{font-size:12px;color:var(--muted);margin:6px 2px 14px}
+.stage{display:flex;flex-direction:column;gap:22px}
+.frame-label{font-size:12px;color:var(--muted);margin:0 0 6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.frame-label .seg{min-height:26px;padding:2px 9px;font-size:12px}
+.desk-wrap{overflow-x:auto;padding-bottom:6px}
+.desk{width:1180px;height:720px;border-radius:14px;border:1px solid var(--line-strong);background:var(--bg);box-shadow:var(--shadow);position:relative;overflow:hidden;display:flex;flex-direction:column}
+.desk-bar{height:34px;background:var(--surface-2);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 12px;font-size:12px;color:var(--muted);direction:ltr}
+.desk-bar i{width:10px;height:10px;border-radius:50%;background:var(--line-strong);display:inline-block}
+.desk-bar .url{margin-inline-start:12px;background:var(--bg);border-radius:8px;padding:2px 10px;flex:1;max-width:520px}
+.desk-body{flex:1;position:relative;overflow:auto}
+.phones{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+.phone{width:390px;height:844px;border-radius:48px;border:10px solid #1d1726;background:var(--bg);position:relative;overflow:hidden;box-shadow:var(--shadow);flex:none}
+.phone-status{height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font-size:14px;font-weight:600;direction:ltr}
+.phone-body{position:absolute;top:44px;bottom:0;left:0;right:0;overflow-y:auto;padding-bottom:96px}
+.phone-body.nobar{padding-bottom:24px}
+/* ---------- app chrome (portal) ---------- */
+.pill-row{display:flex;justify-content:center;align-items:center;gap:10px;padding:14px 20px 6px}
+.chip-profile{display:flex;align-items:center;gap:8px;background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:0 14px;height:44px;font-size:15px;font-weight:500}
+.dot{width:10px;height:10px;border-radius:50%;background:#795DBA;display:inline-block}
+.pill{display:flex;background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:4px;gap:2px}
+.pill button{border:0;background:none;border-radius:999px;padding:0 16px;height:36px;font-size:15px}
+.pill button[aria-current="page"]{background:var(--lav);color:var(--lav-ink);font-weight:600}
+.bell{position:relative;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--glass);display:grid;place-items:center}
+.bell .badge-dot{position:absolute;top:8px;inset-inline-end:9px;width:9px;height:9px;border-radius:50%;background:var(--rose-ink)}
+.page{padding:8px 32px 40px}
+.page h1{font-size:20px;margin:10px 0 4px;font-weight:700}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:8px 0 16px;flex-wrap:wrap}
+.tabs button{border:0;background:none;padding:10px 14px;font-size:15px;color:var(--muted);border-bottom:2px solid transparent;min-height:44px}
+.tabs button[aria-current="page"]{color:var(--accent-solid);border-bottom-color:var(--accent-solid);font-weight:600}
+:root[data-theme="dark"] .tabs button[aria-current="page"]{color:var(--accent)}
+.tbl{width:100%;border-collapse:separate;border-spacing:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:15px}
+.tbl th{font-weight:500;font-size:13px;color:var(--muted);text-align:start;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--surface)}
+.tbl td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tr.flash td{background:var(--lav)}
+.tbl .amt{text-align:end;white-space:nowrap}
+.sub{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.link{border:0;background:none;color:var(--accent-solid);padding:0 6px;min-height:44px;font-size:14px;font-weight:500}
+:root[data-theme="dark"] .link{color:var(--accent)}
+.link.danger{color:var(--rose-ink)}
+.chipx{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+.chip-over{background:var(--rose);color:var(--rose-ink)}
+.chip-warn{background:var(--butter);color:var(--butter-ink)}
+.chip-ok{background:var(--mint);color:var(--mint-ink)}
+.chip-neu{background:var(--surface-2);color:var(--muted)}
+.chip-lav{background:var(--lav);color:var(--lav-ink)}
+.btn{border:0;border-radius:12px;min-height:44px;padding:0 18px;font-weight:600;font-size:15px;background:var(--accent-solid);color:var(--on-accent);transition:transform .12s}
+.btn:active{transform:scale(.96)}
+.btn.sec{background:var(--surface-2);color:var(--text);border:1px solid var(--line-strong)}
+.btn.danger{background:var(--rose-ink);color:var(--bg)}
+.btn.wide{width:100%}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn.big{min-height:52px;border-radius:14px;font-size:16px}
+.row-actions{display:flex;gap:2px;justify-content:flex-end;flex-wrap:wrap}
+/* drawer */
+.scrim{position:absolute;inset:0;background:var(--overlay);z-index:20;animation:fade .2s}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:480px;background:var(--surface);z-index:21;display:flex;flex-direction:column;box-shadow:var(--shadow);animation:slideIn .42s var(--spring)}
+.drawer.doc{width:760px}.drawer.wide{width:1040px}
+[dir="rtl"] .drawer{animation-name:slideInR}
+.drawer-head{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.drawer-head h2{font-size:17px;margin:0;flex:1;font-weight:600}
+.xbtn{width:44px;height:44px;border-radius:50%;border:0;background:var(--surface-2);font-size:18px}
+.drawer-body{flex:1;overflow-y:auto;padding:18px 20px}
+.drawer-foot{border-top:1px solid var(--line);background:var(--bg);padding:12px 20px;display:flex;gap:10px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
+.drawer-foot .grow{flex:1}
+@keyframes slideIn{from{transform:translateX(100%)}to{transform:none}}
+@keyframes slideInR{from{transform:translateX(-100%)}to{transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes rise{from{transform:translateY(100%)}to{transform:none}}
+/* fields */
+.field{margin-bottom:14px}
+.field>label,.lbl{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+.input{width:100%;min-height:44px;border:1px solid var(--line-strong);background:var(--surface-2);border-radius:12px;padding:8px 12px;font-size:15px}
+textarea.input{min-height:150px;line-height:1.55;resize:vertical}
+.addrow{border:0;background:none;color:var(--accent-solid);font-weight:500;min-height:44px;padding:0;font-size:15px}
+:root[data-theme="dark"] .addrow{color:var(--accent)}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.rg{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.rg>.r{display:flex;align-items:center;gap:12px;padding:10px 14px;min-height:52px;border-bottom:1px solid var(--line)}
+.rg>.r:last-child{border-bottom:0}
+.r .grow{flex:1;min-width:0}
+.r .t{font-weight:500}
+button.r{width:100%;border:0;background:none;text-align:start}
+.check{width:22px;height:22px;border-radius:6px;border:2px solid var(--line-strong);display:grid;place-items:center;font-size:13px;flex:none}
+.check.on{background:var(--accent-solid);border-color:var(--accent-solid);color:var(--on-accent)}
+.radio{width:22px;height:22px;border-radius:50%;border:2px solid var(--line-strong);flex:none;position:relative}
+.radio.on{border-color:var(--accent-solid)}
+.radio.on::after{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--accent-solid)}
+.switch{width:46px;height:28px;border-radius:999px;background:var(--line-strong);position:relative;border:0;flex:none}
+.switch::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:inset-inline-start .2s}
+.switch.on{background:var(--accent-solid)}
+.switch.on::after{inset-inline-start:21px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.ch{border:1px solid var(--line-strong);background:var(--surface);border-radius:999px;min-height:40px;padding:0 14px;font-size:14px}
+.ch.on{background:var(--lav);color:var(--lav-ink);border-color:transparent;font-weight:600}
+.segbar{display:inline-flex;background:var(--surface-2);border-radius:12px;padding:3px;gap:2px}
+.segbar button{border:0;background:none;border-radius:10px;min-height:36px;padding:0 14px;font-size:14px}
+.segbar button[aria-pressed="true"]{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600}
+/* banners & toast */
+.banner{display:flex;gap:10px;align-items:flex-start;border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:14px}
+.banner.err{background:var(--rose);color:var(--rose-ink)}
+.banner.info{background:var(--lav);color:var(--lav-ink)}
+.banner.warn{background:var(--butter);color:var(--butter-ink)}
+.banner.ok{background:var(--mint);color:var(--mint-ink)}
+.toast{position:absolute;bottom:22px;inset-inline-start:22px;z-index:40;background:var(--text);color:var(--bg);border-radius:14px;padding:10px 12px 10px 16px;display:flex;gap:14px;align-items:center;font-size:14px;box-shadow:var(--shadow);animation:fade .2s;max-width:calc(100% - 44px)}
+.toast button{border:0;background:none;color:var(--lav);font-weight:600;min-height:36px}
+.phone .toast{bottom:104px;inset-inline-start:14px;inset-inline-end:14px}
+/* icons: names from the custom set; placeholders where the set has none */
+.ic{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:5px;border:1.5px solid currentColor;font-size:8px;font-weight:700;line-height:1;opacity:.75;padding:0 2px;font-family:var(--mono);flex:none;direction:ltr}
+.ph{display:inline-flex;align-items:center;gap:4px;border:1.5px dashed var(--accent);color:var(--accent-solid);border-radius:8px;padding:2px 6px;font-size:11px;font-family:var(--mono);direction:ltr;background:transparent}
+:root[data-theme="dark"] .ph{color:var(--accent)}
+.ph.blk{display:flex;justify-content:center;min-height:56px;border-radius:14px;margin:8px 0}
+/* phone app */
+.p-head{display:flex;align-items:center;gap:10px;padding:6px 16px 8px}
+.p-head h1{font-size:24px;margin:0;font-weight:700;flex:1}
+.p-back{border:0;background:none;min-width:44px;min-height:44px;font-size:22px;color:var(--accent-solid)}
+.p-sec{padding:0 16px}
+.p-bar{position:absolute;bottom:0;left:0;right:0;height:84px;background:var(--glass);backdrop-filter:blur(20px);border-top:1px solid var(--line);display:flex;align-items:flex-start;justify-content:space-around;padding-top:8px;z-index:5}
+.p-bar button{border:0;background:none;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:56px;min-height:44px;color:var(--muted)}
+.p-bar button[aria-current="page"]{color:var(--accent-solid);font-weight:600}
+.p-bar .pchip{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;flex-direction:row;color:var(--text);min-height:32px;margin-top:6px}
+.p-tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 16px 10px}
+.p-tabs button{border:1px solid var(--line);background:var(--surface);border-radius:999px;min-height:36px;padding:0 13px;font-size:14px;white-space:nowrap}
+.p-tabs button[aria-current="page"]{background:var(--lav);color:var(--lav-ink);border-color:transparent;font-weight:600}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.p-row{display:flex;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);min-height:60px}
+.p-row:last-child{border-bottom:0}
+.sheet-scrim{position:absolute;inset:0;background:var(--overlay);z-index:20;animation:fade .2s}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:92%;background:var(--surface);border-radius:22px 22px 0 0;z-index:21;display:flex;flex-direction:column;animation:rise .42s var(--spring)}
+.sheet.full{top:12px;max-height:none}
+.sheet-head{display:flex;align-items:center;gap:8px;padding:14px 16px 10px}
+.sheet-head h2{flex:1;margin:0;font-size:18px;font-weight:700}
+.sheet-body{overflow-y:auto;padding:4px 16px 16px;flex:1}
+.sheet-foot{padding:10px 16px 28px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.push{position:absolute;top:50px;left:10px;right:10px;z-index:30;background:var(--glass);backdrop-filter:blur(20px);border-radius:20px;padding:10px 14px;box-shadow:var(--shadow);font-size:14px;animation:fade .3s;border:1px solid var(--line);text-align:start;width:calc(100% - 20px)}
+.push b{display:block}
+.handoff{position:absolute;inset:0;z-index:35;background:#0b141a;color:#e9edef;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;text-align:center;font-size:14px}
+.handoff .bubble{background:#005c4b;color:#e9edef;border-radius:12px;padding:10px 12px;max-width:300px;text-align:start;white-space:pre-wrap;font-size:13px;line-height:1.5}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.big-num{font-family:var(--mono);font-size:28px;font-weight:500}
+.sp{height:12px}
+.flex{display:flex;gap:10px;align-items:center}
+.between{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.confirm{background:var(--butter);color:var(--butter-ink);border-radius:12px;padding:12px 14px;font-size:14px;width:100%}
+.confirm .flex{margin-top:8px;justify-content:flex-end}
+.paper{background:#fff;color:#222;border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.15);padding:18px;font-size:11px;line-height:1.5}
+.paper .hl{outline:2px dashed #C0475A;outline-offset:2px;border-radius:3px;background:#fff3f4}
+.legend{font-size:12px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:640px){.wf-main{padding:10px}.alt-card{padding:12px}}
+
+
+/* ---------- MUT-2321 additions (tokens: DESIGN.md roles; phone MColors are the same hexes) ---------- */
+:root{--peach:#FED4B9;--peach-ink:#723300}
+:root[data-theme="dark"]{--peach:#5F371B;--peach-ink:#FFCAA5}
+.chev{display:inline-block}
+[dir="rtl"] .chev{transform:scaleX(-1)}
+.jump{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 14px}
+.jump>span{font-size:12px;color:var(--muted);margin-inline-end:4px}
+.home-grid{display:grid;grid-template-columns:348px 1fr;gap:24px;padding:8px 32px 40px}
+.lane{display:flex;flex-direction:column;gap:10px}
+.needs-row{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;text-align:start;padding:10px 14px;min-height:52px;border-bottom:1px solid var(--line)}
+.needs-row:last-child{border-bottom:0}
+.needs-row .grow{flex:1}
+.cnt{font-family:var(--mono);font-size:13px;background:var(--surface-2);border-radius:999px;padding:1px 9px}
+.two-col{display:grid;grid-template-columns:1fr 1.15fr;gap:24px;align-items:start}
+.sec-h{display:flex;align-items:center;gap:8px;justify-content:space-between;margin:18px 0 8px}
+.sec-h h3{margin:0;font-size:15px;font-weight:700}
+.st-row .t{font-weight:500}
+.st-row.up .t,.st-row.up .sub{opacity:.7}
+.st-dot{width:22px;height:22px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:11px;font-family:var(--mono);border:2px solid var(--line-strong);color:var(--muted)}
+.st-dot.done{background:var(--mint);border-color:transparent;color:var(--mint-ink)}
+.st-dot.due{background:var(--butter);border-color:transparent;color:var(--butter-ink)}
+.st-dot.pause{background:var(--surface-2);border-style:dashed}
+.duew{color:var(--butter-ink);font-weight:600}
+/* C: the track */
+.track{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin:6px 0 12px;position:relative}
+.track .node{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;position:relative;font-size:12px}
+.track .node::before{content:"";position:absolute;top:10px;inset-inline-start:-50%;width:100%;height:2px;background:var(--line-strong);z-index:0}
+.track .node:first-child::before{display:none}
+.track .node.done::before,.track .node.due::before{background:var(--mint-ink)}
+.track .st-dot{position:relative;z-index:1;background:var(--surface)}
+.track .st-dot.done{background:var(--mint)}.track .st-dot.due{background:var(--butter)}
+.track .lbl2{font-weight:500;line-height:1.25}
+.track .d{color:var(--muted);font-size:11px}
+.mini-track{display:inline-flex;gap:3px;vertical-align:middle}
+.mini-track i{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--line-strong);display:inline-block}
+.mini-track i.done{background:var(--mint-ink);border-color:var(--mint-ink)}
+.mini-track i.due{background:var(--butter-ink);border-color:var(--butter-ink)}
+.next-box{background:var(--surface-2);border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.next-box .grow{flex:1;min-width:160px}
+.next-box b{font-size:16px}
+/* B: board */
+.board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;align-items:start}
+.col{background:var(--surface-2);border-radius:14px;padding:8px;min-height:420px}
+.col h4{margin:2px 4px 8px;font-size:13px;font-weight:600;display:flex;justify-content:space-between;gap:6px}
+.bcard{display:block;width:100%;text-align:start;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;font-size:13px;min-height:44px}
+.bcard .t{font-weight:600;font-size:14px}
+.bcard:hover{border-color:var(--line-strong)}
+.empty-col{font-size:12px;color:var(--muted);padding:6px}
+/* log */
+.logrow .t{font-weight:500}
+.pend{opacity:.7}
+.p-row.flash{background:var(--lav)}
+.ck-met{color:var(--mint-ink)}
+.ck-miss{color:var(--butter-ink)}
+.drop{border:1.5px dashed var(--line-strong);border-radius:14px;min-height:110px;display:grid;place-items:center;text-align:center;color:var(--muted);font-size:14px;padding:12px;width:100%;background:var(--surface-2)}
+.filechip{display:inline-flex;gap:6px;align-items:center;background:var(--lav);color:var(--lav-ink);border-radius:10px;padding:6px 10px;font-size:13px}
+.drawer.mid{width:560px}
+.qbar{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.stepper{display:inline-flex;align-items:center;gap:6px}
+.stepper button{width:36px;height:36px;border-radius:10px;border:1px solid var(--line-strong);background:var(--surface)}
+.info-i{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--muted);font-size:11px;color:var(--muted);font-family:var(--mono)}
+.legal-ph{border:1.5px dashed var(--rose-ink);color:var(--rose-ink);border-radius:10px;padding:8px 10px;font-size:12px;font-family:var(--mono);direction:ltr;text-align:left}
+.msgbox{white-space:pre-wrap;background:var(--surface-2);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.55}
+.sum-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 18px;margin-top:22px;font-size:14px}
+.sum-card h2{font-size:16px;margin:0 0 8px}
+.sum-card ul{margin:0;padding-inline-start:18px}
+.p-list .p-row .grow{flex:1;min-width:0}
+.p-grp{font-size:13px;color:var(--muted);margin:14px 2px 6px;font-weight:600}
+.ellip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
+@media (max-width:640px){.board{grid-template-columns:repeat(2,1fr)}}
+
+/* ---------- refined A + C (2026-12-22) ---------- */
+.todo-head{display:flex;align-items:center;gap:8px;min-height:44px}
+.todo-head b{flex:1}
+.xdis{width:44px;height:44px;border-radius:50%;border:0;background:none;display:grid;place-items:center;color:var(--muted)}
+.xdis:hover{background:var(--surface-2)}
+.xdis[disabled]{opacity:.4;cursor:not-allowed}
+.todo-row{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:6px 4px 6px 0;min-height:60px}
+.todo-row:last-child{border-bottom:0}
+.todo-row .open{flex:1;min-width:0;border:0;background:none;text-align:start;padding:6px 4px;min-height:48px;border-radius:10px}
+.todo-row .open:hover{background:var(--surface-2)}
+.todo-row .open .t{font-weight:600;font-size:15px}
+.todo-row.flash{background:var(--lav)}
+.lvl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 8px}
+.lvl .segbar button{min-height:40px}
+.lvl .ro{font-size:13px;color:var(--muted)}
+.track.n2{grid-template-columns:repeat(2,1fr)}
+.next-box .acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.wf-meta{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 18px;margin-bottom:16px;font-size:14px}
+.wf-meta h2{margin:0 0 6px;font-size:18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.wf-meta ul{margin:6px 0 0;padding-inline-start:18px}
+.pend-b{font-size:11px;border:1px dashed var(--butter-ink);color:var(--butter-ink);border-radius:999px;padding:1px 8px;font-family:var(--mono);direction:ltr}
+.mph{display:block;margin:4px 0}
+.mph .ph{font-size:10px}
+.push{cursor:pointer}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<noscript>This wireframe needs JavaScript.</noscript>
+<script>
+(function () {
+'use strict';
+/* MUT-2321 Collections, refined A + C. One IIFE, no globals; storage in try/catch; no alert/confirm. */
+var STORE_KEY = 'mut2321-refined-v1';
+var TODAY = '2026-12-22';
+var NOW = '2026-12-22 09:41';
+var ORDER = ['rami', 'maya', 'avi', 'samer', 'nour'];
+var DEFAULT_OFFSETS = [3, 10, 21, 35];
+var DEADLINE = [0, 7, 7, 30];
+var HOME_CAP = 5;
+var DEFAULT_LEVEL = 'remind'; /* Reminders only: pending Basel */
+var LI = { ar: 0, en: 1, he: 2 };
+var STATES = ['normal', 'dismissed', 'nodue', 'offline', 'remonly', 'notstarted'];
+var S = {};
+var T = {};
+var seq = 100;
+
+function loadPrefs() { try { var v = JSON.parse(window.localStorage.getItem(STORE_KEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } }
+function savePrefs() { try { window.localStorage.setItem(STORE_KEY, JSON.stringify({ lang: S.lang, theme: S.theme })); } catch (e) { /* sandboxed viewer */ } }
+function addT(o) { Object.keys(o).forEach(function (k) { T[k] = o[k]; }); }
+function t(k) {
+  var e = T[k]; var s = e ? e[LI[S.lang]] : k;
+  if (s == null) s = e[1];
+  for (var i = 1; i < arguments.length; i++) s = s.split('{' + (i - 1) + '}').join(arguments[i]);
+  return s;
+}
+function tl(k, lang) { var e = T[k]; return e ? e[LI[lang]] : k; }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function strip(s) { return String(s).replace(/<[^>]+>/g, ''); }
+
+/* ---------- dates (Levantine months, 24-hour) ---------- */
+var MONTHS = {
+  ar: ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'],
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  he: ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר']
+};
+function pd(iso) { var p = iso.slice(0, 10).split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]); }
+function addDays(iso, n) { return new Date(pd(iso) + n * 864e5).toISOString().slice(0, 10); }
+function daysBetween(a, b) { return Math.round((pd(b) - pd(a)) / 864e5); }
+function fmtDate(iso, lang, forceYear) {
+  lang = lang || S.lang; var p = iso.slice(0, 10).split('-'); var d = +p[2], m = +p[1] - 1;
+  var yr = (forceYear || p[0] !== TODAY.slice(0, 4)) ? ' ' + p[0] : '';
+  if (lang === 'en') return d + ' ' + MONTHS.en[m] + yr;
+  if (lang === 'he') return d + ' ב' + MONTHS.he[m] + yr;
+  return d + ' ' + MONTHS.ar[m] + yr;
+}
+function fmtDT(s) { return fmtDate(s) + ' <span class="num">' + s.slice(11, 16) + '</span>'; }
+function daysWord(n) {
+  if (S.lang === 'en') return n === 1 ? '1 day' : n + ' days';
+  if (S.lang === 'he') return n === 1 ? 'יום' : n === 2 ? 'יומיים' : n + ' ימים';
+  return n === 1 ? 'يوم' : n === 2 ? 'يومين' : n <= 10 ? n + ' أيام' : n + ' يومًا';
+}
+function pushText(n) {
+  if (S.lang === 'en') return n === 1 ? '1 reminder to send today' : n + ' reminders to send today';
+  if (S.lang === 'he') return n === 1 ? 'תזכורת אחת לשליחה היום' : n + ' תזכורות לשליחה היום';
+  if (n === 1) return 'تذكير واحد للإرسال اليوم';
+  if (n === 2) return 'تذكيران للإرسال اليوم';
+  return n <= 10 ? n + ' تذكيرات للإرسال اليوم' : n + ' تذكيرًا للإرسال اليوم';
+}
+function plainAmt(minor, cur) { var v = (minor / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); return cur === 'USD' ? '$' + v : v + ' ₪'; }
+function fmtAmt(minor, cur) { return '<span class="num">' + plainAmt(minor, cur) + '</span>'; }
+
+/* ---------- strings: [ar, en, he] ----------
+   SRC says where each product string comes from: deck (copy-deck.md §2/§8, approved), app (shipped W1/app/glossary), NEW (Review Desk). wf* = wireframe chrome. */
+var SRC = {};
+function addS(src, o) { Object.keys(o).forEach(function (k) { SRC[k] = src; }); addT(o); }
+addT({
+  wfTitle: ['التحصيل: A + C بعد اختيار باسل', 'Collections: A + C after Basel’s pick', 'גבייה: A + C אחרי הבחירה'],
+  wfSub: ['MUT-2321 · MUT-2324 بوابة · MUT-2325 هاتف · بديل واحد مُحسّن', 'MUT-2321 · MUT-2324 portal · MUT-2325 phone · one refined alternative', 'MUT-2321 · MUT-2324 פורטל · MUT-2325 טלפון · חלופה אחת'],
+  wfLang: ['اللغة', 'Language', 'שפה'], wfTheme: ['المظهر', 'Theme', 'ערכת נושא'], wfState: ['الحالة', 'State', 'מצב'],
+  light: ['فاتح', 'Light', 'בהיר'], dark: ['داكن', 'Dark', 'כהה'],
+  stnormal: ['عادي', 'Normal', 'רגיל'], stdismissed: ['أُخفي اليوم', 'Dismissed today', 'הוסתר היום'], stnodue: ['لا شيء مستحق', 'Nothing due', 'אין שלבים להיום'],
+  stoffline: ['بلا اتصال', 'Offline', 'ללא חיבור'], stremonly: ['تذكيرات فقط', 'Reminders-only customer', 'תזכורות בלבד'], stnotstarted: ['لم تبدأ', 'Not started', 'לא התחיל'],
+  reset: ['من البداية', 'Start over', 'מההתחלה'], jump: ['اذهب إلى', 'Jump to', 'מעבר אל'],
+  deskLabel: ['البوابة · سطح المكتب 1180 بكسل', 'Portal · desktop 1180 px', 'פורטל · מחשב 1180 px'],
+  phoneLabel: ['الهاتف (Flutter) · 390×844', 'Phone (Flutter) · 390×844', 'טלפון (Flutter) · 390×844'],
+  ipadNote: ['iPad: نسخة الهاتف بعرض عادي؛ عنصر «تذكيرات للإرسال» في عمود الرئيسية، وبطاقة المطالبة لوحة جانبية بعرض 560.', 'iPad: the phone build at regular width; the Reminders to send item in Home’s column; the chase card as a 560 pt side sheet.', 'iPad: the phone build at regular width; the item in Home’s column; the chase card as a 560 pt side sheet.'],
+  jHome: ['الرئيسية', 'Home', 'בית'], jCollect: ['للتحصيل', 'To collect', 'לגבייה'],
+  jRami: ['رامي: إنذار اليوم، تصعيد', 'Rami: pre-legal today, Escalate', 'ראמי: התראה היום'],
+  jMaya: ['מאיה: حازم اليوم، دولار، تذكيرات فقط', 'Maya: firm today, USD, Reminders only', 'מאיה: נחרצת היום, דולר'],
+  jNour: ['نور الهدى: الملف جاهز', 'Nour Al-Huda: file ready', 'נור: התיק מוכן'],
+  jAvi: ['אבי: متوقف', 'Avi: paused', 'אבי: מושהה'],
+  jSamer: ['سامر: لم تبدأ، بلا رقم', 'Samer: not started, no mobile', 'סאמר: לא התחיל'],
+  jPush: ['إشعار 09:00 (هاتف)', 'Push at 09:00 (phone)', 'התראה 09:00'],
+  noPush: ['لا إشعار اليوم (مخفي أو لا شيء مستحق)', 'No push today (dismissed or nothing due)', 'No push today'],
+  missingIcons: ['أيقونات ناقصة من مجموعتنا (للمصمم)', 'Icons our set lacks (for the moments-designer)', 'אייקונים חסרים'],
+  homeAsBuilt: ['still: باقي الرئيسية كما بُنيت', 'still: rest of Home as built', 'still: rest of Home as built'],
+  laneAsBuilt: ['still: مسار الإضافة كما بُني', 'still: Add lane as built', 'still: Add lane as built'],
+  waSim: ['wireframe: واتساب يفتح بالرسالة', 'wireframe: WhatsApp opens with the message', 'wireframe: WhatsApp opens with the message'],
+  backToApp: ['رجوع إلى MTB3A', 'Back to MTB3A', 'חזרה ל-MTB3A'],
+  pendingBasel: ['بانتظار باسل', 'pending Basel', 'pending Basel'],
+  profileName: ['استوديو رنا', 'Rana Studio', 'סטודיו ראנה'],
+  hadi: ['هادي', 'Hadi', 'האדי']
+});
+/* shipped app / W1 / glossary */
+addS('app', {
+  undo: ['تراجع', 'Undo', 'ביטול'], cancel: ['إلغاء', 'Cancel', 'ביטול'], save: ['حفظ', 'Save', 'שמירה'], close: ['إغلاق', 'Close', 'סגירה'], back: ['رجوع', 'Back', 'חזרה'],
+  home: ['الرئيسية', 'Home', 'בית'], income: ['الدخل', 'Income', 'הכנסות'], expenses: ['المصاريف', 'Expenses', 'הוצאות'], customers: ['الزبائن', 'Customers', 'לקוחות'],
+  tabCollect: ['للتحصيل', 'To collect', 'לגבייה'], tabInvoices: ['الفواتير', 'Invoices', 'חשבוניות'], tabCollected: ['محصَّل', 'Collected', 'התקבל'], tabToIssue: ['للإصدار', 'To issue', 'להפקה'], tabDocs: ['المستندات', 'Documents', 'מסמכים'],
+  needsYou: ['يحتاجك', 'Needs you', 'לטיפולך'], lateGroup: ['متأخرون في الدفع', 'Late to pay', 'באיחור בתשלום'],
+  lateBy: ['متأخر {0}', '{0} late', 'באיחור של {0}'],
+  taxInvoice: ['فاتورة ضريبية', 'Tax invoice', 'חשבונית מס'], deliveryNote: ['سند تسليم', 'Delivery note', 'תעודת משלוח'], taxInvoices: ['فواتير ضريبية', 'Tax invoices', 'חשבוניות מס'], statement: ['كشف الحساب', 'Statement', 'דף חשבון'],
+  remindLog: ['تذكير', 'Reminder', 'תזכורת'],
+  statementLink: ['رابط كشف الحساب', 'Statement link', 'קישור לדף החשבון'], message: ['الرسالة', 'Message', 'הודעה'], edit: ['تعديل', 'Edit', 'עריכה'], msgLang: ['لغة الرسالة', 'Message language', 'שפת ההודעה'],
+  addMobile: ['إضافة رقم الهاتف', 'Add mobile number', 'הוספת מספר נייד'], addEmail: ['إضافة بريد', 'Add email', 'הוספת מייל'], mobile: ['رقم الهاتف', 'Mobile number', 'מספר נייד'],
+  chWHATSAPP: ['واتساب', 'WhatsApp', 'וואטסאפ'], chEMAIL: ['بريد', 'Mail', 'מייל'], chCOPY: ['نسخ', 'Copy', 'העתקה'],
+  pendingSync: ['يُحفظ عند الاتصال', 'Saves when online', 'יישמר כשיהיה חיבור'], offline: ['لا يوجد اتصال', 'You’re offline', 'אין חיבור'], noLate: ['لا متأخرات', 'Nothing overdue', 'אין איחורים'],
+  photo: ['صورة', 'Photo', 'צילום'], scan: ['مسح', 'Scan', 'סריקה'], fileFrom: ['ملف', 'File', 'קובץ'], toastSaved: ['حُفظ', 'Saved', 'נשמר'],
+  colCustomer: ['الزبون', 'Customer', 'לקוח'], colDocs: ['المستندات', 'Documents', 'מסמכים'], colAmt: ['المبلغ', 'Amount', 'סכום'], overdue: ['متأخر', 'Overdue', 'באיחור']
+});
+/* copy-deck.md §2 and §8: APPROVED 2026-12-22 */
+addS('deck', {
+  stepsTitle: ['خطوات التذكير', 'Reminder steps', 'שלבי תזכורת'],
+  startSteps: ['تذكير على مراحل', 'Remind in steps', 'תזכורות בשלבים'],
+  firstStep: ['أول خطوة: {0} · {1}', 'First: {0} · {1}', 'ראשון: {0} · {1}'],
+  st0: ['تذكير ودّي', 'Friendly reminder', 'תזכורת ידידותית'], st1: ['تذكير حازم', 'Firm reminder', 'תזכורת נחרצת'],
+  st2: ['تذكير أخير', 'Final reminder', 'תזכורת אחרונה'], st3: ['إنذار قبل إجراء قانوني', 'Pre-legal notice', 'התראה לפני הליכים'],
+  today: ['اليوم', 'Today', 'היום'], fromDate: ['من {0}', 'From {0}', 'מ-{0}'],
+  send: ['إرسال', 'Send', 'שליחה'], remind: ['تذكير', 'Remind', 'תזכורת'], open: ['فتح', 'Open', 'פתיחה'],
+  pause: ['إيقاف مؤقت', 'Pause', 'השהיה'], resume: ['استئناف', 'Resume', 'חידוש'],
+  pausedUntil: ['متوقف حتى {0}', 'Paused until {0}', 'מושהה עד {0}'], pausedR: ['متوقف · {0}', 'Paused · {0}', 'מושהה · {0}'],
+  rPromised: ['وعد بالدفع', 'Promised to pay', 'הבטחה לשלם'], rDisputed: ['اعتراض على المبلغ', 'Disputes the amount', 'חולק על הסכום'], rPlan: ['دفع بالتقسيط', 'Payment plan', 'הסדר תשלומים'], rOther: ['غير ذلك', 'Other', 'אחר'],
+  stopSteps: ['إنهاء الخطوات لـ{0}', 'Stop steps for {0}', 'הפסקת השלבים ל{0}'],
+  allSent: ['أُرسلت كل الخطوات', 'All steps sent', 'כל השלבים נשלחו'],
+  stepsAll: ['الخطوات لكل الزبائن', 'Steps for every customer', 'שלבים לכל הלקוחות'],
+  afterDays: ['بعد {0} من موعد الدفع', '{0} after the due date', '{0} אחרי מועד התשלום'],
+  autoStart: ['البدء تلقائيًا لكل زبون متأخر', 'Start automatically for every late customer', 'הפעלה אוטומטית לכל לקוח באיחור'],
+  printLetter: ['طباعة رسالة', 'Print letter', 'הדפסת מכתב'], calledInstead: ['اتصلت بدلًا من ذلك', 'I called instead', 'התקשרתי במקום'],
+  log: ['سجلّ التواصل', 'Contact log', 'יומן פניות'], noLog: ['لا تواصل بعد', 'No contact yet', 'עדיין אין פניות'], addContact: ['تسجيل تواصل', 'Log contact', 'תיעוד פנייה'],
+  kCall: ['مكالمة', 'Call', 'שיחה'], kMeeting: ['لقاء', 'Meeting', 'פגישה'], kRegistered: ['بريد مسجّل', 'Registered letter', 'דואר רשום'],
+  oNone: ['دون وعد', 'No promise', 'בלי הבטחה'], promisedBy: ['وعد بالدفع حتى {0}', 'Promised to pay by {0}', 'הבטחה לשלם עד {0}'],
+  fileTitle: ['ملف التحصيل', 'Collection file', 'תיק גבייה'], fileReady: ['جاهز', 'Ready', 'מוכן'], missingN: ['ناقص {0}', '{0} missing', 'חסרים {0}'],
+  fAgreement: ['اتفاق موقّع يذكر السعر', 'Signed agreement with the price', 'הסכם חתום עם המחיר'], fProof: ['إثبات تقديم الخدمة أو التسليم', 'Proof of service or delivery', 'הוכחת שירות או מסירה'],
+  fAttempts: ['محاولات التواصل', 'Contact attempts', 'ניסיונות פנייה'], fWarning: ['إنذار قبل إجراء قانوني', 'Pre-legal notice', 'התראה לפני הליכים'],
+  quoteAccepted: ['عرض السعر {0} · قُبل · {1}', 'Quote {0} · accepted · {1}', 'הצעת מחיר {0} · אושרה · {1}'],
+  contactsN: ['{0} محاولات', '{0} attempts', '{0} ניסיונות'], ofThree: ['{0} من 3', '{0} of 3', '{0} מתוך 3'],
+  sentX: ['أُرسلت {0}', 'Sent {0}', 'נשלחה {0}'], readyFrom: ['جاهزة من {0}', 'Ready from {0}', 'מוכנה מ-{0}'], notSent: ['لم تُرسل', 'Not sent', 'לא נשלחה'],
+  postal: ['إيصال البريد المسجّل', 'Registered-mail receipt', 'אישור דואר רשום'], otherPaper: ['مستند آخر', 'Other paper', 'מסמך אחר'], addPaper: ['إضافة مستند', 'Add a paper', 'הוספת מסמך'],
+  attach: ['إرفاق', 'Attach', 'צירוף'], dropHere: ['اسحب ملفًا هنا أو اختر ملفًا', 'Drop a file here or choose one', 'גררו קובץ לכאן או בחרו קובץ'],
+  download: ['تنزيل الملف', 'Download file', 'הורדת התיק'], downloaded: ['نُزّل {0}', 'Downloaded {0}', 'הורד {0}'], fileLang: ['لغة الملف', 'File language', 'שפת התיק'],
+  closeFile: ['إغلاق الملف', 'Close file', 'סגירת התיק'], closeAsk: ['إغلاق الملف؟ تتوقف الخطوات لـ{0}.', 'Close the file? Steps stop for {0}.', 'לסגור את התיק? השלבים ל{0} ייעצרו.'],
+  fileClosed: ['الملف مغلق', 'File closed', 'התיק סגור'], reopen: ['إعادة فتح', 'Reopen', 'פתיחה מחדש'],
+  filesReady: ['ملف تحصيل جاهز', 'Collection file ready', 'תיק גבייה מוכן'], toSend: ['تذكيرات للإرسال', 'Reminders to send', 'תזכורות לשליחה'],
+  toastRec: ['سُجّل · {0} · {1}', 'Recorded · {0} · {1}', 'נרשם · {0} · {1}'],
+  toastPaused: ['الخطوات لـ{0} متوقفة مؤقتًا', 'Steps paused for {0}', 'השלבים ל{0} הושהו'], toastResumed: ['استؤنفت الخطوات', 'Steps resumed', 'השלבים חודשו'], toastStopped: ['أُنهيت الخطوات لـ{0}', 'Steps stopped for {0}', 'השלבים ל{0} הופסקו'],
+  toastLogged: ['سُجّل التواصل', 'Contact logged', 'הפנייה תועדה'], toastAttached: ['أُرفق بالملف', 'Added to the file', 'צורף לתיק'], toastDownloaded: ['نُزّل ملف التحصيل', 'Collection file downloaded', 'תיק הגבייה הורד'], toastClosed: ['أُغلق الملف', 'File closed', 'התיק נסגר'],
+  needsConn: ['يحتاج اتصالًا', 'Needs a connection', 'צריך חיבור'],
+  chLETTER: ['رسالة', 'Letter', 'מכתב'], chCALL: ['مكالمة', 'Call', 'שיחה'], missing: ['ناقص', 'Missing', 'חסר']
+});
+/* NEW: not in the deck; for the Review Desk (Arabic draft until approved) */
+addS('NEW', {
+  hideTillTomorrow: ['إخفاء حتى الغد', 'Hide until tomorrow', 'הסתרה עד מחר'],
+  toastHidden: ['أُخفيت حتى الغد', 'Hidden until tomorrow', 'הוסתר עד מחר'],
+  lvlReminders: ['تذكيرات فقط', 'Reminders only', 'תזכורות בלבד'],
+  lvlEscalate: ['تصعيد', 'Escalate', 'הסלמה'],
+  lvlHelp: ['تذكيرات فقط: تذكير ودّي ثم تذكير حازم. تصعيد: بعدهما تذكير أخير ثم إنذار قبل إجراء قانوني.', 'Reminders only: a friendly reminder, then a firm one. Escalate: after those, a final reminder, then a pre-legal notice.', 'תזכורות בלבד: תזכורת ידידותית ואחריה תזכורת נחרצת. הסלמה: אחריהן תזכורת אחרונה ואז התראה לפני הליכים.'],
+  stageOfN: ['الخطوة {0} من {1}', 'Step {0} of {1}', 'שלב {0} מתוך {1}'],
+  toastStarted: ['بدأت الخطوات لـ{0}', 'Steps started for {0}', 'השלבים הופעלו ל{0}'],
+  customerPage: ['صفحة الزبون', 'Customer page', 'דף הלקוח'],
+  when: ['الوقت', 'When', 'מתי'],
+  exSummary: ['ملخّص (PDF)', 'Summary (PDF)', 'סיכום (PDF)']
+});
+
+/* Stage message templates: copy-deck.md §1 (draft until the lawyer, MUT-2326). */
+var TPL = {
+  ar: [
+    'مرحبًا {first}،\nتذكير ودّي من {business}: المبلغ {amount} كان موعد دفعه {due}، وربما فاتكم الأمر.\nكشف الحساب وطرق الدفع: {link}\nإذا سبق أن دفعتم، تجاهلوا هذه الرسالة. شكرًا لكم.',
+    'مرحبًا {first}،\nالمبلغ {amount} ما زال غير مدفوع منذ {due}.\nنرجو الدفع، أو تحديد موعد للدفع، حتى {deadline}.\nكشف الحساب وطرق الدفع: {link}\nإذا كان هناك ما يؤخّر الدفع، يسعدنا أن نتحدث معكم.\n{business}',
+    '{first}،\nهذا تذكير أخير بالمبلغ {amount} غير المدفوع منذ {due}، بعد تذكيراتنا السابقة.\nإذا لم يُدفع حتى {deadline}، سنتخذ الخطوات المناسبة لتحصيله.\nكشف الحساب: {link}\n{business}',
+    'إلى {first}،\nالموضوع: إنذار قبل اتخاذ إجراءات قانونية\nيستحق لـ{business} مبلغ {amount}، غير مدفوع منذ {due}، مقابل خدمات قُدّمت لكم، رغم تواصلنا معكم.\nإذا لم يُدفع المبلغ حتى {deadline}، ننوي اتخاذ إجراءات قانونية لتحصيله دون إنذار آخر.\nكشف الحساب: {link}\n{business}'
+  ],
+  en: [
+    'Hello {first},\nA friendly reminder from {business}: {amount} was due on {due}, and it may have slipped past.\nStatement and ways to pay: {link}\nIf you’ve already paid, please ignore this message. Thank you.',
+    'Hello {first},\n{amount} has been unpaid since {due}.\nPlease pay, or tell us a date you will pay, by {deadline}.\nStatement and ways to pay: {link}\nIf something is holding the payment up, we’re happy to talk.\n{business}',
+    '{first},\nThis is a final reminder about {amount}, unpaid since {due}, after our earlier reminders.\nIf it is not paid by {deadline}, we will take the appropriate steps to collect it.\nStatement: {link}\n{business}',
+    'To {first},\nSubject: Notice before legal action\n{business} is owed {amount} since {due} for services provided to you, unpaid despite our reminders.\nIf the amount is not paid by {deadline}, we intend to start legal proceedings to collect it without further notice.\nStatement: {link}\n{business}'
+  ],
+  he: [
+    'שלום {first},\nתזכורת ידידותית מ{business}: הסכום {amount} היה לתשלום ב-{due}, ואולי זה פשוט התפספס.\nדף החשבון ודרכי התשלום: {link}\nאם כבר שילמתם, אפשר להתעלם מההודעה. תודה.',
+    'שלום {first},\nהסכום {amount} עדיין לא שולם מאז {due}.\nנבקש לשלם, או לקבוע מועד תשלום, עד {deadline}.\nדף החשבון ודרכי התשלום: {link}\nאם משהו מעכב את התשלום, נשמח לדבר.\n{business}',
+    '{first},\nזו תזכורת אחרונה לגבי הסכום {amount}, שלא שולם מאז {due}, אחרי התזכורות הקודמות.\nאם הסכום לא ישולם עד {deadline}, נפעל בדרכים המתאימות לגבייתו.\nדף החשבון: {link}\n{business}',
+    'לכבוד {first},\nהנדון: התראה לפני נקיטת הליכים משפטיים\nל{business} מגיע סכום של {amount} מאז {due} עבור שירותים שניתנו לכם, והוא לא שולם למרות פניותינו.\nאם הסכום לא ישולם עד {deadline}, בכוונתנו לפתוח בהליכים משפטיים לגבייתו, ללא התראה נוספת.\nדף החשבון: {link}\n{business}'
+  ]
+};
+
+var MISSING_ICONS = [
+  ['pause', 'Pause (next-step box, paused row)'],
+  ['resume', 'Resume (paused next-step box)'],
+  ['phone-call', 'Call in the log, “I called instead”, Log contact'],
+  ['collection-file', 'The collection file (section head, Home line, row mark)'],
+  ['registered-mail', 'Registered letter in the log, postal receipt row'],
+  ['pre-legal-notice', 'Pre-legal notice step (track node, checklist row)']
+];
+var MOTIONS = [
+  ['D1', 'Reminders to send collapses on ✕ (height + opacity from the current value; rows below follow; Undo reverses along the same path)'],
+  ['D2', 'Step sent: the row leaves the item, the track node fills, the next node lights'],
+  ['D3', 'Level switch: track morphs 2 ↔ 4 nodes; file section folds in or out'],
+  ['D4', 'File unfolds after the final reminder is sent'],
+  ['D5', 'Push tap: Home scrolls to the item, rows flash once']
+];
+
+/* ---------- seed data ---------- */
+function seed() {
+  return {
+    rami: {
+      name: 'رامي حداد', first: ['رامي', 'Rami', 'ראמי'], lang: 'ar', cur: 'ILS', phone: '+972 52-418-7720', email: 'rami@haddad.design', link: 'mtb3a.com/s/7Kq2fR',
+      docs: [{ kind: 'taxInvoice', no: '0041', amt: 300000, due: '2026-11-17' }, { kind: 'taxInvoice', no: '0047', amt: 125000, due: '2026-11-28' }],
+      seq: { on: true, paused: null, level: 'escalate' },
+      log: [
+        { id: 1, kind: 'step', st: 0, at: '2026-11-20 10:12', ch: 'WHATSAPP' },
+        { id: 2, kind: 'step', st: 1, at: '2026-11-27 18:40', ch: 'WHATSAPP' },
+        { id: 3, kind: 'step', st: 2, at: '2026-12-08 09:05', ch: 'EMAIL' },
+        { id: 4, kind: 'contact', ck: 'kCall', at: '2026-12-10 12:30', promised: '2026-12-15', by: 'hadi' }
+      ],
+      file: { agreement: { src: 'quote', ref: '0012', at: '2026-10-02 14:05' }, proof: { src: 'taxInvoice', ref: '0041' }, postal: null, other: [], state: 'open', exportedAt: null }
+    },
+    maya: {
+      name: 'מאיה לוי', first: ['مايا', 'Maya', 'מאיה'], lang: 'he', cur: 'USD', phone: '+972 54-660-1932', email: 'maya@levi-studio.co.il', link: 'mtb3a.com/s/Qe81Lm',
+      docs: [{ kind: 'taxInvoice', no: '0049', amt: 180000, due: '2026-12-12' }],
+      seq: { on: true, paused: null, level: 'remind' },
+      log: [{ id: 5, kind: 'step', st: 0, at: '2026-12-15 09:20', ch: 'WHATSAPP' }],
+      file: { agreement: null, proof: { src: 'taxInvoice', ref: '0049' }, postal: null, other: [], state: 'open', exportedAt: null }
+    },
+    avi: {
+      name: 'אבי כהן', first: ['آفي', 'Avi', 'אבי'], lang: 'he', cur: 'ILS', phone: '+972 58-902-4471', email: null, link: 'mtb3a.com/s/Hn5cTa',
+      docs: [{ kind: 'taxInvoice', no: '0050', amt: 64000, due: '2026-12-01' }],
+      seq: { on: true, paused: { reason: 'rPromised', until: '2026-12-24' }, level: 'remind' },
+      log: [
+        { id: 6, kind: 'step', st: 0, at: '2026-12-04 11:00', ch: 'COPY' },
+        { id: 7, kind: 'contact', ck: 'kCall', at: '2026-12-12 16:10', promised: '2026-12-24' }
+      ],
+      file: { agreement: null, proof: { src: 'taxInvoice', ref: '0050' }, postal: null, other: [], state: 'open', exportedAt: null }
+    },
+    samer: {
+      name: 'سامر خوري', first: ['سامر', 'Samer', 'סאמר'], lang: 'ar', cur: 'ILS', phone: null, email: 'samer.khoury@gmail.com', link: 'mtb3a.com/s/Ty3mNc',
+      docs: [{ kind: 'taxInvoice', no: '0052', amt: 210000, due: '2026-12-08' }],
+      seq: { on: false, paused: null, level: DEFAULT_LEVEL }, log: [],
+      file: { agreement: null, proof: { src: 'taxInvoice', ref: '0052' }, postal: null, other: [], state: 'open', exportedAt: null }
+    },
+    nour: {
+      name: 'نور الهدى للتجارة', first: ['نور الهدى', 'Nour Al-Huda', 'נור אל-הודא'], lang: 'ar', cur: 'ILS', phone: '+972 50-731-2208', email: 'info@nourhuda.co', link: 'mtb3a.com/s/b4ZpWx',
+      docs: [{ kind: 'taxInvoice', no: '0031', amt: 840000, due: '2026-09-30' }],
+      seq: { on: true, paused: null, level: 'escalate' },
+      log: [
+        { id: 8, kind: 'step', st: 0, at: '2026-10-03 10:00', ch: 'WHATSAPP' },
+        { id: 9, kind: 'step', st: 1, at: '2026-10-10 11:15', ch: 'WHATSAPP' },
+        { id: 10, kind: 'contact', ck: 'kCall', at: '2026-10-14 17:20' },
+        { id: 11, kind: 'step', st: 2, at: '2026-10-21 09:30', ch: 'EMAIL' },
+        { id: 12, kind: 'step', st: 3, at: '2026-11-04 10:05', ch: 'LETTER' },
+        { id: 13, kind: 'contact', ck: 'kRegistered', at: '2026-11-04 13:40' }
+      ],
+      file: { agreement: { src: 'attached', name: 'اتفاقية-خدمات-موقعة.pdf' }, proof: { src: 'deliveryNote', ref: '0007' }, postal: { name: 'إيصال-بريد-مسجل.jpg' }, other: [], state: 'open', exportedAt: null }
+    }
+  };
+}
+function seedFor(state) {
+  var d = seed();
+  if (state === 'nodue') {
+    d.rami.log.push({ id: 14, kind: 'step', st: 3, at: '2026-12-21 10:30', ch: 'LETTER' });
+    d.maya.log.push({ id: 15, kind: 'step', st: 1, at: '2026-12-20 11:05', ch: 'WHATSAPP' });
+  } else if (state === 'remonly') {
+    ORDER.forEach(function (k) { d[k].seq.level = 'remind'; });
+  } else if (state === 'notstarted') {
+    ORDER.forEach(function (k) { d[k].seq = { on: false, paused: null, level: DEFAULT_LEVEL }; d[k].log = d[k].log.filter(function (x) { return x.kind === 'contact'; }); });
+  }
+  return d;
+}
+
+/* ---------- model ---------- */
+function C(id) { return S.data[id]; }
+function oldestDue(c) { return c.docs.reduce(function (a, d) { return d.due < a ? d.due : a; }, '9999-12-31'); }
+function total(c) { return c.docs.reduce(function (a, d) { return a + d.amt; }, 0); }
+function live(c) { return c.log.filter(function (x) { return !x.undone; }); }
+function sentStage(c, i) { return live(c).filter(function (x) { return x.kind === 'step' && x.st === i; })[0] || null; }
+function nStages(c) { return c.seq.level === 'escalate' ? 4 : 2; }
+function nextIdx(c) { var n = nStages(c); for (var i = 0; i < n; i++) { if (!sentStage(c, i)) return i; } return n; }
+function lastSentBefore(c, i) { for (var j = i - 1; j >= 0; j--) { var s = sentStage(c, j); if (s) return s; } return null; }
+function stepDate(c, i) {
+  var d = addDays(oldestDue(c), S.offsets[i]);
+  var prev = lastSentBefore(c, i);
+  if (prev) { var m = addDays(prev.at.slice(0, 10), 7); if (m > d) d = m; }
+  if (c.seq.paused && c.seq.paused.until && c.seq.paused.until > d) d = c.seq.paused.until;
+  return d;
+}
+function isPaused(c) { return !!(c.seq.on && c.seq.paused && (!c.seq.paused.until || c.seq.paused.until > TODAY)); }
+function closed(c) { return c.file.state === 'closed'; }
+function allSentNow(c) { return c.seq.on && nextIdx(c) >= nStages(c); }
+function dueIdx(c) {
+  if (!c.seq.on || isPaused(c) || closed(c)) return -1;
+  var i = nextIdx(c); if (i >= nStages(c)) return -1;
+  return stepDate(c, i) <= TODAY ? i : -1;
+}
+function dueList() {
+  return ORDER.filter(function (id) { return dueIdx(C(id)) >= 0; })
+    .sort(function (a, b) { var x = stepDate(C(a), dueIdx(C(a))), y = stepDate(C(b), dueIdx(C(b))); return x < y ? -1 : x > y ? 1 : 0; });
+}
+function homeItemIds() { return S.dismissed ? [] : dueList().slice(0, HOME_CAP); }
+function attempts(c) { return live(c).length; }
+function fileShown(c) { return c.seq.on && c.seq.level === 'escalate' && !closed(c); }
+function fileItems(c) {
+  var pre = sentStage(c, 3); var readyOn = pre ? addDays(pre.at.slice(0, 10), 30) : null;
+  return [
+    { k: 'agreement', st: c.file.agreement ? 'met' : 'miss' },
+    { k: 'proof', st: c.file.proof ? 'met' : 'miss' },
+    { k: 'attempts', st: attempts(c) >= 3 ? 'met' : 'miss', n: attempts(c) },
+    { k: 'warning', st: !pre ? 'miss' : (readyOn <= TODAY ? 'met' : 'wait'), on: readyOn, pre: pre }
+  ];
+}
+function missingCount(c) { return fileItems(c).filter(function (x) { return x.st !== 'met'; }).length; }
+function ready(c) { return missingCount(c) === 0; }
+function readyIds() { return ORDER.filter(function (id) { var c = C(id); return fileShown(c) && allSentNow(c) && ready(c); }); }
+function lateNotStarted() { return ORDER.filter(function (id) { var c = C(id); return !c.seq.on && !closed(c); }); }
+function message(c, i, lang) {
+  var k = Math.max(0, i);
+  var vars = {
+    first: c.first[LI[lang]], business: tl('profileName', lang), amount: plainAmt(total(c), c.cur),
+    due: fmtDate(oldestDue(c), lang, true), link: c.link, deadline: fmtDate(addDays(TODAY, DEADLINE[k] || 7), lang, true)
+  };
+  return TPL[lang][k].replace(/\{(\w+)\}/g, function (m, key) { return vars[key] != null ? vars[key] : m; });
+}
+function stName(i) { return t('st' + Math.max(0, Math.min(3, i))); }
+function chName(ch) { return t('ch' + ch); }
+function logTitle(x) { return x.kind === 'step' ? stName(x.st) : x.kind === 'remind' ? t('remindLog') : t(x.ck); }
+function off() { return S.state === 'offline'; }
+function pausedTxt(c) { var pz = c.seq.paused; return pz.until ? t('pausedUntil', fmtDate(pz.until)) : t('pausedR', t(pz.reason)); }
+function contact(c) { return { phone: c.phone, email: c.email }; }
+
+/* ---------- UI atoms ---------- */
+function ic(name) { return '<span class="ic" title="icon: ' + name + '" aria-hidden="true">' + name.replace(/-rtl$/, '').slice(0, 4) + '</span>'; }
+function ph(label, block) { return '<span class="ph' + (block ? ' blk' : '') + '" title="Claude Design placeholder">[' + (/^(icon|motion|still|lawyer)/.test(label) ? 'D? ' : '') + esc(label) + ']</span>'; }
+function mph(id) { var m = MOTIONS.filter(function (x) { return x[0] === id; })[0]; return '<span class="mph">' + ph('motion ' + id + ': ' + m[1].split(' (')[0].split(':')[0]) + '</span>'; }
+function chIcon(ch) { return ch === 'WHATSAPP' ? ic('whatsapp') : ch === 'EMAIL' ? ic('email') : ch === 'COPY' ? ic('copy') : ch === 'LETTER' ? ic('print') : ch === 'CALL' ? ph('icon: phone-call') : ic('bell'); }
+function seg(act, val, cur, label) { return '<button class="seg" data-a="' + act + '" data-v="' + val + '" aria-pressed="' + (cur === val) + '">' + label + '</button>'; }
+function chev() { return '<span class="chev" aria-hidden="true">›</span>'; }
+function showToast(frame, text, undo) { S.toast = { frame: frame, text: text, undo: undo || null }; }
+function toastHtml(frame) {
+  if (!S.toast || S.toast.frame !== frame) return '';
+  return '<div class="toast" role="status"><span>' + S.toast.text + '</span>' + (S.toast.undo ? '<button data-a="' + S.toast.undo.a + '" data-v="' + S.toast.undo.v + '">' + t('undo') + '</button>' : '') + '<button data-a="toastClose" aria-label="' + t('close') + '">✕</button></div>';
+}
+function dis(cond) { return cond ? ' disabled' : ''; }
+function nameBtn(c, f, act) { return '<button class="link" style="padding:0;min-height:32px;font-size:15px;color:var(--text);font-weight:600" data-a="' + act + '" data-v="' + f + '|' + c.id + '">' + esc(c.name) + '</button>'; }
+
+/* ---------- chrome ---------- */
+function topBar() {
+  var h = '<header class="wf-top"><div class="wf-title">' + t('wfTitle') + '<small>' + t('wfSub') + '</small></div>';
+  h += '<div class="wf-group" role="group" aria-label="language"><span>' + t('wfLang') + '</span>' + seg('lang', 'ar', S.lang, 'عربي') + seg('lang', 'en', S.lang, 'EN') + seg('lang', 'he', S.lang, 'עברית') + '</div>';
+  h += '<div class="wf-group" role="group" aria-label="theme"><span>' + t('wfTheme') + '</span>' + seg('theme', 'light', S.theme, t('light')) + seg('theme', 'dark', S.theme, t('dark')) + '</div>';
+  h += '<div class="wf-group" role="group" aria-label="state"><span>' + t('wfState') + '</span>' + STATES.map(function (s) { return seg('state', s, S.state, t('st' + s)); }).join('') + '</div>';
+  h += '<button class="seg" data-a="reset">' + t('reset') + '</button></header>';
+  return h;
+}
+function metaCard() {
+  var en = S.lang !== 'ar';
+  return '<section class="wf-meta" aria-label="about"><h2>A + C <span class="rec">' + (en ? 'Basel’s pick, refined' : 'اختيار باسل، مُحسّن') + '</span></h2>' +
+    '<p style="margin:0">' + (en
+      ? 'Home To-do holds one Reminders to send item: a row per due customer with Send (A). Tap a row and its chase card opens (C). ✕ hides the item until tomorrow, on every device. The customer page’s collection area is the chase card, with the level Reminders only | Escalate.'
+      : 'مهام الرئيسية فيها عنصر واحد «تذكيرات للإرسال»: سطر لكل زبون مستحق مع «إرسال» (A). النقر على السطر يفتح بطاقة المطالبة (C). ✕ يخفي العنصر حتى الغد على كل الأجهزة. قسم التحصيل في صفحة الزبون هو بطاقة المطالبة، مع المستوى «تذكيرات فقط | تصعيد».') + '</p>' +
+    '<ul class="small"><li>Default level for a new run: Reminders only <span class="pend-b">' + t('pendingBasel') + '</span></li><li>Collection file: Israeli business profiles and Escalate only; folded until the final reminder is sent.</li><li>Roles: accountant reads; bookkeeper starts, sends, logs, pauses; owners and co-owners also set the level and act on the file.</li></ul></section>';
+}
+function jumpBar() {
+  var b = function (v, k) { return '<button class="seg" data-a="jump" data-v="' + v + '">' + t(k) + '</button>'; };
+  var n = homeItemIds().length;
+  var push = n ? '<button class="seg" data-a="push">' + t('jPush') + '</button>' : '<span class="small muted">' + t('noPush') + '</span>';
+  return '<div class="jump"><span>' + t('jump') + '</span>' + b('home', 'jHome') + b('collect', 'jCollect') + b('rami', 'jRami') + b('maya', 'jMaya') + b('nour', 'jNour') + b('avi', 'jAvi') + b('samer', 'jSamer') + push + '</div>';
+}
+function portalChrome(cur) {
+  return '<div class="pill-row"><div class="chip-profile"><span class="dot"></span>' + t('profileName') + ' ▾</div><nav class="pill">' +
+    ['home', 'income', 'expenses', 'customers'].map(function (k) { return '<button ' + (cur === k ? 'aria-current="page"' : '') + ' data-a="nav" data-v="d|' + k + '">' + t(k) + '</button>'; }).join('') +
+    '</nav><button class="bell" aria-label="bell">' + ic('bell') + '</button></div>';
+}
+function phoneBar(cur) {
+  return '<nav class="p-bar"><button class="pchip"><span class="dot"></span>' + t('profileName') + '</button>' +
+    ['home', 'income', 'expenses', 'customers'].map(function (k) { return '<button ' + (cur === k ? 'aria-current="page"' : '') + ' data-a="nav" data-v="p|' + k + '">' + ic(k === 'customers' ? 'people' : k === 'expenses' ? 'expense' : k) + t(k) + '</button>'; }).join('') + '</nav>';
+}
+function incomeTabs(f) {
+  var tabs = [['collect', 'tabCollect'], ['inv', 'tabInvoices'], ['got', 'tabCollected'], ['iss', 'tabToIssue'], ['docs', 'tabDocs']];
+  var cls = f === 'd' ? 'tabs' : 'p-tabs';
+  return '<nav class="' + cls + '">' + tabs.map(function (x) {
+    return '<button ' + (x[0] === 'collect' ? 'aria-current="page" data-a="go" data-v="' + f + '|collect"' : '') + '>' + t(x[1]) + '</button>';
+  }).join('') + '</nav>';
+}
+function offlineBannerHtml() { return off() ? '<div class="banner warn" role="note">' + ic('offline') + '<span>' + t('offline') + '</span></div>' : ''; }
+
+/* ---------- shared marks ---------- */
+function miniTrack(c) {
+  if (!c.seq.on) return '';
+  var n = nStages(c), nx = nextIdx(c), due = dueIdx(c);
+  var label = t('stageOfN', Math.min(nx + 1, n), n) + ' · ' + (nx < n ? stName(nx) : t('allSent'));
+  var h = '<span class="mini-track" role="img" aria-label="' + esc(label) + '">';
+  for (var i = 0; i < n; i++) h += '<i class="' + (i < nx ? 'done' : i === due ? 'due' : '') + '"></i>';
+  return h + '</span>';
+}
+function stepLine(c) {
+  /* the To collect row's one secondary line: mini track + what the steps say now */
+  if (closed(c)) return '<span class="sub">' + t('fileClosed') + '</span>';
+  if (!c.seq.on) return '';
+  var tr = miniTrack(c) + ' ';
+  if (isPaused(c)) return '<span class="sub">' + tr + ph('icon: pause') + ' ' + pausedTxt(c) + '</span>';
+  var i = nextIdx(c);
+  if (i >= nStages(c)) {
+    if (fileShown(c)) return '<span class="sub">' + tr + ph('icon: collection-file') + ' ' + (ready(c) ? t('fileTitle') + ' · ' + t('fileReady') : t('fileTitle') + ' · ' + '<span class="chipx chip-warn">' + t('missingN', missingCount(c)) + '</span>') + '</span>';
+    return '<span class="sub">' + tr + '</span>';
+  }
+  var d = stepDate(c, i);
+  var last = live(c).filter(function (x) { return x.kind === 'step'; }).slice(-1)[0];
+  var pend = last && last.pending ? ' <span title="' + t('pendingSync') + '">' + ic('pending') + '</span>' : '';
+  if (d <= TODAY) return '<span class="sub">' + tr + '<span class="duew">' + stName(i) + ' · ' + t('today') + '</span>' + pend + '</span>';
+  return '<span class="sub">' + tr + stName(i) + ' · ' + fmtDate(d) + pend + '</span>';
+}
+function collectBlock(c) {
+  return '<div class="rg">' + c.docs.map(function (d) {
+    return '<div class="r"><div class="grow"><div>' + t(d.kind) + ' <span class="num">' + d.no + '</span></div><div class="sub"><span class="chipx chip-over">' + t('lateBy', daysWord(daysBetween(d.due, TODAY))) + '</span></div></div><div class="amt">' + fmtAmt(d.amt, c.cur) + '</div></div>';
+  }).join('') + '<div class="r">' + ic('statement') + '<div class="grow">' + t('statementLink') + '<div class="sub"><span class="ltr">' + c.link + '</span></div></div>' + ic('share') + '</div></div>';
+}
+
+/* ---------- C: the chase card ---------- */
+function levelControl(c, f) {
+  var cur = c.seq.level;
+  var h = '<div class="lvl">';
+  if (S.role === 'owner') {
+    h += '<div class="segbar" role="group" aria-label="' + t('stepsTitle') + '">' +
+      ['remind', 'escalate'].map(function (L) { return '<button data-a="level" data-v="' + f + '|' + c.id + '|' + L + '" aria-pressed="' + (cur === L) + '"' + dis(f === 'd' && off()) + '>' + t(L === 'remind' ? 'lvlReminders' : 'lvlEscalate') + '</button>'; }).join('') + '</div>';
+    h += '<button class="info-i" style="border-radius:50%;background:none" title="' + esc(t('lvlHelp')) + '" aria-label="' + esc(t('lvlHelp')) + '" data-a="noop">i</button>';
+    if (!c.seq.on) h += ' <span class="pend-b">' + t('pendingBasel') + '</span>';
+  } else {
+    h += '<span class="ro">' + t(cur === 'remind' ? 'lvlReminders' : 'lvlEscalate') + '</span>';
+  }
+  return h + '</div>';
+}
+function track(c) {
+  var n = nStages(c), nx = nextIdx(c), due = dueIdx(c), paused = isPaused(c);
+  var tr = '<div class="track' + (n === 2 ? ' n2' : '') + '">';
+  for (var i = 0; i < n; i++) {
+    var s = sentStage(c, i); var cls = s ? 'done' : i === due ? 'due' : '';
+    var sub = s ? fmtDate(s.at) : (i === nx && paused) ? pausedTxt(c) : i === due ? t('today') : fmtDate(stepDate(c, i));
+    var glyph = s ? '✓' : String(i + 1);
+    tr += '<div class="node ' + cls + '"><span class="st-dot ' + cls + (i === nx && paused ? ' pause' : '') + '">' + glyph + '</span><span class="lbl2">' + stName(i) + '</span><span class="d">' + sub + '</span></div>';
+  }
+  return tr + '</div>';
+}
+function nextBox(c, f) {
+  var n = nStages(c), nx = nextIdx(c), due = dueIdx(c);
+  var ro = S.role === 'accountant';
+  if (closed(c)) return '<div class="next-box"><div class="grow"><b>' + t('fileClosed') + '</b></div>' + (ro ? '' : '<button class="btn sec" data-a="reopen" data-v="' + f + '|' + c.id + '">' + t('reopen') + '</button>') + '</div>';
+  if (!c.seq.on) {
+    var d0 = stepDate(c, 0);
+    return '<div class="next-box"><div class="grow"><b>' + t('startSteps') + '</b><div class="sub">' + t('firstStep', t('st0'), d0 <= TODAY ? t('today') : fmtDate(d0)) + '</div></div>' + (ro ? '' : '<button class="btn" data-a="start" data-v="' + f + '|' + c.id + '|card"' + dis(f === 'd' && off()) + '>' + t('startSteps') + '</button>') + '</div>';
+  }
+  if (isPaused(c)) return '<div class="next-box"><div class="grow"><b>' + pausedTxt(c) + '</b>' + (c.seq.paused.until ? '<div class="sub">' + t(c.seq.paused.reason) + '</div>' : '') + '</div>' + (ro ? '' : '<button class="btn sec" data-a="resume" data-v="' + f + '|' + c.id + '"' + dis(f === 'd' && off()) + '>' + ph('icon: resume') + ' ' + t('resume') + '</button>') + '</div>';
+  if (nx >= n) return '<div class="next-box"><div class="grow"><b>' + t('allSent') + '</b></div></div>';
+  if (due >= 0) {
+    var acts = ro ? '' : '<div class="acts"><button class="btn" data-a="pane" data-v="' + f + '|' + c.id + '|step">' + t('send') + '</button>' +
+      (due >= 2 ? '<button class="btn sec" data-a="pane" data-v="' + f + '|' + c.id + '|step|letter">' + ic('print') + ' ' + t('printLetter') + '</button>' : '') +
+      '<button class="link" data-a="called" data-v="' + f + '|' + c.id + '">' + ph('icon: phone-call') + ' ' + t('calledInstead') + '</button></div>';
+    return '<div class="next-box"><div class="grow"><b>' + (due === 3 ? ph('icon: pre-legal-notice') + ' ' : '') + stName(due) + '</b><div class="sub duew">' + t('today') + '</div></div>' + acts + '</div>';
+  }
+  return '<div class="next-box"><div class="grow"><b>' + stName(nx) + '</b><div class="sub">' + t('fromDate', fmtDate(stepDate(c, nx))) + '</div></div></div>';
+}
+function logBlock(c, f) {
+  var items = live(c).slice().reverse();
+  var key = f + '|' + c.id;
+  var open = S.logOpen[key];
+  var h = '<div class="sec-h"><h3><button class="addrow" style="color:var(--text);font-weight:700;font-size:15px" data-a="logToggle" data-v="' + key + '" aria-expanded="' + !!open + '">' + t('log') + ' · <span class="num">' + items.length + '</span> ' + (open ? '▴' : '▾') + '</button></h3></div>';
+  if (!open) return h;
+  if (!items.length) return h + '<div class="rg"><div class="r muted">' + t('noLog') + '</div></div>';
+  return h + '<div class="rg">' + items.map(function (x) {
+    var icon = x.kind === 'contact' ? (x.ck === 'kCall' ? ph('icon: phone-call') : x.ck === 'kRegistered' ? ph('icon: registered-mail') : x.ck === 'kMeeting' ? ic('people') : ic('bell')) : chIcon(x.ch);
+    var sub = fmtDT(x.at) + (x.ch ? ' · ' + chName(x.ch) : '') + (x.by ? ' · ' + t(x.by) : '') + (x.pending ? ' <span title="' + t('pendingSync') + '">' + ic('pending') + '</span>' : '');
+    return '<div class="r logrow' + (x.pending ? ' pend' : '') + '">' + icon + '<div class="grow"><div class="t">' + logTitle(x) + '</div><div class="sub">' + sub + '</div>' + (x.promised ? '<div class="sub">' + t('promisedBy', fmtDate(x.promised)) + '</div>' : '') + '</div></div>';
+  }).join('') + '</div>';
+}
+function fileBlock(c, f) {
+  if (!fileShown(c)) return '';
+  var key = f + '|' + c.id;
+  var auto = !!sentStage(c, 2);
+  var open = auto || S.fileOpen[key];
+  var miss = missingCount(c);
+  var owner = S.role === 'owner';
+  var status = ready(c) ? '<span class="sub ck-met">' + ic('check') + ' ' + t('fileReady') + '</span>' : '<span class="chipx chip-warn">' + t('missingN', miss) + '</span>';
+  var h = '<div class="sec-h"><h3 class="flex" style="gap:6px">' + ph('icon: collection-file') + (!auto ? '<button class="addrow" style="color:var(--text);font-weight:700;font-size:15px" data-a="fileToggle" data-v="' + key + '" aria-expanded="' + !!open + '">' + t('fileTitle') + ' ' + (open ? '▴' : '▾') + '</button>' : t('fileTitle')) + '</h3>' + status + '</div>';
+  if (auto) h += mph('D4');
+  if (!open) return h;
+  var row = function (it) {
+    var icn = it.st === 'met' ? '<span class="ck-met">' + ic('check') + '</span>' : it.st === 'wait' ? ic('pending') : '<span class="ck-miss">' + ic('missing') + '</span>';
+    var title, sub = '', act = '';
+    var attachBtn = function (kind) { return owner ? '<button class="link" data-a="pane" data-v="' + f + '|' + c.id + '|attach|' + kind + '"' + dis(off()) + '>' + ic('attach') + ' ' + t('attach') + '</button>' : ''; };
+    if (it.k === 'agreement') {
+      title = t('fAgreement'); var a = c.file.agreement;
+      if (a && a.src === 'quote') sub = ic('quote') + ' ' + t('quoteAccepted', '<span class="num">' + a.ref + '</span>', esc(c.name) + ' · ' + fmtDT(a.at));
+      else if (a) sub = ic('signature') + ' <span class="ltr">' + esc(a.name) + '</span>';
+      else act = attachBtn('agreement');
+    } else if (it.k === 'proof') {
+      title = t('fProof'); var p = c.file.proof;
+      if (p && p.src === 'attached') sub = ic('attach') + ' <span class="ltr">' + esc(p.name) + '</span>';
+      else if (p) sub = ic(p.src === 'deliveryNote' ? 'delivery-note' : 'tax-invoice') + ' ' + t(p.src) + ' <span class="num">' + p.ref + '</span>';
+      else act = attachBtn('proof');
+    } else if (it.k === 'attempts') {
+      title = t('fAttempts'); sub = it.st === 'met' ? t('contactsN', it.n) : t('ofThree', it.n);
+    } else {
+      title = ph('icon: pre-legal-notice') + ' ' + t('fWarning');
+      if (it.st === 'miss') sub = t('notSent');
+      else if (it.st === 'wait') sub = t('sentX', fmtDate(it.pre.at)) + ' · ' + t('readyFrom', fmtDate(it.on));
+      else sub = t('sentX', fmtDate(it.pre.at)) + ' · ' + chName(it.pre.ch);
+    }
+    var r = '<div class="r">' + icn + '<div class="grow"><div class="t">' + title + '</div>' + (sub ? '<div class="sub">' + sub + '</div>' : '') + '</div>' + act + '</div>';
+    if (it.k === 'warning' && it.pre && it.pre.ch === 'LETTER') {
+      r += '<div class="r" style="padding-inline-start:48px">' + ph('icon: registered-mail') + '<div class="grow"><div class="sub">' + t('postal') + '</div>' + (c.file.postal ? '<div class="sub"><span class="ltr">' + esc(c.file.postal.name) + '</span></div>' : '') + '</div>' + (c.file.postal ? '' : attachBtn('postal')) + '</div>';
+    }
+    return r;
+  };
+  h += '<div class="rg">' + fileItems(c).map(row).join('') + c.file.other.map(function (o) { return '<div class="r">' + ic('file') + '<div class="grow"><div class="t">' + t('otherPaper') + '</div><div class="sub"><span class="ltr">' + esc(o.name) + '</span></div></div></div>'; }).join('') + '</div>';
+  if (c.file.exportedAt) h += '<p class="sub" style="margin:8px 2px">' + ic('download') + ' ' + t('downloaded', fmtDT(c.file.exportedAt)) + '</p>';
+  if (!owner) return h;
+  if (S.closeAsk === key) {
+    h += '<div class="confirm" role="group" style="margin-top:10px">' + t('closeAsk', esc(c.name)) + '<div class="flex"><button class="btn sec" data-a="closeNo">' + t('cancel') + '</button><button class="btn danger" data-a="closeYes" data-v="' + key + '">' + t('closeFile') + '</button></div></div>';
+  } else {
+    h += '<div class="flex" style="flex-wrap:wrap;gap:6px;margin-top:10px">' +
+      '<button class="btn' + (ready(c) ? '' : ' sec') + '" data-a="pane" data-v="' + f + '|' + c.id + '|export"' + dis(off()) + '>' + ic('download') + ' ' + t('download') + '</button>' +
+      '<button class="link" data-a="pane" data-v="' + f + '|' + c.id + '|attach|other"' + dis(off()) + '>' + ic('attach') + ' ' + t('addPaper') + '</button>' +
+      '<span class="grow" style="flex:1"></span><button class="link danger" data-a="closeAsk" data-v="' + key + '"' + dis(f === 'd' && off()) + '>' + t('closeFile') + '</button></div>';
+  }
+  return h;
+}
+function chaseCard(c, f) {
+  var started = c.seq.on && !closed(c);
+  var h = '<div class="sec-h"><h3>' + t('stepsTitle') + '</h3>' + (S.role === 'owner' && started ? '<button class="link" data-a="pane" data-v="' + f + '|' + c.id + '|settings">' + ic('settings') + ' ' + t('stepsAll') + '</button>' : '') + '</div>';
+  if (!closed(c)) h += levelControl(c, f);
+  if (started) h += track(c) + mph('D2') + mph('D3');
+  h += nextBox(c, f);
+  if (started && S.role !== 'accountant') {
+    var acts = [];
+    if (!isPaused(c) && !allSentNow(c)) acts.push('<button class="link" data-a="pane" data-v="' + f + '|' + c.id + '|pause"' + dis(f === 'd' && off()) + '>' + ph('icon: pause') + ' ' + t('pause') + '</button>');
+    acts.push('<button class="link" data-a="pane" data-v="' + f + '|' + c.id + '|log">' + ph('icon: phone-call') + ' ' + t('addContact') + '</button>');
+    h += '<div class="flex" style="flex-wrap:wrap;gap:4px;margin-top:4px">' + acts.join('') + '</div>';
+  }
+  return h + logBlock(c, f) + fileBlock(c, f);
+}
+
+/* ---------- panes (drawer on portal, sheet on phone) ---------- */
+function paneTitle(o) {
+  var c = C(o.c);
+  if (!o.pane) return esc(c.name);
+  if (o.pane === 'step') { if (o.manual) return t('remind') + ' · ' + esc(c.name); return stName(stepIdx(o)) + ' · ' + esc(c.name); }
+  return t({ pause: 'pause', log: 'addContact', attach: 'attach', export: 'download', settings: 'stepsAll' }[o.pane]);
+}
+function stepIdx(o) { var c = C(o.c); var i = dueIdx(c); return i < 0 ? Math.min(nextIdx(c), nStages(c) - 1) : i; }
+function stepPane(o, f, phone) {
+  var c = C(o.c); var i = o.manual ? -1 : stepIdx(o);
+  var lang = o.msgLang || c.lang;
+  var h = offlineBannerHtml();
+  if (!o.manual) h += '<p class="sub" style="margin:0 0 10px">' + t('stageOfN', i + 1, nStages(c)) + ' · ' + fmtAmt(total(c), c.cur) + ' · <span class="chipx chip-over">' + t('lateBy', daysWord(daysBetween(oldestDue(c), TODAY))) + '</span></p>';
+  h += '<div class="rg" style="margin-bottom:12px">' + c.docs.map(function (d) { return '<div class="r"><span class="check on">✓</span><div class="grow">' + t(d.kind) + ' <span class="num">' + d.no + '</span><div class="sub">' + t('lateBy', daysWord(daysBetween(d.due, TODAY))) + '</div></div>' + fmtAmt(d.amt, c.cur) + '</div>'; }).join('') + '</div>';
+  h += '<div class="between"><span class="lbl">' + t('message') + '</span><div class="segbar" role="group" aria-label="' + t('msgLang') + '">' + ['ar', 'en', 'he'].map(function (L) { return '<button data-a="msgLang" data-v="' + f + '|' + L + '" aria-pressed="' + (lang === L) + '">' + { ar: 'ع', en: 'EN', he: 'עב' }[L] + '</button>'; }).join('') + '</div></div>';
+  var msg = message(c, Math.max(0, i), lang);
+  if (phone && !o.editing) h += '<div class="msgbox" dir="' + (lang === 'en' ? 'ltr' : 'rtl') + '">' + esc(msg) + '</div><button class="link" data-a="editMsg" data-v="' + f + '">' + ic('edit') + ' ' + t('edit') + '</button>';
+  else h += '<textarea class="input" dir="' + (lang === 'en' ? 'ltr' : 'rtl') + '" aria-label="' + t('message') + '">' + esc(msg) + '</textarea>';
+  h += '<div class="rg" style="margin-top:10px"><div class="r">' + ic('link') + '<div class="grow">' + t('statementLink') + '<div class="sub"><span class="ltr">' + c.link + '</span></div></div></div></div>';
+  if (i === 3) h += '<p style="margin:10px 0 0">' + ph('lawyer text: pre-legal letter wording ar/he (MUT-2326)') + '</p>';
+  if (o.addNum && !c.phone) h += '<div class="field" style="margin-top:12px"><label>' + t('mobile') + '</label><input class="input" dir="ltr" inputmode="tel" data-in="num" data-v="' + f + '" value="' + esc(o.numVal || '') + '" placeholder="+972"></div>';
+  return h;
+}
+function stepFoot(o, f, phone) {
+  var c = C(o.c); var i = o.manual ? -1 : stepIdx(o);
+  var block = f === 'd' && off();
+  var w = phone ? ' wide' : '';
+  var waLbl = c.phone ? t('chWHATSAPP') + ' <span class="num small">' + c.phone + '</span>' : (o.addNum ? t('chWHATSAPP') : t('addMobile'));
+  var waDis = block || (o.addNum && !c.phone && !(o.numVal && o.numVal.length >= 9));
+  var h = '';
+  if (o.letter && i >= 2) h += '<button class="btn' + (phone ? ' big' : '') + w + '" data-a="send" data-v="' + f + '|LETTER"' + dis(block) + '>' + ic('print') + ' ' + t('printLetter') + '</button>';
+  h += '<button class="btn' + (o.letter ? ' sec' : '') + (phone ? ' big' : '') + w + '" data-a="send" data-v="' + f + '|WHATSAPP"' + dis(waDis) + '>' + ic('whatsapp') + ' ' + waLbl + '</button>';
+  h += '<button class="btn sec' + w + '" data-a="send" data-v="' + f + '|EMAIL"' + dis(block || !c.email) + '>' + ic('email') + ' ' + (c.email ? t('chEMAIL') : t('addEmail')) + '</button>';
+  if (!o.letter && i >= 2) h += '<button class="btn sec' + w + '" data-a="send" data-v="' + f + '|LETTER"' + dis(block) + '>' + ic('print') + ' ' + t('printLetter') + '</button>';
+  h += '<button class="btn sec' + w + '" data-a="send" data-v="' + f + '|COPY"' + dis(block) + '>' + ic('copy') + ' ' + t('chCOPY') + '</button>';
+  if (!o.manual) h += '<button class="link" data-a="called" data-v="' + f + '|' + c.id + '">' + ph('icon: phone-call') + ' ' + t('calledInstead') + '</button>';
+  return h;
+}
+function dateChips(f, field, cur, label) {
+  var opts = [addDays(TODAY, 3), '2026-12-27', '2027-01-01', '2027-01-15'];
+  return '<div class="chips" role="group" aria-label="' + esc(label) + '">' + opts.map(function (d) { return '<button class="ch' + (cur === d ? ' on' : '') + '" data-a="setO" data-v="' + f + '|' + field + '|' + d + '">' + fmtDate(d) + '</button>'; }).join('') + '</div>';
+}
+function pausePane(o, f) {
+  var c = C(o.c);
+  var h = '<div class="field"><div class="chips" role="group" aria-label="' + t('pause') + '">' + ['rPromised', 'rDisputed', 'rPlan', 'rOther'].map(function (r) { return '<button class="ch' + (o.reason === r ? ' on' : '') + '" data-a="setO" data-v="' + f + '|reason|' + r + '">' + t(r) + '</button>'; }).join('') + '</div></div>';
+  if (o.reason === 'rPromised') h += '<div class="field">' + dateChips(f, 'until', o.until, t('rPromised')) + '</div>';
+  h += '<div class="sp"></div><button class="link danger" data-a="stop" data-v="' + f + '|' + c.id + '"' + dis(f === 'd' && off()) + '>' + t('stopSteps', esc(c.name)) + '</button>';
+  return h;
+}
+function logPane(o, f) {
+  var h = offlineBannerHtml();
+  if (o.fromStep) h += '<p class="sub">' + stName(dueIdx(C(o.c))) + '</p>';
+  h += '<div class="field"><div class="chips" role="group" aria-label="' + t('addContact') + '">' + ['kCall', 'kMeeting', 'kRegistered', 'rOther'].map(function (k) { return '<button class="ch' + ((o.ck || 'kCall') === k ? ' on' : '') + '" data-a="setO" data-v="' + f + '|ck|' + k + '">' + t(k) + '</button>'; }).join('') + '</div></div>';
+  h += '<div class="field"><span class="lbl">' + t('when') + '</span><div class="input" style="display:flex;align-items:center">' + fmtDT(NOW) + '</div></div>';
+  h += '<div class="field"><div class="chips"><button class="ch' + (!o.promised ? ' on' : '') + '" data-a="setO" data-v="' + f + '|promised|">' + t('oNone') + '</button><button class="ch' + (o.promised ? ' on' : '') + '" data-a="setO" data-v="' + f + '|promised|' + addDays(TODAY, 3) + '">' + t('rPromised') + '</button></div></div>';
+  if (o.promised) h += '<div class="field">' + dateChips(f, 'promised', o.promised, t('rPromised')) + '</div>';
+  return h;
+}
+function attachPane(o, f, phone) {
+  var h = off() ? '<div class="banner warn">' + ic('offline') + t('needsConn') + '</div>' : '';
+  h += '<div class="field"><div class="chips" role="group" aria-label="' + t('attach') + '">' + [['agreement', 'fAgreement'], ['proof', 'fProof'], ['postal', 'postal'], ['other', 'otherPaper']].map(function (k) { return '<button class="ch' + (o.kind === k[0] ? ' on' : '') + '" data-a="setO" data-v="' + f + '|kind|' + k[0] + '">' + t(k[1]) + '</button>'; }).join('') + '</div></div>';
+  if (o.fileName) h += '<div class="filechip">' + ic('file') + '<span class="ltr">' + esc(o.fileName) + '</span><button class="xbtn" style="width:28px;height:28px;font-size:12px" data-a="setO" data-v="' + f + '|fileName|" aria-label="' + t('close') + '">✕</button></div>';
+  else if (phone) h += '<div class="rg">' + [['photo', 'photo'], ['scan', 'scan'], ['file', 'fileFrom']].map(function (k) { return '<button class="r" data-a="pick" data-v="' + f + '"' + dis(off()) + '>' + ic(k[0]) + '<span class="grow">' + t(k[1]) + '</span>' + chev() + '</button>'; }).join('') + '</div>';
+  else h += '<button class="drop" data-a="pick" data-v="' + f + '"' + dis(off()) + '>' + ic('upload') + '<span>' + t('dropHere') + '</span></button>';
+  return h;
+}
+function exportPane(o, f) {
+  var c = C(o.c); var items = fileItems(c);
+  var h = off() ? '<div class="banner warn">' + ic('offline') + t('needsConn') + '</div>' : '';
+  var row = function (ok, label) { return '<div class="r">' + (ok ? '<span class="ck-met">' + ic('check') + '</span>' : '<span class="ck-miss">' + ic('missing') + '</span>') + '<div class="grow">' + label + '</div><span class="sub">' + (ok ? '' : t('missing')) + '</span></div>'; };
+  h += '<div class="rg">' + row(true, t('exSummary')) + row(true, t('statement')) + row(true, t('taxInvoices') + ' (<span class="num">' + c.docs.length + '</span>)') +
+    row(items[0].st === 'met', t('fAgreement')) + row(items[1].st === 'met', t('fProof')) + row(true, t('log') + ' (<span class="num">' + attempts(c) + '</span>)') + row(items[3].st !== 'miss', t('fWarning')) +
+    (c.file.postal ? row(true, t('postal')) : '') + '</div>';
+  h += '<div class="field" style="margin-top:12px"><span class="lbl">' + t('fileLang') + '</span><div class="segbar">' + ['he', 'ar', 'en'].map(function (L) { return '<button data-a="setO" data-v="' + f + '|flang|' + L + '" aria-pressed="' + ((o.flang || 'he') === L) + '">' + { ar: 'العربية', en: 'English', he: 'עברית' }[L] + '</button>'; }).join('') + '</div></div>';
+  h += ph('lawyer text: export disclaimer (MUT-2326)', true);
+  return h;
+}
+function settingsPane(o, f) {
+  var offs = o.offs || S.offsets.slice();
+  var h = '<div class="rg">' + offs.map(function (d, i) {
+    return '<div class="r"><span class="st-dot">' + (i + 1) + '</span><div class="grow"><div class="t">' + stName(i) + '</div><div class="sub">' + t('afterDays', daysWord(d)) + '</div></div><span class="stepper"><button data-a="offs" data-v="' + f + '|' + i + '|-1" aria-label="−1">−</button><span class="num">' + d + '</span><button data-a="offs" data-v="' + f + '|' + i + '|1" aria-label="+1">+</button></span></div>';
+  }).join('') + '</div>';
+  var on = o.auto != null ? o.auto : S.autoStart;
+  h += '<div class="rg" style="margin-top:12px"><div class="r"><div class="grow">' + t('autoStart') + '</div><button class="switch' + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '" aria-label="' + esc(t('autoStart')) + '" data-a="autoStart" data-v="' + f + '"></button></div></div>';
+  h += '<p class="small muted" style="margin-top:12px">' + ph('lawyer data: default offsets, deadlines, quiet hours (MUT-2326)') + '</p>';
+  return h;
+}
+function paneBody(o, f, phone) {
+  if (o.pane === 'step') return stepPane(o, f, phone);
+  if (o.pane === 'pause') return pausePane(o, f);
+  if (o.pane === 'log') return logPane(o, f);
+  if (o.pane === 'attach') return attachPane(o, f, phone);
+  if (o.pane === 'export') return exportPane(o, f);
+  if (o.pane === 'settings') return settingsPane(o, f);
+  var c = C(o.c);
+  var head = '<div class="between" style="margin-bottom:6px"><div>' + fmtAmt(total(c), c.cur) + ' <span class="chipx chip-over">' + t('lateBy', daysWord(daysBetween(oldestDue(c), TODAY))) + '</span></div><button class="link" data-a="openCust" data-v="' + f + '|' + c.id + '">' + t('customerPage') + ' ' + chev() + '</button></div>';
+  return offlineBannerHtml() + head + chaseCard(c, f);
+}
+function paneFoot(o, f, phone) {
+  var w = phone ? ' wide' : '';
+  var cancel = '<button class="btn sec' + w + '" data-a="paneBack" data-v="' + f + '">' + t('cancel') + '</button>';
+  var blk = f === 'd' && off();
+  if (o.pane === 'step') return stepFoot(o, f, phone);
+  if (o.pane === 'pause') return cancel + '<button class="btn' + w + '" data-a="doPause" data-v="' + f + '"' + dis(!o.reason || (o.reason === 'rPromised' && !o.until) || blk) + '>' + ph('icon: pause') + ' ' + t('pause') + '</button>';
+  if (o.pane === 'log') return cancel + '<button class="btn' + w + '" data-a="doLog" data-v="' + f + '"' + dis(blk) + '>' + t('save') + '</button>';
+  if (o.pane === 'attach') return cancel + '<button class="btn' + w + '" data-a="doAttach" data-v="' + f + '"' + dis(!o.fileName || !o.kind || off()) + '>' + ic('attach') + ' ' + t('attach') + '</button>';
+  if (o.pane === 'export') return cancel + '<button class="btn' + w + '" data-a="doExport" data-v="' + f + '"' + dis(off()) + '>' + ic('download') + ' ' + t('download') + '</button>';
+  if (o.pane === 'settings') return cancel + '<button class="btn' + w + '" data-a="doSettings" data-v="' + f + '"' + dis(blk) + '>' + t('save') + '</button>';
+  return '';
+}
+function overlayHtml(f) {
+  var o = S.ov[f]; if (!o) return '';
+  var phone = f === 'p';
+  var backBtn = o.pane && o.root ? '<button class="xbtn" data-a="paneBack" data-v="' + f + '" aria-label="' + t('back') + '"><span class="chev" style="transform:scaleX(-1)">›</span></button>' : '';
+  var title = paneTitle(o);
+  if (!phone) {
+    return '<div class="scrim" data-a="closeOv" data-v="' + f + '"></div><aside class="drawer' + (o.pane ? '' : ' mid') + '" role="dialog" aria-modal="true" aria-label="' + esc(strip(title)) + '"><div class="drawer-head">' + backBtn + '<h2>' + title + '</h2><button class="xbtn" data-a="closeOv" data-v="' + f + '" aria-label="' + t('close') + '">✕</button></div><div class="drawer-body">' + paneBody(o, f, false) + '</div>' + (o.pane ? '<div class="drawer-foot">' + paneFoot(o, f, false) + '</div>' : '') + '</aside>';
+  }
+  var full = !o.pane || o.pane === 'step';
+  return '<div class="sheet-scrim" data-a="closeOv" data-v="' + f + '"></div><div class="sheet' + (full ? ' full' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(strip(title)) + '"><div class="sheet-head">' + backBtn + '<h2>' + title + '</h2><button class="xbtn" data-a="closeOv" data-v="' + f + '" aria-label="' + t('close') + '">✕</button></div><div class="sheet-body">' + paneBody(o, f, true) + '</div>' + (o.pane ? '<div class="sheet-foot">' + paneFoot(o, f, true) + '</div>' : '') + '</div>';
+}
+
+/* ---------- Home (A) ---------- */
+function toSendItem(f, phone) {
+  var ids = homeItemIds();
+  if (!ids.length) return '';
+  var canSend = S.role !== 'accountant';
+  var xDis = f === 'd' && off();
+  var head = '<div class="todo-head">' + ic('bell') + '<b style="font-size:' + (phone ? 16 : 17) + 'px">' + t('toSend') + '</b><span class="cnt">' + ids.length + '</span>' +
+    '<button class="xdis" data-a="dismiss" data-v="' + f + '" title="' + esc(xDis ? t('needsConn') : t('hideTillTomorrow')) + '" aria-label="' + esc(t('hideTillTomorrow')) + '"' + dis(xDis) + '>' + ic('close') + '</button></div>';
+  var rows = ids.map(function (id) {
+    var c = C(id); var i = dueIdx(c); var d = stepDate(c, i);
+    var when = d === TODAY ? t('today') : fmtDate(d);
+    var label = esc(c.name) + ' · ' + stName(i) + ' · ' + when;
+    return '<div class="todo-row' + (S.focus ? ' flash' : '') + '"><button class="open" data-a="chase" data-v="' + f + '|' + id + '" aria-label="' + label + '"><div class="t ellip">' + esc(c.name) + '</div><div class="sub">' + miniTrack(c) + ' <span class="duew">' + stName(i) + ' · ' + when + '</span></div></button>' +
+      (canSend ? '<button class="btn" data-a="pane" data-v="' + f + '|' + id + '|step">' + t('send') + '</button>' : '') + '</div>';
+  }).join('');
+  var body = head + mph('D1') + (S.focus ? mph('D5') : '') + '<div>' + rows + '</div>';
+  return phone ? '<div class="card">' + body + '</div>' : '<section class="box" style="padding:10px 14px;margin-top:12px">' + body + '</section>';
+}
+function lateCard(f, phone) {
+  var ids = lateNotStarted();
+  if (!ids.length) return '';
+  var rows = ids.map(function (id) {
+    var c = C(id);
+    var acts = S.role === 'accountant' ? '' : '<div class="row-actions"><button class="link" data-a="start" data-v="' + f + '|' + id + '|row"' + dis(f === 'd' && off()) + '>' + t('startSteps') + '</button><button class="btn sec" data-a="manual" data-v="' + f + '|' + id + '">' + t('remind') + '</button></div>';
+    return '<div class="' + (phone ? 'p-row" style="padding-inline:0;flex-wrap:wrap' : 'r') + '"><div class="grow" style="flex:1;min-width:150px">' + nameBtn(c, f, 'openCust') + '<div class="sub">' + t('lateBy', daysWord(daysBetween(oldestDue(c), TODAY))) + '</div></div>' + acts + '</div>';
+  }).join('');
+  var head = '<div class="between" style="min-height:44px"><b style="font-size:' + (phone ? 16 : 17) + 'px">' + t('lateGroup') + '</b></div>';
+  return phone ? '<div class="card">' + head + rows + '</div>' : '<section class="box" style="padding:14px;margin-top:12px">' + head + '<div class="rg" style="margin-top:6px">' + rows + '</div></section>';
+}
+function fileLine(f, phone) {
+  if (S.role !== 'owner') return '';
+  var r = readyIds(); if (!r.length) return '';
+  var row = '<button class="needs-row" data-a="openCust" data-v="' + f + '|' + r[0] + '">' + ph('icon: collection-file') + '<span class="grow">' + t('filesReady') + '</span><span class="cnt">' + r.length + '</span>' + chev() + '</button>';
+  return phone ? '<div class="card" style="padding:0">' + row + '</div>' : '<section class="box" style="margin-top:12px">' + row + '</section>';
+}
+function deskHome() {
+  var body = '<h1 style="font-size:20px;margin:6px 0 4px">' + t('needsYou') + '</h1>' + toSendItem('d', false) + lateCard('d', false) + fileLine('d', false) + '<div style="margin-top:14px">' + ph(t('homeAsBuilt'), true) + '</div>';
+  return portalChrome('home') + (off() ? '<div style="padding:0 32px">' + offlineBannerHtml() + '</div>' : '') + '<div class="home-grid"><aside class="lane">' + ph(t('laneAsBuilt'), true) + '</aside><main>' + body + '</main></div>';
+}
+function phoneHome() {
+  return '<div class="p-head"><h1>' + t('home') + '</h1></div><div class="p-sec">' + offlineBannerHtml() + '<p class="lbl" style="font-weight:600">' + t('needsYou') + '</p>' + toSendItem('p', true) + lateCard('p', true) + fileLine('p', true) + ph(t('homeAsBuilt'), true) + '</div>';
+}
+
+/* ---------- To collect ---------- */
+function rowAction(c, f) {
+  if (S.role === 'accountant') return '';
+  var i = dueIdx(c);
+  if (i >= 0) return '<button class="btn" data-a="pane" data-v="' + f + '|' + c.id + '|step">' + t('send') + '</button>';
+  if (!c.seq.on && !closed(c)) return '<button class="link" data-a="start" data-v="' + f + '|' + c.id + '|row"' + dis(f === 'd' && off()) + '>' + t('startSteps') + '</button><button class="link" data-a="manual" data-v="' + f + '|' + c.id + '">' + t('remind') + '</button>';
+  return '<button class="link" data-a="chase" data-v="' + f + '|' + c.id + '">' + t('open') + ' ' + chev() + '</button>';
+}
+function deskCollect() {
+  var h = portalChrome('income') + '<div class="page">' + offlineBannerHtml() + '<h1>' + t('income') + '</h1>' + incomeTabs('d');
+  h += '<table class="tbl"><thead><tr><th>' + t('colCustomer') + '</th><th>' + t('colDocs') + '</th><th class="amt">' + t('colAmt') + '</th><th></th></tr></thead><tbody>' + ORDER.map(function (id) {
+    var c = C(id);
+    return '<tr class="' + (S.flash === id ? 'flash' : '') + '"><td>' + nameBtn(c, 'd', 'openCust') + '<div>' + stepLine(c) + '</div></td><td><div class="sub">' + c.docs.map(function (d) { return t(d.kind) + ' <span class="num">' + d.no + '</span>'; }).join(' · ') + '</div><span class="chipx chip-over">' + t('lateBy', daysWord(daysBetween(oldestDue(c), TODAY))) + '</span></td><td class="amt">' + fmtAmt(total(c), c.cur) + '</td><td><div class="row-actions">' + rowAction(c, 'd') + '</div></td></tr>';
+  }).join('') + '</tbody></table></div>';
+  return h;
+}
+function phoneCollect() {
+  var h = '<div class="p-head"><h1>' + t('income') + '</h1></div>' + incomeTabs('p') + '<div class="p-sec">' + offlineBannerHtml();
+  h += '<div class="card p-list" style="padding:0">' + ORDER.map(function (id) {
+    var c = C(id);
+    return '<div class="p-row' + (S.flash === id ? ' flash' : '') + '" style="flex-wrap:wrap"><div class="grow" style="min-width:180px"><button class="link ellip" style="padding:0;min-height:30px;color:var(--text);font-weight:600;font-size:15px;max-width:100%" data-a="openCust" data-v="p|' + id + '">' + esc(c.name) + '</button><div class="sub">' + fmtAmt(total(c), c.cur) + ' · <span class="chipx chip-over">' + t('lateBy', daysWord(daysBetween(oldestDue(c), TODAY))) + '</span></div><div>' + stepLine(c) + '</div></div><div class="row-actions">' + rowAction(c, 'p') + '</div></div>';
+  }).join('') + '</div></div>';
+  return h;
+}
+
+/* ---------- customer page: the chase card is its collection area ---------- */
+function custHead(c) {
+  return '<div class="sub" style="gap:12px">' + (c.phone ? ic('whatsapp') + ' <span class="num">' + c.phone + '</span>' : t('addMobile')) + ' · ' + (c.email ? ic('email') + ' <span class="ltr">' + c.email + '</span>' : t('addEmail')) + '</div>';
+}
+function deskCust() {
+  var c = C(S.scr.d.cust || 'rami');
+  return portalChrome('customers') + '<div class="page">' + offlineBannerHtml() + '<button class="link" style="padding:0" data-a="nav" data-v="d|customers">' + t('customers') + '</button><h1>' + esc(c.name) + '</h1>' + custHead(c) +
+    '<div class="two-col" style="margin-top:14px"><div><div class="sec-h"><h3>' + t('tabCollect') + '</h3></div>' + collectBlock(c) + '</div><div>' + chaseCard(c, 'd') + '</div></div></div>';
+}
+function phoneCust() {
+  var c = C(S.scr.p.cust || 'rami');
+  return '<div class="p-head"><button class="p-back" data-a="nav" data-v="p|customers" aria-label="' + t('back') + '"><span class="chev" style="transform:scaleX(-1)">›</span></button><h1 style="font-size:20px" class="ellip">' + esc(c.name) + '</h1></div><div class="p-sec">' + offlineBannerHtml() + custHead(c) +
+    '<p class="lbl" style="margin-top:12px">' + t('tabCollect') + '</p>' + collectBlock(c) + chaseCard(c, 'p') + '</div>';
+}
+function customersList(f) {
+  var rows = ORDER.map(function (id) { var c = C(id); return '<button class="' + (f === 'd' ? 'r' : 'p-row') + '" style="width:100%;border-inline:0;border-top:0;background:none;text-align:start" data-a="openCust" data-v="' + f + '|' + id + '"><div class="grow" style="flex:1"><div class="t">' + esc(c.name) + '</div></div><span class="chipx chip-over">' + t('overdue') + '</span>' + chev() + '</button>'; }).join('');
+  return f === 'd' ? portalChrome('customers') + '<div class="page"><h1>' + t('customers') + '</h1><div class="rg" style="max-width:640px">' + rows + '</div></div>'
+    : '<div class="p-head"><h1>' + t('customers') + '</h1></div><div class="p-sec"><div class="card" style="padding:0">' + rows + '</div></div>';
+}
+
+/* ---------- frames ---------- */
+function deskFrame() {
+  var sc = S.scr.d.screen; var inner;
+  if (sc === 'home') inner = deskHome();
+  else if (sc === 'cust') inner = deskCust();
+  else if (sc === 'customers') inner = customersList('d');
+  else inner = deskCollect();
+  var url = 'app.mtb3a.com/p/rana/' + (sc === 'cust' ? 'clients/' + (S.scr.d.cust || 'rami') : sc === 'home' ? '' : sc === 'customers' ? 'clients' : 'receivables');
+  return '<div><p class="frame-label">' + t('deskLabel') + '</p><div class="desk-wrap"><div class="desk" data-frame="d"><div class="desk-bar" dir="ltr"><i></i><i></i><i></i><span class="url">' + esc(url) + '</span></div><div class="desk-body">' + inner + overlayHtml('d') + toastHtml('d') + '</div></div></div></div>';
+}
+function phoneFrame() {
+  var sc = S.scr.p.screen; var inner, tab = 'income';
+  if (sc === 'home') { inner = phoneHome(); tab = 'home'; }
+  else if (sc === 'cust') { inner = phoneCust(); tab = 'customers'; }
+  else if (sc === 'customers') { inner = customersList('p'); tab = 'customers'; }
+  else inner = phoneCollect();
+  var push = S.push ? '<button class="push" data-a="pushTap" aria-label="push"><b>MTB3A</b>' + pushText(homeItemIds().length) + '</button>' : '';
+  var hand = S.handoff ? '<div class="handoff" role="dialog" aria-label="WhatsApp">' + ph(t('waSim')) + '<div class="bubble" dir="auto">' + esc(S.handoff) + '</div><button class="btn" data-a="handBack">' + t('backToApp') + '</button></div>' : '';
+  return '<div><p class="frame-label">' + t('phoneLabel') + '</p><div class="phone" data-frame="p"><div class="phone-status"><span>09:41</span><span>' + (off() ? '✈︎' : '5G ▮▮▮') + '</span></div><div class="phone-body">' + inner + '</div>' + phoneBar(tab) + overlayHtml('p') + toastHtml('p') + push + hand + '</div><p class="wf-note" style="max-width:390px">' + t('ipadNote') + '</p></div>';
+}
+function legendCard() {
+  return '<section class="sum-card"><h2>' + t('missingIcons') + '</h2><ul>' + MISSING_ICONS.map(function (m) { return '<li><span class="ph">[D? icon: ' + m[0] + ']</span> ' + esc(m[1]) + '</li>'; }).join('') + '</ul>' +
+    '<h2 style="margin-top:12px">Motion placeholders (moments-designer)</h2><ul>' + MOTIONS.map(function (m) { return '<li><span class="ph">[D? motion: ' + m[0] + ']</span> ' + esc(m[1]) + '</li>'; }).join('') + '</ul></section>';
+}
+function renderPage() {
+  return topBar() + '<main class="wf-main">' + metaCard() + jumpBar() + '<div class="stage">' + deskFrame() + '<div class="phones">' + phoneFrame() + '</div></div>' + legendCard() + '</main>';
+}
+function render() {
+  var root = document.documentElement;
+  root.setAttribute('dir', S.lang === 'en' ? 'ltr' : 'rtl');
+  root.setAttribute('lang', S.lang);
+  root.setAttribute('data-theme', S.theme);
+  document.getElementById('app').innerHTML = renderPage();
+}
+
+/* ---------- actions ---------- */
+function resetFlow() {
+  S.data = seedFor(S.state); Object.keys(S.data).forEach(function (k) { S.data[k].id = k; });
+  S.offsets = DEFAULT_OFFSETS.slice(); S.autoStart = false; S.role = 'owner';
+  S.scr = { d: { screen: 'home', cust: 'rami' }, p: { screen: 'home', cust: 'rami' } };
+  S.ov = { d: null, p: null }; S.toast = null; S.handoff = null; S.flash = null; S.push = false; S.focus = false;
+  S.logOpen = {}; S.fileOpen = {}; S.closeAsk = null;
+  S.dismissed = S.state === 'dismissed';
+}
+function split(v) { return String(v || '').split('|'); }
+function openPane(f, id, pane, extra) {
+  var cur = S.ov[f];
+  var root = !!(cur && cur.c === id && (!cur.pane || cur.root));
+  var o = { c: id, pane: pane, root: root };
+  if (extra) Object.keys(extra).forEach(function (k) { o[k] = extra[k]; });
+  if (pane === 'attach' && !o.kind) o.kind = 'other';
+  S.ov[f] = o; S.closeAsk = null;
+}
+function backOrClose(f) {
+  var o = S.ov[f]; if (!o) return;
+  if (o.pane && o.root) S.ov[f] = { c: o.c, pane: null, root: false };
+  else S.ov[f] = null;
+}
+var ACT = {
+  noop: function () {},
+  jump: function (v) {
+    S.ov = { d: null, p: null }; S.handoff = null; S.toast = null; S.push = false;
+    if (v === 'home' || v === 'collect') { S.scr.d.screen = v; S.scr.p.screen = v; }
+    else { S.scr.d = { screen: 'cust', cust: v }; S.scr.p = { screen: 'cust', cust: v }; }
+  },
+  nav: function (v) { var p = split(v); if (p[1] === 'expenses') return; S.ov[p[0]] = null; S.focus = false; S.scr[p[0]].screen = p[1] === 'income' ? 'collect' : p[1]; },
+  go: function (v) { var p = split(v); S.ov[p[0]] = null; S.scr[p[0]].screen = p[1]; },
+  openCust: function (v) { var p = split(v); S.ov[p[0]] = null; S.scr[p[0]] = { screen: 'cust', cust: p[1] }; },
+  chase: function (v) { var p = split(v); S.ov[p[0]] = { c: p[1], pane: null }; S.focus = false; },
+  pane: function (v) { var p = split(v); var ex = null; if (p[3] === 'letter') ex = { letter: true }; else if (p[3]) ex = { kind: p[3] }; openPane(p[0], p[1], p[2], ex); },
+  manual: function (v) { var p = split(v); S.ov[p[0]] = { c: p[1], pane: 'step', manual: true }; },
+  closeOv: function (v) { S.ov[v] = null; },
+  paneBack: function (v) { backOrClose(v); },
+  msgLang: function (v) { var p = split(v); if (S.ov[p[0]]) S.ov[p[0]].msgLang = p[1]; },
+  editMsg: function (v) { if (S.ov[v]) S.ov[v].editing = true; },
+  setO: function (v) { var p = split(v); var o = S.ov[p[0]]; if (!o) return; o[p[1]] = p[2] || null; if (p[1] === 'reason' && p[2] === 'rPromised' && !o.until) o.until = addDays(TODAY, 3); },
+  dismiss: function (v) {
+    if (v === 'd' && off()) return;
+    S.dismissed = true; S.push = false; S.focus = false;
+    showToast(v, t('toastHidden') + (v === 'p' && off() ? ' <span title="' + t('pendingSync') + '">' + ic('pending') + '</span>' : ''), { a: 'undoDismiss', v: v });
+  },
+  undoDismiss: function () { S.dismissed = false; S.toast = null; },
+  push: function () { if (homeItemIds().length) { S.push = true; S.scr.p.screen = 'customers'; S.ov.p = null; } },
+  pushTap: function () { S.push = false; S.ov.p = null; S.scr.p.screen = 'home'; S.focus = true; },
+  level: function (v) {
+    var p = split(v); var c = C(p[1]); if (c.seq.level === p[2]) return;
+    c.seq.level = p[2]; S.closeAsk = null;
+  },
+  send: function (v) {
+    var p = split(v), f = p[0], ch = p[1]; var o = S.ov[f]; if (!o) return;
+    var c = C(o.c);
+    if (ch === 'WHATSAPP' && !c.phone && !o.addNum) { o.addNum = true; return; }
+    if (ch === 'WHATSAPP' && !c.phone && o.numVal) { c.phone = o.numVal; }
+    var i = o.manual ? -1 : stepIdx(o);
+    var entry = { id: ++seq, at: NOW, ch: ch, pending: f === 'p' && off() };
+    if (o.manual) entry.kind = 'remind'; else { entry.kind = 'step'; entry.st = i; }
+    c.log.push(entry);
+    var msg = message(c, Math.max(0, i), o.msgLang || c.lang);
+    var label = entry.kind === 'step' ? stName(entry.st) : t('remindLog');
+    S.flash = c.id;
+    if (f === 'p' && ch === 'WHATSAPP') S.handoff = msg;
+    backOrClose(f);
+    showToast(f, t('toastRec', label, esc(c.name)), { a: 'undoSend', v: c.id + '|' + entry.id });
+  },
+  undoSend: function (v) { var p = split(v); var c = C(p[0]); c.log.forEach(function (x) { if (String(x.id) === p[1]) x.undone = true; }); if (p[2] === 'unpause') c.seq.paused = null; S.toast = null; },
+  handBack: function () { S.handoff = null; },
+  called: function (v) { var p = split(v); var o = S.ov[p[0]]; var root = !!(o && o.c === p[1] && (!o.pane || o.root)); S.ov[p[0]] = { c: p[1], pane: 'log', fromStep: true, root: root, ck: 'kCall' }; },
+  doLog: function (v) {
+    var o = S.ov[v]; if (!o) return; var c = C(o.c);
+    var e = { id: ++seq, at: NOW, pending: v === 'p' && off() };
+    if (o.fromStep && (o.ck || 'kCall') === 'kCall' && dueIdx(c) >= 0) { e.kind = 'step'; e.st = dueIdx(c); e.ch = 'CALL'; }
+    else { e.kind = 'contact'; e.ck = o.ck || 'kCall'; }
+    if (o.promised) { e.promised = o.promised; if (c.seq.on) c.seq.paused = { reason: 'rPromised', until: o.promised }; }
+    c.log.push(e); showToast(v, t('toastLogged'), { a: 'undoSend', v: c.id + '|' + e.id + (o.promised ? '|unpause' : '') });
+    backOrClose(v);
+  },
+  doPause: function (v) {
+    var o = S.ov[v]; if (!o) return; var c = C(o.c);
+    c.seq.paused = { reason: o.reason, until: o.reason === 'rPromised' ? o.until : null };
+    showToast(v, t('toastPaused', esc(c.name)), { a: 'resumeU', v: c.id }); backOrClose(v);
+  },
+  resumeU: function (v) { C(v).seq.paused = null; S.toast = null; },
+  resume: function (v) { var p = split(v); C(p[1]).seq.paused = null; showToast(p[0], t('toastResumed')); },
+  stop: function (v) { var p = split(v); var c = C(p[1]); c.seq.on = false; c.seq.paused = null; S.ov[p[0]] = null; showToast(p[0], t('toastStopped', esc(c.name)), { a: 'startU', v: c.id }); },
+  startU: function (v) { C(v).seq.on = true; S.toast = null; },
+  start: function (v) {
+    var p = split(v), f = p[0]; var c = C(p[1]);
+    c.seq.on = true; c.seq.paused = null; if (p[2] === 'row') c.seq.level = DEFAULT_LEVEL;
+    /* one tap: the run starts; if the friendly step is already due, its Remind sheet opens at it */
+    if (dueIdx(c) === 0) { var cur = S.ov[f]; S.ov[f] = { c: c.id, pane: 'step', root: !!(cur && cur.c === c.id) }; S.toast = null; }
+    else showToast(f, t('toastStarted', esc(c.name)), { a: 'unstart', v: c.id });
+  },
+  unstart: function (v) { C(v).seq.on = false; S.toast = null; },
+  pick: function (v) { var o = S.ov[v]; if (!o) return; o.fileName = { agreement: 'agreement-signed.pdf', proof: 'delivery-signed.jpg', postal: 'postal-receipt.jpg', other: 'whatsapp-confirmation.png' }[o.kind || 'other']; },
+  doAttach: function (v) {
+    var o = S.ov[v]; if (!o) return; var c = C(o.c);
+    if (o.kind === 'agreement') c.file.agreement = { src: 'attached', name: o.fileName };
+    else if (o.kind === 'proof') c.file.proof = { src: 'attached', name: o.fileName };
+    else if (o.kind === 'postal') c.file.postal = { name: o.fileName };
+    else c.file.other.push({ name: o.fileName });
+    showToast(v, t('toastAttached')); backOrClose(v);
+  },
+  doExport: function (v) { var o = S.ov[v]; if (!o) return; C(o.c).file.exportedAt = NOW.slice(0, 11) + '10:02'; showToast(v, t('toastDownloaded')); backOrClose(v); },
+  closeAsk: function (v) { S.closeAsk = v; },
+  closeNo: function () { S.closeAsk = null; },
+  closeYes: function (v) { var p = split(v); var c = C(p[1]); c.file.state = 'closed'; S.closeAsk = null; showToast(p[0], t('toastClosed'), { a: 'reopenU', v: c.id }); },
+  reopenU: function (v) { C(v).file.state = 'open'; S.toast = null; },
+  reopen: function (v) { var p = split(v); var c = C(p[1]); c.file.state = 'open'; c.seq.on = true; c.seq.paused = null; },
+  logToggle: function (v) { S.logOpen[v] = !S.logOpen[v]; },
+  fileToggle: function (v) { S.fileOpen[v] = !S.fileOpen[v]; },
+  offs: function (v) { var p = split(v); var o = S.ov[p[0]]; if (!o) return; o.offs = o.offs || S.offsets.slice(); var i = +p[1]; o.offs[i] = Math.max(1, Math.min(90, o.offs[i] + (+p[2]))); },
+  autoStart: function (v) { var o = S.ov[v]; if (!o) return; o.auto = !(o.auto != null ? o.auto : S.autoStart); },
+  doSettings: function (v) { var o = S.ov[v]; if (!o) return; if (o.offs) S.offsets = o.offs.slice(); if (o.auto != null) S.autoStart = o.auto; showToast(v, t('toastSaved')); backOrClose(v); }
+};
+var INP = {
+  num: function (val, el) { var f = el.getAttribute('data-v'); var o = S.ov[f]; if (o) { o.numVal = val; var b = document.querySelector('[data-frame="' + f + '"] [data-a="send"][data-v="' + f + '|WHATSAPP"]'); if (b) b.disabled = !(val && val.length >= 9); } }
+};
+function boot() {
+  var p = loadPrefs();
+  S.lang = { ar: 1, en: 1, he: 1 }[p.lang] ? p.lang : 'ar';
+  S.theme = p.theme === 'dark' ? 'dark' : 'light';
+  S.state = 'normal';
+  document.addEventListener('click', function (ev) {
+    var el = ev.target.closest ? ev.target.closest('[data-a]') : null; if (!el || el.disabled) return;
+    var a = el.getAttribute('data-a'), v = el.getAttribute('data-v');
+    if (a === 'lang') S.lang = v;
+    else if (a === 'theme') S.theme = v;
+    else if (a === 'state') { S.state = v; resetFlow(); }
+    else if (a === 'reset') resetFlow();
+    else if (a === 'toastClose') S.toast = null;
+    else if (ACT[a]) ACT[a](v, el);
+    else return;
+    savePrefs(); render();
+  });
+  document.addEventListener('input', function (ev) {
+    var el = ev.target; var k = el.getAttribute && el.getAttribute('data-in'); if (!k || !INP[k]) return;
+    INP[k](el.value, el);
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape') return;
+    if (S.closeAsk) { S.closeAsk = null; render(); return; }
+    if (['p', 'd'].some(function (f) { if (S.ov[f]) { backOrClose(f); return true; } return false; })) render();
+  });
+  resetFlow(); render();
+}
+boot();
+})();
+</script>
+</body>
+</html>

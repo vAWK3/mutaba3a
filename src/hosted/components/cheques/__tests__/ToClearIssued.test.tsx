@@ -59,7 +59,7 @@ describe('To clear, issued', () => {
     const user = userEvent.setup();
     mount();
     await user.click(await screen.findByTestId('cheque-return-c1'));
-    expect(await screen.findByText(/Cheque returned · Bill open again · /)).toBeInTheDocument();
+    expect(await screen.findByText(/Cheque returned · Bill to pay again · /)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
   });
 

@@ -24,6 +24,7 @@ function signupLink(overrides: Partial<SignupLinkRecord> = {}): SignupLinkRecord
     partnerLinkId: null,
     wantedPlan: null,
     acquisition: null,
+    consent: null,
     ...overrides,
   };
 }

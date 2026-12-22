@@ -69,6 +69,8 @@ function harness(opts: { stripeOff?: boolean; noCoupon?: boolean } = {}) {
       audit: { profileIds: [], source: 'webhook', eventId: null, requestId: null },
     });
     plan.paid.set('sub_back', 1);
+    // MUT-2318 (ADR-724): an earlier account carries the backfill's marketing yes; the offer goes only to a yes.
+    await store.consents.recordWithHistory({ userId: user.id, consentId: 'marketing_email', version: 1, choice: 'yes', source: 'existing_account', surface: 'portal', at: NOW });
     return user;
   }
   const post = (path: string, headers: Record<string, string>, body?: unknown) =>

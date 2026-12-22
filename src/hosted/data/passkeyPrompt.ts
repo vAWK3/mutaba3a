@@ -28,7 +28,10 @@ export interface SuggestionContext {
 export function passkeyOfferable(me: Me, { supported, local }: Pick<SuggestionContext, 'supported' | 'local'>): boolean {
   const prompt = me.user.passkeyPrompt;
   // MUT-596: an account with no way in of its own gets the second-way-in card instead (its password note would be untrue).
-  return supported && !local && Boolean(prompt?.due) && !me.user.closure && me.user.ownSignIn !== false;
+  // BAR-77: a linked account whose Barmajiyat passkey count is not zero (or not known) is never offered one; the server already says due: false.
+  const identity = me.user.identity;
+  const barmajiyatPasskeyKnownNone = identity === undefined || identity.passkeys === 0;
+  return supported && !local && Boolean(prompt?.due) && !me.user.closure && me.user.ownSignIn !== false && barmajiyatPasskeyKnownNone;
 }
 
 /**

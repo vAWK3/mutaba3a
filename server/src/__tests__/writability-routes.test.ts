@@ -210,7 +210,10 @@ describe('every route sits inside the matrix', () => {
     // MUT-2217 gaps: the order number suggestion (GET /v1/issuing/order-ref-suggestion; dark here, 404) makes 127.
     // MUT-2251 entity homes: one supplier (GET /v1/vendors/{vendorId}) makes 128.
     // MUT-1322: withholding tax per client (GET /v1/summaries/withholding) makes 129.
-    expect(SESSION_READS.length).toBe(129);
+    // MUT-2322: the collections reads (policy, the list; dark here, 404) and a customer's collections make 132.
+    // MUT-2323: an evidence file (GET /v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}/file) makes 133.
+    // MUT-2386: the income amounts read.
+    expect(SESSION_READS.length).toBe(134);
   });
 
   it.each(SCOPED.map((op) => [op.key, op] as const))('%s: each scope is a matrix row, granted by every principal it declares', (_key, op) => {
@@ -269,7 +272,7 @@ describe('a session on a key-only operation (hosted-portal.md §5 layer 2)', () 
   // MUT-568: issuing is switched off (404) on a profile whose owner lacks `invoicing`, as on this operator firm (its 200: routes-issuing.test.ts); MUT-1651's Without document is gated the same way.
   // MUT-642: the business lookup needs ?number=, so sent bare it is a 422 before anything else; so does the supplier-credits suggestion (a receiptId or creditId, MUT-1800).
   // MUT-507: the invoice inbox and (MUT-1297) its copies address are a Business profile's (403 PROFILE_KIND_NOT_ALLOWED on a firm; their 200: routes-income-invoices and routes-invoice-copies tests).
-  const okOn = (op: { path: string }) => (op.path === '/v1/expenses/streak' ? 409 : /^\/v1\/(issuer|issuing|issued-documents|documents-due|income\/without-document|business-papers|repeat-schedules|saved-items|pay-methods)/.test(op.path) ? 404 : op.path === '/v1/business-lookup' || op.path === '/v1/supplier-credits/suggest' ? 422 : op.path.startsWith('/v1/income-invoices') || op.path.startsWith('/v1/invoice-copies') ? 403 : 200);
+  const okOn = (op: { path: string }) => (op.path === '/v1/expenses/streak' ? 409 : /^\/v1\/(issuer|issuing|issued-documents|documents-due|income\/without-document|income\/amounts|business-papers|repeat-schedules|saved-items|pay-methods|collections)/.test(op.path) ? 404 : op.path === '/v1/business-lookup' || op.path === '/v1/supplier-credits/suggest' ? 422 : op.path.startsWith('/v1/income-invoices') || op.path.startsWith('/v1/invoice-copies') ? 403 : 200);
 
   it.each(SESSION_READS.filter((op) => !op.path.includes(':')).map((op) => [op.key, op] as const))('%s answers 200 to a session (a read row)', async (_key, op) => {
     expect((await send(h, op, as(a.org.id))).status).toBe(okOn(op));
@@ -481,8 +484,9 @@ describe('switching profiles never leaks one profile’s figures into another (a
         const res = await send(h, op, as(mine.org.id), ids);
         // MUT-339: the streak refuses a firm profile with 409 NOT_PERSONAL, before any store read. MUT-589: the move
         // preview needs ?profileId= (the target, which it reads by design), so sent bare it is a 422 before any read.
+        // MUT-2323: the evidence file's {currency} placeholder is a 422 before any read.
         // MUT-507: the invoice inbox is a business's own, so a firm gets 403 PROFILE_KIND_NOT_ALLOWED before any read.
-        expect([200, 404, ...(op.path === '/v1/expenses/streak' ? [409] : []), ...(op.path.endsWith('/move-preview') || op.path.endsWith('/convert-start') || op.path.endsWith('/issue-start') || op.path === '/v1/business-lookup' || op.path === '/v1/supplier-credits/suggest' ? [422] : []), ...(op.path.startsWith('/v1/income-invoices') || op.path.startsWith('/v1/invoice-copies') ? [403] : []), ...(op.path.startsWith('/v1/business-papers/') ? [422] : [])], op.key).toContain(res.status);
+        expect([200, 404, ...(op.path === '/v1/expenses/streak' ? [409] : []), ...(op.path.endsWith('/move-preview') || op.path.endsWith('/convert-start') || op.path.endsWith('/issue-start') || op.path === '/v1/business-lookup' || op.path === '/v1/supplier-credits/suggest' || op.path.includes('/collections/') ? [422] : []), ...(op.path.startsWith('/v1/income-invoices') || op.path.startsWith('/v1/invoice-copies') ? [403] : []), ...(op.path.startsWith('/v1/business-papers/') ? [422] : [])], op.key).toContain(res.status);
         const leaked = h.calls.filter((call) => bigintSafe(call.args).includes(theirs.org.id)).map((call) => `${call.repo}.${call.method}`);
         expect(leaked).toEqual([]);
       }

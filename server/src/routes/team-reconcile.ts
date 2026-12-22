@@ -1,0 +1,61 @@
+import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import type { AppEnv } from '../auth/middleware.js';
+import { ApiError } from '../errors.js';
+import { TEAM_MIRROR_LAG_ALERT_SECONDS, type TeamReconciler } from '../identity/team-reconciler.js';
+import type { Logger } from '../logger.js';
+import type { ErrorReporter } from '../observability/reporter.js';
+import { ErrorEnvelopeSchema } from '../schemas.js';
+
+/**
+ * BAR-78 (BAR-46, ADR-711 d3): Cloud Scheduler runs this every 5 minutes. It brings the Team service's copy of every
+ * MIRROR business to MTB3A's memberships (`team:backfill --reconcile --apply`), idempotently. Off (no reconciler) = 404
+ * after the job token. Counts and ages only; never a person or a business id. One Sentry message per run when the oldest
+ * dated change the copy was missing is older than 2 minutes.
+ */
+export const TEAM_RECONCILE_JOB_PATH = '/jobs/v1/team-reconcile';
+
+export const TeamReconcileSchema = z
+  .object({
+    dryRun: z.boolean(),
+    businesses: z.number().int().openapi({ description: 'Business profiles planned (PERSONAL profiles never are).' }),
+    inSync: z.number().int(),
+    drift: z.number().int().openapi({ description: 'Operations needed (dry run) or sent (apply).' }),
+    changed: z.number().int(),
+    seeded: z.number().int(),
+    skipped: z.number().int().openapi({ description: 'Businesses left alone: already TEAM, owner changed, or the Team service failed for them.' }),
+    oldestUnmirroredSeconds: z.number().int().nullable().openapi({ description: 'Age of the oldest dated change the copy was missing.' }),
+    undatedChanges: z.number().int().openapi({ description: 'Changes MTB3A holds no timestamp for (first seed, role change, removal).' }),
+  })
+  .openapi('TeamReconcile');
+
+const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
+
+export function teamReconcileJobRoutes(options: { reconciler: TeamReconciler | null; logger: Logger; reporter: Pick<ErrorReporter, 'captureMessage'> }): OpenAPIHono<AppEnv> {
+  const app = new OpenAPIHono<AppEnv>();
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: TEAM_RECONCILE_JOB_PATH,
+      tags: ['Sign in with Barmajiyat'],
+      summary: 'Bring the Team service copy of every MIRROR business to MTB3A (every 5 minutes; a dry run unless dryRun=false)',
+      description: 'BAR-78 (BAR-46, ADR-711 d3). Idempotent. A business already TEAM is skipped. Counts only. Sentry gets one message when the oldest dated change the copy was missing is over 120 seconds.',
+      security: [{ jobToken: [] }],
+      request: { query: z.object({ dryRun: z.enum(['true', 'false']).default('true').openapi({ description: 'false writes to the Team service; anything else is a dry run.' }) }) },
+      responses: {
+        200: { description: 'The run’s counts', content: { 'application/json': { schema: TeamReconcileSchema } } },
+        401: errorResponse('JOB_UNAUTHORIZED'),
+        404: errorResponse('This is off on this server (TEAM_RECONCILER_ENABLED)'),
+      },
+    }),
+    async (c) => {
+      if (!options.reconciler) throw new ApiError('NOT_FOUND', 'Not found');
+      const summary = await options.reconciler.run(c.req.valid('query').dryRun !== 'false');
+      options.logger.info({ job: 'team-reconcile', ...summary }, 'team reconcile');
+      if (summary.oldestUnmirroredSeconds !== null && summary.oldestUnmirroredSeconds > TEAM_MIRROR_LAG_ALERT_SECONDS) {
+        options.reporter.captureMessage('warning', 'team_mirror_lag', { oldestUnmirroredSeconds: String(summary.oldestUnmirroredSeconds) });
+      }
+      return c.json(summary, 200);
+    },
+  );
+  return app;
+}

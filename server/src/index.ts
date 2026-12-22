@@ -83,6 +83,14 @@ import { createReviewDigest, REVIEW_PAGE_PATH, scheduleReviewDigest } from './em
 import { webauthnConfigOf } from './auth/webauthn.js';
 import { pruneSecurity } from './security/attack-alerts.js';
 import { createEmailCodeClient } from './identity/email-code-client.js';
+import { createPasskeyServiceClient } from './identity/passkey-client.js';
+import { TeamClient } from './identity/team-client.js';
+import { createTeamConfirm } from './identity/team-confirm.js';
+import { createTeamReconciler } from './identity/team-reconciler.js';
+import { createTeamProfilesView } from './identity/team-profiles.js';
+import { Redis } from '@upstash/redis';
+import { createLayeredMembershipStore, createLocalMembershipStore, createTeamMembershipChecker, createUpstashMembershipStore } from './identity/team-membership.js';
+import { prismaTeamSnapshotLoader } from './identity/team-snapshot-db.js';
 import { createIdentityVerifier } from './identity/token.js';
 
 const config = loadConfig();
@@ -102,6 +110,16 @@ const reporter = createSentryReporter({
 const store = PrismaLedgerStore.connect(config.DATABASE_URL, { starterPlan: config.STARTER_PLAN, pilotEnd: config.PILOT_END, paidBusinessCaps: config.PAID_BUSINESS_CAPS, paidHardCaps: config.PAID_HARD_CAPS, onPlanLimitsError: (error) => logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'plan limits could not be read; serving the last good rows or the code values') });
 // MUT-872 (ADR-550): every budget below is counted in Upstash when it is configured (always, on production and staging),
 // so the limits hold across Cloud Run instances; it is installed before the first limiter is built.
+/** BAR-66/BAR-69: the membership cache in Upstash when configured (shared by every instance), this process as the fallback. */
+function teamProfilesViewOf(client: TeamClient) {
+  const shared = config.UPSTASH_REDIS_REST_URL && config.UPSTASH_REDIS_REST_TOKEN
+    ? createUpstashMembershipStore(new Redis({ url: config.UPSTASH_REDIS_REST_URL, token: config.UPSTASH_REDIS_REST_TOKEN, retry: false, enableTelemetry: false }))
+    : null;
+  const cache = createLayeredMembershipStore({ shared, local: createLocalMembershipStore(), onSharedError: (error) => logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'team membership cache unreachable; this instance only') });
+  const checker = createTeamMembershipChecker({ client, store: cache, pepper: config.SESSION_TOKEN_PEPPER, logger });
+  return createTeamProfilesView({ identities: store.barmajiyatIdentities, client, checker, logger });
+}
+
 const sharedRateLimits = config.UPSTASH_REDIS_REST_URL && config.UPSTASH_REDIS_REST_TOKEN
   ? createSharedRateLimits({ store: createUpstashWindowStore({ url: config.UPSTASH_REDIS_REST_URL, token: config.UPSTASH_REDIS_REST_TOKEN }), pepper: config.SESSION_TOKEN_PEPPER, logger })
   : null;
@@ -177,6 +195,8 @@ const selfService = {
   starterPlan: config.STARTER_PLAN,
   // MUT-737 (ADR-289): every verified sign-up opens at once; the review and its digest are retired.
   openSignup: config.OPEN_SIGNUP,
+  // MUT-2318 (ADR-724): the email-first sign-in and the sign-up screen with its two boxes.
+  emailFirstSignIn: config.EMAIL_FIRST_SIGN_IN,
   // MUT-1072: the doors say receipts by email is open to every paid account (stage 3).
   emailReceipts: config.EMAIL_RECEIPTS && config.EMAIL_RECEIPTS_ALL_PAID,
   // MUT-1064: the website's Books check block shows only while the books check is on and published (BOOKS_CHECK_PUBLIC).
@@ -512,6 +532,10 @@ const app = createApp({
   iqrReader: config.IQR_READER,
   // MUT-2274 (epic MUT-2005): dark unless HOW_TO_PAY, or the owner's `how_to_pay` grant.
   howToPay: config.HOW_TO_PAY,
+  // MUT-2322 (epic MUT-2321): dark unless COLLECTIONS (production refuses an unapproved country, config.ts, MUT-2326).
+  collections: config.COLLECTIONS,
+  // MUT-2314 (epic MUT-2310, ADR-726): the phone's one current profile, dark unless ONE_PROFILE.
+  oneProfile: config.ONE_PROFILE,
   // MUT-1662 (ADR-537): Won't be paid, on unless WRITE_OFF=false.
   writeOff: config.WRITE_OFF,
   // MUT-1481 (ADR-534): payment lines, dark unless PAYMENT_LINES.
@@ -533,6 +557,28 @@ const app = createApp({
   refuseKeyMoneyWrites: config.MALAFAT_REFUSE_KEY_MONEY_WRITES,
   oauthClientLocalHttp: config.OAUTH_CLIENT_LOCAL_HTTP,
   emailCode: config.EMAIL_CODE_URL && config.EMAIL_CODE_SECRET ? createEmailCodeClient({ baseUrl: config.EMAIL_CODE_URL, app: 'mtb3a', secret: config.EMAIL_CODE_SECRET }) : null,
+  // BAR-77: the passkey service (the offer's passkey count, the door's kill switch); unset = the offer is hidden for linked accounts, the door stays on.
+  passkeyService: config.PASSKEY_SERVICE_URL && config.PASSKEY_SERVICE_SECRET ? createPasskeyServiceClient({ baseUrl: config.PASSKEY_SERVICE_URL, app: 'mtb3a', secret: config.PASSKEY_SERVICE_SECRET }) : null,
+  // BAR-78: the MIRROR reconciler (every 5 minutes on the scheduler); off = the job answers 404.
+  // BAR-69: /v1/me's profile list follows the Team service (off = MTB3A's own list).
+  teamProfiles: config.TEAM_PROFILE_LIST && config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET
+    ? teamProfilesViewOf(new TeamClient({ baseUrl: config.TEAM_SERVICE_URL, app: 'mtb3a', secret: config.TEAM_SERVICE_SECRET }))
+    : null,
+  // BAR-85: team changes confirmed on the Barmajiyat page (off = /v1/team/* answers 404).
+  teamConfirm: config.TEAM_CONFIRM && config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET && config.IDENTITY_PROJECT_ID && config.IDENTITY_RETURN_URL
+    ? createTeamConfirm({
+        verifier: createIdentityVerifier({ projectId: config.IDENTITY_PROJECT_ID }),
+        team: new TeamClient({ baseUrl: config.TEAM_SERVICE_URL, app: 'mtb3a', secret: config.TEAM_SERVICE_SECRET }),
+        uidOf: async (userId) => (await store.barmajiyatIdentities.findByUser(userId))?.uid ?? null,
+        pageOrigin: config.IDENTITY_PAGE_ORIGIN,
+        returnUrl: config.IDENTITY_RETURN_URL,
+        requireStrong: config.TEAM_CONFIRM_STRONG,
+        now: () => new Date(),
+      })
+    : null,
+  teamReconciler: config.TEAM_RECONCILER_ENABLED && config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET
+    ? createTeamReconciler({ load: prismaTeamSnapshotLoader(config.DATABASE_URL), client: new TeamClient({ baseUrl: config.TEAM_SERVICE_URL, app: 'mtb3a', secret: config.TEAM_SERVICE_SECRET }), now: () => new Date() })
+    : null,
   identityVerifier: config.IDENTITY_PROJECT_ID ? createIdentityVerifier({ projectId: config.IDENTITY_PROJECT_ID }) : null,
   malafatSignIn: config.MALAFAT_SIGN_IN ? { originTemplate: config.MALAFAT_ORIGIN_TEMPLATE, clientId: config.MALAFAT_SIGN_IN_CLIENT_ID } : null,
   accountantsPerProfileMax: config.ACCOUNTANTS_PER_PROFILE_MAX,

@@ -16,7 +16,10 @@ import type { Entitlement } from '../billing/entitlement.js';
 import { ACCOUNTANT_PLAN_OFF, clientBooksSummaryOf, clientCapOf, resolveAccountantPlan, type AccountantPlan, type AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { personStanding } from '../billing/gate.js';
 import type { BusinessCapState } from '../billing/business-cap.js';
-import { currentPlanOf, FREE_PLAN, PLAN_FEATURES, planOfTier } from '../billing/plans.js';
+import { currentPlanOf, enforcedBusinessCapsOf, FREE_PLAN, PLAN_FEATURES, planOfTier } from '../billing/plans.js';
+import type { LimitsTable } from '../billing/plan-limits.js';
+import { stockLimitOf } from '../usage/caps.js';
+import type { UsagePlan } from '../usage/kinds.js';
 import { limitsOf } from '../billing/plan-limits-store.js';
 import { ownerCapForPlan } from '../billing/owner-cap.js';
 import { resolveTrialPrompt } from '../billing/trial-prompt.js';
@@ -38,7 +41,9 @@ import { clientBooksOf, withWriteLevel } from '../accountants/grants.js';
 import { officeViewOf } from '../accountants/office.js';
 import { receiptAiViewFor } from '../receipts/ai/view.js';
 import { teamRefusal, withOwnerTeamAccess, withOwnerTeamAccessOne } from '../firm.js';
-import { consentStatesFor } from '../consent/view.js';
+import { consentStatesOf } from '../consent/view.js';
+import { marketingAskDue } from '../prompts/marketing-email-ask.js';
+import { applyTeamDecision } from '../identity/team-profiles.js';
 
 /** MUT-370 (D9): `buildMe`'s `passkeysAt`: the request's clock where this server offers passkeys, else null. */
 export const passkeysClockOf = (c: Context<AppEnv>): Date | null => (c.get('passkeys') ? c.get('now')() : null);
@@ -326,6 +331,12 @@ export async function buildMe(
   pageLayoutOn = false,
   /** MUT-1322 (WITHHOLDING_TAX, ADR-710): `withholding_tax` in features. */
   withholdingTaxOn = false,
+  /** MUT-2322 (COLLECTIONS): `collections` in features, for a person with `customer_reminders`. */
+  collectionsOn = false,
+  /** MUT-2314 (ONE_PROFILE, ADR-726): `one_profile` in features. */
+  oneProfileOn = false,
+  /** MUT-2381: the request's time, for the marketing-email ask; null (a caller with no request) leaves the ask out. */
+  askAt: Date | null = null,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -386,7 +397,7 @@ export async function buildMe(
   // the caller created (MUT-182), then the caller's personal profile last. The portal opens profiles[0].
   const rank = (p: { isPersonalDefault: boolean; owned: boolean }) => (p.isPersonalDefault ? 2 : p.owned ? 1 : 0);
   profiles.sort((a, b) => rank(a) - rank(b));
-  const [ownedProfiles, termsNow, passkeyPrompt, features, clients, passkeyCount, twoFactor, consents, unreadAccountantMessages, securityAlerts] = await Promise.all([
+  const [ownedProfiles, termsNow, passkeyPrompt, features, clients, passkeyCount, twoFactor, consentAnswers, unreadAccountantMessages, securityAlerts] = await Promise.all([
     store.organizations.countOwnedBy(user.id),
     terms && termsStatus(store, user.id, terms),
     passkeysAt ? store.passkeys.promptOf(user.id) : null,
@@ -399,13 +410,16 @@ export async function buildMe(
     // MUT-710 (D8): three small reads by the person's id.
     twoFactorStateOf(store, user.id, twoFactorIssuingGate),
     // MUT-1112 (ADR-386): the person's consents with `ask`, so a client decides on this launch read (one small read).
-    consentStatesFor(store, user.id),
+    store.consents.answersOf(user.id),
     // MUT-981: unread messages from the person's accountants; none while the feature is off.
     // MUT-1711, MUT-1715: from the threads only (one grouped count), with the per-profile counts.
     accountantThreadsOn ? unreadFromThreads(store, user.id) : { total: 0, byProfile: null },
     // MUT-1151 (ADR-420): the newest unseen security alerts (one indexed read).
     store.security.unseenAlerts(user.id, SECURITY_ALERTS_SHOWN),
   ]);
+  const consents = consentStatesOf(consentAnswers);
+  // MUT-2381: from the answers just read; costs a query only for a sign-up's no of the last days.
+  const marketingAsk = askAt !== null && (await marketingAskDue(store, user.id, consentAnswers, askAt));
   // MUT-992 (ADR-395): payroll opens for the owner of a business profile, and for an accountant with an active client.
   if (payrollOn && !features.includes('payroll') && (loaded.some(({ organization, membership }) => organization.personalOwnerUserId === null && ownsProfile(organization, user.id, membership.role)) || clients?.rows.some((row) => row.status === 'active'))) {
     features.push('payroll');
@@ -503,6 +517,10 @@ export async function buildMe(
   if (listExportOn && !features.includes('list_export')) features.push('list_export');
   // MUT-2274: for everyone while HOW_TO_PAY is on; a grant already names it.
   if (howToPayOn && !features.includes('how_to_pay')) features.push('how_to_pay');
+  // MUT-2322: Collections rides on Remind, so only beside `customer_reminders` (flag or grant).
+  if (collectionsOn && features.includes('customer_reminders') && !features.includes('collections')) features.push('collections');
+  // MUT-2314 (epic MUT-2310, ADR-726): the phone's one current profile, for everyone at once.
+  if (oneProfileOn && !features.includes('one_profile')) features.push('one_profile');
   // MUT-2298 (epic MUT-2105): the page layout editors, for everyone at once.
   if (pageLayoutOn && !features.includes('page_layout')) features.push('page_layout');
   // MUT-1962 (ADR-554): one business identity, for everyone at once.
@@ -515,6 +533,10 @@ export async function buildMe(
   const ownEntitlements = billingRead ? loaded.filter(({ organization }) => profileOwnerOf(organization) === user.id).map(({ organization }) => billingRead.entitlements.get(organization.id)!) : [];
   const currentPlan = billingRead ? currentPlanOf(ownEntitlements) : null;
   const starterCap = currentPlan === FREE_PLAN ? (await limitsOf(store, billingAt ?? new Date())).starter.businesses + 1 : null;
+  // BAR-76: the plan's business count as POST /v1/profiles applies it, from the same billing read.
+  const businesses = billingRead && currentPlan && enforcedBusinessCapsOf(store.billing.paidBusinessCaps).has(currentPlan)
+    ? planBusinessesView(currentPlan as UsagePlan, await limitsOf(store, billingAt ?? new Date()), loaded.map(({ organization }) => organization).filter((o) => profileOwnerOf(o) === user.id), (id) => billingRead.entitlements.get(id)?.source === 'MALAFAT')
+    : null;
   // MUT-1013: AI receipt reading, from the same billing read (no query of its own beyond the person's row and meter).
   const receiptAi = billingRead
     ? await receiptAiViewFor(store, user.id, billingAt!, receiptAiOn, loaded.map(({ organization }) => ({ organization, entitlement: billingRead.entitlements.get(organization.id) ?? null })))
@@ -559,7 +581,9 @@ export async function buildMe(
       personalHidden: user.personalHidden === true,
     },
     profiles,
-    limits: { ownedProfiles, maxOwnedProfiles: starterCap === null ? maxOwnedProfiles : Math.min(maxOwnedProfiles, starterCap) },
+    limits: businesses
+      ? { ownedProfiles, maxOwnedProfiles: businesses.storeCap, businesses: { owned: businesses.owned, cap: businesses.cap, plan: businesses.plan } }
+      : { ownedProfiles, maxOwnedProfiles: starterCap === null ? maxOwnedProfiles : Math.min(maxOwnedProfiles, starterCap) },
     currencies: [...SUPPORTED_CURRENCIES],
     terms: termsNow,
     billingStanding: entitlements && billingGate ? personStanding([...entitlements.values()].map((e) => e.state)) : null,
@@ -575,6 +599,8 @@ export async function buildMe(
     ...(notificationsUnread !== null ? { notificationsUnread } : {}),
     // Optional in the shape so a delegated Me (delegatedMe) leaves it out; never empty while the catalog has a person-scope ask.
     ...(consents.length > 0 ? { consents } : {}),
+    // MUT-2381: present only while due; never in a delegated Me.
+    ...(marketingAsk ? { marketingEmailAsk: { due: true as const } } : {}),
     // MUT-981: only when there are some (absent = 0); never in a delegated Me.
     ...(unreadAccountantMessages.total > 0 ? { unreadAccountantMessages: unreadAccountantMessages.total } : {}),
     // MUT-1711: per profile, the accountants' messages the person has not read; present only while accountant messages are on.
@@ -596,8 +622,38 @@ export async function buildMe(
  * (sessions, device sessions, Malafat sign-in) all answer through it, so they can never disagree (MUT-1158).
  * `billingAt` is the caller's own: GET /v1/me reads it only on a billing server.
  */
-export const buildMeFor = (c: Context<AppEnv>, store: LedgerStore, user: UserRecord, terms: CurrentTerms | null, billingAt: Date | null) =>
-  buildMe(store, user, terms, billingAt, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'), c.get('accountantWrite'), c.get('supplierCredits'), c.get('paymentLines'), c.get('writeOff'), c.get('agentAccessForAll'), c.get('taxDetailsRequired'), c.get('form101'), c.get('form101SignInApp'), c.get('oneBusinessIdentity'), c.get('sectionTools'), c.get('businessTerms'), c.get('accountantRequests'), c.get('quotes'), c.get('businessHome'), c.get('issueFirst'), c.get('documentFlow'), c.get('deliveryNotes'), c.get('linkedPapers'), c.get('categorySetup'), c.get('savedItems'), c.get('customerReminders'), c.get('quoteAccept'), c.get('businessPapers'), c.get('repeatDocuments'), c.get('contactImport'), c.get('listExport'), c.get('howToPay'), c.get('pageLayout'), c.get('withholdingTax'));
+const buildMeBase = (c: Context<AppEnv>, store: LedgerStore, user: UserRecord, terms: CurrentTerms | null, billingAt: Date | null) =>
+  buildMe(store, user, terms, billingAt, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'), c.get('accountantWrite'), c.get('supplierCredits'), c.get('paymentLines'), c.get('writeOff'), c.get('agentAccessForAll'), c.get('taxDetailsRequired'), c.get('form101'), c.get('form101SignInApp'), c.get('oneBusinessIdentity'), c.get('sectionTools'), c.get('businessTerms'), c.get('accountantRequests'), c.get('quotes'), c.get('businessHome'), c.get('issueFirst'), c.get('documentFlow'), c.get('deliveryNotes'), c.get('linkedPapers'), c.get('categorySetup'), c.get('savedItems'), c.get('customerReminders'), c.get('quoteAccept'), c.get('businessPapers'), c.get('repeatDocuments'), c.get('contactImport'), c.get('listExport'), c.get('howToPay'), c.get('pageLayout'), c.get('withholdingTax'), c.get('collections'), c.get('oneProfile'), c.get('now')());
+
+/**
+ * BAR-77 (ADR-720, ADR-721): for a person with a Barmajiyat link, `identity` says how many Barmajiyat passkeys they hold
+ * (asked of the passkey service by uid) and whether the passkey door is on. An unknown count (the service is down or not
+ * configured) hides the passkey suggestion rather than risk offering one to someone who has it; the door stays on.
+ * Nothing changes for a person with no link.
+ */
+type MeBody = Awaited<ReturnType<typeof buildMeBase>>;
+export async function withIdentity(c: Context<AppEnv>, store: LedgerStore, user: UserRecord, me: MeBody): Promise<MeBody> {
+  const service = c.get('passkeyService');
+  if (!service) return me;
+  const link = await store.barmajiyatIdentities.findByUser(user.id);
+  if (!link) return me;
+  const [passkeys, passkeyDoor] = await Promise.all([service.count(link.uid), service.door()]);
+  const suppressed = passkeys === null || passkeys > 0;
+  const { passkeyPrompt } = me.user;
+  return { ...me, user: { ...me.user, ...(passkeyPrompt && suppressed ? { passkeyPrompt: { ...passkeyPrompt, due: false } } : {}), identity: { passkeys, passkeyDoor } } } as MeBody;
+}
+
+/**
+ * BAR-69: with the Team profile list on (`teamProfiles`), a person linked to Identity gets the server-merged list:
+ * TEAM businesses they were removed from leave `profiles`, and TEAM businesses without an MTB3A role come as `teamNoAccess`.
+ * BAR-77's identity facts are added after it.
+ */
+export async function buildMeFor(c: Context<AppEnv>, store: LedgerStore, user: UserRecord, terms: CurrentTerms | null, billingAt: Date | null) {
+  const base = await buildMeBase(c, store, user, terms, billingAt);
+  const view = c.get('teamProfiles');
+  const me = view ? applyTeamDecision(base, await view.decide(user.id, base.profiles.filter((p) => p.type === 'BUSINESS').map((p) => p.id))) : base;
+  return withIdentity(c, store, user, me);
+}
 
 /** MUT-1158: `agentAccess` in Me; typed nullable so a delegated Me (delegatedMe) can leave it out. */
 function agentAccessView(on: boolean): { on: boolean } | null {
@@ -639,6 +695,17 @@ function booksCheckMeAccess(entitlements: readonly Entitlement[]): 'full' | 'cou
 }
 
 /** MUT-731: the pick-your-business state, only while there is something to pick. */
+/**
+ * BAR-76: the businesses a plan counts (`planBusinessCountOf`'s rule, from profiles already read): the person's own
+ * profiles but the personal one and Malafat-covered businesses. Null where the plan has no business count.
+ */
+function planBusinessesView(plan: UsagePlan, limits: LimitsTable, own: readonly Organization[], malafat: (id: string) => boolean): { plan: UsagePlan; cap: number; owned: number; storeCap: number } | null {
+  const cap = stockLimitOf(plan, 'businesses', limits);
+  if (cap === null) return null;
+  const uncounted = own.filter((o) => o.personalOwnerUserId !== null || malafat(o.id)).length;
+  return { plan, cap, owned: own.length - uncounted, storeCap: cap + uncounted };
+}
+
 function businessesView(state: BusinessCapState | null) {
   if (!state || state.businesses.length <= state.cap) return null;
   return { cap: state.cap, active: state.active, readOnly: state.readOnly, mustChoose: state.mustChoose };

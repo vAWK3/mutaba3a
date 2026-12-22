@@ -18,7 +18,9 @@ import { ApiError } from '../errors.js';
 import type { Logger } from '../logger.js';
 import { limiterFor, type PrunableRateLimiter, type RateLimiter } from '../rate-limit.js';
 import { StateConflict } from '../repositories/memory.js';
-import type { LedgerStore, UserLocale, UserRecord, WantedPlan } from '../repositories/ports.js';
+import type { LedgerStore, SignupConsent, UserLocale, UserRecord, WantedPlan } from '../repositories/ports.js';
+import { CURRENT_TERMS, type CurrentTerms } from '../legal.js';
+import { staleTerms } from '../terms-acceptance.js';
 import { AccountRecoveryRequestSchema, DeviceSignInCodeRequestSchema, ErrorEnvelopeSchema, SelfServiceAcceptedSchema, SelfServiceDoorsSchema, SignInCodeRequestSchema, SignupRequestSchema } from '../schemas.js';
 import { DEVICE_SIGNUP_POLICY, deviceSignupLinkDigest, generateSignInCode, mailsSignInCode, SIGN_IN_CODE_POLICY, signInCodeDigest } from '../auth/sign-in-code.js';
 import { signInLinkOf } from './account-setup.js';
@@ -42,6 +44,8 @@ export interface SelfServiceOptions {
   malafatSignIn?: boolean;
   /** BAR-38: Sign in with Barmajiyat is open (an Identity verifier is configured), published on the doors. Absent = false. */
   barmajiyatSignIn?: boolean;
+  /** BAR-77: the passkey service's kill switch (false = the Passkey link is hidden). Absent = no switch, the door stays on. */
+  barmajiyatPasskeyDoor?: () => Promise<boolean>;
   /** BAR-38: the email-code service is configured, published on the doors. Absent = false. */
   barmajiyatLinkCode?: boolean;
   /** MUT-731: STARTER_PLAN, published on the doors so the landing describes the free plan only while it is on. Absent = false. */
@@ -54,6 +58,8 @@ export interface SelfServiceOptions {
   booksCheck?: boolean;
   /** MUT-1467 (ADR-470): SUPPORT_DESK_ENABLED, set by createApp from its `supportDesk`, published on the doors. Absent = false. */
   support?: boolean;
+  /** MUT-2318 (ADR-724): EMAIL_FIRST_SIGN_IN, published on the doors (the new sign-in and sign-up screens). Absent = false. */
+  emailFirstSignIn?: boolean;
   /**
    * MUT-368 (D1): this server really mails links: a mailer other than noop and a Turnstile secret. GET /v1/self-service
    * reports it, so the portal shows no door that can only fail. Absent = false. Recovery itself stays on either way.
@@ -152,6 +158,8 @@ export interface SelfServiceRouteDependencies {
   now: () => Date;
   /** MUT-580: the partner program's switches (a /join code rides the SIGNUP link). Absent = off. */
   partnerProgram?: PartnerProgramConfig;
+  /** MUT-2318: the terms a sign-up screen's `consent.termsVersion` must name. Absent = CURRENT_TERMS. */
+  terms?: CurrentTerms;
 }
 
 const SIGNUPS_PATH = '/v1/signups';
@@ -168,6 +176,12 @@ const accepted = { description: 'Accepted. The same answer for every address, wh
 
 export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHono<AppEnv> {
   const { store, settings, mailer, logger, options } = deps;
+  const terms = deps.terms ?? CURRENT_TERMS;
+  /** MUT-2318 (ADR-724): the sign-up screen's terms box names the current terms, else 409; the address plays no part. */
+  const checkedConsent = (consent: SignupConsent | undefined): SignupConsent | undefined => {
+    if (consent && consent.termsVersion !== terms.version) throw staleTerms(terms);
+    return consent;
+  };
   const clock = options.clock ?? SYSTEM_CLOCK;
   // Built on first use when not injected: the fixture screen reads the vendored lists from disk, which the portal's
   // local mode (createApp in a browser or jsdom) must never do just by composing the app. index.ts injects the
@@ -201,7 +215,7 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
     async (c) => {
       const mails = options.mailsLinks ?? false;
       c.header('Access-Control-Allow-Origin', '*');
-      return c.json({ signup: mails && options.signupEnabled, recovery: mails && (options.mailHealth ? await options.mailHealth.healthy() : true), malafatSignIn: options.malafatSignIn ?? false, barmajiyatSignIn: options.barmajiyatSignIn ?? false, barmajiyatLinkCode: options.barmajiyatLinkCode ?? false, signInCode: mails, starterPlan: options.starterPlan ?? false, openSignup: options.openSignup ?? false, deviceSignupCaptcha: deviceSignup && Boolean(options.deviceSignupCaptcha), emailReceipts: options.emailReceipts ?? false, booksCheck: options.booksCheck ?? false, support: options.support ?? false }, 200);
+      return c.json({ signup: mails && options.signupEnabled, recovery: mails && (options.mailHealth ? await options.mailHealth.healthy() : true), malafatSignIn: options.malafatSignIn ?? false, barmajiyatSignIn: options.barmajiyatSignIn ?? false, ...(options.barmajiyatSignIn && options.barmajiyatPasskeyDoor ? { barmajiyatPasskeyDoor: await options.barmajiyatPasskeyDoor() } : {}), barmajiyatLinkCode: options.barmajiyatLinkCode ?? false, signInCode: mails, starterPlan: options.starterPlan ?? false, openSignup: options.openSignup ?? false, deviceSignupCaptcha: deviceSignup && Boolean(options.deviceSignupCaptcha), emailReceipts: options.emailReceipts ?? false, booksCheck: options.booksCheck ?? false, support: options.support ?? false, emailFirstSignIn: options.emailFirstSignIn ?? false }, 200);
     },
   );
 
@@ -289,6 +303,7 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
         400: errorResponse('EMAIL_NOT_ACCEPTED: details.reason is disposable (a throwaway service) or no-mail (the domain takes no mail). Depends only on the address; nothing is sent (MUT-367)'),
         403: errorResponse('CROSS_SITE_REQUEST, or CHECK_FAILED (the Turnstile check, action "signup")'),
         404: errorResponse('NOT_FOUND: signup is not open on this server'),
+        409: errorResponse('TERMS_VERSION_STALE (MUT-2318): consent.termsVersion is not the current terms; details.current names it. Depends only on the request'),
         422: errorResponse('Validation failed'),
         429: errorResponse('RATE_LIMITED: this client or this address asked too often; details.retryAfterSeconds'),
       },
@@ -297,6 +312,7 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       const now = c.get('now')();
       const ip = await guard(c, now);
       const body = c.req.valid('json');
+      const consent = checkedConsent(body.consent);
       const email = normalizeEmail(body.email);
       await checkAndBudget(c, { ip, email, token: body.turnstileToken, action: 'signup', now });
       // MUT-367 (ADR-159 §7a): the business-email screen, for every address alike, before anything is issued. A refusal
@@ -307,14 +323,14 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       if (screened.kind === 'refused') throw new ApiError('EMAIL_NOT_ACCEPTED', 'Please use a permanent work email address', { reason: screened.reason });
       const domain = { domainClass: screened.domainClass, domainReasons: screened.reasons };
       const floorMs = options.floors.signupMs + (options.floors.screenMs ?? 0);
-      return runBranch(c, startedMs, floorMs, () => signupBranch(c, { email, locale: body.locale, now, domain, partnerCode: body.partnerCode, wantedPlan: body.wantedPlan, acquisition: sanitizeSiteAcquisition(body.acquisition) }));
+      return runBranch(c, startedMs, floorMs, () => signupBranch(c, { email, locale: body.locale, now, domain, partnerCode: body.partnerCode, wantedPlan: body.wantedPlan, acquisition: sanitizeSiteAcquisition(body.acquisition), consent }));
     },
   );
 
   /** The branch's store work; resolves to its mail, still sending, or null when it mails nothing. */
   async function signupBranch(
     c: Context<AppEnv>,
-    input: { email: string; locale: UserLocale; now: Date; domain: { domainClass: EmailDomainClass; domainReasons: string[] }; partnerCode?: string | undefined; wantedPlan?: WantedPlan | undefined; acquisition?: SiteAcquisition | null },
+    input: { email: string; locale: UserLocale; now: Date; domain: { domainClass: EmailDomainClass; domainReasons: string[] }; partnerCode?: string | undefined; wantedPlan?: WantedPlan | undefined; acquisition?: SiteAcquisition | null; consent?: SignupConsent | undefined },
   ): Promise<PendingMail | null> {
     // D15: a suppressed address gets nothing, not even a token.
     if (await store.email.isSuppressed(input.email)) return null;
@@ -346,6 +362,8 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       ...(input.wantedPlan ? { wantedPlan: input.wantedPlan } : {}),
       // MUT-2266 (ADR-703): the site page that brought the ask, enums only; the redeem copies it to the account.
       ...(input.acquisition ? { acquisition: input.acquisition } : {}),
+      // MUT-2318 (ADR-724): the screen's two boxes; the redeem records them. An existing account (above) never reaches here.
+      ...(input.consent ? { consent: input.consent } : {}),
     });
     return {
       sending: send({
@@ -462,17 +480,19 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       method: 'post',
       path: DEVICE_SIGN_IN_CODE_PATH,
       tags: ['Device sessions'],
-      summary: 'Email me a sign-in code, from the phone app (same answer for every address) (MUT-618); with partnerCode, Create an account (MUT-1044)',
+      summary: 'Email me a sign-in code, from the phone app (same answer for every address) (MUT-618); with partnerCode (MUT-1044) or consent (MUT-2330), Create an account',
       description:
         'As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. ' +
         'MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen\'s budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with. ' +
-        'MUT-1045 (ADR-378 §9): with DEVICE_SIGNUP_CAPTCHA on, a create ask also needs `turnstileToken` (action device-signup, from the portal\'s /device-check page), checked before any budget is spent (403 CHECK_FAILED). A sign-in ask never needs it.',
+        'MUT-1045 (ADR-378 §9): with DEVICE_SIGNUP_CAPTCHA on, a create ask also needs `turnstileToken` (action device-signup, from the portal\'s /device-check page), checked before any budget is spent (403 CHECK_FAILED). A sign-in ask never needs it. ' +
+        'MUT-2330 (ADR-724): `consent` without `partnerCode` is the phone\'s own sign-up: while DEVICE_SIGNUP is open it is a create ask under every guard above (captcha, the 5-a-day network budget, the domain screen, the per-domain and server-wide mail caps, the floor), and the code it mails creates the account at POST /v1/device-sessions/code with the terms and the marketing answer recorded. An address that has an account gets its ordinary sign-in code and the consent is ignored. A `consent.termsVersion` that is not the current terms is 409 TERMS_VERSION_STALE, whatever the address. DEVICE_SIGNUP closed: the ask is a plain sign-in ask.',
       security: [],
       request: { body: { required: true, content: { 'application/json': { schema: DeviceSignInCodeRequestSchema } } } },
       responses: {
         202: accepted,
         400: errorResponse('EMAIL_NOT_ACCEPTED (a create ask only): details.reason is disposable or no-mail. Depends only on the address; nothing is sent (MUT-1044)'),
         403: errorResponse('CHECK_FAILED (a create ask only, while DEVICE_SIGNUP_CAPTCHA is on): the Turnstile check, action device-signup, is missing or didn’t pass; nothing is sent (MUT-1045)'),
+        409: errorResponse('TERMS_VERSION_STALE (MUT-2318): consent.termsVersion is not the current terms; details.current names it. Depends only on the request'),
         422: signInCodeResponses[422],
         429: errorResponse('RATE_LIMITED: this client or this address asked too often; details.retryAfterSeconds. details.reason is CREATE_LIMIT when it is this network\'s 5 create asks a day (MUT-1045); the wait of any other budget carries none'),
       },
@@ -482,12 +502,16 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       const now = c.get('now')();
       const ip = await ipBudget(c, now, 'sign-in-code');
       const body = c.req.valid('json');
+      const consent = checkedConsent(body.consent);
       const email = normalizeEmail(body.email);
+      // MUT-2330 (ADR-724): a create ask is the partner's (`partnerCode`, MUT-1044) or, while DEVICE_SIGNUP is open, the
+      // phone's own sign-up (`consent`); both pass the same guards below. Neither depends on the address.
+      const createAsk = body.partnerCode !== undefined || (consent !== undefined && deviceSignup);
       // MUT-1045 (ADR-378 §9): with DEVICE_SIGNUP_CAPTCHA on, a create ask passes the bot check first, as POST
       // /v1/signups does, so a request without a passing token never spends a person's budget. A sign-in ask never reads it.
-      if (body.partnerCode !== undefined && options.deviceSignupCaptcha) await botCheck(ip, body.turnstileToken ?? '', 'device-signup');
+      if (createAsk && options.deviceSignupCaptcha) await botCheck(ip, body.turnstileToken ?? '', 'device-signup');
       await addressBudget(c, `sign-in-code:${email}`, now);
-      if (body.partnerCode === undefined) return runBranch(c, startedMs, options.floors.recoveryMs, () => signInCodeBranch({ email, locale: body.locale, now, client: 'app' }));
+      if (!createAsk) return runBranch(c, startedMs, options.floors.recoveryMs, () => signInCodeBranch({ email, locale: body.locale, now, client: 'app' }));
       // MUT-1044 (ADR-378): a create ask. Its own client-address budget and the sign-up screen, both depending only on
       // the request, then the same branch: whether this address has an account shows neither in the answer nor in its
       // timing (the floor runs from before the screen and covers its budget, as POST /v1/signups).
@@ -495,7 +519,7 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       const screenStartedMs = clock.now();
       const screened = await domainScreen().screen(email);
       if (screened.kind === 'refused') throw new ApiError('EMAIL_NOT_ACCEPTED', 'Please use a permanent email address', { reason: screened.reason });
-      const create = { partnerCode: body.partnerCode, domain: { domainClass: screened.domainClass, domainReasons: screened.reasons } };
+      const create: CreateAsk = { partnerCode: body.partnerCode, consent, domain: { domainClass: screened.domainClass, domainReasons: screened.reasons } };
       const floorMs = options.floors.recoveryMs + (options.floors.screenMs ?? 0);
       return runBranch(c, screenStartedMs, floorMs, () => signInCodeBranch({ email, locale: body.locale, now, client: 'app', create }));
     },
@@ -513,7 +537,7 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
     locale: UserLocale | undefined;
     now: Date;
     client: 'portal' | 'app';
-    create?: { partnerCode: string; domain: { domainClass: EmailDomainClass; domainReasons: string[] } };
+    create?: CreateAsk;
   }): Promise<PendingMail | null> {
     const person = await store.users.findByEmail(input.email);
     const suppressed = await store.email.isSuppressed(input.email);
@@ -530,7 +554,7 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       expiresAt,
     });
     // D1: the evidence to revisit the phone's bot check on. Never the address or the code. MUT-1044: and the create asks.
-    logger.info({ client: input.client, mailed: mails || creates, create: input.create !== undefined, creates }, 'sign_in_code.requested');
+    logger.info({ client: input.client, mailed: mails || creates, create: input.create !== undefined, creates, ...(input.create ? { kind: input.create.partnerCode !== undefined ? 'partner' : 'self' } : {}) }, 'sign_in_code.requested');
     if (creates) {
       return {
         sending: send({
@@ -590,8 +614,8 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
    * code that opens no partner link attributes nothing (dropped silently, ADR-374 §10); absent, the address's newest
    * open link hands its own on, as a second web ask does.
    */
-  async function issueDeviceSignupLink(input: { email: string; locale: UserLocale; code: string; at: Date; expiresAt: Date; create: { partnerCode: string; domain: { domainClass: EmailDomainClass; domainReasons: string[] } } }): Promise<void> {
-    const partnerLink = await linkForCode(store, deps.partnerProgram ?? PARTNER_PROGRAM_OFF, input.create.partnerCode);
+  async function issueDeviceSignupLink(input: { email: string; locale: UserLocale; code: string; at: Date; expiresAt: Date; create: CreateAsk }): Promise<void> {
+    const partnerLink = input.create.partnerCode !== undefined ? await linkForCode(store, deps.partnerProgram ?? PARTNER_PROGRAM_OFF, input.create.partnerCode) : null;
     await store.accountSetup.issueSignup({
       email: input.email,
       locale: input.locale,
@@ -600,6 +624,8 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       expiresAt: input.expiresAt,
       ...input.create.domain,
       ...(partnerLink ? { partnerLinkId: partnerLink.id } : {}),
+      // MUT-2330 (ADR-724): the phone's sign-up screen's two boxes; the code sign-in that creates the account records them.
+      ...(input.create.consent ? { consent: input.create.consent } : {}),
     });
   }
 
@@ -618,6 +644,16 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
   }
 
   return app;
+}
+
+/**
+ * A create ask (MUT-1044, MUT-2330): the partner's code when it came through a /join link, the sign-up screen's answers
+ * when the phone's own sign-up sent them (either or both), and the domain screen's verdict.
+ */
+interface CreateAsk {
+  partnerCode?: string | undefined;
+  consent?: SignupConsent | undefined;
+  domain: { domainClass: EmailDomainClass; domainReasons: string[] };
 }
 
 /** `reason` (MUT-1045): names which budget refused (`details.reason`); absent, the plain wait the other budgets answer. */

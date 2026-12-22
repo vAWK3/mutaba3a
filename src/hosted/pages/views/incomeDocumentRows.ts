@@ -1,6 +1,6 @@
-import type { Currency, IssuedDocumentListItem } from '../../api/client';
+import type { Currency, IssuedDocumentListItem, UndocumentedAmount } from '../../api/client';
 import type { IncomeDocState } from '../../data/filters';
-import { statusOf, type ChipKey } from './issuedStatus';
+import { daysOverdue, statusOf, type ChipKey } from './issuedStatus';
 
 /**
  * MUT-2030 (layout C): Income's Documents list is the issued documents that stand for an amount (`billing=true`, MUT-2069),
@@ -12,7 +12,10 @@ export type IncomeRowWord = Extract<ChipKey, 'UNPAID' | 'PARTLY_PAID' | 'PAID' |
 
 export interface IncomeDocumentRow {
   id: string;
-  docType: IssuedDocumentListItem['docType'];
+  /** Null on an entry no document stands for (`entry`). */
+  docType: IssuedDocumentListItem['docType'] | null;
+  /** MUT-2387: an Owed or Received no document stands for, with its one mark. */
+  entry?: { source: UndocumentedAmount['source']; mark: UndocumentedAmount['mark']; title: string | null };
   /** The document's number as shown (PR-0007 for a transaction invoice). */
   number: string;
   /** The receipts that paid it, shown inside its row, oldest first. */
@@ -46,6 +49,30 @@ export function incomeRow(doc: IssuedDocumentListItem, today: string): IncomeDoc
     currency: doc.currency as Currency,
     amount: doc.gross,
     left: word === 'PARTLY_PAID' && status.owed ? status.owed.amount : null,
+  };
+}
+
+const ENTRY_WORD: Record<UndocumentedAmount['state'], IncomeRowWord> = { TO_COLLECT: 'UNPAID', PARTLY_COLLECTED: 'PARTLY_PAID', COLLECTED: 'PAID' };
+
+/** MUT-2387: an amount with no document, in the list's own words; Overdue and Due are chips, as on a document. */
+export function entryRow(entry: UndocumentedAmount, today: string, noClient: string): IncomeDocumentRow {
+  const word = ENTRY_WORD[entry.state];
+  const owing = entry.state !== 'COLLECTED';
+  const chip: IncomeDocumentRow['chip'] =
+    owing && entry.overdue ? { kind: 'overdue', days: entry.dueDate ? daysOverdue(entry.dueDate, today) : 1 } : owing && entry.dueDate === today ? { kind: 'due' } : null;
+  return {
+    id: entry.id,
+    docType: null,
+    entry: { source: entry.source, mark: entry.mark, title: entry.title },
+    number: entry.number,
+    paidBy: [],
+    client: entry.client ?? noClient,
+    date: entry.date,
+    word,
+    chip,
+    currency: entry.currency,
+    amount: entry.amount,
+    left: word === 'PARTLY_PAID' ? entry.left : null,
   };
 }
 

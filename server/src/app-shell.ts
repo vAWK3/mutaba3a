@@ -1,3 +1,6 @@
+import { loggedServerEvents, type ServerEvents } from './analytics/server-events.js';
+import type { PasskeyServiceClient } from './identity/passkey-client.js';
+import type { TeamProfilesView } from './identity/team-profiles.js';
 import { validationDetails } from './auth/common-passwords.js';
 import { PeriodClosed } from './close/period.js';
 import { randomUUID } from 'node:crypto';
@@ -21,6 +24,10 @@ export interface ApiShellDependencies {
   billingGate?: boolean;
   /** MUT-370 (D9): whether this server offers passkeys (WEBAUTHN_RP_ID set). Absent = off (the portal's local mode). */
   passkeys?: boolean;
+  /** BAR-77: the passkey service client; absent = none. */
+  passkeyService?: PasskeyServiceClient | null;
+  /** BAR-77: the sink of the API's own analytics events (signed_in, passkey_sign_in_*); absent = a log line. */
+  serverEventSink?: ServerEvents;
   /** MUT-474: a dev server's owned-profile cap (QA_MAX_OWNED_PROFILES). Absent = the product limit. */
   maxOwnedProfiles?: number | undefined;
   /** MUT-559 (ACCOUNTANT_ACCESS): whether /v1/me lists `clients`. Absent = off (the portal's local mode). */
@@ -67,6 +74,8 @@ export interface ApiShellDependencies {
   customerFirstStrict?: boolean;
   /** MUT-1322 (WITHHOLDING_TAX, ADR-710): `withholding_tax` in /v1/me features; `withholding` input answers 422 while off. Absent = off. */
   withholdingTax?: boolean;
+  /** BAR-69 (TEAM_PROFILE_LIST): /v1/me's profile list merged with the Team service. Absent = off. */
+  teamProfiles?: TeamProfilesView | null;
   /** MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): `business_home` in /v1/me features and GET /v1/profiles/{id}/home. Absent = off. */
   businessHome?: boolean;
   /** MUT-2088 (ADR-640): statements are on here (BANK_STATEMENTS with OCR and attachments): Home carries the statement schedule. Absent = off. */
@@ -109,6 +118,10 @@ export interface ApiShellDependencies {
   issuedIqr?: boolean;
   /** MUT-2274 (HOW_TO_PAY): ways to pay for everyone; off, only where the owner holds the `how_to_pay` grant. Absent = off. */
   howToPay?: boolean;
+  /** MUT-2322 (COLLECTIONS): Collections, for people with customer reminders on. Absent = off. */
+  collections?: boolean;
+  /** MUT-2314 (ONE_PROFILE, epic MUT-2310, ADR-726): `one_profile` in /v1/me features; the phone keeps one app-wide current profile. Absent = off. */
+  oneProfile?: boolean;
   /** MUT-1662 (WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. Absent = ON. */
   writeOff?: boolean;
   /** MUT-1481 (PAYMENT_LINES, ADR-534): several payment lines on one issued document; off, more than one is 422 PAYMENT_LINES_OFF. Absent = off. */
@@ -182,6 +195,8 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('now', now);
     c.set('billingGate', deps.billingGate ?? false);
     c.set('passkeys', deps.passkeys ?? false);
+    c.set('passkeyService', deps.passkeyService ?? null);
+    c.set('serverEventSink', deps.serverEventSink ?? loggedServerEvents(logger));
     c.set('twoFactorIssuingGate', deps.twoFactorIssuingGate ?? false);
     c.set('invoicingForAll', deps.invoicingForAll ?? false);
     c.set('agentAccessForAll', deps.agentAccessForAll ?? false);
@@ -215,6 +230,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('sectionTools', deps.sectionTools ?? false);
     c.set('businessTerms', deps.businessTerms ?? false);
     c.set('withholdingTax', deps.withholdingTax ?? false);
+    c.set('teamProfiles', deps.teamProfiles ?? null);
     c.set('customerFirstStrict', deps.customerFirstStrict ?? false);
     c.set('businessHome', deps.businessHome ?? false);
     c.set('statements', deps.statements ?? false);
@@ -237,6 +253,8 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('listExport', deps.listExport ?? false);
     c.set('issuedIqr', deps.issuedIqr ?? false);
     c.set('howToPay', deps.howToPay ?? false);
+    c.set('collections', deps.collections ?? false);
+    c.set('oneProfile', deps.oneProfile ?? false);
     c.set('writeOff', deps.writeOff ?? true);
     c.set('serverEvents', logger);
     c.set('paymentLines', deps.paymentLines ?? false);

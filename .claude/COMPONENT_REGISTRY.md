@@ -1,3 +1,6 @@
+## ConsentBoxes, EmailFirstSignIn (MUT-2319, ADR-724)
+`src/hosted/components/ConsentBoxes.tsx`: `ConsentBoxes({ termsVersion, terms, marketing, onTerms, onMarketing, termsMissing, disabled, termsRef })`, the sign-up screen's required terms box (Terms of service and Privacy policy linked to the exact version, `TermsEnglishNote` in Hebrew) and optional marketing box (never pre-ticked); used by `EmailLinkForm` (`consentBoxes`) on `/signup` and `/join/$code`. `src/hosted/pages/auth/EmailFirstSignIn.tsx`: the email-first sign-in card (option C), a presentational body `SignInForm` drives; `SignInCodeStep` takes `otherWayLabel` and `autoSubmit` for it. Tests: `SignupConsent.test.tsx`, `EmailFirstSignIn.test.tsx`.
+
 ## PayMethodsPane, PayMethodsDrawer / WaysToPayRow, CustomerPayMethodsRow, RequestPayMethods, PayMethodIcon, PayMethods (statement page) (MUT-2276, MUT-2277)
 `src/hosted/components/payMethods/`. `PayMethodsPane({ profile })`: the business's six ways (switch, up/down order, in-place bank consent, https link, payee, hours), saved one change at a time with Undo; used by `PayMethodsDrawer` (Business details' `WaysToPayRow`) and in place inside the Remind drawer. `CustomerPayMethodsRow({ profile, customerId, customerName })`: the customer page's row and drawer (Default or Different). `RequestPayMethods({ profile, ticked, onToggle, onAdd? })`: the chip row of one send (Remind, statement Copy link). `PayMethodIcon({ kind })`: custom-set icons only (phone and office borrow the keypad and the workplace; cash and map-pin have none until Claude Design draws them). Data: `data/payMethodRules.ts` (pure), `data/payMethodQueries.ts`; events `analytics/payMethodsAnalytics.ts`. The public page's section is `pages/statement-link/PayMethods.tsx` (`PayMethodsSection`, `usePayMethods` hook in `usePayMethods.ts`, words in `payCopy.ts`, rules in `payRules.ts`). CSS `.hp-ways-*`, `.hp-way-*`, `.hp-pay-*`. Tests: `components/payMethods/__tests__/`, `pages/__tests__/PayMethodsFlows.test.tsx`, `pages/statement-link/__tests__/StatementPayMethods.test.tsx`.
 
@@ -3192,3 +3195,26 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 
 
 - **AgentExpenses** (`src/hosted/pages/review/AgentExpenses.tsx`, MUT-2236, ADR-708): To review's «Expenses from {app}» group: title · count with Confirm all, bare rows (name opens the expense drawer, date · category, amount) with Confirm and Delete (InPlaceConfirm row). Page-specific; reuse only for another before-the-books group with its own actions.
+
+## SignupMarketingStep (MUT-2378)
+`src/hosted/pages/auth/SignupMarketingStep.tsx` + `marketingAsk.ts`. The sign-up's one marketing ask: `{ email, onDone }`; CSS `.hp-signup-ask*`.
+
+## ClientMarketingRow (MUT-2337)
+`src/hosted/pages/client-books/ClientMarketingRow.tsx`. The "Client agreed to marketing emails" label and `Switch` (`.hp-desk-marketing`), used by `AddCustomerDrawer` and the unclaimed client's `CustomerDrawer`.
+
+## Collections (MUT-2324)
+- `src/hosted/components/collections/`: `ChaseCard` (one customer, one currency), `ChaseDrawer` (card and its panes in one drawer), `ChasePanes`, `PaneFooter` (a pane's buttons in the drawer footer), `CollectionTrack` (mini and full), `CollectionsNeeds` (Home item), `CollectionRowActions` (To collect rows), `CustomerCollectionsSection`, `useStartSteps`. Rules in `data/collectionRules.ts`, hooks in `data/collectionQueries.ts`.
+- `RemindPane` (in `reminders/RemindDrawer.tsx`): the Remind drawer's content, framed by the drawer or by a pane.
+
+## Show without document (MUT-2387, portal)
+- `useShowUndocumented(page, profileId, offered)` (`src/hosted/data/showUndocumented.ts`): the remembered switch and its event.
+- `ShowUndocumentedSwitch` (`components/documentFirst/`): the labelled switch beside a list's own control, inside `.hp-undoc-bar`.
+- `EntryDocumentAction` (`components/documentFirst/`): Issue document or Attach invoice for an undocumented Owed or Received, passed to `RedateDrawer` as `documentAction`.
+
+## Undocumented amounts (MUT-2386, server)
+- `income/undocumented-amounts.ts` `undocumentedAmounts` (pure) and `income/undocumented-load.ts` `undocumentedAmountsOf`: the money no document covers, each amount once.
+- `routes/issued-list-items.ts` `issuedListItems` / `documentsWithState`: the one serialization of an issued-document list row; use it for any route that returns document rows.
+
+## Collections follow-up (MUT-2389)
+- `idempotentWhenKeyed(store, operation)` (`server/src/idempotency.ts`): `idempotent` for a route whose clients may send no key.
+- `captureRowExit` (`src/lib/motion/rowExit.ts`) takes a list row as well as a table row. Read the container ref inside the effect's cleanup, not on mount.

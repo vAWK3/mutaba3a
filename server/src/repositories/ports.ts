@@ -1,3 +1,5 @@
+import type { CollectionPushLogRepository } from '../collections/push.js';
+import type { HomeDismissalRepository } from '../home/dismissals.js';
 import type { SiteAcquisition } from '../analytics/site-acquisition.js';
 import type { ContactImportRecord, ImportMapping, ImportResult } from '../contact-import/types.js';
 import type { PaidByRef } from '../issuing/billing-documents.js';
@@ -10,6 +12,7 @@ import type { SupportRepository } from '../support/records.js';
 import type { BooksCheckWindow } from '../books-check/window.js';
 import type { AccountingExportRepository } from '../accounting-export/records.js';
 import type { TaxIdentityRepository } from '../tax-identity/records.js';
+import type { CaseEvidenceRepository, CollectionCaseRepository, CollectionPolicyRepository, CollectionSequenceRepository, CollectionStage } from '../collections/records.js';
 import type { ClientRecordRepository } from '../client-records/records.js';
 import type { ReceiptAiState } from '../receipts/ai/consent.js';
 import type { ConsentChoice, ConsentSource } from '../consent/rules.js';
@@ -35,12 +38,13 @@ import type { DocumentTypeSwitches, LearnedSignals, SwitchableDocType } from '..
 import type { ConsentContactKind, ConsentState } from '../issuing/consent.js';
 import type { DeliveryCopy } from '../issuing/delivery.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
+import type { MarketingAskStep } from '../prompts/marketing-email-ask.js';
 import type { PromptAnswer, PromptPolicy, PromptState } from '../prompts/policy.js';
 import type { ReminderPrefs, ReminderPrefsPatch } from '../reminders/prefs.js';
 import type { RecapCounts } from '../billing/recap.js';
 import type { LimitedPlan, LimitField, LimitsTable, NewPlanLimitChange, PlanLimitRow } from '../billing/plan-limits.js';
 import type { PlanName } from '../billing/plans.js';
-import type { DocumentsDueInput, DocumentsPreference } from '../issuing/documents-due.js';
+import type { DocumentsDueInput, DocumentsPreference, DuePaymentInput, DueReceivableInput } from '../issuing/documents-due.js';
 import type { CancellationFacts, PaymentRequestFacts } from '../issuing/payment-request.js';
 import type { IssuedDocumentCounts, IssuedMonthCount, StatusFilter } from '../issuing/document-states.js';
 import type { IssuedSort } from '../issuing/list-filter.js';
@@ -529,14 +533,25 @@ export interface ExternalIdentityRecord {
   linkedAt: Date | null;
   /** Set when Malafat's sync stops listing the person; cleared if it lists them again. */
   removedAt: Date | null;
+  /** MUT-2375: held while the seat is pending; dropped when the seat is linked (to any account) or removed. */
+  marketingEmail: HeldMarketingEmail | null;
   createdAt: Date;
   updatedAt: Date;
+}
+
+/** MUT-2375 (ADR-728): what Malafat's screen recorded about a pending person's marketing_email, until their account is made. */
+export interface HeldMarketingEmail {
+  on: boolean;
+  askedAt: Date;
+  /** The Malafat user who asked. */
+  bySubject: string;
 }
 
 export interface MemberSyncInput {
   organizationId: string;
   tenantId: string;
-  members: ReadonlyArray<{ subject: string; email: string; role: MalafatRole }>;
+  /** MUT-2375: `marketingEmail` is held on a pending seat only; absent leaves what is held. */
+  members: ReadonlyArray<{ subject: string; email: string; role: MalafatRole; marketingEmail?: HeldMarketingEmail | undefined }>;
   at: Date;
   /** One summary row, written with the sync. */
   audit: AuditEventInput[];
@@ -1313,6 +1328,13 @@ export interface CustomerRepository {
   findByName(organizationId: string, name: string): Promise<CustomerRecord | null>;
   /** MUT-2163: the newest `limit` ACTIVE customers by `(createdAt desc, id desc)` (the business Home's recent customers). */
   listRecent(organizationId: string, limit: number): Promise<CustomerRecord[]>;
+  /**
+   * MUT-2338: the customer's own collection level (collections/records.ts `CollectionLevel`), or null = the policy's
+   * default. Not a field of CustomerRecord: it is not the customer's own form, and a device's records never carry it.
+   */
+  collectionLevelOf(organizationId: string, id: string): Promise<string | null>;
+  /** MUT-2338: last write wins; the version and `updatedAt` stay. False: not the profile's. */
+  setCollectionLevel(organizationId: string, id: string, level: string): Promise<boolean>;
 }
 
 export interface ProjectRepository {
@@ -2509,6 +2531,8 @@ export interface CreateUserInput {
    * create never leaves an account with neither a password nor a link. UniqueViolation on a duplicate digest.
    */
   setupLink?: { tokenDigest: string; purpose: PersonSetupLinkPurpose; expiresAt: Date };
+  /** MUT-2375 (ADR-728): what whoever opens the account recorded about marketing_email, in the same transaction. Absent = none. */
+  consentChange?: Omit<ConsentEventRecord, 'userId'> | null;
   at: Date;
 }
 
@@ -3128,6 +3152,14 @@ export interface SignupLinkRecord extends SetupLinkFields {
   wantedPlan: WantedPlan | null;
   /** MUT-2266 (ADR-703): the site page that brought the sign-up (validated enums); the redeem copies it to the account. */
   acquisition: SiteAcquisition | null;
+  /** MUT-2318 (ADR-724): the sign-up screen's answers; null for an ask from the older screens. */
+  consent: SignupConsent | null;
+}
+
+/** MUT-2318 (ADR-724): the sign-up screen's two boxes: the terms version agreed to, and the marketing email choice. */
+export interface SignupConsent {
+  termsVersion: string;
+  marketingEmail: boolean;
 }
 
 /** MUT-365: a paid plan and billing period chosen before the account existed. */
@@ -3165,6 +3197,8 @@ export interface RedeemSetupLinkInput {
    */
   terms: TermsAcceptanceInput;
   termsAudit: AuditEventInput[];
+  /** MUT-2377 (ADR-728): the person's own marketing_email answer from the setup page, in the same transaction. Absent = none. */
+  consentChange?: Omit<ConsentEventRecord, 'userId'> | null;
 }
 
 /** MUT-366: a SIGNUP link for an address. */
@@ -3187,6 +3221,8 @@ export interface IssueSignupLinkInput {
   wantedPlan?: WantedPlan | null;
   /** MUT-2266: the site page that brought this ask, already sanitized; never inherited, like `wantedPlan`. */
   acquisition?: SiteAcquisition | null;
+  /** MUT-2318: the sign-up screen's answers; never inherited (the newest ask is what the person agreed to). */
+  consent?: SignupConsent | null;
 }
 
 /** MUT-366: redeeming a SIGNUP link creates the account it was for. */
@@ -3220,6 +3256,11 @@ export interface RedeemSignupLinkInput {
   auditFor(created: { userId: string; personalOrganizationId: string }): AuditEventInput[];
   /** MUT-580: the new account's referral, written in the same transaction. Absent or null = none. */
   referral?: ReferralDraft | null;
+  /**
+   * MUT-2318 (ADR-724): the new account's marketing_email answer and its first history row, written in the same
+   * transaction (`userId` is the new account's). Absent = none (no answer reads as no marketing mail).
+   */
+  consentChange?: Omit<ConsentEventRecord, 'userId'> | null;
 }
 
 export interface AccountSetupRepository {
@@ -3235,9 +3276,10 @@ export interface AccountSetupRepository {
    * user is ACTIVE; then sets the password (clearing any lockout), cancels the person's other open links (MUT-366),
    * revokes every session ('password_set') and appends `audit`; a mailed link also stamps `emailVerifiedAt`. Null when the claim loses
    * (a SIGNUP link never matches here) — nothing is written; the caller reads the link again to say why.
-   * Of two concurrent redeems of one link, exactly one wins.
+   * Of two concurrent redeems of one link, exactly one wins. MUT-2377: `consentChanged` is set when `consentChange`
+   * was a change (recordWithHistory's rule).
    */
-  redeem(input: RedeemSetupLinkInput): Promise<UserRecord | null>;
+  redeem(input: RedeemSetupLinkInput): Promise<(UserRecord & { consentChanged?: true }) | null>;
   /**
    * MUT-366 (D12): one transaction, serialised per address: cancels the address's open SIGNUP links, then creates
    * this one. UniqueViolation on a duplicate digest.
@@ -4258,6 +4300,18 @@ export interface LedgerStore {
   documentNotes: IssuedDocumentNoteRepository;
   /** MUT-2043 (ADR-630): when a customer was last reminded to pay, for the business Home's overdue card. */
   customerReminders: CustomerReminderRepository;
+  /** MUT-2322 (epic MUT-2321): a profile's collection policy over the jurisdiction pack's defaults. */
+  collectionPolicies: CollectionPolicyRepository;
+  /** MUT-2341: Home items a person put away until tomorrow. */
+  homeDismissals: HomeDismissalRepository;
+  /** MUT-2339: one daily collections push per person. */
+  collectionPushLog: CollectionPushLogRepository;
+  /** MUT-2322: collection sequences, the owner's decisions per customer and currency (steps are computed from the reminder log). */
+  collectionSequences: CollectionSequenceRepository;
+  /** MUT-2323: a collection file's decisions (act, dismiss, exported, noted ready); readiness is computed. */
+  collectionCases: CollectionCaseRepository;
+  /** MUT-2323: a customer's evidence files for a collection file, on the attachments pipeline (kind CASE_EVIDENCE). */
+  caseEvidence: CaseEvidenceRepository;
   /** MUT-2083 (ADR-631): the bell's reminder events and request read receipts. */
   notifications: NotificationRepository;
   /** MUT-1740 (ADR-513 d5): Malafat's brand pack for a firm it syncs. */
@@ -5060,6 +5114,8 @@ export interface ProvisionCustomerInput {
    * transaction (no account without its trial, no trial without its account). `givenByUserId` is the accountant.
    */
   trialGrant?: { id: string; tier: BillingTierRecord; reason: string; expiresAt: Date; cohort: string | null; referredByUserId: string | null } | null;
+  /** MUT-2375 (ADR-728): the marketing_email yes the accountant recorded, in the same transaction. Absent = none. */
+  consentChange?: Omit<ConsentEventRecord, 'userId'> | null;
   /** Written in the same transaction, on the new BUSINESS profile. */
   auditFor(created: { userId: string; personalOrganizationId: string; organizationId: string; grant: AccountantGrantRecord }): AuditEventInput[];
 }
@@ -5117,6 +5173,12 @@ export interface ProvisionRepository {
    * code's digest (attempts 0, mail PENDING) and `auditFor(...)`.
    */
   reissue(input: ReissueProvisionedLinkInput): Promise<ReissueProvisionedLinkResult>;
+  /**
+   * MUT-2375 (ADR-728): the accountant records or changes the customer's marketing_email. One transaction under the
+   * customer's row lock, with `reissue`'s refusals (`not_found`, `claimed`). The person's own answer is never replaced:
+   * then nothing is written and `marketingEmail` is null.
+   */
+  recordConsent(input: { accountantUserId: string; customerUserId: string; change: Omit<ConsentEventRecord, 'userId'> }): Promise<{ kind: 'recorded'; marketingEmail: boolean | null; changed: boolean } | { kind: 'not_found' } | { kind: 'claimed' }>;
   /**
    * MUT-765: one wrong claim code on this link, counted atomically. Returns the wrong tries so far (the fifth locks
    * the code); null when the link carries no claim code or its code is already locked (nothing counted).
@@ -5189,6 +5251,8 @@ export interface ProvisionedCustomerRow {
   provisionedAt: Date;
   /** True once the customer has set a password. */
   claimed: boolean;
+  /** MUT-2375: the marketing choice on record (none = false); null once claimed or once the person answered themselves. */
+  marketingEmail: boolean | null;
   /** The business profile the accountant reads; null if it is gone. */
   profile: { id: string; name: string } | null;
   /** The newest setup link; null if there is none. */
@@ -5828,8 +5892,29 @@ export interface ConsentAnswerRecord {
   version: number;
   choice: ConsentChoice;
   source: ConsentSource;
-  surface: ConsentSurface;
+  surface: ConsentEventSurface;
   answeredAt: Date;
+}
+
+/**
+ * MUT-2318 (ADR-724): where a consent with a history was changed: a client surface, a mail's link (`email`) or the
+ * operator's pilot grant (`operator`); MUT-2375: Malafat's own screen (`malafat`). The engine's own asks only ever use the client surfaces.
+ */
+export type ConsentEventSurface = ConsentSurface | 'email' | 'operator' | 'malafat';
+
+/** MUT-2318 (ADR-724): one change of a consent that keeps a history (`consent_events`); never updated. */
+export interface ConsentEventRecord {
+  userId: string;
+  consentId: string;
+  version: number;
+  choice: ConsentChoice;
+  source: ConsentSource;
+  surface: ConsentEventSurface;
+  at: Date;
+  /** MUT-2375 (ADR-728): the person who recorded it for them; left out when they answered themselves. */
+  recordedByUserId?: string;
+  /** MUT-2375: who recorded it in another system (a Malafat subject); left out otherwise. */
+  recordedByRef?: string;
 }
 
 /** MUT-1112: one anonymous counter: how many prompt answers of one choice a consent version had on one surface. */
@@ -5855,6 +5940,16 @@ export interface ConsentRepository {
   countAnswer(input: Omit<ConsentCountRecord, 'count'>): Promise<void>;
   /** Every counter (the operator's read). */
   counts(): Promise<ConsentCountRecord[]>;
+  /**
+   * MUT-2318 (ADR-724): one change of a consent that keeps a history (marketing_email). One transaction: when the
+   * person has no answer, or it differs in version or choice, the answer row becomes this one and one history row is
+   * appended (`changed`); otherwise nothing is written (a second "off" from another link is not a change). Never counted.
+   * MUT-2375 (rules.ts `replacesAnswer`): a provisioner's record never replaces the person's own answer, and the
+   * person's own always replaces a provisioner's, the same choice included.
+   */
+  recordWithHistory(change: ConsentEventRecord): Promise<{ answer: ConsentAnswerRecord; changed: boolean }>;
+  /** MUT-2318: the person's history of one consent, oldest first. */
+  historyOf(userId: string, consentId: string): Promise<ConsentEventRecord[]>;
 }
 
 // ---- MUT-1224 (ADR-441, ADR-442): the moments ledger and the operator's switches ------------------------------------
@@ -9255,6 +9350,15 @@ export type CancelPaymentRequestResult =
   /** D18: a live invoice-receipt or receipt refers to it. */
   | { kind: 'has_documents' };
 
+/**
+ * MUT-660's due inputs with what MUT-2386's income amounts also reads of each entry, from the same rows: the written-off
+ * rest, the due date, the title, what a payment no longer holds (allocations and refunds) and the client's name.
+ */
+export interface DueInputsRecord extends DocumentsDueInput {
+  receivables: ReadonlyArray<DueReceivableInput & { writtenOffMinor: bigint; dueDate: IsoDate; title: string | null; customerName: string | null }>;
+  payments: ReadonlyArray<DuePaymentInput & { allocatedMinor: bigint; customerName: string | null }>;
+}
+
 export interface IssuedDocumentFilter {
   docType?: IssuedDocType;
   customerId?: string;
@@ -9522,7 +9626,7 @@ export interface IssuingRepository {
    * POSTED Received with no linked document, their live allocations and the Owed those reach, every client's
    * preference, and the issuer's default and dealer type (ON_PAYMENT and null with no issuer details).
    */
-  dueInputs(organizationId: string): Promise<DocumentsDueInput>;
+  dueInputs(organizationId: string): Promise<DueInputsRecord>;
   /** MUT-660: what the books split needs for these payments (`splitIncome`): their links, allocations and preferences. */
   incomeContext(organizationId: string, paymentIds: readonly string[]): Promise<IncomeContextRecord>;
   /**
@@ -9886,6 +9990,8 @@ export interface VatSweepPerson {
   email: string;
   displayName: string;
   locale: UserLocale;
+  /** MUT-2051: the category switches, so a sweep skips a person who turned its mail off. */
+  mailPrefs: MailPrefs;
 }
 
 /**
@@ -10050,6 +10156,12 @@ export interface ReminderRepository {
   /** The profile's stored prompts JSON (`organizations.prompts`); null for an unknown profile. */
   profilePromptsOf(organizationId: string): Promise<unknown>;
   /** Applies `answer` to the person's `key` under a row lock (two devices answering at once spend one show). Null for an unknown person. */
+  /**
+   * MUT-2381 (ADR-724 addendum): one step of the marketing-email ask, one transaction under the person's row lock (two
+   * devices are applied one after the other): spends the ask (`takeMarketingAskStep`) and, for an accept over the
+   * sign-up's own no, writes `change` with its history row. Null for an unknown person.
+   */
+  takeMarketingAsk(input: { userId: string; step: MarketingAskStep; at: Date; change: Omit<ConsentEventRecord, 'userId'> }): Promise<{ marketingEmail: boolean; counted: boolean; recorded: boolean; spent: boolean } | null>;
   answerUserPrompt(input: { userId: string; key: string; policy: PromptPolicy; answer: PromptAnswer; at: Date; /** MUT-1647: a windowed key's approach (spent once a window). */ approach?: string }): Promise<PromptState | null>;
   /** The same on a profile's prompts; writes `audit` in the same transaction. Null for an unknown profile. */
   answerProfilePrompt(input: { organizationId: string; key: string; policy: PromptPolicy; answer: PromptAnswer; at: Date; audit?: AuditEventInput[] }): Promise<PromptState | null>;
@@ -12714,15 +12826,24 @@ export interface CustomerReminderRepository {
   record(input: CustomerReminderInput): Promise<CustomerReminderLogRecord | null>;
   /** Marks the row undone when it is the person's own and `at` is within `windowMs` of it; the latest then falls back to the newest one left. False when it can't be. */
   undo(input: { organizationId: string; id: string; userId: string; at: Date; windowMs: number }): Promise<boolean>;
-  /** Newest first, undone rows left out; `currency` narrows. */
+  /** Newest first, undone rows left out; `currency` narrows. Sends only (SENT_REMINDER_CHANNELS). */
   history(organizationId: string, customerId: string, options: { currency?: string; limit: number }): Promise<CustomerReminderLogRecord[]>;
-  /** The latest live reminder per currency of one customer. */
+  /** The latest live reminder per currency of one customer. Sends only (SENT_REMINDER_CHANNELS). */
   lastByCurrency(organizationId: string, customerId: string): Promise<Map<string, CustomerReminderLogRecord>>;
+  /** MUT-2322: every live row of one customer in one currency, oldest first (the contact log the collection engine reads). */
+  logOf(organizationId: string, customerId: string, currency: string): Promise<CustomerReminderLogRecord[]>;
+  /** MUT-2322: the live rows recorded as steps of these sequences, oldest first, by sequence. */
+  stepsOf(organizationId: string, sequenceIds: readonly string[]): Promise<Map<string, CustomerReminderLogRecord[]>>;
 }
 
-/** MUT-2006: how a reminder went out. COPY is the person copying the text; DOCUMENT_EMAIL is the phone Home's older email. */
-export const REMINDER_CHANNELS = ['WHATSAPP', 'EMAIL', 'COPY', 'DOCUMENT_EMAIL'] as const;
+/**
+ * MUT-2006: how a reminder went out. COPY is the person copying the text; DOCUMENT_EMAIL is the phone Home's older email.
+ * MUT-2322: PHONE_CALL, IN_PERSON and LETTER are contacts the person logs by hand (no text, ever).
+ */
+export const REMINDER_CHANNELS = ['WHATSAPP', 'EMAIL', 'COPY', 'DOCUMENT_EMAIL', 'PHONE_CALL', 'IN_PERSON', 'LETTER'] as const;
 export type ReminderChannel = (typeof REMINDER_CHANNELS)[number];
+/** MUT-2322: the channels a reminder is sent through; `history` and `lastByCurrency` read only these (hand-logged contacts are in `logOf`). */
+export const SENT_REMINDER_CHANNELS = ['WHATSAPP', 'EMAIL', 'COPY', 'DOCUMENT_EMAIL'] as const satisfies readonly ReminderChannel[];
 
 export interface CustomerReminderInput {
   organizationId: string;
@@ -12735,6 +12856,11 @@ export interface CustomerReminderInput {
   receivableIds: readonly string[];
   /** MUT-2275: the live link's ways to pay, window and language before this send changed them; Undo puts them back. Absent = the send left the link alone. */
   prevLink?: PrevLinkState | null;
+  /** MUT-2322: the collection sequence this send is a step of, and its stage. Absent = not a step. */
+  sequenceId?: string | null;
+  stage?: CollectionStage | null;
+  /** MUT-2322: a LETTER sent by registered mail. */
+  registered?: boolean | null;
 }
 
 /** MUT-2275: a statement link's pay state before a reminder (a null `payMethodIds` is a link never sent with ways to pay). */
@@ -12755,6 +12881,10 @@ export interface CustomerReminderLogRecord {
   messageLanguage: string;
   remindedAt: Date;
   remindedByUserId: string | null;
+  /** MUT-2322: null for a send that was not a collection step. */
+  sequenceId: string | null;
+  stage: CollectionStage | null;
+  registered: boolean | null;
 }
 
 // ---- MUT-2083 (epic MUT-2041, ADR-631): the bell's own rows --------------------------------------------------------

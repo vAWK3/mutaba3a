@@ -70,6 +70,18 @@ export const PURGE_PROFILE_TABLES = [
   'customer_reminders',
   // MUT-2006: the history of those reminders, the same way.
   'customer_reminder_log',
+  // MUT-2322: a customer's collection sequences name the customer, so they go first (also ON DELETE CASCADE); the
+  // profile's collection policy goes with it.
+  'collection_sequences',
+  'collection_policies',
+  // MUT-2341: who put a Home item away until tomorrow (also ON DELETE CASCADE).
+  'home_dismissals',
+  // MUT-2323: a collection file's decisions and its evidence rows name the customer (also ON DELETE CASCADE); the
+  // evidence files are attachments (kind CASE_EVIDENCE), which the profile's attachments purge takes with their objects.
+  'case_evidence',
+  'collection_cases',
+  // MUT-2009: a contact import and its per-row answers name the file's people; the file is under the profile's bucket prefix.
+  'contact_imports',
   'customers',
   'vat_rates',
   'receivables',
@@ -251,6 +263,14 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   // MUT-1102 (ADR-388): the pilot-end notices sent to the person (also ON DELETE CASCADE, and with their grant's).
   'pilot_end_notices.userId': 'delete',
   'inbox_entries.userId': 'delete',
+  // MUT-2341: the person's dismissed Home items (also ON DELETE CASCADE).
+  'home_dismissals.userId': 'delete',
+  // MUT-2339: the day of the person's last collections push (also ON DELETE CASCADE).
+  'collection_push_log.userId': 'delete',
+  // BAR-38 (ADR-711): the person's link to their Barmajiyat Identity account (ON DELETE CASCADE).
+  'barmajiyat_identities.userId': 'delete',
+  // MUT-2009: who uploaded an import, on a profile that survives (SET NULL).
+  'contact_imports.createdByUserId': 'anonymize',
   'memberships.userId': 'delete',
   'passkeys.userId': 'delete',
   // MUT-780: the person's phone push tokens (also ON DELETE CASCADE).
@@ -280,6 +300,10 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'books_check_fix_alls.appliedByUserId': 'anonymize',
   // MUT-1112: the person's consent answers (also ON DELETE CASCADE); consent_counts name no one.
   'consent_answers.userId': 'delete',
+  // MUT-2318 (ADR-724): the history of the person's marketing_email answers (also ON DELETE CASCADE).
+  'consent_events.userId': 'delete',
+  // MUT-2375 (ADR-728): who recorded it for someone else (an accountant); the other person's history stays, naming no one (SET NULL).
+  'consent_events.recordedByUserId': 'anonymize',
   // MUT-1240: the person's support threads go with them (their messages cascade; also ON DELETE CASCADE). Threads an
   // operator owned, and the replies they wrote, stay without their id (SET NULL).
   // M3 (epic MUT-1238 security review): threads whose requesterEmail is the person's address go too (prisma.ts purge).
@@ -421,6 +445,13 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'customer_reminders.remindedByUserId',
   // MUT-2006: who sent a reminder; a plain id.
   'customer_reminder_log.remindedByUserId',
+  // MUT-2322: who started a collection sequence, who last changed the collection policy; plain ids.
+  'collection_sequences.startedByUserId',
+  'collection_policies.updatedByUserId',
+  // MUT-2323: who dismissed or acted on a collection file, who added evidence; plain ids.
+  'collection_cases.dismissedByUserId',
+  'collection_cases.actedByUserId',
+  'case_evidence.createdByUserId',
   // MUT-1472: who added a card or bank account; a plain id.
   'payment_accounts.createdByUserId',
   // MUT-2007: who saved an item; a plain id.

@@ -29,7 +29,7 @@ import { customersPayByTransferOf, hostedProfileFor } from '../serializers.js';
 import { withOwnerTeamAccessOne } from '../firm.js';
 import { checkedBankCode, checkedLabel } from '../payment-accounts/rules.js';
 import { assertBusinessDetailsOn, checkedNewTransfer } from '../payment-accounts/transfer.js';
-import { businessCapFor, profileOwnerCap } from '../billing/owner-cap.js';
+import { planBusinessCountOf, profileOwnerCap, type PlanBusinessCount } from '../billing/owner-cap.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
 
 /**
@@ -133,7 +133,7 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/profiles',
       tags: ['Profiles'],
       summary: 'Create a standalone profile you own',
-      description: `Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to ${MAX_OWNED_PROFILES} owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-1406: \`taxIdentity.businessType\` (and optionally \`taxIdentity.incomeTaxTrack\`) answers setup's question for a BUSINESS profile (CLIENT_IDENTITY on); a track that does not fit the type is 422 VALIDATION_FAILED, details.reason FIELD_NOT_FOR_TYPE. MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless \`carriedOver\`. MUT-787: a BUSINESS profile gives you the business role (/v1/me \`user.roles.business\`) when you don't have it. MUT-1606 (ADR-488, BUSINESS_DETAILS; 422 FEATURE_OFF while off): a BUSINESS profile may answer \`customersPayByTransfer\` and give its \`transferAccount\`, made its BANK account printed on invoices in the same transaction (the checks of POST /v1/payment-accounts).`,
+      description: `Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to ${MAX_OWNED_PROFILES} owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT), where no plan caps the person. BAR-76: where one does (Starter; Solo, Business and Firm with PAID_BUSINESS_CAPS on), the plan's business count decides instead (409 PLAN_LIMIT, details.limit businesses, \`used\` the businesses owned and \`cap\`): only businesses you created count, never a co-owned one, the personal profile or a Malafat-covered business; someone past it keeps them all and adds none. The type picks the expense categories. MUT-1406: \`taxIdentity.businessType\` (and optionally \`taxIdentity.incomeTaxTrack\`) answers setup's question for a BUSINESS profile (CLIENT_IDENTITY on); a track that does not fit the type is 422 VALIDATION_FAILED, details.reason FIELD_NOT_FOR_TYPE. MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless \`carriedOver\`. MUT-787: a BUSINESS profile gives you the business role (/v1/me \`user.roles.business\`) when you don't have it. MUT-1606 (ADR-488, BUSINESS_DETAILS; 422 FEATURE_OFF while off): a BUSINESS profile may answer \`customersPayByTransfer\` and give its \`transferAccount\`, made its BANK account printed on invoices in the same transaction (the checks of POST /v1/payment-accounts).`,
       security: SESSION_ONLY,
       middleware: [identityIdempotent(store, 'profiles.create')] as const,
       request: { headers: IdempotencyHeaderSchema, body: jsonBody(CreateProfileRequestSchema) },
@@ -152,13 +152,14 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       // MUT-731 (ADR-284): Starter includes one business beside the personal profile; a carried-over business is never
       // refused for it (Basel Q9: the extras arrive read-only and the person picks).
       // MUT-734: the paid plans' counts too, with PAID_BUSINESS_CAPS on (MUT-834: one helper, shared with the handover).
-      const businessCap = body.carriedOver ? null : await businessCapFor(store, user.id, now);
-      if (businessCap) {
-        // MUT-1722: a Malafat-covered business never counts.
-        const businesses = (await store.organizations.countOwnedBy(user.id)) - 1 - businessCap.uncounted;
-        if (businesses >= businessCap.cap) throw planLimitError({ limit: 'businesses', plan: businessCap.plan, nextPlan: nextPlanFor(businessCap.plan), canUpgrade: c.get('planCheckout'), used: businesses, cap: businessCap.cap });
-      }
-      const cap = ownedProfileCap(c);
+      // BAR-76: the plan's count replaces the flat cap for a person a plan caps (co-owned, personal and Malafat-covered
+      // profiles never count); someone over it keeps every business and adds none. The flat ceiling stays only for
+      // profiles no plan caps (PAID_BUSINESS_CAPS off on a paid plan, no plan, a carried-over business).
+      const planCount = body.carriedOver ? null : await planBusinessCountOf(store, user.id, now);
+      const refusePlan = (used: number, count: PlanBusinessCount) =>
+        planLimitError({ limit: 'businesses', plan: count.plan, nextPlan: nextPlanFor(count.plan), canUpgrade: c.get('planCheckout'), used, cap: count.cap });
+      if (planCount && planCount.owned >= planCount.cap) throw refusePlan(planCount.owned, planCount);
+      const cap = planCount ? planCount.storeCap : ownedProfileCap(c);
       const result = await store.organizations.createOwned(
         user.id,
         {
@@ -179,6 +180,8 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         { actorId: user.id, requestId: c.get('requestId') },
       );
       if (result.kind === 'limit') {
+        // A create that raced this one to the plan's count under the row lock: the same refusal as above.
+        if (planCount) throw refusePlan(result.count - (planCount.storeCap - planCount.cap), planCount);
         throw new ApiError('CONFLICT', `You already have ${result.count} profiles, the most one person can own`, { reason: 'PROFILE_LIMIT', limit: cap });
       }
       // MUT-787 (ADR-363): a business profile gives its creator the business role (the first time is kept).

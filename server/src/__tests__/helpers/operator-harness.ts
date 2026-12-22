@@ -112,6 +112,17 @@ export async function person(h: Harness) {
   return { id: created.user.id as string, email, password: created.password as string };
 }
 
+/**
+ * MUT-2318 (ADR-724): a yes to marketing_email on file, as the migration's backfill gave every account that existed
+ * before it (no answer means no marketing mail). `on: false` records a no from the person's own switch.
+ */
+export async function optIn(h: Pick<Harness, 'store' | 'clock'>, ...userIds: string[]) {
+  for (const userId of userIds) await h.store.consents.recordWithHistory({ userId, consentId: 'marketing_email', version: 1, choice: 'yes', source: 'existing_account', surface: 'portal', at: h.clock.now });
+}
+export async function optOut(h: Pick<Harness, 'store' | 'clock'>, userId: string) {
+  await h.store.consents.recordWithHistory({ userId, consentId: 'marketing_email', version: 1, choice: 'no', source: 'settings', surface: 'portal', at: h.clock.now });
+}
+
 export async function passwordSignIn(h: Harness, email: string, password: string) {
   const res = await h.app.request('/v1/sessions', json({ email, password }, SAME_ORIGIN));
   expect(res.status).toBe(201);

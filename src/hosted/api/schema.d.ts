@@ -1061,7 +1061,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in from a native app with an emailed code (returns a bearer token) (MUT-618); finishes Create an account (MUT-1044)
-         * @description Send the address and the 6-digit code from POST /v1/device-sign-in-codes. The same IP budget, throttle and lockout as the password sign-in; the session is not step-up stamped. MUT-1044 (ADR-378): a code a create ask mailed to an address with no account creates the account here (ACTIVE on Starter, the address verified, no terms recorded: GET /v1/me asks for them as for anyone whose terms are due), at most 3 a day per client address; `defaultCurrency` and `timezone` set its personal profile (ILS and Asia/Jerusalem when absent). `referred` is in the answer only then, and only while the partner program is on.
+         * @description Send the address and the 6-digit code from POST /v1/device-sign-in-codes. The same IP budget, throttle and lockout as the password sign-in; the session is not step-up stamped. MUT-1044 (ADR-378): a code a create ask mailed to an address with no account creates the account here (ACTIVE on Starter, the address verified), at most 3 a day per client address; `defaultCurrency` and `timezone` set its personal profile (ILS and Asia/Jerusalem when absent). `referred` is in the answer only then, and only while the partner program is on. MUT-2330 (ADR-724): when the ask carried the sign-up screen's `consent`, the terms it named (if still current) are recorded with the account (surface phone, client release from X-App-Build) and marketing_email as ticked (surface from X-App-Platform); otherwise no terms are recorded and GET /v1/me asks for them as for anyone whose terms are due.
          */
         post: {
             parameters: {
@@ -2682,7 +2682,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description TERMS_VERSION_STALE — acceptedTermsVersion is missing or not the current terms; details.current names it */
+                /** @description TERMS_VERSION_STALE — acceptedTermsVersion is missing or not the current terms; details.current names it. MUT-2318: a SIGNUP link whose check answered termsAccepted needs none (one sent must still be current) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2814,6 +2814,15 @@ export interface paths {
                 };
                 /** @description NOT_FOUND: signup is not open on this server */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description TERMS_VERSION_STALE (MUT-2318): consent.termsVersion is not the current terms; details.current names it. Depends only on the request */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2994,8 +3003,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Email me a sign-in code, from the phone app (same answer for every address) (MUT-618); with partnerCode, Create an account (MUT-1044)
-         * @description As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen's budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with. MUT-1045 (ADR-378 §9): with DEVICE_SIGNUP_CAPTCHA on, a create ask also needs `turnstileToken` (action device-signup, from the portal's /device-check page), checked before any budget is spent (403 CHECK_FAILED). A sign-in ask never needs it.
+         * Email me a sign-in code, from the phone app (same answer for every address) (MUT-618); with partnerCode (MUT-1044) or consent (MUT-2330), Create an account
+         * @description As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen's budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with. MUT-1045 (ADR-378 §9): with DEVICE_SIGNUP_CAPTCHA on, a create ask also needs `turnstileToken` (action device-signup, from the portal's /device-check page), checked before any budget is spent (403 CHECK_FAILED). A sign-in ask never needs it. MUT-2330 (ADR-724): `consent` without `partnerCode` is the phone's own sign-up: while DEVICE_SIGNUP is open it is a create ask under every guard above (captcha, the 5-a-day network budget, the domain screen, the per-domain and server-wide mail caps, the floor), and the code it mails creates the account at POST /v1/device-sessions/code with the terms and the marketing answer recorded. An address that has an account gets its ordinary sign-in code and the consent is ignored. A `consent.termsVersion` that is not the current terms is 409 TERMS_VERSION_STALE, whatever the address. DEVICE_SIGNUP closed: the ask is a plain sign-in ask.
          */
         post: {
             parameters: {
@@ -3030,6 +3039,15 @@ export interface paths {
                 };
                 /** @description CHECK_FAILED (a create ask only, while DEVICE_SIGNUP_CAPTCHA is on): the Turnstile check, action device-signup, is missing or didn’t pass; nothing is sent (MUT-1045) */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description TERMS_VERSION_STALE (MUT-2318): consent.termsVersion is not the current terms; details.current names it. Depends only on the request */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -4094,6 +4112,65 @@ export interface paths {
                 };
                 /** @description Validation failed */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/identity/passkey-ceremony": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The portal reports a passkey sign-in that did not finish (BAR-77)
+         * @description Sends passkey_sign_in_cancelled, passkey_sign_in_unfinished or passkey_fallback_used to analytics with a coarse browser family and nothing else: no account, no address, no token. Same-site portal calls only. 204 always, whether or not analytics is on.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PasskeyCeremonyReport"];
+                };
+            };
+            responses: {
+                /** @description Noted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -6708,7 +6785,7 @@ export interface paths {
         put?: never;
         /**
          * Create a customer’s account and business profile (an approved accountant)
-         * @description MUT-764 (accountant channel). MUT-1352 (ADR-469): with `trial` the account starts with a free trial from today (in the pilot window Business for 1..60 days, a pilot grant; after it the `plan` you choose for 1..30 days), refused with 422 VALIDATION_FAILED details.reason TRIALS_OFF, TRIAL_DAYS_RANGE (details.max), TRIAL_PLAN_REQUIRED or TRIAL_PLAN_PILOT. One call makes the customer's passwordless account, their business profile and your read-only grant (ADR-245: you view issued invoices and scanned receipts and act on nothing). The customer is mailed a setup link, valid 14 days; no response ever carries the link or its token. The 201 carries the 6-digit claim code once: tell it to the customer, who types it on the setup page; a repeat of the same Idempotency-Key returns the same account without the code. An address that already has an account makes none: you get `{ status: "exists" }` (ask the customer to share their books with you); with ACCOUNTANT_REQUESTS on (MUT-2001) it gets a connection request instead and you get `{ status: "requested" }` (the request's limits apply: 429 RATE_LIMITED with details.retryAfterSeconds). Per UTC day an approved accountant makes at most 50 accounts and at most 100 attempts on addresses that already have one (the operator can change both): beyond that 429 RATE_LIMITED, details.limit CREATE_PER_DAY or LOOKUP_PER_DAY. 403 ACCOUNTANT_NOT_APPROVED until the operator approves you. 404 while the feature is off.
+         * @description MUT-764 (accountant channel). MUT-1352 (ADR-469): with `trial` the account starts with a free trial from today (in the pilot window Business for 1..60 days, a pilot grant; after it the `plan` you choose for 1..30 days), refused with 422 VALIDATION_FAILED details.reason TRIALS_OFF, TRIAL_DAYS_RANGE (details.max), TRIAL_PLAN_REQUIRED or TRIAL_PLAN_PILOT. One call makes the customer's passwordless account, their business profile and your read-only grant (ADR-245: you view issued invoices and scanned receipts and act on nothing). The customer is mailed a setup link, valid 14 days; no response ever carries the link or its token. The 201 carries the 6-digit claim code once: tell it to the customer, who types it on the setup page; a repeat of the same Idempotency-Key returns the same account without the code. An address that already has an account makes none: you get `{ status: "exists" }` (ask the customer to share their books with you); with ACCOUNTANT_REQUESTS on (MUT-2001) it gets a connection request instead and you get `{ status: "requested" }` (the request's limits apply: 429 RATE_LIMITED with details.retryAfterSeconds). Per UTC day an approved accountant makes at most 50 accounts and at most 100 attempts on addresses that already have one (the operator can change both): beyond that 429 RATE_LIMITED, details.limit CREATE_PER_DAY or LOOKUP_PER_DAY. 403 ACCOUNTANT_NOT_APPROVED until the operator approves you. 404 while the feature is off. MUT-2375 (ADR-728): `marketingEmail` true records, with the account, that the customer told you they agree to marketing email; false or absent records nothing. No marketing mail goes out before they claim the account, and their own answer always replaces yours.
          */
         post: {
             parameters: {
@@ -7025,6 +7102,78 @@ export interface paths {
                     };
                 };
                 /** @description IDEMPOTENCY_KEY_REQUIRED, IDEMPOTENCY_KEY_REUSED, or VALIDATION_FAILED (details.reason TRIAL_DAYS_RANGE with details.max, or TRIALS_OFF) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accountant/customers/{userId}/marketing-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record what the customer told you about marketing email (MUT-2375)
+         * @description ADR-728. Only while the customer has not claimed the account. Recorded as said through you. Once the person has answered themselves nothing changes and the answer is null. Repeating a choice changes nothing, so no Idempotency-Key. Additive since 1.518.0-mut2375.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProvisionedMarketingEmailRequest"];
+                };
+            };
+            responses: {
+                /** @description The choice on record now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProvisionedMarketingEmail"];
+                    };
+                };
+                /** @description ACCOUNTANT_NOT_APPROVED, or CUSTOMER_CLAIMED: the customer has claimed the account */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No customer you created by this id, or the feature is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -10666,7 +10815,7 @@ export interface paths {
         };
         /**
          * The business Home: what needs the person, the newest documents and the accountant (MUT-2043)
-         * @description BUSINESS_HOME only (404 off). Needs you: up to 8 cards, ranked overdue → due (within 7 days) → open → nudge, then by days late or soonest, then a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type, the rest counted in `overflow`; nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. `statements` is null where statements are off. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`.
+         * @description BUSINESS_HOME only (404 off). Needs you: up to 8 cards, ranked overdue → due (within 7 days) → open → nudge, then by days late or soonest, then a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, collection_steps_due (one card with a row per due reminder; it replaced collection_step_due, which is no longer sent; absent while the caller dismissed it, POST …/home/dismissals), collection_case_ready, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type, the rest counted in `overflow`; nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. `statements` is null where statements are off. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`.
          */
         get: {
             parameters: {
@@ -10790,6 +10939,145 @@ export interface paths {
             };
         };
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/home/dismissals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a Home item away until tomorrow (MUT-2341)
+         * @description For the caller on this profile, on every device: GET …/home leaves the item out until `until` (tomorrow in the profile’s zone), steps falling due meanwhile included. Others on the profile still see it. Idempotent. Same access as GET …/home.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["HomeDismissalRequest"];
+                };
+            };
+            responses: {
+                /** @description Dismissed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HomeDismissal"];
+                    };
+                };
+                /** @description ROLE_NOT_PERMITTED: a submitter, or an accountant without a membership */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description BUSINESS_HOME or COLLECTIONS off, or no such profile for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason NOT_BUSINESS_PROFILE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/home/dismissals/{item}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Undo a Home dismissal (MUT-2341)
+         * @description The item is back on the next GET …/home. Idempotent. Same access as GET …/home.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    item: "collection_steps_due";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Undone */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description ROLE_NOT_PERMITTED: a submitter, or an accountant without a membership */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description BUSINESS_HOME or COLLECTIONS off, or no such profile for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason NOT_BUSINESS_PROFILE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -10962,6 +11250,76 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/marketing-email-ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report a step of the marketing-email ask after sign-up (MUT-2381)
+         * @description For the ask GET /v1/me `marketingEmailAsk` says is due. `shown` when the screen appears; `accept` or `decline` for the tap. Any step ends the ask for good on every device, and the first answer stands: a repeat, or another answer later, changes nothing. `accept` records the person’s yes only while their latest answer is still the no they left at sign-up; `shown` and `decline` record no consent. The server writes the moments ledger row itself, so do not report this moment to POST /v1/me/moments/events. Additive since 1.520.0-mut2381.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MarketingEmailAskRequest"];
+                };
+            };
+            responses: {
+                /** @description Whether marketing email is on now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MarketingEmailAskResponse"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED, or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -16948,6 +17306,114 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["WithoutDocumentBucket"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/income/amounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Income with the amounts no document stands for (MUT-2386)
+         * @description The documents list with `billing=true` (the same items, `paidBy` included) merged by date with the Owed and Received that have no document, each amount once. Filters mean what they mean on the documents list; newest first only; the cursor is opaque. 404 unless invoicing is on. Since 1.521.0-mut2386.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The profile the request is on; 422 PROFILE_MISMATCH when it names another. */
+                    profileId?: string;
+                    /** @description As on the documents list: unpaid (to collect, partly or wholly, overdue or not), overdue, paid. */
+                    state?: "unpaid" | "overdue" | "paid";
+                    customerId?: string;
+                    /** @description MUT-664 */
+                    currency?: components["schemas"]["Currency"] & unknown;
+                    /** @description Dated on or after: a document’s date, an Owed’s posting day, the day money was received. */
+                    from?: string;
+                    /** @description Dated on or before (as `from`). */
+                    to?: string;
+                    /** @description As on the documents list: the client’s name, the number as shown, or an amount equal to the total or to what is still to collect. */
+                    q?: string;
+                    /** @description MUT-1988: amount at least this, in `currency` (422 AMOUNT_NEEDS_CURRENCY without it; 422 AMOUNT_RANGE_INVALID above `amountMax`). */
+                    amountMin?: string;
+                    /** @description MUT-1988: amount at most this, in `currency`. */
+                    amountMax?: string;
+                    /** @description MUT-1988: `only` answers a page with `items` empty and `count` set (the rows the filters keep, capped at 9999); `limit` and `cursor` are ignored. */
+                    count?: "only";
+                    /** @description MUT-2152 (ADR-637): flow adds each item's `nextSteps` and `chain` (read for the whole page at once), while `document_flow` is on; ignored otherwise. Off by default. Since 1.461.0-mut2152. */
+                    include?: "flow";
+                    limit?: number;
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IncomeAmounts"];
                     };
                 };
                 /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
@@ -34950,7 +35416,7 @@ export interface paths {
         put?: never;
         /**
          * Create a standalone profile you own
-         * @description Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to 6 owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-1406: `taxIdentity.businessType` (and optionally `taxIdentity.incomeTaxTrack`) answers setup's question for a BUSINESS profile (CLIENT_IDENTITY on); a track that does not fit the type is 422 VALIDATION_FAILED, details.reason FIELD_NOT_FOR_TYPE. MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless `carriedOver`. MUT-787: a BUSINESS profile gives you the business role (/v1/me `user.roles.business`) when you don't have it. MUT-1606 (ADR-488, BUSINESS_DETAILS; 422 FEATURE_OFF while off): a BUSINESS profile may answer `customersPayByTransfer` and give its `transferAccount`, made its BANK account printed on invoices in the same transaction (the checks of POST /v1/payment-accounts).
+         * @description Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to 6 owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT), where no plan caps the person. BAR-76: where one does (Starter; Solo, Business and Firm with PAID_BUSINESS_CAPS on), the plan's business count decides instead (409 PLAN_LIMIT, details.limit businesses, `used` the businesses owned and `cap`): only businesses you created count, never a co-owned one, the personal profile or a Malafat-covered business; someone past it keeps them all and adds none. The type picks the expense categories. MUT-1406: `taxIdentity.businessType` (and optionally `taxIdentity.incomeTaxTrack`) answers setup's question for a BUSINESS profile (CLIENT_IDENTITY on); a track that does not fit the type is 422 VALIDATION_FAILED, details.reason FIELD_NOT_FOR_TYPE. MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless `carriedOver`. MUT-787: a BUSINESS profile gives you the business role (/v1/me `user.roles.business`) when you don't have it. MUT-1606 (ADR-488, BUSINESS_DETAILS; 422 FEATURE_OFF while off): a BUSINESS profile may answer `customersPayByTransfer` and give its `transferAccount`, made its BANK account printed on invoices in the same transaction (the checks of POST /v1/payment-accounts).
          */
         post: {
             parameters: {
@@ -38254,7 +38720,7 @@ export interface paths {
         put?: never;
         /**
          * Record that the person reminded a customer (MUT-2006)
-         * @description Writes one dated history row (who, when, channel, currency, the Owed listed, the message language) and moves the customer’s latest reminder, which Home’s 3-day hide reads. Never the message. MUT-2275: with HOW_TO_PAY, `payMethodIds` (this send’s ticks; null or absent follows the customer, then the business) and the message language are stored on the live link with a 60-day window, and Undo puts the link back; 422 PAY_METHOD_UNKNOWN, 409 BANK_SHARE_NOT_CONFIRMED for a bad tick. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off.
+         * @description Writes one dated history row (who, when, channel, currency, the Owed listed, the message language) and moves the customer’s latest reminder, which Home’s 3-day hide reads. Never the message. MUT-2275: with HOW_TO_PAY, `payMethodIds` (this send’s ticks; null or absent follows the customer, then the business) and the message language are stored on the live link with a 60-day window, and Undo puts the link back; 422 PAY_METHOD_UNKNOWN, 409 BANK_SHARE_NOT_CONFIRMED for a bad tick. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off. Send an optional `Idempotency-Key` to make a retry safe (MUT-2389): the same key and body replays the first answer and writes nothing; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED.
          */
         post: {
             parameters: {
@@ -38420,6 +38886,1650 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/collections/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The profile’s collection steps and spacing, over its country’s defaults (MUT-2322)
+         * @description Everyone on the profile reads it, accountants too. 404 while COLLECTIONS is off; 404 NOT_A_BUSINESS_PROFILE; 404 COLLECTIONS_NOT_AVAILABLE where the country has no collection rules.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The policy */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CollectionPolicy"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Replace the profile’s collection steps, spacing and auto start (MUT-2322, If-Match)
+         * @description Owners and co-owners (403 ROLE_NOT_PERMITTED otherwise). Null fields go back to the defaults. 422 STAGES_INVALID (order, each once, offsets rising). 409 VERSION_MISMATCH. Sequences already running take the new steps from their next one.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PutCollectionPolicyRequest"];
+                };
+            };
+            responses: {
+                /** @description The policy now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CollectionPolicy"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The profile’s collections: steps due, active or paused (MUT-2322)
+         * @description One row per customer and currency, oldest started first, no amounts. `due` may return fewer rows than `limit` with a `nextCursor`: keep reading. Everyone on the profile reads it, accountants too.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description due: active with a step due today or earlier (the default); active; paused; case_ready (MUT-2323): an open collection whose file is ready and not taken further. */
+                    state?: "due" | "active" | "paused" | "case_ready";
+                    limit?: number | null;
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The rows */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CollectionList"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customerId}/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A customer’s collections, per currency: what is overdue, the sequence, its next step and the contact log (MUT-2322)
+         * @description Every currency with something overdue or an open sequence. Never a message. Everyone on the profile reads it, accountants too.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    customerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The customer’s collections */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CustomerCollections"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customerId}/collections/level": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set how far a customer is chased: reminders only, or escalate (MUT-2338)
+         * @description For every currency of the customer, running collections too: lowering stops further steps after the firm one (what was sent stays), raising continues from the next step not sent. No If-Match: the last write wins. Owners and co-owners (403 ROLE_NOT_PERMITTED).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    customerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PutCollectionLevelRequest"];
+                };
+            };
+            responses: {
+                /** @description The level now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CustomerCollectionLevel"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customerId}/collections/{currency}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start chasing a late customer in one currency (MUT-2322)
+         * @description Counts the steps from the oldest overdue due day. 409 NOTHING_OVERDUE; 409 SEQUENCE_EXISTS (one open per customer and currency; `details.sequenceId`). Owners, co-owners and bookkeepers. `level` also sets the customer’s level (MUT-2338; owners and co-owners only, 403 ROLE_NOT_PERMITTED).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    customerId: string;
+                    currency: components["schemas"]["Currency"];
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["StartCollectionRequest"];
+                };
+            };
+            responses: {
+                /** @description Started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CollectionSequence"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customerId}/collections/{currency}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause a collection: disputed, promised by a day, a payment plan, or another reason (MUT-2322)
+         * @description PROMISED needs `promisedOn` (after today, within 180 days): the daily run resumes it the day after, counting from that day. Other reasons stay paused until a person resumes. 404 NO_SEQUENCE; 409 SEQUENCE_NOT_ACTIVE; 409 VERSION_MISMATCH with a stale If-Match. Owners, co-owners and bookkeepers.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The `version` you read; a stale one is 409 VERSION_MISMATCH. Optional. */
+                    "if-match"?: string;
+                };
+                path: {
+                    customerId: string;
+                    currency: components["schemas"]["Currency"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PauseCollectionRequest"];
+                };
+            };
+            responses: {
+                /** @description The sequence now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CollectionSequence"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customerId}/collections/{currency}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume a paused collection (MUT-2322)
+         * @description From the next step not yet sent. 404 NO_SEQUENCE; 409 SEQUENCE_NOT_PAUSED; 409 VERSION_MISMATCH. Owners, co-owners and bookkeepers.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The `version` you read; a stale one is 409 VERSION_MISMATCH. Optional. */
+                    "if-match"?: string;
+                };
+                path: {
+                    customerId: string;
+                    currency: components["schemas"]["Currency"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The sequence now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CollectionSequence"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customerId}/collections/{currency}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop chasing a customer in one currency (MUT-2322)
+         * @description Ends the sequence (STOPPED); a new one can be started later. 404 NO_SEQUENCE; 409 VERSION_MISMATCH. Owners, co-owners and bookkeepers. Send an optional `Idempotency-Key` to make a retry safe (MUT-2389): the same key and body replays the first answer and writes nothing; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The `version` you read; a stale one is 409 VERSION_MISMATCH. Optional. */
+                    "if-match"?: string;
+                };
+                path: {
+                    customerId: string;
+                    currency: components["schemas"]["Currency"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The sequence now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CollectionSequence"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customerId}/contact-attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log a call, a meeting or a letter with a late customer (MUT-2322)
+         * @description One contact-log row (who, when, channel, currency; never what was said). Today’s contact, while a step is due, counts as that step (or the one named in `stage`, which must be the next: 409 STAGE_NOT_NEXT). `promisedOn` pauses the active sequence until that day. Undo today’s through POST /v1/customer-reminders/{reminderId}/undo within 10 seconds. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers. Send an optional `Idempotency-Key` to make a retry safe (MUT-2389): the same key and body replays the first answer and writes nothing; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    customerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ContactAttemptRequest"];
+                };
+            };
+            responses: {
+                /** @description Logged */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContactAttemptRecorded"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customerId}/collections/{currency}/case/act": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a collection file further: chasing ends (MUT-2323)
+         * @description Records that the owner took it to a lawyer or the court; the open sequence ends (CASE). Reopen = start a new sequence. 409 NOTHING_OVERDUE. 404 CASE_NOT_AVAILABLE where the country has no collection file. Owners and co-owners (403 ROLE_NOT_PERMITTED). Send an optional `Idempotency-Key` to make a retry safe (MUT-2389): the same key and body replays the first answer and writes nothing; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    customerId: string;
+                    currency: components["schemas"]["Currency"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The collection file now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CollectionFile"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customerId}/collections/{currency}/case/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss a collection file for some days (MUT-2323)
+         * @description Off Home and the ready list until `days` from today (1–365); it comes back on that day if still ready. Owners and co-owners.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    customerId: string;
+                    currency: components["schemas"]["Currency"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DismissCollectionFileRequest"];
+                };
+            };
+            responses: {
+                /** @description The collection file now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CollectionFile"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customerId}/collections/{currency}/case/evidence/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start an evidence file upload for a collection file (MUT-2323)
+         * @description PDF, JPEG, PNG or HEIC up to 15 MB. PUT the bytes to upload.url, then POST …/case/evidence/{evidenceId}/complete. `forAllCurrencies`: it counts in every currency (an agreement usually does). Private: never shared by a link. Owners and co-owners.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    customerId: string;
+                    currency: components["schemas"]["Currency"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CollectionEvidenceUploadRequest"];
+                };
+            };
+            responses: {
+                /** @description Started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CollectionEvidenceUpload"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish an evidence file upload (MUT-2323)
+         * @description Verifies the object (422 UPLOAD_INCOMPLETE or UPLOAD_MISMATCH, its first bytes against the declared type) and queues its scan; it counts once clean. Idempotent. Owners and co-owners.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    customerId: string;
+                    currency: components["schemas"]["Currency"];
+                    evidenceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Uploaded */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CollectionFileEvidence"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an evidence file (MUT-2323)
+         * @description It stops counting at once; the file is deleted after 30 days by the daily run. Owners and co-owners.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    customerId: string;
+                    currency: components["schemas"]["Currency"];
+                    evidenceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open an evidence file (MUT-2323)
+         * @description A signed link for 120 seconds, once scanned and clean (409 FILE_NOT_READY before). Owners, co-owners, bookkeepers and accountants.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    customerId: string;
+                    currency: components["schemas"]["Currency"];
+                    evidenceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The link */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CollectionEvidenceDownload"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customerId}/collections/{currency}/case-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Download the collection file: summary, statement, documents and evidence in one ZIP (MUT-2333)
+         * @description Streams `case-<customer id prefix>-<currency>.zip`: `case-summary.pdf` (the parties, what is owed in this currency, the contact log, the checklist), `statement.pdf`, a signed copy of each overdue entry's issued document under `documents/`, and the evidence files scanned clean under `evidence/`. Never stored. At most 50 files and 40 MB (413 PAYLOAD_TOO_LARGE, reason CASE_FILE_TOO_LARGE); 10 per person per hour (429). 409 NOTHING_OVERDUE. 503 SIGNING_NOT_CONFIGURED or SIGNING_UNAVAILABLE when a document cannot be signed. Owners and co-owners (403 for others, accountants too). POST: it records the export.
+         */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description The PDFs’ language. Default: ar. */
+                    language?: "ar" | "he" | "en";
+                };
+                header?: never;
+                path: {
+                    customerId: string;
+                    currency: components["schemas"]["Currency"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The ZIP */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/zip": string;
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CASE_FILE_TOO_LARGE */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customerId}/collections/{currency}/letter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The final or pre-legal step as a printed letter (MUT-2333)
+         * @description A PDF on the business’s letterhead: the date, the customer, the step’s wording with the amount owed in this currency, the oldest due day and the pay-by day (today plus the step’s days), and room for a signature. No statement link (paper). Records nothing: log the letter as a contact when it is sent. 409 NOTHING_OVERDUE; 409 STAGE_NOT_IN_POLICY when the profile’s steps or the customer’s level (MUT-2338) leave it out. Owners, co-owners and bookkeepers.
+         */
+        get: {
+            parameters: {
+                query: {
+                    stage: "final" | "prelegal";
+                    language?: "ar" | "he" | "en";
+                };
+                header?: never;
+                path: {
+                    customerId: string;
+                    currency: components["schemas"]["Currency"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The letter */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": string;
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -41677,7 +43787,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT; `details.reason` is PLAN_CHECKOUT_OFF, NOT_SUBSCRIBED (use Checkout), SAME_PLAN, PAUSED, PAST_DUE, CANCELLING, SCHEDULE_PENDING (undo it first), LEGACY_PLAN (Freelancer and founder plans move with MUT-707), PRICES_NOT_SET, PREVIEW_EXPIRED (preview again), AMOUNT_CHANGED (nothing charged), PAYMENT_FAILED (the plan stays as it was), or NOTHING_SCHEDULED (undo) */
+                /** @description CONFLICT; `details.reason` is PLAN_CHECKOUT_OFF, NOT_SUBSCRIBED (use Checkout), SAME_PLAN, PAUSED, PAST_DUE, CANCELLING, SCHEDULE_PENDING (undo it first), LEGACY_PLAN (Freelancer and founder plans move with MUT-707), PRICES_NOT_SET, PREVIEW_EXPIRED (preview again), AMOUNT_CHANGED (nothing charged), PAYMENT_FAILED (the plan stays as it was), or NOTHING_SCHEDULED (undo). BAR-76: PLAN_LIMIT (limit businesses, `used` the businesses owned, `cap` the target plan’s) when PAID_BUSINESS_CAPS is on and a change down would leave more businesses than the target includes */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -41792,7 +43902,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT; `details.reason` is PLAN_CHECKOUT_OFF, NOT_SUBSCRIBED (use Checkout), SAME_PLAN, PAUSED, PAST_DUE, CANCELLING, SCHEDULE_PENDING (undo it first), LEGACY_PLAN (Freelancer and founder plans move with MUT-707), PRICES_NOT_SET, PREVIEW_EXPIRED (preview again), AMOUNT_CHANGED (nothing charged), PAYMENT_FAILED (the plan stays as it was), or NOTHING_SCHEDULED (undo) */
+                /** @description CONFLICT; `details.reason` is PLAN_CHECKOUT_OFF, NOT_SUBSCRIBED (use Checkout), SAME_PLAN, PAUSED, PAST_DUE, CANCELLING, SCHEDULE_PENDING (undo it first), LEGACY_PLAN (Freelancer and founder plans move with MUT-707), PRICES_NOT_SET, PREVIEW_EXPIRED (preview again), AMOUNT_CHANGED (nothing charged), PAYMENT_FAILED (the plan stays as it was), or NOTHING_SCHEDULED (undo). BAR-76: PLAN_LIMIT (limit businesses, `used` the businesses owned, `cap` the target plan’s) when PAID_BUSINESS_CAPS is on and a change down would leave more businesses than the target includes */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -41881,7 +43991,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT; `details.reason` is PLAN_CHECKOUT_OFF, NOT_SUBSCRIBED (use Checkout), SAME_PLAN, PAUSED, PAST_DUE, CANCELLING, SCHEDULE_PENDING (undo it first), LEGACY_PLAN (Freelancer and founder plans move with MUT-707), PRICES_NOT_SET, PREVIEW_EXPIRED (preview again), AMOUNT_CHANGED (nothing charged), PAYMENT_FAILED (the plan stays as it was), or NOTHING_SCHEDULED (undo) */
+                /** @description CONFLICT; `details.reason` is PLAN_CHECKOUT_OFF, NOT_SUBSCRIBED (use Checkout), SAME_PLAN, PAUSED, PAST_DUE, CANCELLING, SCHEDULE_PENDING (undo it first), LEGACY_PLAN (Freelancer and founder plans move with MUT-707), PRICES_NOT_SET, PREVIEW_EXPIRED (preview again), AMOUNT_CHANGED (nothing charged), PAYMENT_FAILED (the plan stays as it was), or NOTHING_SCHEDULED (undo). BAR-76: PLAN_LIMIT (limit businesses, `used` the businesses owned, `cap` the target plan’s) when PAID_BUSINESS_CAPS is on and a change down would leave more businesses than the target includes */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -42924,7 +45034,7 @@ export interface paths {
         put?: never;
         /**
          * Export a list as CSV or Excel, as filtered on screen
-         * @description The list's own route is read with `filters` (the same query it takes, so 422 and 403 are its own), page by page, so the rows are the list's rows. Up to 20000 rows (422 EXPORT_TOO_LARGE with `count`, at least that many: narrow the filter). CSV: UTF-8 with a BOM and the formula guard; XLSX: right to left for ar and he. Each amount in its own currency with a currency column. Answers a 120-second ticket for the stream. income = the Income list (`/v1/receivables`). Since 1.477.0-mut2005, contract 2.204.0; 404 while LIST_EXPORT is off.
+         * @description The list's own route is read with `filters` (the same query it takes, so 422 and 403 are its own), page by page, so the rows are the list's rows. Up to 20000 rows (422 EXPORT_TOO_LARGE with `count`, at least that many: narrow the filter). CSV: UTF-8 with a BOM and the formula guard; XLSX: right to left for ar and he. Each amount in its own currency with a currency column. Answers a 120-second ticket for the stream. income = the Income list (`/v1/receivables`). Since 1.477.0-mut2005, contract 2.204.0; 404 while LIST_EXPORT is off. MUT-2386 (1.521.0-mut2386): `filters.undocumented=with` on `documents` reads `/v1/income/amounts` (newest first; the filters that list takes) and on `expenses` drops `receipt`; both gain a Document column that marks the rows with none.
          */
         post: {
             parameters: {
@@ -56987,6 +59097,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/v1/team-reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring the Team service copy of every MIRROR business to MTB3A (every 5 minutes; a dry run unless dryRun=false)
+         * @description BAR-78 (BAR-46, ADR-711 d3). Idempotent. A business already TEAM is skipped. Counts only. Sentry gets one message when the oldest dated change the copy was missing is over 120 seconds.
+         */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description false writes to the Team service; anything else is a dry run. */
+                    dryRun?: "true" | "false";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The run’s counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TeamReconcile"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description This is off on this server (TEAM_RECONCILER_ENABLED) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/v1/daily-checkin/sweep": {
         parameters: {
             query?: never;
@@ -57016,6 +59186,138 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["DailyCheckinSweepSummary"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The feature is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description JOBS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/v1/collections/sweep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Daily: end paid collections, resume lapsed promises, auto start where a profile asked (Cloud Scheduler)
+         * @description A sequence with nothing overdue ends PAID; one whose customer was archived ends CUSTOMER_ARCHIVED; a promise whose day passed resumes counting from it; a collection file that became ready is noted once (MUT-2323); where a profile turned auto start on, each late customer and currency without a sequence (or whose last one ended PAID) gets one; removed evidence older than 30 days is deleted with its file. Every write is at the version read: a second run the same day does nothing more. No push, no mail.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The run’s counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CollectionsSweepSummary"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The feature is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description JOBS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/v1/collections/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Daily at 09:00: one push per person with reminders due (Cloud Scheduler)
+         * @description For each person who sends collection steps (owners, co-owners, bookkeepers), has a live phone and keeps the Owed reminder on: one push across their business profiles with the number of reminders due (capped per profile as on Home, dismissed profiles left out). Never a name or an amount. Nothing is sent or queued on a profile in the jurisdiction’s quiet hours, or on the person’s days off. A second run the same day sends nothing again.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The run’s counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CollectionsPushSummary"];
                     };
                 };
                 /** @description JOB_UNAUTHORIZED */
@@ -63873,6 +66175,234 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/team/confirm/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The Barmajiyat confirm page for a pending team change (BAR-85)
+         * @description Returns the page URL (`mode=confirm`) with a state bound to this session and this change, good for 10 minutes and one use. The caller must be an ACTIVE team ADMIN of a business whose team is authoritative.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TeamChangeRequest"];
+                };
+            };
+            responses: {
+                /** @description Open the URL */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TeamConfirmStarted"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ROLE_NOT_PERMITTED reason NOT_LINKED or NOT_TEAM_ADMIN; PRINCIPAL_NOT_ACCEPTED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/team/confirm/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The confirm page came back: verify the token, make the pending change (BAR-85)
+         * @description Verifies the Identity token (issuer, audience, the same Barmajiyat account as this session, a sign-in at most 10 minutes old), keeps a confirm window for this session until the token's 10 minutes are up and makes the pending change at once. A cancel or failure from the page leaves nothing changed. The token is never stored outside memory, logged or returned.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TeamConfirmComplete"];
+                };
+            };
+            responses: {
+                /** @description The change was made */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TeamChangeApplied"];
+                    };
+                };
+                /** @description UNAUTHENTICATED reason STATE_INVALID, TOKEN_INVALID or CONFIRM_REQUIRED (the sign-in is too old) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ROLE_NOT_PERMITTED reason OTHER_ACCOUNT, STRONG_REQUIRED or one the Team service gave */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT reason CANCELLED, FAILED or one the Team service gave */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/team/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a team change inside the confirm window (BAR-85)
+         * @description Add, invite, role, remove, approve, deny, cancel or resend an invite, made with the Team service's two keys (the service key and the confirmed token). Outside the window: 401 UNAUTHENTICATED reason CONFIRM_REQUIRED with details.confirmUrl for this very change.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TeamChangeRequest"];
+                };
+            };
+            responses: {
+                /** @description Made (or a pending request for an admin's removal) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TeamChangeApplied"];
+                    };
+                };
+                /** @description UNAUTHENTICATED reason CONFIRM_REQUIRED + confirmUrl, windowSeconds */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ROLE_NOT_PERMITTED, PRINCIPAL_NOT_ACCEPTED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT reason: the Team service's code (LAST_ADMIN, OWNER_PROTECTED, ALREADY_MEMBER …) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -72870,6 +75400,10 @@ export interface components {
                 ownPassword: boolean;
                 trialPrompt: components["schemas"]["TrialPrompt"];
                 passkeyPrompt: components["schemas"]["PasskeyPrompt"];
+                identity?: {
+                    passkeys: number | null;
+                    passkeyDoor: boolean;
+                };
                 status: components["schemas"]["UserStatus"];
                 closure: components["schemas"]["AccountClosure"];
                 features: string[];
@@ -72884,6 +75418,8 @@ export interface components {
                 personalHidden: boolean;
             };
             profiles: components["schemas"]["HostedProfile"][];
+            /** @description BAR-69: TEAM businesses the person is on without an MTB3A role; listed greyed, never opened. Absent when none. */
+            teamNoAccess?: components["schemas"]["TeamNoAccessProfile"][];
             limits: components["schemas"]["ProfileLimits"];
             /**
              * @description Every currency code this server accepts, in its supported order. Clients offer only the codes they also know and ignore the rest. Servers older than MUT-280 omit the field.
@@ -72937,6 +75473,10 @@ export interface components {
             } | null;
             securityAlerts?: components["schemas"]["SecurityAlert"][];
             consents?: components["schemas"]["ConsentState"][];
+            marketingEmailAsk?: {
+                /** @enum {boolean} */
+                due: true;
+            };
             agentAccess?: {
                 on: boolean;
             };
@@ -73095,9 +75635,22 @@ export interface components {
         MembershipRole: "OWNER" | "BOOKKEEPER" | "SUBMITTER" | null;
         /** @enum {string} */
         TaxIdentityState: "MISSING" | "LATER" | "ANSWERED";
+        TeamNoAccessProfile: {
+            id: string;
+            name: string | null;
+        };
         ProfileLimits: {
             ownedProfiles: number;
             maxOwnedProfiles: number;
+            /** @description BAR-76: present only where a plan caps the caller’s businesses (Starter; the paid plans with PAID_BUSINESS_CAPS on). Additive since 1.506.0-bar76. */
+            businesses?: {
+                /** @description The businesses the caller created that the plan counts: never a co-owned one, the personal profile or a Malafat-covered business. Past `cap` when the person already had more (kept, none added). */
+                owned: number;
+                /** @description The plan’s business count (PLAN_LIMITS.businesses). */
+                cap: number;
+                /** @description The plan whose count it is (starter, solo, business, firm). */
+                plan: string;
+            };
         };
         AccountantClient: {
             /** Format: uuid */
@@ -73505,6 +76058,7 @@ export interface components {
                 codeLocked: boolean;
             };
             wantedPlan?: components["schemas"]["WantedPlan"];
+            termsAccepted?: boolean;
         } | {
             /** @enum {string} */
             state: "expired" | "used" | "superseded" | "invalid";
@@ -73526,6 +76080,7 @@ export interface components {
         SetupLinkClaimCodeResponse: {
             /** @enum {boolean} */
             ok: true;
+            marketingEmail: boolean | null;
         };
         SetupLinkClaimCodeRequest: {
             token: string;
@@ -73563,12 +76118,14 @@ export interface components {
             recoveryCode?: string;
             claimCode?: string;
             business?: boolean;
+            marketingEmail?: boolean;
         };
         SelfServiceDoors: {
             signup: boolean;
             recovery: boolean;
             malafatSignIn: boolean;
             barmajiyatSignIn?: boolean;
+            barmajiyatPasskeyDoor?: boolean;
             barmajiyatLinkCode?: boolean;
             signInCode: boolean;
             starterPlan: boolean;
@@ -73577,6 +76134,7 @@ export interface components {
             booksCheck?: boolean;
             support: boolean;
             deviceSignupCaptcha: boolean;
+            emailFirstSignIn?: boolean;
         };
         SelfServiceAccepted: {
             /** @enum {string} */
@@ -73590,6 +76148,7 @@ export interface components {
             partnerCode?: string;
             wantedPlan?: components["schemas"]["WantedPlan"];
             acquisition?: components["schemas"]["SiteAcquisitionInput"];
+            consent?: components["schemas"]["SignupConsent"];
         };
         SiteAcquisitionInput: {
             from?: string;
@@ -73598,6 +76157,10 @@ export interface components {
             ref_kind?: string;
             ai_source?: string;
             utm_campaign?: string;
+        };
+        SignupConsent: {
+            termsVersion: components["schemas"]["TermsVersion"];
+            marketingEmail: boolean;
         };
         AccountRecoveryRequest: {
             /** @description Normalised (trim, NFKC, lower-case) before use. */
@@ -73617,6 +76180,7 @@ export interface components {
             locale?: components["schemas"]["UserLocale"];
             partnerCode?: string;
             turnstileToken?: string;
+            consent?: components["schemas"]["SignupConsent"];
         };
         PartnerView: {
             termsAccepted: boolean;
@@ -73819,6 +76383,20 @@ export interface components {
             timezone: string;
             acceptedTermsVersion?: string;
             partnerCode?: string;
+        };
+        PasskeyCeremonyReport: {
+            /** @enum {string} */
+            outcome: "cancelled";
+        } | {
+            /** @enum {string} */
+            outcome: "failed";
+            /** @enum {string} */
+            reason: "refused" | "network" | "timeout" | "other";
+        } | {
+            /** @enum {string} */
+            outcome: "fallback_used";
+            /** @enum {string} */
+            reason: "related_origins" | "older_passkey";
         };
         AccountantGrant: {
             /** Format: uuid */
@@ -74267,6 +76845,7 @@ export interface components {
                 /** @enum {string} */
                 plan?: "SOLO" | "BUSINESS" | "FIRM";
             };
+            marketingEmail?: boolean;
         };
         ProvisionedCustomers: {
             items: components["schemas"]["ProvisionedCustomerRow"][];
@@ -74300,6 +76879,7 @@ export interface components {
             } | null;
             paid: boolean;
             trial: components["schemas"]["DeskTrial"];
+            marketingEmail: boolean | null;
         };
         DeskTrial: components["schemas"]["AccountantTrial"] & ({
             maxDays: number;
@@ -74318,6 +76898,13 @@ export interface components {
         };
         AccountantTrialChangeRequest: {
             days: number;
+        };
+        ProvisionedMarketingEmail: {
+            /** @description The choice on record now; null when the person has answered themselves (nothing was changed). */
+            marketingEmail: boolean | null;
+        };
+        ProvisionedMarketingEmailRequest: {
+            on: boolean;
         };
         CurrentVatPeriodResponse: {
             period: components["schemas"]["VatPeriodView"] & unknown;
@@ -74987,7 +77574,7 @@ export interface components {
             /** @description Stable for the same thing across reads (type and subject): count `home_card_shown` once a day by it. */
             id: string;
             /** @enum {string} */
-            type: "vat_period_due" | "accountant_request" | "business_details_missing" | "to_issue" | "overdue_owed" | "needs_receipt" | "cheque_to_clear" | "cheque_received_to_clear" | "bill_due" | "books_check" | "nudge_business_details" | "nudge_first_document" | "nudge_first_receipt";
+            type: "vat_period_due" | "accountant_request" | "business_details_missing" | "to_issue" | "overdue_owed" | "collection_step_due" | "collection_steps_due" | "collection_case_ready" | "needs_receipt" | "cheque_to_clear" | "cheque_received_to_clear" | "bill_due" | "books_check" | "nudge_business_details" | "nudge_first_document" | "nudge_first_receipt";
             rank: number;
             /** @enum {string} */
             urgency: "overdue" | "due" | "open" | "nudge";
@@ -75010,15 +77597,33 @@ export interface components {
                  */
                 direction?: "received" | "issued";
             };
-            /** @description How many, where the object is plural (expenses needing a receipt, findings, items asked for, Owed late). */
+            /** @description How many, where the object is plural (expenses needing a receipt, findings, items asked for, Owed late, reminders to send). */
             count?: number;
+            /** @description MUT-2341: `collection_steps_due` only: one row per customer and currency, oldest due first, at most the policy’s daily cap. Never an amount. */
+            items?: components["schemas"]["HomeCollectionStep"][];
             target: {
                 /** @enum {string} */
-                route: "vat_period" | "profile_invoicing" | "issue" | "remind" | "needs_receipt" | "cheque" | "bill" | "books_check" | "period_request" | "scan";
+                route: "vat_period" | "profile_invoicing" | "issue" | "remind" | "needs_receipt" | "cheque" | "bill" | "books_check" | "period_request" | "scan" | "customer";
                 params: {
                     [key: string]: string;
                 };
             };
+        };
+        HomeCollectionStep: {
+            /** Format: uuid */
+            customerId: string;
+            name: string;
+            currency: components["schemas"]["Currency"];
+            /** @enum {string} */
+            stage: "friendly" | "firm" | "final" | "prelegal";
+            /** Format: date */
+            dueOn: string;
+            /** @enum {string} */
+            level: "REMINDERS" | "ESCALATE";
+            /** @description The stages the level runs: the row’s track. */
+            stages: ("friendly" | "firm" | "final" | "prelegal")[];
+            /** @description Those already sent. */
+            sent: ("friendly" | "firm" | "final" | "prelegal")[];
         };
         HomeDocument: {
             /** Format: uuid */
@@ -75125,6 +77730,16 @@ export interface components {
         HomeRemindedRequest: {
             /** Format: uuid */
             customerId: string;
+        };
+        HomeDismissal: {
+            /** @enum {string} */
+            item: "collection_steps_due";
+            /** Format: date */
+            until: string;
+        };
+        HomeDismissalRequest: {
+            /** @enum {string} */
+            item: "collection_steps_due";
         };
         NotificationList: {
             items: components["schemas"]["NotificationItem"][];
@@ -75245,6 +77860,14 @@ export interface components {
                 reminders: boolean;
                 dailyCheckin: boolean;
             };
+        };
+        MarketingEmailAskResponse: {
+            /** @description Whether marketing email is on now */
+            marketingEmail: boolean;
+        };
+        MarketingEmailAskRequest: {
+            /** @enum {string} */
+            step: "shown" | "accept" | "decline";
         };
         UserPromptsResponse: {
             prompts: {
@@ -75528,6 +78151,17 @@ export interface components {
                  * @enum {string}
                  */
                 role: "PARTNER" | "BOOKKEEPER" | "OFFICE_ADMIN" | "ASSOCIATE" | "INTERN";
+                /** @description MUT-2375 (ADR-728): what the person said about marketing email. Held on the pending seat and recorded when Sign in with Malafat creates their account; ignored for a linked member or a person whose account already exists. Absent leaves the held value as it is. Additive since 1.518.0-mut2375. */
+                marketingEmail?: {
+                    on: boolean;
+                    /**
+                     * Format: date-time
+                     * @description When the person was asked
+                     */
+                    askedAt: string;
+                    /** @description The Malafat user who asked them */
+                    bySubject: string;
+                };
             }[];
         };
         BindIntegrationResponse: {
@@ -77438,6 +80072,510 @@ export interface components {
             currency: components["schemas"]["Currency"];
             /** @description The day the money was received. */
             date: string;
+        };
+        IncomeAmounts: {
+            /** @description Newest day first; on one day the documents, then the Owed, then the Received. */
+            items: components["schemas"]["IncomeAmountItem"][];
+            nextCursor: string | null;
+            /** @description Only with `count=only`: how many rows the filters keep, capped at 9999. */
+            count?: number;
+        };
+        IncomeAmountItem: {
+            /** @enum {string} */
+            source: "document";
+            document: components["schemas"]["IssuedDocumentListItem"];
+        } | components["schemas"]["UndocumentedAmount"];
+        /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
+        IssuedDocumentListItem: components["schemas"]["IssuedDocument"] & {
+            /** @description MUT-2069: with `billing=true` only: the receipts and tax invoice/receipts that refer to this document or pay its Owed, oldest first; [] when none. A receipt paying several documents is in each one's list. Absent without `billing`. Since 1.444.0-mut2069. */
+            paidBy?: components["schemas"]["IssuedDocumentPaidBy"][];
+        };
+        /**
+         * @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.468.0-mut2143). Clients skip types they don't know.
+         * @enum {string}
+         */
+        IssuedDocType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE" | "DELIVERY_NOTE";
+        IssuedPaymentLine: {
+            index: number;
+            method: components["schemas"]["PaymentMethod"];
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            amount: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            receivedOn: string;
+            reference: string | null;
+            cheque: {
+                number: string;
+                bankCode: string;
+                branch: string;
+                account: string;
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                maturityOn: string;
+            } | null;
+            cardLast4: string | null;
+            cardIssuer: string | null;
+            /** @description CASH: what was handed over; null otherwise */
+            tendered: string | null;
+            /** @description CASH with `tendered`: the change given (tendered − amount), never money in; null otherwise */
+            change: string | null;
+            /**
+             * Format: uuid
+             * @description The Received this line is
+             */
+            paymentId: string | null;
+            /** Format: uuid */
+            chequeId: string | null;
+        };
+        /** @description MUT-667 (ADR-544): the shekel equivalent of a foreign-currency document, frozen at issue; null in ILS (and on every document before). Since 1.417.0-mut667. */
+        IssuedFx: {
+            /** @description The currency of the legal figures (ILS) */
+            baseCurrency: string;
+            /**
+             * @description Base per 1 unit of the document's currency, 8 decimals
+             * @example 3.65120000
+             */
+            rate: string;
+            /** @description BOI: the day the Bank of Israel published the rate (on or before the document date). ISSUER: the document date. */
+            rateDate: string;
+            /** @description BOI: the Bank of Israel representative rate. ISSUER: the person's own rate (`fxRateOverride`). */
+            source: string;
+            /** @description With source ISSUER: the official rate that was proposed (null when none was available). Null with source BOI. */
+            proposed: {
+                rate: string;
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                rateDate: string;
+                source: string;
+            } | null;
+            /** @description The net at the rate, in the base currency: what the allocation threshold, the Tax Authority, the VAT report and the books take */
+            netBase: string;
+            /** @description VAT computed in the base currency from `netBase`: the VAT due */
+            vatBase: string;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            grossBase: string;
+        } | null;
+        /** @description MUT-662: a payment request's derived status; null for other types */
+        PaymentRequestFacts: {
+            /** @enum {string} */
+            status: "UNPAID" | "PARTLY_PAID" | "PAID" | "CANCELLED";
+            /** @description What the referring invoice-receipts and receipts cover, after their credit notes */
+            covered: string;
+            linked: {
+                /** Format: uuid */
+                id: string;
+                docType: components["schemas"]["IssuedDocType"];
+                number: number;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                gross: string;
+            }[];
+            cancellation: {
+                number: number;
+                displayNumber: string;
+                /** Format: date-time */
+                cancelledAt: string;
+                reason: string | null;
+            } | null;
+        } | null;
+        /** @description MUT-1975: a quote's derived facts; null for other types (and where a document is only issued). Since 1.450.0-mut1975. */
+        QuoteFacts: {
+            /**
+             * @description CANCELLED, then CONVERTED (nothing remains), then PARTLY_CONVERTED, then EXPIRED (past validUntil in the profile's day), then OPEN.
+             * @enum {string}
+             */
+            status: "OPEN" | "PARTLY_CONVERTED" | "CONVERTED" | "EXPIRED" | "CANCELLED";
+            /** @description Past validUntil, whatever the status (a partly converted quote may be expired too). */
+            expired: boolean;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            validUntil: string;
+            /** @description The quote's gross. */
+            quoted: string;
+            /** @description What the live conversions cover (each counts the share chosen, N3). */
+            converted: string;
+            /** @description Quoted less converted, never below 0. */
+            remaining: string;
+            /** @description Oldest first. */
+            conversions: {
+                /** Format: uuid */
+                documentId: string;
+                docType: components["schemas"]["IssuedDocType"];
+                number: number;
+                displayNumber: string;
+                /** @enum {string} */
+                mode: "FULL" | "PERCENT" | "AMOUNT";
+                /** @description PERCENT: the share in percent (up to 2 decimals, "12.5"); null otherwise. */
+                percent: string | null;
+                /** @description The share of the quote this conversion covers. */
+                covers: string;
+                /** @description The gross the document was issued for (it may differ: negotiated). */
+                issued: string;
+                amended: boolean;
+                /** @enum {string} */
+                outcome: "AS_QUOTED" | "NEGOTIATED" | "COUNTER_OFFER";
+                /** @description The person's note on why it changed. Members and the accountant read it; it is never printed (N7). */
+                note: string | null;
+                /** @description False once its payment request is cancelled or its invoice fully credited: its share is returned (N4). */
+                live: boolean;
+                /** Format: date-time */
+                at: string;
+            }[];
+            cancellation: {
+                number: number;
+                displayNumber: string;
+                /** Format: date-time */
+                cancelledAt: string;
+                reason: string | null;
+            } | null;
+        } | null;
+        /** @description MUT-2143 (ADR-639): a delivery note's facts; null for other types. Since 1.468.0-mut2143. */
+        DeliveryNoteFacts: {
+            /** @description It was issued with prices (printed; they count nowhere). False: no prices and no totals. */
+            pricesShown: boolean;
+            /** @enum {string} */
+            status: "ISSUED" | "CANCELLED";
+            /** @description Null while it stands (and where a document is only issued, never read back). */
+            cancellation: {
+                number: number;
+                displayNumber: string;
+                /** Format: date-time */
+                cancelledAt: string;
+                reason: string | null;
+            } | null;
+        } | null;
+        /** @description MUT-2176 (epic MUT-2175, ADR-643): a paper from outside MTB3A linked to an issued document. It carries no money: never counted, never a VAT document, never a next step, never in `chain`. Since 1.470.0-mut2176. */
+        IssuedPaper: {
+            /**
+             * Format: uuid
+             * @description The attachment: its file is GET /v1/attachments/{id}/download.
+             */
+            id: string;
+            kind: components["schemas"]["IssuedPaperKind"];
+            /** @description The number the paper prints, as the person gave it. */
+            number: string | null;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            date: string | null;
+            filename: string;
+            /** @enum {string} */
+            fileType: "PDF" | "IMAGE";
+            /** @enum {string} */
+            status: "UPLOADING" | "READY";
+            /** Format: date-time */
+            linkedAt: string | null;
+        };
+        /** @enum {string} */
+        IssuedPaperKind: "DELIVERY_NOTE" | "ORDER" | "TAX_INVOICE" | "RECEIPT" | "CREDIT_NOTE" | "OTHER";
+        IssuedDelivery: {
+            /**
+             * @description SENT: MTB3A emailed it. SHARED: a copy went to the share sheet or an email app. NOT_SENT: neither. Since 1.340.0-mut1605.
+             * @enum {string}
+             */
+            state: "NOT_SENT" | "SENT" | "SHARED";
+            /**
+             * Format: date-time
+             * @description When the latest SENT or SHARED copy was produced; null when NOT_SENT
+             */
+            at: string | null;
+            /**
+             * @description EMAIL or SMS (MUT-1436): sent by MTB3A. SHARE: shared by the person. Null when NOT_SENT
+             * @enum {string|null}
+             */
+            channel: "EMAIL" | "SMS" | "SHARE" | null;
+            /** @description The address MTB3A sent it to; null for a share and when NOT_SENT */
+            to: string | null;
+            /**
+             * @description MUT-1435 (MUT-1436: also the SMS provider): what the mail provider says of the latest send: SENT (accepted), DELIVERED, BOUNCED (the address did not take it), FAILED (never handed over). Null when MTB3A sent nothing. A bounced or failed send is not counted as SENT. Since 1.347.0-mut1435.
+             * @enum {string|null}
+             */
+            emailState: "SENT" | "DELIVERED" | "BOUNCED" | "FAILED" | null;
+            /** @description MUT-1641: how many times MTB3A sent it (EMAIL and SMS sends that did not fail or bounce). Since 1.362.0-mut1641. */
+            sendCount: number;
+        };
+        /** @description MUT-2152 (ADR-637): the document's legal next steps from the jurisdiction pack's flow map: none when nothing is left to do; a payment recorded elsewhere without its document comes first (the same item To issue shows); an exempt dealer never gets a tax document. Only while `document_flow` is on (on the list, with `include=flow`); absent otherwise. Since 1.461.0-mut2152. */
+        DocumentNextSteps: {
+            main: components["schemas"]["DocumentNextStep"];
+            /** @description The other legal next steps, in the order offered. */
+            others: components["schemas"]["DocumentNextStep"][];
+        };
+        /** @description The main next step; null when nothing is left to do. */
+        DocumentNextStep: {
+            /**
+             * @description ISSUE: issue `docType`. RECORD_PAYMENT: record a payment and issue `docType` (a receipt or tax invoice/receipt) for it. ISSUE_FROM_QUOTE: issue `docType` from the quote `quoteId` (the issue request's `fromQuote`).
+             * @enum {string}
+             */
+            action: "ISSUE" | "RECORD_PAYMENT" | "ISSUE_FROM_QUOTE";
+            docType: components["schemas"]["IssuedDocType"] & unknown;
+            /**
+             * Format: uuid
+             * @description The document it pays or settles (the issue request's `appliesToDocumentId`) or, on a credit note, the one it credits (`originalId`); null on Issue from quote.
+             */
+            appliesToDocumentId: string | null;
+            /**
+             * Format: uuid
+             * @description ISSUE_FROM_QUOTE: the quote; null otherwise.
+             */
+            quoteId: string | null;
+            /** @description A payment already recorded without its document (the same item To issue shows): issue with `fromEntry: {kind: received, id: received, shareOf}`; nothing new is recorded. Null otherwise. */
+            fromEntry: {
+                /** Format: uuid */
+                received: string;
+                /** Format: uuid */
+                shareOf: string | null;
+            } | null;
+            /** @description What the step starts with, in `currency`: what is still to collect, what remains of the quote, or the recorded payment. */
+            amount: string;
+            currency: string;
+        } | null;
+        DocumentChainItem: {
+            /** Format: uuid */
+            id: string;
+            docType: components["schemas"]["IssuedDocType"];
+            number: number;
+            displayNumber: string;
+            /** Format: date-time */
+            issuedAt: string;
+            /**
+             * @description OPEN, PARTLY_COLLECTED, COLLECTED (a bill or a money document), CANCELLED (a transaction invoice cancelled by its record, or a cancelled quote), CREDITED (a tax invoice or tax invoice/receipt credit notes cover in full), PARTLY_ISSUED, ISSUED (a quote; a credit note is ISSUED), EXPIRED (a quote).
+             * @enum {string}
+             */
+            state: "OPEN" | "PARTLY_COLLECTED" | "COLLECTED" | "CANCELLED" | "CREDITED" | "PARTLY_ISSUED" | "ISSUED" | "EXPIRED";
+            /**
+             * @description How it is linked to the document it was issued against: ROOT (the first), ISSUED_FROM_QUOTE, PAYS (a receipt of a tax invoice), CREDITS (a credit note), SETTLES_REQUEST (a tax invoice/receipt or receipt of a transaction invoice), DOCUMENTS_RECEIPT (MUT-2167: a tax invoice for a receipt's amount), INVOICES_REQUEST (MUT-2168: a tax invoice for a transaction invoice's open amount).
+             * @enum {string}
+             */
+            relation: "ROOT" | "ISSUED_FROM_QUOTE" | "PAYS" | "CREDITS" | "SETTLES_REQUEST" | "DOCUMENTS_RECEIPT" | "INVOICES_REQUEST";
+            /** @description The document this chain was read for. */
+            current: boolean;
+        };
+        IssueWarning: {
+            /**
+             * @description CASH_OVER_LIMIT: the cash lines pass the jurisdiction's cash limit for the payer (a walk-in counts as a private person)
+             * @enum {string}
+             */
+            code: "CASH_OVER_LIMIT";
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            limit: string;
+            currency: string;
+        };
+        IssuedDocumentPaidBy: {
+            /** Format: uuid */
+            id: string;
+            docType: components["schemas"]["IssuedDocType"];
+            number: number;
+            displayNumber: string;
+        };
+        /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
+        IssuedDocument: components["schemas"]["IssuedDocumentBase"] & {
+            /** @description MUT-2010 (ADR-655): a quote's acceptance, a fact beside `quote.status` (an accepted quote can be partly converted too); null when none. Absent on other types and while QUOTE_ACCEPT is off. Since 1.477.0-mut2005. */
+            acceptance?: {
+                /** @description The name typed on the link, or given with Mark as accepted. Never called a signature. */
+                name: string;
+                /**
+                 * Format: date-time
+                 * @description When it was recorded (server time).
+                 */
+                at: string;
+                /** @description The day it was accepted: the profile's day of `at`, or the day the owner gave. */
+                on: string;
+                /**
+                 * @description CUSTOMER: typed on the link. OWNER: marked by the business.
+                 * @enum {string}
+                 */
+                source: "CUSTOMER" | "OWNER";
+            } | null;
+            /** @description MUT-2176 (ADR-643): the papers linked to this document, in link order, at most 50; absent while LINKED_PAPERS is off. Never part of `chain`. Since 1.470.0-mut2176. */
+            papers?: components["schemas"]["IssuedPaper"][];
+            /** @description Paid + credited on its Owed, at most its gross; null on a credit note */
+            settled: string | null;
+            /**
+             * @description CANCELLED: credit notes cover its gross. Null on a credit note. Since 1.340.0-mut1605 on the single document too.
+             * @enum {string|null}
+             */
+            settlement: "OPEN" | "PARTLY_PAID" | "PAID" | "CANCELLED" | null;
+            /** @description MUT-1605: what is still owed, in the document’s own currency; 0 when cancelled; null on a credit note, receipt and invoice-receipt. Since 1.340.0-mut1605. */
+            outstanding: string | null;
+            /** @description MUT-1605: the Owed’s due date; null when it has none. Since 1.340.0-mut1605. */
+            dueDate: string | null;
+            /** @description MUT-1605: unpaid or partly paid and past its due date (the profile’s today). Since 1.340.0-mut1605. */
+            overdue: boolean;
+            delivery: components["schemas"]["IssuedDelivery"];
+            nextSteps?: components["schemas"]["DocumentNextSteps"];
+            /** @description MUT-2152 (ADR-637): every document linked to this one (through what each was issued against, quote conversions and the receipts paying a bill), from the first, then in issue order, at most 50, this one marked `current`; cancelled and credited ones included with their state. Only while `document_flow` is on (on the list, with `include=flow`); absent otherwise. Since 1.461.0-mut2152. */
+            chain?: components["schemas"]["DocumentChainItem"][];
+            /** @description MUT-1481 (L5): on the issue response only: what the issue warns about (it went through). Absent on reads. Since 1.408.0-mut1481. */
+            warnings?: components["schemas"]["IssueWarning"][];
+        };
+        /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
+        IssuedDocumentBase: {
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            subtotal: string;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            discount: string;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            net: string;
+            vatRateBasisPoints: number;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            vat: string;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            gross: string;
+            pricesIncludeVat: boolean;
+            lines: {
+                index: number;
+                description: string;
+                kind: string;
+                quantity: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                unitPrice: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                discount: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                net: string;
+                pricesIncludeVat: boolean;
+                vatRateBasisPoints: number;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                vat: string;
+                /** @description MUT-2143: a delivery-note line's unit of measure; null on every other line. Since 1.468.0-mut2143. */
+                unit?: string | null;
+            }[];
+            /** Format: uuid */
+            id: string;
+            docType: components["schemas"]["IssuedDocType"];
+            number: number;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            documentDate: string;
+            /** Format: date-time */
+            issuedAt: string;
+            currency: string;
+            language: string;
+            style: string;
+            ink: string;
+            /** Format: uuid */
+            customerId: string | null;
+            customer: {
+                [key: string]: unknown;
+            };
+            issuer: {
+                [key: string]: unknown;
+            };
+            notes: string | null;
+            /** Format: uuid */
+            originalId: string | null;
+            /**
+             * @deprecated
+             * @description Deprecated since 1.408.0-mut1481: the first of `paymentLines`, kept for older readers.
+             */
+            paymentDetails: {
+                method: string;
+                reference: string | null;
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                receivedOn: string;
+                /** @description MUT-1443: the cheque the document prints (a CHEQUE line). Since 1.353.0-mut1443. */
+                cheque?: {
+                    number: string;
+                    bankCode: string;
+                    branch: string;
+                    account: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    maturityOn: string;
+                };
+            } | null;
+            /** @description MUT-1322 (ADR-705): a 320/400's withholding tax; its payment lines hold gross − withheld. "0.00" when none, and on other types. Since 1.501.0-mut1322. */
+            withheld: string;
+            /** @description MUT-1322: the percent chosen ("5"); null when none, or an amount was given. Since 1.501.0-mut1322. */
+            withholdingPercent: string | null;
+            /** @description MUT-1481 (ADR-534): how an invoice-receipt or receipt was paid, one line per Received, adding up to the gross; empty on other types. Documents issued before read back one line. Since 1.408.0-mut1481. */
+            paymentLines: components["schemas"]["IssuedPaymentLine"][];
+            allocationNumber: string | null;
+            /**
+             * @description MUT-711: where the allocation number came from: requested by MTB3A (API) or entered by the business (MANUAL). Null when there is none. Since 1.133.0-mut711.
+             * @enum {string|null}
+             */
+            allocationSource: "API" | "MANUAL" | null;
+            /** Format: uuid */
+            receivableId: string | null;
+            /** Format: uuid */
+            paymentId: string | null;
+            /**
+             * Format: uuid
+             * @description MUT-85 (ADR-372): a lump sum’s per-entry document: the Owed whose share of paymentId it covers. Since 1.234.0-mut85.
+             */
+            shareReceivableId: string | null;
+            /**
+             * Format: uuid
+             * @description MUT-643: a credit note whose paid part was refunded. Since 1.137.0-mut643.
+             */
+            refundId: string | null;
+            /**
+             * Format: uuid
+             * @description MUT-725 (ADR-513 d4): the matter (project) the document is for: its Owed's or Received's project when issued from an entry, a credit note's original's, else the request's `projectId`. Null when none. Since 1.389.0-mut725.
+             */
+            projectId: string | null;
+            coreVersion: string;
+            /** @description MUT-742 (ADR-287): the country (ISO 3166-1) whose jurisdiction pack the document was issued under. Documents issued before it read IL. Since 1.148.0-mut742. */
+            jurisdiction: string;
+            /** @description MUT-742: the version of that pack; with `coreVersion` it names the rules the document was issued under. Since 1.148.0-mut742. */
+            jurisdictionPackVersion: string;
+            /** @description MUT-1607: the due date the document printed (tax invoice, payment request); null when none, and before 1.345.0-mut1607. `dueDate` beside it is the Owed's live due date. */
+            printedDueDate: string | null;
+            fx: components["schemas"]["IssuedFx"];
+            /**
+             * @description MUT-667/MUT-1866: the document's VAT treatment; documents before read STANDARD. Since 1.417.0-mut667.
+             * @enum {string}
+             */
+            vatTreatment: "STANDARD" | "ZERO_RATED_EXPORT";
+            /** @description The number as shown: PR-0007 for a payment request, the plain number otherwise */
+            displayNumber: string;
+            paymentRequest: components["schemas"]["PaymentRequestFacts"];
+            /** @description MUT-1975: until when a quote stands; null on every other type. Since 1.450.0-mut1975. */
+            validUntil: string | null;
+            quote: components["schemas"]["QuoteFacts"];
+            /** @description MUT-2056: the customer's own order number; null when none (and on every receipt). Since 1.477.0-mut2005. */
+            customerOrderRef: string | null;
+            /** @description MUT-2143: when a delivery note's goods left (HH:mm); null when not given and on every other type. Since 1.468.0-mut2143. */
+            exitTime: string | null;
+            /** @description MUT-2017 (ADR-673): the PDF carries an iQR (a QR with the document's own data for the buyer's expense app). Decided at issue; false on every document issued before it. Since 1.477.0-mut2005, contract 2.204.0. */
+            hasIqr: boolean;
+            deliveryNote: components["schemas"]["DeliveryNoteFacts"];
+            /** @description MUT-1975: the quote this document was converted from, and the share it covers; null otherwise (and where a document is only issued). Since 1.450.0-mut1975. */
+            fromQuote: {
+                /** Format: uuid */
+                id: string;
+                number: number;
+                displayNumber: string;
+                /** @enum {string} */
+                mode: "FULL" | "PERCENT" | "AMOUNT";
+                percent: string | null;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                covers: string;
+                /** @enum {string} */
+                outcome: "AS_QUOTED" | "NEGOTIATED" | "COUNTER_OFFER";
+                note: string | null;
+            } | null;
+        };
+        UndocumentedAmount: {
+            /** @enum {string} */
+            source: "owed" | "received";
+            /** Format: uuid */
+            id: string;
+            number: string;
+            title: string | null;
+            /** Format: uuid */
+            customerId: string | null;
+            /** @description The client’s name. */
+            client: string | null;
+            /** @description An Owed’s posting day, or the day the money was received. */
+            date: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            dueDate: string | null;
+            overdue: boolean;
+            /** @description What no document stands for: an Owed’s open rest plus what undocumented payments paid of it; a Received’s unallocated money. Written-off and credited money is never in it. */
+            amount: string;
+            /** @description Still to collect. */
+            left: string;
+            currency: components["schemas"]["Currency"];
+            /** @enum {string} */
+            state: "TO_COLLECT" | "PARTLY_COLLECTED" | "COLLECTED";
+            /**
+             * @description TO_ISSUE (TO_ATTACH while the profile issues its invoices elsewhere) when the entry, or a payment on it, has a document due; else WITHOUT_DOCUMENT.
+             * @enum {string}
+             */
+            mark: "TO_ISSUE" | "TO_ATTACH" | "WITHOUT_DOCUMENT";
         };
         BooksCheckRunResponse: {
             run: components["schemas"]["BooksCheckRun"];
@@ -80831,11 +83969,6 @@ export interface components {
                 }[];
             } | null;
         };
-        /**
-         * @description 305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.468.0-mut2143). Clients skip types they don't know.
-         * @enum {string}
-         */
-        IssuedDocType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE" | "DELIVERY_NOTE";
         /** @description MUT-743 (ADR-287): what the clients show and ask for in the invoicing setup and the issue drawer, from the issuer’s jurisdiction pack. Since 1.149.0-mut743. */
         IssuingRules: {
             country: string;
@@ -80998,7 +84131,7 @@ export interface components {
                 /** @description MUT-2143: a delivery-note line's unit of measure; null on every other line. Since 1.468.0-mut2143. */
                 unit?: string | null;
             }[];
-            fx: components["schemas"]["IssuedFx"];
+            fx: components["schemas"]["IssuedFx"] & unknown;
             /**
              * @description MUT-667/MUT-1866: the document's VAT treatment. Since 1.417.0-mut667.
              * @enum {string}
@@ -81027,33 +84160,6 @@ export interface components {
                 deltaPercent: string;
             } | null;
         };
-        /** @description MUT-667: the shekel equivalent the issue would freeze (null in ILS). The issue's answer is the truth: the official rate may be published in between. Since 1.417.0-mut667. */
-        IssuedFx: {
-            /** @description The currency of the legal figures (ILS) */
-            baseCurrency: string;
-            /**
-             * @description Base per 1 unit of the document's currency, 8 decimals
-             * @example 3.65120000
-             */
-            rate: string;
-            /** @description BOI: the day the Bank of Israel published the rate (on or before the document date). ISSUER: the document date. */
-            rateDate: string;
-            /** @description BOI: the Bank of Israel representative rate. ISSUER: the person's own rate (`fxRateOverride`). */
-            source: string;
-            /** @description With source ISSUER: the official rate that was proposed (null when none was available). Null with source BOI. */
-            proposed: {
-                rate: string;
-                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
-                rateDate: string;
-                source: string;
-            } | null;
-            /** @description The net at the rate, in the base currency: what the allocation threshold, the Tax Authority, the VAT report and the books take */
-            netBase: string;
-            /** @description VAT computed in the base currency from `netBase`: the VAT due */
-            vatBase: string;
-            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-            grossBase: string;
-        } | null;
         /** @description MUT-711: null when the document needs no allocation number. Since 1.133.0-mut711. */
         IssueAllocation: {
             /**
@@ -81091,16 +84197,6 @@ export interface components {
             /** @description The most a credit note may credit now: the original less the credit notes on it (only what is still owed when the original does not own its Owed) */
             maximum: string;
         } | null;
-        IssueWarning: {
-            /**
-             * @description CASH_OVER_LIMIT: the cash lines pass the jurisdiction's cash limit for the payer (a walk-in counts as a private person)
-             * @enum {string}
-             */
-            code: "CASH_OVER_LIMIT";
-            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-            limit: string;
-            currency: string;
-        };
         IssueDocumentRequest: {
             docType: components["schemas"]["IssuedDocType"];
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
@@ -81351,432 +84447,11 @@ export interface components {
             /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
             amount: string;
         };
-        /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
-        IssuedDocument: components["schemas"]["IssuedDocumentBase"] & {
-            /** @description MUT-2010 (ADR-655): a quote's acceptance, a fact beside `quote.status` (an accepted quote can be partly converted too); null when none. Absent on other types and while QUOTE_ACCEPT is off. Since 1.477.0-mut2005. */
-            acceptance?: {
-                /** @description The name typed on the link, or given with Mark as accepted. Never called a signature. */
-                name: string;
-                /**
-                 * Format: date-time
-                 * @description When it was recorded (server time).
-                 */
-                at: string;
-                /** @description The day it was accepted: the profile's day of `at`, or the day the owner gave. */
-                on: string;
-                /**
-                 * @description CUSTOMER: typed on the link. OWNER: marked by the business.
-                 * @enum {string}
-                 */
-                source: "CUSTOMER" | "OWNER";
-            } | null;
-            /** @description MUT-2176 (ADR-643): the papers linked to this document, in link order, at most 50; absent while LINKED_PAPERS is off. Never part of `chain`. Since 1.470.0-mut2176. */
-            papers?: components["schemas"]["IssuedPaper"][];
-            /** @description Paid + credited on its Owed, at most its gross; null on a credit note */
-            settled: string | null;
-            /**
-             * @description CANCELLED: credit notes cover its gross. Null on a credit note. Since 1.340.0-mut1605 on the single document too.
-             * @enum {string|null}
-             */
-            settlement: "OPEN" | "PARTLY_PAID" | "PAID" | "CANCELLED" | null;
-            /** @description MUT-1605: what is still owed, in the document’s own currency; 0 when cancelled; null on a credit note, receipt and invoice-receipt. Since 1.340.0-mut1605. */
-            outstanding: string | null;
-            /** @description MUT-1605: the Owed’s due date; null when it has none. Since 1.340.0-mut1605. */
-            dueDate: string | null;
-            /** @description MUT-1605: unpaid or partly paid and past its due date (the profile’s today). Since 1.340.0-mut1605. */
-            overdue: boolean;
-            delivery: components["schemas"]["IssuedDelivery"];
-            nextSteps?: components["schemas"]["DocumentNextSteps"];
-            /** @description MUT-2152 (ADR-637): every document linked to this one (through what each was issued against, quote conversions and the receipts paying a bill), from the first, then in issue order, at most 50, this one marked `current`; cancelled and credited ones included with their state. Only while `document_flow` is on (on the list, with `include=flow`); absent otherwise. Since 1.461.0-mut2152. */
-            chain?: components["schemas"]["DocumentChainItem"][];
-            /** @description MUT-1481 (L5): on the issue response only: what the issue warns about (it went through). Absent on reads. Since 1.408.0-mut1481. */
-            warnings?: components["schemas"]["IssueWarning"][];
-        };
-        IssuedPaymentLine: {
-            index: number;
-            method: components["schemas"]["PaymentMethod"];
-            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-            amount: string;
-            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
-            receivedOn: string;
-            reference: string | null;
-            cheque: {
-                number: string;
-                bankCode: string;
-                branch: string;
-                account: string;
-                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
-                maturityOn: string;
-            } | null;
-            cardLast4: string | null;
-            cardIssuer: string | null;
-            /** @description CASH: what was handed over; null otherwise */
-            tendered: string | null;
-            /** @description CASH with `tendered`: the change given (tendered − amount), never money in; null otherwise */
-            change: string | null;
-            /**
-             * Format: uuid
-             * @description The Received this line is
-             */
-            paymentId: string | null;
-            /** Format: uuid */
-            chequeId: string | null;
-        };
-        /** @description MUT-662: a payment request's derived status; null for other types */
-        PaymentRequestFacts: {
-            /** @enum {string} */
-            status: "UNPAID" | "PARTLY_PAID" | "PAID" | "CANCELLED";
-            /** @description What the referring invoice-receipts and receipts cover, after their credit notes */
-            covered: string;
-            linked: {
-                /** Format: uuid */
-                id: string;
-                docType: components["schemas"]["IssuedDocType"];
-                number: number;
-                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-                gross: string;
-            }[];
-            cancellation: {
-                number: number;
-                displayNumber: string;
-                /** Format: date-time */
-                cancelledAt: string;
-                reason: string | null;
-            } | null;
-        } | null;
-        /** @description MUT-1975: a quote's derived facts; null for other types (and where a document is only issued). Since 1.450.0-mut1975. */
-        QuoteFacts: {
-            /**
-             * @description CANCELLED, then CONVERTED (nothing remains), then PARTLY_CONVERTED, then EXPIRED (past validUntil in the profile's day), then OPEN.
-             * @enum {string}
-             */
-            status: "OPEN" | "PARTLY_CONVERTED" | "CONVERTED" | "EXPIRED" | "CANCELLED";
-            /** @description Past validUntil, whatever the status (a partly converted quote may be expired too). */
-            expired: boolean;
-            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
-            validUntil: string;
-            /** @description The quote's gross. */
-            quoted: string;
-            /** @description What the live conversions cover (each counts the share chosen, N3). */
-            converted: string;
-            /** @description Quoted less converted, never below 0. */
-            remaining: string;
-            /** @description Oldest first. */
-            conversions: {
-                /** Format: uuid */
-                documentId: string;
-                docType: components["schemas"]["IssuedDocType"];
-                number: number;
-                displayNumber: string;
-                /** @enum {string} */
-                mode: "FULL" | "PERCENT" | "AMOUNT";
-                /** @description PERCENT: the share in percent (up to 2 decimals, "12.5"); null otherwise. */
-                percent: string | null;
-                /** @description The share of the quote this conversion covers. */
-                covers: string;
-                /** @description The gross the document was issued for (it may differ: negotiated). */
-                issued: string;
-                amended: boolean;
-                /** @enum {string} */
-                outcome: "AS_QUOTED" | "NEGOTIATED" | "COUNTER_OFFER";
-                /** @description The person's note on why it changed. Members and the accountant read it; it is never printed (N7). */
-                note: string | null;
-                /** @description False once its payment request is cancelled or its invoice fully credited: its share is returned (N4). */
-                live: boolean;
-                /** Format: date-time */
-                at: string;
-            }[];
-            cancellation: {
-                number: number;
-                displayNumber: string;
-                /** Format: date-time */
-                cancelledAt: string;
-                reason: string | null;
-            } | null;
-        } | null;
-        /** @description MUT-2143 (ADR-639): a delivery note's facts; null for other types. Since 1.468.0-mut2143. */
-        DeliveryNoteFacts: {
-            /** @description It was issued with prices (printed; they count nowhere). False: no prices and no totals. */
-            pricesShown: boolean;
-            /** @enum {string} */
-            status: "ISSUED" | "CANCELLED";
-            /** @description Null while it stands (and where a document is only issued, never read back). */
-            cancellation: {
-                number: number;
-                displayNumber: string;
-                /** Format: date-time */
-                cancelledAt: string;
-                reason: string | null;
-            } | null;
-        } | null;
-        /** @description MUT-2176 (epic MUT-2175, ADR-643): a paper from outside MTB3A linked to an issued document. It carries no money: never counted, never a VAT document, never a next step, never in `chain`. Since 1.470.0-mut2176. */
-        IssuedPaper: {
-            /**
-             * Format: uuid
-             * @description The attachment: its file is GET /v1/attachments/{id}/download.
-             */
-            id: string;
-            kind: components["schemas"]["IssuedPaperKind"];
-            /** @description The number the paper prints, as the person gave it. */
-            number: string | null;
-            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
-            date: string | null;
-            filename: string;
-            /** @enum {string} */
-            fileType: "PDF" | "IMAGE";
-            /** @enum {string} */
-            status: "UPLOADING" | "READY";
-            /** Format: date-time */
-            linkedAt: string | null;
-        };
-        /** @enum {string} */
-        IssuedPaperKind: "DELIVERY_NOTE" | "ORDER" | "TAX_INVOICE" | "RECEIPT" | "CREDIT_NOTE" | "OTHER";
-        IssuedDelivery: {
-            /**
-             * @description SENT: MTB3A emailed it. SHARED: a copy went to the share sheet or an email app. NOT_SENT: neither. Since 1.340.0-mut1605.
-             * @enum {string}
-             */
-            state: "NOT_SENT" | "SENT" | "SHARED";
-            /**
-             * Format: date-time
-             * @description When the latest SENT or SHARED copy was produced; null when NOT_SENT
-             */
-            at: string | null;
-            /**
-             * @description EMAIL or SMS (MUT-1436): sent by MTB3A. SHARE: shared by the person. Null when NOT_SENT
-             * @enum {string|null}
-             */
-            channel: "EMAIL" | "SMS" | "SHARE" | null;
-            /** @description The address MTB3A sent it to; null for a share and when NOT_SENT */
-            to: string | null;
-            /**
-             * @description MUT-1435 (MUT-1436: also the SMS provider): what the mail provider says of the latest send: SENT (accepted), DELIVERED, BOUNCED (the address did not take it), FAILED (never handed over). Null when MTB3A sent nothing. A bounced or failed send is not counted as SENT. Since 1.347.0-mut1435.
-             * @enum {string|null}
-             */
-            emailState: "SENT" | "DELIVERED" | "BOUNCED" | "FAILED" | null;
-            /** @description MUT-1641: how many times MTB3A sent it (EMAIL and SMS sends that did not fail or bounce). Since 1.362.0-mut1641. */
-            sendCount: number;
-        };
-        /** @description MUT-2152 (ADR-637): the document's legal next steps from the jurisdiction pack's flow map: none when nothing is left to do; a payment recorded elsewhere without its document comes first (the same item To issue shows); an exempt dealer never gets a tax document. Only while `document_flow` is on (on the list, with `include=flow`); absent otherwise. Since 1.461.0-mut2152. */
-        DocumentNextSteps: {
-            main: components["schemas"]["DocumentNextStep"];
-            /** @description The other legal next steps, in the order offered. */
-            others: components["schemas"]["DocumentNextStep"][];
-        };
-        /** @description The main next step; null when nothing is left to do. */
-        DocumentNextStep: {
-            /**
-             * @description ISSUE: issue `docType`. RECORD_PAYMENT: record a payment and issue `docType` (a receipt or tax invoice/receipt) for it. ISSUE_FROM_QUOTE: issue `docType` from the quote `quoteId` (the issue request's `fromQuote`).
-             * @enum {string}
-             */
-            action: "ISSUE" | "RECORD_PAYMENT" | "ISSUE_FROM_QUOTE";
-            docType: components["schemas"]["IssuedDocType"] & unknown;
-            /**
-             * Format: uuid
-             * @description The document it pays or settles (the issue request's `appliesToDocumentId`) or, on a credit note, the one it credits (`originalId`); null on Issue from quote.
-             */
-            appliesToDocumentId: string | null;
-            /**
-             * Format: uuid
-             * @description ISSUE_FROM_QUOTE: the quote; null otherwise.
-             */
-            quoteId: string | null;
-            /** @description A payment already recorded without its document (the same item To issue shows): issue with `fromEntry: {kind: received, id: received, shareOf}`; nothing new is recorded. Null otherwise. */
-            fromEntry: {
-                /** Format: uuid */
-                received: string;
-                /** Format: uuid */
-                shareOf: string | null;
-            } | null;
-            /** @description What the step starts with, in `currency`: what is still to collect, what remains of the quote, or the recorded payment. */
-            amount: string;
-            currency: string;
-        } | null;
-        DocumentChainItem: {
-            /** Format: uuid */
-            id: string;
-            docType: components["schemas"]["IssuedDocType"];
-            number: number;
-            displayNumber: string;
-            /** Format: date-time */
-            issuedAt: string;
-            /**
-             * @description OPEN, PARTLY_COLLECTED, COLLECTED (a bill or a money document), CANCELLED (a transaction invoice cancelled by its record, or a cancelled quote), CREDITED (a tax invoice or tax invoice/receipt credit notes cover in full), PARTLY_ISSUED, ISSUED (a quote; a credit note is ISSUED), EXPIRED (a quote).
-             * @enum {string}
-             */
-            state: "OPEN" | "PARTLY_COLLECTED" | "COLLECTED" | "CANCELLED" | "CREDITED" | "PARTLY_ISSUED" | "ISSUED" | "EXPIRED";
-            /**
-             * @description How it is linked to the document it was issued against: ROOT (the first), ISSUED_FROM_QUOTE, PAYS (a receipt of a tax invoice), CREDITS (a credit note), SETTLES_REQUEST (a tax invoice/receipt or receipt of a transaction invoice), DOCUMENTS_RECEIPT (MUT-2167: a tax invoice for a receipt's amount), INVOICES_REQUEST (MUT-2168: a tax invoice for a transaction invoice's open amount).
-             * @enum {string}
-             */
-            relation: "ROOT" | "ISSUED_FROM_QUOTE" | "PAYS" | "CREDITS" | "SETTLES_REQUEST" | "DOCUMENTS_RECEIPT" | "INVOICES_REQUEST";
-            /** @description The document this chain was read for. */
-            current: boolean;
-        };
-        /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
-        IssuedDocumentBase: {
-            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-            subtotal: string;
-            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-            discount: string;
-            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-            net: string;
-            vatRateBasisPoints: number;
-            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-            vat: string;
-            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-            gross: string;
-            pricesIncludeVat: boolean;
-            lines: {
-                index: number;
-                description: string;
-                kind: string;
-                quantity: string;
-                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-                unitPrice: string;
-                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-                discount: string;
-                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-                net: string;
-                pricesIncludeVat: boolean;
-                vatRateBasisPoints: number;
-                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-                vat: string;
-                /** @description MUT-2143: a delivery-note line's unit of measure; null on every other line. Since 1.468.0-mut2143. */
-                unit?: string | null;
-            }[];
-            /** Format: uuid */
-            id: string;
-            docType: components["schemas"]["IssuedDocType"];
-            number: number;
-            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
-            documentDate: string;
-            /** Format: date-time */
-            issuedAt: string;
-            currency: string;
-            language: string;
-            style: string;
-            ink: string;
-            /** Format: uuid */
-            customerId: string | null;
-            customer: {
-                [key: string]: unknown;
-            };
-            issuer: {
-                [key: string]: unknown;
-            };
-            notes: string | null;
-            /** Format: uuid */
-            originalId: string | null;
-            /**
-             * @deprecated
-             * @description Deprecated since 1.408.0-mut1481: the first of `paymentLines`, kept for older readers.
-             */
-            paymentDetails: {
-                method: string;
-                reference: string | null;
-                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
-                receivedOn: string;
-                /** @description MUT-1443: the cheque the document prints (a CHEQUE line). Since 1.353.0-mut1443. */
-                cheque?: {
-                    number: string;
-                    bankCode: string;
-                    branch: string;
-                    account: string;
-                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
-                    maturityOn: string;
-                };
-            } | null;
-            /** @description MUT-1322 (ADR-705): a 320/400's withholding tax; its payment lines hold gross − withheld. "0.00" when none, and on other types. Since 1.501.0-mut1322. */
-            withheld: string;
-            /** @description MUT-1322: the percent chosen ("5"); null when none, or an amount was given. Since 1.501.0-mut1322. */
-            withholdingPercent: string | null;
-            /** @description MUT-1481 (ADR-534): how an invoice-receipt or receipt was paid, one line per Received, adding up to the gross; empty on other types. Documents issued before read back one line. Since 1.408.0-mut1481. */
-            paymentLines: components["schemas"]["IssuedPaymentLine"][];
-            allocationNumber: string | null;
-            /**
-             * @description MUT-711: where the allocation number came from: requested by MTB3A (API) or entered by the business (MANUAL). Null when there is none. Since 1.133.0-mut711.
-             * @enum {string|null}
-             */
-            allocationSource: "API" | "MANUAL" | null;
-            /** Format: uuid */
-            receivableId: string | null;
-            /** Format: uuid */
-            paymentId: string | null;
-            /**
-             * Format: uuid
-             * @description MUT-85 (ADR-372): a lump sum’s per-entry document: the Owed whose share of paymentId it covers. Since 1.234.0-mut85.
-             */
-            shareReceivableId: string | null;
-            /**
-             * Format: uuid
-             * @description MUT-643: a credit note whose paid part was refunded. Since 1.137.0-mut643.
-             */
-            refundId: string | null;
-            /**
-             * Format: uuid
-             * @description MUT-725 (ADR-513 d4): the matter (project) the document is for: its Owed's or Received's project when issued from an entry, a credit note's original's, else the request's `projectId`. Null when none. Since 1.389.0-mut725.
-             */
-            projectId: string | null;
-            coreVersion: string;
-            /** @description MUT-742 (ADR-287): the country (ISO 3166-1) whose jurisdiction pack the document was issued under. Documents issued before it read IL. Since 1.148.0-mut742. */
-            jurisdiction: string;
-            /** @description MUT-742: the version of that pack; with `coreVersion` it names the rules the document was issued under. Since 1.148.0-mut742. */
-            jurisdictionPackVersion: string;
-            /** @description MUT-1607: the due date the document printed (tax invoice, payment request); null when none, and before 1.345.0-mut1607. `dueDate` beside it is the Owed's live due date. */
-            printedDueDate: string | null;
-            fx: components["schemas"]["IssuedFx"] & unknown;
-            /**
-             * @description MUT-667/MUT-1866: the document's VAT treatment; documents before read STANDARD. Since 1.417.0-mut667.
-             * @enum {string}
-             */
-            vatTreatment: "STANDARD" | "ZERO_RATED_EXPORT";
-            /** @description The number as shown: PR-0007 for a payment request, the plain number otherwise */
-            displayNumber: string;
-            paymentRequest: components["schemas"]["PaymentRequestFacts"];
-            /** @description MUT-1975: until when a quote stands; null on every other type. Since 1.450.0-mut1975. */
-            validUntil: string | null;
-            quote: components["schemas"]["QuoteFacts"];
-            /** @description MUT-2056: the customer's own order number; null when none (and on every receipt). Since 1.477.0-mut2005. */
-            customerOrderRef: string | null;
-            /** @description MUT-2143: when a delivery note's goods left (HH:mm); null when not given and on every other type. Since 1.468.0-mut2143. */
-            exitTime: string | null;
-            /** @description MUT-2017 (ADR-673): the PDF carries an iQR (a QR with the document's own data for the buyer's expense app). Decided at issue; false on every document issued before it. Since 1.477.0-mut2005, contract 2.204.0. */
-            hasIqr: boolean;
-            deliveryNote: components["schemas"]["DeliveryNoteFacts"];
-            /** @description MUT-1975: the quote this document was converted from, and the share it covers; null otherwise (and where a document is only issued). Since 1.450.0-mut1975. */
-            fromQuote: {
-                /** Format: uuid */
-                id: string;
-                number: number;
-                displayNumber: string;
-                /** @enum {string} */
-                mode: "FULL" | "PERCENT" | "AMOUNT";
-                percent: string | null;
-                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-                covers: string;
-                /** @enum {string} */
-                outcome: "AS_QUOTED" | "NEGOTIATED" | "COUNTER_OFFER";
-                note: string | null;
-            } | null;
-        };
         IssuedDocumentPage: {
             items: components["schemas"]["IssuedDocumentListItem"][];
             nextCursor: string | null;
             /** @description MUT-1988: only with `count=only`: how many rows the filters keep, capped at 9999; `items` is then empty. Since 1.434.0-mut1988. */
             count?: number;
-        };
-        /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
-        IssuedDocumentListItem: components["schemas"]["IssuedDocument"] & {
-            /** @description MUT-2069: with `billing=true` only: the receipts and tax invoice/receipts that refer to this document or pay its Owed, oldest first; [] when none. A receipt paying several documents is in each one's list. Absent without `billing`. Since 1.444.0-mut2069. */
-            paidBy?: components["schemas"]["IssuedDocumentPaidBy"][];
-        };
-        IssuedDocumentPaidBy: {
-            /** Format: uuid */
-            id: string;
-            docType: components["schemas"]["IssuedDocType"];
-            number: number;
-            displayNumber: string;
         };
         /** @description MUT-1641: how many documents each status chip holds, for the same filters as the list. Counts only, never money (ADR-004). With notSent=true every count is of documents not sent. Since 1.362.0-mut1641. */
         IssuedDocumentCounts: {
@@ -83445,6 +86120,17 @@ export interface components {
             payMethodsSource?: "request" | "customer" | "business" | "none";
             /** @description MUT-2275. The ways to pay this send would show (this send’s ticks, else the customer’s, else the business’s), in the business’s order. Absent while HOW_TO_PAY is off and on personal profiles. Non-empty: the message gains its one “View and pay” line. */
             payMethodIds?: string[];
+            /**
+             * @description MUT-2322 (COLLECTIONS). The collection step this send would record (the one asked for, or the one due); null: a plain reminder. Absent while COLLECTIONS is off.
+             * @enum {string|null}
+             */
+            stage?: "friendly" | "firm" | "final" | "prelegal" | null;
+            /** Format: uuid */
+            sequenceId?: string | null;
+            /** @description MUT-2322. The pay-by day the step’s message names (final and pre-legal); null otherwise. */
+            deadlineOn?: string | null;
+            /** @description MUT-2322. True inside the profile’s quiet hours (its zone): the client asks before handing the message off. Absent while COLLECTIONS is off. */
+            quietNow?: boolean;
         };
         OwnerPayMethod: {
             /** Format: uuid */
@@ -83458,6 +86144,16 @@ export interface components {
             payee?: string | null;
         };
         CustomerReminderDraftRequest: {
+            /**
+             * @description MUT-2322 (COLLECTIONS). The collection step this send is: it must be the sequence’s next one (409 STAGE_NOT_NEXT). Absent: a step that is due is recorded anyway.
+             * @enum {string}
+             */
+            stage?: "friendly" | "firm" | "final" | "prelegal";
+            /**
+             * Format: uuid
+             * @description MUT-2322 (COLLECTIONS). The active sequence the client read; 409 SEQUENCE_NOT_ACTIVE when it is not the open active one.
+             */
+            sequenceId?: string;
             currency: components["schemas"]["Currency"];
             /**
              * @description The language of the message and of the statement link the draft makes. Default: ar.
@@ -83472,8 +86168,23 @@ export interface components {
             id: string;
             /** Format: date-time */
             remindedAt: string;
+            /**
+             * @description MUT-2322. The collection step recorded; null: a plain reminder. Absent while COLLECTIONS is off.
+             * @enum {string|null}
+             */
+            stage?: "friendly" | "firm" | "final" | "prelegal" | null;
         };
         CustomerReminderRecordRequest: {
+            /**
+             * @description MUT-2322 (COLLECTIONS). The collection step this send is: it must be the sequence’s next one (409 STAGE_NOT_NEXT). Absent: a step that is due is recorded anyway.
+             * @enum {string}
+             */
+            stage?: "friendly" | "firm" | "final" | "prelegal";
+            /**
+             * Format: uuid
+             * @description MUT-2322 (COLLECTIONS). The active sequence the client read; 409 SEQUENCE_NOT_ACTIVE when it is not the open active one.
+             */
+            sequenceId?: string;
             currency: components["schemas"]["Currency"];
             /** @enum {string} */
             channel: "whatsapp" | "email" | "copy" | "document_email";
@@ -83497,6 +86208,325 @@ export interface components {
                 remindedAt: string;
                 count: number;
             }[];
+        };
+        CollectionPolicy: {
+            /** @description Send it back as If-Match with the next PUT. */
+            version: number;
+            /** @description True when the profile changed something; false = the defaults throughout. */
+            custom: boolean;
+            /** @description Start a sequence by itself for every late customer (the daily run). Off by default. */
+            autoStart: boolean;
+            stages: components["schemas"]["CollectionStageRule"][];
+            minDaysBetweenSteps: number;
+            /** @description The country’s defaults, for Reset. */
+            defaults: {
+                stages: components["schemas"]["CollectionStageRule"][];
+                minDaysBetweenSteps: number;
+            };
+            /** @description MUT-2323: when a collection file is ready; null where the country has none. */
+            case: {
+                minDaysOverdue: number;
+                minAmount: {
+                    [key: string]: string;
+                };
+                minAttempts: number;
+                defaults: {
+                    minDaysOverdue: number;
+                    minAmount: {
+                        [key: string]: string;
+                    };
+                    minAttempts: number;
+                };
+            } | null;
+        };
+        CollectionStageRule: {
+            key: components["schemas"]["CollectionStage"];
+            /** @description Days after the anchor (the oldest overdue due day) the step is due. */
+            offsetDays: number;
+            /** @description The pay-by days the step’s message names; null for none. */
+            deadlineDays: number | null;
+        };
+        /** @enum {string} */
+        CollectionStage: "friendly" | "firm" | "final" | "prelegal";
+        PutCollectionPolicyRequest: {
+            autoStart: boolean;
+            /** @description In the order friendly, firm, final, prelegal (any may be left out), offsets rising. Null: the defaults. */
+            stages: components["schemas"]["CollectionStageRule"][] | null;
+            /** @description Null: the default. */
+            minDaysBetweenSteps: number | null;
+            /** @description MUT-2323: the collection file’s thresholds; absent: unchanged. */
+            case?: components["schemas"]["CollectionFileThresholdsInput"];
+        };
+        CollectionFileThresholdsInput: {
+            minDaysOverdue: number | null;
+            /** @description Per currency, a decimal string; null: the country’s. */
+            minAmount: {
+                [key: string]: string;
+            } | null;
+            minAttempts: number | null;
+        };
+        CollectionList: {
+            items: components["schemas"]["CollectionListItem"][];
+            nextCursor: string | null;
+            /** @description MUT-2389: files the owner closed with no collection running since, so a late row can read File closed. On the first page only (no `cursor`), whatever `state`; absent on later pages. */
+            closedFiles?: components["schemas"]["CollectionClosedFile"][];
+        };
+        CollectionListItem: {
+            /** Format: uuid */
+            sequenceId: string;
+            /** Format: uuid */
+            customerId: string;
+            customerName: string;
+            currency: components["schemas"]["Currency"];
+            /** @enum {string} */
+            state: "ACTIVE" | "PAUSED";
+            stage: components["schemas"]["CollectionStage"] & unknown;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            dueOn: string | null;
+            /** @enum {string|null} */
+            pauseReason: "DISPUTED" | "PROMISED" | "PAYMENT_PLAN" | "OTHER" | null;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            promisedOn: string | null;
+            level: components["schemas"]["CollectionLevel"];
+            /** @description The stages the level runs. */
+            stages: components["schemas"]["CollectionStage"][];
+            /** @description The stages already sent, oldest first. */
+            sent: components["schemas"]["CollectionStage"][];
+            /** @description MUT-2389: the collection file of a running row whose every step is sent; null before that, while paused, or where the customer has no file (Reminders only, or a country without one). */
+            file?: {
+                ready: boolean;
+                /** @description Checklist items still missing. */
+                missing: number;
+            } | null;
+        };
+        /**
+         * @description REMINDERS: the friendly and firm steps only. ESCALATE: through the final and pre-legal notices, with a collection file.
+         * @enum {string}
+         */
+        CollectionLevel: "REMINDERS" | "ESCALATE";
+        CollectionClosedFile: {
+            /** Format: uuid */
+            customerId: string;
+            currency: components["schemas"]["Currency"];
+            /** Format: date-time */
+            closedAt: string;
+        };
+        CustomerCollections: {
+            /** Format: uuid */
+            customerId: string;
+            level: components["schemas"]["CollectionLevel"];
+            /**
+             * @description The customer’s own choice, or the profile’s default.
+             * @enum {string}
+             */
+            levelSource: "customer" | "default";
+            /** @description True for owners and co-owners. */
+            levelEditable: boolean;
+            currencies: {
+                currency: components["schemas"]["Currency"];
+                /** @description MUT-2389: the issued documents of what is overdue, as the collection file’s ZIP carries them. */
+                documents?: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @enum {string} */
+                    docType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE" | "DELIVERY_NOTE";
+                    number: string;
+                }[];
+                /** @description What is overdue now in this currency, a decimal string. */
+                outstanding: string;
+                overdueCount: number;
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                oldestDueOn: string | null;
+                sequence: components["schemas"]["CollectionSequence"];
+                /** @description Live contacts in this currency: every send and every logged contact. */
+                attempts: number;
+                /** @description The newest 20, newest first. Never the message. */
+                contacts: components["schemas"]["CollectionContact"][];
+                case: components["schemas"]["CollectionFile"];
+            }[];
+        };
+        /** @description The open sequence (or one that ends on this read); null when there is none. */
+        CollectionSequence: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            customerId: string;
+            currency: components["schemas"]["Currency"];
+            /**
+             * @description ENDED with endReason PAID and a null endedAt: nothing is overdue now; the daily run records the end.
+             * @enum {string}
+             */
+            state: "ACTIVE" | "PAUSED" | "ENDED";
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            anchorOn: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** @enum {string} */
+            startedBy: "person" | "auto";
+            /** Format: date-time */
+            pausedAt: string | null;
+            /** @enum {string|null} */
+            pauseReason: "DISPUTED" | "PROMISED" | "PAYMENT_PLAN" | "OTHER" | null;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            promisedOn: string | null;
+            /** Format: date-time */
+            endedAt: string | null;
+            /** @enum {string|null} */
+            endReason: "PAID" | "STOPPED" | "CASE" | "CUSTOMER_ARCHIVED" | null;
+            version: number;
+            nextStep: components["schemas"]["CollectionNextStep"];
+            /** @description MUT-2338: the stages the customer’s level runs, in order (the track to draw). After the last one is sent the sequence stays ACTIVE with no next step. */
+            stages: components["schemas"]["CollectionStage"][];
+            stepsSent: {
+                stage: components["schemas"]["CollectionStage"];
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                on: string;
+            }[];
+        } | null;
+        CollectionNextStep: {
+            stage: components["schemas"]["CollectionStage"];
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            dueOn: string;
+            /** @description The pay-by day the message names if it goes out today (final and pre-legal). */
+            deadlineOn: string | null;
+            /** @description `dueOn` is today or earlier in the profile’s zone. */
+            due: boolean;
+        } | null;
+        CollectionContact: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            channel: "whatsapp" | "email" | "copy" | "document_email" | "phone_call" | "in_person" | "letter";
+            stage: components["schemas"]["CollectionStage"] & unknown;
+            /** @description A letter sent by registered mail. */
+            registered: boolean | null;
+        };
+        /** @description MUT-2323: the collection file for this customer in this currency. */
+        CollectionFile: {
+            /** @description False where the profile’s country has no collection file, or the customer is on Reminders only; the other fields are then absent. */
+            available: boolean;
+            /** @description Days overdue, the amount and the contacts are at their minimums, and it is not dismissed. The checklist is shown, not required. */
+            ready?: boolean;
+            daysOverdue?: number;
+            attempts?: number;
+            checklist?: components["schemas"]["CollectionFileChecklistItem"][];
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            dismissedUntil?: string | null;
+            /**
+             * Format: date-time
+             * @description The owner took it further (the sequence ended CASE). Reopen = start a new sequence.
+             */
+            actedAt?: string | null;
+            /** Format: date-time */
+            lastExportedAt?: string | null;
+            /** @description The small-claims ceiling in force today in this currency (data, shown only), or null. */
+            smallClaimsCeiling?: string | null;
+            /** @description Owners, co-owners, bookkeepers and accountants; absent for others. */
+            evidence?: components["schemas"]["CollectionFileEvidence"][];
+        };
+        CollectionFileChecklistItem: {
+            /**
+             * @description agreement (signed, with the fees), service_proof (the work or goods were delivered), attempts (contacts at the minimum), prelegal (the pre-legal notice went out and its days passed).
+             * @enum {string}
+             */
+            item: "agreement" | "service_proof" | "attempts" | "prelegal";
+            /** @enum {string} */
+            state: "met" | "missing";
+            /**
+             * @description What met it: a fee agreement, an accepted quote, an issued document, attached evidence, the contact log.
+             * @enum {string|null}
+             */
+            source: "agreement" | "quote" | "document" | "evidence" | "log" | null;
+        };
+        CollectionFileEvidence: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "AGREEMENT" | "SERVICE_PROOF" | "CORRESPONDENCE" | "POSTAL_RECEIPT" | "OTHER";
+            currency: components["schemas"]["Currency"] & unknown;
+            /** Format: date-time */
+            addedAt: string;
+            file: {
+                name: string;
+                mimeType: string;
+                sizeBytes: number;
+                /** @description Uploaded, scanned and clean: it counts and can be opened. */
+                ready: boolean;
+            };
+        };
+        CustomerCollectionLevel: {
+            /** Format: uuid */
+            customerId: string;
+            level: components["schemas"]["CollectionLevel"];
+            /**
+             * @description The customer’s own choice, or the profile’s default.
+             * @enum {string}
+             */
+            levelSource: "customer" | "default";
+        };
+        PutCollectionLevelRequest: {
+            level: components["schemas"]["CollectionLevel"];
+        };
+        StartCollectionRequest: {
+            level?: components["schemas"]["CollectionLevel"];
+        };
+        PauseCollectionRequest: {
+            /** @enum {string} */
+            reason: "DISPUTED" | "PROMISED" | "PAYMENT_PLAN" | "OTHER";
+            /** @description PROMISED only, required: the day the customer promised to pay (after today, within 180 days). The sequence resumes the day after it, counting from it. */
+            promisedOn?: string;
+        };
+        ContactAttemptRecorded: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            at: string;
+            stage: components["schemas"]["CollectionStage"] & unknown;
+            sequence: components["schemas"]["CollectionSequence"];
+        };
+        ContactAttemptRequest: {
+            currency: components["schemas"]["Currency"];
+            /** @enum {string} */
+            channel: "phone_call" | "in_person" | "letter";
+            /** @description The day of the contact (default today; up to 30 days back). Only today’s can be undone. */
+            on?: string;
+            /** @description letter only: sent by registered mail. */
+            registered?: boolean;
+            stage?: components["schemas"]["CollectionStage"] & unknown;
+            /** @description The customer promised to pay by this day: the active sequence pauses until it. */
+            promisedOn?: string;
+        };
+        DismissCollectionFileRequest: {
+            days: number;
+        };
+        CollectionEvidenceUpload: {
+            /** Format: uuid */
+            evidenceId: string;
+            upload: {
+                url: string;
+                /** @enum {string} */
+                method: "PUT";
+                headers: {
+                    [key: string]: string;
+                };
+                /** Format: date-time */
+                expiresAt: string;
+            };
+        };
+        CollectionEvidenceUploadRequest: {
+            /** @enum {string} */
+            kind: "AGREEMENT" | "SERVICE_PROOF" | "CORRESPONDENCE" | "POSTAL_RECEIPT" | "OTHER";
+            filename: string;
+            mimeType: string;
+            sizeBytes: number;
+            forAllCurrencies?: boolean;
+        };
+        CollectionEvidenceDownload: {
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
         };
         /** @description MUT-2010: a quote's live public link. Since 1.477.0-mut2005. */
         QuoteLink: {
@@ -86664,6 +89694,7 @@ export interface components {
             defaultCurrency?: components["schemas"]["Currency"];
             timezone?: string;
             setupLinkValidHours?: number;
+            marketingEmail?: boolean;
         };
         UserList: {
             users: components["schemas"]["UserSummary"][];
@@ -87593,7 +90624,7 @@ export interface components {
             problems: ("month" | "ar" | "en" | "he")[];
         };
         ProductNewsDraftRequest: {
-            /** @description One plain line per language; the mail adds «פרסומת:» and the month. */
+            /** @description One plain line per language; the mail adds the month. */
             subject: {
                 ar: string;
                 en: string;
@@ -87964,6 +90995,22 @@ export interface components {
                 MTHOOL?: number;
             };
         };
+        TeamReconcile: {
+            dryRun: boolean;
+            /** @description Business profiles planned (PERSONAL profiles never are). */
+            businesses: number;
+            inSync: number;
+            /** @description Operations needed (dry run) or sent (apply). */
+            drift: number;
+            changed: number;
+            seeded: number;
+            /** @description Businesses left alone: already TEAM, owner changed, or the Team service failed for them. */
+            skipped: number;
+            /** @description Age of the oldest dated change the copy was missing. */
+            oldestUnmirroredSeconds: number | null;
+            /** @description Changes MTB3A holds no timestamp for (first seed, role change, removal). */
+            undatedChanges: number;
+        };
         DailyCheckinSweepSummary: {
             looked: number;
             due: number;
@@ -87971,6 +91018,19 @@ export interface components {
             skipped: number;
             failed: number;
             incomplete: boolean;
+        };
+        CollectionsSweepSummary: {
+            ended: number;
+            resumed: number;
+            started: number;
+            casesReady: number;
+            evidencePurged: number;
+            failed: number;
+        };
+        CollectionsPushSummary: {
+            people: number;
+            sent: number;
+            failed: number;
         };
         VatPeriodSweepSummary: {
             looked: number;
@@ -89642,6 +92702,78 @@ export interface components {
             connectedAt: string;
             /** Format: date-time */
             lastUsedAt: string | null;
+        };
+        TeamConfirmStarted: {
+            /** Format: uri */
+            url: string;
+            state: string;
+            expiresAt: string;
+        };
+        TeamChangeRequest: {
+            /** Format: uuid */
+            orgId: string;
+            change: components["schemas"]["TeamChange"];
+            /**
+             * @default ar
+             * @enum {string}
+             */
+            locale: "ar" | "en" | "he";
+        };
+        TeamChange: {
+            /** @enum {string} */
+            kind: "add";
+            id: string;
+            /** @enum {string} */
+            role: "ADMIN" | "MEMBER";
+            /** @enum {string} */
+            status?: "INVITED" | "ACTIVE";
+        } | {
+            /** @enum {string} */
+            kind: "invite";
+            email: string;
+            /** @enum {string} */
+            role: "ADMIN" | "MEMBER";
+        } | {
+            /** @enum {string} */
+            kind: "role";
+            id: string;
+            /** @enum {string} */
+            role: "ADMIN" | "MEMBER";
+        } | {
+            /** @enum {string} */
+            kind: "remove";
+            id: string;
+        } | {
+            /** @enum {string} */
+            kind: "approve";
+            requestId: string;
+        } | {
+            /** @enum {string} */
+            kind: "deny";
+            requestId: string;
+        } | {
+            /** @enum {string} */
+            kind: "cancel_invite";
+            inviteId: string;
+        } | {
+            /** @enum {string} */
+            kind: "resend_invite";
+            inviteId: string;
+        };
+        TeamChangeApplied: {
+            /** @enum {string} */
+            state: "applied";
+            status: number;
+            result: {
+                [key: string]: unknown;
+            };
+            grantExpiresAt?: string;
+        };
+        TeamConfirmComplete: {
+            state: string;
+            idToken?: string;
+            /** @enum {string} */
+            error?: "cancelled" | "failed";
         };
         OAuthCleanupSummary: {
             requests: number;

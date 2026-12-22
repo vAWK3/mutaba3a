@@ -184,6 +184,8 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   'GET /v1/accountant/customers': 'open',
   'POST /v1/accountant/customers/:userId/link': 'open',
   'PUT /v1/accountant/customers/:userId/email': 'open',
+  // MUT-2375: what the customer said about marketing email is a consent, never a paid feature (as PUT /v1/me/consents).
+  'PUT /v1/accountant/customers/:userId/marketing-email': 'open',
   // MUT-1352: changing the trial they gave is the accountant's act, never gated by their own billing.
   'PUT /v1/accountant/customers/:userId/trial': 'open',
   // MUT-766: the accountant never pays; the Checkout is the customer's own plan.

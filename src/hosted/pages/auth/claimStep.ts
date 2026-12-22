@@ -11,6 +11,12 @@ export const CLAIM_CODE_LENGTH = 6;
 
 export type ClaimContext = NonNullable<Extract<SetupLinkCheck, { state: 'valid' }>['claim']>;
 
+/**
+ * MUT-2337 (ADR-728, Basel 2026-12-22): the client's marketing box starts as the accountant set it. The one place that
+ * decides the starting state.
+ */
+export const claimMarketingStart = (onRecord: boolean | null): boolean => onRecord === true;
+
 /** The context line's key and names: either name may be missing (a removed business, an accountant with no name). */
 export function claimContextKey(claim: Pick<ClaimContext, 'accountantName' | 'businessName'>): { key: string; vars: Record<string, string> } {
   const accountant = claim.accountantName?.trim() || null;

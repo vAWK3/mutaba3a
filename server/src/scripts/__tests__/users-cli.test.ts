@@ -49,6 +49,20 @@ async function org(store: MemoryLedgerStore, name: string) {
 }
 
 describe('users CLI (npm run provision:user and friends)', () => {
+  it.each(['create', 'accountant-create'])('MUT-2375: %s --marketing-email on records the yes by_operator; off and left out record nothing; anything else is refused', async (command) => {
+    const h = harness();
+    const run = (email: string, ...extra: string[]) => h.run([command, '--email', email, '--name', 'Dana', '--currency', 'ILS', '--timezone', 'Asia/Jerusalem', ...extra]);
+    const answers = async (email: string) => h.store.consents.answersOf((await h.store.users.findByEmail(email))!.id);
+    expect(await run('on@books.ps', '--marketing-email', 'on')).toBe(0);
+    expect(await answers('on@books.ps')).toMatchObject([{ consentId: 'marketing_email', choice: 'yes', source: 'by_operator' }]);
+    expect(await run('off@books.ps', '--marketing-email', 'off')).toBe(0);
+    expect(await run('none@books.ps')).toBe(0);
+    expect([...(await answers('off@books.ps')), ...(await answers('none@books.ps'))]).toEqual([]);
+    expect(await run('bad@books.ps', '--marketing-email', 'yes')).toBe(1);
+    expect(h.err.join('\n')).toContain('--marketing-email must be on or off');
+    expect(await h.store.users.findByEmail('bad@books.ps')).toBeNull();
+  });
+
   it('create prints the user id and the one-time setup link exactly once, and no password (MUT-235)', async () => {
     const h = harness();
     const o = await org(h.store, 'Sader Law');

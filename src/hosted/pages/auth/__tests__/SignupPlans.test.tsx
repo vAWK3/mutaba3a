@@ -87,7 +87,7 @@ describe('/signup plan picker', () => {
   it('opens on Starter; picking a paid plan names it on the button and sends it with the sign-up', async () => {
     const { picker, user, api } = await open();
     expect(within(picker).getByRole('radio', { name: /Starter/ })).toBeChecked();
-    expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument();
     await user.click(within(picker).getByRole('radio', { name: /Business/ }));
     await user.type(screen.getByLabelText('Email'), 'rana@studio.example');
     await user.click(screen.getByRole('button', { name: 'Continue with Business' }));
@@ -105,7 +105,7 @@ describe('/signup plan picker', () => {
   it('Starter sends no plan', async () => {
     const { user, api } = await open();
     await user.type(screen.getByLabelText('Email'), 'rana@studio.example');
-    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
     await screen.findByRole('heading', { level: 1, name: 'Check your email' });
     expect(api.calls.find((c) => `${c.method} ${c.url.pathname}` === SIGNUP)?.body).not.toHaveProperty('wantedPlan');
   });

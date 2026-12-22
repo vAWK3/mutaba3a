@@ -40,7 +40,7 @@ function harness() {
   const mailer = createMailer({ transport: outbox, store, logger, now: () => NOW, fromAddress: 'no-reply@mail.example.test', replyTo: null, limits: { daily: 500, securityReserve: 50, perRecipient: 3 } });
   const paid = new Map<string, number>();
 
-  async function lapsed(opts: { locale?: UserLocale; endedDaysAgo?: number; tier?: 'FREELANCER' | 'SOLO' | 'BUSINESS' | 'FIRM' | 'ACCOUNTANT'; currency?: 'ILS' | 'USD'; paidInvoices?: number } = {}) {
+  async function lapsed(opts: { locale?: UserLocale; endedDaysAgo?: number; tier?: 'FREELANCER' | 'SOLO' | 'BUSINESS' | 'FIRM' | 'ACCOUNTANT'; currency?: 'ILS' | 'USD'; paidInvoices?: number; marketing?: 'yes' | 'no' | null } = {}) {
     const { user } = await store.users.create({
       email: `back${++seq}@studio.example`,
       displayName: 'Rana Saleh',
@@ -69,6 +69,9 @@ function harness() {
       audit: { profileIds: [], source: 'webhook', eventId: null, requestId: null },
     });
     paid.set(subscriptionId, opts.paidInvoices ?? 1);
+    // MUT-2318 (ADR-724): the offer is marketing mail; an earlier account has the backfill's yes unless it opted out.
+    const marketing = opts.marketing === undefined ? 'yes' : opts.marketing;
+    if (marketing) await store.consents.recordWithHistory({ userId: user.id, consentId: 'marketing_email', version: 1, choice: marketing, source: marketing === 'yes' ? 'existing_account' : 'unsubscribe', surface: 'email', at: NOW });
     return { user, subscriptionId };
   }
 
@@ -95,7 +98,7 @@ describe('runComebackMail (MUT-534)', () => {
     expect(first.summary).toMatchObject({ checked: 1, due: 1, sent: 1 });
     const [mail] = h.outbox.list({ to: user.email });
     expect(mail!.template).toBe('comeback-offer');
-    expect(mail!.subject).toBe('פרסומת: سجلاتك في متابعة ما زالت هنا');
+    expect(mail!.subject).toBe('سجلاتك في متابعة ما زالت هنا');
     expect(mail!.text).toContain('⁨₪9⁩');
     expect(mail!.text).toContain('⁨₪270⁩');
     expect(mail!.html).toContain('step=subscribe');
@@ -116,7 +119,7 @@ describe('runComebackMail (MUT-534)', () => {
     const { user } = await h.lapsed({ endedDaysAgo: 91, currency: 'USD' });
     await h.run();
     const [mail] = h.outbox.list({ to: user.email });
-    expect(mail!.subject).toBe('פרסומת: Come back to MTB3A for $3 your first month');
+    expect(mail!.subject).toBe('Come back to MTB3A for $3 your first month');
     expect(mail!.text).toContain('then $9 a month');
     expect(mail!.html).toContain('This is a promotional email from MTB3A');
     expect(mail!.html).not.toContain('service email');
@@ -234,11 +237,13 @@ describe('runComebackMail (MUT-534)', () => {
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
     });
 
-    const quiet = await h.lapsed();
-    await h.store.users.setOfferMail(quiet.user.id, 'OFF', NOW);
+    const quiet = await h.lapsed({ marketing: 'no' });
+    // MUT-2318: no marketing answer at all (an account made after the backfill without the box ticked) is off too.
+    const neverAsked = await h.lapsed({ marketing: null });
     const { summary, rows } = await h.run();
     expect(rows.find((r) => r.userId === quiet.user.id)).toMatchObject({ action: 'skip', skip: 'opted-out' });
-    expect(summary.skipped.optedOut).toBe(1);
+    expect(rows.find((r) => r.userId === neverAsked.user.id)).toMatchObject({ action: 'skip', skip: 'opted-out' });
+    expect(summary.skipped.optedOut).toBe(2);
     expect(h.outbox.list({ to: quiet.user.email })).toHaveLength(0);
     expect(await h.store.billing.retentionEventsOf(quiet.user.id)).toEqual([]);
   });

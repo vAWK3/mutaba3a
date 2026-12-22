@@ -10,6 +10,7 @@ import type { UniformFileSource, UniformFileStreamBooks } from './il/uniform-fil
 import type { buildPcn874, vatDetailedAvailability } from './il/pcn874/index.js';
 import type { ChequeReturnReasonList } from './il/cheque-return-reasons.js';
 import type { RepresentativeRateDeps } from './il/representative-rate.js';
+import type { CollectionsRules } from '../collections/rules.js';
 
 
 /**
@@ -160,6 +161,11 @@ export interface JurisdictionPack {
     readonly availability: typeof vatDetailedAvailability;
     readonly build: typeof buildPcn874;
   };
+  /**
+   * MUT-2322 (epic MUT-2321): chasing a late customer: default stages, spacing, quiet hours and the review record (MUT-2326).
+   * Absent where the country has none: Collections is then not offered to its profiles.
+   */
+  readonly collections?: CollectionsRules;
 }
 
 /** MUT-875: a statutory file ready to stream (see `JurisdictionPack.statutoryFile.build`). */

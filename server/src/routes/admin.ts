@@ -5,6 +5,8 @@ import { generateApiKey, type ApiKeyEnvironment } from '../auth/api-key.js';
 import type { AppEnv } from '../auth/middleware.js';
 import { assertIsoDate } from '../agreements/compose.js';
 import { ApiError, ownedProfileConflict } from '../errors.js';
+import { requestClientIp, type RequestPathSettings } from '../auth/sessions.js';
+import type { RateLimiter } from '../rate-limit.js';
 
 import { profileOwnerOf } from '../personal-profile.js';
 import { UniqueViolation } from '../repositories/memory.js';
@@ -51,28 +53,68 @@ export interface AdminOptions {
   keyEnvironment: ApiKeyEnvironment;
 }
 
+/** MUT-2233: failed admin and job token tries one address may make per minute before it is refused with 429. */
+export const BAD_ADMIN_TOKENS_PER_MINUTE = 10;
+
+/**
+ * MUT-2233 (pen-test, AC3): counts failed X-Admin-Token / X-Job-Token tries per client address, kept apart per door.
+ * A client at its limit is refused before the compare, a valid token included until the window clears; only failures
+ * use the budget. The address is the front door's when it vouches, else X-Forwarded-For, so the direct run.app path is
+ * limited too.
+ */
+export interface TokenFailureGuard {
+  refuseIfLimited(c: Context<AppEnv>, door: 'admin' | 'job'): Promise<ApiError | null>;
+  strike(c: Context<AppEnv>, door: 'admin' | 'job'): Promise<void>;
+}
+
+export function tokenFailureGuard(limiter: RateLimiter, paths: RequestPathSettings): TokenFailureGuard {
+  const keyOf = (c: Context<AppEnv>, door: string) => `${door}-bad-token:${requestClientIp((name) => c.req.header(name), paths)}`;
+  return {
+    async refuseIfLimited(c, door) {
+      if (!limiter.peek) return null;
+      const standing = await limiter.peek(keyOf(c, door), c.get('now')());
+      if (standing.allowed) return null;
+      c.header('Retry-After', String(standing.retryAfterSeconds));
+      return new ApiError('RATE_LIMITED', 'Too many requests from this address', { retryAfterSeconds: standing.retryAfterSeconds });
+    },
+    async strike(c, door) {
+      await limiter.check(keyOf(c, door), c.get('now')());
+    },
+  };
+}
+
 /**
  * MUT-360 D2: the token the nightly Cloud Scheduler job presents on /jobs/*. It opens nothing else, and the admin
  * token doesn't open /jobs. Optional, unlike the admin token: unset, every /jobs request is refused before any
  * compare (two empty buffers would pass timingSafeEqual).
  */
-export function jobAuth(jobToken: string | null): MiddlewareHandler<AppEnv> {
+export function jobAuth(jobToken: string | null, guard?: TokenFailureGuard): MiddlewareHandler<AppEnv> {
   const expected = jobToken ? Buffer.from(jobToken, 'utf8') : null;
   return async (c, next) => {
     if (!expected) throw new ApiError('JOBS_NOT_CONFIGURED', 'No job token is configured on this server');
+    const standing = await guard?.refuseIfLimited(c, 'job');
+    if (standing) throw standing;
     const given = Buffer.from(c.req.header('x-job-token') ?? '', 'utf8');
-    if (!(given.length === expected.length && timingSafeEqual(given, expected))) throw new ApiError('JOB_UNAUTHORIZED', 'Missing or invalid X-Job-Token');
+    if (!(given.length === expected.length && timingSafeEqual(given, expected))) {
+      await guard?.strike(c, 'job');
+      throw new ApiError('JOB_UNAUTHORIZED', 'Missing or invalid X-Job-Token');
+    }
     await next();
   };
 }
 
-export function adminAuth(adminToken: string): MiddlewareHandler<AppEnv> {
+export function adminAuth(adminToken: string, guard?: TokenFailureGuard): MiddlewareHandler<AppEnv> {
   const expected = Buffer.from(adminToken, 'utf8');
   return async (c, next) => {
+    const standing = await guard?.refuseIfLimited(c, 'admin');
+    if (standing) throw standing;
     const presented = c.req.header('x-admin-token') ?? '';
     const given = Buffer.from(presented, 'utf8');
     const ok = given.length === expected.length && timingSafeEqual(given, expected);
-    if (!ok) throw new ApiError('ADMIN_UNAUTHORIZED', 'Missing or invalid X-Admin-Token');
+    if (!ok) {
+      await guard?.strike(c, 'admin');
+      throw new ApiError('ADMIN_UNAUTHORIZED', 'Missing or invalid X-Admin-Token');
+    }
     await next();
   };
 }

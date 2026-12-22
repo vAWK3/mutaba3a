@@ -1,5 +1,5 @@
 {
-  "version": "2.215.0",
+  "version": "2.233.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -28,6 +28,29 @@
     }
   },
   "events": {
+    "sign_in_method_chosen": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2318 (epic MUT-2316, ADR-724, contract 2.220.0): on the email-first sign-in (behind emailFirstSignIn), the person pressed one of the three ways in after typing their email. Signed out, so sent the public pages' cookieless way (no person id, nothing stored). Never the address. The funnel: sign_in_method_chosen -> signed_in (serverEvents, method).",
+      "properties": {
+        "method": { "type": "enum", "values": ["code", "passkey", "password"], "description": "code = Email code; passkey = Passkey; password = Password." },
+        "again": { "type": "boolean", "description": "true when the person came back with \"Another way\" and chose again on the same visit." }
+      }
+    },
+    "undocumented_shown_changed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2386 (epic MUT-2025, ADR-730, contract 2.233.0): the person turned \"Show without document\" on or off on Income or Expenses (MUT-2387, MUT-2388). Never an amount, a name or a count.",
+      "properties": {
+        "page": { "type": "enum", "values": ["income", "expenses"], "description": "Which list." },
+        "on": { "type": "boolean", "description": "Whether the switch is now on." }
+      }
+    },
+    "signup_submitted": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2318 (epic MUT-2316, ADR-724, contract 2.220.0): the sign-up screen's Next was pressed with the terms box ticked (behind emailFirstSignIn). Signed out, cookieless, no person id. Never the address. The funnel: signup_submitted -> site_signup_attributed or the account created; the opt-in rate: marketing_opt_in here and serverEvents marketing_email_consent_changed.",
+      "properties": {
+        "marketing_opt_in": { "type": "boolean", "description": "Whether the marketing email box was ticked (never pre-ticked)." }
+      }
+    },
     "saved_item_picked": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-2217, MUT-2218 (epic MUT-2005): a line was filled from the price list in the issue form (portal) or the issue screen (phone; it does not send `from` yet). Never the item, its name or price.",
@@ -416,6 +439,21 @@
         "link": { "type": "enum", "values": ["setup", "reset", "signup"], "description": "Which setup link set the password: an operator's setup link, a reset or recovery link, or a self-signup link." },
         "reason": { "type": "enum", "values": ["cancelled", "offline", "other"], "description": "cancelled = the person closed the system sheet (or it timed out); offline = MTB3A couldn't be reached; other = the device or the server refused." }
       }
+    },
+    "passkey_offer_shown": {
+      "emitters": ["portal"],
+      "description": "BAR-77 (contract 2.216.0, ADR-720, bar-44-passkey-ux.md rule 4): the Add a passkey card showed on Home after a sign-in on a device that can hold a passkey, for an account with no passkey. Once per card shown.",
+      "properties": {
+        "offers_left": { "type": "enum", "values": ["three", "two", "one"], "description": "How many of the three offers were left when it showed." }
+      }
+    },
+    "passkey_offer_accepted": {
+      "emitters": ["portal"],
+      "description": "BAR-77 (contract 2.216.0): Add a passkey on the card registered one."
+    },
+    "passkey_offer_dismissed": {
+      "emitters": ["portal"],
+      "description": "BAR-77 (contract 2.216.0): Not now on the card; it hides the card for 30 days and spends one of the three offers."
     },
     "report_viewed": {
       "emitters": ["portal"],
@@ -832,12 +870,45 @@
         "profile_kind": { "type": "enum", "values": ["personal", "business", "firm", "signed_out"], "description": "MUT-1537 (contract 2.60.0): the kind of Capture's recording profile when the bar item was tapped; signed_out when nobody is signed in. Additive: `destination` keeps its values." }
       }
     },
+    "team_access_lost": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "BAR-69 (contract 2.218.0, epic BAR-37): the removed-from-team screen took over a profile that was open, because the person is no longer on its team. Never the profile, its name or an id.",
+      "properties": {
+        "trigger": { "type": "enum", "values": ["refused", "background"], "description": "refused = it answered a request the server refused (a tap); background = /v1/me's own re-read showed it." }
+      }
+    },
     "page_profile_switched": {
       "emitters": ["ios", "android"],
-      "description": "MUT-1537 (epic MUT-1530, contract 2.60.0): the person changed the profile of a browsing page with its profile chip. Never sent when the page starts on Capture's profile by itself. Never a profile name or id.",
+      "description": "MUT-1537 (epic MUT-1530, contract 2.60.0): the person changed the profile of a browsing page with its profile chip. Never sent when the page starts on Capture's profile by itself. Never a profile name or id. Retired with ONE_PROFILE on (MUT-2310, contract 2.224.0); still sent while the flag is off.",
       "properties": {
         "page": { "type": "enum", "values": ["income", "expenses", "customers", "entries", "messages", "home"], "description": "The page whose profile changed: Income, Expenses, Customers, the entries sheet, Messages (MUT-1819, contract 2.128.0) or the business Home (MUT-2044, contract 2.172.0)." },
         "profile_kind": { "type": "enum", "values": ["personal", "business", "firm", "signed_out"], "description": "The kind of the profile the page changed to." }
+      }
+    },
+    "current_profile_switched": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2314 (epic MUT-2310, contract 2.224.0): the phone's one current profile changed (ONE_PROFILE on). Once per change; never on a cold start that restores the stored profile. Never a profile name or id.",
+      "properties": {
+        "source": { "type": "enum", "values": ["account", "push", "link", "fallback"], "description": "What changed it: the Account page switcher, a tapped push naming another profile, a link with ?profile=, or fallback: the current profile stopped being visible (removed, left the team, Personal hidden) and the app moved to the default." },
+        "profile_kind": { "type": "enum", "values": ["personal", "business", "firm"], "description": "The kind of the profile it changed to." },
+        "visible_profiles": { "type": "integer", "description": "How many profiles the person can see (hidden Personal not counted)." }
+      }
+    },
+    "profile_tag_tapped": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2314 (epic MUT-2310, contract 2.224.0): the person tapped the current profile's tag in the top bar, which opens the Account page switcher. Once per tap. Never a profile name or id.",
+      "properties": {
+        "page": { "type": "enum", "values": ["home", "income", "expenses", "customers", "entries", "messages", "capture", "more", "reports", "other"], "description": "The page whose top bar carried the tag." },
+        "profile_kind": { "type": "enum", "values": ["personal", "business", "firm"], "description": "The kind of the current profile." }
+      }
+    },
+    "intake_profile_picked": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2314 (epic MUT-2310, contract 2.224.0): the person picked the profile an intake flow files to, in that flow's own chooser; the current profile does not change. Once per pick. Never a profile name or id.",
+      "properties": {
+        "flow": { "type": "enum", "values": ["capture", "record_sheet", "share", "invoice", "move"], "description": "The intake flow: Capture (keypad, widget, quick entries), the record sheet, share-in, an incoming invoice, or Move to another profile." },
+        "differs_from_current": { "type": "boolean", "description": "true when the picked profile is not the app's current profile." },
+        "profile_kind": { "type": "enum", "values": ["personal", "business", "firm"], "description": "The kind of the picked profile." }
       }
     },
     "entries_sheet_opened": {
@@ -1277,7 +1348,8 @@
       "description": "MUT-731 / MUT-733: a plan's limit was reached: the portal showed its notice (from a 409 PLAN_LIMIT, or from the month's usage before the person typed). Once per page view per limit.",
       "properties": {
         "limit": { "type": "enum", "values": ["documents", "scans", "businesses", "partners", "tax_authority", "members"], "description": "Which limit: the monthly documents or scans, the businesses count, partners, the Tax Authority connection, or a firm's staff seats." },
-        "plan": { "type": "enum", "values": ["starter", "solo", "business", "firm"], "description": "MUT-733: the plan whose limit was reached." }
+        "plan": { "type": "enum", "values": ["starter", "solo", "business", "firm"], "description": "MUT-733: the plan whose limit was reached." },
+        "place": { "type": "enum", "values": ["new_profile_row", "plan_change"], "description": "BAR-76 (contract 2.217.0): where a businesses limit showed: new_profile_row = the profile sheet's New profile row at the plan's count (inert, Change plan beside it); plan_change = Billing's Change plan refused a change down below the businesses owned (`plan` is the target). Absent elsewhere (a refusal's notice in a drawer)." }
       }
     },
     "plan_upgrade_offered": {
@@ -1292,7 +1364,8 @@
       "description": "MUT-731 / MUT-705: Upgrade to <plan> was pressed (Billing's Subscribe step on that plan; Billing's Change plan for a subscriber). Never an amount.",
       "properties": {
         "from": { "type": "enum", "values": ["starter", "solo", "business", "firm", "freelancer"], "description": "The plan the person was on." },
-        "to": { "type": "enum", "values": ["solo", "business", "firm"], "description": "The plan offered." }
+        "to": { "type": "enum", "values": ["solo", "business", "firm"], "description": "The plan offered." },
+        "place": { "type": "enum", "values": ["new_profile_row"], "description": "BAR-76 (contract 2.217.0): Change plan beside the profile sheet's New profile row at the plan's business count. Absent for a limit notice's Upgrade to <plan>." }
       }
     },
     "plan_gift_shown": {
@@ -1655,7 +1728,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1226 / MUT-1225 (epic MUT-1222, ADR-441, ADR-443): a moment from the arbiter was fully on screen for 1 second. Once per showing; a moment closed sooner is not counted. Counts which moment, never who or what was behind it.",
       "properties": {
-        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_receipt_ai_start", "ask_receipt_ai_review", "ask_receipt_ai_home", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "push_receipts_ready", "push_accountant_accepted", "push_accountant_request", "push_accountant_request_accepted", "push_receipts_asked", "push_period_ready", "push_form101_sent", "push_business_paper_expiring", "push_quote_accepted", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "tip_voice", "tip_widgets", "tip_malafat", "tip_co_owners", "tip_tax_authority", "tip_claude", "tip_invoicing", "ask_invite_accountant", "ask_business_type", "notice_trial", "notice_pilot_recap", "notice_pilot_starter"], "description": "The catalog id (server/src/moments/catalog.json) with its dots as underscores." },
+        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_receipt_ai_start", "ask_receipt_ai_review", "ask_receipt_ai_home", "ask_marketing_email", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "push_receipts_ready", "push_accountant_accepted", "push_accountant_request", "push_accountant_request_accepted", "push_receipts_asked", "push_period_ready", "push_form101_sent", "push_business_paper_expiring", "push_quote_accepted", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "tip_voice", "tip_widgets", "tip_malafat", "tip_co_owners", "tip_tax_authority", "tip_claude", "tip_invoicing", "ask_invite_accountant", "ask_business_type", "notice_trial", "notice_pilot_recap", "notice_pilot_starter"], "description": "The catalog id (server/src/moments/catalog.json) with its dots as underscores." },
         "moment_class": { "type": "enum", "values": ["required", "consent", "service", "accountant", "celebration", "discovery", "commercial"], "description": "The moment's class." },
         "channel": { "type": "enum", "values": ["phone", "portal"], "description": "Where it was shown: the phone app or the portal (the shared surface says which app)." },
         "slot": { "type": "enum", "values": ["after_save", "idle", "launch"], "description": "The slot the client asked in." }
@@ -1665,7 +1738,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1226 / MUT-1225 (epic MUT-1222, ADR-443): the person answered a moment (the same answer the ledger records). A consent moment's Share is accept and Don't share is stop.",
       "properties": {
-        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_receipt_ai_start", "ask_receipt_ai_review", "ask_receipt_ai_home", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "push_receipts_ready", "push_accountant_accepted", "push_accountant_request", "push_accountant_request_accepted", "push_receipts_asked", "push_period_ready", "push_form101_sent", "push_business_paper_expiring", "push_quote_accepted", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "tip_voice", "tip_widgets", "tip_malafat", "tip_co_owners", "tip_tax_authority", "tip_claude", "tip_invoicing", "ask_invite_accountant", "ask_business_type", "notice_trial", "notice_pilot_recap", "notice_pilot_starter"], "description": "The catalog id with its dots as underscores." },
+        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_receipt_ai_start", "ask_receipt_ai_review", "ask_receipt_ai_home", "ask_marketing_email", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "push_receipts_ready", "push_accountant_accepted", "push_accountant_request", "push_accountant_request_accepted", "push_receipts_asked", "push_period_ready", "push_form101_sent", "push_business_paper_expiring", "push_quote_accepted", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "tip_voice", "tip_widgets", "tip_malafat", "tip_co_owners", "tip_tax_authority", "tip_claude", "tip_invoicing", "ask_invite_accountant", "ask_business_type", "notice_trial", "notice_pilot_recap", "notice_pilot_starter"], "description": "The catalog id with its dots as underscores." },
         "answer": { "type": "enum", "values": ["later", "accept", "stop", "keep", "fewer", "turn_off", "ignored", "fewer_like_this", "undo"], "description": "The ledger's answer: the server's MomentEventInput answer list." }
       }
     },
@@ -3017,7 +3090,7 @@
       "emitters": ["ios", "android"],
       "description": "MUT-2043 (contract 2.172.0): a Needs you card was on screen, once per card id per day (not per render).",
       "properties": {
-        "type": { "type": "enum", "values": ["vat_period_due", "accountant_request", "business_details_missing", "to_issue", "overdue_owed", "needs_receipt", "cheque_to_clear", "cheque_received_to_clear", "bill_due", "books_check"], "description": "The card's type." },
+        "type": { "type": "enum", "values": ["vat_period_due", "accountant_request", "business_details_missing", "to_issue", "overdue_owed", "collection_step_due", "collection_steps_due", "collection_case_ready", "needs_receipt", "cheque_to_clear", "cheque_received_to_clear", "bill_due", "books_check"], "description": "The card's type. MUT-2322 (contract 2.221.0): collection_step_due; MUT-2323 (2.222.0): collection_case_ready; both behind COLLECTIONS. MUT-2341 (2.226.0): collection_steps_due, one card for every due step, replaces collection_step_due." },
         "rank": { "type": "integer", "description": "Its position in Needs you, from 1." }
       }
     },
@@ -3025,7 +3098,7 @@
       "emitters": ["ios", "android"],
       "description": "MUT-2043 (contract 2.172.0): the person acted on a Needs you card (its button or the card). Never a name, number or amount.",
       "properties": {
-        "type": { "type": "enum", "values": ["vat_period_due", "accountant_request", "business_details_missing", "to_issue", "overdue_owed", "needs_receipt", "cheque_to_clear", "cheque_received_to_clear", "bill_due", "books_check"], "description": "The card's type." },
+        "type": { "type": "enum", "values": ["vat_period_due", "accountant_request", "business_details_missing", "to_issue", "overdue_owed", "collection_step_due", "collection_steps_due", "collection_case_ready", "needs_receipt", "cheque_to_clear", "cheque_received_to_clear", "bill_due", "books_check"], "description": "The card's type. MUT-2322 (contract 2.221.0): collection_step_due; MUT-2323 (2.222.0): collection_case_ready; both behind COLLECTIONS. MUT-2341 (2.226.0): collection_steps_due, one card for every due step, replaces collection_step_due." },
         "rank": { "type": "integer", "description": "Its position in Needs you, from 1." }
       }
     },
@@ -3203,9 +3276,174 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-2008 (contract 2.204.0): one date of a repeat schedule was skipped. Never the date.",
       "properties": {}
+    },
+    "collection_todo_row_opened": {
+      "emitters": [
+        "portal",
+        "ios",
+        "android"
+      ],
+      "description": "MUT-2324 (contract 2.228.0, epic MUT-2321): a row of Home's Reminders to send was opened. Never the customer, an amount or a date.",
+      "properties": {
+        "stage": {
+          "type": "enum",
+          "values": [
+            "friendly",
+            "firm",
+            "final",
+            "prelegal"
+          ],
+          "description": "The step the row showed."
+        }
+      }
+    },
+    "collection_chase_card_opened": {
+      "emitters": [
+        "portal",
+        "ios",
+        "android"
+      ],
+      "description": "MUT-2324 (contract 2.228.0): a customer's chase card was opened in a drawer or sheet, or their page showed it.",
+      "properties": {
+        "from": {
+          "type": "enum",
+          "values": [
+            "todo",
+            "to_collect",
+            "customer_page"
+          ],
+          "description": "Where it was opened."
+        }
+      }
+    },
+    "collection_start_tapped": {
+      "emitters": [
+        "portal",
+        "ios",
+        "android"
+      ],
+      "description": "MUT-2324 (contract 2.228.0): Remind in steps was tapped.",
+      "properties": {
+        "from": {
+          "type": "enum",
+          "values": [
+            "late_row",
+            "to_collect",
+            "card"
+          ],
+          "description": "Where it was tapped."
+        },
+        "step_due": {
+          "type": "boolean",
+          "description": "The first step was due today or earlier."
+        }
+      }
+    },
+    "collection_level_tapped": {
+      "emitters": [
+        "portal",
+        "ios",
+        "android"
+      ],
+      "description": "MUT-2324 (contract 2.228.0): the customer's level was changed (the server's collection_level_set is the record).",
+      "properties": {
+        "level": {
+          "type": "enum",
+          "values": [
+            "reminders",
+            "escalate"
+          ],
+          "description": "The level picked."
+        }
+      }
+    },
+    "collection_push_opened": {
+      "emitters": [
+        "ios",
+        "android"
+      ],
+      "description": "MUT-2324 (contract 2.228.0, emitted by the phone, MUT-2325): the daily reminders push was opened.",
+      "properties": {}
     }
   },
   "serverEvents": {
+    "marketing_email_consent_changed": {
+      "description": "MUT-2318 (epic MUT-2316, ADR-724, contract 2.220.0): a person's marketing_email consent was recorded or changed (the sign-up box, the Product news switch, a mail's opt-out link or one-click unsubscribe, a pilot grant); sent by the API after the change is stored, once per change (a repeat of the same choice is not one), never for the migration's backfill (existing_account). Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never the person, an address or a token.",
+      "properties": {
+        "choice": { "type": "enum", "values": ["in", "out"], "description": "in = marketing mail on; out = off." },
+        "source": { "type": "enum", "values": ["signup", "settings", "unsubscribe", "pilot_offline", "by_accountant", "by_operator", "by_malafat", "setup_page", "signup_ask"], "description": "signup = the sign-up screen's box; setup_page = the person's own answer on the setup page of an account an accountant opened for them (MUT-2377, contract 2.230.0); signup_ask = a yes to the one more ask after a self-service sign-up (MUT-2381, contract 2.231.0); settings = the Product news switch; unsubscribe = a mail's opt-out page or a mail client's one-click; pilot_offline = a pilot grant (the pilot agreed offline). MUT-2375 (contract 2.228.0), recorded by whoever opened the account, not by the person: by_accountant = the accountant who added the client; by_operator = the operator; by_malafat = Malafat's screen, when Sign in with Malafat makes the account." },
+        "surface": { "type": "enum", "values": ["portal", "ios", "android", "email", "operator", "malafat"], "description": "Where: the portal, the phone (X-App-Platform), a mail's link, the operator (a pilot grant, or an account they opened), or Malafat's own screen (MUT-2375)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "marketing_ask": {
+      "description": "MUT-2381 (epic MUT-2316, ADR-724, contract 2.231.0): the one more marketing-email ask after a self-service sign-up that left the box off; sent by the API, each step once per person. A yes that was recorded also sends marketing_email_consent_changed (signup_ask). Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never the person, an address or a token.",
+      "properties": {
+        "step": { "type": "enum", "values": ["shown", "accepted", "declined"], "description": "shown = the screen appeared; accepted = the yes was tapped; declined = the no was tapped." },
+        "surface": { "type": "enum", "values": ["portal", "ios", "android"], "description": "Where: the portal or the phone (X-App-Platform)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "mail_one_click_unsubscribed": {
+      "description": "MUT-2051 (epic MUT-2048, ADR-729): a mail client's one-click unsubscribe (RFC 8058, the List-Unsubscribe header) was accepted for one mail. Sent by the API from a production API only (ADR-236); the mail-off page's own opt-out is the portal's `mail_prefs_changed`. No person, address or token.",
+      "properties": {
+        "mail": { "type": "enum", "values": ["offers", "monthly_summary", "accountant_notices", "period_notices", "daily_checkin", "pilot_end", "product_news", "document_notices"], "description": "Which mail the header belonged to (the mail-off page's name, with underscores)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "signed_in": {
+      "description": "BAR-77 (contract 2.216.0, ADR-720): sent by the API where a session is made, only from a production API (ADR-236), elsewhere a log line. No person profile; never an account, an address or a token. The R3 gate \"no legacy sign-in for 30 days\" counts it.",
+      "properties": {
+        "method": { "type": "enum", "values": ["password", "passkey_legacy", "barmajiyat", "barmajiyat_passkey", "malafat", "email_code"], "description": "password = MTB3A email and password; passkey_legacy = a passkey on mtb3a.com; barmajiyat = Sign in with Barmajiyat; barmajiyat_passkey = the same with a Barmajiyat passkey; malafat = Sign in with Malafat; email_code = a sign-in code mailed to the phone. A sign-in that needed a second step counts as barmajiyat even when its first step was a passkey." },
+        "platform": { "type": "enum", "values": ["web", "app"], "description": "web = a portal cookie session; app = a phone device session." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "team_change_confirmed": {
+      "description": "BAR-85 (decision A): a team change was confirmed on the Barmajiyat page (mode=confirm) and made. Sent by the API when the page's fresh token comes back. No business, person or address.",
+      "properties": {
+        "method": { "type": "enum", "values": ["passkey", "second_factor", "password"], "description": "passkey = a Barmajiyat passkey sign-in; second_factor = the page's authenticator or email step; password = a fresh sign-in with neither." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "team_change_confirm_cancelled": {
+      "description": "BAR-85: the person came back from the Barmajiyat confirm page without confirming (cancel or failure); nothing changed.",
+      "properties": {
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "passkey_sign_in_success": {
+      "description": "BAR-77 (contract 2.216.0, ADR-721): a passkey was the way in (passkey_legacy or barmajiyat_passkey). Sent with `signed_in`. The success rate under 85% of attempts raises the PostHog alert.",
+      "properties": {
+        "method": { "type": "enum", "values": ["passkey_legacy", "barmajiyat_passkey"], "description": "Which passkey." },
+        "platform": { "type": "enum", "values": ["web", "app"], "description": "web or phone." },
+        "browser_family": { "type": "enum", "values": ["chrome", "safari", "firefox", "edge", "samsung", "other"], "description": "A coarse family from the browser's own name; never a version or a device." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "passkey_sign_in_cancelled": {
+      "description": "BAR-77 (contract 2.216.0): the portal's Passkey sheet was closed or timed out. Reported by the portal to POST /v1/auth/identity/passkey-ceremony.",
+      "properties": {
+        "browser_family": { "type": "enum", "values": ["chrome", "safari", "firefox", "edge", "samsung", "other"], "description": "A coarse family from the browser's own name; never a version or a device." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "passkey_sign_in_unfinished": {
+      "description": "BAR-77 (contract 2.216.0): the portal's Passkey sign-in ended in a failure, not a cancel. Errors themselves go to Sentry.",
+      "properties": {
+        "reason": { "type": "enum", "values": ["refused", "network", "timeout", "other"], "description": "refused = the service did not accept the passkey; network = it could not be reached; timeout = the sheet timed out; other." },
+        "browser_family": { "type": "enum", "values": ["chrome", "safari", "firefox", "edge", "samsung", "other"], "description": "A coarse family from the browser's own name; never a version or a device." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "passkey_fallback_used": {
+      "description": "BAR-77 (contract 2.216.0): after the Passkey link the person was sent another way: the Barmajiyat page (the browser does not honour related origins) or the older MTB3A passkey line.",
+      "properties": {
+        "reason": { "type": "enum", "values": ["related_origins", "older_passkey"], "description": "related_origins = this browser cannot run the Barmajiyat passkey here, so the Barmajiyat page opened; older_passkey = the person tried \"Try your older MTB3A passkey\"." },
+        "browser_family": { "type": "enum", "values": ["chrome", "safari", "firefox", "edge", "samsung", "other"], "description": "A coarse family from the browser's own name; never a version or a device." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
     "customer_reminded": {
       "description": "MUT-2006 (contract 2.204.0, epic MUT-2005): sent by the API when a customer reminder is recorded, only from a production API (ADR-236), elsewhere a log line. No person profile; never the customer, the phone, the text, an amount or a date.",
       "properties": {
@@ -3214,6 +3452,125 @@
         "days_late_bucket": { "type": "enum", "values": ["d1_7", "d8_30", "d31_90", "d91_plus"], "description": "The oldest listed item's days late." },
         "is_repeat": { "type": "boolean", "description": "The customer had been reminded in this currency before." },
         "has_pay_methods": { "type": "boolean", "description": "MUT-2274 (contract 2.205.0): the statement link the reminder carries shows at least one way to pay. MUT-2275 (contract 2.210.0): read from what the send stored on the link, so this send's ticks count; false while HOW_TO_PAY is off." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "collection_sequence_started": {
+      "description": "MUT-2322 (contract 2.221.0, epic MUT-2321): the API started a collection sequence for a customer in one currency, only from a production API (ADR-236), elsewhere a log line. No person profile; never the customer, an amount or a date.",
+      "properties": {
+        "trigger": { "type": "enum", "values": ["owner", "auto"], "description": "A person started it, or the daily run did where the profile turned auto start on." },
+        "level": { "type": "enum", "values": ["reminders", "escalate"], "description": "The customer's level (MUT-2338, contract 2.225.0)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "collection_sequence_paused": {
+      "description": "MUT-2322 (contract 2.221.0): a person paused a collection (or a logged contact with a promise did). The too-pushy signal.",
+      "properties": {
+        "reason": { "type": "enum", "values": ["disputed", "promised", "payment_plan", "other"], "description": "Why." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "collection_sequence_resumed": {
+      "description": "MUT-2322 (contract 2.221.0): a paused collection runs again.",
+      "properties": {
+        "by": { "type": "enum", "values": ["owner", "promise_lapsed"], "description": "A person resumed it, or the daily run did the day after a promise." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "collection_sequence_ended": {
+      "description": "MUT-2322 (contract 2.221.0): a collection ended. Days from start to payment come from pairing it with collection_sequence_started in PostHog, never from a date here.",
+      "properties": {
+        "reason": { "type": "enum", "values": ["paid", "stopped", "case", "customer_archived"], "description": "paid: nothing is overdue any more (paid, credited or written off)." },
+        "stage_reached": { "type": "enum", "values": ["none", "friendly", "firm", "final", "prelegal"], "description": "The furthest step sent." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "collection_step_sent": {
+      "description": "MUT-2322 (contract 2.221.0): a reminder recorded as a collection step. The person sends it from their own app; the server never does.",
+      "properties": {
+        "stage": { "type": "enum", "values": ["friendly", "firm", "final", "prelegal"], "description": "The step." },
+        "channel": { "type": "enum", "values": ["whatsapp", "email", "copy", "document_email"], "description": "How it went out." },
+        "days_late_bucket": { "type": "enum", "values": ["d1_7", "d8_30", "d31_90", "d91_plus"], "description": "The oldest listed item's days late." },
+        "is_manual_remind": { "type": "boolean", "description": "A Remind that did not name the step, sent while it was due (it counts as the step)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "collection_attempt_logged": {
+      "description": "MUT-2322 (contract 2.221.0): a person logged a contact with a late customer by hand. Never what was said.",
+      "properties": {
+        "channel": { "type": "enum", "values": ["phone_call", "in_person", "letter"], "description": "How." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "collection_case_ready": {
+      "description": "MUT-2323 (contract 2.222.0, epic MUT-2321): the daily run found a collection file ready for the first time (once per customer and currency). Never the customer, an amount or a date.",
+      "properties": {
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "collection_case_acted": {
+      "description": "MUT-2323 (contract 2.222.0): an owner took a collection file further (a lawyer or the court); its sequence ended.",
+      "properties": {
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "collection_case_dismissed": {
+      "description": "MUT-2323 (contract 2.222.0): an owner dismissed a ready collection file for some days.",
+      "properties": {
+        "days": { "type": "integer", "description": "For how many days (1-365)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "collection_evidence_added": {
+      "description": "MUT-2323 (contract 2.222.0): an evidence file was uploaded to a collection file. Never its name or contents.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["agreement", "service_proof", "correspondence", "postal_receipt", "other"], "description": "What it proves." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "collection_case_exported": {
+      "description": "MUT-2333 (contract 2.223.0, epic MUT-2321): an owner downloaded a collection file (the ZIP for a lawyer or the court). Never the customer, an amount, a date or a file name.",
+      "properties": {
+        "evidence_bucket": { "type": "enum", "values": ["none", "one_two", "three_plus"], "description": "How many evidence files it carried." },
+        "language": { "type": "enum", "values": ["ar", "en", "he"], "description": "The PDFs' language." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "collection_letter_printed": {
+      "description": "MUT-2333 (contract 2.223.0): a final or pre-legal step was printed as a letter.",
+      "properties": {
+        "stage": { "type": "enum", "values": ["final", "prelegal"], "description": "The step." },
+        "language": { "type": "enum", "values": ["ar", "en", "he"], "description": "The letter's language." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "collection_level_set": {
+      "description": "MUT-2338 (contract 2.225.0): an owner set how far a customer is chased.",
+      "properties": {
+        "level": { "type": "enum", "values": ["reminders", "escalate"], "description": "Reminders only, or through the final and pre-legal notices." },
+        "source": { "type": "enum", "values": ["page", "start"], "description": "Set on its own, or while starting a collection." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "collection_push_sent": {
+      "description": "MUT-2339 (contract 2.227.0): the daily collections push reached a phone.",
+      "properties": {
+        "count_bucket": { "type": "enum", "values": ["one", "two_to_five", "six_to_twenty", "over_twenty"], "description": "How many reminders it counted, bucketed." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "home_item_dismissed": {
+      "description": "MUT-2341 (contract 2.226.0): a person put a Home item away until tomorrow.",
+      "properties": {
+        "item": { "type": "enum", "values": ["collection_steps_due"], "description": "The item." },
+        "count_bucket": { "type": "enum", "values": ["none", "one", "two_to_five", "six_to_twenty", "over_twenty"], "description": "How many reminders it showed, bucketed." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "home_item_undismissed": {
+      "description": "MUT-2341 (contract 2.226.0): a person undid a Home dismissal.",
+      "properties": {
+        "item": { "type": "enum", "values": ["collection_steps_due"], "description": "The item." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },

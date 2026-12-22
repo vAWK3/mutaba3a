@@ -29,14 +29,14 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('the sign-in door', () => {
-  it('puts Barmajiyat on top, the MTB3A form under it, and passkey and Malafat as quiet links', async () => {
+  it('puts Barmajiyat on top, the MTB3A form under it, and and no Malafat link (MUT-2319)', async () => {
     stubApi(routes({ 'GET /v1/self-service': () => ok({ signup: false, recovery: false, malafatSignIn: true, barmajiyatSignIn: true, signInCode: false, starterPlan: false, openSignup: false, deviceSignupCaptcha: false, support: false }) }));
     renderPortal('/sign-in');
     expect(await screen.findByRole('button', { name: 'Continue with Barmajiyat' })).toBeInTheDocument();
     expect(screen.getByRole('separator')).toHaveTextContent('or with your MTB3A account');
     expect(screen.getByLabelText('Email')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign in' })).toHaveClass('btn-secondary');
-    expect(screen.getByRole('link', { name: 'Malafat' })).toHaveAttribute('href', '/malafat');
+    expect(screen.queryByRole('link', { name: 'Malafat' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Sign in with Malafat' })).toBeNull();
   });
 

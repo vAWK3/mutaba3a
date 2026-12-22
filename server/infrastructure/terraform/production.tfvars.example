@@ -80,6 +80,8 @@ live_label          = false
 # delivery_notes = false          # MUT-2143 (ADR-639): the delivery note; on in the next release for everyone (Basel 2026-12-18), with the portal (MUT-2171) and the phone build that knows it (MUT-2172)
 # how_to_pay = false                 # MUT-2274 (epic MUT-2005): ways to pay on the statement link for everyone; off = only owners with the `how_to_pay` grant; on with the portal (MUT-2276/2277) and phone (MUT-2278) builds
 # page_layout = false            # MUT-2298 (epic MUT-2105, ADR-700): the page layout is editable (needs document_look_v2); on with the portal (MUT-2107) and phone (MUT-2300) editors
+# one_profile = false            # MUT-2314 (epic MUT-2310, ADR-726): the phone's one current profile; on only with the phone build that has MUT-2313
+# collections = false            # MUT-2322 (epic MUT-2321): Collections; goes on in the release that carries MUT-2324 and MUT-2325 (docs/operations/before-release.md)
 # customer_reminders = false          # MUT-2006 (epic MUT-2005): `customer_reminders` in /v1/me and its routes; off until the UI tickets ship
 # saved_items = false          # MUT-2007 (epic MUT-2005): `saved_items` in /v1/me and its routes; off until the UI tickets ship
 # quote_accept = false            # MUT-2010 (ADR-655): a customer accepts a quote on its public link; needs quotes
@@ -139,6 +141,10 @@ books_reconcile_enabled = true # MUT-1804 (ADR-636): Books check R18-R21 and To 
 
 # Self-service signup (MUT-366, ADR-159). GA only: after billing (MUT-361/362) and account closing (MUT-333).
 # self_signup_enabled = true
+
+# MUT-2318 (epic MUT-2316, ADR-724): the email-first sign-in and the sign-up screen with its terms and marketing boxes.
+# Stays false until Basel puts the new screens (portal MUT-2319, phone MUT-2320) in a release.
+email_first_sign_in = false
 
 # Phone minimum build (MUT-293, MUT-457; DEPLOYMENT.md "Raise the minimum app build"). Unset = no phone is told to
 # update. Only raise a floor to a build already live in that store; iOS builds before MUT-457 repeat 1–7, so the

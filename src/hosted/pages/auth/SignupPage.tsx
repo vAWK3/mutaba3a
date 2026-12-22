@@ -68,6 +68,8 @@ export function Signup({ partnerCode, invited = false, below, choosePlan = false
   if (!doors.data.signup || phase.kind === 'closed') return <SignupClosed />;
 
   const termsLink = termsHref(language);
+  // MUT-2319 (flag emailFirstSignIn): the two boxes replace the "Read the terms" line; the door closed keeps today's form.
+  const consentBoxes = doors.data.emailFirstSignIn === true;
   return (
     <AuthLayout>
       {phase.kind === 'sent' ? (
@@ -91,8 +93,9 @@ export function Signup({ partnerCode, invited = false, below, choosePlan = false
             setPhase({ kind: 'sent', email, sentAt: Date.now() });
           }}
           onClosed={() => setPhase({ kind: 'closed' })}
+          consentBoxes={consentBoxes}
         >
-          {termsLink && (
+          {termsLink && !consentBoxes && (
             <p className="hp-field-hint">
               <a href={termsLink} target="_blank" rel="noopener">
                 {t('hosted.signup.termsLink')}

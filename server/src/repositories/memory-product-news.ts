@@ -1,5 +1,4 @@
 import type { ProductNewsIssueRecord, ProductNewsRepository, UserRecord } from './ports.js';
-import { mailPrefsOf } from './ports.js';
 
 const copy = (issue: ProductNewsIssueRecord): ProductNewsIssueRecord => ({
   ...issue,
@@ -21,10 +20,13 @@ export class MemoryProductNews implements ProductNewsRepository {
   #seq = 0;
   readonly #people: () => Iterable<UserRecord>;
   readonly #accountantIds: () => ReadonlySet<string>;
+  readonly #marketingOn: (person: UserRecord) => boolean;
 
-  constructor(people: () => Iterable<UserRecord>, accountantIds: () => ReadonlySet<string>) {
+  /** MUT-2318 (ADR-724): `marketingOn` is the person's marketing_email (a yes on file that may be mailed, MUT-2375); no answer is off. */
+  constructor(people: () => Iterable<UserRecord>, accountantIds: () => ReadonlySet<string>, marketingOn: (person: UserRecord) => boolean) {
     this.#people = people;
     this.#accountantIds = accountantIds;
+    this.#marketingOn = marketingOn;
   }
 
   list: ProductNewsRepository['list'] = async () => [...this.#issues.values()].sort((a, b) => b.month.localeCompare(a.month)).map(copy);
@@ -85,6 +87,6 @@ export class MemoryProductNews implements ProductNewsRepository {
       .filter((p) => p.status === 'ACTIVE' && !p.closure && !accountants.has(p.id) && (after === null || p.id > after))
       .sort((a, b) => a.id.localeCompare(b.id))
       .slice(0, limit)
-      .map((p) => ({ userId: p.id, email: p.email, locale: p.locale, optedOut: mailPrefsOf(p.mailPrefs).productNews === 'OFF' }));
+      .map((p) => ({ userId: p.id, email: p.email, locale: p.locale, optedOut: !this.#marketingOn(p) }));
   };
 }

@@ -302,7 +302,7 @@ describe('contract', () => {
     const h = harness();
     const doc = await read(await h.app.request('/openapi.json'));
     expect(doc.info.version).toBe(API_VERSION);
-    expect(API_VERSION).toMatch(/^1\.\d+\.0-mut\d+$/);
+    expect(API_VERSION).toMatch(/^1\.\d+\.0-(mut|bar)\d+$/);
     for (const path of ['/v1/retainers/{agreementId}/changes/preview', '/v1/retainers/{agreementId}/changes', '/v1/retainers/{agreementId}/cancel/preview', '/v1/retainers/{agreementId}/cancel']) {
       expect(doc.paths[path], path).toBeDefined();
     }

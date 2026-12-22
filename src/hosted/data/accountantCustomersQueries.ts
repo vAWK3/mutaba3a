@@ -72,6 +72,16 @@ export function useChangeCustomerEmail() {
   });
 }
 
+/** MUT-2337 (ADR-728): the unclaimed customer's marketing-email choice; the row takes the server's answer at once. */
+export function useSetCustomerMarketing() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, on }: { userId: string; on: boolean }) => api.setCustomerMarketingEmail(userId, on),
+    onSuccess: ({ marketingEmail }, { userId }) =>
+      queryClient.setQueryData<AccountantCustomers>(ACCOUNTANT_CUSTOMERS_KEY, (desk) => desk && { ...desk, items: desk.items.map((row) => (row.userId === userId ? { ...row, marketingEmail } : row)) }),
+  });
+}
+
 /** MUT-1353 (ADR-469): Change length of the trial this accountant gave. */
 export function useChangeTrial() {
   const refresh = useRefreshDesk();

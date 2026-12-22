@@ -1,5 +1,6 @@
 {
   "common": {
+    "back": "Back",
     "dateField": {
       "between": "Between {min} and {max}",
       "onOrAfter": "{min} or later",
@@ -27,6 +28,109 @@
     "loadingSlow": "Still loading…"
   },
   "hosted": {
+    "collections": {
+      "stepsTitle": "Reminder steps",
+      "startSteps": "Remind in steps",
+      "firstStep": "First: {step} · {day}",
+      "stage": {
+        "friendly": "Friendly reminder",
+        "firm": "Firm reminder",
+        "final": "Final reminder",
+        "prelegal": "Pre-legal notice"
+      },
+      "stageOfN": "Step {n} of {total}",
+      "today": "Today",
+      "fromDate": "From {day}",
+      "send": "Send",
+      "remind": "Remind",
+      "open": "Open",
+      "pause": "Pause",
+      "resume": "Resume",
+      "pausedUntil": "Paused until {day}",
+      "pausedR": "Paused · {reason}",
+      "reason": {
+        "PROMISED": "Promised to pay",
+        "DISPUTED": "Disputes the amount",
+        "PAYMENT_PLAN": "Payment plan",
+        "OTHER": "Other"
+      },
+      "stopSteps": "Stop steps for {name}",
+      "allSent": "All steps sent",
+      "stepsAll": "Steps for every customer",
+      "autoStart": "Start automatically for every late customer",
+      "printLetter": "Print letter",
+      "calledInstead": "I called instead",
+      "log": "Contact log",
+      "noLog": "No contact yet",
+      "addContact": "Log contact",
+      "kind": {
+        "phone_call": "Call",
+        "in_person": "Meeting",
+        "letter": "Registered letter"
+      },
+      "channel": {
+        "phone_call": "Call",
+        "in_person": "Meeting",
+        "letter": "Letter",
+        "registered": "Registered letter"
+      },
+      "noPromise": "No promise",
+      "promised": "Promised to pay",
+      "when": "When",
+      "fileTitle": "Collection file",
+      "fileReady": "Ready",
+      "fAgreement": "Signed agreement with the price",
+      "fProof": "Proof of service or delivery",
+      "fAttempts": "Contact attempts",
+      "fWarning": "Pre-legal notice",
+      "ofThree": "{count} of {min}",
+      "sentX": "Sent {day}",
+      "notSent": "Not sent",
+      "readyFrom": "Ready from {day}",
+      "postal": "Registered-mail receipt",
+      "otherPaper": "Other paper",
+      "addPaper": "Add a paper",
+      "attach": "Attach",
+      "dropHere": "Drop a file here or choose one",
+      "download": "Download file",
+      "downloaded": "Downloaded {when}",
+      "fileLang": "File language",
+      "exSummary": "Summary (PDF)",
+      "closeFile": "Close file",
+      "closeAsk": "Close the file? Steps stop for {name}.",
+      "fileClosed": "File closed",
+      "reopen": "Reopen",
+      "filesReady": "Collection file ready",
+      "toSend": "Reminders to send",
+      "toastRec": "Recorded · {stage} · {name}",
+      "toastPaused": "Steps paused for {name}",
+      "toastResumed": "Steps resumed",
+      "toastStopped": "Steps stopped for {name}",
+      "toastLogged": "Contact logged",
+      "toastAttached": "Added to the file",
+      "toastDownloaded": "Collection file downloaded",
+      "toastClosed": "File closed",
+      "toastStarted": "Steps started for {name}",
+      "toastHidden": "Hidden until tomorrow",
+      "hideTillTomorrow": "Hide until tomorrow",
+      "needsConn": "Needs a connection",
+      "lvlReminders": "Reminders only",
+      "lvlEscalate": "Escalate",
+      "lvlHelp": "Reminders only: a friendly reminder, then a firm one. Escalate: after those, a final reminder, then a pre-legal notice.",
+      "customerPage": "Customer page",
+      "contactsN": {
+        "one": "{count} attempt",
+        "other": "{count} attempts"
+      },
+      "missingN": {
+        "one": "{count} missing",
+        "other": "{count} missing"
+      },
+      "afterDays": {
+        "one": "{count} day after the due date",
+        "other": "{count} days after the due date"
+      }
+    },
       "payMethods": {
         "done": "Done",
         "title": "Ways to pay",
@@ -497,6 +601,7 @@
         "all": "No income yet"
       }
     },
+    "showUndocumented": "Show without document",
     "expenseDocuments": {
       "label": "Expense documents",
       "filter": {
@@ -600,6 +705,9 @@
       "reload": "Reload"
     },
     "auth": {
+      "method": { "code": "Email code", "passkey": "Passkey" },
+      "otherWay": "Another way",
+      "changeEmail": "Change",
       "checking": "Checking your session",
       "title": "Sign in",
       "email": "Email",
@@ -640,7 +748,10 @@
       "signOut": "Sign out",
       "signOutFailed": "Couldn't sign out. Check your connection and try again.",
       "changePassword": "Change password",
-      "lostAccess": "You no longer have access to {profile}.",
+      "removedFromTeam": {
+        "title": "You're no longer on {biz}'s team",
+        "switch": "Switch profile"
+      },
       "forgot": "Forgot your password?",
       "create": {
         "lead": "No account?",
@@ -835,6 +946,8 @@
           "personal": "Personal",
           "member": "Member"
         },
+        "noAccess": "No access in MTB3A",
+        "unnamed": "Business profile",
         "firm": "Team"
       },
       "attention": "New reply"
@@ -1276,7 +1389,7 @@
         "deposit": "Cheque {number} deposited",
         "clear": "Cheque cleared",
         "bounce": "Cheque bounced · {amount} owed again",
-        "return": "Cheque returned · Bill open again · {amount}",
+        "return": "Cheque returned · Bill to pay again · {amount}",
         "returnExpense": "Cheque returned · Now a bill · due {date}"
       },
       "saved": {
@@ -2966,6 +3079,7 @@
         "title": "This month",
         "documents": "{used} of {cap} documents",
         "scans": "{used} of {cap} scans",
+        "businesses": "{used} of {cap} businesses",
         "thisMonth": "{usage} this month",
         "resets": "Resets on {date}",
         "documentsLeft": {
@@ -3093,6 +3207,10 @@
           "changed": "Amount updated",
           "chooseBusinesses": "Choose which businesses stay active",
           "failed": "Couldn't change the plan"
+        },
+        "businessesOwned": {
+          "one": "You have {count} business",
+          "other": "You have {count} businesses"
         }
       },
       "accountantTrial": {
@@ -3143,10 +3261,22 @@
       "apps": "Apps"
     },
     "signup": {
+      "ask": {
+        "title": "Don’t miss our news and offers",
+        "news": "New features, once a month",
+        "offers": "Offers on plans",
+        "to": "Marketing emails to {email}",
+        "yes": "Yes, email me",
+        "no": "No thanks",
+        "saveFailed": "Couldn’t save. Turn on Product news in Settings."
+      },
       "title": "Create your account",
       "lead": "Enter your email.",
       "termsLink": "Read the terms",
-      "submit": "Continue",
+      "submit": "Next",
+      "agree": { "terms": "I agree to the Terms of service and Privacy policy", "marketing": "I agree to receive marketing emails", "privacyName": "Privacy policy" },
+      "optional": "optional",
+      "termsRequired": "Tick to agree to the Terms of service and Privacy policy.",
       "sent": {
         "title": "Check your email",
         "body": "We sent a link to {email}. Open it within 24 hours."
@@ -6632,6 +6762,7 @@
       }
     },
     "desk": {
+      "marketingAgreed": "Client agreed to marketing emails",
       "add": "Add client",
       "filters": {
         "label": "Show",

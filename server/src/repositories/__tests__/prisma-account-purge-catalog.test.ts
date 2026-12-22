@@ -87,7 +87,7 @@ if (!url) {
     // MUT-581: paid invoices stay as payment truth with no person, card or payer (PURGE_USER_COLUMNS anonymize).
     'billing_invoices',
     // MUT-1112: a person's consent answers go with them (PURGE_USER_COLUMNS); the counters name no person and no time.
-    'consent_answers', 'consent_counts',
+    'consent_answers', 'consent_counts', 'consent_events',
     // MUT-1151: a person's security alerts and devices go with them (PURGE_USER_COLUMNS); failure windows name an IP
     // digest only; incidents stay with no person (PURGE_UNKEYED_USER_COLUMNS).
     'security_alerts', 'sign_in_devices', 'auth_failure_windows', 'security_incidents',
@@ -98,7 +98,11 @@ if (!url) {
     'support_calls', 'support_thread_reads',
     // MUT-1738: a Malafat integration's step-up keys go with it (ON DELETE CASCADE, and 'integrations' is purged with the profile);
     // the used-token ids (no foreign key) are deleted by their integration in the purge, and name no person.
-    'integration_step_up_keys', 'step_up_jtis']);
+    'integration_step_up_keys', 'step_up_jtis',
+    // MUT-2339: the day of a person's last collections push goes with the person (PURGE_USER_COLUMNS).
+    'collection_push_log',
+    // BAR-38: the person's Identity link goes with them (PURGE_USER_COLUMNS, ON DELETE CASCADE); no profile key.
+    'barmajiyat_identities']);
 
   describe('Prisma account purge catalog (MUT-333)', () => {
     it('knows every table with an organizationId column', async () => {
@@ -167,6 +171,11 @@ if (!url) {
           VALUES (${randomUUID()}::uuid, ${organizationId}::uuid, 'expense', ${randomUUID()}::uuid, ${user.id}::uuid, ${user.id}::uuid, ${T0})`;
       }
       await db.$executeRaw`INSERT INTO "office_member_scopes" ("officeOrganizationId", "userId", "allClients", "updatedAt") VALUES (${firm.id}::uuid, ${user.id}::uuid, true, ${T0})`;
+      // BAR-38 / MUT-2009: an Identity link, and an import they uploaded in each profile.
+      await store.barmajiyatIdentities.link({ uid: `uid-${unique}`, userId: user.id, proof: 'EMAIL', at: T0, audit: [] });
+      for (const organizationId of [personalOrganization.id, firm.id]) {
+        await db.contactImport.create({ data: { id: randomUUID(), organizationId, createdByUserId: user.id, kind: 'CUSTOMERS', format: 'CSV', sizeBytes: 10, rowCount: 1, expiresAt: DUE, createdAt: T0, updatedAt: T0 } });
+      }
       await store.accountSetup.issueSignup({ email: user.email, locale: 'ar', domainClass: 'BUSINESS', domainReasons: [], tokenDigest: randomUUID().replace(/-/g, '').padEnd(64, '1'), at: T0, expiresAt: DUE });
       const claim = await store.idempotency.claim({ organizationId: firm.id, key: `key-${unique}`, operation: 'POST /v1/expenses', fingerprint: 'f'.repeat(64), at: T0 });
       expect(claim).toBeTruthy();

@@ -1,3 +1,6 @@
+import type { ServerEvents } from '../analytics/server-events.js';
+import type { PasskeyServiceClient } from '../identity/passkey-client.js';
+import type { TeamProfilesView } from '../identity/team-profiles.js';
 import type { UsagePlan } from '../usage/kinds.js';
 import type { Context, MiddlewareHandler } from 'hono';
 import { getCookie } from 'hono/cookie';
@@ -135,6 +138,9 @@ export type AppEnv = {
     partnerProgram: boolean;
     /** MUT-370 (D9): whether this server offers passkeys (app-shell.ts, from WEBAUTHN_RP_ID); /v1/me's suggestion reads it. */
     passkeys: boolean;
+    /** BAR-77: the passkey service client (count by uid, kill switch); null = none configured. */
+    serverEventSink: ServerEvents;
+    passkeyService: PasskeyServiceClient | null;
     /** MUT-474: a dev server's owned-profile cap (app-shell.ts, from QA_MAX_OWNED_PROFILES); unset = the product limit. */
     maxOwnedProfiles: number | undefined;
     /** MUT-559 (app-shell.ts, from ACCOUNTANT_ACCESS): whether /v1/me lists the person's `clients`. */
@@ -193,6 +199,8 @@ export type AppEnv = {
     businessTerms: boolean;
     /** MUT-1322 (app-shell.ts, from WITHHOLDING_TAX, ADR-710): /v1/me names `withholding_tax`; `withholding` input is refused while off. */
     withholdingTax: boolean;
+    /** BAR-69 (app-shell.ts, from TEAM_PROFILE_LIST): /v1/me's profile list merged with the Team service; null = off. */
+    teamProfiles: TeamProfilesView | null;
     /** MUT-2305 (app-shell.ts, from CUSTOMER_FIRST_STRICT, ADR-712): the S4 refusal is on. */
     customerFirstStrict: boolean;
     /** MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): /v1/me names `business_home`; the Home payload route answers. */
@@ -237,6 +245,10 @@ export type AppEnv = {
     issuedIqr: boolean;
     /** MUT-2274 (app-shell.ts, from HOW_TO_PAY): ways to pay for everyone; off, only where the profile's owner holds the `how_to_pay` grant. */
     howToPay: boolean;
+    /** MUT-2322 (app-shell.ts, from COLLECTIONS): Collections, with customer reminders on for the person (collections/flag.ts). */
+    collections: boolean;
+    /** MUT-2314 (app-shell.ts, from ONE_PROFILE, ADR-726): /v1/me names `one_profile`. */
+    oneProfile: boolean;
     /** MUT-1662 (app-shell.ts, from WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. */
     writeOff: boolean;
     /** MUT-1662: the sink of the server's own analytics events (`serverEvents` in docs/analytics/events.json): a structured log line until the API has a PostHog client. */

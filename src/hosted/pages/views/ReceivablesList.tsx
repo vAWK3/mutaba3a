@@ -24,6 +24,7 @@ import { useSetupHint } from '../../components/setupHint';
 import { issueFirstOn } from '../../data/issueFirst';
 import { issuesElsewhere, issuingEligible, useIssuer, useIssuingSetup } from '../../data/issuingQueries';
 import { useCustomerDirectory, useProjectDirectory, useReceivables } from '../../data/queries';
+import { CollectionRowActions } from '../../components/collections/CollectionRowActions';
 import { RemindButton } from '../../components/reminders/RemindButton';
 import { RemindedMark } from '../../components/reminders/RemindedMark';
 import { canRemind, remindersOn } from '../../data/reminderRules';
@@ -298,7 +299,9 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
               cell: (r: ReceivableRow) => (
                 <>
                   {r.late && remindable && <RemindedMark at={r.lastRemindedAt} />}
-                  {r.late && remindable && <RemindButton profile={profile} customerId={r.customerId} customerName={r.client} currency={r.currency} place="owed_row" />}
+                  <CollectionRowActions profile={profile} customerId={r.customerId} customerName={r.client} currency={r.currency} late={r.late}>
+                    {r.late && remindable && <RemindButton profile={profile} customerId={r.customerId} customerName={r.client} currency={r.currency} place="owed_row" />}
+                  </CollectionRowActions>
                   {onRecordPayment && r.settleable ? (
                   <Button
                     variant={nextOf(r) === 'record-payment' ? 'primary' : 'secondary'}

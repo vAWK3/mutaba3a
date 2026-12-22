@@ -1,5 +1,6 @@
 {
   "common": {
+    "back": "חזרה",
     "dateField": {
       "between": "בין {min} ל־{max}",
       "onOrAfter": "{min} ואילך",
@@ -27,6 +28,112 @@
     "loadingSlow": "עדיין נטען…"
   },
   "hosted": {
+    "collections": {
+      "stepsTitle": "שלבי תזכורת",
+      "startSteps": "תזכורות בשלבים",
+      "firstStep": "ראשון: {step} · {day}",
+      "stage": {
+        "friendly": "תזכורת ידידותית",
+        "firm": "תזכורת נחרצת",
+        "final": "תזכורת אחרונה",
+        "prelegal": "התראה לפני הליכים"
+      },
+      "stageOfN": "שלב {n} מתוך {total}",
+      "today": "היום",
+      "fromDate": "מ-{day}",
+      "send": "שליחה",
+      "remind": "תזכורת",
+      "open": "פתיחה",
+      "pause": "השהיה",
+      "resume": "חידוש",
+      "pausedUntil": "מושהה עד {day}",
+      "pausedR": "מושהה · {reason}",
+      "reason": {
+        "PROMISED": "הבטחה לשלם",
+        "DISPUTED": "חולק על הסכום",
+        "PAYMENT_PLAN": "הסדר תשלומים",
+        "OTHER": "אחר"
+      },
+      "stopSteps": "הפסקת השלבים ל{name}",
+      "allSent": "כל השלבים נשלחו",
+      "stepsAll": "שלבים לכל הלקוחות",
+      "autoStart": "הפעלה אוטומטית לכל לקוח באיחור",
+      "printLetter": "הדפסת מכתב",
+      "calledInstead": "התקשרתי במקום",
+      "log": "יומן פניות",
+      "noLog": "עדיין אין פניות",
+      "addContact": "תיעוד פנייה",
+      "kind": {
+        "phone_call": "שיחה",
+        "in_person": "פגישה",
+        "letter": "דואר רשום"
+      },
+      "channel": {
+        "phone_call": "שיחה",
+        "in_person": "פגישה",
+        "letter": "מכתב",
+        "registered": "דואר רשום"
+      },
+      "noPromise": "בלי הבטחה",
+      "promised": "הבטחה לשלם",
+      "when": "מתי",
+      "fileTitle": "תיק גבייה",
+      "fileReady": "מוכן",
+      "fAgreement": "הסכם חתום עם המחיר",
+      "fProof": "הוכחת שירות או מסירה",
+      "fAttempts": "ניסיונות פנייה",
+      "fWarning": "התראה לפני הליכים",
+      "ofThree": "{count} מתוך {min}",
+      "sentX": "נשלחה {day}",
+      "notSent": "לא נשלחה",
+      "readyFrom": "מוכנה מ-{day}",
+      "postal": "אישור דואר רשום",
+      "otherPaper": "מסמך אחר",
+      "addPaper": "הוספת מסמך",
+      "attach": "צירוף",
+      "dropHere": "גררו קובץ לכאן או בחרו קובץ",
+      "download": "הורדת התיק",
+      "downloaded": "הורד {when}",
+      "fileLang": "שפת התיק",
+      "exSummary": "סיכום (PDF)",
+      "closeFile": "סגירת התיק",
+      "closeAsk": "לסגור את התיק? השלבים ל{name} ייעצרו.",
+      "fileClosed": "התיק סגור",
+      "reopen": "פתיחה מחדש",
+      "filesReady": "תיק גבייה מוכן",
+      "toSend": "תזכורות לשליחה",
+      "toastRec": "נרשם · {stage} · {name}",
+      "toastPaused": "השלבים ל{name} הושהו",
+      "toastResumed": "השלבים חודשו",
+      "toastStopped": "השלבים ל{name} הופסקו",
+      "toastLogged": "הפנייה תועדה",
+      "toastAttached": "צורף לתיק",
+      "toastDownloaded": "תיק הגבייה הורד",
+      "toastClosed": "התיק נסגר",
+      "toastStarted": "השלבים הופעלו ל{name}",
+      "toastHidden": "הוסתר עד מחר",
+      "hideTillTomorrow": "הסתרה עד מחר",
+      "needsConn": "צריך חיבור",
+      "lvlReminders": "תזכורות בלבד",
+      "lvlEscalate": "הסלמה",
+      "lvlHelp": "תזכורות בלבד: תזכורת ידידותית ואחריה תזכורת נחרצת. הסלמה: אחריהן תזכורת אחרונה ואז התראה לפני הליכים.",
+      "customerPage": "דף הלקוח",
+      "contactsN": {
+        "one": "ניסיון אחד",
+        "two": "{count} ניסיונות",
+        "other": "{count} ניסיונות"
+      },
+      "missingN": {
+        "one": "חסר {count}",
+        "two": "חסרים {count}",
+        "other": "חסרים {count}"
+      },
+      "afterDays": {
+        "one": "יום אחרי מועד התשלום",
+        "two": "יומיים אחרי מועד התשלום",
+        "other": "{count} ימים אחרי מועד התשלום"
+      }
+    },
       "payMethods": {
         "done": "סיום",
         "title": "דרכי תשלום",
@@ -511,6 +618,7 @@
         "all": "אין הכנסות עדיין"
       }
     },
+    "showUndocumented": "להציג ללא מסמך",
     "expenseDocuments": {
       "label": "מסמכי הוצאות",
       "filter": {
@@ -617,6 +725,9 @@
       "reload": "טעינה מחדש"
     },
     "auth": {
+      "method": { "code": "קוד בדוא״ל", "passkey": "מפתח גישה" },
+      "otherWay": "דרך אחרת",
+      "changeEmail": "שינוי",
       "checking": "בודקים את ההתחברות",
       "title": "התחברות",
       "email": "דוא״ל",
@@ -658,7 +769,10 @@
       "signOut": "התנתקות",
       "signOutFailed": "לא ניתן להתנתק. בדקו את החיבור ונסו שוב.",
       "changePassword": "שינוי סיסמה",
-      "lostAccess": "אין עוד גישה אל {profile}.",
+      "removedFromTeam": {
+        "title": "כבר לא בצוות של {biz}",
+        "switch": "החלפת פרופיל"
+      },
       "forgot": "לא זוכרים את הסיסמה?",
       "create": {
         "lead": "אין חשבון?",
@@ -853,6 +967,8 @@
           "personal": "אישי",
           "member": "חבר צוות"
         },
+        "noAccess": "ללא גישה ב-MTB3A",
+        "unnamed": "פרופיל עסקי",
         "firm": "צוות"
       },
       "attention": "תשובה חדשה"
@@ -1296,7 +1412,7 @@
         "deposit": "השיק {number} הופקד",
         "clear": "השיק נפרע",
         "bounce": "השיק חזר · {amount} לגבייה שוב",
-        "return": "השיק חזר · שוב לגבייה · {amount}",
+        "return": "השיק חזר · החשבונית שוב לתשלום · {amount}",
         "returnExpense": "השיק חזר · נוצר חשבון · לתשלום {date}"
       },
       "saved": {
@@ -3042,6 +3158,7 @@
         "title": "החודש הזה",
         "documents": "{used} מתוך {cap} מסמכים",
         "scans": "{used} מתוך {cap} סריקות",
+        "businesses": "{used} מתוך {cap} עסקים",
         "thisMonth": "{usage} החודש",
         "resets": "מתאפס ב-{date}",
         "documentsLeft": {
@@ -3176,6 +3293,11 @@
           "changed": "הסכום עודכן",
           "chooseBusinesses": "בחירת העסקים שיישארו פעילים",
           "failed": "לא הצלחנו לשנות את המסלול"
+        },
+        "businessesOwned": {
+          "one": "יש לך עסק אחד",
+          "two": "יש לך {count} עסקים",
+          "other": "יש לך {count} עסקים"
         }
       },
       "accountantTrial": {
@@ -3229,10 +3351,22 @@
       "apps": "אפליקציות"
     },
     "signup": {
+      "ask": {
+        "title": "לא לפספס חידושים ומבצעים",
+        "news": "תכונות חדשות, פעם בחודש",
+        "offers": "מבצעים על מסלולים",
+        "to": "דוא״ל שיווקי אל {email}",
+        "yes": "כן, שלחו לי",
+        "no": "לא תודה",
+        "saveFailed": "השמירה לא הצליחה. הפעילו את ״חדשות המוצר״ בהגדרות."
+      },
       "title": "יצירת חשבון",
       "lead": "הזינו את כתובת הדוא״ל.",
       "termsLink": "קריאת התנאים",
       "submit": "הבא",
+      "agree": { "terms": "הסכמה לתנאי השימוש ולמדיניות הפרטיות", "marketing": "הסכמה לקבלת דוא״ל שיווקי", "privacyName": "מדיניות הפרטיות" },
+      "optional": "אופציונלי",
+      "termsRequired": "סמנו הסכמה לתנאי השימוש ולמדיניות הפרטיות.",
       "sent": {
         "title": "בדיקת הדוא״ל",
         "body": "שלחנו קישור אל {email}. פתחו אותו תוך 24 שעות."
@@ -6886,6 +7020,7 @@
       }
     },
     "desk": {
+      "marketingAgreed": "התקבלה הסכמת הלקוח לדוא״ל שיווקי",
       "add": "הוספת לקוח",
       "filters": {
         "label": "הצגה",

@@ -55,6 +55,12 @@ const FIXED: Readonly<Record<string, PromptPolicy>> = {
    * rolling 12 months from the first, nothing ever stops it for good. Which approach is due: `receipt-ai-ask.ts`.
    */
   receiptAi: { scope: 'user', hideDays: 3, maxShows: 3, windowDays: 365, answers: ['later', 'accept', 'turn_off'], stops: [] },
+  /**
+   * Person: the one more marketing-email ask after a self-service sign-up (MUT-2381, ADR-724 addendum). It takes no
+   * answer here: a yes needs its consent record, so only POST /v1/me/marketing-email-ask writes this key
+   * (`marketing-email-ask.ts`).
+   */
+  marketingEmail: { scope: 'user', hideDays: 0, maxShows: 1, answers: [], stops: [] },
 };
 
 /** The back-off line, per reminder kind: Keep / Fewer / Turn off; never hidden by time, the phone raises it. */
@@ -106,8 +112,8 @@ const DAY_MS = 86_400_000;
  * (when it showed again) acts as a stop.
  */
 export const IGNORED_HIDE_DAYS = 3;
-/** Whether a key takes `answer`: its policy's answers, plus `ignored` for every key. */
-export const takesAnswer = (policy: PromptPolicy, answer: PromptAnswer): boolean => answer === 'ignored' || policy.answers.includes(answer);
+/** Whether a key takes `answer`: its policy's answers, plus `ignored` for every key that takes answers. */
+export const takesAnswer = (policy: PromptPolicy, answer: PromptAnswer): boolean => policy.answers.length > 0 && (answer === 'ignored' || policy.answers.includes(answer));
 const EMPTY: PromptState = { timesShown: 0, hiddenUntil: null, lastAnswer: null, stoppedAt: null };
 
 function record(stored: unknown): Record<string, unknown> {

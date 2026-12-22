@@ -252,6 +252,26 @@ test('An accountant’s customer: who set it up, the code, the password, the acc
   });
 });
 
+test('An accountant’s customer: the marketing box starts as the accountant set it and the customer’s answer is sent', { tag: '@portal.setup.claim-marketing' }, async ({ page, step }) => {
+  const api = seedClaim(claimLink({ marketingEmail: true }));
+  const box = page.getByRole('checkbox', { name: 'I agree to receive marketing emails (optional)' });
+
+  await step('Open the link and enter the code', async () => {
+    await openLink(page, api);
+    await expect(box).toHaveCount(0);
+    await typeClaimCode(page, CLAIM_CODE);
+    await page.getByRole('button', { name: 'Verify' }).click();
+    await expect(box).toBeChecked();
+  });
+
+  await step('Untick it, set a password and save', async () => {
+    await box.uncheck();
+    await typeAndSave(page, PASSWORD);
+    await expect(page.getByRole('heading', { level: 1, name: 'The account is yours' })).toBeVisible();
+    expect(api.last('POST', REDEEM)?.body).toMatchObject({ marketingEmail: false });
+  });
+});
+
 test('An accountant’s customer in Arabic: the context line and the code step read right to left, the code left to right', { tag: '@portal.setup.claim-code' }, async ({ page, step }) => {
   const api = seedClaim(claimLink({ accountantName: 'هادي الخطيب', businessName: 'مقهى نور' }, { locale: 'ar' }));
 
@@ -300,5 +320,28 @@ test('A locked code or a dead accountant’s link sends the customer back to the
     await expect(page.locator('[data-scene="link-expired"]')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Send a new link' })).toHaveCount(0);
     await expect(page.getByLabel('New password')).toHaveCount(0);
+  });
+});
+
+test('A sign-up link that carries the accepted terms shows no terms box and creates the account with the password alone (MUT-2319)', { tag: '@portal.setup.terms-carried' }, async ({ page, step }) => {
+  const api = seed({ state: 'valid', email: EMAIL, locale: 'en', purpose: 'SIGNUP', termsAccepted: true });
+
+  await step('Open the sign-up link and choose For my own expenses', async () => {
+    await openLink(page, api);
+    await page.getByRole('button', { name: 'For my own expenses' }).click();
+    await expect(page.getByLabel('New password')).toBeVisible();
+  });
+
+  await step('There is no terms box', async () => {
+    await expect(page.getByRole('checkbox')).toHaveCount(0);
+  });
+
+  await step('Type a password and press Create account: the account is made and the private path opens, no terms version sent', async () => {
+    await page.getByLabel('New password').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Photograph a receipt' })).toBeVisible();
+    const body = api.last('POST', REDEEM)?.body as Record<string, unknown>;
+    expect(body).toMatchObject({ token: TOKEN, password: PASSWORD });
+    expect(body).not.toHaveProperty('acceptedTermsVersion');
   });
 });

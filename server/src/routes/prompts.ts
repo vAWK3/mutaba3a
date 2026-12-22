@@ -8,6 +8,7 @@ import { featurePromptsOpen, nextFeaturePrompt } from '../prompts/feature-catalo
 import { featureCountsOf, ladderOf } from '../prompts/feature-facts.js';
 import { resolveReminderPrefs } from '../reminders/prefs.js';
 import { promptPolicy, promptView, resolvePrompt, takesAnswer, type PromptScope } from '../prompts/policy.js';
+import { MARKETING_ASK_KEY } from '../prompts/marketing-email-ask.js';
 import { momentOfApproach, RECEIPT_AI_ASK_KEY } from '../prompts/receipt-ai-ask.js';
 import { receiptAiAskFor } from '../receipts/ai/view.js';
 import type { LedgerStore } from '../repositories/ports.js';
@@ -40,7 +41,8 @@ export const UserPromptsResponseSchema = z.object({ prompts: z.record(z.string()
 
 function policyFor(key: string, scope: PromptScope) {
   const policy = promptPolicy(key);
-  if (!policy || policy.scope !== scope) throw new ApiError('NOT_FOUND', 'No such prompt');
+  // MUT-2381: the marketing-email ask has its own route, which records the consent; a yes here would record none.
+  if (!policy || policy.scope !== scope || key === MARKETING_ASK_KEY) throw new ApiError('NOT_FOUND', 'No such prompt');
   return policy;
 }
 
@@ -71,7 +73,7 @@ export function promptRoutes(options: { store: LedgerStore; taxEnvironment?: str
       const prompts: Record<string, ReturnType<typeof promptView>> = {};
       for (const key of keys) {
         const policy = promptPolicy(key);
-        if (policy?.scope === 'user') prompts[key] = promptView(resolvePrompt(stored, key), policy, now);
+        if (policy?.scope === 'user' && key !== MARKETING_ASK_KEY) prompts[key] = promptView(resolvePrompt(stored, key), policy, now);
       }
       return c.json({ prompts }, 200);
     },

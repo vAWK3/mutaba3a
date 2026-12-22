@@ -67,9 +67,10 @@ type Command = (typeof COMMANDS)[number];
 
 const USAGE = [
   'usage: tsx src/scripts/users.ts <command> [--url <base url>] <options>',
-  '  create  --email <email> --name <display name> [--organization-id <uuid>] [--currency ILS|USD|EUR] [--timezone <IANA>] [--locale en|ar] [--valid-hours <1-720>]',
+  '  create  --email <email> --name <display name> [--organization-id <uuid>] [--currency ILS|USD|EUR] [--timezone <IANA>] [--locale en|ar] [--valid-hours <1-720>] [--marketing-email on|off]',
   '          (every user gets a personal profile; with no --organization-id, --currency and --timezone are required)',
   '          prints a one-time setup link (72 hours unless --valid-hours) through which the person sets their own password',
+  '          --marketing-email on: the person told you they agree to marketing email (MUT-2375); off or left out: nothing is recorded, no marketing email',
   '  grant   --email <email> --organization-id <uuid> [--role owner]',
   '  transfer-owner --organization-id <uuid> --to <email>   (MUT-834: the co-owner becomes the main owner, at once)',
   `          --role owner: a co-owner of a Business profile someone created (MUT-373; at most ${MAX_PROFILE_OWNERS} owners); prints the note for both partners`,
@@ -124,7 +125,7 @@ const USAGE = [
   `          features: ${FEATURES.join(', ')} (server/src/features.ts)`,
   '  operator-grant  --email <email>   (MUT-459: the portal\'s operator console; the person must be active and hold a passkey)',
   '  operator-revoke --email <email>   (refused on their very next operator request)',
-  '  accountant-create --email <email> --name <display name> --currency ILS|USD|EUR --timezone <IANA> [--locale en|ar] [--valid-hours <1-720>] [--create-limit <1-1000>] [--lookup-limit <1-1000>]',
+  '  accountant-create --email <email> --name <display name> --currency ILS|USD|EUR --timezone <IANA> [--locale en|ar] [--valid-hours <1-720>] [--create-limit <1-1000>] [--lookup-limit <1-1000>] [--marketing-email on|off]',
   '          (MUT-762: a new person, approved at once to create customers; prints the one-time setup link. Limits per UTC day, default 50 and 100)',
   '  attachments-scan-report   (MUT-56: npm run attachments:scan-report; stored files per malware-scan state: the proof every pilot file was scanned)',
   '  attachments-rescan --kind attachment|expense_receipt|income_invoice --id <uuid>   (a FAILED file goes back to PENDING; the sweep scans it within a minute)',
@@ -190,6 +191,8 @@ export async function runUsersCommand(argv: string[], deps: UsersCliDeps): Promi
         note: { type: 'string' },
         // MUT-2268: site-leads' first day.
         since: { type: 'string' },
+        // MUT-2375: what the person said about marketing email, on create and accountant-create.
+        'marketing-email': { type: 'string' },
       },
     }));
   } catch (e) {
@@ -285,6 +288,14 @@ function validHours(optional: HandlerContext['optional']): number | undefined {
   if (raw === undefined) return undefined;
   if (!/^\d+$/.test(raw)) throw new CliError('--valid-hours must be a whole number of hours');
   return Number(raw);
+}
+
+/** MUT-2375 (ADR-728): --marketing-email on|off, as the request's optional field. */
+function marketingEmail(optional: HandlerContext['optional']): { marketingEmail?: boolean } {
+  const raw = optional('marketing-email');
+  if (raw === undefined) return {};
+  if (raw !== 'on' && raw !== 'off') throw new CliError('--marketing-email must be on or off');
+  return { marketingEmail: raw === 'on' };
 }
 
 function printSetupLink(out: HandlerContext['out'], link: SetupLink): void {
@@ -611,6 +622,7 @@ const COMMAND_HANDLERS: Record<Command, (ctx: HandlerContext) => Promise<void>> 
       ...(timezone ? { timezone } : {}),
       ...(locale ? { locale } : {}),
       ...(setupLinkValidHours === undefined ? {} : { setupLinkValidHours }),
+      ...marketingEmail(optional),
     });
     out(`user ${created.user.id} ${created.user.email} (${created.user.locale})`);
     out(`personal ${created.personalProfile.id} ${created.personalProfile.name}`);
@@ -779,6 +791,7 @@ async function accountantCreate({ client, need, optional, out }: HandlerContext)
     timezone: need('timezone'),
     ...(locale ? { locale } : {}),
     ...(setupLinkValidHours === undefined ? {} : { setupLinkValidHours }),
+    ...marketingEmail(optional),
   });
   out(`user ${created.user.id} ${created.user.email} (${created.user.locale})`);
   out(`personal ${created.personalProfile.id} ${created.personalProfile.name}`);

@@ -1,4 +1,5 @@
 import { daysBetween, todayIn } from '../dates.js';
+import { outstandingMinorOf } from '../money/outstanding.js';
 import { documentNumberLabel } from '../issuing/labels.js';
 import { formatMoney, type Currency } from '../money.js';
 import { whatsappDigits } from '../phone.js';
@@ -25,7 +26,11 @@ export const REMINDER_DRAFT_POLICY = { perUserPerHour: 30 } as const;
 export const REMINDER_MAX_ITEMS = 50;
 
 export const CHANNEL_OF_WIRE: Readonly<Record<string, ReminderChannel>> = { whatsapp: 'WHATSAPP', email: 'EMAIL', copy: 'COPY', document_email: 'DOCUMENT_EMAIL' };
-export const WIRE_OF_CHANNEL: Readonly<Record<ReminderChannel, string>> = { WHATSAPP: 'whatsapp', EMAIL: 'email', COPY: 'copy', DOCUMENT_EMAIL: 'document_email' };
+export const WIRE_OF_CHANNEL: Readonly<Record<ReminderChannel, string>> = { WHATSAPP: 'whatsapp', EMAIL: 'email', COPY: 'copy', DOCUMENT_EMAIL: 'document_email', PHONE_CALL: 'phone_call', IN_PERSON: 'in_person', LETTER: 'letter' };
+
+/** MUT-2322: the channels a person logs by hand (Collections' contact log); the reminder routes never show them (the shipped phone knows only the four sends). */
+export const CONTACT_CHANNEL_OF_WIRE: Readonly<Record<string, ReminderChannel>> = { phone_call: 'PHONE_CALL', in_person: 'IN_PERSON', letter: 'LETTER' };
+
 
 export interface OverdueItem {
   receivable: ReceivableRecord;
@@ -39,13 +44,14 @@ export async function overdueItemsOf(store: LedgerStore, organization: Organizat
   const today = todayIn(organization.timezone, now);
   const page = await store.receivables.list(organization.id, { customerId, currency, status: 'OPEN', dueBefore: today }, { limit: REMINDER_MAX_ITEMS * 2, cursor: null });
   const due = page.items
-    .filter((r) => !r.deletedAt && r.dueDate < today && r.grossMinor - r.paidMinor - r.creditedMinor > 0n)
+    // MUT-2322 (T8): the one outstanding definition, so a written-off part is never listed as owed.
+    .filter((r) => !r.deletedAt && r.dueDate < today && outstandingMinorOf(r) > 0n)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.id.localeCompare(b.id))
     .slice(0, REMINDER_MAX_ITEMS);
   return Promise.all(
     due.map(async (receivable) => ({
       receivable,
-      outstandingMinor: receivable.grossMinor - receivable.paidMinor - receivable.creditedMinor,
+      outstandingMinor: outstandingMinorOf(receivable),
       daysLate: daysBetween(receivable.dueDate, today),
       document: await store.issuing.invoiceDocumentOn(organization.id, receivable.id),
     })),

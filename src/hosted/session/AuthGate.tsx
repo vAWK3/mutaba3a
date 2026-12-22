@@ -18,7 +18,6 @@ import { officeOf } from '../pages/client-books/managerRules';
 import { useLostAccess } from './lostAccess';
 import { useIsLocalMode, useMode } from './mode';
 import { WelcomePage } from '../pages/auth/WelcomePage';
-import { ProfileBanner } from '../components/ProfileBanner';
 import { LapseBanner, LockedScreen } from '../components/LapseGate';
 import { PickActiveBusinessDialog } from '../components/PickActiveBusinessDialog';
 import { WhereLoggingStartsDialog } from '../components/WhereLoggingStartsDialog';
@@ -28,7 +27,8 @@ import { billingGateOf } from '../data/trialPrompt';
 import { mayOpenPath, roleLandingPath } from '../data/roleAccess';
 import { pickShellOverlay } from '../data/filters';
 import { useSignOut } from './useSignOut';
-import { trackWelcomeStepOpened } from '../analytics/portalAnalytics';
+import { trackPortal, trackWelcomeStepOpened } from '../analytics/portalAnalytics';
+import { Scene } from '../components/Scene';
 import { readLastProfile, rememberLastProfile, resolveLandingProfileId } from './landingProfile';
 
 /** `/` under the gate: the route the welcome answers for (router.tsx `homeRoute`). */
@@ -219,9 +219,9 @@ function NoProfiles() {
 }
 
 /**
- * `/p/$profileId`: the active profile, or S12 when it isn't (or is no longer) one of the person's. MUT-373 (DR3): when
- * the profile that was open here drops out of `/v1/me` — a co-owner removed — the person lands on their personal
- * profile with a banner that names it, instead of S12.
+ * `/p/$profileId`: the active profile, or S12 when it isn't (or is no longer) one of the person's. MUT-373 (DR3), BAR-69
+ * (ux.md §3.2 step 6): when the profile that was open here drops out of `/v1/me` (removed from its team, a co-owner
+ * taken off), a full screen says so with one action, Switch profile, instead of S12.
  */
 export function ProfileLayout({ profileId }: { profileId: string }) {
   const me = useMe();
@@ -246,8 +246,7 @@ export function ProfileLayout({ profileId }: { profileId: string }) {
     if (profileOpenId) rememberLastProfile(me.user.id, profileOpenId);
   }, [profileOpenId, me.user.id]);
   if (!profile) {
-    const personal = profiles.find((candidate) => candidate.isPersonalDefault);
-    if (open?.id === profileId && personal) return <LostAccessRedirect name={open.name} to={personal.id} />;
+    if (open?.id === profileId) return <RemovedFromTeam name={open.name} />;
     return (
       <HostedShell profile={null}>
         <ProfileUnavailable />
@@ -266,7 +265,6 @@ export function ProfileLayout({ profileId }: { profileId: string }) {
     <ProfileProvider profile={profile}>
       <BusinessTermsOverlay profile={profile}>
         <HostedShell profile={profile}>
-          <LostAccessBanner />
           {/* Keyed so a switch remounts the views: no state or figure carries across profiles. */}
           <Fragment key={profile.id}>
             {locked ? (
@@ -286,29 +284,44 @@ export function ProfileLayout({ profileId }: { profileId: string }) {
   );
 }
 
-function LostAccessRedirect({ name, to }: { name: string; to: string }) {
-  const lose = useLostAccess((s) => s.lose);
-  useEffect(() => lose(name), [lose, name]);
-  return <Navigate to={`/p/${to}` as never} replace />;
-}
-
-/** DR3: persistent until dismissed — losing access to your business's books is not a passing toast. */
-function LostAccessBanner() {
+/**
+ * BAR-69 (AC7, moments.md): removed while a business is open. One full screen over the app with the `share-ended` art
+ * (static, 120 px, decorative) and one action that opens the profile sheet on the person's first profile. Fades in only
+ * (`--duration-toggle`, `--ease-spring`); reduced motion shows it at once. `team_access_lost` says whether it answered
+ * a refused request or /v1/me's own re-read.
+ */
+function RemovedFromTeam({ name }: { name: string }) {
   const t = useT();
-  const lost = useLostAccess((s) => s.lost);
-  const dismiss = useLostAccess((s) => s.dismiss);
-  if (!lost) return null;
+  const navigate = useNavigate();
+  const { profiles } = useMe();
+  const forget = useLostAccess((s) => s.forget);
+  const refusedAt = useLostAccess((s) => s.refusedAt);
+  const actionRef = useRef<HTMLButtonElement>(null);
+  const [trigger] = useState<'refused' | 'background'>(() => (refusedAt !== null && Date.now() - refusedAt < REFUSAL_RECENT_MS ? 'refused' : 'background'));
+  useEffect(() => {
+    void trackPortal('team_access_lost', { trigger });
+    actionRef.current?.focus();
+  }, [trigger]);
+  const target = profiles.find((p) => p.isPersonalDefault) ?? profiles[0];
+  const switchProfile = () => {
+    const open = useLostAccess.getState().open;
+    if (open) forget(open.id);
+    if (target) void navigate({ to: `/p/${target.id}` as never, search: { profiles: 1 } as never, replace: true });
+  };
   return (
-    <div className="hp-lost-access">
-      <ProfileBanner banner={{ tone: 'info', key: 'hosted.auth.lostAccess', vars: { profile: lost.name } }}>
-        {' '}
-        <button type="button" className="hp-link-button" onClick={dismiss}>
-          {t('common.close')}
-        </button>
-      </ProfileBanner>
-    </div>
+    <section className="hp-removed-team" role="alert">
+      <Scene name="share-ended" size={120} />
+      <h1 dir="auto">{t('hosted.auth.removedFromTeam.title', { biz: name })}</h1>
+      <Button ref={actionRef} onClick={switchProfile}>
+        {t('hosted.auth.removedFromTeam.switch')}
+      </Button>
+    </section>
   );
 }
+
+/** A refusal this recent caused the re-read that showed the screen (the re-read itself takes well under this). */
+const REFUSAL_RECENT_MS = 10_000;
+
 
 function ProfileUnavailable() {
   const t = useT();

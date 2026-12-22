@@ -15,6 +15,7 @@ import { runVatPeriodSweep, VAT_PERIOD_POLICY } from '../run.js';
  */
 
 const DAY = 86_400_000;
+const PEPPER = 'p'.repeat(32);
 /** 08:00 in Jerusalem (06:00 UTC in winter). */
 const at = (y: number, m: number, d: number, hour = 6) => new Date(Date.UTC(y, m - 1, d, hour, 0, 0));
 
@@ -24,6 +25,7 @@ interface Sent {
   locale: string;
   vars: Record<string, unknown>;
   key: string;
+  headers: Record<string, string> | undefined;
 }
 
 function recordingMailer() {
@@ -34,7 +36,7 @@ function recordingMailer() {
     async send<T extends MailTemplateId>(input: SendInput<T>): Promise<SendResult> {
       if (keys.has(input.idempotencyKey)) return { status: 'duplicate' };
       keys.add(input.idempotencyKey);
-      sent.push({ to: input.to, template: input.template, locale: input.locale, vars: input.vars as Record<string, unknown>, key: input.idempotencyKey });
+      sent.push({ to: input.to, template: input.template, locale: input.locale, vars: input.vars as Record<string, unknown>, key: input.idempotencyKey, headers: input.headers });
       return { status: 'sent', id: `m${sent.length}` };
     },
   };
@@ -64,7 +66,7 @@ interface World {
 function world(): World {
   const store = new MemoryLedgerStore();
   const mail = recordingMailer();
-  return { store, mail, sweep: (now) => runVatPeriodSweep({ store, mailer: mail.mailer, logger: pino({ level: 'silent' }), origin: 'https://portal.test', now }) };
+  return { store, mail, sweep: (now) => runVatPeriodSweep({ store, mailer: mail.mailer, logger: pino({ level: 'silent' }), origin: 'https://portal.test', pepper: PEPPER, now }) };
 }
 
 async function addAccountant(store: LedgerStore, organizationId: string, ownerId: string, accountant?: { id: string; email: string }) {
@@ -199,6 +201,44 @@ describe('runVatPeriodSweep: when each kind pings', () => {
     await client(w, { dealer: 'LICENSED', locale: 'ar' });
     await w.sweep(at(2026, 3, 1));
     expect(w.mail.of('vat-period-client')[0]!.locale).toBe('ar');
+  });
+});
+
+describe('runVatPeriodSweep: one-click unsubscribe (MUT-2051)', () => {
+  const oneClick = (headers: Record<string, string> | undefined, mail: string) => {
+    expect(headers?.['List-Unsubscribe']).toContain(`/v1/mail-preferences/unsubscribe?mail=${mail}&token=`);
+    expect(headers?.['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
+  };
+
+  it('the owner mail carries the period-notices one-click headers and its footer link; the digest the accountant-notices ones', async () => {
+    const w = world();
+    const c = await client(w, { dealer: 'LICENSED' });
+    await w.sweep(at(2026, 3, 1));
+    const owner = w.mail.of('vat-period-client', c.ownerEmail)[0]!;
+    oneClick(owner.headers, 'period-notices');
+    expect(owner.vars.offLink).toMatch(/^https:\/\/portal\.test\/mail-off\?mail=period-notices#/);
+    const digest = w.mail.of('vat-period-accountant-digest', c.accountant.email)[0]!;
+    oneClick(digest.headers, 'accountant-notices');
+    expect(digest.vars.offLink).toMatch(/\/mail-off\?mail=accountant-notices#/);
+  });
+
+  it('an owner who turned period notices off gets neither the announcement nor the reminder', async () => {
+    const w = world();
+    const c = await client(w, { dealer: 'LICENSED' });
+    await w.store.users.setMailCategory(c.ownerId, 'periodNotices', true, at(2026, 2, 1));
+    await w.sweep(at(2026, 3, 1));
+    await w.sweep(at(2026, 3, 7));
+    expect(w.mail.of('vat-period-client')).toHaveLength(0);
+    expect(w.mail.of('vat-period-accountant-digest', c.accountant.email)).toHaveLength(1);
+  });
+
+  it('an accountant who turned accountant notices off gets no digest, and the owner still gets the reminder', async () => {
+    const w = world();
+    const c = await client(w, { dealer: 'LICENSED' });
+    await w.store.users.setMailCategory(c.accountant.id, 'accountantNotices', true, at(2026, 2, 1));
+    await w.sweep(at(2026, 3, 1));
+    expect(w.mail.of('vat-period-accountant-digest')).toHaveLength(0);
+    expect(w.mail.of('vat-period-client', c.ownerEmail)).toHaveLength(1);
   });
 });
 
