@@ -59,3 +59,15 @@ Flag `COLLECTIONS` stays off until MUT-2326 is signed (code gate T2).
 - `portal.collections.case` case ready, checklist met/missing, attach evidence, export the file, dismiss.
 - `portal.collections.paid-stops` record full payment, the step and sequence end.
 - `ios.collections.step-send` and `ios.collections.case` the same on the phone (Remind sheet, scan evidence, share export).
+
+## Reconciled with ux.md (2026-12-22, after the ux-architect)
+
+- **Names.** The object is the **collection file** (ملف التحصيل / תיק גבייה / Collection file), never "case" in the UI; code and routes keep `case` (internal). Glossary rows come with the copy deck (MUT-2326).
+- **Evidence store.** ux.md §6.8 suggested `BusinessPaper` with a nullable customer; the planner keeps T3 (own `case_evidence` table on the attachments pipeline). Same user-visible behaviour; papers' expiry and public share rules stay untouched.
+- **Agreement sources** add an accepted quote (MUT-2010) beside a fee agreement and AGREEMENT evidence (decision `mut-2321-1222022621-4`, recommended yes).
+- **Spacing.** Policy data gains `minDaysBetweenSteps` (7) and a daily cap of due steps shown on Home (data); the engine dates a step at `max(anchor + offset, previous sent + minDaysBetweenSteps, promisedOn)`.
+- **Contact kinds.** Log channels: `PHONE_CALL`, `IN_PERSON`, `LETTER` (printed or registered; `registered` flag) plus the existing ones. "I called instead" records the due stage with channel `PHONE_CALL`. A contact with a promise date pauses the sequence `PROMISED` until it.
+- **Print letter.** Final and pre-legal steps offer a printed letter: `GET /v1/customers/{id}/collections/{currency}/letter?stage=&language=` (PDF on the business letterhead via `doc-layout`; the wording is the approved template). Added to MUT-2333.
+- **Close / reopen file.** Close = `case/act` (ends the sequence, reason CASE); Reopen = start a new sequence. Dismiss `{days}` stays as an API capability; the UI uses it only if the pick draws it.
+- **Push.** Not in v1 unless Basel answers B on `mut-2321-1222022621-3`.
+- **Missing icons** for the moments-designer: pause, resume, phone-call, collection-file, registered-mail, pre-legal-notice.
