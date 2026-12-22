@@ -45,6 +45,18 @@ function ControlledInForm({ onSelect }: { onSelect: (option: TypeaheadOption) =>
 
 describe('EntityTypeahead', () => {
   describe('rendering', () => {
+    it('keeps focus on the input after a mouse pick, and a click opens the list again (MUT-874)', async () => {
+      const user = userEvent.setup();
+      renderTypeahead();
+      const input = screen.getByRole('combobox');
+      await user.click(input);
+      await user.click(screen.getAllByRole('option')[0]);
+      expect(input).toHaveFocus();
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+      await user.click(input);
+      expect(screen.getByRole('listbox')).toBeInTheDocument();
+    });
+
     it('renders input with ARIA attributes', () => {
       renderTypeahead();
       const input = screen.getByRole('combobox');
