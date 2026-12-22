@@ -15,14 +15,14 @@ const resolveTxt: ResolveTxt = async (name) => {
   throw Object.assign(new Error('ENOTFOUND'), { code: 'ENOTFOUND' });
 };
 const liveSender = async (k: string) => (k === senderEmailKey('basel@firm.example') ? 'basel' : null);
-const ctx = { resolveTxt, liveSender, autoForward: true };
+const ctx = { resolveTxt, liveSender, autoForward: true, now: new Date('2026-12-01T12:00:00+02:00') };
 const envelope = { from: 'basel@firm.example', to: 'receipts@mtb3a.cloud' };
 
 /** `prepended` is added above the signed headers after signing, as a re-sender would. */
-async function forward(to: string, headerFields: string, { sign = true, prepended = '' } = {}): Promise<ReturnType<typeof splitMessage>> {
+async function forward(to: string, headerFields: string, { sign = true, prepended = '', spf = 'pass smtp.mailfrom=firm.example' } = {}): Promise<ReturnType<typeof splitMessage>> {
   const mail = `From: Basel <basel@firm.example>\r\nTo: ${to}\r\nSubject: Fwd: receipt\r\nDate: Tue, 1 Dec 2026 09:00:00 +0200\r\nMessage-ID: <m1@x>\r\n\r\nHello\r\n`;
   const r = await dkimSign(mail, { signatureData: [{ signingDomain: 'firm.example', selector: 'selector1', privateKey: key.privateKey, headerList: headerFields.split(':') }] });
-  const cf = 'Authentication-Results: mx.cloudflare.net; dkim=pass header.d=firm.example; spf=pass smtp.mailfrom=firm.example; dmarc=pass header.from=firm.example\r\n';
+  const cf = `Authentication-Results: mx.cloudflare.net; dkim=pass header.d=firm.example; spf=${spf}; dmarc=pass header.from=firm.example\r\n`;
   return splitMessage(toBinary(Buffer.from(`${cf}${sign ? r.signatures : ''}${prepended}${mail}`, 'utf8')));
 }
 
@@ -58,5 +58,32 @@ describe('manual forward from a provider that does not sign To', () => {
   it('does not file when To names someone else (a Bcc), and says why', async () => {
     const r = await attribute(await forward('client@other.example', 'from:subject:date:message-id'), envelope, ctx);
     expect(r).toMatchObject({ outcome: 'NOT_ADDRESSED', reason: 'not_named', signed: ['date', 'from', 'message-id', 'subject'] });
+  });
+
+  const unsigned = 'from:subject:date:message-id';
+
+  it.each(['pass smtp.mailfrom=attacker.example', 'fail smtp.mailfrom=firm.example', 'none'])('does not file a re-sent mail that did not leave the sender\'s provider (spf=%s)', async (spf) => {
+    const r = await attribute(await forward('receipts@mtb3a.cloud', unsigned, { spf }), envelope, ctx);
+    expect(r).toMatchObject({ outcome: 'NOT_ADDRESSED', reason: 'spf_not_aligned' });
+  });
+
+  it.each(['2027-01-01T09:00:00+02:00', '2026-11-29T09:00:00+02:00'])('does not file when the signed Date is too old or too far ahead (now %s)', async (now) => {
+    const r = await attribute(await forward('receipts@mtb3a.cloud', unsigned), envelope, { ...ctx, now: new Date(now) });
+    expect(r).toMatchObject({ outcome: 'NOT_ADDRESSED', reason: 'stale' });
+  });
+
+  it('files a forward delivered 29 days after it was sent', async () => {
+    const r = await attribute(await forward('receipts@mtb3a.cloud', unsigned), envelope, { ...ctx, now: new Date('2026-12-30T09:00:00+02:00') });
+    expect(r).toMatchObject({ outcome: 'FILE' });
+  });
+
+  it('does not file when the Date is not signed', async () => {
+    const r = await attribute(await forward('receipts@mtb3a.cloud', 'from:subject:message-id'), envelope, ctx);
+    expect(r).toMatchObject({ outcome: 'NOT_ADDRESSED', reason: 'stale' });
+  });
+
+  it('asks neither where the signature covers To', async () => {
+    const msg = await forward('receipts@mtb3a.cloud', 'from:to:subject:date:message-id', { spf: 'none' });
+    expect(await attribute(msg, envelope, { ...ctx, now: new Date('2027-01-01T00:00:00Z') })).toMatchObject({ outcome: 'FILE' });
   });
 });
