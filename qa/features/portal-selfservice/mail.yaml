@@ -146,6 +146,27 @@ features:
       - The table lists per audience (setup, welcome, baseline) mailed, sent, bounced, signed in, finished setup, first entry and any entry, for 7 days and to now
       - Cells under 3 read "<3" and no address, name or id appears
 
+  - id: one-click-optional
+    title: Every optional mail carries a one-click unsubscribe and a footer link; essential mail carries none
+    tier: secondary
+    tickets: [MUT-2051]
+    # Server only. Proven by server/src/email/__tests__/mail-kinds.test.ts (the registry, the footer per template, the senders),
+    # vat-periods/__tests__/run.test.ts and __tests__/routes-accountant-sweep.test.ts (the newly covered mails) and
+    # __tests__/mail-prefs.test.ts (the one-click route).
+    manual: true
+    paths:
+      - server/src/email/mail-kinds.ts
+      - server/src/vat-periods/run.ts
+      - server/src/accountants/unclaimed-sweep.ts
+    steps:
+      - Run the VAT period sweep and the unclaimed-accounts sweep on a database with an owner, an accountant and an owner who turned period notices off
+      - Read each mail's headers and footer
+      - POST the owner reminder's List-Unsubscribe URL
+    expect:
+      - The owner reminder carries List-Unsubscribe and List-Unsubscribe-Post and a footer link to the period-notices mail-off page; the accountant digests carry them for accountant notices
+      - The owner who turned period notices off gets no reminder, and the setup reminder to a customer carries no unsubscribe
+      - The POST turns period notices off and nothing else
+
   - id: office-write-notice
     title: The one-time script tells each client owner their accountant can now add and edit, once
     tier: secondary

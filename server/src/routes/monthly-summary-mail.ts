@@ -392,6 +392,8 @@ export function monthlySummaryMailRoutes(options: MonthlySummaryMailRouteOptions
       if (mail === 'offers') await setOffers(person.id, false, now);
       else if (isCategoryMail(mail)) await setCategory(store, person.id, CATEGORY_OF[mail], true, now, { source: 'unsubscribe', surface: 'email' });
       else await setSwitch(store, person.id, false, now);
+      // MUT-2051: the one-click POST has no page, so no portal event; the contract's `mail_one_click_unsubscribed` counts it.
+      options.serverEvents?.emit('mail_one_click_unsubscribed', { mail: mail.replace('-', '_') });
       return c.json({ unsubscribed: true as const }, 200);
     },
   );

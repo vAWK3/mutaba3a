@@ -32,7 +32,7 @@ export function vatPeriodSweepRoutes(options: { store: LedgerStore; mailer: Mail
     }),
     async (c) => {
       if (!options.enabled) throw new ApiError('NOT_FOUND', 'Not found');
-      const summary = await runVatPeriodSweep({ store: options.store, mailer: options.mailer, logger: options.logger, origin: setupLinkOrigin(options.settings.portalOrigin, c.req.url), now: c.get('now')() });
+      const summary = await runVatPeriodSweep({ store: options.store, mailer: options.mailer, logger: options.logger, origin: setupLinkOrigin(options.settings.portalOrigin, c.req.url), pepper: options.settings.pepper, now: c.get('now')() });
       options.logger.info({ job: 'vat-period-sweep', ...summary }, 'VAT periods swept');
       return c.json(summary, 200);
     },

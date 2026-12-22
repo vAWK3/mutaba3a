@@ -7,6 +7,7 @@ import { unsubscribeHeaders, unsubscribeToken } from '../email/unsubscribe.js';
 import { categoryOptOut } from '../email/templates/opt-out.js';
 import { createMailer } from '../email/mailer.js';
 import { MemoryMailTransport } from '../email/transports/memory.js';
+import { memoryServerEvents } from '../analytics/server-events.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import { provisionUser } from './helpers/provision.js';
@@ -29,6 +30,7 @@ const ONE_CLICK = '/v1/mail-preferences/unsubscribe';
 let seq = 0;
 
 async function harness(opts: { stripeOff?: boolean } = {}) {
+  const events = memoryServerEvents();
   const store = new MemoryLedgerStore();
   const logger = pino({ level: 'silent' });
   const outbox = new MemoryMailTransport(() => NOW);
@@ -45,6 +47,7 @@ async function harness(opts: { stripeOff?: boolean } = {}) {
     mailer,
     stripe: opts.stripeOff ? null : { webhookGateway: gateway, reconcileGateway: gateway, checkoutGateway: new FakeCheckoutGateway().withGaPrices(), planGateway: new FakePlanGateway() },
     jobToken: JOB_TOKEN,
+    serverEvents: events,
     sessions: { pepper: PEPPER, idleMinutes: 120, absoluteHours: 12, secureCookie: true, trustedProxyHops: 1 },
   });
   const request = (path: string, init: { method?: string; headers?: Record<string, string>; body?: unknown; rawBody?: string } = {}) =>
@@ -82,7 +85,7 @@ async function harness(opts: { stripeOff?: boolean } = {}) {
     }
     return { userId, personal: created.personalProfile.id as string, session };
   }
-  return { store, outbox, request, person };
+  return { store, outbox, request, person, events };
 }
 
 const CATEGORY = '/v1/mail-preferences/category';
@@ -135,6 +138,8 @@ describe('mail preferences: the categories (MUT-615)', () => {
     const good = unsubscribeToken(PEPPER, 'period-notices', p.userId);
     expect((await oneClick(`mail=period-notices&token=${good}`)).status).toBe(200);
     expect((await h.store.users.getById(p.userId))?.mailPrefs).toEqual({ periodNotices: 'OFF' });
+    // MUT-2051: a one-click change counts as a server event: the mail's name, nothing about the person
+    expect(h.events.events.filter((e) => e.name === 'mail_one_click_unsubscribed')).toEqual([{ name: 'mail_one_click_unsubscribed', properties: { mail: 'period_notices' } }]);
     // a token for another mail, or the page's token, can't switch this one
     expect((await oneClick(`mail=daily-checkin&token=${good}`)).status).toBe(404);
     expect((await oneClick(`mail=daily-checkin&token=${mailOffToken(PEPPER, p.userId)}`)).status).toBe(404);
