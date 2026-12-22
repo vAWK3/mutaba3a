@@ -180,7 +180,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/views/DocumentsList.tsx': { ltr: 1 }, // invoice number
   'src/hosted/pages/views/DocumentsDuePage.tsx': { auto: 1, ltr: 1 }, // MUT-660: the client's name heading a group (D); the client's tax number input (B)
   // MUT-1650: document-first rows: the client's and supplier's names and what was bought, in any script (D)
-  'src/hosted/pages/views/IncomeDocumentRow.tsx': { auto: 1 },
+  'src/hosted/pages/views/IncomeDocumentRow.tsx': { auto: 2 },
   'src/hosted/pages/views/ExpenseDocumentRow.tsx': { auto: 2 },
   // MUT-864 / MUT-2004: a held item's client name (D)
   'src/hosted/components/HeldItemsPanel.tsx': { auto: 1 },

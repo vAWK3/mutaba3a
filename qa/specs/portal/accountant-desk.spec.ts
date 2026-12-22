@@ -188,7 +188,7 @@ test('The accountant records that a client agreed to marketing emails, and can c
     await expect(add.getByRole('switch', consent)).not.toBeChecked();
     await add.getByLabel('Client name').fill('Samer Haddad');
     await add.getByLabel('Business name').fill('Café Nour');
-    await add.getByLabel('Email').fill('samer@cafenour.ps');
+    await add.getByLabel('Email', { exact: true }).fill('samer@cafenour.ps');
     await add.getByRole('switch', consent).press('Space');
     await add.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(add.getByTestId('claim-code')).toBeVisible();

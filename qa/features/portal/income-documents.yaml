@@ -133,3 +133,14 @@ features:
       - The choice is remembered
       - The entry's drawer opens and offers Issue document
 
+  - id: attach-from-entry
+    title: Attach invoice on an entry with no document opens beside the entry's drawer and attaches
+    tier: secondary
+    tickets: [MUT-2387]
+    steps:
+      - Open Income with Show without document on
+      - Tap the row with no document and press Attach invoice
+      - Choose the PDF and press Attach
+    expect:
+      - The attach drawer opens beside the entry's drawer, not inside its form
+      - Attaching posts the invoice once and closes the attach drawer

@@ -33,6 +33,11 @@ async function world(page: Page, options: { started?: boolean } = {}) {
     return route.fulfill({ json: { items: running && state === 'active' ? [item] : [], nextCursor: null } });
   });
   await api.stub(`**/v1/customers/${C1}/collections`, (route) => route.fulfill({ json: card() }));
+  await api.stub('**/v1/collections/policy', (route) => {
+    const stages = [{ key: 'friendly', offsetDays: 0, deadlineDays: null }, { key: 'firm', offsetDays: 7, deadlineDays: null }, { key: 'final', offsetDays: 14, deadlineDays: null }, { key: 'prelegal', offsetDays: 21, deadlineDays: 7 }];
+    const caseRules = { minDaysOverdue: 30, minAmount: { ILS: '1000.00' }, minAttempts: 3 };
+    return route.fulfill({ json: { version: 1, custom: false, autoStart: false, stages, minDaysBetweenSteps: 3, defaults: { stages, minDaysBetweenSteps: 3 }, case: { ...caseRules, defaults: caseRules } } });
+  });
   await api.stub(`**/v1/customers/${C1}/collections/level`, (route) => {
     level = (route.request().postDataJSON() as { level: 'REMINDERS' | 'ESCALATE' }).level;
     return route.fulfill({ json: { customerId: C1, level, levelSource: 'customer' } });
