@@ -4041,7 +4041,9 @@ export class PrismaLedgerStore implements LedgerStore {
           // MUT-324: an operator reset after acceptance must still set the password, so an existing acceptance is kept.
           const accepted = await insertTermsAcceptance(tx, userId, input.terms, input.at);
           if (accepted && input.termsAudit.length > 0) await tx.auditEvent.createMany({ data: auditRows(input.termsAudit, input.at) });
-          return toUser(user);
+          // MUT-2377 (ADR-728): their own marketing answer, under the user's row lock taken above.
+          const consent = input.consentChange ? await recordConsentChangeTx(tx, { userId, ...input.consentChange }) : null;
+          return { ...toUser(user), ...(consent?.changed ? { consentChanged: true as const } : {}) };
         }),
       ),
     // MUT-366 (D12): issue and redeem of SIGNUP links serialise per address on a transaction-scoped advisory lock;

@@ -162,7 +162,7 @@ export interface JurisdictionPack {
     readonly build: typeof buildPcn874;
   };
   /**
-   * MUT-2322 (epic MUT-2321): chasing a late customer: default stages, spacing, quiet hours and the lawyer review.
+   * MUT-2322 (epic MUT-2321): chasing a late customer: default stages, spacing, quiet hours and the review record (MUT-2326).
    * Absent where the country has none: Collections is then not offered to its profiles.
    */
   readonly collections?: CollectionsRules;

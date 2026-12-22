@@ -3196,6 +3196,8 @@ export interface RedeemSetupLinkInput {
    */
   terms: TermsAcceptanceInput;
   termsAudit: AuditEventInput[];
+  /** MUT-2377 (ADR-728): the person's own marketing_email answer from the setup page, in the same transaction. Absent = none. */
+  consentChange?: Omit<ConsentEventRecord, 'userId'> | null;
 }
 
 /** MUT-366: a SIGNUP link for an address. */
@@ -3273,9 +3275,10 @@ export interface AccountSetupRepository {
    * user is ACTIVE; then sets the password (clearing any lockout), cancels the person's other open links (MUT-366),
    * revokes every session ('password_set') and appends `audit`; a mailed link also stamps `emailVerifiedAt`. Null when the claim loses
    * (a SIGNUP link never matches here) — nothing is written; the caller reads the link again to say why.
-   * Of two concurrent redeems of one link, exactly one wins.
+   * Of two concurrent redeems of one link, exactly one wins. MUT-2377: `consentChanged` is set when `consentChange`
+   * was a change (recordWithHistory's rule).
    */
-  redeem(input: RedeemSetupLinkInput): Promise<UserRecord | null>;
+  redeem(input: RedeemSetupLinkInput): Promise<(UserRecord & { consentChanged?: true }) | null>;
   /**
    * MUT-366 (D12): one transaction, serialised per address: cancels the address's open SIGNUP links, then creates
    * this one. UniqueViolation on a duplicate digest.

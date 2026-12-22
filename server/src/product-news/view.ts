@@ -4,7 +4,7 @@ import type { ProductNewsIssueRecord, UserLocale } from '../repositories/ports.j
 
 /**
  * MUT-1233: an issue as the operator console reads it: the stored text, what blocks Approve, and a preview per language: the
- * subject exactly as the mail will carry it («פרסומת:», the month, Levantine in Arabic), the headline and the paragraphs as text.
+ * subject exactly as the mail will carry it (the month, Levantine in Arabic), the headline and the paragraphs as text.
  */
 const PREVIEW_LINK = 'https://app.example/mail-off?mail=product-news#preview';
 

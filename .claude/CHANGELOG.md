@@ -1,8 +1,44 @@
 ## 2026-12-22 - Server (MUT-2386, epic MUT-2025, ADR-729): the read behind "Show without document"
 - Why: Basel's decision: Income and Expenses stay document-first; a switch mixes undocumented records into the same list by date, each marked.
 - Server: `GET /v1/income/amounts` (documents + undocumented Owed and Received, each amount once, filters, paging, `count=only`); the income export follows `undocumented=with` and both exports add a mark column then. Expenses need no new read (pinned by test).
-- API 1.519.0-mut2386; analytics 2.229.0 (`undocumented_shown_changed`, emitted by MUT-2387/2388). No migration, no flag.
+- API 1.520.0-mut2386; analytics 2.231.0 (`undocumented_shown_changed`, emitted by MUT-2387/2388). No migration, no flag.
 - Files: `server/src/income/{undocumented-amounts,undocumented-load}.ts`, `server/src/routes/{income-amounts,issued-list-items,issuing,list-exports}.ts`, `server/src/list-exports/sources.ts`, `server/src/repositories/{ports,memory,prisma}.ts`, OpenAPI, `src/hosted/api/schema.d.ts`, `docs/analytics/events.json`
+
+## 2026-12-22 - Server (MUT-2377, epic MUT-2316, ADR-728): the client's own marketing answer on the setup page
+- Why: Basel's pick on MUT-2337 (A + C): the accountant sets the box, the client answers for themselves when they claim, and theirs is what counts.
+- Server: `POST /v1/account-setup/claim-code` answers `marketingEmail` (on record, or null) once the code is right; the check never says it. `POST /v1/account-setup` takes `marketingEmail` on an accountant's link and records it in the redeem's transaction, source `setup_page`; absent keeps what is on record; other links ignore it.
+- `replacesAnswer`: the person's own answer also replaces a pilot grant's when the choice is the same.
+- API 1.519.0-mut2377; analytics 2.230.0. No migration.
+- Files: `server/src/consent/{rules,marketing-email}.ts`, `server/src/routes/account-setup.ts`, `server/src/repositories/{ports,prisma,memory}.ts`, `server/src/schemas.ts`; tests `provisioned-marketing-mut2375.test.ts`, `signup-consent-mut2318.test.ts`, `store-contract-account-setup.ts`.
+
+## 2026-12-22 - Collections portal follow-up (MUT-2324)
+- Level change also morphs the track and hides the file at once; chase card state tests; the 13 glossary rows are in `docs/i18n/glossary.json` too.
+
+## 2026-12-22 - Collections review gate met (MUT-2326, ADR-725 override)
+- Why: Basel approved the wording and asked for the feature in the next release.
+- `reviewed` set in `server/src/jurisdictions/il/collections.ts`; comments, config error and terraform descriptions updated; before-release.md has the switch-on order. `production.tfvars` and the `COLLECTIONS` default are unchanged.
+
+## 2026-12-22 - Portal (MUT-2324, epic MUT-2321, ADR-725): Collections on the portal (dark behind COLLECTIONS)
+- Why: the reminder steps built on the server (MUT-2322/2323/2338/2341) need their portal surfaces.
+- Home (business): one "Reminders to send" item from the grouped card, hidden until tomorrow with Undo; a "Collection file ready" line. Chase card drawer (`?chase=`) with level, track, pause, contact log, collection file, download and the steps for every customer; the customer page shows it per currency. To collect rows carry the step (Send / Open / Remind in steps); Late to pay lists only customers with no steps running.
+- Stop steps and Close file are held writes (sent when the Undo toast goes): the server has no un-stop or un-close.
+- Analytics 2.229.0; nine delivered icons; glossary section "Collections". Strings are drafts until Basel approves (Review Desk, mut-2324).
+- Tests: `data/__tests__/collectionRules.test.ts`, `pages/__tests__/Collections.test.tsx`; QA specs written, not run (sprint mode).
+- Files: `src/hosted/components/collections/**`, `src/hosted/data/collection{Rules,Queries}.ts`, `src/hosted/components/reminders/RemindDrawer.tsx`, the pages that carry the rows, `docs/analytics/events.json`, `qa/features/portal/collections.yaml`, `qa/specs/portal/collections.spec.ts`.
+
+## 2026-12-22 - Server and portal (MUT-2050, epic MUT-2048): no «פרסומת» in any mail subject
+- Why: Basel, 2026-12-15: remove the advertisement label from all mails (ADR-602 amendment; overrides ADR-446 d2 and the come-back offer's label of ADR-279).
+- Server: `ADVERTISEMENT_LABEL` removed from `email/templates/copy.ts`; the product-news and come-back-offer subjects (ar/en/he) start with their own words. Sender block, the promotional footer line and the one-click Unsubscribe unchanged. Operator hint text and the OpenAPI description no longer say the mail adds «פרסומת:».
+- Landing (ar/en privacy policy): two sentences that said the subject is labelled lose that clause (deletions only, no new wording; for Basel's review).
+- Tests: new `server/src/email/__tests__/no-advert-label.test.ts` (every template id and variant, ar/en/he); existing assertions flipped (templates, templates-he, comeback-mail, product-news, OperatorProductNews, PrivacyPolicyPage, qa specs `operator.spec.ts`, `mail.spec.ts`). `mail-preview.ts` now exports `SAMPLE` and `VARIANTS`.
+- No migration, flag or API contract change (OpenAPI description only).
+
+## 2026-12-22 - Server (MUT-2049, epic MUT-2048): `mail:effect`, a read-only script that counts what the MUT-1852 earlier-accounts mail did
+- Why: PostHog cannot answer it (no tagged links, no click log); the send log is pruned at 30 days, so it must run before 2027-01-11.
+- Server: `npm --prefix server run mail:effect -- --read-only-ack` rebuilds who was mailed from `email_deliveries.keyDigest` (`earlier:<audience>:<id>`), and prints counts per audience (setup, welcome, baseline of unmailed earlier accounts) for 7 days and to now: mailed, sent, bounced, signed in, finished setup, first entry, any entry. Refuses without the flag or `DATABASE_URL`; reads in `SET TRANSACTION READ ONLY`; cells under 3 print `<3`; no id, address or name printed.
+- Not run against production yet: Basel's answer is an agent may run it as a separate logged step after the merge.
+- No migration, flag, API or analytics change.
+- Files: `server/src/scripts/mail-effect.ts`, `server/src/scripts/mail-effect-core.ts`, `server/package.json`, `qa/features/portal-selfservice/mail.yaml` (manual `effect-read`); test `server/src/scripts/__tests__/mail-effect.test.ts`.
 
 ## 2026-12-22 - Server (MUT-2375, epic MUT-2316, ADR-728): who opens an account for someone else may record their yes to marketing email
 - Why: Basel's decision on MUT-2337: the accountant, the operator or Malafat asks the person and sets the choice; the person's own answer always wins.

@@ -55,12 +55,14 @@ describe('GET /v1/income/amounts (MUT-2386)', () => {
     const w = await setup();
     const b = await book(w);
     const body = await w.get();
-    expect(keys(body)).toEqual([b.receipt.id, b.invoice.id, b.owed, b.received, b.older]);
+    // The documents are the documents list's own items, in its own order.
+    const list = await read(await w.h.app.request('/v1/issued-documents?billing=true', { headers: w.on }));
+    const documentIds = list.items.map((d: Loose) => d.id);
+    expect([...documentIds].sort()).toEqual([b.receipt.id, b.invoice.id].sort());
+    expect(keys(body)).toEqual([...documentIds, b.owed, b.received, b.older]);
     expect(body.nextCursor).toBeNull();
     expect(body.items[3]).toEqual({ source: 'received', id: b.received, number: expect.stringMatching(/^PAY-/), title: null, customerId: w.rami, client: 'Rami Haddad', date: '2026-11-04', dueDate: null, overdue: false, amount: '40.00', left: '0.00', currency: 'USD', state: 'COLLECTED', mark: 'TO_ISSUE' });
     expect(body.items[2]).toMatchObject({ source: 'owed', amount: '70.00', left: '70.00', state: 'TO_COLLECT', mark: 'WITHOUT_DOCUMENT' });
-    // The documents are the documents list's own items.
-    const list = await read(await w.h.app.request('/v1/issued-documents?billing=true', { headers: w.on }));
     expect(body.items.slice(0, 2).map((i: Loose) => i.document)).toEqual(list.items);
     expect(list.items[0]).toHaveProperty('paidBy');
   });

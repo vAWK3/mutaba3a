@@ -7137,5 +7137,278 @@
     "section": "Website and saved items (MUT-2005)",
     "personal": "shared",
     "note": "Asks us for an offer when signup is closed. Hebrew follows the help centre (MUT-692). Website home (MUT-2262). Draft until Basel approves."
+  },
+  {
+    "id": "collection-file",
+    "en": "Collection file",
+    "ar": "ملف التحصيل",
+    "he": "תיק גבייה",
+    "register": "common",
+    "official": "none: MUT-2321",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Collections (MUT-2321)",
+    "personal": "shared",
+    "note": "The bundle for one customer: agreement, proof, contact attempts, notice. Not «القضية»; «الملف» alone stays a matter, so always say ملف التحصيل."
+  },
+  {
+    "id": "reminder-steps",
+    "en": "Reminder steps",
+    "ar": "خطوات التذكير",
+    "he": "שלבי תזכורת",
+    "register": "common",
+    "official": "none: MUT-2321",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Collections (MUT-2321)",
+    "personal": "shared",
+    "note": "Four steps per customer. Reminder (P) is already تذكير / תזכורת."
+  },
+  {
+    "id": "reminder-friendly",
+    "en": "Friendly reminder",
+    "ar": "تذكير ودّي",
+    "he": "תזכורת ידידותית",
+    "register": "common",
+    "official": "none: MUT-2321",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Collections (MUT-2321)",
+    "personal": "shared",
+    "note": "Step 1."
+  },
+  {
+    "id": "reminder-firm",
+    "en": "Firm reminder",
+    "ar": "تذكير حازم",
+    "he": "תזכורת נחרצת",
+    "register": "common",
+    "official": "none: MUT-2321",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Collections (MUT-2321)",
+    "personal": "shared",
+    "note": "Step 2. Hebrew word needs a native check (alt: תקיפה)."
+  },
+  {
+    "id": "reminder-final",
+    "en": "Final reminder",
+    "ar": "تذكير أخير",
+    "he": "תזכורת אחרונה",
+    "register": "common",
+    "official": "none: MUT-2321",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Collections (MUT-2321)",
+    "personal": "shared",
+    "note": "Step 3. Replaces the draft «Final notice / إنذار أخير»: «إنذار» is kept for pre-legal only."
+  },
+  {
+    "id": "pre-legal-notice",
+    "en": "Pre-legal notice",
+    "ar": "إنذار قبل إجراء قانوني",
+    "he": "התראה לפני הליכים",
+    "register": "common",
+    "official": "none: MUT-2321",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Collections (MUT-2321)",
+    "personal": "shared",
+    "note": "Step 4, the formal notice. Formal term: lawyer confirms the Arabic and Hebrew wording (Tax-Authority-style source rule: copy, not coin)."
+  },
+  {
+    "id": "contact-log",
+    "en": "Contact log",
+    "ar": "سجلّ التواصل",
+    "he": "יומן פניות",
+    "register": "common",
+    "official": "none: MUT-2321",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Collections (MUT-2321)",
+    "personal": "shared",
+    "note": "List of what the business did to reach the customer."
+  },
+  {
+    "id": "contact-attempt",
+    "en": "Contact attempt",
+    "ar": "محاولة تواصل",
+    "he": "ניסיון פנייה",
+    "register": "common",
+    "official": "none: MUT-2321",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Collections (MUT-2321)",
+    "personal": "shared",
+    "note": "One entry: call, meeting, registered letter, or a sent step. Plural محاولات التواصل."
+  },
+  {
+    "id": "registered-letter",
+    "en": "Registered letter",
+    "ar": "بريد مسجّل",
+    "he": "דואר רשום",
+    "register": "common",
+    "official": "none: MUT-2321",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Collections (MUT-2321)",
+    "personal": "shared",
+    "note": "Postal receipt is إيصال البريد المسجّل / אישור דואר רשום."
+  },
+  {
+    "id": "chasing",
+    "en": "Chasing",
+    "ar": "المطالبات",
+    "he": "מעקב גבייה",
+    "register": "common",
+    "official": "none: MUT-2321",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Collections (MUT-2321)",
+    "personal": "shared",
+    "note": "Tab name (layout B only). Not المتابعة: that is the product's name."
+  },
+  {
+    "id": "promised-to-pay",
+    "en": "Promised to pay",
+    "ar": "وعد بالدفع",
+    "he": "הבטחה לשלם",
+    "register": "common",
+    "official": "none: MUT-2321",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Collections (MUT-2321)",
+    "personal": "shared",
+    "note": "Contact outcome."
+  },
+  {
+    "id": "disputes-amount",
+    "en": "Disputes the amount",
+    "ar": "اعتراض على المبلغ",
+    "he": "חולק על הסכום",
+    "register": "common",
+    "official": "none: MUT-2321",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Collections (MUT-2321)",
+    "personal": "shared",
+    "note": "Pause reason."
+  },
+  {
+    "id": "payment-plan-instalments",
+    "en": "Payment plan",
+    "ar": "دفع بالتقسيط",
+    "he": "הסדר תשלומים",
+    "register": "common",
+    "official": "none: MUT-2321",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Collections (MUT-2321)",
+    "personal": "shared",
+    "note": "Pause reason; «خطة» stays out per the plan-word rule."
   }
 ]

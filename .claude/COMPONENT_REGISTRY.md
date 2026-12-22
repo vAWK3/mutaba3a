@@ -3196,6 +3196,10 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 
 - **AgentExpenses** (`src/hosted/pages/review/AgentExpenses.tsx`, MUT-2236, ADR-708): To review's «Expenses from {app}» group: title · count with Confirm all, bare rows (name opens the expense drawer, date · category, amount) with Confirm and Delete (InPlaceConfirm row). Page-specific; reuse only for another before-the-books group with its own actions.
 
+## Collections (MUT-2324)
+- `src/hosted/components/collections/`: `ChaseCard` (one customer, one currency), `ChaseDrawer` (card and its panes in one drawer), `ChasePanes`, `PaneFooter` (a pane's buttons in the drawer footer), `CollectionTrack` (mini and full), `CollectionsNeeds` (Home item), `CollectionRowActions` (To collect rows), `CustomerCollectionsSection`, `useStartSteps`. Rules in `data/collectionRules.ts`, hooks in `data/collectionQueries.ts`.
+- `RemindPane` (in `reminders/RemindDrawer.tsx`): the Remind drawer's content, framed by the drawer or by a pane.
+
 ## Undocumented amounts (MUT-2386, server)
 - `income/undocumented-amounts.ts` `undocumentedAmounts` (pure) and `income/undocumented-load.ts` `undocumentedAmountsOf`: the money no document covers, each amount once.
 - `routes/issued-list-items.ts` `issuedListItems` / `documentsWithState`: the one serialization of an issued-document list row; use it for any route that returns document rows.

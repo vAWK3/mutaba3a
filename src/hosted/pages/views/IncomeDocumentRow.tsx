@@ -19,9 +19,11 @@ export interface IncomeDocumentRowProps {
   row: Row;
   showClient: boolean;
   onOpen: (row: Row) => void;
+  /** Under the row, outside its button: the customer's collection steps (MUT-2324). */
+  children?: React.ReactNode;
 }
 
-export function IncomeDocumentRow({ row, showClient, onOpen }: IncomeDocumentRowProps) {
+export function IncomeDocumentRow({ row, showClient, onOpen, children }: IncomeDocumentRowProps) {
   const { t, language } = useLanguage();
   const name = (docType: string, number: string) => `${t(`hosted.issue.types.${docType}`)} ${number}`;
   const state =
@@ -68,6 +70,7 @@ export function IncomeDocumentRow({ row, showClient, onOpen }: IncomeDocumentRow
         <span className="hp-idoc-statecell">{state}</span>
         <span className="hp-idoc-amount">{amount}</span>
       </button>
+      {children}
     </li>
   );
 }

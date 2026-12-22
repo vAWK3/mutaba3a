@@ -76006,6 +76006,7 @@ export interface components {
         SetupLinkClaimCodeResponse: {
             /** @enum {boolean} */
             ok: true;
+            marketingEmail: boolean | null;
         };
         SetupLinkClaimCodeRequest: {
             token: string;
@@ -76043,6 +76044,7 @@ export interface components {
             recoveryCode?: string;
             claimCode?: string;
             business?: boolean;
+            marketingEmail?: boolean;
         };
         SelfServiceDoors: {
             signup: boolean;
@@ -90517,7 +90519,7 @@ export interface components {
             problems: ("month" | "ar" | "en" | "he")[];
         };
         ProductNewsDraftRequest: {
-            /** @description One plain line per language; the mail adds «פרסומת:» and the month. */
+            /** @description One plain line per language; the mail adds the month. */
             subject: {
                 ar: string;
                 en: string;

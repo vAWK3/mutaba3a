@@ -81,7 +81,7 @@ live_label          = false
 # how_to_pay = false                 # MUT-2274 (epic MUT-2005): ways to pay on the statement link for everyone; off = only owners with the `how_to_pay` grant; on with the portal (MUT-2276/2277) and phone (MUT-2278) builds
 # page_layout = false            # MUT-2298 (epic MUT-2105, ADR-700): the page layout is editable (needs document_look_v2); on with the portal (MUT-2107) and phone (MUT-2300) editors
 # one_profile = false            # MUT-2314 (epic MUT-2310, ADR-726): the phone's one current profile; on only with the phone build that has MUT-2313
-# collections = false            # MUT-2322 (epic MUT-2321): Collections; stays false until MUT-2326 (copy and lawyer review) is signed: production refuses to start with it on before
+# collections = false            # MUT-2322 (epic MUT-2321): Collections; goes on in the release that carries MUT-2324 and MUT-2325 (docs/operations/before-release.md)
 # customer_reminders = false          # MUT-2006 (epic MUT-2005): `customer_reminders` in /v1/me and its routes; off until the UI tickets ship
 # saved_items = false          # MUT-2007 (epic MUT-2005): `saved_items` in /v1/me and its routes; off until the UI tickets ship
 # quote_accept = false            # MUT-2010 (ADR-655): a customer accepts a quote on its public link; needs quotes

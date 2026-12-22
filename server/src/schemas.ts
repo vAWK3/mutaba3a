@@ -2713,12 +2713,27 @@ export const SetupLinkRedeemRequestSchema = z
     claimCode: z.string().regex(/^\s*\d{3}\s?\d{3}\s*$/).optional(),
     /** MUT-788, SIGNUP links only: "For a business" on the signup choice gives the new account the business role. MUT-787: false records the private choice (`roles.choiceMade`); absent records no choice. Ignored for other links. */
     business: z.boolean().optional(),
+    /**
+     * MUT-2377 (ADR-728): the person's own answer about marketing email, on the link of an account an accountant created
+     * (the check's `claim`): true or false replaces what the accountant recorded; absent keeps it. Ignored for other
+     * links. Additive since 1.519.0-mut2377.
+     */
+    marketingEmail: z.boolean().optional(),
   })
   .openapi('SetupLinkRedeemRequest');
 
 /** MUT-765: the claim code alone, checked before the password step. */
 export const SetupLinkClaimCodeRequestSchema = z.object({ token: SetupTokenSchema, claimCode: z.string().regex(/^\s*\d{3}\s?\d{3}\s*$/) }).openapi('SetupLinkClaimCodeRequest');
-export const SetupLinkClaimCodeResponseSchema = z.object({ ok: z.literal(true) }).openapi('SetupLinkClaimCodeResponse');
+export const SetupLinkClaimCodeResponseSchema = z
+  .object({
+    ok: z.literal(true),
+    /**
+     * MUT-2377 (ADR-728): the marketing-email choice on record for this person, which the setup page's box starts from;
+     * null when there is none. Given only after the right code, never by the check. Additive since 1.519.0-mut2377.
+     */
+    marketingEmail: z.boolean().nullable(),
+  })
+  .openapi('SetupLinkClaimCodeResponse');
 
 /** MUT-710 (D11): what a setup link's second step needs, from POST /v1/account-setup/two-factor (the TWO_FACTOR_REQUIRED details). */
 export const SetupLinkTwoFactorResponseSchema = z
@@ -9606,7 +9621,7 @@ const NewsTextsSchema = (max: number) => z.object({ ar: z.string().max(max), en:
 export const ProductNewsMonthParamSchema = z.object({ month: NewsMonthSchema.openapi({ param: { name: 'month', in: 'path' } }) });
 export const ProductNewsDraftRequestSchema = z
   .object({
-    subject: NewsTextsSchema(NEWS_SUBJECT_MAX).openapi({ description: 'One plain line per language; the mail adds «פרסומת:» and the month.' }),
+    subject: NewsTextsSchema(NEWS_SUBJECT_MAX).openapi({ description: 'One plain line per language; the mail adds the month.' }),
     body: NewsTextsSchema(NEWS_BODY_MAX).openapi({ description: 'Markdown per language: headings, paragraphs, bullets, bold, links. Nothing else is rendered.' }),
     features: z.array(z.enum(FEATURE_PROMPT_IDS)).max(FEATURE_PROMPT_IDS.length).openapi({ description: 'Feature-ladder ids the issue covers: their discovery tips wait newsHoldDays after it is sent.' }),
   })

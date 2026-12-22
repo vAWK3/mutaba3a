@@ -4830,7 +4830,8 @@ export class MemoryLedgerStore implements LedgerStore {
       if (this.recordTermsAcceptance(person.id, input.terms, input.at).created) {
         for (const event of input.termsAudit) this.events.push({ id: randomUUID(), createdAt: input.at, ...event });
       }
-      return { ...person };
+      const consent = input.consentChange ? this.consents.recordChangeNow({ userId: person.id, ...input.consentChange }) : null;
+      return { ...person, ...(consent?.changed ? { consentChanged: true as const } : {}) };
     },
     issueSignup: async (input) => {
       this.assertSetupDigestFree(input.tokenDigest);
