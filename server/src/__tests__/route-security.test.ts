@@ -799,6 +799,8 @@ const NEVER_DELEGATED_PREFIXES = [
 const LEDGER_OPERATIONS = ['/v1/clients/{profileId}/ledger', '/v1/ledger'].flatMap((base) => [
   `GET ${base}/books`, `POST ${base}/books`, `GET ${base}/accounts`, `POST ${base}/accounts`, `PATCH ${base}/accounts/{accountId}`,
   `DELETE ${base}/accounts/{accountId}`, `POST ${base}/accounts/{accountId}/archive`, `GET ${base}/mappings`, `PUT ${base}/mappings/{kind}/{key}`,
+  // MUT-1281: the journal.
+  `GET ${base}/entries`, `GET ${base}/entries/{entryId}`,
 ]);
 /** The portal's read surface (hosted-portal.md §5–§6), the two identity routes, and the expense operations. */
 

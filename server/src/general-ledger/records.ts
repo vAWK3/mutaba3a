@@ -1,3 +1,6 @@
+import type { EntryCursor, EntryFilter, EntryPage, GlEntryView, SourceRef } from './journal.js';
+import type { SyncOptions, SyncResult } from './engine.js';
+
 /** MUT-1280 (epic MUT-1277, ADR-564; `.claude/designs/general-ledger.md` §6 T2-T4): the books row, the chart and the mappings. */
 export const ACCOUNT_TYPES = ['ASSET', 'LIABILITY', 'EQUITY', 'INCOME', 'EXPENSE'] as const;
 export type AccountType = (typeof ACCOUNT_TYPES)[number];
@@ -63,7 +66,7 @@ export interface ChartSnapshot {
   /** By code. */
   accounts: GlAccount[];
   mappings: GlMapping[];
-  /** Accounts with journal lines: never deleted, only archived. Filled from MUT-1281's `gl_lines`. */
+  /** Accounts with journal lines: never deleted, only archived. MUT-1281's `gl_lines`. */
   usedAccountIds: ReadonlySet<string>;
 }
 
@@ -84,4 +87,13 @@ export interface ChartChange {
 export interface GeneralLedgerRepository {
   read(organizationId: string): Promise<ChartSnapshot>;
   change<T>(organizationId: string, decide: (snapshot: ChartSnapshot) => { change: ChartChange; result: T }): Promise<T>;
+  /** MUT-1281: the journal, newest first. */
+  listEntries(organizationId: string, filter: EntryFilter, page: { limit: number; cursor: EntryCursor | null }): Promise<EntryPage>;
+  getEntry(organizationId: string, id: string): Promise<GlEntryView | null>;
+  /**
+   * MUT-1281: posts these records in a transaction of its own (engine.ts `syncSources`). Money writes post inside their own
+   * transaction instead; this is for the replay (MUT-1283) and books check (MUT-1284). A store with no posting (local mode,
+   * GENERAL_LEDGER off) posts nothing.
+   */
+  sync(organizationId: string, refs: readonly SourceRef[], options: SyncOptions): Promise<SyncResult>;
 }

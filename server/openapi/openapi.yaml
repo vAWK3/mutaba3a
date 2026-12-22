@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.523.0-mut1280
+  version: 1.524.0-mut1281
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -47185,6 +47185,180 @@ components:
       required:
         - accountId
       additionalProperties: false
+    LedgerEntryList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LedgerEntrySummary"
+        nextCursor:
+          type: string
+          nullable: true
+      required:
+        - items
+        - nextCursor
+    LedgerEntrySummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        fiscalYear:
+          type: integer
+        number:
+          type: integer
+          description: Gap-free within the fiscal year.
+        entryDate:
+          type: string
+        kind:
+          type: string
+          enum:
+            - SOURCE
+            - REVERSAL
+            - MANUAL
+            - OPENING
+            - YEAR_CLOSE
+            - PARTNER
+        source:
+          type: object
+          nullable: true
+          properties:
+            type:
+              type: string
+              description: "The record behind it: receivable, receivable_write_off, receivable_credit, bill, supplier_credit, expense, conversion, payment, bill_payment, refund, cheque."
+            id:
+              type: string
+              format: uuid
+          required:
+            - type
+            - id
+        documentId:
+          type: string
+          nullable: true
+          format: uuid
+          description: The issued document behind it.
+        reversalOfId:
+          type: string
+          nullable: true
+          format: uuid
+        reversedById:
+          type: string
+          nullable: true
+          format: uuid
+        memo:
+          type: string
+          nullable: true
+        total:
+          type: string
+          description: Its debits (equal to its credits) in the home currency.
+        homeCurrency:
+          type: string
+        actorType:
+          type: string
+          enum:
+            - USER
+            - ACCOUNTANT
+            - SYSTEM
+            - PARTNER
+        postedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - fiscalYear
+        - number
+        - entryDate
+        - kind
+        - source
+        - documentId
+        - reversalOfId
+        - reversedById
+        - memo
+        - total
+        - homeCurrency
+        - actorType
+        - postedAt
+    LedgerEntry:
+      allOf:
+        - $ref: "#/components/schemas/LedgerEntrySummary"
+        - type: object
+          properties:
+            lines:
+              type: array
+              items:
+                $ref: "#/components/schemas/LedgerEntryLine"
+          required:
+            - lines
+    LedgerEntryLine:
+      type: object
+      properties:
+        lineNo:
+          type: integer
+        accountId:
+          type: string
+          format: uuid
+        debit:
+          type: string
+          nullable: true
+          description: In the home currency; null on a credit line.
+        credit:
+          type: string
+          nullable: true
+          description: In the home currency; null on a debit line.
+        originalAmount:
+          type: string
+        originalCurrency:
+          type: string
+        rate:
+          type: string
+          description: Home currency per 1 of the original currency, 8 decimals.
+        rateSource:
+          type: string
+          nullable: true
+          description: ECB, BOI, document (the issued document’s own rate), record (the value of the record it settles) or stale (no rate near the date). Null in the home currency.
+        rateDate:
+          type: string
+          nullable: true
+        customerId:
+          type: string
+          nullable: true
+          format: uuid
+        vendorId:
+          type: string
+          nullable: true
+          format: uuid
+        projectId:
+          type: string
+          nullable: true
+          format: uuid
+        employeeId:
+          type: string
+          nullable: true
+          format: uuid
+        paymentAccountId:
+          type: string
+          nullable: true
+          format: uuid
+        memo:
+          type: string
+          nullable: true
+      required:
+        - lineNo
+        - accountId
+        - debit
+        - credit
+        - originalAmount
+        - originalCurrency
+        - rate
+        - rateSource
+        - rateDate
+        - customerId
+        - vendorId
+        - projectId
+        - employeeId
+        - paymentAccountId
+        - memo
     ClientTaxIdentity:
       allOf:
         - $ref: "#/components/schemas/TaxIdentity"
@@ -97438,6 +97612,184 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/ledger/entries:
+    get:
+      tags:
+        - General ledger
+      summary: A client’s journal
+      description: "The journal entries, newest first. Entries are never edited: a correction is a reversal and a new entry. MUT-1281 (epic MUT-1277). Additive since 1.524.0-mut1281."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Calendar date in the organization timezone, YYYY-MM-DD
+          required: false
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+          name: from
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Calendar date in the organization timezone, YYYY-MM-DD
+          required: false
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+          name: to
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: accountId
+          in: query
+        - schema:
+            type: string
+            enum:
+              - receivable
+              - receivable_write_off
+              - receivable_credit
+              - bill
+              - supplier_credit
+              - expense
+              - conversion
+              - payment
+              - bill_payment
+              - refund
+              - cheque
+          required: false
+          name: sourceType
+          in: query
+        - schema:
+            type: string
+            enum:
+              - SOURCE
+              - REVERSAL
+              - MANUAL
+              - OPENING
+              - YEAR_CLOSE
+              - PARTNER
+          required: false
+          name: kind
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+          required: false
+          name: limit
+          in: query
+        - schema:
+            type: string
+            maxLength: 80
+            description: Opaque `nextCursor` from the previous page, with the same filters.
+          required: false
+          description: Opaque `nextCursor` from the previous page, with the same filters.
+          name: cursor
+          in: query
+      responses:
+        "200":
+          description: A page of entries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerEntryList"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this is off on this server (GENERAL_LEDGER)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: LEDGER_BUSINESS_ONLY, or CONFLICT with details.reason BOOKS_NOT_OPEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/ledger/entries/{entryId}:
+    get:
+      tags:
+        - General ledger
+      summary: A journal entry with its lines
+      description: The entry, its lines and the record behind it. MUT-1281 (epic MUT-1277). Additive since 1.524.0-mut1281.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: entryId
+          in: path
+      responses:
+        "200":
+          description: The entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerEntry"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this is off on this server (GENERAL_LEDGER)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: LEDGER_BUSINESS_ONLY, or CONFLICT with details.reason BOOKS_NOT_OPEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/ledger/books:
     get:
       tags:
@@ -97932,6 +98284,172 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/ledger/entries:
+    get:
+      tags:
+        - General ledger
+      summary: The selected profile’s journal
+      description: "The journal entries, newest first. Entries are never edited: a correction is a reversal and a new entry. MUT-1281 (epic MUT-1277). Additive since 1.524.0-mut1281."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Calendar date in the organization timezone, YYYY-MM-DD
+          required: false
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+          name: from
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Calendar date in the organization timezone, YYYY-MM-DD
+          required: false
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+          name: to
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: accountId
+          in: query
+        - schema:
+            type: string
+            enum:
+              - receivable
+              - receivable_write_off
+              - receivable_credit
+              - bill
+              - supplier_credit
+              - expense
+              - conversion
+              - payment
+              - bill_payment
+              - refund
+              - cheque
+          required: false
+          name: sourceType
+          in: query
+        - schema:
+            type: string
+            enum:
+              - SOURCE
+              - REVERSAL
+              - MANUAL
+              - OPENING
+              - YEAR_CLOSE
+              - PARTNER
+          required: false
+          name: kind
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+          required: false
+          name: limit
+          in: query
+        - schema:
+            type: string
+            maxLength: 80
+            description: Opaque `nextCursor` from the previous page, with the same filters.
+          required: false
+          description: Opaque `nextCursor` from the previous page, with the same filters.
+          name: cursor
+          in: query
+      responses:
+        "200":
+          description: A page of entries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerEntryList"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this is off on this server (GENERAL_LEDGER)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: LEDGER_BUSINESS_ONLY, or CONFLICT with details.reason BOOKS_NOT_OPEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/ledger/entries/{entryId}:
+    get:
+      tags:
+        - General ledger
+      summary: A journal entry with its lines
+      description: The entry, its lines and the record behind it. MUT-1281 (epic MUT-1277). Additive since 1.524.0-mut1281.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: entryId
+          in: path
+      responses:
+        "200":
+          description: The entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerEntry"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this is off on this server (GENERAL_LEDGER)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: LEDGER_BUSINESS_ONLY, or CONFLICT with details.reason BOOKS_NOT_OPEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
           content:
             application/json:
               schema:

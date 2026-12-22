@@ -921,3 +921,6 @@ A schedule keeps a document's lines (from an issued document or a draft) and rep
 
 ## MUT-1280 — General ledger: chart and mappings (2026-12-22, ADR-564, epic MUT-1277, dark behind `GENERAL_LEDGER`)
 Books of record for a business profile, for accountants only. This step holds the books row, the chart of accounts seeded per business type and the mappings; nothing posts yet (MUT-1281/1282) and books wait in `REPLAYING` (MUT-1283). The accountant works under `/v1/clients/{profileId}/ledger/*`, a firm's Bookkeeper under `/v1/ledger/*` (`general-ledger/access.ts`). Opening books locks the profile's default currency. No portal or phone screen yet (MUT-1285).
+
+## MUT-1281 — General ledger: journal and posting engine (2026-12-23, ADR-564, dark behind `GENERAL_LEDGER`)
+`general-ledger/engine.ts` `syncSources` compares what a record's rule proposes with its live entry and posts the difference; both stores run it (`repositories/{prisma,memory}-gl-journal.ts`). Entries are INSERT-only, balanced and gap-free by database triggers and a counter. Accountants read them at `…/ledger/entries`. The rules are MUT-1282's.

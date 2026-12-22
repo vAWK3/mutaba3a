@@ -1,4 +1,5 @@
 import { ApiError } from './errors.js';
+import type { EntryCursor } from './general-ledger/journal.js';
 import type { PageCursor } from './repositories/ports.js';
 import { cursorRow, type IssuedSort } from './issuing/list-filter.js';
 
@@ -84,4 +85,15 @@ export function decodeSortedCursor(encoded: string, sort: IssuedSort): PageCurso
   const cursor: PageCursor = { createdAt, id, key: k };
   if (Number.isNaN(createdAt.getTime()) || !cursorRow(sort, cursor)) throw invalidCursor();
   return cursor;
+}
+
+/** MUT-1281: the general ledger's journal pages by entry date, then number. */
+export function encodeEntryCursor(cursor: EntryCursor): string {
+  return `${cursor.entryDate}.${cursor.number}`;
+}
+
+export function decodeEntryCursor(encoded: string): EntryCursor {
+  const match = /^(\d{4}-\d{2}-\d{2})\.([1-9]\d{0,8})$/.exec(encoded);
+  if (!match) throw invalidCursor();
+  return { entryDate: match[1]!, number: Number(match[2]) };
 }
