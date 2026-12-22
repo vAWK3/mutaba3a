@@ -247,6 +247,8 @@ export type AppEnv = {
     howToPay: boolean;
     /** MUT-2322 (app-shell.ts, from COLLECTIONS): Collections, with customer reminders on for the person (collections/flag.ts). */
     collections: boolean;
+    /** MUT-2314 (app-shell.ts, from ONE_PROFILE, ADR-726): /v1/me names `one_profile`. */
+    oneProfile: boolean;
     /** MUT-1662 (app-shell.ts, from WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. */
     writeOff: boolean;
     /** MUT-1662: the sink of the server's own analytics events (`serverEvents` in docs/analytics/events.json): a structured log line until the API has a PostHog client. */

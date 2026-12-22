@@ -458,6 +458,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.222.0': 'fa8c38c896f22e1cfd12d2e45388a37b220f8106f1e1bfbb8c6aa51773b41761',
   // MUT-2333 (epic MUT-2321): serverEvents collection_case_exported (evidence_bucket, language) and collection_letter_printed (stage, language); no client sends them.
   '2.223.0': '7e67d7cfa0a983ac3543b0c51347ce6db803181b7d7c87b5ad229ebf7590f65d',
+  // MUT-2314 (epic MUT-2310): current_profile_switched (source, profile_kind, visible_profiles), profile_tag_tapped (page, profile_kind), intake_profile_picked (flow, differs_from_current, profile_kind), phone only; page_profile_switched is retired with ONE_PROFILE on. The phone's fixture must carry the same bytes (MUT-2312).
+  '2.224.0': 'fe4799f3b7fb414eb0375d5253e4dd82f6b0b39b64ea107d0a8b9224d65f24b1',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -668,6 +670,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       special_sheet_opened: ['ios', 'android'],
       // MUT-1537 (contract 2.60.0): the MUT-1530 navigation round.
       page_profile_switched: ['ios', 'android'],
+      current_profile_switched: ['ios', 'android'],
+      profile_tag_tapped: ['ios', 'android'],
+      intake_profile_picked: ['ios', 'android'],
       entries_sheet_opened: ['ios', 'android'],
       business_profile_prompt_action: ['ios', 'android'],
       invoice_inbox_opened: ['ios', 'android'],
@@ -1202,6 +1207,17 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       approach: ['start', 'review', 'home', 'none'],
     });
     expect(contract.events?.ai_consent_answered?.emitters).toEqual(['portal', 'ios', 'android']);
+  });
+
+  it('2.224.0: the one current profile events are phone-only and carry closed lists and a count, never a profile name or id (MUT-2314)', () => {
+    const props = (name: string) => Object.keys(contract.events?.[name]?.properties ?? {}).sort();
+    for (const name of ['current_profile_switched', 'profile_tag_tapped', 'intake_profile_picked']) expect(contract.events?.[name]?.emitters).toEqual(['ios', 'android']);
+    expect(props('current_profile_switched')).toEqual(['profile_kind', 'source', 'visible_profiles']);
+    expect(props('profile_tag_tapped')).toEqual(['page', 'profile_kind']);
+    expect(props('intake_profile_picked')).toEqual(['differs_from_current', 'flow', 'profile_kind']);
+    expect(contract.events?.current_profile_switched?.properties?.source?.values).toEqual(['account', 'push', 'link', 'fallback']);
+    expect(contract.events?.intake_profile_picked?.properties?.flow?.values).toEqual(['capture', 'record_sheet', 'share', 'invoice', 'move']);
+    expect(contract.events?.page_profile_switched?.description).toContain('Retired with ONE_PROFILE on');
   });
 
   it('is pinned under its version, so a content change needs a version bump (R2)', () => {

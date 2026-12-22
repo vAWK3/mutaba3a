@@ -1438,6 +1438,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2314 (epic MUT-2310, ADR-726): the phone's one current profile; on only with the phone build that has MUT-2313.
+        dynamic "env" {
+          for_each = var.one_profile ? { ONE_PROFILE = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-2006 (epic MUT-2005): customer_reminders
         dynamic "env" {
           for_each = var.customer_reminders ? { CUSTOMER_REMINDERS = "true" } : {}
