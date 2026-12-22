@@ -16,7 +16,7 @@ describe('rankHome (MUT-2043)', () => {
       ],
       TODAY,
     );
-    expect(out.cards.map((c) => c.type)).toEqual(['overdue_owed', 'bill_due', 'books_check']);
+    expect(out.cards.map((c) => c.type)).toEqual(['bill_due', 'overdue_owed', 'books_check']);
     expect(out.cards.map((c) => c.rank)).toEqual([1, 2, 3]);
   });
 
@@ -30,7 +30,43 @@ describe('rankHome (MUT-2043)', () => {
       ],
       TODAY,
     );
-    expect(out.cards.map((c) => c.subject?.id)).toEqual(['b', 'a', 'd', 'c']);
+    expect(out.cards.map((c) => c.subject?.id)).toEqual(['b', 'd', 'c', 'a']);
+  });
+
+  it('an overdue tax filing first, then other deadlines, then late clients, most days late first (MUT-2405)', () => {
+    const out = rankHome(
+      [
+        card({ type: 'overdue_owed', urgency: 'overdue', dueOn: '2026-08-01', subject: { kind: 'customer', id: 'c1' } }),
+        card({ type: 'bill_due', urgency: 'due', dueOn: '2026-12-20', subject: { kind: 'bill', id: 'b' } }),
+        card({ type: 'vat_period_due', urgency: 'overdue', dueOn: '2026-12-15', subject: { kind: 'period', id: 'v' } }),
+        card({ type: 'overdue_owed', urgency: 'overdue', dueOn: '2026-10-01', subject: { kind: 'customer', id: 'c2' } }),
+        card({ type: 'accountant_request', urgency: 'open', subject: { kind: 'period', id: 'p' } }),
+      ],
+      TODAY,
+    );
+    expect(out.cards.map((c) => c.subject?.id)).toEqual(['v', 'b', 'c1', 'c2', 'p']);
+  });
+
+  it('lists every late client, without taking a slot from the other cards (MUT-2405)', () => {
+    const late = Array.from({ length: 12 }, (_, i) => card({ type: 'overdue_owed', urgency: 'overdue', dueOn: '2026-12-01', subject: { kind: 'customer', id: `c${i}` } }));
+    const out = rankHome([...late, card({ type: 'books_check', urgency: 'open', count: 1 })], TODAY);
+    expect(out.cards).toHaveLength(13);
+    expect(out.cards.at(-1)?.type).toBe('books_check');
+    expect(out.overflow).toEqual({});
+  });
+
+  it('a customer on a collection card has no late card beside it (MUT-2405)', () => {
+    const out = rankHome(
+      [
+        card({ type: 'collection_steps_due', urgency: 'due', dueOn: TODAY, items: [{ customerId: 'c1' } as never] }),
+        card({ type: 'collection_case_ready', urgency: 'open', subject: { kind: 'customer', id: 'c2' } }),
+        card({ type: 'overdue_owed', urgency: 'overdue', dueOn: '2026-12-01', subject: { kind: 'customer', id: 'c1' } }),
+        card({ type: 'overdue_owed', urgency: 'overdue', dueOn: '2026-12-01', subject: { kind: 'customer', id: 'c2' } }),
+        card({ type: 'overdue_owed', urgency: 'overdue', dueOn: '2026-12-01', subject: { kind: 'customer', id: 'c3' } }),
+      ],
+      TODAY,
+    );
+    expect(out.cards.map((c) => c.id)).toEqual(['overdue_owed:c3', 'collection_steps_due:2026-12-16', 'collection_case_ready:c2']);
   });
 
   it('ties go by the fixed type order (accountant request right after VAT), then the subject name', () => {
@@ -58,8 +94,8 @@ describe('rankHome (MUT-2043)', () => {
   it(`keeps at most ${MAX_CARDS} cards; the cut ones count in their type's overflow`, () => {
     const types = ['vat_period_due', 'accountant_request', 'business_details_missing', 'to_issue', 'overdue_owed', 'needs_receipt', 'cheque_to_clear', 'cheque_received_to_clear', 'bill_due', 'books_check'] as const;
     const out = rankHome(types.map((type) => card({ type, urgency: 'open' })), TODAY);
-    expect(out.cards).toHaveLength(MAX_CARDS);
-    expect(out.overflow).toEqual({ bill_due: 1, books_check: 1 });
+    expect(out.cards).toHaveLength(MAX_CARDS + 1);
+    expect(out.overflow).toEqual({ books_check: 1 });
   });
 
   it('shows nudges, in their fixed order, only when nothing else is waiting', () => {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
@@ -24,8 +24,21 @@ import '../../components/reminders/remind.css';
  * kept on this device per person and profile; nothing else on Home changes.
  */
 const MAX_QUEUE = 100;
+const SHOWN = 5;
+const NONE: ReadonlySet<string> = new Set();
 
-export function LateToPayCard({ profile, summary, customers }: { profile: HostedProfile; summary: OrganizationSummary; customers: ReadonlyMap<string, Customer> | undefined }) {
+export function LateToPayCard({
+  profile,
+  summary,
+  customers,
+  rest,
+}: {
+  profile: HostedProfile;
+  summary: OrganizationSummary;
+  customers: ReadonlyMap<string, Customer> | undefined;
+  /** MUT-2405: drawn under the card with the customers it names, so Home lists nobody twice. */
+  rest?: (listed: ReadonlySet<string>) => ReactNode;
+}) {
   const { t } = useLanguage();
   const tp = useTp();
   const showToast = useToast();
@@ -63,7 +76,13 @@ export function LateToPayCard({ profile, summary, customers }: { profile: Hosted
 
   // The drawer a row opened outlives the row (starting the steps takes the customer off this list).
   const drawer = chasing && <ChaseDrawer profile={profile} customerId={chasing.customerId} currency={chasing.currency} pane={{ kind: 'step' }} place="home_card" onClose={() => setChasing(null)} />;
-  if (!state.visible || late.length === 0) return drawer;
+  if (!state.visible || late.length === 0)
+    return (
+      <>
+        {drawer}
+        {rest?.(NONE)}
+      </>
+    );
 
   const hide = () => {
     const hidden = hideRemindCard(today, state.record);
@@ -95,7 +114,7 @@ export function LateToPayCard({ profile, summary, customers }: { profile: Hosted
         </Button>
       </div>
       <ul>
-        {late.slice(0, 5).map(({ customerId, daysOverdue }) => (
+        {late.slice(0, SHOWN).map(({ customerId, daysOverdue }) => (
           <li key={customerId}>
             <span dir="auto">{customers?.get(customerId)?.name ?? '—'}</span>
             <span>
@@ -141,6 +160,7 @@ export function LateToPayCard({ profile, summary, customers }: { profile: Hosted
       {one && <RemindDrawer key={one} profile={profile} customerId={one} customerName={customers?.get(one)?.name ?? '—'} place="home_card" onClose={() => setOne(null)} />}
     </section>
     {drawer}
+    {rest?.(new Set(late.slice(0, SHOWN).map((c) => c.customerId)))}
     </>
   );
 }

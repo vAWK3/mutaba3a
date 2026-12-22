@@ -10815,7 +10815,7 @@ export interface paths {
         };
         /**
          * The business Home: what needs the person, the newest documents and the accountant (MUT-2043)
-         * @description BUSINESS_HOME only (404 off). Needs you: up to 8 cards, ranked overdue → due (within 7 days) → open → nudge, then by days late or soonest, then a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, collection_steps_due (one card with a row per due reminder; it replaced collection_step_due, which is no longer sent; absent while the caller dismissed it, POST …/home/dismissals), collection_case_ready, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type, the rest counted in `overflow`; nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. `statements` is null where statements are off. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`.
+         * @description BUSINESS_HOME only (404 off). Needs you: ranked overdue vat_period_due → other deadlines (overdue, then due within 7 days) → late clients (overdue_owed and collection_steps_due, most days late first) → open → nudge; ties by a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, collection_steps_due (one card with a row per due reminder; it replaced collection_step_due, which is no longer sent; absent while the caller dismissed it, POST …/home/dismissals), collection_case_ready, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type and 8 in all, the rest counted in `overflow`, except overdue_owed (every late client is listed, and none for a customer already on a collection card); nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. `statements` is null where statements are off. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`.
          */
         get: {
             parameters: {
@@ -72720,7 +72720,7 @@ export interface paths {
         };
         /**
          * A client’s journal
-         * @description The journal entries, newest first. Entries are never edited: a correction is a reversal and a new entry. MUT-1281 (epic MUT-1277). Additive since 1.524.0-mut1281.
+         * @description The journal entries, newest first. Entries are never edited: a correction is a reversal and a new entry. MUT-1281 (epic MUT-1277). Additive since 1.525.0-mut1281.
          */
         get: {
             parameters: {
@@ -72817,7 +72817,7 @@ export interface paths {
         };
         /**
          * A journal entry with its lines
-         * @description The entry, its lines and the record behind it. MUT-1281 (epic MUT-1277). Additive since 1.524.0-mut1281.
+         * @description The entry, its lines and the record behind it. MUT-1281 (epic MUT-1277). Additive since 1.525.0-mut1281.
          */
         get: {
             parameters: {
@@ -73642,7 +73642,7 @@ export interface paths {
         };
         /**
          * The selected profile’s journal
-         * @description The journal entries, newest first. Entries are never edited: a correction is a reversal and a new entry. MUT-1281 (epic MUT-1277). Additive since 1.524.0-mut1281.
+         * @description The journal entries, newest first. Entries are never edited: a correction is a reversal and a new entry. MUT-1281 (epic MUT-1277). Additive since 1.525.0-mut1281.
          */
         get: {
             parameters: {
@@ -73737,7 +73737,7 @@ export interface paths {
         };
         /**
          * A journal entry with its lines
-         * @description The entry, its lines and the record behind it. MUT-1281 (epic MUT-1277). Additive since 1.524.0-mut1281.
+         * @description The entry, its lines and the record behind it. MUT-1281 (epic MUT-1277). Additive since 1.525.0-mut1281.
          */
         get: {
             parameters: {
@@ -79394,6 +79394,7 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ok" | "partial";
+                /** @description Ranked. Every late client (overdue_owed) is listed; the other types are at most 3 each and 8 in all. Since 1.524.0-mut2405. */
                 cards: components["schemas"]["HomeCard"][];
                 /** @description Per type, how many more there are than the cards show (the “All” link). */
                 overflow: {

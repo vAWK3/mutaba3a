@@ -74,7 +74,7 @@ export interface GeneralLedgerRouteOptions extends GeneralLedgerOptions {
 const booksView = (books: GlBooks) => ({ status: books.status, homeCurrency: books.homeCurrency, template: books.template, activatedAt: books.activatedAt?.toISOString() ?? null });
 const accountView = ({ id, code, nameAr, nameEn, nameHe, type, parentId, form6111Code, systemRole, allowManual, archivedAt, version }: GlAccount) => ({ id, code, nameAr, nameEn, nameHe, type, parentId, form6111Code, systemRole, allowManual, archivedAt: archivedAt?.toISOString() ?? null, version });
 
-const SINCE_JOURNAL = ' MUT-1281 (epic MUT-1277). Additive since 1.524.0-mut1281.';
+const SINCE_JOURNAL = ' MUT-1281 (epic MUT-1277). Additive since 1.525.0-mut1281.';
 function entrySummaryView(entry: GlEntryView, homeCurrency: string) {
   const { id, fiscalYear, number, entryDate, kind, reversalOfId, reversedById, memo, actorType } = entry;
   const total = entry.lines.reduce((sum, l) => sum + l.debitMinor, 0n);
