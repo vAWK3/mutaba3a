@@ -17,6 +17,8 @@ const GROSS_MARK = '‹gross›';
 const SPLIT = /(‹amount›|‹gross›)/;
 const STATE_KEY = { TO_PAY: 'UNPAID', PARTLY_PAID: 'PARTIAL', PAID: 'SETTLED' } as const;
 
+const MARK_KEY = { NEEDS_RECEIPT: 'hosted.documentFirst.needsReceipt', WITHOUT_RECEIPT: 'hosted.documentFirst.withoutReceipt', REJECTED: 'hosted.approval.rejected' } as const;
+
 export interface ExpenseDocumentRowProps {
   row: DocumentRow;
   showVat: boolean;
@@ -26,12 +28,17 @@ export interface ExpenseDocumentRowProps {
 export function ExpenseDocumentRow({ row, showVat, onOpen }: ExpenseDocumentRowProps) {
   const { t, language } = useLanguage();
   const word = t(`hosted.bills.state.${STATE_KEY[row.state]}`);
+  const mark = row.mark ? (
+    <Badge variant={row.mark === 'NEEDS_RECEIPT' ? 'warning' : row.mark === 'REJECTED' ? 'overdue' : 'neutral'} size="sm" data-testid="expense-document-mark" data-mark={row.mark}>
+      {t(MARK_KEY[row.mark])}
+    </Badge>
+  ) : null;
   const state = row.overdue ? (
     <Badge variant="overdue" size="sm" data-testid="expense-document-overdue">
       {t('hosted.expenseDocuments.overdue')}
     </Badge>
   ) : (
-    <span className="hp-xdoc-state" data-testid="expense-document-state" data-state={row.state}>
+    mark ?? <span className="hp-xdoc-state" data-testid="expense-document-state" data-state={row.state}>
       {word}
     </span>
   );

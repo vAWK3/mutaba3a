@@ -601,6 +601,7 @@
         "all": "No income yet"
       }
     },
+    "showUndocumented": "Show without document",
     "expenseDocuments": {
       "label": "Expense documents",
       "filter": {
@@ -1388,7 +1389,7 @@
         "deposit": "Cheque {number} deposited",
         "clear": "Cheque cleared",
         "bounce": "Cheque bounced · {amount} owed again",
-        "return": "Cheque returned · Bill open again · {amount}",
+        "return": "Cheque returned · Bill to pay again · {amount}",
         "returnExpense": "Cheque returned · Now a bill · due {date}"
       },
       "saved": {

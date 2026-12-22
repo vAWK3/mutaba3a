@@ -618,6 +618,7 @@
         "all": "אין הכנסות עדיין"
       }
     },
+    "showUndocumented": "להציג ללא מסמך",
     "expenseDocuments": {
       "label": "מסמכי הוצאות",
       "filter": {
@@ -1411,7 +1412,7 @@
         "deposit": "השיק {number} הופקד",
         "clear": "השיק נפרע",
         "bounce": "השיק חזר · {amount} לגבייה שוב",
-        "return": "השיק חזר · שוב לגבייה · {amount}",
+        "return": "השיק חזר · החשבונית שוב לתשלום · {amount}",
         "returnExpense": "השיק חזר · נוצר חשבון · לתשלום {date}"
       },
       "saved": {

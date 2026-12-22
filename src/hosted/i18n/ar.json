@@ -669,6 +669,7 @@
         "all": "لا يوجد دخل بعد"
       }
     },
+    "showUndocumented": "إظهار ما بلا مستند",
     "expenseDocuments": {
       "label": "مستندات المصاريف",
       "filter": {
@@ -1480,7 +1481,7 @@
         "deposit": "أُودع الشيك {number}",
         "clear": "صُرف الشيك",
         "bounce": "رجع الشيك · {amount} مستحق من جديد",
-        "return": "رجع الشيك · الفاتورة مفتوحة من جديد · {amount}",
+        "return": "رجع الشيك · الفاتورة للدفع من جديد · {amount}",
         "returnExpense": "رجع الشيك · صار فاتورة · تستحق {date}"
       },
       "saved": {

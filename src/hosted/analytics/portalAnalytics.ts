@@ -47,7 +47,7 @@ export type RepeatEvent = 'document_repeat_set' | 'document_repeat_changed' | 'd
 /** MUT-2178 (contract 2.187.0, epic MUT-2175): papers from outside MTB3A beside a document, bill or expense. Closed lists and booleans only; never a number, an amount or a file name. */
 export type LinkedPapersEvent = 'paper_linked' | 'paper_unlinked' | 'linked_documents_opened';
 /** MUT-2070 (epic MUT-2025, contract from MUT-2069): layout C's lists, their bucket rows and the To pay offer. Closed lists only. */
-export type MoneyListEvent = 'money_list_viewed' | 'money_bucket_opened' | 'bill_suggestion_acted';
+export type MoneyListEvent = 'money_list_viewed' | 'money_bucket_opened' | 'bill_suggestion_acted' | 'undocumented_shown_changed';
 /** MUT-2002 (contract 2.165.0, MUT-2001, epic MUT-1403): accountant client requests. Closed lists and booleans only; never an address, a name or an id. */
 export type AccountantRequestEvent = 'accountant_request_sent' | 'accountant_request_answered' | 'accountant_invite_answered';
 

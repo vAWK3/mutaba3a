@@ -629,7 +629,7 @@ test('Returned reopens the bill and marks its payment; Undo puts it back as Paid
   await step('Open Expenses › To clear, press Returned, then Undo in the notice', async () => {
     await page.goto(`/p/${OFFICE_A}/expenses?view=clear`);
     await page.getByTestId(/cheque-return-/).click();
-    await expect(page.getByTestId('toast-live')).toContainText('Cheque returned · Bill open again');
+    await expect(page.getByTestId('toast-live')).toContainText('Cheque returned · Bill to pay again');
     await page.getByTestId('toast-live').getByRole('button', { name: 'Undo' }).click();
     await expect.poll(() => api.calls('POST', /\/undo-return$/).length).toBe(1);
   });
@@ -637,7 +637,7 @@ test('Returned reopens the bill and marks its payment; Undo puts it back as Paid
   await step('Press Returned again and open the bill: it owes the money again and the payment says Cheque returned', async () => {
     await page.goto(`/p/${OFFICE_A}/expenses?view=clear`);
     await page.getByTestId(/cheque-return-/).click();
-    await expect(page.getByTestId('toast-live')).toContainText('Cheque returned · Bill open again');
+    await expect(page.getByTestId('toast-live')).toContainText('Cheque returned · Bill to pay again');
     await page.goto(`/p/${OFFICE_A}/expenses/bills?bill=${BILL.id}`);
     const drawer = dialogOf(page, 'Al-Quds Office Supplies');
     await expect(drawer.getByRole('button', { name: 'Record payment' })).toBeVisible();

@@ -1,3 +1,7 @@
+## MUT-2387 (2026-12-22): "Show without document" on the portal (epic MUT-2025)
+- Component (`IncomeDocuments.test.tsx`, `ExpenseDocuments.test.tsx`): off reads today's queries; on reads the merged list, marks, hides the closing row, sends the event; remembered; State filter kept; Overdue wins the state cell; the entry's drawer offers Issue document; no switch for a submitter or without `business_terms`.
+- Release-QA `portal.income-documents.show-without-document`, `portal.expenses-documents.show-without-document`: written, not run (sprint mode).
+
 ## MUT-2386 (2026-12-22): the read behind "Show without document" (epic MUT-2025)
 - Pure (`server/src/income/__tests__/undocumented-amounts.test.ts`): each case of the rule, filters, order, and a seeded property test (500 books): documents plus entries sum per currency to what is owed plus what was received, once.
 - Routes (`server/src/__tests__/routes-income-amounts.test.ts`): merge and paging across a tie day, filters and counts, partial / settle / write-off, outside invoice, 404s, read grants, export on and off, the expense rows' `backing.awaiting`.

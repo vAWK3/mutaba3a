@@ -42,6 +42,24 @@ export function useIssuedDocumentList(profileId: string, query: Omit<IssuedDocum
   });
 }
 
+/**
+ * MUT-2387: Income with "Show without document" on. Keyed under `documents-due`, which issuing, attaching, marking and
+ * the income writes (`invalidateIncome`) all refetch.
+ */
+export const incomeAmountsKey = (profileId: string) => profileKey(profileId, 'documents-due', 'income-amounts');
+
+export function useIncomeAmounts(profileId: string, query: { state?: 'unpaid' | 'paid' | undefined }, enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: [...incomeAmountsKey(profileId), query.state ?? ''],
+    queryFn: ({ pageParam, signal }) => api.incomeAmounts(profileId, { ...(query.state ? { state: query.state } : {}), ...(pageParam ? { cursor: pageParam } : {}) }, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+    retry: noRetryOn404,
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
 /** MUT-1594: the chips' counts, for the same filters minus the state (counts only, never money). */
 export function useIssuedDocumentCounts(profileId: string, query: Omit<IssuedDocumentsQuery, 'cursor' | 'state' | 'sort'>, enabled = true) {
   return useQuery({

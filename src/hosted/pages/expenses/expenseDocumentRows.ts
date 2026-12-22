@@ -19,8 +19,14 @@ export function documentKindOf(documents: ReadonlyArray<{ kind: DocumentKind | n
   return KIND_ORDER.find((k) => kinds.includes(k)) ?? null;
 }
 
+/** MUT-2387: what a row with no document at all says, shown only while "Show without document" is on. */
+export type ExpenseMark = 'NEEDS_RECEIPT' | 'WITHOUT_RECEIPT' | 'REJECTED';
+
 export interface DocumentRow {
   key: string;
+  mark?: ExpenseMark;
+  /** Set with `mark`: the row's first column, what the money was for. */
+  name?: string;
   /** To pay rows open the bill drawer, Paid rows the expense drawer. */
   source: 'bill' | 'expense';
   id: string;
@@ -64,16 +70,26 @@ export function billRow(bill: Bill): DocumentRow {
   };
 }
 
-export function expenseRow(expense: ExpenseListItem): DocumentRow {
+function expenseMark(expense: ExpenseListItem): ExpenseMark | null {
+  if (!expense.backing || expense.backing.documents.length > 0) return null;
+  if (expense.approval === 'REJECTED') return 'REJECTED';
+  return expense.backing.awaiting ?? null;
+}
+
+export function expenseRow(expense: ExpenseListItem, marks = false): DocumentRow {
   const backed = expense.backing;
+  const mark = marks ? expenseMark(expense) : null;
+  // A row with no document is named by what the money was for; there is no document to name.
+  const named = mark ? (expense.title?.trim() ?? '') : '';
   return {
+    ...(mark ? { mark, name: named || '—' } : {}),
     key: `expense-${expense.id}`,
     source: 'expense',
     id: expense.id,
     kind: documentKindOf(backed?.documents) ?? expense.firstReceipt?.kind ?? null,
     number: null,
     supplier: expense.vendor ?? '—',
-    whatFor: expense.title ?? null,
+    whatFor: mark ? null : (expense.title ?? null),
     date: expense.occurredOn,
     state: 'PAID',
     overdue: false,
@@ -86,9 +102,9 @@ export function expenseRow(expense: ExpenseListItem): DocumentRow {
 }
 
 /** All is the To pay rows, then the Paid rows (Basel's refinement A, 2026-12-15); each keeps the server's order. */
-export function composeDocumentRows(state: ExpenseDocState, bills: readonly Bill[], expenses: readonly ExpenseListItem[]): DocumentRow[] {
+export function composeDocumentRows(state: ExpenseDocState, bills: readonly Bill[], expenses: readonly ExpenseListItem[], marks = false): DocumentRow[] {
   const toPay = state === 'paid' ? [] : bills.map(billRow);
-  const paid = state === 'to-pay' ? [] : expenses.map(expenseRow);
+  const paid = state === 'to-pay' ? [] : expenses.map((e) => expenseRow(e, marks));
   return [...toPay, ...paid];
 }
 
@@ -120,7 +136,8 @@ export function needsBucketCurrencies(items: ReadonlyArray<Pick<ExpenseListItem,
 }
 
 /** The row's first column: the document's kind name and its number when read; Document when the kind is unknown. */
-export function documentTitle(row: Pick<DocumentRow, 'kind' | 'number'>, t: (key: string) => string): string {
+export function documentTitle(row: Pick<DocumentRow, 'kind' | 'number' | 'name'>, t: (key: string) => string): string {
+  if (row.name !== undefined) return row.name;
   const name = row.kind ? t(`hosted.receipts.kind.${row.kind}`) : t('hosted.expenseDocuments.kindUnknown');
   return row.number ? `${name} ${row.number}` : name;
 }
