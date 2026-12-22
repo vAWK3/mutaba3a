@@ -1,3 +1,7 @@
+## 2026-12-22 - Collections review gate met (MUT-2326, ADR-725 override)
+- Why: Basel approved the wording and asked for the feature in the next release.
+- `reviewed` set in `server/src/jurisdictions/il/collections.ts`; comments, config error and terraform descriptions updated; before-release.md has the switch-on order. `production.tfvars` and the `COLLECTIONS` default are unchanged.
+
 ## 2026-12-22 - Portal (MUT-2324, epic MUT-2321, ADR-725): Collections on the portal (dark behind COLLECTIONS)
 - Why: the reminder steps built on the server (MUT-2322/2323/2338/2341) need their portal surfaces.
 - Home (business): one "Reminders to send" item from the grouped card, hidden until tomorrow with Undo; a "Collection file ready" line. Chase card drawer (`?chase=`) with level, track, pause, contact log, collection file, download and the steps for every customer; the customer page shows it per currency. To collect rows carry the step (Send / Open / Remind in steps); Late to pay lists only customers with no steps running.

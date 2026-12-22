@@ -27,7 +27,7 @@ export interface CollectionsRules {
   /** When a draft says "quiet now" (the client asks before handing it off). */
   readonly quietHours: QuietHoursRule;
   /**
-   * MUT-2326: who reviewed these rules and the wording for this country, and when. `on` null = not reviewed: production
+   * MUT-2326: who reviewed and approved these rules and the wording for this country, and when. `on` null = not approved: production
    * refuses to start with COLLECTIONS on (config.ts), dev, test and QA may turn it on.
    */
   readonly reviewed: { readonly by: string | null; readonly on: IsoDate | null };
@@ -35,7 +35,7 @@ export interface CollectionsRules {
   readonly case?: CaseRules;
 }
 
-/** MUT-2323 (epic MUT-2321): the collection file's rules, all data, all to be confirmed by a lawyer (MUT-2326). */
+/** MUT-2323 (epic MUT-2321): the collection file's rules, all data, approved per country (MUT-2326). */
 export interface CaseRules {
   readonly minDaysOverdue: number;
   /** Per currency, minor units; a currency left out has no minimum. */

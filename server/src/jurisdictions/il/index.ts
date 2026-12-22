@@ -76,6 +76,6 @@ export const IL_PACK: JurisdictionPack = {
   clearance: { kind: 'IL_ALLOCATION', needsAllocation, allocationAmountsQualify, allocationInvoiceId, approvalRequest, allocator, manualAllocator, DEFAULT_MANUAL_ALLOCATION_URL, statusOf },
   statutoryFile: IL_STATUTORY_FILE,
   vatDetailedReport: { availability: vatDetailedAvailability, build: buildPcn874 },
-  // MUT-2322: collection defaults (data, unreviewed until MUT-2326).
+  // MUT-2322: collection defaults (data; approval record MUT-2326).
   collections: IL_COLLECTIONS,
 };

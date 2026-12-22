@@ -1431,8 +1431,8 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
-        # MUT-2322 (epic MUT-2321): collections; stays false in production until MUT-2326's lawyer review (the API refuses
-        # to start with it on in production while the pack's reviewed.on is empty).
+        # MUT-2322 (epic MUT-2321): collections. The API refuses to start with it on in production while a
+        # country's pack has no approval recorded (reviewed.on, MUT-2326).
         dynamic "env" {
           for_each = var.collections ? { COLLECTIONS = "true" } : {}
           content {

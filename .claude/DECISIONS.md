@@ -12572,3 +12572,7 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 1. **Two layers, one rule.** The front-door Worker answers 404 for `/admin`, `/jobs` and `/openapi.json`; the API repeats it (`http/edge-closed.ts`) for any request that proves it came through the front door (valid front-door token), so it holds when the Worker is stale. Operators, Cloud Scheduler and Cloud Tasks call the run.app host without that token and are untouched. The run.app host itself stays open until MUT-2097 (WAF / run.app bypass).
 2. **Failed token tries are limited per client address**: 10 a minute across `X-Admin-Token` and `X-Job-Token` (shared limiter `adminBadToken`), 429 + Retry-After, on the direct host too. A good token is never counted.
 3. Operator step, never run by the builder: front-door `terraform apply`, then `server/scripts/check-edge-closed.sh` (before-release.md).
+
+### ADR-725 override (MUT-2326, 2026-12-22): the Collections review gate is met by the owner's approval
+- **Basel, 2026-12-22:** "Approved legal wording of collections, feature should be turned on in next release". Recorded as the owner's approval in `jurisdictions/il/collections.ts` (`reviewed`); no lawyer is named and no written confirmation is attached.
+- Replaces "stays off until a lawyer reviews". The gate stays: production refuses COLLECTIONS=true for any country whose pack has `reviewed.on` null. Rule values and wording are unchanged. Default level stays Reminders only (Basel, same day).
