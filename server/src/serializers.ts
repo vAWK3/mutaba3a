@@ -212,6 +212,11 @@ export function serializeApiKey(k: ApiKeyRecord) {
   };
 }
 
+/** MUT-1750: the operator's view of a key, with its partner app. */
+export function serializeAdminApiKey(k: ApiKeyRecord) {
+  return { ...serializeApiKey(k), provider: k.provider };
+}
+
 export function serializeIntegration(i: IntegrationRecord) {
   return {
     id: i.id,

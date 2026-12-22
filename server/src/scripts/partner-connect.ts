@@ -2,6 +2,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { ApiError } from '../errors.js';
 import { malafatDelegationActions } from '../operator/actions/malafatDelegation.js';
+import { PARTNER_APPS, partnerAppOpen } from '../platform/partner-apps.js';
 import { partnerConnectionActions } from '../operator/actions/partnerConnection.js';
 import { TOKEN_ACTOR, type ActionContext } from '../operator/actor.js';
 import type { IntegrationProvider, LedgerStore } from '../repositories/ports.js';
@@ -19,7 +20,7 @@ import type { IntegrationProvider, LedgerStore } from '../repositories/ports.js'
  * DATABASE_URL is the Cloud SQL proxy's (`npm run db:proxy`). Idempotent: running it again changes nothing and says so.
  * Output is ids and states only: the script never reads or prints a service token, a key or an address.
  */
-export const PARTNER_PROVIDERS = ['MTHOOL', 'MALAFAT'] as const satisfies readonly IntegrationProvider[];
+export const PARTNER_PROVIDERS = ['MTHOOL', 'MALAFAT', 'SONDOK'] as const satisfies readonly IntegrationProvider[];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TAG = '[partner:connect]';
 
@@ -54,7 +55,7 @@ export async function runPartnerConnect(deps: PartnerConnectDeps, options: Partn
     if (outcome === 'unchanged') out(`${TAG} already connected: ${label}`);
     else out(`${TAG} ${options.apply ? 'connecting' : 'would connect'}${outcome === 'reconnect' ? ' (again, it was disconnected)' : ''}: ${label}`);
     if (options.apply && outcome !== 'unchanged') {
-      await connection.connect(options.orgId, options.provider, { externalTenantId: options.tenantId, displayName: options.provider === 'MTHOOL' ? 'Mthool' : options.provider }, ctx);
+      await connection.connect(options.orgId, options.provider, { externalTenantId: options.tenantId, displayName: options.provider === 'MALAFAT' ? 'MALAFAT' : PARTNER_APPS[options.provider].label }, ctx);
       out(`${TAG} connected`);
     }
     if (options.delegation) {
@@ -82,6 +83,10 @@ async function main(argv: string[]): Promise<number> {
   const { values } = parseArgs({ args: argv, options: { org: { type: 'string' }, provider: { type: 'string' }, tenant: { type: 'string' }, delegation: { type: 'string' }, apply: { type: 'boolean', default: false } }, strict: true });
   if (values.delegation !== undefined && values.delegation !== 'on' && values.delegation !== 'off') {
     console.error(`${TAG} --delegation is on or off`);
+    return 2;
+  }
+  if (values.provider && (PARTNER_PROVIDERS as readonly string[]).includes(values.provider) && !partnerAppOpen(values.provider as IntegrationProvider, process.env.PARTNER_APPS === 'true')) {
+    console.error(`${TAG} ${values.provider} is not open on this server: PARTNER_APPS is off (set PARTNER_APPS=true here once the API has it)`);
     return 2;
   }
   const url = process.env.DATABASE_URL;

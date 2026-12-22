@@ -122,6 +122,8 @@ export interface ApiShellDependencies {
   collections?: boolean;
   /** MUT-2314 (ONE_PROFILE, epic MUT-2310, ADR-726): `one_profile` in /v1/me features; the phone keeps one app-wide current profile. Absent = off. */
   oneProfile?: boolean;
+  /** MUT-1750 (PARTNER_APPS): apps behind the switch (Sondok) may be connected. Absent = off. */
+  partnerApps?: boolean;
   /** MUT-1662 (WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. Absent = ON. */
   writeOff?: boolean;
   /** MUT-1481 (PAYMENT_LINES, ADR-534): several payment lines on one issued document; off, more than one is 422 PAYMENT_LINES_OFF. Absent = off. */
@@ -255,6 +257,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('howToPay', deps.howToPay ?? false);
     c.set('collections', deps.collections ?? false);
     c.set('oneProfile', deps.oneProfile ?? false);
+    c.set('partnerApps', deps.partnerApps ?? false);
     c.set('writeOff', deps.writeOff ?? true);
     c.set('serverEvents', logger);
     c.set('paymentLines', deps.paymentLines ?? false);

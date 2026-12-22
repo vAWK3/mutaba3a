@@ -77,16 +77,9 @@ export const MTHOOL_REQUIRED_SCOPES: readonly KeyScope[] = ['integration:read', 
 /** MUT-1970 (ADR-557): optional, so a key issued before it keeps reporting complete; the service token holds the whole set. */
 export const MTHOOL_OPTIONAL_SCOPES: readonly KeyScope[] = ['business:read', 'business:write'];
 
-/** The scopes each partner app's integration requires and uses when present (GET /v1/integration reports them). */
-export function partnerScopeSet(provider: 'MALAFAT' | 'MTHOOL'): { required: readonly KeyScope[]; optional: readonly KeyScope[] } {
-  return provider === 'MTHOOL' ? { required: MTHOOL_REQUIRED_SCOPES, optional: MTHOOL_OPTIONAL_SCOPES } : { required: MALAFAT_REQUIRED_SCOPES, optional: MALAFAT_OPTIONAL_SCOPES };
-}
-
-/** MUT-1970 (ADR-557): whether a partner app's scope set (required or optional) holds `scope`: what its service token and delegated tokens may do. */
-export function partnerHoldsScope(provider: 'MALAFAT' | 'MTHOOL', scope: KeyScope): boolean {
-  const set = partnerScopeSet(provider);
-  return set.required.includes(scope) || set.optional.includes(scope);
-}
+/** MUT-1750 (ADR-518): Sondok (points of sale) binds its own tenant and reads and writes the business identity like every app (ADR-557 d1). */
+export const SONDOK_REQUIRED_SCOPES: readonly KeyScope[] = ['integration:read', 'integration:write'];
+export const SONDOK_OPTIONAL_SCOPES: readonly KeyScope[] = ['business:read', 'business:write'];
 
 export function isKeyScope(value: string): value is KeyScope {
   return (SCOPES as readonly string[]).includes(value);

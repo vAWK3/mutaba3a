@@ -589,6 +589,8 @@ const envSchema = z.object({
    * Off (the default): every one of its routes answers 404 before authentication.
    */
   ACCOUNTING_EXPORT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1750 (ADR-518): apps that joined after Malafat and Mthool (Sondok) may be connected. Off: 404 wherever one is named. */
+  PARTNER_APPS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-1280 (epic MUT-1277): the general ledger. Off: no books open and every ledger route answers 404. */
   GENERAL_LEDGER: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
@@ -1009,6 +1011,8 @@ const envSchema = z.object({
   MTHOOL_SERVICE_TOKEN: secret('MTHOOL_SERVICE_TOKEN').optional(),
   /** MUT-1970 (ADR-557): Malafat's backend reads the business identity feed (/partner/v1/MALAFAT/events) with this as X-Service-Token. Secret Manager. Unset = those calls answer 503. */
   MALAFAT_SERVICE_TOKEN: secret('MALAFAT_SERVICE_TOKEN').optional(),
+  /** MUT-1750 (ADR-518): Sondok's backend calls /partner/v1/SONDOK/* with this as X-Service-Token. Secret Manager. Unset = those calls answer 503 (404 while PARTNER_APPS is off). */
+  SONDOK_SERVICE_TOKEN: secret('SONDOK_SERVICE_TOKEN').optional(),
   /**
    * MUT-434 (D19): the secret an agent's renewed tokens are derived under, so a retried refresh gets the same pair.
    * Secret Manager. Needs PORTAL_ORIGIN (the issuer). Unset = the OAuth endpoints and /mcp answer 503. Rotating it

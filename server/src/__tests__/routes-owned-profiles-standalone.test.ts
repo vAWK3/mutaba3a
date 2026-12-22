@@ -74,7 +74,7 @@ describe.each(['BUSINESS', 'PERSONAL'] as const)('an owned %s profile is standal
     const h = harness();
     const id = await ownedProfile(h, await user(h), profileType);
     const generated = generateApiKey('test');
-    await h.store.apiKeys.create({ organizationId: id, name: 'planted', environment: generated.environment, prefix: generated.prefix, keyHash: generated.keyHash, scopes: [...SCOPES], expiresAt: null });
+    await h.store.apiKeys.create({ organizationId: id, provider: 'MALAFAT', name: 'planted', environment: generated.environment, prefix: generated.prefix, keyHash: generated.keyHash, scopes: [...SCOPES], expiresAt: null });
     const bind = await h.app.request(
       '/v1/integration/bind',
       json({ provider: 'MALAFAT', externalTenantId: `tenant-${seq}`, displayName: 'Nope' }, { authorization: `Bearer ${generated.secret}`, 'idempotency-key': `idem-owned-${seq}` }),

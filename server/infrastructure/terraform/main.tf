@@ -1464,6 +1464,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1750 (ADR-518): apps behind the switch (Sondok) may be connected; off = 404 wherever one is named.
+        dynamic "env" {
+          for_each = var.partner_apps ? { PARTNER_APPS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1280 (epic MUT-1277): the general ledger; off = its routes answer 404 and no books open.
         dynamic "env" {
           for_each = var.general_ledger ? { GENERAL_LEDGER = "true" } : {}
@@ -1785,6 +1793,19 @@ resource "google_cloud_run_v2_service" "api" {
             }
           }
         }
+        # MUT-1750 (ADR-518): Sondok's service token for /partner/v1/SONDOK/*; only when sondok_service_token_secret names the secret (partner_apps.tf).
+        dynamic "env" {
+          for_each = local.sondok_service_token_enabled ? [var.sondok_service_token_secret] : []
+          content {
+            name = "SONDOK_SERVICE_TOKEN"
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
+          }
+        }
         dynamic "env" {
           for_each = local.front_door_enabled ? [local.front_door_token_secret] : []
           content {
@@ -1995,6 +2016,7 @@ resource "google_cloud_run_v2_service" "api" {
     google_secret_manager_secret_iam_member.api_reads_front_door_token,
     google_secret_manager_secret_iam_member.api_reads_mthool_service_token,
     google_secret_manager_secret_iam_member.api_reads_malafat_service_token,
+    google_secret_manager_secret_iam_member.api_reads_sondok_service_token,
     google_secret_manager_secret_iam_member.api_reads_passkey_service_secret,
     google_secret_manager_secret_iam_member.api_reads_email_code_service_secret,
     google_secret_manager_secret_iam_member.api_reads_team_service_secret,

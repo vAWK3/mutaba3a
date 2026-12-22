@@ -826,6 +826,12 @@ variable "cheques" {
   default     = false
 }
 
+variable "partner_apps" {
+  description = "MUT-1750 (epic MUT-1747, ADR-518): sets PARTNER_APPS=true: apps that joined after Malafat and Mthool (Sondok) may be connected. Needs the mut1750 migrations. false (default) = 404 wherever such an app is named. Malafat and Mthool do not depend on it."
+  type        = bool
+  default     = false
+}
+
 variable "general_ledger" {
   description = "MUT-1280 (epic MUT-1277, ADR-564): sets GENERAL_LEDGER=true: the general ledger (chart and mappings at /v1/ledger/* and /v1/clients/{profileId}/ledger/*). Needs the mut1280 migration. false (default) = the routes answer 404 and no books open. Stays off until posting (MUT-1281/1282) and the replay (MUT-1283) are in."
   type        = bool
@@ -1299,6 +1305,12 @@ variable "mthool_service_token_secret" {
 
 variable "malafat_service_token_secret" {
   description = "MUT-1970 (ADR-557): the id of the EXISTING Secret Manager secret holding Malafat's service token (production: malafat-service-token, created by hand, not by Terraform). Set, it reaches Cloud Run as MALAFAT_SERVICE_TOKEN, opening /partner/v1/MALAFAT/* (the business identity feed). Empty (default) = no token mounted, the Malafat door answers 503 PARTNER_SERVICE_NOT_CONFIGURED."
+  type        = string
+  default     = ""
+}
+
+variable "sondok_service_token_secret" {
+  description = "MUT-1750 (ADR-518): the id of the EXISTING Secret Manager secret holding Sondok's service token (production: sondok-service-token, created by hand, not by Terraform). Set, it reaches Cloud Run as SONDOK_SERVICE_TOKEN, opening /partner/v1/SONDOK/* once partner_apps is on. Empty (default) = no token mounted, that door answers 503 PARTNER_SERVICE_NOT_CONFIGURED."
   type        = string
   default     = ""
 }
