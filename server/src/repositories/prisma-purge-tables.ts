@@ -70,6 +70,10 @@ export const PURGE_PROFILE_TABLES = [
   'customer_reminders',
   // MUT-2006: the history of those reminders, the same way.
   'customer_reminder_log',
+  // MUT-2322: a customer's collection sequences name the customer, so they go first (also ON DELETE CASCADE); the
+  // profile's collection policy goes with it.
+  'collection_sequences',
+  'collection_policies',
   'customers',
   'vat_rates',
   'receivables',
@@ -423,6 +427,9 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'customer_reminders.remindedByUserId',
   // MUT-2006: who sent a reminder; a plain id.
   'customer_reminder_log.remindedByUserId',
+  // MUT-2322: who started a collection sequence, who last changed the collection policy; plain ids.
+  'collection_sequences.startedByUserId',
+  'collection_policies.updatedByUserId',
   // MUT-1472: who added a card or bank account; a plain id.
   'payment_accounts.createdByUserId',
   // MUT-2007: who saved an item; a plain id.

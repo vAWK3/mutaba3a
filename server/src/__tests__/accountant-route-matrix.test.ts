@@ -50,6 +50,10 @@ const ALLOWED_GETS = [
   'GET /v1/customers/{customerId}/statement',
   // MUT-2274: the ways to pay chosen for a customer (account number masked for the accountant).
   'GET /v1/customers/{customerId}/pay-methods',
+  // MUT-2322 (COLLECTIONS): an accountant reads a customer's collections, the list and the policy (customers:read).
+  'GET /v1/collections',
+  'GET /v1/collections/policy',
+  'GET /v1/customers/{customerId}/collections',
   'GET /v1/expense-categories',
   'GET /v1/expense-groups',
   'GET /v1/expense-groups/{groupId}',
@@ -216,7 +220,7 @@ const call = (op: Operation, query = '') =>
 beforeAll(async () => {
   storage = new MemoryAttachmentStorage();
   // MUT-507: the invoice inbox is mounted (INVOICE_INBOX, on the OCR reader), so its routes are walked too: never an accountant's.
-  h = issuingHarness({ howToPay: true, businessPapers: true, repeatDocuments: true, savedItems: true, cheques: true, supplierCredits: true, linkedPapers: true, vatAtRisk: true, reviewInbox: true, booksCheck: { fx: null }, receiptsLibrary: true, attachments: storage, periodDownloads: true, receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } }, invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true }, invoiceCopies: true, taxAuthority: { client: new FakeTaxAuthority(), box: new TokenBox('matrix-secret-with-at-least-32-characters'), stateSecret: 'matrix-state', accountingSoftwareNumber: 987654321 } });
+  h = issuingHarness({ customerReminders: true, collections: true, howToPay: true, businessPapers: true, repeatDocuments: true, savedItems: true, cheques: true, supplierCredits: true, linkedPapers: true, vatAtRisk: true, reviewInbox: true, booksCheck: { fx: null }, receiptsLibrary: true, attachments: storage, periodDownloads: true, receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } }, invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true }, invoiceCopies: true, taxAuthority: { client: new FakeTaxAuthority(), box: new TokenBox('matrix-secret-with-at-least-32-characters'), stateSecret: 'matrix-state', accountingSoftwareNumber: 987654321 } });
   owner = await person(h, { displayName: 'Basel Sader' });
   profileId = await businessOf(h, owner, 'Sader Studio');
   const other = await businessOf(h, owner, 'Other Studio');

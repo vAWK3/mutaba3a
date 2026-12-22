@@ -186,6 +186,9 @@ describe('STORE_ACCESS', () => {
       'businessPapers.purgeOld',
       'businessPapers.recordLinkOpen',
       'chequeIntakes.create',
+      // MUT-2322: the daily collections run reads every profile's open sequences and the auto-start profiles, unguarded.
+      'collectionPolicies.autoStartProfiles',
+      'collectionSequences.listOpen',
       // MUT-1112: the operator's anonymous consent counts.
       'consents.counts',
       // MUT-1002: the daily check-in sweep (unguarded store).

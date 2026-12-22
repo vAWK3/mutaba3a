@@ -1,5 +1,5 @@
 {
-  "version": "2.220.0",
+  "version": "2.221.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -3056,7 +3056,7 @@
       "emitters": ["ios", "android"],
       "description": "MUT-2043 (contract 2.172.0): a Needs you card was on screen, once per card id per day (not per render).",
       "properties": {
-        "type": { "type": "enum", "values": ["vat_period_due", "accountant_request", "business_details_missing", "to_issue", "overdue_owed", "needs_receipt", "cheque_to_clear", "cheque_received_to_clear", "bill_due", "books_check"], "description": "The card's type." },
+        "type": { "type": "enum", "values": ["vat_period_due", "accountant_request", "business_details_missing", "to_issue", "overdue_owed", "collection_step_due", "needs_receipt", "cheque_to_clear", "cheque_received_to_clear", "bill_due", "books_check"], "description": "The card's type. MUT-2322 (contract 2.221.0): collection_step_due, behind COLLECTIONS." },
         "rank": { "type": "integer", "description": "Its position in Needs you, from 1." }
       }
     },
@@ -3064,7 +3064,7 @@
       "emitters": ["ios", "android"],
       "description": "MUT-2043 (contract 2.172.0): the person acted on a Needs you card (its button or the card). Never a name, number or amount.",
       "properties": {
-        "type": { "type": "enum", "values": ["vat_period_due", "accountant_request", "business_details_missing", "to_issue", "overdue_owed", "needs_receipt", "cheque_to_clear", "cheque_received_to_clear", "bill_due", "books_check"], "description": "The card's type." },
+        "type": { "type": "enum", "values": ["vat_period_due", "accountant_request", "business_details_missing", "to_issue", "overdue_owed", "collection_step_due", "needs_receipt", "cheque_to_clear", "cheque_received_to_clear", "bill_due", "books_check"], "description": "The card's type. MUT-2322 (contract 2.221.0): collection_step_due, behind COLLECTIONS." },
         "rank": { "type": "integer", "description": "Its position in Needs you, from 1." }
       }
     },
@@ -3315,6 +3315,52 @@
         "days_late_bucket": { "type": "enum", "values": ["d1_7", "d8_30", "d31_90", "d91_plus"], "description": "The oldest listed item's days late." },
         "is_repeat": { "type": "boolean", "description": "The customer had been reminded in this currency before." },
         "has_pay_methods": { "type": "boolean", "description": "MUT-2274 (contract 2.205.0): the statement link the reminder carries shows at least one way to pay. MUT-2275 (contract 2.210.0): read from what the send stored on the link, so this send's ticks count; false while HOW_TO_PAY is off." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "collection_sequence_started": {
+      "description": "MUT-2322 (contract 2.221.0, epic MUT-2321): the API started a collection sequence for a customer in one currency, only from a production API (ADR-236), elsewhere a log line. No person profile; never the customer, an amount or a date.",
+      "properties": {
+        "trigger": { "type": "enum", "values": ["owner", "auto"], "description": "A person started it, or the daily run did where the profile turned auto start on." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "collection_sequence_paused": {
+      "description": "MUT-2322 (contract 2.221.0): a person paused a collection (or a logged contact with a promise did). The too-pushy signal.",
+      "properties": {
+        "reason": { "type": "enum", "values": ["disputed", "promised", "payment_plan", "other"], "description": "Why." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "collection_sequence_resumed": {
+      "description": "MUT-2322 (contract 2.221.0): a paused collection runs again.",
+      "properties": {
+        "by": { "type": "enum", "values": ["owner", "promise_lapsed"], "description": "A person resumed it, or the daily run did the day after a promise." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "collection_sequence_ended": {
+      "description": "MUT-2322 (contract 2.221.0): a collection ended. Days from start to payment come from pairing it with collection_sequence_started in PostHog, never from a date here.",
+      "properties": {
+        "reason": { "type": "enum", "values": ["paid", "stopped", "case", "customer_archived"], "description": "paid: nothing is overdue any more (paid, credited or written off)." },
+        "stage_reached": { "type": "enum", "values": ["none", "friendly", "firm", "final", "prelegal"], "description": "The furthest step sent." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "collection_step_sent": {
+      "description": "MUT-2322 (contract 2.221.0): a reminder recorded as a collection step. The person sends it from their own app; the server never does.",
+      "properties": {
+        "stage": { "type": "enum", "values": ["friendly", "firm", "final", "prelegal"], "description": "The step." },
+        "channel": { "type": "enum", "values": ["whatsapp", "email", "copy", "document_email"], "description": "How it went out." },
+        "days_late_bucket": { "type": "enum", "values": ["d1_7", "d8_30", "d31_90", "d91_plus"], "description": "The oldest listed item's days late." },
+        "is_manual_remind": { "type": "boolean", "description": "A Remind that did not name the step, sent while it was due (it counts as the step)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "collection_attempt_logged": {
+      "description": "MUT-2322 (contract 2.221.0): a person logged a contact with a late customer by hand. Never what was said.",
+      "properties": {
+        "channel": { "type": "enum", "values": ["phone_call", "in_person", "letter"], "description": "How." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },

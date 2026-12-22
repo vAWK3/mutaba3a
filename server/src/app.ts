@@ -70,6 +70,8 @@ import { ME_DAILY_CHECKIN_ORGANIZATION_INDEPENDENT_ROUTES, meDailyCheckinRoutes 
 import { dailyCheckinSweepRoutes } from './routes/daily-checkin-sweep.js';
 import type { DailyCheckinUnsubscribe } from './reminders/daily-checkin-mail.js';
 import { vatPeriodSweepRoutes } from './routes/vat-period-sweep.js';
+import { collectionRoutes } from './routes/collections.js';
+import { collectionsSweepRoutes } from './routes/collections-sweep.js';
 import { ACCOUNTANT_MESSAGE_ENDPOINTS, ACCOUNTANT_MESSAGE_ORGANIZATION_INDEPENDENT_ROUTES, accountantMessageRoutes } from './routes/accountant-message-templates.js';
 import { ACCOUNTANT_MESSAGE_SEND_ENDPOINTS, ACCOUNTANT_MESSAGE_SEND_ORGANIZATION_INDEPENDENT_ROUTES, accountantMessageSendRoutes } from './routes/accountant-messages.js';
 import { runWithScanFlag } from './attachments/scan/flag.js';
@@ -774,6 +776,8 @@ export interface AppDependencies {
   iqrReader?: boolean;
   /** MUT-2274 (HOW_TO_PAY): ways to pay for everyone; off, only where the profile's owner holds the `how_to_pay` grant. Absent = off. */
   howToPay?: boolean;
+  /** MUT-2322 (COLLECTIONS): Collections' routes, Home's step card and the daily run. Absent = off. */
+  collections?: boolean;
   /** MUT-1662 (WRITE_OFF, ADR-537): Won't be paid. Absent = ON (the default); false: its routes answer 404 before authentication and /v1/me never names `write_off`. */
   writeOff?: boolean;
   /**
@@ -999,7 +1003,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.510.0-mut2330';
+export const API_VERSION = '1.511.0-mut2322';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1030,7 +1034,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const accountantRequestsOn = Boolean(deps.accountantRequests && accountantAccess);
   // MUT-2088: the one test for "statements are on" (the routes, To review's source and Home's schedule).
   const statementsOn = Boolean(deps.bankStatements && deps.receiptReading && deps.attachments);
-  const { app } = createApiShell({ now, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, agentAccessForAll: deps.agentAccessForAll ?? false, malafatFirmIssuing: deps.malafatFirmIssuing ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), passkeyService: deps.passkeyService ?? null, serverEventSink: deps.serverEvents ?? loggedServerEvents(deps.logger), teamProfiles: deps.teamProfiles ?? null, maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), form101: Boolean(deps.payroll?.form101), form101SignInApp: Boolean(deps.payroll?.form101) && deps.payroll?.form101Signing?.kind === 'inApp', clientIdentity: Boolean(deps.clientIdentity), booksCheck: Boolean(deps.booksCheck), moments: deps.moments?.engine ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off', invoiceCopies: invoiceCopiesOn, supportDesk: deps.supportDesk ?? false, projectsV2: deps.projectsV2 ?? false, documentActions: deps.documentActions ?? false, documentSend: deps.documentSend ?? false, documentSms: Boolean(deps.documentSend && deps.documentSms), cheques: deps.cheques ?? false, supplierCredits: deps.supplierCredits ?? false, quotes: deps.quotes ?? false, writeOff: deps.writeOff ?? true, paymentLines: deps.paymentLines ?? false, documentLook: deps.documentLookV2 ?? false, pageLayout: Boolean(deps.pageLayout && deps.documentLookV2), accountantThreads: accountantThreadsOn, accountantOffice: deps.accountantOffice ?? false, accountantWrite: deps.accountantWrite ?? false, accountantRequests: accountantRequestsOn, reviewInbox: deps.reviewInbox ?? false, businessDetails: deps.businessDetails ?? false, taxDetailsRequired: deps.taxDetailsRequired ?? false, sectionTools: deps.sectionTools ?? false, businessTerms: deps.businessTerms ?? false, withholdingTax: deps.withholdingTax ?? false, customerFirstStrict: deps.customerFirstStrict ?? false, businessHome: deps.businessHome ?? false, statements: statementsOn, issueFirst: deps.issueFirst ?? false, documentFlow: deps.documentFlow ?? false, deliveryNotes: deps.deliveryNotes ?? false, linkedPapers: deps.linkedPapers ?? false, categorySetup: deps.categorySetup ?? false, savedItems: deps.savedItems ?? false, customerReminders: deps.customerReminders ?? false, quoteAccept: deps.quoteAccept ?? false, businessPapers: deps.businessPapers ?? false, repeatDocuments: deps.repeatDocuments ?? false, contactImport: deps.contactImport ?? false, listExport: deps.listExport ?? false, issuedIqr: deps.issuedIqr ?? false, howToPay: deps.howToPay ?? false, oneBusinessIdentity: Boolean(deps.oneBusinessIdentity && deps.clientIdentity), accountantPlan, partnerProgram: partnerProgram.on });
+  const { app } = createApiShell({ now, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, agentAccessForAll: deps.agentAccessForAll ?? false, malafatFirmIssuing: deps.malafatFirmIssuing ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), passkeyService: deps.passkeyService ?? null, serverEventSink: deps.serverEvents ?? loggedServerEvents(deps.logger), teamProfiles: deps.teamProfiles ?? null, maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), form101: Boolean(deps.payroll?.form101), form101SignInApp: Boolean(deps.payroll?.form101) && deps.payroll?.form101Signing?.kind === 'inApp', clientIdentity: Boolean(deps.clientIdentity), booksCheck: Boolean(deps.booksCheck), moments: deps.moments?.engine ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off', invoiceCopies: invoiceCopiesOn, supportDesk: deps.supportDesk ?? false, projectsV2: deps.projectsV2 ?? false, documentActions: deps.documentActions ?? false, documentSend: deps.documentSend ?? false, documentSms: Boolean(deps.documentSend && deps.documentSms), cheques: deps.cheques ?? false, supplierCredits: deps.supplierCredits ?? false, quotes: deps.quotes ?? false, writeOff: deps.writeOff ?? true, paymentLines: deps.paymentLines ?? false, documentLook: deps.documentLookV2 ?? false, pageLayout: Boolean(deps.pageLayout && deps.documentLookV2), accountantThreads: accountantThreadsOn, accountantOffice: deps.accountantOffice ?? false, accountantWrite: deps.accountantWrite ?? false, accountantRequests: accountantRequestsOn, reviewInbox: deps.reviewInbox ?? false, businessDetails: deps.businessDetails ?? false, taxDetailsRequired: deps.taxDetailsRequired ?? false, sectionTools: deps.sectionTools ?? false, businessTerms: deps.businessTerms ?? false, withholdingTax: deps.withholdingTax ?? false, customerFirstStrict: deps.customerFirstStrict ?? false, businessHome: deps.businessHome ?? false, statements: statementsOn, issueFirst: deps.issueFirst ?? false, documentFlow: deps.documentFlow ?? false, deliveryNotes: deps.deliveryNotes ?? false, linkedPapers: deps.linkedPapers ?? false, categorySetup: deps.categorySetup ?? false, savedItems: deps.savedItems ?? false, customerReminders: deps.customerReminders ?? false, quoteAccept: deps.quoteAccept ?? false, businessPapers: deps.businessPapers ?? false, repeatDocuments: deps.repeatDocuments ?? false, contactImport: deps.contactImport ?? false, listExport: deps.listExport ?? false, issuedIqr: deps.issuedIqr ?? false, howToPay: deps.howToPay ?? false, collections: deps.collections ?? false, oneBusinessIdentity: Boolean(deps.oneBusinessIdentity && deps.clientIdentity), accountantPlan, partnerProgram: partnerProgram.on });
   // MUT-1224: one switch cache per instance, shared by the arbiter and the operator's switch (a change here is seen at once).
   const momentSettings = deps.moments ?? MOMENTS_OFF;
   const supportEvents = deps.supportEvents ?? loggedSupportEvents(deps.logger);
@@ -1506,6 +1510,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const portalRouteDeps: PortalRouteDependencies = {
     store,
     identityVault: clientIdentityVault,
+    // MUT-2322: archiving a customer ends its collections, with their events.
+    serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger),
     attachments: { storage: deps.attachments ?? null, urlTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900, scanning: scanOn },
     fxRates: deps.fxRates ?? null,
     terms,
@@ -1602,6 +1608,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       events: deps.serverEvents ?? loggedServerEvents(deps.logger),
     }),
   );
+  // MUT-2322 (COLLECTIONS): the policy, sequences, the next step and the contact log.
+  app.route('/', collectionRoutes({ store, events: deps.serverEvents ?? loggedServerEvents(deps.logger) }));
   // MUT-2010 (QUOTE_ACCEPT): a quote's public link and its acceptance. Hosted only (no quotes signed out), so outside
   // PORTAL_ROUTES; the public page reads on the base store, like the statement links' visitor routes.
   app.route(
@@ -1930,6 +1938,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       enabled: deps.reminders?.dailyCheckin ?? false,
     }),
   );
+  // MUT-2322: the daily collections run (COLLECTIONS).
+  app.route('/', collectionsSweepRoutes({ store: deps.store, events: deps.serverEvents ?? loggedServerEvents(deps.logger), logger: deps.logger, enabled: deps.collections ?? false }));
   app.route('/', vatPeriodSweepRoutes({ store: deps.store, mailer, logger: deps.logger, settings: sessions, enabled: deps.vatPeriodReminders ?? false }));
   // MUT-950: the plan limits through the admin token (the portal's operator console, MUT-951, calls the same action).
   app.route('/', adminPlanLimitsRoutes(store, { logger: deps.logger }));

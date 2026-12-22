@@ -1,4 +1,6 @@
 import type { Context } from 'hono';
+import type { ServerEvents } from '../analytics/server-events.js';
+import { endArchivedCollections } from '../collections/sequences.js';
 import { featureOn } from '../feature-grants.js';
 import { remindedFieldOf } from '../reminders/customer-reminder.js';
 import { isCountryCode } from '../countries.js';
@@ -112,7 +114,7 @@ function clientBookField(books: ReadonlyMap<string, string>, id: string): { clie
   return profileId ? { clientBook: { profileId } } : {};
 }
 
-export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
+export function customerRoutes(store: LedgerStore, events?: ServerEvents): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
 
   app.openapi(
@@ -356,6 +358,8 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         entityId: archived.id,
         requestId: c.get('requestId'),
       });
+      // MUT-2322: chasing an archived customer ends (CUSTOMER_ARCHIVED); the daily run catches any this misses.
+      if (events) await endArchivedCollections({ store, events, organization, userId: null, requestId: c.get('requestId'), at: c.get('now')() }, archived.id);
       return c.json(serializeCustomer(archived, refs.get(archived.id)), 200);
     },
   );

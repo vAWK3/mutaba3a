@@ -452,6 +452,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.219.0': '41484d8d7e5d90c6211b39df8bddf711f762e9d1cfd01245b1cd425701ede653',
   // MUT-2318 (epic MUT-2316, ADR-724): sign_in_method_chosen (method, again) and signup_submitted (marketing_opt_in) on the portal and the phone; serverEvents marketing_email_consent_changed (choice, source, surface). The phone's fixture must carry the same bytes.
   '2.220.0': '35d793e4878fa877c80991461f4f4f048a0d2caf6bf7808d9e549014189509ac',
+  // MUT-2322 (epic MUT-2321): serverEvents collection_sequence_started (trigger), collection_sequence_paused (reason), collection_sequence_resumed (by), collection_sequence_ended (reason, stage_reached), collection_step_sent (stage, channel, days_late_bucket, is_manual_remind), collection_attempt_logged (channel); home_card_shown and home_card_tapped gain type collection_step_due. The phone's fixture must carry the same bytes.
+  '2.221.0': 'edef6d0fd91860be26cf829b41c5a3bb64b141b1cf5d5e1b83b048112f5b68d4',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

@@ -1,4 +1,5 @@
 import { compareIsoDates, type IsoDate } from '../dates.js';
+import { outstandingMinorOf } from '../money/outstanding.js';
 import { itemStatus, type ItemStatus } from '../agreements/status.js';
 
 /**
@@ -55,9 +56,9 @@ export interface ValidatedAllocations {
   unallocatedMinor: bigint;
 }
 
-/** What is still owed on a receivable: gross − paid − credited. */
+/** What is still owed on a receivable (MUT-2322: the one definition, money/outstanding.ts). */
 export function outstandingOf(r: Pick<AllocatableReceivable, 'grossMinor' | 'paidMinor' | 'creditedMinor' | 'writtenOffMinor'>): bigint {
-  return r.grossMinor - r.paidMinor - r.creditedMinor - (r.writtenOffMinor ?? 0n);
+  return outstandingMinorOf(r);
 }
 
 /** Receivables a payment of this customer and currency may be allocated to, oldest due first. */

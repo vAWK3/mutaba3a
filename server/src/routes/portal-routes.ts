@@ -1,4 +1,5 @@
 import type { SealedIdVault } from '../pii/sealed-id.js';
+import type { ServerEvents } from '../analytics/server-events.js';
 import { issuedDocumentNoteRoutes } from './issued-document-notes.js';
 import { issuedPaperRoutes } from './issued-papers.js';
 import { paperLinkRoutes } from './paper-links.js';
@@ -94,10 +95,12 @@ export interface PortalRouteDependencies {
   representativeRates?: { url: string; timeoutMs: number } | null;
   /** MUT-1962 (ADR-554): opens the profile's sealed ID number where the issuer copy needs it (hosted; absent signed out, where ONE_BUSINESS_IDENTITY is off). */
   identityVault?: SealedIdVault | null;
+  /** MUT-2322: the API's own events (archiving a customer ends its collections). Absent signed out, which has no collections. */
+  serverEvents?: ServerEvents;
 }
 
 export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => OpenAPIHono<AppEnv>> = [
-  (deps) => customerRoutes(deps.store),
+  (deps) => customerRoutes(deps.store, deps.serverEvents),
   (deps) => projectRoutes(deps.store),
   // MUT-1456 (ADR-475): put entries on a project, or take them off.
   (deps) => projectEntryRoutes(deps.store),

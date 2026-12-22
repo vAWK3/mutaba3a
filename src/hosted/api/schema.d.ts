@@ -1061,7 +1061,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in from a native app with an emailed code (returns a bearer token) (MUT-618); finishes Create an account (MUT-1044)
-         * @description Send the address and the 6-digit code from POST /v1/device-sign-in-codes. The same IP budget, throttle and lockout as the password sign-in; the session is not step-up stamped. MUT-1044 (ADR-378): a code a create ask mailed to an address with no account creates the account here (ACTIVE on Starter, the address verified, no terms recorded: GET /v1/me asks for them as for anyone whose terms are due), at most 3 a day per client address; `defaultCurrency` and `timezone` set its personal profile (ILS and Asia/Jerusalem when absent). `referred` is in the answer only then, and only while the partner program is on.
+         * @description Send the address and the 6-digit code from POST /v1/device-sign-in-codes. The same IP budget, throttle and lockout as the password sign-in; the session is not step-up stamped. MUT-1044 (ADR-378): a code a create ask mailed to an address with no account creates the account here (ACTIVE on Starter, the address verified), at most 3 a day per client address; `defaultCurrency` and `timezone` set its personal profile (ILS and Asia/Jerusalem when absent). `referred` is in the answer only then, and only while the partner program is on. MUT-2330 (ADR-724): when the ask carried the sign-up screen's `consent`, the terms it named (if still current) are recorded with the account (surface phone, client release from X-App-Build) and marketing_email as ticked (surface from X-App-Platform); otherwise no terms are recorded and GET /v1/me asks for them as for anyone whose terms are due.
          */
         post: {
             parameters: {
@@ -3003,8 +3003,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Email me a sign-in code, from the phone app (same answer for every address) (MUT-618); with partnerCode, Create an account (MUT-1044)
-         * @description As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen's budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with. MUT-1045 (ADR-378 §9): with DEVICE_SIGNUP_CAPTCHA on, a create ask also needs `turnstileToken` (action device-signup, from the portal's /device-check page), checked before any budget is spent (403 CHECK_FAILED). A sign-in ask never needs it.
+         * Email me a sign-in code, from the phone app (same answer for every address) (MUT-618); with partnerCode (MUT-1044) or consent (MUT-2330), Create an account
+         * @description As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen's budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with. MUT-1045 (ADR-378 §9): with DEVICE_SIGNUP_CAPTCHA on, a create ask also needs `turnstileToken` (action device-signup, from the portal's /device-check page), checked before any budget is spent (403 CHECK_FAILED). A sign-in ask never needs it. MUT-2330 (ADR-724): `consent` without `partnerCode` is the phone's own sign-up: while DEVICE_SIGNUP is open it is a create ask under every guard above (captcha, the 5-a-day network budget, the domain screen, the per-domain and server-wide mail caps, the floor), and the code it mails creates the account at POST /v1/device-sessions/code with the terms and the marketing answer recorded. An address that has an account gets its ordinary sign-in code and the consent is ignored. A `consent.termsVersion` that is not the current terms is 409 TERMS_VERSION_STALE, whatever the address. DEVICE_SIGNUP closed: the ask is a plain sign-in ask.
          */
         post: {
             parameters: {
@@ -10743,7 +10743,7 @@ export interface paths {
         };
         /**
          * The business Home: what needs the person, the newest documents and the accountant (MUT-2043)
-         * @description BUSINESS_HOME only (404 off). Needs you: up to 8 cards, ranked overdue → due (within 7 days) → open → nudge, then by days late or soonest, then a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type, the rest counted in `overflow`; nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. `statements` is null where statements are off. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`.
+         * @description BUSINESS_HOME only (404 off). Needs you: up to 8 cards, ranked overdue → due (within 7 days) → open → nudge, then by days late or soonest, then a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, collection_step_due, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type, the rest counted in `overflow`; nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. `statements` is null where statements are off. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`.
          */
         get: {
             parameters: {
@@ -38503,6 +38503,818 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/collections/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The profile’s collection steps and spacing, over its country’s defaults (MUT-2322)
+         * @description Everyone on the profile reads it, accountants too. 404 while COLLECTIONS is off; 404 NOT_A_BUSINESS_PROFILE; 404 COLLECTIONS_NOT_AVAILABLE where the country has no collection rules.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The policy */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CollectionPolicy"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Replace the profile’s collection steps, spacing and auto start (MUT-2322, If-Match)
+         * @description Owners and co-owners (403 ROLE_NOT_PERMITTED otherwise). Null fields go back to the defaults. 422 STAGES_INVALID (order, each once, offsets rising). 409 VERSION_MISMATCH. Sequences already running take the new steps from their next one.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PutCollectionPolicyRequest"];
+                };
+            };
+            responses: {
+                /** @description The policy now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CollectionPolicy"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The profile’s collections: steps due, active or paused (MUT-2322)
+         * @description One row per customer and currency, oldest started first, no amounts. `due` may return fewer rows than `limit` with a `nextCursor`: keep reading. Everyone on the profile reads it, accountants too.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description due: active with a step due today or earlier (the default); active; paused. */
+                    state?: "due" | "active" | "paused";
+                    limit?: number | null;
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The rows */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CollectionList"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customerId}/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A customer’s collections, per currency: what is overdue, the sequence, its next step and the contact log (MUT-2322)
+         * @description Every currency with something overdue or an open sequence. Never a message. Everyone on the profile reads it, accountants too.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    customerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The customer’s collections */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CustomerCollections"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customerId}/collections/{currency}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start chasing a late customer in one currency (MUT-2322)
+         * @description Counts the steps from the oldest overdue due day. 409 NOTHING_OVERDUE; 409 SEQUENCE_EXISTS (one open per customer and currency; `details.sequenceId`). Owners, co-owners and bookkeepers.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    customerId: string;
+                    currency: components["schemas"]["Currency"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CollectionSequence"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customerId}/collections/{currency}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause a collection: disputed, promised by a day, a payment plan, or another reason (MUT-2322)
+         * @description PROMISED needs `promisedOn` (after today, within 180 days): the daily run resumes it the day after, counting from that day. Other reasons stay paused until a person resumes. 404 NO_SEQUENCE; 409 SEQUENCE_NOT_ACTIVE; 409 VERSION_MISMATCH with a stale If-Match. Owners, co-owners and bookkeepers.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The `version` you read; a stale one is 409 VERSION_MISMATCH. Optional. */
+                    "if-match"?: string;
+                };
+                path: {
+                    customerId: string;
+                    currency: components["schemas"]["Currency"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PauseCollectionRequest"];
+                };
+            };
+            responses: {
+                /** @description The sequence now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CollectionSequence"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customerId}/collections/{currency}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume a paused collection (MUT-2322)
+         * @description From the next step not yet sent. 404 NO_SEQUENCE; 409 SEQUENCE_NOT_PAUSED; 409 VERSION_MISMATCH. Owners, co-owners and bookkeepers.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The `version` you read; a stale one is 409 VERSION_MISMATCH. Optional. */
+                    "if-match"?: string;
+                };
+                path: {
+                    customerId: string;
+                    currency: components["schemas"]["Currency"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The sequence now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CollectionSequence"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customerId}/collections/{currency}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop chasing a customer in one currency (MUT-2322)
+         * @description Ends the sequence (STOPPED); a new one can be started later. 404 NO_SEQUENCE; 409 VERSION_MISMATCH. Owners, co-owners and bookkeepers.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The `version` you read; a stale one is 409 VERSION_MISMATCH. Optional. */
+                    "if-match"?: string;
+                };
+                path: {
+                    customerId: string;
+                    currency: components["schemas"]["Currency"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The sequence now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CollectionSequence"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/{customerId}/contact-attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log a call, a meeting or a letter with a late customer (MUT-2322)
+         * @description One contact-log row (who, when, channel, currency; never what was said). While a step is due it counts as that step (or the one named in `stage`, which must be the next: 409 STAGE_NOT_NEXT). `promisedOn` pauses the active sequence until that day. Undo today’s through POST /v1/customer-reminders/{reminderId}/undo within 10 seconds. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    customerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ContactAttemptRequest"];
+                };
+            };
+            responses: {
+                /** @description Logged */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContactAttemptRecorded"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/issued-documents/{documentId}/accept-link": {
         parameters: {
             query?: never;
@@ -57190,6 +58002,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/v1/collections/sweep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Daily: end paid collections, resume lapsed promises, auto start where a profile asked (Cloud Scheduler)
+         * @description A sequence with nothing overdue ends PAID; one whose customer was archived ends CUSTOMER_ARCHIVED; a promise whose day passed resumes counting from it; where a profile turned auto start on, each late customer and currency without a sequence (or whose last one ended PAID) gets one. Every write is at the version read: a second run the same day does nothing more. No push, no mail.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The run’s counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CollectionsSweepSummary"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The feature is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description JOBS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/v1/vat-periods/sweep": {
         parameters: {
             query?: never;
@@ -75394,7 +76272,7 @@ export interface components {
             /** @description Stable for the same thing across reads (type and subject): count `home_card_shown` once a day by it. */
             id: string;
             /** @enum {string} */
-            type: "vat_period_due" | "accountant_request" | "business_details_missing" | "to_issue" | "overdue_owed" | "needs_receipt" | "cheque_to_clear" | "cheque_received_to_clear" | "bill_due" | "books_check" | "nudge_business_details" | "nudge_first_document" | "nudge_first_receipt";
+            type: "vat_period_due" | "accountant_request" | "business_details_missing" | "to_issue" | "overdue_owed" | "collection_step_due" | "needs_receipt" | "cheque_to_clear" | "cheque_received_to_clear" | "bill_due" | "books_check" | "nudge_business_details" | "nudge_first_document" | "nudge_first_receipt";
             rank: number;
             /** @enum {string} */
             urgency: "overdue" | "due" | "open" | "nudge";
@@ -83852,6 +84730,17 @@ export interface components {
             payMethodsSource?: "request" | "customer" | "business" | "none";
             /** @description MUT-2275. The ways to pay this send would show (this send’s ticks, else the customer’s, else the business’s), in the business’s order. Absent while HOW_TO_PAY is off and on personal profiles. Non-empty: the message gains its one “View and pay” line. */
             payMethodIds?: string[];
+            /**
+             * @description MUT-2322 (COLLECTIONS). The collection step this send would record (the one asked for, or the one due); null: a plain reminder. Absent while COLLECTIONS is off.
+             * @enum {string|null}
+             */
+            stage?: "friendly" | "firm" | "final" | "prelegal" | null;
+            /** Format: uuid */
+            sequenceId?: string | null;
+            /** @description MUT-2322. The pay-by day the step’s message names (final and pre-legal); null otherwise. */
+            deadlineOn?: string | null;
+            /** @description MUT-2322. True inside the profile’s quiet hours (its zone): the client asks before handing the message off. Absent while COLLECTIONS is off. */
+            quietNow?: boolean;
         };
         OwnerPayMethod: {
             /** Format: uuid */
@@ -83865,6 +84754,16 @@ export interface components {
             payee?: string | null;
         };
         CustomerReminderDraftRequest: {
+            /**
+             * @description MUT-2322 (COLLECTIONS). The collection step this send is: it must be the sequence’s next one (409 STAGE_NOT_NEXT). Absent: a step that is due is recorded anyway.
+             * @enum {string}
+             */
+            stage?: "friendly" | "firm" | "final" | "prelegal";
+            /**
+             * Format: uuid
+             * @description MUT-2322 (COLLECTIONS). The active sequence the client read; 409 SEQUENCE_NOT_ACTIVE when it is not the open active one.
+             */
+            sequenceId?: string;
             currency: components["schemas"]["Currency"];
             /**
              * @description The language of the message and of the statement link the draft makes. Default: ar.
@@ -83879,8 +84778,23 @@ export interface components {
             id: string;
             /** Format: date-time */
             remindedAt: string;
+            /**
+             * @description MUT-2322. The collection step recorded; null: a plain reminder. Absent while COLLECTIONS is off.
+             * @enum {string|null}
+             */
+            stage?: "friendly" | "firm" | "final" | "prelegal" | null;
         };
         CustomerReminderRecordRequest: {
+            /**
+             * @description MUT-2322 (COLLECTIONS). The collection step this send is: it must be the sequence’s next one (409 STAGE_NOT_NEXT). Absent: a step that is due is recorded anyway.
+             * @enum {string}
+             */
+            stage?: "friendly" | "firm" | "final" | "prelegal";
+            /**
+             * Format: uuid
+             * @description MUT-2322 (COLLECTIONS). The active sequence the client read; 409 SEQUENCE_NOT_ACTIVE when it is not the open active one.
+             */
+            sequenceId?: string;
             currency: components["schemas"]["Currency"];
             /** @enum {string} */
             channel: "whatsapp" | "email" | "copy" | "document_email";
@@ -83904,6 +84818,157 @@ export interface components {
                 remindedAt: string;
                 count: number;
             }[];
+        };
+        CollectionPolicy: {
+            /** @description Send it back as If-Match with the next PUT. */
+            version: number;
+            /** @description True when the profile changed something; false = the defaults throughout. */
+            custom: boolean;
+            /** @description Start a sequence by itself for every late customer (the daily run). Off by default. */
+            autoStart: boolean;
+            stages: components["schemas"]["CollectionStageRule"][];
+            minDaysBetweenSteps: number;
+            /** @description The country’s defaults, for Reset. */
+            defaults: {
+                stages: components["schemas"]["CollectionStageRule"][];
+                minDaysBetweenSteps: number;
+            };
+        };
+        CollectionStageRule: {
+            key: components["schemas"]["CollectionStage"];
+            /** @description Days after the anchor (the oldest overdue due day) the step is due. */
+            offsetDays: number;
+            /** @description The pay-by days the step’s message names; null for none. */
+            deadlineDays: number | null;
+        };
+        /** @enum {string} */
+        CollectionStage: "friendly" | "firm" | "final" | "prelegal";
+        PutCollectionPolicyRequest: {
+            autoStart: boolean;
+            /** @description In the order friendly, firm, final, prelegal (any may be left out), offsets rising. Null: the defaults. */
+            stages: components["schemas"]["CollectionStageRule"][] | null;
+            /** @description Null: the default. */
+            minDaysBetweenSteps: number | null;
+        };
+        CollectionList: {
+            items: components["schemas"]["CollectionListItem"][];
+            nextCursor: string | null;
+        };
+        CollectionListItem: {
+            /** Format: uuid */
+            sequenceId: string;
+            /** Format: uuid */
+            customerId: string;
+            customerName: string;
+            currency: components["schemas"]["Currency"];
+            /** @enum {string} */
+            state: "ACTIVE" | "PAUSED";
+            stage: components["schemas"]["CollectionStage"] & unknown;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            dueOn: string | null;
+            /** @enum {string|null} */
+            pauseReason: "DISPUTED" | "PROMISED" | "PAYMENT_PLAN" | "OTHER" | null;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            promisedOn: string | null;
+        };
+        CustomerCollections: {
+            /** Format: uuid */
+            customerId: string;
+            currencies: {
+                currency: components["schemas"]["Currency"];
+                /** @description What is overdue now in this currency, a decimal string. */
+                outstanding: string;
+                overdueCount: number;
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                oldestDueOn: string | null;
+                sequence: components["schemas"]["CollectionSequence"];
+                /** @description Live contacts in this currency: every send and every logged contact. */
+                attempts: number;
+                /** @description The newest 20, newest first. Never the message. */
+                contacts: components["schemas"]["CollectionContact"][];
+            }[];
+        };
+        /** @description The open sequence (or one that ends on this read); null when there is none. */
+        CollectionSequence: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            customerId: string;
+            currency: components["schemas"]["Currency"];
+            /**
+             * @description ENDED with endReason PAID and a null endedAt: nothing is overdue now; the daily run records the end.
+             * @enum {string}
+             */
+            state: "ACTIVE" | "PAUSED" | "ENDED";
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            anchorOn: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** @enum {string} */
+            startedBy: "person" | "auto";
+            /** Format: date-time */
+            pausedAt: string | null;
+            /** @enum {string|null} */
+            pauseReason: "DISPUTED" | "PROMISED" | "PAYMENT_PLAN" | "OTHER" | null;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            promisedOn: string | null;
+            /** Format: date-time */
+            endedAt: string | null;
+            /** @enum {string|null} */
+            endReason: "PAID" | "STOPPED" | "CASE" | "CUSTOMER_ARCHIVED" | null;
+            version: number;
+            nextStep: components["schemas"]["CollectionNextStep"];
+            stepsSent: {
+                stage: components["schemas"]["CollectionStage"];
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                on: string;
+            }[];
+        } | null;
+        CollectionNextStep: {
+            stage: components["schemas"]["CollectionStage"];
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            dueOn: string;
+            /** @description The pay-by day the message names if it goes out today (final and pre-legal). */
+            deadlineOn: string | null;
+            /** @description `dueOn` is today or earlier in the profile’s zone. */
+            due: boolean;
+        } | null;
+        CollectionContact: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            channel: "whatsapp" | "email" | "copy" | "document_email" | "phone_call" | "in_person" | "letter";
+            stage: components["schemas"]["CollectionStage"] & unknown;
+            /** @description A letter sent by registered mail. */
+            registered: boolean | null;
+        };
+        PauseCollectionRequest: {
+            /** @enum {string} */
+            reason: "DISPUTED" | "PROMISED" | "PAYMENT_PLAN" | "OTHER";
+            /** @description PROMISED only, required: the day the customer promised to pay (after today, within 180 days). The sequence resumes the day after it, counting from it. */
+            promisedOn?: string;
+        };
+        ContactAttemptRecorded: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            at: string;
+            stage: components["schemas"]["CollectionStage"] & unknown;
+            sequence: components["schemas"]["CollectionSequence"];
+        };
+        ContactAttemptRequest: {
+            currency: components["schemas"]["Currency"];
+            /** @enum {string} */
+            channel: "phone_call" | "in_person" | "letter";
+            /** @description The day of the contact (default today; up to 30 days back). Only today’s can be undone. */
+            on?: string;
+            /** @description letter only: sent by registered mail. */
+            registered?: boolean;
+            stage?: components["schemas"]["CollectionStage"] & unknown;
+            /** @description The customer promised to pay by this day: the active sequence pauses until it. */
+            promisedOn?: string;
         };
         /** @description MUT-2010: a quote's live public link. Since 1.477.0-mut2005. */
         QuoteLink: {
@@ -88394,6 +89459,12 @@ export interface components {
             skipped: number;
             failed: number;
             incomplete: boolean;
+        };
+        CollectionsSweepSummary: {
+            ended: number;
+            resumed: number;
+            started: number;
+            failed: number;
         };
         VatPeriodSweepSummary: {
             looked: number;

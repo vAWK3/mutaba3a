@@ -12,7 +12,8 @@ const OVERDUE_READ = 500;
 /**
  * MUT-2043 (ADR-630): one card per customer with an Owed past its due day (Owed's own rule: OPEN, due before today in
  * the profile's zone), dated by their oldest. A customer reminded in the last REMINDED_HIDDEN_DAYS days is left out
- * (Basel, 2026-12-16) and comes back on the next day if still unpaid.
+ * (Basel, 2026-12-16) and comes back on the next day if still unpaid. MUT-2322: an Owed in a currency with an open
+ * collection for that customer is left out (its step card is the to-do).
  */
 export async function overdueOwedCards(ctx: HomeContext): Promise<HomeCandidate[]> {
   const { store, organization, today } = ctx;
@@ -21,6 +22,13 @@ export async function overdueOwedCards(ctx: HomeContext): Promise<HomeCandidate[
   for (const r of page.items) {
     if (r.deletedAt || r.dueDate >= today) continue;
     byCustomer.set(r.customerId, [...(byCustomer.get(r.customerId) ?? []), r]);
+  }
+  // MUT-2322: a customer being chased in a currency has its step card instead (no double to-do).
+  const chased = new Set((await ctx.shared.openCollections()).map((q) => `${q.customerId}|${q.currency}`));
+  for (const [customerId, list] of byCustomer) {
+    const left = list.filter((r) => !chased.has(`${r.customerId}|${r.currency}`));
+    if (left.length === 0) byCustomer.delete(customerId);
+    else byCustomer.set(customerId, left);
   }
   if (byCustomer.size === 0) return [];
   const ids = [...byCustomer.keys()];

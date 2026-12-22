@@ -8,6 +8,7 @@ import { homeReceived, type HomeReceived } from './sources/received.js';
 import { businessDetailsCards, toIssueCards } from './sources/issuing.js';
 import { nudgeCards } from './sources/nudges.js';
 import { overdueOwedCards } from './sources/owed.js';
+import { collectionStepCards } from './sources/collections.js';
 import { billCards, booksCheckCards, chequeCards } from './sources/payables.js';
 import { accountantRequestCards, needsReceiptCards, vatPeriodCards } from './sources/period.js';
 import type { HomeCandidate } from './types.js';
@@ -24,6 +25,7 @@ export const NEEDS_YOU_SOURCES: Readonly<Record<string, HomeSource>> = {
   business_details: businessDetailsCards,
   to_issue: toIssueCards,
   overdue_owed: overdueOwedCards,
+  collection_step_due: collectionStepCards,
   needs_receipt: needsReceiptCards,
   cheques: chequeCards,
   bills: billCards,

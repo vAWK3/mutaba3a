@@ -874,6 +874,12 @@ variable "linked_papers" {
   default     = false
 }
 
+variable "collections" {
+  description = "MUT-2322 (epic MUT-2321): sets COLLECTIONS=true: collection sequences, steps through Remind, the contact log, Home's step card and the daily collections run (its Cloud Scheduler job). false (default). Production refuses to start with it on until MUT-2326's lawyer review is recorded in the jurisdiction pack."
+  type        = bool
+  default     = false
+}
+
 variable "how_to_pay" {
   description = "MUT-2274 (epic MUT-2005): sets HOW_TO_PAY=true: ways to pay for everyone (`how_to_pay` in /v1/me, /v1/pay-methods, a customer's choice, `pay` on the public statement page and its beacon). false (default) = only profiles whose owner holds the operator's `how_to_pay` grant."
   type        = bool

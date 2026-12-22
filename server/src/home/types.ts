@@ -4,11 +4,14 @@
  */
 
 /**
+ * MUT-2322: `collection_step_due` (a collection step due for a customer in a currency, COLLECTIONS only) ranks right
+ * after `overdue_owed`, whose card leaves for a customer while that currency has an open collection (no double to-do).
+ *
  * Card types in their tie order (plan amendment 2026-12-16: an accountant waiting on the owner ranks right after VAT).
  * `cheque_to_clear` is a cheque given to a supplier; `cheque_received_to_clear` one received from a customer, still in
  * hand or deposited (Basel, /epic-builder 2026-12-16).
  */
-export const HOME_CARD_TYPES = ['vat_period_due', 'accountant_request', 'business_details_missing', 'to_issue', 'overdue_owed', 'needs_receipt', 'cheque_to_clear', 'cheque_received_to_clear', 'bill_due', 'books_check'] as const;
+export const HOME_CARD_TYPES = ['vat_period_due', 'accountant_request', 'business_details_missing', 'to_issue', 'overdue_owed', 'collection_step_due', 'needs_receipt', 'cheque_to_clear', 'cheque_received_to_clear', 'bill_due', 'books_check'] as const;
 export type HomeCardType = (typeof HOME_CARD_TYPES)[number];
 
 /** Get-started nudges, in their fixed order; shown only when no other card exists. */

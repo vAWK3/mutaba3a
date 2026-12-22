@@ -10,6 +10,7 @@ import type { SupportRepository } from '../support/records.js';
 import type { BooksCheckWindow } from '../books-check/window.js';
 import type { AccountingExportRepository } from '../accounting-export/records.js';
 import type { TaxIdentityRepository } from '../tax-identity/records.js';
+import type { CollectionPolicyRepository, CollectionSequenceRepository, CollectionStage } from '../collections/records.js';
 import type { ClientRecordRepository } from '../client-records/records.js';
 import type { ReceiptAiState } from '../receipts/ai/consent.js';
 import type { ConsentChoice, ConsentSource } from '../consent/rules.js';
@@ -4273,6 +4274,10 @@ export interface LedgerStore {
   documentNotes: IssuedDocumentNoteRepository;
   /** MUT-2043 (ADR-630): when a customer was last reminded to pay, for the business Home's overdue card. */
   customerReminders: CustomerReminderRepository;
+  /** MUT-2322 (epic MUT-2321): a profile's collection policy over the jurisdiction pack's defaults. */
+  collectionPolicies: CollectionPolicyRepository;
+  /** MUT-2322: collection sequences, the owner's decisions per customer and currency (steps are computed from the reminder log). */
+  collectionSequences: CollectionSequenceRepository;
   /** MUT-2083 (ADR-631): the bell's reminder events and request read receipts. */
   notifications: NotificationRepository;
   /** MUT-1740 (ADR-513 d5): Malafat's brand pack for a firm it syncs. */
@@ -12754,15 +12759,24 @@ export interface CustomerReminderRepository {
   record(input: CustomerReminderInput): Promise<CustomerReminderLogRecord | null>;
   /** Marks the row undone when it is the person's own and `at` is within `windowMs` of it; the latest then falls back to the newest one left. False when it can't be. */
   undo(input: { organizationId: string; id: string; userId: string; at: Date; windowMs: number }): Promise<boolean>;
-  /** Newest first, undone rows left out; `currency` narrows. */
+  /** Newest first, undone rows left out; `currency` narrows. Sends only (SENT_REMINDER_CHANNELS). */
   history(organizationId: string, customerId: string, options: { currency?: string; limit: number }): Promise<CustomerReminderLogRecord[]>;
-  /** The latest live reminder per currency of one customer. */
+  /** The latest live reminder per currency of one customer. Sends only (SENT_REMINDER_CHANNELS). */
   lastByCurrency(organizationId: string, customerId: string): Promise<Map<string, CustomerReminderLogRecord>>;
+  /** MUT-2322: every live row of one customer in one currency, oldest first (the contact log the collection engine reads). */
+  logOf(organizationId: string, customerId: string, currency: string): Promise<CustomerReminderLogRecord[]>;
+  /** MUT-2322: the live rows recorded as steps of these sequences, oldest first, by sequence. */
+  stepsOf(organizationId: string, sequenceIds: readonly string[]): Promise<Map<string, CustomerReminderLogRecord[]>>;
 }
 
-/** MUT-2006: how a reminder went out. COPY is the person copying the text; DOCUMENT_EMAIL is the phone Home's older email. */
-export const REMINDER_CHANNELS = ['WHATSAPP', 'EMAIL', 'COPY', 'DOCUMENT_EMAIL'] as const;
+/**
+ * MUT-2006: how a reminder went out. COPY is the person copying the text; DOCUMENT_EMAIL is the phone Home's older email.
+ * MUT-2322: PHONE_CALL, IN_PERSON and LETTER are contacts the person logs by hand (no text, ever).
+ */
+export const REMINDER_CHANNELS = ['WHATSAPP', 'EMAIL', 'COPY', 'DOCUMENT_EMAIL', 'PHONE_CALL', 'IN_PERSON', 'LETTER'] as const;
 export type ReminderChannel = (typeof REMINDER_CHANNELS)[number];
+/** MUT-2322: the channels a reminder is sent through; `history` and `lastByCurrency` read only these (hand-logged contacts are in `logOf`). */
+export const SENT_REMINDER_CHANNELS = ['WHATSAPP', 'EMAIL', 'COPY', 'DOCUMENT_EMAIL'] as const satisfies readonly ReminderChannel[];
 
 export interface CustomerReminderInput {
   organizationId: string;
@@ -12775,6 +12789,11 @@ export interface CustomerReminderInput {
   receivableIds: readonly string[];
   /** MUT-2275: the live link's ways to pay, window and language before this send changed them; Undo puts them back. Absent = the send left the link alone. */
   prevLink?: PrevLinkState | null;
+  /** MUT-2322: the collection sequence this send is a step of, and its stage. Absent = not a step. */
+  sequenceId?: string | null;
+  stage?: CollectionStage | null;
+  /** MUT-2322: a LETTER sent by registered mail. */
+  registered?: boolean | null;
 }
 
 /** MUT-2275: a statement link's pay state before a reminder (a null `payMethodIds` is a link never sent with ways to pay). */
@@ -12795,6 +12814,10 @@ export interface CustomerReminderLogRecord {
   messageLanguage: string;
   remindedAt: Date;
   remindedByUserId: string | null;
+  /** MUT-2322: null for a send that was not a collection step. */
+  sequenceId: string | null;
+  stage: CollectionStage | null;
+  registered: boolean | null;
 }
 
 // ---- MUT-2083 (epic MUT-2041, ADR-631): the bell's own rows --------------------------------------------------------

@@ -42,6 +42,7 @@ import { MemoryBooksCheck } from './memory-books-check.js';
 import { MemoryConsents } from './memory-consents.js';
 import { MemoryStepUp } from './memory-step-up.js';
 import type { BrandPackRecord, BrandPackRepository, BusinessBrandRecord, BusinessBrandRepository, CustomerReminderLogRecord, CustomerReminderRepository, PrevLinkState, FixLinkTemplates, SavedItemRecord, SavedItemRepository, NotificationEventRecord, NotificationRepository } from './ports.js';
+import type { CollectionPolicyRecord, CollectionPolicyRepository, CollectionSequenceRecord, CollectionSequenceRepository } from '../collections/records.js';
 import type { CustomerPayMethodsRecord, CustomerPayMethodsRepository, PayMethodRecord, PayMethodRepository } from './ports.js';
 import type { AccountantClientRequestRecord, AccountantRequestRepository } from './ports.js';
 import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditTarget, SupplierCreditView } from './ports.js';
@@ -405,7 +406,7 @@ import type {
 } from './ports.js';
 import { isGroupMember } from '../expenses/groups.js';
 import { allocationCheckColumns, clearsAllocationCheck } from './allocation-check-columns.js';
-import { SCHEDULE_READS_LIMIT, CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, STATEMENT_CAPTURE_SOURCE, READY_RECEIPT, pickFirstReceipts, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, holdsPrintedOnlyDetails, transferFieldsOf, definedTransferFields, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES } from './ports.js';
+import { SCHEDULE_READS_LIMIT, CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, STATEMENT_CAPTURE_SOURCE, READY_RECEIPT, pickFirstReceipts, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, holdsPrintedOnlyDetails, transferFieldsOf, definedTransferFields, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES, SENT_REMINDER_CHANNELS } from './ports.js';
 import type { ApproveIncomeInvoicesInput, ApproveIncomeInvoicesResult, ExternalEntryKind, InboxApprovalItem, InboxApprovalMade, InboxApprovalRefusal, InboxPaymentFields, IncomeInvoiceApprovalRepository, IncomeInvoiceOutcome } from './ports.js';
 import { isFeature } from '../features.js';
 import { isAutomaticOtherCategory, registrationKey, scoreVendorName, vendorNameKey, VENDOR_NAME_SCAN_CAP } from '../vendors/keys.js';
@@ -573,9 +574,12 @@ function sameSavedItem(a: Pick<SavedItemRecord, 'nameKeys' | 'currency' | 'unitP
   return a.currency === b.currency && a.unitPriceMinor === b.unitPriceMinor && a.nameKeys.some((k) => b.nameKeys.includes(k));
 }
 
+/** MUT-2322: what `history` and `lastByCurrency` read. */
+const SENT: ReadonlySet<string> = new Set(SENT_REMINDER_CHANNELS);
+
 /** MUT-2006: a history row as the port reads it (without the undo mark). */
 function logRecordOf(r: CustomerReminderLogRecord): CustomerReminderLogRecord {
-  return { id: r.id, organizationId: r.organizationId, customerId: r.customerId, currency: r.currency, receivableIds: [...r.receivableIds], channel: r.channel, messageLanguage: r.messageLanguage, remindedAt: r.remindedAt, remindedByUserId: r.remindedByUserId };
+  return { id: r.id, organizationId: r.organizationId, customerId: r.customerId, currency: r.currency, receivableIds: [...r.receivableIds], channel: r.channel, messageLanguage: r.messageLanguage, remindedAt: r.remindedAt, remindedByUserId: r.remindedByUserId, sequenceId: r.sequenceId, stage: r.stage, registered: r.registered };
 }
 
 export class MemoryLedgerStore implements LedgerStore {
@@ -5564,7 +5568,7 @@ export class MemoryLedgerStore implements LedgerStore {
     record: async (input) => {
       const customer = this.custs.get(input.customerId);
       if (!customer || customer.organizationId !== input.organizationId || customer.status !== 'ACTIVE') return null;
-      const row = { id: randomUUID(), organizationId: input.organizationId, customerId: input.customerId, currency: input.currency, receivableIds: [...input.receivableIds], channel: input.channel, messageLanguage: input.messageLanguage, remindedAt: input.at, remindedByUserId: input.userId, undoneAt: null, prevLink: input.prevLink ?? null };
+      const row = { id: randomUUID(), organizationId: input.organizationId, customerId: input.customerId, currency: input.currency, receivableIds: [...input.receivableIds], channel: input.channel, messageLanguage: input.messageLanguage, remindedAt: input.at, remindedByUserId: input.userId, undoneAt: null, prevLink: input.prevLink ?? null, sequenceId: input.sequenceId ?? null, stage: input.stage ?? null, registered: input.registered ?? null };
       this.reminderLog.push(row);
       this.reminded.set(input.customerId, { organizationId: input.organizationId, at: input.at, userId: input.userId });
       return logRecordOf(row);
@@ -5587,15 +5591,29 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     history: async (organizationId, customerId, { currency, limit }) =>
       this.reminderLog
-        .filter((r) => r.organizationId === organizationId && r.customerId === customerId && !r.undoneAt && (!currency || r.currency === currency))
+        .filter((r) => r.organizationId === organizationId && r.customerId === customerId && !r.undoneAt && (!currency || r.currency === currency) && SENT.has(r.channel))
         .sort((a, b) => b.remindedAt.getTime() - a.remindedAt.getTime())
         .slice(0, limit)
         .map((r) => logRecordOf(r)),
     lastByCurrency: async (organizationId, customerId) => {
       const out = new Map<string, CustomerReminderLogRecord>();
       for (const r of [...this.reminderLog].sort((a, b) => b.remindedAt.getTime() - a.remindedAt.getTime())) {
-        if (r.organizationId !== organizationId || r.customerId !== customerId || r.undoneAt || out.has(r.currency)) continue;
+        if (r.organizationId !== organizationId || r.customerId !== customerId || r.undoneAt || out.has(r.currency) || !SENT.has(r.channel)) continue;
         out.set(r.currency, logRecordOf(r));
+      }
+      return out;
+    },
+    logOf: async (organizationId, customerId, currency) =>
+      this.reminderLog
+        .filter((r) => r.organizationId === organizationId && r.customerId === customerId && r.currency === currency && !r.undoneAt)
+        .sort((a, b) => a.remindedAt.getTime() - b.remindedAt.getTime())
+        .map((r) => logRecordOf(r)),
+    stepsOf: async (organizationId, sequenceIds) => {
+      const out = new Map<string, CustomerReminderLogRecord[]>();
+      const wanted = new Set(sequenceIds);
+      for (const r of [...this.reminderLog].sort((a, b) => a.remindedAt.getTime() - b.remindedAt.getTime())) {
+        if (r.organizationId !== organizationId || r.undoneAt || r.sequenceId === null || !wanted.has(r.sequenceId)) continue;
+        out.set(r.sequenceId, [...(out.get(r.sequenceId) ?? []), logRecordOf(r)]);
       }
       return out;
     },
@@ -5613,6 +5631,61 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       return out;
     },
+  };
+
+  /** MUT-2322 (epic MUT-2321): collection policies and sequences. Hosted only, so not in snapshot()/restore() (as ways to pay). */
+  private readonly collectionPolicyMap = new Map<string, CollectionPolicyRecord>();
+  private readonly collectionSequenceMap = new Map<string, CollectionSequenceRecord>();
+  readonly collectionPolicies: CollectionPolicyRepository = {
+    get: async (organizationId) => {
+      const row = this.collectionPolicyMap.get(organizationId);
+      return row ? structuredClone(row) : null;
+    },
+    put: async ({ organizationId, expectedVersion, policy, userId, at }) => {
+      if (!this.orgs.has(organizationId)) return { kind: 'not_found' as const };
+      const current = this.collectionPolicyMap.get(organizationId) ?? null;
+      const version = current?.version ?? 1;
+      const record: CollectionPolicyRecord = { organizationId, ...structuredClone(policy), version: version + 1, updatedAt: at, updatedByUserId: userId };
+      if (version !== expectedVersion) return { kind: 'stale' as const, record: current ? structuredClone(current) : { ...record, version } };
+      this.collectionPolicyMap.set(organizationId, record);
+      return { kind: 'updated' as const, record: structuredClone(record) };
+    },
+    autoStartProfiles: async () => [...this.collectionPolicyMap.values()].filter((p) => p.autoStart).map((p) => p.organizationId).sort(),
+  };
+  readonly collectionSequences: CollectionSequenceRepository = {
+    start: async ({ organizationId, customerId, currency, anchorOn, userId, at }) => {
+      const customer = this.custs.get(customerId);
+      if (!customer || customer.organizationId !== organizationId || customer.status !== 'ACTIVE') return { kind: 'not_found' as const };
+      const open = [...this.collectionSequenceMap.values()].find((q) => q.organizationId === organizationId && q.customerId === customerId && q.currency === currency && q.state !== 'ENDED');
+      if (open) return { kind: 'exists' as const, record: { ...open } };
+      const record: CollectionSequenceRecord = { id: randomUUID(), organizationId, customerId, currency, state: 'ACTIVE', anchorOn, startedAt: at, startedByUserId: userId, pausedAt: null, pauseReason: null, promisedOn: null, endedAt: null, endReason: null, version: 1, createdAt: at, updatedAt: at };
+      this.collectionSequenceMap.set(record.id, record);
+      return { kind: 'created' as const, record: { ...record } };
+    },
+    get: async (organizationId, id) => {
+      const row = this.collectionSequenceMap.get(id);
+      return row && row.organizationId === organizationId ? { ...row } : null;
+    },
+    openOf: async (organizationId, customerId) =>
+      [...this.collectionSequenceMap.values()].filter((q) => q.organizationId === organizationId && q.customerId === customerId && q.state !== 'ENDED').sort(compareByCreatedAtThenId).map((q) => ({ ...q })),
+    latestOf: async (organizationId, customerId, currency) => {
+      const rows = [...this.collectionSequenceMap.values()].filter((q) => q.organizationId === organizationId && q.customerId === customerId && q.currency === currency).sort(compareByCreatedAtThenId);
+      const last = rows[rows.length - 1];
+      return last ? { ...last } : null;
+    },
+    update: async (organizationId, id, expectedVersion, patch, at) => {
+      const row = this.collectionSequenceMap.get(id);
+      if (!row || row.organizationId !== organizationId) return { kind: 'not_found' as const };
+      if (row.version !== expectedVersion) return { kind: 'stale' as const, record: { ...row } };
+      Object.assign(row, Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)), { version: row.version + 1, updatedAt: at });
+      return { kind: 'updated' as const, record: { ...row } };
+    },
+    list: async (organizationId, filter, page) =>
+      paginate(
+        [...this.collectionSequenceMap.values()].filter((q) => q.organizationId === organizationId && filter.states.includes(q.state)).map((q) => ({ ...q })),
+        page,
+      ),
+    listOpen: async (page) => paginate([...this.collectionSequenceMap.values()].filter((q) => q.state !== 'ENDED').map((q) => ({ ...q })), page),
   };
 
   /** MUT-2083 (ADR-631): reminder events and request read receipts, unique per (person, event key). */

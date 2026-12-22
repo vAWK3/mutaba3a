@@ -276,6 +276,8 @@ model Organization {
   /// MUT-2274: the ways the business's customers may pay it, and the set's version.
   payMethods            PayMethod[]
   payMethodSet          PayMethodSet?
+  /// MUT-2322: the profile's own collection policy (no row = the pack's defaults).
+  collectionPolicy      CollectionPolicy?
   /// MUT-1443 (ADR-493): cheques received and paid with.
   cheques               Cheque[]
   chequeIntakes         ChequeIntake[]
@@ -1352,6 +1354,8 @@ model Customer {
   /// MUT-2043: when they were last reminded to pay.
   reminder       CustomerReminder?
   reminderLog    CustomerReminderLog[]
+  /// MUT-2322: collection sequences for this customer.
+  collectionSequences CollectionSequence[]
   /// MUT-2274: the ways to pay chosen for this customer (no row = the business's).
   payMethods     CustomerPayMethods?
 
@@ -4315,10 +4319,71 @@ model CustomerReminderLog {
   undoneAt         DateTime?
   /// MUT-2275: the live link's { linkId, payMethodIds, payDetailsUntil, language } before this send; Undo restores it. Null = the send left the link alone.
   prevLinkState    Json?
+  /// MUT-2322: the collection sequence this send was a step of (a plain id, no foreign key: the log outlives it). Null = not a step.
+  sequenceId       String?   @db.Uuid
+  /// MUT-2322: friendly | firm | final | prelegal (CHECK), with sequenceId.
+  stage            String?   @db.VarChar(16)
+  /// MUT-2322: a LETTER sent by registered mail.
+  registered       Boolean?
 
   /// Named: the default name is 71 characters and Postgres keeps 63 (Prisma would report drift).
   @@index([organizationId, customerId, currency, remindedAt(sort: Desc)], map: "customer_reminder_log_org_customer_currency_at_idx")
+  @@index([sequenceId])
   @@map("customer_reminder_log")
+}
+
+/// MUT-2322 (epic MUT-2321): a profile's own collection policy. No row = the jurisdiction pack's defaults; a null field
+/// reads the pack. Stages are one JSON list ([{key, offsetDays, deadlineDays}]): few, and always read together.
+model CollectionPolicy {
+  organizationId      String       @id @db.Uuid
+  organization        Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  stages              Json?
+  autoStart           Boolean      @default(false)
+  minDaysBetweenSteps Int?
+  /// MUT-2323: the collection file's thresholds (null = the pack's).
+  caseMinDaysOverdue  Int?
+  /// MUT-2323: { "ILS": "<minor units>" }.
+  caseMinAmount       Json?
+  caseMinAttempts     Int?
+  version             Int
+  updatedAt           DateTime
+  /// A plain id.
+  updatedByUserId     String?      @db.Uuid
+
+  @@map("collection_policies")
+}
+
+/// MUT-2322 (epic MUT-2321): a collection sequence for one customer in one currency: the owner's decisions only (the
+/// due step is computed from customer_reminder_log). One open (state <> 'ENDED') per customer and currency: a partial
+/// unique index in the migration, which Prisma cannot express (as for pay_methods).
+model CollectionSequence {
+  id              String    @id @default(uuid()) @db.Uuid
+  organizationId  String    @db.Uuid
+  customerId      String    @db.Uuid
+  customer        Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  currency        String    @db.VarChar(3)
+  /// ACTIVE | PAUSED | ENDED (CHECK).
+  state           String    @db.VarChar(8)
+  /// YYYY-MM-DD.
+  anchorOn        String    @db.VarChar(10)
+  startedAt       DateTime
+  /// A plain id; null when the daily sweep started it.
+  startedByUserId String?   @db.Uuid
+  pausedAt        DateTime?
+  /// DISPUTED | PROMISED | PAYMENT_PLAN | OTHER (CHECK).
+  pauseReason     String?   @db.VarChar(16)
+  promisedOn      String?   @db.VarChar(10)
+  endedAt         DateTime?
+  /// PAID | STOPPED | CASE | CUSTOMER_ARCHIVED (CHECK).
+  endReason       String?   @db.VarChar(20)
+  version         Int
+  createdAt       DateTime
+  updatedAt       DateTime
+
+  @@index([organizationId, state, createdAt, id])
+  @@index([organizationId, customerId, currency, createdAt], map: "collection_sequences_org_customer_currency_at_idx")
+  @@index([state, createdAt, id])
+  @@map("collection_sequences")
 }
 
 /// MUT-2274 (epic MUT-2005): one way a business's customers may pay it, shown on the customer's statement link page. One
