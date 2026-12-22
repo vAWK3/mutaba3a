@@ -38,6 +38,7 @@ import type { DocumentTypeSwitches, LearnedSignals, SwitchableDocType } from '..
 import type { ConsentContactKind, ConsentState } from '../issuing/consent.js';
 import type { DeliveryCopy } from '../issuing/delivery.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
+import type { MarketingAskStep } from '../prompts/marketing-email-ask.js';
 import type { PromptAnswer, PromptPolicy, PromptState } from '../prompts/policy.js';
 import type { ReminderPrefs, ReminderPrefsPatch } from '../reminders/prefs.js';
 import type { RecapCounts } from '../billing/recap.js';
@@ -10146,6 +10147,12 @@ export interface ReminderRepository {
   /** The profile's stored prompts JSON (`organizations.prompts`); null for an unknown profile. */
   profilePromptsOf(organizationId: string): Promise<unknown>;
   /** Applies `answer` to the person's `key` under a row lock (two devices answering at once spend one show). Null for an unknown person. */
+  /**
+   * MUT-2381 (ADR-724 addendum): one step of the marketing-email ask, one transaction under the person's row lock (two
+   * devices are applied one after the other): spends the ask (`takeMarketingAskStep`) and, for an accept over the
+   * sign-up's own no, writes `change` with its history row. Null for an unknown person.
+   */
+  takeMarketingAsk(input: { userId: string; step: MarketingAskStep; at: Date; change: Omit<ConsentEventRecord, 'userId'> }): Promise<{ marketingEmail: boolean; counted: boolean; recorded: boolean; spent: boolean } | null>;
   answerUserPrompt(input: { userId: string; key: string; policy: PromptPolicy; answer: PromptAnswer; at: Date; /** MUT-1647: a windowed key's approach (spent once a window). */ approach?: string }): Promise<PromptState | null>;
   /** The same on a profile's prompts; writes `audit` in the same transaction. Null for an unknown profile. */
   answerProfilePrompt(input: { organizationId: string; key: string; policy: PromptPolicy; answer: PromptAnswer; at: Date; audit?: AuditEventInput[] }): Promise<PromptState | null>;

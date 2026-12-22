@@ -1,15 +1,21 @@
 ## 2026-12-22 - Server (MUT-2051, epic MUT-2048, ADR-729): every mail template has a kind; every optional mail has a one-click unsubscribe
 - Why: Basel, ADR-602 d4 (2026-12-15 ruling): one-click unsubscribe on every mail except essential, functional and confirmation mail; a new mail must not be able to skip it.
 - Server: `email/mail-kinds.ts` `MAIL_KINDS` (`essential` + why | `optional` + mail-off category | `internal`), `satisfies Record<MailTemplateId, MailKind>`, so a new template fails to compile without a kind. Audit result: the VAT period reminder to owners (`periodNotices`) and the VAT period digest and unclaimed-accounts digest to accountants (`accountantNotices`) were optional without a way out: they now check the person's switch, carry `List-Unsubscribe` + `List-Unsubscribe-Post` and the footer link (`offLink`, existing strings). `runVatPeriodSweep` gains `pepper`; `VatSweepPerson` gains `mailPrefs`. The Tax Authority reconnect reminder stays essential (functional; the plan had it under period notices).
-- One-click POST (`/v1/mail-preferences/unsubscribe`) emits `mail_one_click_unsubscribed {mail}`; analytics 2.231.0.
+- One-click POST (`/v1/mail-preferences/unsubscribe`) emits `mail_one_click_unsubscribed {mail}`; analytics 2.232.0.
 - No migration, flag or API contract change; no new category and no new screen.
 - Files: `server/src/email/mail-kinds.ts`, `server/src/email/ports.ts`, `server/src/email/templates/copy.ts`, `server/src/vat-periods/run.ts`, `server/src/accountants/unclaimed-sweep.ts`, `server/src/routes/{vat-period-sweep,monthly-summary-mail}.ts`, `server/src/repositories/{ports,memory,prisma}.ts`, `server/src/scripts/mail-preview.ts`, `docs/analytics/events.json`, `qa/features/portal-selfservice/mail.yaml` (manual `one-click-optional`); tests `server/src/email/__tests__/mail-kinds.test.ts`, `vat-periods/__tests__/run.test.ts`, `__tests__/routes-accountant-sweep.test.ts`, `__tests__/mail-prefs.test.ts`.
+
+## 2026-12-22 - Server (MUT-2381, epic MUT-2316, ADR-724 addendum): one more marketing-email ask after sign-up
+- Why: Basel's pick on MUT-2378 (layout A, offers A): self-service sign-up starts with the box off and asks once more, as its own step; a no there is final for the ask.
+- Server: `GET /v1/me` carries `marketingEmailAsk {due: true}` only for a sign-up's no of the last 7 days that was never asked again; `POST /v1/me/marketing-email-ask {step}` spends it (state in `users.prompts.marketingEmail`) and records a yes as `signup_ask`, in one transaction (`reminders.takeMarketingAsk`). `shown` and `decline` write no consent. The generic prompt route answers 404 for the key and the arbiter never picks the moment.
+- API 1.520.0-mut2381; analytics 2.231.0 (`marketing_ask`, source `signup_ask`); moments catalog 1.15.0 (`ask.marketing_email`). No migration, no flag.
+- Files: `server/src/prompts/{marketing-email-ask,policy}.ts`, `server/src/routes/{marketing-email-ask,me,prompts}.ts`, `server/src/consent/{rules,marketing-email}.ts`, `server/src/moments/{catalog.json,eligibility.ts,ledger.ts}`, `server/src/repositories/{ports,prisma,memory}.ts`; tests `marketing-email-ask-mut2381.test.ts`, `store-contract-consents.ts`.
 
 ## 2026-12-22 - Server (MUT-2377, epic MUT-2316, ADR-728): the client's own marketing answer on the setup page
 - Why: Basel's pick on MUT-2337 (A + C): the accountant sets the box, the client answers for themselves when they claim, and theirs is what counts.
 - Server: `POST /v1/account-setup/claim-code` answers `marketingEmail` (on record, or null) once the code is right; the check never says it. `POST /v1/account-setup` takes `marketingEmail` on an accountant's link and records it in the redeem's transaction, source `setup_page`; absent keeps what is on record; other links ignore it.
 - `replacesAnswer`: the person's own answer also replaces a pilot grant's when the choice is the same.
-- API 1.519.0-mut2377; analytics 2.231.0. No migration.
+- API 1.519.0-mut2377; analytics 2.232.0. No migration.
 - Files: `server/src/consent/{rules,marketing-email}.ts`, `server/src/routes/account-setup.ts`, `server/src/repositories/{ports,prisma,memory}.ts`, `server/src/schemas.ts`; tests `provisioned-marketing-mut2375.test.ts`, `signup-consent-mut2318.test.ts`, `store-contract-account-setup.ts`.
 
 ## 2026-12-22 - Collections portal follow-up (MUT-2324)

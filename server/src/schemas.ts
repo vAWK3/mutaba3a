@@ -1,4 +1,5 @@
 import { BUSINESS_TYPES, INCOME_TAX_TRACKS, PROFILE_ACTIVITIES, REGISTRATION_FIELDS } from './tax-identity/business-type.js';
+import { MARKETING_ASK_STEPS } from './prompts/marketing-email-ask.js';
 import { BACKING_ROLES, INCOME_AWAITING, INCOME_BACKING_STATES } from './income/amount-backing.js';
 import { BILL_BACKING_STATES, EXPENSE_AWAITING } from './expenses/backing.js';
 import { WithoutBucketCurrencySchema } from './routes/without-bucket.js';
@@ -2065,6 +2066,10 @@ export const ConsentStateSchema = z
   })
   .openapi('ConsentState');
 
+/** MUT-2381 (ADR-724): one step of the marketing-email ask after sign-up. */
+export const MarketingEmailAskRequestSchema = z.object({ step: z.enum(MARKETING_ASK_STEPS) }).strict().openapi('MarketingEmailAskRequest');
+export const MarketingEmailAskResponseSchema = z.object({ marketingEmail: z.boolean().openapi({ description: 'Whether marketing email is on now' }) }).openapi('MarketingEmailAskResponse');
+
 export const ConsentListSchema = z.object({ consents: z.array(ConsentStateSchema) }).openapi('ConsentList');
 
 /** MUT-1112: a device-scope answer, taken in with no person kept: whether it was counted (a prompt answer is; Settings is not). */
@@ -2354,6 +2359,12 @@ export const MeSchema = z
      * since 1.250.0-mut1112.
      */
     consents: z.array(ConsentStateSchema).optional(),
+    /**
+     * MUT-2381 (ADR-724): present only while the person is to be asked once more about marketing email: they left the box
+     * off on the self-service sign-up screen at most 7 days ago and were never asked again. A client shows the ask only
+     * inside the sign-up flow and reports to POST /v1/me/marketing-email-ask. Additive since 1.520.0-mut2381.
+     */
+    marketingEmailAsk: z.object({ due: z.literal(true) }).optional(),
     /**
      * MUT-1158: the person's own Claude switch: `on` = they may connect an agent now (AGENT_ACCESS_FOR_ALL or the operator's
      * grant, and not switched off in Settings). `features` names `agent_access` exactly when it is on. Absent under a

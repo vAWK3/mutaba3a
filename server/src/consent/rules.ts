@@ -19,8 +19,9 @@ export type ConsentChoice = 'yes' | 'no';
  * screen's box), `unsubscribe` (a mail's link), `existing_account` (the backfill), `pilot_offline` (a pilot grant).
  * MUT-2375 (ADR-728): `by_accountant`, `by_operator`, `by_malafat`: whoever opened the account for the person recorded it.
  * MUT-2377: `setup_page`: the person's own answer on the setup page of an account opened for them (`signup` stays the self-service screen's box).
+ * MUT-2381: `signup_ask`: a yes to the one more ask after a self-service sign-up.
  */
-export type ConsentSource = 'prompt' | 'settings' | 'legacy' | 'signup' | 'unsubscribe' | 'setup_page' | 'existing_account' | 'pilot_offline' | ProvisionerConsentSource;
+export type ConsentSource = 'prompt' | 'settings' | 'legacy' | 'signup' | 'unsubscribe' | 'setup_page' | 'signup_ask' | 'existing_account' | 'pilot_offline' | ProvisionerConsentSource;
 export type ProvisionerConsentSource = 'by_accountant' | 'by_operator' | 'by_malafat';
 
 export interface ConsentRuleEntry {
@@ -39,7 +40,7 @@ export interface ConsentRuleAnswer {
 
 const PROVISIONER_SOURCES: ReadonlySet<string> = new Set<ProvisionerConsentSource>(['by_accountant', 'by_operator', 'by_malafat']);
 /** The person's own answers. `existing_account` is among them: the backfill carried over what they had already chosen. */
-const OWN_SOURCES: ReadonlySet<string> = new Set<ConsentSource>(['signup', 'setup_page', 'settings', 'unsubscribe', 'existing_account']);
+const OWN_SOURCES: ReadonlySet<string> = new Set<ConsentSource>(['signup', 'setup_page', 'signup_ask', 'settings', 'unsubscribe', 'existing_account']);
 
 /** MUT-2375: recorded by whoever opened the account, not by the person. */
 export const isProvisionerSource = (source: string): source is ProvisionerConsentSource => PROVISIONER_SOURCES.has(source);

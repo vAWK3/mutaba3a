@@ -63,6 +63,7 @@ describe('the catalog and its goals', () => {
     expect(fact('accountant_invited')).toEqual({ kind: 'accountant_grant' });
     expect(fact('portal_signed_in')).toEqual({ kind: 'portal_session' });
     expect(fact('consent_answered')).toEqual({ kind: 'consent', consentId: 'usage_analytics' });
+    expect(fact('marketing_email_on')).toEqual({ kind: 'consent', consentId: 'marketing_email', source: 'signup_ask' });
     expect(GOAL_RULES['rhythm_set']).toMatchObject({ comparable: false, ledger: 'accepted' });
   });
 });

@@ -45,6 +45,7 @@ import { prismaBillingInvoices } from './prisma-billing-invoices.js';
 import { prismaBooksCheck } from './prisma-books-check.js';
 import { booksCheckWindowOf as parseBooksCheckWindow, type BooksCheckWindow } from '../books-check/window.js';
 import { prismaConsents, recordConsentChangeTx, toConsentAnswer } from './prisma-consents.js';
+import { takeMarketingAskStep } from '../prompts/marketing-email-ask.js';
 import { deskMarketingEmail, MARKETING_EMAIL_ID, signupConsentOf } from '../consent/marketing-email.js';
 import { prismaClientRecords } from './prisma-client-records.js';
 import { prismaStepUp } from './prisma-step-up.js';
@@ -66,7 +67,7 @@ import { randomUUID } from 'node:crypto';
 import { initialState, toClearStates } from '../cheques/states.js';
 import { owedVatFields } from '../income/compose.js';
 import { KeyedQueue, Semaphore } from './keyed-queue.js';
-import { Prisma, PrismaClient, type DigitalDocumentConsent as PrismaDigitalDocumentConsent, type IssuedDocumentDelivery as PrismaIssuedDocumentDelivery } from '@prisma/client';
+import { Prisma, PrismaClient, type ConsentAnswer, type DigitalDocumentConsent as PrismaDigitalDocumentConsent, type IssuedDocumentDelivery as PrismaIssuedDocumentDelivery } from '@prisma/client';
 import type { KeyScope } from '../auth/scopes.js';
 import { parseScopes } from '../auth/scopes.js';
 import { categoryNameKey } from '../expenses/names.js';
@@ -2000,6 +2001,18 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly reminders: ReminderRepository = {
     userPromptsOf: async (userId) => (await this.prisma.user.findUnique({ where: { id: userId }, select: { prompts: true } }))?.prompts ?? null,
     profilePromptsOf: async (organizationId) => (await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { prompts: true } }))?.prompts ?? null,
+    takeMarketingAsk: ({ userId, step, at, change }) =>
+      this.prisma.$transaction(async (tx) => {
+        const [locked] = await tx.$queryRaw<Array<{ prompts: unknown }>>`SELECT "prompts" FROM "users" WHERE "id" = ${userId}::uuid FOR NO KEY UPDATE`;
+        if (!locked) return null;
+        // The answer row too: a change from Settings or a mail's link racing this one is applied before or after, whole.
+        const [row] = await tx.$queryRaw<ConsentAnswer[]>`SELECT * FROM "consent_answers" WHERE "userId" = ${userId}::uuid AND "consentId" = ${MARKETING_EMAIL_ID} FOR UPDATE`;
+        const answer = row ? toConsentAnswer(row) : null;
+        const taken = takeMarketingAskStep(locked.prompts, answer, step, at);
+        if (taken.prompts) await tx.user.update({ where: { id: userId }, data: { prompts: taken.prompts as Prisma.InputJsonValue } });
+        const recorded = taken.record && (await recordConsentChangeTx(tx, { userId, ...change })).changed;
+        return { marketingEmail: recorded ? change.choice === 'yes' : answer?.choice === 'yes', counted: taken.counted, recorded, spent: taken.spent };
+      }),
     answerUserPrompt: ({ userId, key, policy, answer, at, approach }) =>
       this.prisma.$transaction(async (tx) => {
         const [locked] = await tx.$queryRaw<Array<{ prompts: unknown }>>`SELECT "prompts" FROM "users" WHERE "id" = ${userId}::uuid FOR NO KEY UPDATE`;
@@ -2260,7 +2273,7 @@ export class PrismaLedgerStore implements LedgerStore {
     recordConsent: ({ accountantUserId, customerUserId, change }) =>
       this.prisma.$transaction(async (tx) => {
         // The customer's row lock: their claim (the redeem updates this row) and this change are applied one after the other.
-        const [person] = await tx.$queryRaw<Array<{ passwordHash: string | null; provisionedByUserId: string | null }>>`SELECT "passwordHash", "provisionedByUserId" FROM "users" WHERE "id" = ${customerUserId}::uuid FOR UPDATE`;
+        const [person] = await tx.$queryRaw<Array<{ passwordHash: string | null; provisionedByUserId: string | null }>>`SELECT "passwordHash", "provisionedByUserId" FROM "users" WHERE "id" = ${customerUserId}::uuid FOR NO KEY UPDATE`;
         if (!person || person.provisionedByUserId !== accountantUserId) return { kind: 'not_found' as const };
         if (!(await tx.accountantGrant.findFirst({ where: { accountantUserId, status: 'ACTIVE', organization: { ownerUserId: customerUserId } }, select: { id: true } }))) return { kind: 'not_found' as const };
         if (person.passwordHash !== null) return { kind: 'claimed' as const };

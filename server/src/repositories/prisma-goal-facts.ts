@@ -41,7 +41,7 @@ export function prismaGoalFacts(db: () => PrismaClient): GoalFactsRepository {
           return rows(documents.map((d) => ({ userId: ownerOf.get(d.organizationId) ?? null, at: d.issuedAt })));
         }
         case 'consent':
-          return (await prisma.consentAnswer.findMany({ where: { userId: { in: users }, consentId: fact.consentId, answeredAt: between }, select: { userId: true, answeredAt: true } })).map((r) => ({ userId: r.userId, at: r.answeredAt }));
+          return (await prisma.consentAnswer.findMany({ where: { userId: { in: users }, consentId: fact.consentId, ...(fact.source ? { source: fact.source } : {}), answeredAt: between }, select: { userId: true, answeredAt: true } })).map((r) => ({ userId: r.userId, at: r.answeredAt }));
       }
     },
   };
