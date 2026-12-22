@@ -97,9 +97,9 @@ export function EntriesTable({ rows, label, onOpenReceipt, openKey = null, canOp
   const tp = useTp();
   const columns = useMemo<Column<EntryRow>[]>(
     () => [
-      { key: 'date', header: t('hosted.clientBooks.table.date'), cell: (row) => <span className="hp-nowrap">{moneyDay(row.date, language)}</span> },
+      { key: 'date', phone: 'detail', header: t('hosted.clientBooks.table.date'), cell: (row) => <span className="hp-nowrap">{moneyDay(row.date, language)}</span> },
       {
-        key: 'what',
+        key: 'what', phone: 'title',
         header: t('hosted.clientBooks.table.what'),
         cell: (row) => (
           <>
@@ -119,11 +119,11 @@ export function EntriesTable({ rows, label, onOpenReceipt, openKey = null, canOp
         cell: (row) => (row.kind === 'income' ? t('hosted.clientBooks.table.income') : <bdi dir="auto">{row.category ?? '—'}</bdi>),
       },
       {
-        key: 'receipt',
+        key: 'receipt', phone: (row) => (row.kind === 'expense' && !row.receiptCount ? 'detail' : 'hide'),
         header: t('hosted.clientBooks.table.receipt'),
         cell: (row) => (row.receiptCount ? tp('hosted.clientBooks.table.receipts', row.receiptCount) : t('hosted.clientBooks.table.noReceipt')),
       },
-      { key: 'amount', header: t('hosted.clientBooks.table.amount'), numeric: true, cell: (row) => <DecimalAmount value={row.amount} currency={row.currency} /> },
+      { key: 'amount', phone: 'amount', header: t('hosted.clientBooks.table.amount'), numeric: true, cell: (row) => <DecimalAmount value={row.amount} currency={row.currency} /> },
     ],
     [t, tp, language],
   );

@@ -18,7 +18,7 @@ export function ClientBookCustomers({ profileId, onOpen, flashedId }: { profileI
   const columns = useMemo<Column<Customer>[]>(
     () => [
       {
-        key: 'name',
+        key: 'name', phone: 'title',
         header: t('hosted.clients.columns.name'),
         cell: (row) => {
           const writer = writerOf(row, null);
@@ -36,7 +36,7 @@ export function ClientBookCustomers({ profileId, onOpen, flashedId }: { profileI
         },
       },
       { key: 'email', header: t('hosted.clientBooks.customers.email'), cell: (row) => (row.email ? <bdi dir="auto">{row.email}</bdi> : '—') },
-      { key: 'phone', header: t('hosted.clientBooks.customers.phone'), cell: (row) => (row.phone ? <bdi dir="ltr">{row.phone}</bdi> : '—') },
+      { key: 'phone', phone: (row) => (row.phone ? 'detail' : 'hide'), header: t('hosted.clientBooks.customers.phone'), cell: (row) => (row.phone ? <bdi dir="ltr">{row.phone}</bdi> : '—') },
     ],
     [t],
   );

@@ -8,8 +8,17 @@ import '../../components/ui/Table.css';
  * item holds expandable detail (payments → allocations).
  */
 
+/** MUT-823: where a cell sits in the two-line phone row. */
+export type PhoneSlot = 'lead' | 'title' | 'amount' | 'detail' | 'action' | 'hide';
+
 export interface Column<Row> {
   key: string;
+  /**
+   * MUT-823: below 760px a table with any `phone` slot stacks each row: title and amount, then the details. A column
+   * without one is left out on a phone (a `stickyEnd` one counts as the action). A function decides per row, so a status
+   * shows only when it asks for something (late, due), never "paid".
+   */
+  phone?: PhoneSlot | ((row: Row) => PhoneSlot);
   header: ReactNode;
   /** MUT-1334: the column the rows are ordered by says so (`aria-sort`); absent on the others. */
   ariaSort?: 'ascending' | 'descending' | 'none';
@@ -64,9 +73,15 @@ const carriesFiles = (event: DragEvent) => Array.from(event.dataTransfer.types).
 export function HostedTable<Row>({ columns, rows, rowKey, label, detail, onRowClick, linkColumn, canOpen, rowClassName, rowAttrs, onRowFileDrop, canDropFile }: HostedTableProps<Row>) {
   const linkKey = linkColumn ?? columns[0]?.key;
   const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const stacks = columns.some((column) => column.phone !== undefined);
+  const slotOf = (column: Column<Row>, row: Row): PhoneSlot | undefined => {
+    if (!stacks) return undefined;
+    const slot = typeof column.phone === 'function' ? column.phone(row) : column.phone;
+    return slot ?? (column.stickyEnd ? 'action' : 'hide');
+  };
   return (
     <div className="table-wrapper hp-table-wrapper">
-      <table className="table" aria-label={label}>
+      <table className={stacks ? 'table hp-stack' : 'table'} aria-label={label}>
         <thead>
           <tr>
             {columns.map((column) => (
@@ -105,7 +120,7 @@ export function HostedTable<Row>({ columns, rows, rowKey, label, detail, onRowCl
               <Fragment key={key}>
                 <tr className={className} onClick={open ? () => open(row) : undefined} {...rowAttrs?.(row)} {...dropProps}>
                   {columns.map((column) => (
-                    <td key={column.key} className={cellClass(column)}>
+                    <td key={column.key} className={cellClass(column)} data-phone={slotOf(column, row)}>
                       {open && column.key === linkKey ? <RowLink onActivate={() => open(row)}>{column.cell(row)}</RowLink> : column.cell(row)}
                     </td>
                   ))}

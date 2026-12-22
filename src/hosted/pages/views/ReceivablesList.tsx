@@ -146,6 +146,11 @@ interface ReceivablesListProps {
   onRedate?: (receivableId: string) => void;
 }
 
+/** MUT-823: the phone row's one figure: what is still owed, or the whole amount once nothing is. */
+function amountIsGross(row: ReceivableRow): boolean {
+  return !/[1-9]/.test(row.outstanding);
+}
+
 export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecordPayment, addAction, onRedate }: ReceivablesListProps) {
   const profile = useProfile();
   const userId = useMe().user.id;
@@ -257,9 +262,9 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
   const external = useExternalInvoiceColumn('OWED', rows, grossOf, takesExternal, issueOffer);
   const columns = useMemo<Column<ReceivableRow>[]>(
     () => [
-      ...(fixedCustomerId ? [] : [{ key: 'client', header: t('hosted.receivables.columns.client'), cell: (r: ReceivableRow) => r.client }]),
+      ...(fixedCustomerId ? [] : [{ key: 'client', phone: 'title' as const, header: t('hosted.receivables.columns.client'), cell: (r: ReceivableRow) => r.client }]),
       {
-        key: 'matter',
+        key: 'matter', phone: fixedCustomerId ? 'title' : 'detail',
         header: t('hosted.receivables.columns.matter'),
         cell: (r) => (
           <>
@@ -283,12 +288,12 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
           </>
         ),
       },
-      { key: 'date', header: t('hosted.receivables.columns.date'), cell: (r) => r.date },
+      { key: 'date', phone: 'detail', header: t('hosted.receivables.columns.date'), cell: (r) => r.date },
       { key: 'due', header: t('hosted.receivables.columns.due'), cell: (r) => r.due },
-      { key: 'gross', header: t('hosted.receivables.columns.gross'), numeric: true, cell: (r) => <DecimalAmount value={r.gross} currency={r.currency} /> },
+      { key: 'gross', phone: (r) => (amountIsGross(r) ? 'amount' : 'hide'), header: t('hosted.receivables.columns.gross'), numeric: true, cell: (r) => <DecimalAmount value={r.gross} currency={r.currency} /> },
       { key: 'paid', header: t('hosted.receivables.columns.paid'), numeric: true, cell: (r) => <DecimalAmount value={r.paid} currency={r.currency} /> },
-      { key: 'outstanding', header: t('hosted.receivables.columns.outstanding'), numeric: true, cell: (r) => <DecimalAmount value={r.outstanding} currency={r.currency} /> },
-      { key: 'status', header: t('hosted.receivables.columns.status'), cell: (r) => <StatusBadge family="item" status={r.status} /> },
+      { key: 'outstanding', phone: (r) => (amountIsGross(r) ? 'hide' : 'amount'), header: t('hosted.receivables.columns.outstanding'), numeric: true, cell: (r) => <DecimalAmount value={r.outstanding} currency={r.currency} /> },
+      { key: 'status', phone: (r) => (['DUE', 'OVERDUE', 'VOID', 'CANCELLED', 'WRITTEN_OFF'].includes(r.status) ? 'detail' : 'hide'), header: t('hosted.receivables.columns.status'), cell: (r) => <StatusBadge family="item" status={r.status} /> },
       ...(external.column ? [external.column] : []),
       ...(onRecordPayment || remindable
         ? [
