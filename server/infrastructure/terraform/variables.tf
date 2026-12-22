@@ -1326,3 +1326,15 @@ variable "team_service_secret" {
   type        = string
   default     = ""
 }
+
+variable "email_code_service_url" {
+  description = "BAR-38: the email-code service's base URL (barmajiyat-platform/services/email-code on Cloud Run). With email_code_service_secret it sets EMAIL_CODE_URL. Empty (default) = the code door answers 404."
+  type        = string
+  default     = ""
+}
+
+variable "email_code_service_secret" {
+  description = "BAR-38: the id of the EXISTING Secret Manager secret holding this server's key for the email-code service (the raw secret; the service holds its SHA-256 under the app name mtb3a). Created by hand, only referenced here. Empty (default) = no email-code service."
+  type        = string
+  default     = ""
+}

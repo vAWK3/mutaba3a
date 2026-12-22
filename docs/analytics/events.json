@@ -1,5 +1,5 @@
 {
-  "version": "2.233.0",
+  "version": "2.234.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -3396,6 +3396,7 @@
       "properties": {
         "method": { "type": "enum", "values": ["password", "passkey_legacy", "barmajiyat", "barmajiyat_passkey", "malafat", "email_code"], "description": "password = MTB3A email and password; passkey_legacy = a passkey on mtb3a.com; barmajiyat = Sign in with Barmajiyat; barmajiyat_passkey = the same with a Barmajiyat passkey; malafat = Sign in with Malafat; email_code = a sign-in code mailed to the phone. A sign-in that needed a second step counts as barmajiyat even when its first step was a passkey." },
         "platform": { "type": "enum", "values": ["web", "app"], "description": "web = a portal cookie session; app = a phone device session." },
+        "os": { "type": "enum", "values": ["ios", "android"], "description": "MUT-1918: with platform app, which phone (its X-App-Platform header). Absent on the web." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },
@@ -3417,6 +3418,7 @@
       "properties": {
         "method": { "type": "enum", "values": ["passkey_legacy", "barmajiyat_passkey"], "description": "Which passkey." },
         "platform": { "type": "enum", "values": ["web", "app"], "description": "web or phone." },
+        "os": { "type": "enum", "values": ["ios", "android"], "description": "MUT-1918: with platform app, which phone (its X-App-Platform header). Absent on the web." },
         "browser_family": { "type": "enum", "values": ["chrome", "safari", "firefox", "edge", "samsung", "other"], "description": "A coarse family from the browser's own name; never a version or a device." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
