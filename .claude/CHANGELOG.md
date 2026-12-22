@@ -1,3 +1,10 @@
+## 2026-12-22 - Server (MUT-2233, epic MUT-2232): /admin, /jobs and /openapi.json closed to the public front door; failed admin/job token tries limited per address
+- Why: pen-test finding (Infoguard Gray-Box): operator and job endpoints and the API spec were reachable from the public internet.
+- Server: `http/edge-closed.ts` answers 404 for `/admin/*`, `/jobs/*` and `/openapi.json` on any request that carries a valid front-door token (the server's own copy of the edge rule); the front-door Worker answers 404 at the edge. `routes/admin.ts` `tokenFailureGuard`: 10 failed `X-Admin-Token` / `X-Job-Token` tries a minute per client address (`adminBadToken` limiter), 429 + Retry-After, also on the direct run.app host. `scripts/check-edge-closed.sh` checks a deployment.
+- Operator step (not applied): `terraform plan` + `apply` in `server/infrastructure/frontdoor`, then the check script (see before-release.md, Basel's inbox).
+- No migration, no flag, no API contract change.
+- Files: `server/src/http/edge-closed.ts`, `server/src/app.ts`, `server/src/routes/admin.ts`, `server/infrastructure/frontdoor/worker/front-door.js`, `server/scripts/check-edge-closed.sh`, `docs/operations/before-release.md`; tests `server/src/http/__tests__/edge-closed.test.ts`, `server/src/__tests__/routes-admin-token-limit.test.ts`, `scripts/__tests__/front-door-worker.test.ts`.
+
 ## 2026-12-22 - Server (MUT-2314, epic MUT-2310, ADR-726): ONE_PROFILE flag, current-profile analytics events, ADR-487 override
 - Why: the phone gets one app-wide current profile (Basel, 2026-12-19); this is the server flag, the analytics contract and the decision record the phone tickets (MUT-2312, MUT-2313) build on. No UI.
 - Server: `ONE_PROFILE` (env, default false) → `one_profile` in `/v1/me` `user.features`, wired like the other features flags (`config.ts`, `index.ts`, `app.ts`, `app-shell.ts`, `auth/middleware.ts`, `routes/me.ts`). Terraform `one_profile` (default false) in `variables.tf` and `main.tf`; `production.tfvars.example` lists it off. `server/.env.next-release-flags` untouched.

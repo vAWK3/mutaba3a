@@ -16,12 +16,31 @@
 const FRONT_DOOR_HEADER = 'x-mutaba3a-front-door';
 const CLIENT_IP_HEADER = 'x-mutaba3a-client-ip';
 
+/**
+ * MUT-2233 (pen-test hardening, MUT-2232): the operator door, the job door and the API contract are
+ * for operators, Cloud Scheduler and Cloud Tasks, which call the service directly, never for the public internet.
+ * Keep in step with server/src/http/edge-closed.ts (the server refuses the same paths when the token proves
+ * the request came through here).
+ */
+const CLOSED_PATH = /^\/(?:admin|jobs)(?:\/|$)|^\/openapi\.json\/?$/;
+
+export function isClosedPath(pathname) {
+  let path;
+  try {
+    path = decodeURIComponent(pathname);
+  } catch {
+    return true;
+  }
+  return CLOSED_PATH.test(path.replace(/\/{2,}/g, '/').toLowerCase());
+}
+
 export default {
   async fetch(request, env) {
     if (!env.FRONT_DOOR_TOKEN || !env.UPSTREAM_ORIGIN) {
       return new Response('Mutaba3a front door is not configured', { status: 503 });
     }
     const url = new URL(request.url);
+    if (isClosedPath(url.pathname)) return new Response('Not found', { status: 404 });
     const headers = new Headers(request.headers);
     // The upstream URL sets Host; Cloud Run answers only its own.
     headers.delete('host');
