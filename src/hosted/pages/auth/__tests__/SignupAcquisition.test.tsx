@@ -37,7 +37,7 @@ async function signUp() {
   const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup();
   await user.type(email, 'rana@studio.example');
-  await user.click(screen.getByRole('button', { name: 'Continue' }));
+  await user.click(screen.getByRole('button', { name: 'Next' }));
   await screen.findByRole('heading', { level: 1, name: 'Check your email' });
   return { api, user };
 }

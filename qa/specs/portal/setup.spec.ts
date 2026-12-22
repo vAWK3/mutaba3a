@@ -302,3 +302,26 @@ test('A locked code or a dead accountant’s link sends the customer back to the
     await expect(page.getByLabel('New password')).toHaveCount(0);
   });
 });
+
+test('A sign-up link that carries the accepted terms shows no terms box and creates the account with the password alone (MUT-2319)', { tag: '@portal.setup.terms-carried' }, async ({ page, step }) => {
+  const api = seed({ state: 'valid', email: EMAIL, locale: 'en', purpose: 'SIGNUP', termsAccepted: true });
+
+  await step('Open the sign-up link and choose For my own expenses', async () => {
+    await openLink(page, api);
+    await page.getByRole('button', { name: 'For my own expenses' }).click();
+    await expect(page.getByLabel('New password')).toBeVisible();
+  });
+
+  await step('There is no terms box', async () => {
+    await expect(page.getByRole('checkbox')).toHaveCount(0);
+  });
+
+  await step('Type a password and press Create account: the account is made and the private path opens, no terms version sent', async () => {
+    await page.getByLabel('New password').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Photograph a receipt' })).toBeVisible();
+    const body = api.last('POST', REDEEM)?.body as Record<string, unknown>;
+    expect(body).toMatchObject({ token: TOKEN, password: PASSWORD });
+    expect(body).not.toHaveProperty('acceptedTermsVersion');
+  });
+});

@@ -15,6 +15,7 @@ paths:
   - src/hosted/pages/review/useReviewFindings.tsx
   - src/hosted/data/reconcileFindings.ts
   - src/hosted/data/useAccountWord.ts
+  - src/hosted/pages/review/AgentExpenses.tsx
 features:
   - id: drawer-walk
     title: Open an item in the wide drawer, walk the list with › and J, confirm with Enter and land on the next item
@@ -170,3 +171,44 @@ features:
       - Open Expenses, read «To review · n ›», press it
     expect:
       - The address is /review?view=expenses and the list holds n rows
+  - id: agent-expenses-confirm
+    title: Expenses Claude added wait as their own group; Confirm one, then Confirm all (MUT-2236)
+    tier: secondary
+    tickets: [MUT-2236]
+    paths:
+      - src/hosted/pages/review/AgentExpenses.tsx
+      - src/hosted/pages/review/ReviewPage.tsx
+      - src/hosted/data/reviewRows.ts
+    steps:
+      - Open To review with three expenses Claude added
+      - Press Confirm on the first row
+      - Press Confirm all
+    expect:
+      - The group reads «Expenses from Claude · 3»; rows are bare (no Added by chip, no recorded mark, no checkbox)
+      - Confirm sends that one row, the toast reads «1 expense confirmed» and the group reads · 2
+      - Confirm all sends the two left in one request, the toast reads «2 expenses confirmed» and the group is gone
+  - id: agent-expenses-delete
+    title: Delete on an expense Claude added asks first, then removes it (MUT-2236)
+    tier: secondary
+    tickets: [MUT-2236]
+    paths:
+      - src/hosted/pages/review/AgentExpenses.tsx
+      - src/hosted/data/reviewQueries.ts
+    steps:
+      - Open To review with three expenses Claude added
+      - Press Delete on the first row, then Delete in «Delete this expense?»
+    expect:
+      - Nothing is deleted until the question is answered
+      - DELETE /v1/expenses/{id} is called once and the group reads · 2
+  - id: agent-expenses-home
+    title: Home's Needs you shows «Expenses from Claude» with its count and opens To review (MUT-2236)
+    tier: secondary
+    tickets: [MUT-2236]
+    paths:
+      - src/hosted/pages/home/ReviewGroup.tsx
+    steps:
+      - Open Home on a business profile with three expenses Claude added and four other items to review
+      - Press Show all beside «Expenses from Claude»
+    expect:
+      - «Expenses from Claude» shows 3; Expenses to review does not count them
+      - To review opens with the group at the top

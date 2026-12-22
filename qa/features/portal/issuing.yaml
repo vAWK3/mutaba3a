@@ -35,6 +35,9 @@ paths:
   - src/hosted/components/IssuedStatusLine.tsx
   - src/hosted/components/IssuedDocumentChips.tsx
   - src/hosted/data/planUsage.ts
+  # MUT-1955 (pick B+C): the currency on the document: the pill, the lock, the client's offer and the price list's second list.
+  - src/hosted/data/documentCurrency.ts
+  - src/hosted/data/priceList.ts
 features:
   - id: foreign-currency-invoice
     title: Issue a USD tax invoice to a client in Israel with the shekel equivalent, the official rate and its date
@@ -45,7 +48,7 @@ features:
       - Read the totals and the Shekel equivalent group
       - Choose Issue the tax invoice
     expect:
-      - The drawer has no currency control; the preview and the issue send currency USD
+      - The currency pill is locked to USD (MUT-1955); the preview and the issue send currency USD
       - The totals read Total (USD); the Shekel equivalent group shows the net, VAT 18% and total in shekels from the preview, and the rate row reads Official rate 3.6420 with its date
       - No VAT treatment chip is shown for a client in Israel
       - The document is issued in USD and its page opens
@@ -411,4 +414,139 @@ features:
     expect:
       - The client field reads Private sale
       - The issue request carries skipCustomer and no client
-
+  # MUT-1955 (epic MUT-566, Basel's pick B+C, 2026-12-19): the currency chosen on the document itself. Sprint mode: written with the build, not run yet.
+  - id: currency-default-ils
+    title: A new document opens in ILS with the currency pill on the lines and by the total
+    tier: secondary
+    tickets: [MUT-1955]
+    steps:
+      - Open Owed and choose Issue a document
+      - Read the pill on the lines' head and the one by the total
+      - Open the pill's menu
+    expect:
+      - Both pills read ILS ₪; there is no Shekel equivalent group
+      - The menu lists ILS ₪, USD $, EUR €, JOD in that order
+  - id: currency-usd-direct
+    title: Issue a USD tax invoice with no income first; the shekel equivalent shows and the document is in USD
+    tier: secondary
+    tickets: [MUT-1955]
+    steps:
+      - Open Owed and choose Issue a document
+      - Choose the client, type Website design at 5000
+      - Choose USD in the pill
+      - Issue the tax invoice
+    expect:
+      - The price stays 5000; the total reads Total (USD) and the Shekel equivalent group shows the official rate
+      - The preview and the issue send currency USD with no fxRateOverride
+  - id: currency-switch-back
+    title: Back to ILS removes the shekel equivalent and keeps the typed numbers
+    tier: secondary
+    tickets: [MUT-1955]
+    steps:
+      - Open Owed and choose Issue a document, choose the client and type Website design at 5000
+      - Choose USD in the pill, then ILS in the pill by the total
+    expect:
+      - The Shekel equivalent group goes; the price still reads 5000; the preview sends currency ILS
+  - id: currency-usd-own-rate
+    title: A rate typed for USD goes when the currency changes
+    tier: secondary
+    tickets: [MUT-1955]
+    steps:
+      - Open Owed and choose Issue a document, choose the client and type Website design at 5000
+      - Choose USD, choose Change on the rate row, type 3.7 and choose Done
+      - Choose EUR in the pill
+    expect:
+      - After Done the preview sends fxRateOverride 3.7
+      - After EUR the preview sends currency EUR and no fxRateOverride; the rate row reads the official rate
+  - id: currency-from-entry-locked
+    title: Issuing for a USD amount to collect keeps its currency; a tap on the lock says why
+    tier: secondary
+    tickets: [MUT-1955]
+    steps:
+      - Open To issue and choose Issue on the 4,250.00 USD owed
+      - Choose the locked USD pill
+    expect:
+      - The pill reads USD $ with a lock and Currency of the amount to collect beside it; it opens no menu
+      - The tap shows A document keeps the currency of the amount to collect.
+  - id: currency-offer
+    title: A client last billed in USD is offered USD under the client
+    tier: secondary
+    tickets: [MUT-1955]
+    steps:
+      - Open Owed and choose Issue a document
+      - Choose the client last billed in USD
+      - Choose USD in the offer
+    expect:
+      - The offer reads Issue in USD? with USD and ILS
+      - Choosing USD sets the pill to USD and the offer goes; the preview sends currency USD
+  - id: currency-gate-off
+    title: With foreign currencies off there is no currency control anywhere
+    tier: secondary
+    tickets: [MUT-1955]
+    steps:
+      - Open Owed and choose Issue a document on a profile without foreign currencies
+    expect:
+      - No currency pill on the lines or by the total; the preview sends currency ILS
+  - id: currency-usd-allocation
+    title: A USD invoice whose shekel total is over the threshold asks for an allocation number with the shekel figure
+    tier: secondary
+    tickets: [MUT-1955]
+    # The fake API has no clearance; the threshold in shekels is the server's (routes-issuing-foreign-currency.test.ts, MUT-667). Checked on the sandbox.
+    manual: true
+    steps:
+      - Issue a USD tax invoice of 1,400.00 to a business client with the rate at 3.6 (₪5,040 before VAT)
+    expect:
+      - The allocation line shows with the shekel net 5,040.00 and the number is requested
+  - id: currency-credit-note-locked
+    title: A credit note for a USD invoice is locked to USD
+    tier: secondary
+    tickets: [MUT-1955]
+    # The fake API's issued seeds carry no currency; the lock rule is the unit test documentCurrency.test.ts.
+    manual: true
+    steps:
+      - Open a USD tax invoice and choose Credit note
+    expect:
+      - The pill reads USD $ with a lock and Original’s currency; a tap says A document keeps its original’s currency.
+  # MUT-1955 follow-up (Basel, 2026-12-19). Sprint mode: written with the build, not run yet. Texts are read by key from the portal's i18n files, so each runs in en, ar and he.
+  - id: currency-price-decimals
+    title: A price with more decimals than the document's currency holds is refused on the line, and editing the price clears it
+    tier: secondary
+    tickets: [MUT-1955]
+    steps:
+      - Open Owed and choose Issue a document, choose USD in the pill
+      - Type 12.345 as the price
+      - Edit the price to 12.35
+      - Choose JOD and type 12.345
+    expect:
+      - The price field says the most decimals USD takes (2)
+      - After 12.35 the line goes
+      - JOD takes three decimals, so no line shows
+  - id: currency-locked-tip-owed
+    title: Issuing for a USD amount to collect names that source in its label and its one line, in each language
+    tier: secondary
+    tickets: [MUT-1955]
+    steps:
+      - Open To issue and choose Issue on the USD amount to collect
+      - Choose the locked pill
+    expect:
+      - The label and the line are the amount-to-collect ones, not the income, original or quote ones
+  - id: currency-locked-tip-other-sources
+    title: The income, original and quote locks each show their own line; a cheque bundle shows the income one
+    tier: secondary
+    tickets: [MUT-1955]
+    # The fake API seeds no received entry, credit-note original or quote conversion for the drawer; each mapping is the unit test documentCurrency.test.ts and the per-source copy test in IssueDocumentCurrency.test.tsx.
+    manual: true
+    steps:
+      - Issue from a Received, a cheque bundle, a credit note and a quote conversion, and choose the locked pill each time
+    expect:
+      - Each pill shows its own source's label and line; the cheque bundle shows the income's
+  - id: currency-picked-price-too-precise
+    title: A price picked from Other currencies keeps its number; when the document's currency cannot hold it the line says so and the price can be edited
+    tier: secondary
+    tickets: [MUT-1955]
+    # The fake API has no price list; the same line is checked in IssueDocumentCurrency.test.tsx (Q5 follow-up) and, by typing the number, in currency-price-decimals.
+    manual: true
+    steps:
+      - Open a USD document and pick a JOD item with 3 decimals from Other currencies
+    expect:
+      - The price keeps its number and the line says the most decimals USD takes; editing the price clears it

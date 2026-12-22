@@ -3,7 +3,7 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import { trackPortal } from '../../analytics/portalAnalytics';
 import type { ReviewCounts, ReviewItem } from '../../api/client';
-import { chipLabel, chipOf, groupCounts, REVIEW_GROUPS, type ReviewGroupKey } from '../../data/reviewRows';
+import { AGENT_APP, agentCount, chipLabel, chipOf, groupCounts, isAgentExpense, REVIEW_GROUPS, type ReviewGroupKey } from '../../data/reviewRows';
 import { useReviewNewest } from '../../data/reviewQueries';
 import { formatDay } from '../../format/dates';
 import { AccountName } from '../../components/paymentAccounts/AccountName';
@@ -17,8 +17,10 @@ import { HomeGroup } from './HomeGroup';
  */
 export function ReviewGroup({ profileId, counts, headingLevel = 2, bare = false }: { profileId: string; counts: ReviewCounts; headingLevel?: 2 | 3; bare?: boolean }) {
   const byGroup = groupCounts(counts);
+  const agent = agentCount(counts);
   return (
     <>
+      {agent > 0 && <AgentGroup profileId={profileId} count={agent} headingLevel={headingLevel} bare={bare} />}
       {REVIEW_GROUPS.filter((group) => byGroup[group] > 0).map((group) => (
         <ReviewKindGroup key={group} profileId={profileId} group={group} count={byGroup[group]} headingLevel={headingLevel} bare={bare} />
       ))}
@@ -26,13 +28,25 @@ export function ReviewGroup({ profileId, counts, headingLevel = 2, bare = false 
   );
 }
 
-const opened = (group: ReviewGroupKey) => () => void trackPortal('home_review_group_opened', { group });
+const opened = (group: ReviewGroupKey | 'agent') => () => void trackPortal('home_review_group_opened', { group });
+
+/** MUT-2236 (ADR-708): «Expenses from Claude · n»: the agent's expenses waiting for the person, opening To review where the group is. */
+function AgentGroup({ profileId, count, headingLevel, bare }: { profileId: string; count: number; headingLevel: 2 | 3; bare: boolean }) {
+  const { t } = useLanguage();
+  const title = t('hosted.review.agent.group', { app: AGENT_APP });
+  return (
+    <HomeGroup title={title} count={count} countLabel={String(count)} headingLevel={headingLevel} bare={bare} seeAll={{ to: `/p/${profileId}/review`, search: {}, label: t('hosted.home.showAll'), name: title, onClick: opened('agent') }}>
+      {null}
+    </HomeGroup>
+  );
+}
 
 function ReviewKindGroup({ profileId, group, count, headingLevel, bare }: { profileId: string; group: ReviewGroupKey; count: number; headingLevel: 2 | 3; bare: boolean }) {
   const { t } = useLanguage();
   const newest = useReviewNewest(profileId, group, true);
   const title = t(`hosted.review.groups.${group}`);
-  const items = newest.data?.items ?? [];
+  // MUT-2236: an agent's expenses have their own group above.
+  const items = (newest.data?.items ?? []).filter((i) => !isAgentExpense(i));
   return (
     <HomeGroup
       title={title}

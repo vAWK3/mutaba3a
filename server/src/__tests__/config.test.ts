@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ConfigError, loadConfig as loadConfigRaw, readOidcAudience, registrationNumberWarning } from '../config.js';
+import { collectionsConfig, ConfigError, loadConfig as loadConfigRaw, readOidcAudience, registrationNumberWarning } from '../config.js';
 import { UNOWNED_DOMAINS } from '../email/ports.js';
 import { ACCOUNTANT_INVITE_POLICY } from '../accountants/grants.js';
 import { OWNER_INVITE_POLICY } from '../co-owner-invites.js';
@@ -1125,5 +1125,22 @@ describe('loadConfig — PORTAL_ORIGIN is required where deployed (MUT-2243)', (
 
   it.each(['development', 'test'])('leaves %s free of it', (env) => {
     expect(loadConfigRaw({ ...base, NODE_ENV: env }).PORTAL_ORIGIN).toBeUndefined();
+  });
+});
+
+describe('loadConfig — Collections waits for the lawyer in production (MUT-2322, MUT-2326)', () => {
+  it('is off by default, and on freely outside production', () => {
+    expect(loadConfig(base).COLLECTIONS).toBe(false);
+    for (const NODE_ENV of ['development', 'test', 'staging']) expect(loadConfig({ ...base, NODE_ENV, COLLECTIONS: 'true' }).COLLECTIONS).toBe(true);
+  });
+
+  it('production refuses it while Israel’s collection rules are unreviewed (the pack’s reviewed.on is empty)', () => {
+    expect(() => loadConfig({ ...base, NODE_ENV: 'production', COLLECTIONS: 'true' })).toThrow(/COLLECTIONS: .*IL.*MUT-2326/);
+    expect(loadConfig({ ...base, NODE_ENV: 'production' }).COLLECTIONS).toBe(false);
+  });
+
+  it('production runs it once every country is reviewed', () => {
+    expect(() => collectionsConfig({ COLLECTIONS: true, NODE_ENV: 'production' }, () => [])).not.toThrow();
+    expect(() => collectionsConfig({ COLLECTIONS: true, NODE_ENV: 'production' }, () => ['IL'])).toThrow(ConfigError);
   });
 });

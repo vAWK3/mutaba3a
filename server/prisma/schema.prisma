@@ -86,6 +86,8 @@ enum ExpenseApproval {
   APPROVED
   PENDING
   REJECTED
+  /// MUT-2236 (ADR-708): added by an agent (MCP); waits To review until the person confirms it. Counts nowhere.
+  TO_REVIEW
 }
 
 enum VatTreatment {
@@ -274,6 +276,8 @@ model Organization {
   /// MUT-2274: the ways the business's customers may pay it, and the set's version.
   payMethods            PayMethod[]
   payMethodSet          PayMethodSet?
+  /// MUT-2322: the profile's own collection policy (no row = the pack's defaults).
+  collectionPolicy      CollectionPolicy?
   /// MUT-1443 (ADR-493): cheques received and paid with.
   cheques               Cheque[]
   chequeIntakes         ChequeIntake[]
@@ -518,7 +522,7 @@ model User {
   /// MUT-762 (desk v2): the person's own phone number, as typed (digits, spaces, dashes, parentheses, a leading +); NULL = none.
   /// Shown only to an accountant with an active grant on one of their profiles. Never logged, never in analytics.
   phone                           String?    @db.VarChar(32)
-  /// MUT-2266 (ADR-703): the site page that brought a self-service sign-up (copied from its SIGNUP link at the redeem):
+  /// MUT-2266 (ADR-707): the site page that brought a self-service sign-up (copied from its SIGNUP link at the redeem):
   /// `{ from, lang, ref_kind, tool?, ai_source?, utm_campaign? }`, enums only. Read only by the operator. NULL = none.
   acquisition                     Json?
   /// MUT-752 (ADR-296, eng review D2): when the pilot Welcome was closed; NULL = not yet. On the person, not the grant,
@@ -558,6 +562,8 @@ model User {
 
   memberships      Membership[]
   sessions         Session[]
+  /// BAR-38 (ADR-711 d5): this person's Barmajiyat Identity account, linked by proof of control; null until linked.
+  barmajiyatIdentity BarmajiyatIdentity?
   /// MUT-235: one-time setup links; at most one open at a time.
   setupLinks       AccountSetupToken[]
   /// MUT-324: every terms version this person accepted.
@@ -694,6 +700,8 @@ model User {
   billingInvoices              BillingInvoice[]
   /// MUT-1112 (ADR-386): the person's latest answer to each person-scope consent.
   consentAnswers               ConsentAnswer[]
+  /// MUT-2318 (ADR-724): every change of a consent that keeps a history (marketing_email), oldest first.
+  consentEvents                ConsentEvent[]
   /// MUT-1224 (ADR-441): the person's moments ledger (shown, answered, sent, opened, goal, suppressed).
   momentEvents                 MomentEvent[]
   notificationEvents           NotificationEvent[]
@@ -914,9 +922,12 @@ model AccountSetupToken {
   /// sign-up; both or neither (CHECK). The link's check returns them so the portal opens Billing › Subscribe on them.
   wantedPlan        String?           @db.VarChar(16)
   wantedPeriod      String?           @db.VarChar(8)
-  /// MUT-2266 (ADR-703): SIGNUP only: the site page that brought the sign-up, `{ from, lang, ref_kind, tool?, ai_source?,
+  /// MUT-2266 (ADR-707): SIGNUP only: the site page that brought the sign-up, `{ from, lang, ref_kind, tool?, ai_source?,
   /// utm_campaign? }`, enums only (analytics/site-acquisition.ts); never a referrer, URL or free text. NULL = none.
   acquisition       Json?
+  /// MUT-2318 (ADR-724): SIGNUP only: the sign-up screen's answers, `{ termsVersion, marketingEmail }`; the redeem
+  /// records the terms (when still current) and marketing_email from it. NULL = an ask without them (the older screens).
+  consent           Json?
 
   @@index([userId])
   @@index([email])
@@ -1343,6 +1354,11 @@ model Customer {
   /// MUT-2043: when they were last reminded to pay.
   reminder       CustomerReminder?
   reminderLog    CustomerReminderLog[]
+  /// MUT-2322: collection sequences for this customer.
+  collectionSequences CollectionSequence[]
+  /// MUT-2323: collection files and their evidence.
+  collectionCases     CollectionCase[]
+  caseEvidence        CaseEvidence[]
   /// MUT-2274: the ways to pay chosen for this customer (no row = the business's).
   payMethods     CustomerPayMethods?
 
@@ -1858,6 +1874,8 @@ enum AttachmentKind {
   PAYSLIP
   /// MUT-2012 (ADR-656): a business paper's file; never listed or served by /v1/attachments.
   BUSINESS_PAPER
+  /// MUT-2323 (ADR-725): a collection file's evidence; never listed or served by /v1/attachments.
+  CASE_EVIDENCE
 }
 
 enum AttachmentStatus {
@@ -4306,10 +4324,119 @@ model CustomerReminderLog {
   undoneAt         DateTime?
   /// MUT-2275: the live link's { linkId, payMethodIds, payDetailsUntil, language } before this send; Undo restores it. Null = the send left the link alone.
   prevLinkState    Json?
+  /// MUT-2322: the collection sequence this send was a step of (a plain id, no foreign key: the log outlives it). Null = not a step.
+  sequenceId       String?   @db.Uuid
+  /// MUT-2322: friendly | firm | final | prelegal (CHECK), with sequenceId.
+  stage            String?   @db.VarChar(16)
+  /// MUT-2322: a LETTER sent by registered mail.
+  registered       Boolean?
 
   /// Named: the default name is 71 characters and Postgres keeps 63 (Prisma would report drift).
   @@index([organizationId, customerId, currency, remindedAt(sort: Desc)], map: "customer_reminder_log_org_customer_currency_at_idx")
+  @@index([sequenceId])
   @@map("customer_reminder_log")
+}
+
+/// MUT-2322 (epic MUT-2321): a profile's own collection policy. No row = the jurisdiction pack's defaults; a null field
+/// reads the pack. Stages are one JSON list ([{key, offsetDays, deadlineDays}]): few, and always read together.
+model CollectionPolicy {
+  organizationId      String       @id @db.Uuid
+  organization        Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  stages              Json?
+  autoStart           Boolean      @default(false)
+  minDaysBetweenSteps Int?
+  /// MUT-2323: the collection file's thresholds (null = the pack's).
+  caseMinDaysOverdue  Int?
+  /// MUT-2323: { "ILS": "<minor units>" }.
+  caseMinAmount       Json?
+  caseMinAttempts     Int?
+  version             Int
+  updatedAt           DateTime
+  /// A plain id.
+  updatedByUserId     String?      @db.Uuid
+
+  @@map("collection_policies")
+}
+
+/// MUT-2322 (epic MUT-2321): a collection sequence for one customer in one currency: the owner's decisions only (the
+/// due step is computed from customer_reminder_log). One open (state <> 'ENDED') per customer and currency: a partial
+/// unique index in the migration, which Prisma cannot express (as for pay_methods).
+model CollectionSequence {
+  id              String    @id @default(uuid()) @db.Uuid
+  organizationId  String    @db.Uuid
+  customerId      String    @db.Uuid
+  customer        Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  currency        String    @db.VarChar(3)
+  /// ACTIVE | PAUSED | ENDED (CHECK).
+  state           String    @db.VarChar(8)
+  /// YYYY-MM-DD.
+  anchorOn        String    @db.VarChar(10)
+  startedAt       DateTime
+  /// A plain id; null when the daily sweep started it.
+  startedByUserId String?   @db.Uuid
+  pausedAt        DateTime?
+  /// DISPUTED | PROMISED | PAYMENT_PLAN | OTHER (CHECK).
+  pauseReason     String?   @db.VarChar(16)
+  promisedOn      String?   @db.VarChar(10)
+  endedAt         DateTime?
+  /// PAID | STOPPED | CASE | CUSTOMER_ARCHIVED (CHECK).
+  endReason       String?   @db.VarChar(20)
+  version         Int
+  createdAt       DateTime
+  updatedAt       DateTime
+
+  @@index([organizationId, state, createdAt, id])
+  @@index([organizationId, customerId, currency, createdAt], map: "collection_sequences_org_customer_currency_at_idx")
+  @@index([state, createdAt, id])
+  @@map("collection_sequences")
+}
+
+/// MUT-2323 (epic MUT-2321): a collection file's decisions for one customer in one currency (act, dismiss, exported,
+/// noted ready). Whether it is ready is computed, never stored.
+model CollectionCase {
+  id                String    @id @default(uuid()) @db.Uuid
+  organizationId    String    @db.Uuid
+  customerId        String    @db.Uuid
+  customer          Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  currency          String    @db.VarChar(3)
+  dismissedAt       DateTime?
+  /// YYYY-MM-DD: back on this day.
+  dismissedUntil    String?   @db.VarChar(10)
+  /// A plain id.
+  dismissedByUserId String?   @db.Uuid
+  actedAt           DateTime?
+  /// A plain id.
+  actedByUserId     String?   @db.Uuid
+  lastExportedAt    DateTime?
+  readyNotedAt      DateTime?
+  createdAt         DateTime
+  updatedAt         DateTime
+
+  @@unique([organizationId, customerId, currency])
+  @@map("collection_cases")
+}
+
+/// MUT-2323: a customer's evidence for a collection file: its file is an attachment of kind CASE_EVIDENCE (scanned,
+/// private, never shared by link). Removed rows are kept 30 days, then purged with their files.
+model CaseEvidence {
+  id              String    @id @default(uuid()) @db.Uuid
+  organizationId  String    @db.Uuid
+  customerId      String    @db.Uuid
+  customer        Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  /// Null: for every currency.
+  currency        String?   @db.VarChar(3)
+  /// AGREEMENT | SERVICE_PROOF | CORRESPONDENCE | POSTAL_RECEIPT | OTHER (CHECK).
+  kind            String    @db.VarChar(16)
+  /// A plain id (the attachment row).
+  attachmentId    String    @unique @db.Uuid
+  createdAt       DateTime
+  /// A plain id.
+  createdByUserId String?   @db.Uuid
+  deletedAt       DateTime?
+
+  @@index([organizationId, customerId])
+  @@index([deletedAt])
+  @@map("case_evidence")
 }
 
 /// MUT-2274 (epic MUT-2005): one way a business's customers may pay it, shown on the customer's statement link page. One
@@ -5108,6 +5235,8 @@ model RepresentativeRate {
 /// MUT-1112 (ADR-386): a person's latest answer to one person-scope consent of the catalog (server/src/consent/catalog.json).
 /// One row per (person, consent): the version answered, yes or no, where it came from (prompt | settings | legacy) and on
 /// which surface (ios | android | portal), at the server's time. This row is the consent record; no history is kept.
+/// MUT-2318 (ADR-724): except for marketing_email, whose every change is also a `consent_events` row (sources signup,
+/// settings, unsubscribe, existing_account, pilot_offline; surface email or operator for a link or a grant).
 /// Deleted with the person (cascade, and the purge).
 model ConsentAnswer {
   userId     String        @db.Uuid
@@ -5121,6 +5250,24 @@ model ConsentAnswer {
 
   @@id([userId, consentId])
   @@map("consent_answers")
+}
+
+/// MUT-2318 (ADR-724): the append-only history of a consent that needs proof of opt-in and opt-out (marketing_email,
+/// Israel's Communications Law §30A): one row per change, written in the same transaction as the `consent_answers` row
+/// it produced. Never updated. Deleted with the person (cascade, and the purge).
+model ConsentEvent {
+  id        String        @id @default(uuid()) @db.Uuid
+  userId    String        @db.Uuid
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  consentId String        @db.VarChar(48)
+  version   Int
+  choice    ConsentChoice
+  source    String        @db.VarChar(16)
+  surface   String        @db.VarChar(16)
+  at        DateTime
+
+  @@index([userId, consentId, at])
+  @@map("consent_events")
 }
 
 /// MUT-1112 (ADR-386): anonymous answer counts to the consent screens: no person, no time. Only prompt answers count,
@@ -6602,4 +6749,18 @@ model ContactImport {
   @@index([expiresAt])
   @@index([organizationId, createdAt])
   @@map("contact_imports")
+}
+
+/// BAR-38 (ADR-711 d5): one MTB3A person's Barmajiyat Identity account (the Firebase uid). Linked by proof of control, a
+/// password of this account or a fresh verified mailbox, never by email alone. One uid per person, one person per uid.
+model BarmajiyatIdentity {
+  id       String   @id @default(uuid()) @db.Uuid
+  uid      String   @unique @db.VarChar(128)
+  userId   String   @unique @db.Uuid
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// 'PASSWORD' | 'EMAIL' | 'OPERATOR': what proved control.
+  proof    String   @db.VarChar(16)
+  linkedAt DateTime
+
+  @@map("barmajiyat_identities")
 }

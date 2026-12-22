@@ -75,8 +75,10 @@ Run the simulator as above with `fixture-fx/INI.TXT` and `fixture-fx/BKMVDATA.TX
 ₪10,000 tax invoice paid by a receipt of ₪9,500 by bank with ₪500 withheld (5%), an invoice-receipt of ₪2,360 with 10%
 withheld (paid in cash and by bank), a USD invoice-receipt with 5% withheld, and a plain cash receipt.
 
-- **C100 1224** (סכום הניכוי במקור) holds what was withheld, in shekels; **1223** stays the document's total and **D120**
-  lists the money only (9,500 for the receipt).
+- **C100 1224** (סכום הניכוי במקור) holds what was withheld, in shekels; **1223** stays the document's total.
+- **D120** lists the money (9,500 by bank for the receipt) and then **the withholding as a line of its own**, 1306 = 9
+  (אחר, "other": the 1.31 payment-means table has no code for ניכוי במקור), 1312 = what was withheld (500), 1311 the
+  date of the last money line. The D120 lines of a 320 or 400 therefore add up to its 1223 (MUT-2306, ADR-713).
 - **B100**: the withheld part is debited to **WHTREC "ניכוי במקור מלקוחות"** (trial-balance group 130 "מקדמות וניכויים")
   beside the money; the credit side is the document's total as before. The account key and group are the documented
   default until the accountant confirms them (MUT-2306).
@@ -88,5 +90,26 @@ cd server && UNIFORM_FILE_FIXTURE_WHT_OUT="$PWD/../docs/operations/tax-authority
 ```
 
 Run the simulator as above with `fixture-withholding/INI.TXT` and `fixture-withholding/BKMVDATA.TXT`, and save its result
-here as `simulator-report-withholding-YYYY-MM-DD.<ext>`. Until that run, the 1224 placement is checked against the field
-list in `layout.ts` only.
+here as `simulator-report-withholding-YYYY-MM-DD.<ext>`.
+
+### Simulator runs on this fixture (MUT-2306)
+
+- **2026-12-19 18:56 (receipt 191220261856), D120 money only:** לקוי. Record counts match (C100 5, D110 3, D120 5,
+  B100 17, B110 8, M100 3), BKMVDATA and completeness pass. Errors: fewer than 2,000 records (expected for a small
+  fixture), A000 1006 zero (the registration number, MUT-567), and **בדיקת סיכומים: type 400 receipts, C100 1223 total
+  10,350.00 against D120 1312 total 9,850.00, אין התאמה** (the 500 difference is the withholding; 1224 is not part of
+  the check). Screens: `simulator-report-withholding-2026-12-19-{summary,totals,ini}.png`.
+- **What the totals check compares** (seen on its screen, both runs): for 305 and 320 it sums C100 1219 (before
+  discount) against D110 1267; **for 400 it sums C100 1223 against D120 1312**, and nothing else (1224 is not
+  deducted). A 320 is never compared with its D120. So a receipt's D120 lines must add up to the receipt's total.
+- **The fix (ADR-713):** the withholding is written as its own D120 line, 1306 = 9 (other), on every 320 and 400 that
+  has one. It is true to the document: the receipt acknowledges the whole 10,000 settled, 9,500 in money and 500 by the
+  withholding the client pays the Tax Authority for the business (the same way the printed receipt shows gross, withheld,
+  net). 1224 still names the withholding; the B100 journal (Dr bank 9,500 + Dr WHTREC 500 / Cr customer 10,000) and the
+  withholding report are unchanged, because they read the money lines and `withheldMinor`, not D120.
+- **2026-12-19 19:04 (receipt 191220261904), with the withholding line:** בדיקת סיכומים **תקין**: 305 8,474.58 =
+  8,474.58; 320 5,701.00 = 5,701.00; **400 10,350.00 (2 headers) = 10,350.00 (3 D120 lines)**. Record counts match
+  (C100 5, D110 3, D120 8, B100 17, B110 8, M100 3; 46 records), BKMVDATA and completeness תקין. The only two errors are
+  the expected ones: fewer than 2,000 records and A000 1006 zero. Screens:
+  `simulator-report-withholding-2026-12-19-final-{summary,checks,totals,ini}.png`. (A run at 19:03, receipt
+  191220261903, gave the same result; it was re-run once only to capture the totals screen.)

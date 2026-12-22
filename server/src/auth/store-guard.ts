@@ -202,7 +202,8 @@ export const STORE_ACCESS: StoreAccess = {
   billingInvoices: { recordPaid: 'operator', attachRefund: 'operator', attachDispute: 'operator', listByUser: 'operator', getByProviderId: 'operator' },
   // MUT-1112 (ADR-386): a person's own consent answers (no organization, so sessionOnly: never an API key); the
   // anonymous counters are read by the operator only, on the unguarded store behind operatorGate.
-  consents: { answersOf: 'sessionOnly', recordAnswer: 'sessionOnly', countAnswer: 'sessionOnly', counts: 'operator' },
+  // MUT-2318 (ADR-724): marketing_email's change and history, the same person-level rows.
+  consents: { answersOf: 'sessionOnly', recordAnswer: 'sessionOnly', countAnswer: 'sessionOnly', counts: 'operator', recordWithHistory: 'sessionOnly', historyOf: 'sessionOnly' },
   // MUT-1224 (ADR-441): a person's own ledger rows and aging stamps (no organization, so sessionOnly: never an API key);
   // the switches are read by the arbiter on every call, set and counted by the operator only (unguarded store behind
   // operatorGate); the prune is the daily job's.
@@ -364,6 +365,8 @@ export const STORE_ACCESS: StoreAccess = {
     issuingOwnersWithoutTwoFactor: 'operator',
   },
   // MUT-595: Sign in with Malafat runs on public routes, unguarded, like sign-in.
+  // BAR-38: sign-in plumbing on the raw store, like malafatSignIns.
+  barmajiyatIdentities: { findByUid: 'operator', findByUser: 'sessionOnly', link: 'operator' },
   malafatSignIns: { create: 'operator', claimCallback: 'operator', recordResult: 'operator', claimResult: 'operator', issueTicket: 'operator', findByTicket: 'operator', proveLink: 'operator', claimCompletion: 'operator' },
   integrations: {
     findByOrganizationAndProvider: 'read',
@@ -399,7 +402,19 @@ export const STORE_ACCESS: StoreAccess = {
   userIdempotency: { claim: 'sessionOnly', get: 'sessionOnly', complete: 'sessionOnly', fail: 'sessionOnly' },
   // MUT-507: findByTaxId is the invoice inbox's client lookup, a read like getById.
   // MUT-2043: the last reminder to pay, written by the business Home's Remind (a customers write, like editing one).
-  customerReminders: { markReminded: { write: 'customers' }, lastRemindedOf: 'read', record: { write: 'customers' }, undo: { write: 'customers' }, history: 'read', lastByCurrency: 'read' },
+  customerReminders: { markReminded: { write: 'customers' }, lastRemindedOf: 'read', record: { write: 'customers' }, undo: { write: 'customers' }, history: 'read', lastByCurrency: 'read', logOf: 'read', stepsOf: 'read' },
+  /**
+   * MUT-2322 (epic MUT-2321): Collections is customer data: the policy and the sequences are written by the people the
+   * routes allow (owners, co-owners, bookkeepers); accountants read. The daily sweep writes on the raw store.
+   */
+  collectionPolicies: { get: 'read', put: { write: 'customers' }, autoStartProfiles: 'operator' },
+  collectionSequences: { start: { write: 'customers' }, get: 'read', openOf: 'read', latestOf: 'read', update: { write: 'customers' }, list: 'read', listOpen: 'operator' },
+  /**
+   * MUT-2323: a collection file's decisions are customer data; its evidence is customer files (attachments): a person's
+   * session writes them (the routes allow owners and co-owners), accountants read. The sweep purges on the raw store.
+   */
+  collectionCases: { get: 'read', listOf: 'read', set: { write: 'customers' } },
+  caseEvidence: { start: 'sessionOnly', get: { read: 'attachments' }, completeFile: 'sessionOnly', listOf: { read: 'attachments' }, remove: 'sessionOnly', purgeOld: 'operator' },
   // MUT-2083: the bell is the person's own; the routes are session-only and /v1/me reads the flag for any principal that may read it.
   notifications: { record: 'sessionOnly', recentOf: 'sessionOnly', hasUnread: 'read', markRead: 'sessionOnly', markRequestRead: 'sessionOnly', readRequestKeys: 'sessionOnly' },
   customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' }, findByTaxId: 'read', findByName: 'read', listRecent: 'read' },

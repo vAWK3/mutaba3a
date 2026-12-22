@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
 import { FakeApi, payment } from '../../support/portalApi';
@@ -460,7 +463,7 @@ test('A tax invoice offers no Skip and needs a client; switching to a receipt of
 
   await step('Open Income and choose Issue document', async () => {
     await api.open(page, `/p/${OFFICE_A}/owed`);
-    await page.getByRole('button', { name: 'Issue document' }).click();
+    await page.getByRole('button', { name: 'Issue a document' }).click();
     await expect(drawer).toBeVisible();
   });
   await step('Choose Tax invoice and Issue with no client', async () => {
@@ -482,13 +485,13 @@ test('A new receipt asks for its customer, or Skip, before Issue', { tag: '@port
 
   await step('Open Income and choose Issue document', async () => {
     await api.open(page, `/p/${OFFICE_A}/owed`);
-    await page.getByRole('button', { name: 'Issue document' }).click();
+    await page.getByRole('button', { name: 'Issue a document' }).click();
     await expect(drawer).toBeVisible();
   });
   await step('Choose Receipt and fill one line', async () => {
     await drawer.getByRole('radio', { name: /^Receipt/ }).click();
     await drawer.getByLabel('Description').fill('Sale');
-    await drawer.getByLabel('Price').fill('300');
+    await drawer.getByLabel('Price', { exact: true }).fill('300');
   });
   await step('Choose Issue with no client, then Skip (private sale) and Issue', async () => {
     await page.getByTestId('issue-submit').click();
@@ -592,3 +595,225 @@ test('Issue on a private sale opens the drawer with Skip already pressed', { tag
   });
 });
 
+
+/**
+ * MUT-1955 (epic MUT-566, Basel's pick B+C): the currency chosen on the document itself: the pill on the lines and by
+ * the total, the lock for an entry's currency, the client's last currency offered. Sprint mode: written, not run yet.
+ */
+const owedPage = `/p/${OFFICE_A}/owed`;
+const currencyWorld = (options: { foreign?: boolean; lastCurrency?: string | null } = {}) =>
+  new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    invoicing: 'ready',
+    clients: 1,
+    clientNames: ['Northwind Labs'],
+    clientCountries: ['IL'],
+    clientLastCurrencies: [options.lastCurrency ?? null],
+    ...(options.foreign === false ? {} : { foreignCurrency: { rates: { USD: '3.6420', EUR: '3.9012', JOD: '5.1234' }, rateDate: '2026-12-11' } }),
+    documentsDue: [{ kind: 'TAX_INVOICE', entry: { kind: 'owed', id: ENTRY, number: 'CHG-2026-0043' }, customerId: C1, amount: '4250.00', currency: 'USD', date: daysAgo(1) }],
+  });
+const startNew = async (api: FakeApi, page: import('@playwright/test').Page) => {
+  await api.open(page, owedPage);
+  await page.getByTestId('issue-open').click();
+  const drawer = page.getByRole('dialog', { name: 'Issue a document' });
+  await expect(drawer).toBeVisible();
+  return drawer;
+};
+const fillLine = async (drawer: import('@playwright/test').Locator) => {
+  await drawer.getByLabel('Client').fill('North');
+  await drawer.getByRole('option', { name: /Northwind Labs/ }).click();
+  await drawer.getByLabel('Description').fill('Website design');
+  await drawer.getByLabel('Price', { exact: true }).fill('5000');
+};
+
+test('a new document opens in ILS with the currency pill on the lines and by the total', { tag: '@portal.issuing.currency-default-ils' }, async ({ page, step }) => {
+  const api = currencyWorld();
+  let drawer!: import('@playwright/test').Locator;
+  await step('Open Owed and choose Issue a document', async () => {
+    drawer = await startNew(api, page);
+  });
+  await step('Read the pill on the lines’ head and the one by the total', async () => {
+    await expect(drawer.getByTestId('issue-currency-lines')).toHaveValue('ILS');
+    await expect(drawer.getByTestId('issue-currency-totals')).toHaveValue('ILS');
+    await expect(drawer.getByTestId('issue-shekel')).toHaveCount(0);
+  });
+  await step('Open the pill’s menu', async () => {
+    await expect(drawer.getByTestId('issue-currency-lines').locator('option')).toHaveText(['ILS ₪', 'USD $', 'EUR €', 'JOD']);
+  });
+});
+
+test('a USD tax invoice with no income first shows the shekel equivalent and issues in USD', { tag: '@portal.issuing.currency-usd-direct' }, async ({ page, step }) => {
+  const api = currencyWorld();
+  let drawer!: import('@playwright/test').Locator;
+  await step('Open Owed and choose Issue a document', async () => {
+    drawer = await startNew(api, page);
+  });
+  await step('Choose the client, type Website design at 5000', async () => {
+    await fillLine(drawer);
+  });
+  await step('Choose USD in the pill', async () => {
+    await drawer.getByTestId('issue-currency-lines').selectOption('USD');
+    await expect(drawer.getByLabel('Price', { exact: true })).toHaveValue('5000');
+    await expect(drawer.getByText('Total (USD)')).toBeVisible();
+    await expect(drawer.getByTestId('issue-shekel').getByTestId('rate-row')).toContainText('Official rate 3.6420');
+    await expect.poll(() => issuePreviews(api).at(-1)).toMatchObject({ currency: 'USD' });
+  });
+  await step('Issue the tax invoice', async () => {
+    await drawer.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
+    await expect(page.getByTestId('issued-moment')).toContainText('Tax invoice 1 was issued');
+    const sent = api.last('POST', /^\/v1\/issued-documents$/)?.body as Record<string, unknown>;
+    expect(sent).toMatchObject({ currency: 'USD', docType: 'TAX_INVOICE' });
+    expect(sent).not.toHaveProperty('fxRateOverride');
+  });
+});
+
+test('back to ILS removes the shekel equivalent and keeps the typed numbers', { tag: '@portal.issuing.currency-switch-back' }, async ({ page, step }) => {
+  const api = currencyWorld();
+  let drawer!: import('@playwright/test').Locator;
+  await step('Open Owed and choose Issue a document, choose the client and type Website design at 5000', async () => {
+    drawer = await startNew(api, page);
+    await fillLine(drawer);
+  });
+  await step('Choose USD in the pill, then ILS in the pill by the total', async () => {
+    await drawer.getByTestId('issue-currency-lines').selectOption('USD');
+    await expect(drawer.getByTestId('issue-shekel')).toBeVisible();
+    await drawer.getByTestId('issue-currency-totals').selectOption('ILS');
+    await expect(drawer.getByTestId('issue-shekel')).toHaveCount(0);
+    await expect(drawer.getByLabel('Price', { exact: true })).toHaveValue('5000');
+    await expect.poll(() => issuePreviews(api).at(-1)).toMatchObject({ currency: 'ILS' });
+  });
+});
+
+test('a rate typed for USD goes when the currency changes', { tag: '@portal.issuing.currency-usd-own-rate' }, async ({ page, step }) => {
+  const api = currencyWorld();
+  let drawer!: import('@playwright/test').Locator;
+  await step('Open Owed and choose Issue a document, choose the client and type Website design at 5000', async () => {
+    drawer = await startNew(api, page);
+    await fillLine(drawer);
+  });
+  await step('Choose USD, choose Change on the rate row, type 3.7 and choose Done', async () => {
+    await drawer.getByTestId('issue-currency-lines').selectOption('USD');
+    await drawer.getByTestId('rate-change').click();
+    const field = page.getByRole('textbox', { name: 'Rate' });
+    await field.fill('3.7');
+    await page.getByTestId('rate-done').click();
+    await expect.poll(() => issuePreviews(api).at(-1)).toMatchObject({ currency: 'USD', fxRateOverride: { rate: '3.7' } });
+  });
+  await step('Choose EUR in the pill', async () => {
+    await drawer.getByTestId('issue-currency-lines').selectOption('EUR');
+    await expect.poll(() => issuePreviews(api).at(-1)).toMatchObject({ currency: 'EUR' });
+    expect(issuePreviews(api).at(-1)).not.toHaveProperty('fxRateOverride');
+    await expect(drawer.getByTestId('rate-row')).toContainText('Official rate 3.9012');
+  });
+});
+
+test('issuing for a USD amount to collect keeps its currency; a tap on the lock says why', { tag: '@portal.issuing.currency-from-entry-locked' }, async ({ page, step }) => {
+  const api = currencyWorld();
+  const drawer = page.getByRole('dialog', { name: 'Issue a document' });
+  const pill = drawer.getByTestId('issue-currency-lines');
+  await step('Open To issue and choose Issue on the 4,250.00 USD owed', async () => {
+    await api.open(page, toIssue);
+    await page.getByTestId(`due-issue-${ENTRY}`).click();
+    await expect(pill).toContainText('USD $');
+    await expect(pill).toHaveAttribute('data-locked', 'owed');
+    await expect(drawer.getByText('Currency of the amount to collect')).toBeVisible();
+  });
+  await step('Choose the locked USD pill', async () => {
+    await pill.click();
+    await expect(drawer.getByTestId('issue-currency-locked-tip')).toHaveText('A document keeps the currency of the amount to collect.');
+    expect(issuePreviews(api).at(-1)).toMatchObject({ currency: 'USD' });
+  });
+});
+
+test('a client last billed in USD is offered USD under the client', { tag: '@portal.issuing.currency-offer' }, async ({ page, step }) => {
+  const api = currencyWorld({ lastCurrency: 'USD' });
+  let drawer!: import('@playwright/test').Locator;
+  await step('Open Owed and choose Issue a document', async () => {
+    drawer = await startNew(api, page);
+  });
+  await step('Choose the client last billed in USD', async () => {
+    await fillLine(drawer);
+    await expect(drawer.getByTestId('issue-currency-offer')).toContainText('Issue in');
+    await expect(drawer.getByTestId('issue-currency-offer-take')).toHaveText('USD');
+    await expect(drawer.getByTestId('issue-currency-offer-keep')).toHaveText('ILS');
+  });
+  await step('Choose USD in the offer', async () => {
+    await drawer.getByTestId('issue-currency-offer-take').click();
+    await expect(drawer.getByTestId('issue-currency-offer')).toHaveCount(0);
+    await expect(drawer.getByTestId('issue-currency-lines')).toHaveValue('USD');
+    await expect.poll(() => issuePreviews(api).at(-1)).toMatchObject({ currency: 'USD' });
+  });
+});
+
+test('with foreign currencies off there is no currency control anywhere', { tag: '@portal.issuing.currency-gate-off' }, async ({ page, step }) => {
+  const api = currencyWorld({ foreign: false });
+  await step('Open Owed and choose Issue a document on a profile without foreign currencies', async () => {
+    const drawer = await startNew(api, page);
+    await fillLine(drawer);
+    await expect(drawer.getByTestId('issue-currency-lines')).toHaveCount(0);
+    await expect(drawer.getByTestId('issue-currency-totals')).toHaveCount(0);
+    await expect.poll(() => issuePreviews(api).at(-1)).toMatchObject({ currency: 'ILS' });
+  });
+});
+
+/**
+ * MUT-1955 follow-up (Basel, 2026-12-19): one locked-currency line per source and a clear error on a price the document's
+ * currency cannot hold. Texts come from the portal's own i18n files by key, so the same scenario runs in en, ar and he.
+ * Sprint mode: written, not run yet.
+ */
+type Lang = 'en' | 'ar' | 'he';
+const LANGS: readonly Lang[] = ['en', 'ar', 'he'];
+const copyOf = (lang: Lang) => {
+  const json = JSON.parse(fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../src/hosted/i18n', `${lang}.json`), 'utf8')) as Record<string, unknown>;
+  return (key: string, vars: Record<string, string> = {}): string => {
+    const text = key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], json);
+    if (typeof text !== 'string') throw new Error(`missing copy ${lang}:${key}`);
+    return Object.entries(vars).reduce((out, [k, v]) => out.replaceAll(`{${k}}`, v), text);
+  };
+};
+
+test('a price with more decimals than the currency holds is refused on the line, in every language', { tag: '@portal.issuing.currency-price-decimals' }, async ({ page, step }) => {
+  for (const lang of LANGS) {
+    const copy = copyOf(lang);
+    const api = currencyWorld();
+    let drawer!: import('@playwright/test').Locator;
+    await step(`Open a new document (${lang})`, async () => {
+      await api.open(page, owedPage, lang);
+      await page.getByTestId('issue-open').click();
+      drawer = page.getByRole('dialog');
+      await expect(drawer).toBeVisible();
+    });
+    await step('Choose USD and type 12.345 as the price', async () => {
+      await drawer.getByTestId('issue-currency-lines').selectOption('USD');
+      await drawer.getByLabel(copy('hosted.issue.price'), { exact: true }).fill('12.345');
+      await expect(drawer.getByText(copy('hosted.issue.currency.priceDecimals', { code: 'USD', digits: '2' }))).toBeVisible();
+    });
+    await step('Edit the price to 12.35', async () => {
+      await drawer.getByLabel(copy('hosted.issue.price'), { exact: true }).fill('12.35');
+      await expect(drawer.getByText(copy('hosted.issue.currency.priceDecimals', { code: 'USD', digits: '2' }))).toHaveCount(0);
+    });
+    await step('Choose JOD and type 12.345', async () => {
+      await drawer.getByTestId('issue-currency-lines').selectOption('JOD');
+      await drawer.getByLabel(copy('hosted.issue.price'), { exact: true }).fill('12.345');
+      await expect(drawer.getByText(copy('hosted.issue.currency.priceDecimals', { code: 'JOD', digits: '3' }))).toHaveCount(0);
+    });
+  }
+});
+
+test('issuing for a USD amount to collect shows the owed line and label, in every language', { tag: '@portal.issuing.currency-locked-tip-owed' }, async ({ page, step }) => {
+  for (const lang of LANGS) {
+    const copy = copyOf(lang);
+    const api = currencyWorld();
+    const drawer = page.getByRole('dialog');
+    await step(`Open To issue and choose Issue on the USD amount to collect (${lang})`, async () => {
+      await api.open(page, toIssue, lang);
+      await page.getByTestId(`due-issue-${ENTRY}`).click();
+      await expect(drawer.getByTestId('issue-currency-lines')).toHaveAttribute('data-locked', 'owed');
+      await expect(drawer.getByText(copy('hosted.issue.currency.locked.owed'), { exact: true })).toBeVisible();
+    });
+    await step('Choose the locked pill', async () => {
+      await drawer.getByTestId('issue-currency-lines').click();
+      await expect(drawer.getByTestId('issue-currency-locked-tip')).toHaveText(copy('hosted.issue.currency.lockedTip.owed'));
+    });
+  }
+});

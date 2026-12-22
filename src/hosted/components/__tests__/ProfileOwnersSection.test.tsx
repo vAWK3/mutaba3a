@@ -198,7 +198,7 @@ describe('Owners section (MUT-373)', () => {
     expect(await screen.findByText('You left Sader & Haddad')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.queryByText("This profile isn't available")).toBeNull();
-    expect(screen.queryByText(/You no longer have access/)).toBeNull();
+    expect(screen.queryByText(/no longer on/)).toBeNull();
   });
 
   it.each([
@@ -229,7 +229,7 @@ describe('Owners section (MUT-373)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Leave Sader & Haddad' }));
     await user.click(within(within(dialog).getByRole('group', { name: 'Leave Sader & Haddad?' })).getByRole('button', { name: 'Leave Sader & Haddad' }));
     expect(await screen.findByText('You left Sader & Haddad')).toBeInTheDocument();
-    expect(screen.queryByText(/You no longer have access/)).toBeNull();
+    expect(screen.queryByText(/no longer on/)).toBeNull();
   });
 
   it('leaving a profile that isn’t open closes the drawer and stays on the open profile', async () => {
@@ -275,31 +275,21 @@ describe('Shared cue and cap hint (MUT-373 DR2, DR12)', () => {
   });
 });
 
-describe('Lost access (MUT-373 DR3)', () => {
-  it('moves someone removed while working to their personal profile, with a banner naming the profile', async () => {
+describe('Lost access (MUT-373 DR3, BAR-69)', () => {
+  it('someone removed while working gets the removed-from-team screen naming the profile', async () => {
     const { setProfiles, queryClient } = portal([coOwned, builtIn], {}, `/p/${STUDIO}`);
     await screen.findAllByText('Sader & Haddad');
     setProfiles([builtIn]);
-    // Any 404 on the open profile re-reads /v1/me (QueryView); here the re-read is triggered directly.
+    // Any 404 on the open profile re-reads /v1/me (queryClient); here the re-read is triggered directly.
     await queryClient.invalidateQueries({ queryKey: ['me'] });
-    expect(await screen.findByText('You no longer have access to Sader & Haddad.')).toBeInTheDocument();
-  });
-
-  it('closes the banner for good once dismissed', async () => {
-    const { user, setProfiles, queryClient } = portal([coOwned, builtIn], {}, `/p/${STUDIO}`);
-    await screen.findAllByText('Sader & Haddad');
-    setProfiles([builtIn]);
-    await queryClient.invalidateQueries({ queryKey: ['me'] });
-    const banner = await screen.findByText(/You no longer have access to Sader & Haddad/);
-    await user.click(within(banner.closest('.hp-lost-access') as HTMLElement).getByRole('button', { name: 'Close' }));
-    expect(screen.queryByText(/You no longer have access/)).toBeNull();
-    expect(useLostAccess.getState().lost).toBeNull();
+    expect(await screen.findByText("You're no longer on Sader & Haddad's team")).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Switch profile' })).toBeInTheDocument();
   });
 
   it('shows the plain unavailable screen for a deep link to a profile never open in this tab', async () => {
     portal([builtIn], {}, `/p/${STUDIO}`);
     expect(await screen.findByText("This profile isn't available")).toBeInTheDocument();
-    expect(screen.queryByText(/You no longer have access/)).toBeNull();
+    expect(screen.queryByText(/no longer on/)).toBeNull();
   });
 });
 

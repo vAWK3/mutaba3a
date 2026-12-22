@@ -1,4 +1,5 @@
 import type { RankedVendorSuggestion } from './vendors/suggest.js';
+import { outstandingMinorOf } from './money/outstanding.js';
 import { percentText } from './issuing/withholding.js';
 import { isForeignCustomer } from './issuing/export.js';
 import { billTermDaysOf } from './bills/term-days.js';
@@ -473,7 +474,7 @@ export function serializeCharge(c: RetainerChargeRecord, receivable: ReceivableR
 
 /** What is still owed on a receivable; what statuses and allocations are checked against. */
 export function outstandingMinor(r: Pick<ReceivableRecord, 'grossMinor' | 'paidMinor' | 'creditedMinor' | 'writtenOffMinor'>): bigint {
-  return r.grossMinor - r.paidMinor - r.creditedMinor - (r.writtenOffMinor ?? 0n);
+  return outstandingMinorOf(r);
 }
 
 /** MUT-1662: the write-off a receivable carries, or null. */

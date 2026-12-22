@@ -15,12 +15,15 @@ import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
 import { requestClientIp, sessionLifetime, type SignInThrottle } from '../auth/sessions.js';
 import type { PasswordHasher } from '../auth/users.js';
 import { ApiError } from '../errors.js';
-import type { CurrentTerms } from '../legal.js';
+import { CLIENT_RELEASE_MAX, CLIENT_RELEASE_PATTERN, type CurrentTerms } from '../legal.js';
 import type { RateLimiter } from '../rate-limit.js';
 import type { LedgerStore, UserRecord } from '../repositories/ports.js';
 import { DeviceCodeSignInRequestSchema, DeviceSessionSchema, ErrorEnvelopeSchema, PasskeySignInRequestSchema, SignInRequestSchema, TwoFactorFinishRequestSchema } from '../schemas.js';
 import { buildMeFor } from './me.js';
 import { businessTrialStarted, type TrialEvents } from '../billing/trial-events.js';
+import type { ServerEvents } from '../analytics/server-events.js';
+import { clientSurfaceOf, emitMarketingEmailChanged, marketingEmailRow } from '../consent/marketing-email.js';
+import { termsAcceptanceOf, termsAcceptedEvent } from '../terms-acceptance.js';
 
 /**
  * Native-app sign-in and sign-out (MUT-64): the bearer-token mirror of
@@ -55,6 +58,14 @@ export interface DeviceSignupOptions {
   logger: Logger;
   /** MUT-1721: told when the new account's trial starts. */
   trialEvents?: TrialEvents;
+  /** MUT-2330 (ADR-724): where `marketing_email_consent_changed` goes. Absent = nowhere. */
+  serverEvents?: ServerEvents;
+}
+
+/** MUT-2330: the phone's build (X-App-Build), kept as the terms acceptance's client release when it is a plain token. */
+function clientReleaseOf(header: string | undefined): string | undefined {
+  const value = header?.trim();
+  return value && value.length <= CLIENT_RELEASE_MAX && CLIENT_RELEASE_PATTERN.test(value) ? value : undefined;
 }
 
 /** A password nobody holds (MUT-596's shape): every session rule that binds to a password hash still holds. */
@@ -152,7 +163,8 @@ export function deviceSessionRoutes(options: DeviceSessionRouteOptions): OpenAPI
       summary: 'Sign in from a native app with an emailed code (returns a bearer token) (MUT-618); finishes Create an account (MUT-1044)',
       description:
         'Send the address and the 6-digit code from POST /v1/device-sign-in-codes. The same IP budget, throttle and lockout as the password sign-in; the session is not step-up stamped. ' +
-        'MUT-1044 (ADR-378): a code a create ask mailed to an address with no account creates the account here (ACTIVE on Starter, the address verified, no terms recorded: GET /v1/me asks for them as for anyone whose terms are due), at most 3 a day per client address; `defaultCurrency` and `timezone` set its personal profile (ILS and Asia/Jerusalem when absent). `referred` is in the answer only then, and only while the partner program is on.',
+        'MUT-1044 (ADR-378): a code a create ask mailed to an address with no account creates the account here (ACTIVE on Starter, the address verified), at most 3 a day per client address; `defaultCurrency` and `timezone` set its personal profile (ILS and Asia/Jerusalem when absent). `referred` is in the answer only then, and only while the partner program is on. ' +
+        'MUT-2330 (ADR-724): when the ask carried the sign-up screen\'s `consent`, the terms it named (if still current) are recorded with the account (surface phone, client release from X-App-Build) and marketing_email as ticked (surface from X-App-Platform); otherwise no terms are recorded and GET /v1/me asks for them as for anyone whose terms are due.',
       security: [],
       request: { body: { required: true, content: { 'application/json': { schema: DeviceCodeSignInRequestSchema } } } },
       responses: {
@@ -186,8 +198,10 @@ export function deviceSessionRoutes(options: DeviceSessionRouteOptions): OpenAPI
    * for the day. One transaction, serialised per address, as the web redeem (ADR-175 §2): the user ACTIVE on Starter
    * (OPEN_SIGNUP), the address verified, a random password nobody holds (`passwordChosen` false, `signedUpVia`
    * DEVICE_CODE: later codes still reach it, and Change password sets a first one), the personal profile, the partner's
-   * referral (self and colleague VOID). No terms are recorded: the person accepts them on first sign-in. Null when there
-   * is no such link or another path took the address first: the caller's usual refusal.
+   * referral (self and colleague VOID). MUT-2330 (ADR-724): a link carrying the sign-up screen's answers records the terms
+   * (when the version is still current) and marketing_email with the account; without them no terms are recorded and the
+   * person accepts them on first sign-in. Null when there is no such link or another path took the address first: the
+   * caller's usual refusal.
    */
   function createFromCode(
     c: Context<AppEnv>,
@@ -211,6 +225,11 @@ export function deviceSessionRoutes(options: DeviceSessionRouteOptions): OpenAPI
       const referral = await draftForSignupLink(store, signup.partnerProgram, settings.pepper, link, now);
       const requestId = c.get('requestId');
       const passwordHash = await passwordHasher.hash(randomPassword());
+      // MUT-2330 (ADR-724): the phone's sign-up screen's boxes. The terms count only under the version in force now (a
+      // release that bumps them between the ask and the code leaves them due, asked on first sign-in like anyone's).
+      const consent = link.consent;
+      const acceptance = consent && consent.termsVersion === terms.version ? termsAcceptanceOf(terms, link.locale, 'device', clientReleaseOf(c.req.header('x-app-build'))) : null;
+      const marketing = consent ? { on: consent.marketingEmail, source: 'signup' as const, surface: clientSurfaceOf(c.req.header('x-app-platform')), at: now } : null;
       const made = await store.accountSetup.redeemSignup({
         tokenDigest: link.tokenDigest,
         passwordHash,
@@ -237,10 +256,14 @@ export function deviceSessionRoutes(options: DeviceSessionRouteOptions): OpenAPI
             metadata: { linkId: link.id, locale: link.locale, status: outcome.status, via: 'device-code', ...signupRiskOf(link) },
             requestId,
           },
+          ...(acceptance ? [termsAcceptedEvent(personalOrganizationId, userId, acceptance, requestId)] : []),
         ],
         referral,
+        ...(acceptance ? { terms: acceptance } : {}),
+        consentChange: marketing ? marketingEmailRow(marketing) : null,
       });
       if (!made) return null;
+      if (marketing) emitMarketingEmailChanged(signup.serverEvents, marketing);
       // MUT-582's rule: only while the program is on, and a VOID referral (self, colleague) is not one.
       if (signup.partnerProgram.on) created.referred = referral !== null && referral.status !== 'VOID';
       signup.logger.info({ referred: created.referred ?? null }, 'device_signup.created');

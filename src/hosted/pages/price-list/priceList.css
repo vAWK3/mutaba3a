@@ -21,3 +21,5 @@ button.hp-price-list-row { cursor: pointer; }
 .hp-save-next-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .hp-save-next-row { display: flex; align-items: center; gap: var(--space-3); min-block-size: 48px; border-block-end: 1px solid var(--border); cursor: pointer; }
 .hp-save-next-name { flex: 1; min-inline-size: 0; }
+/* MUT-1955 (Q5): the heading of the line picker's second list, the items in another currency. */
+.hp-line-desc-heading { padding: var(--space-1) var(--space-3); color: var(--muted); font-size: var(--text-micro); font-weight: var(--weight-medium); }

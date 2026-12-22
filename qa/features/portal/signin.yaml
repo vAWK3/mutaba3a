@@ -105,3 +105,34 @@ features:
       - Resend code waits out its minute
       - A wrong code says how many tries are left
       - The right code lands on Home
+  # MUT-2319 (epic MUT-2316, ADR-724, option C): behind the emailFirstSignIn door.
+  - id: email-first
+    title: With the email-first door open /sign-in shows one email field, a valid address reveals Email code, Passkey and Password, and Email code signs in on the sixth digit; no Malafat button (MUT-2319)
+    tier: core
+    tickets: [MUT-2319]
+    paths:
+      - src/hosted/pages/auth/EmailFirstSignIn.tsx
+      - src/hosted/pages/auth/SignInCodeStep.tsx
+    steps:
+      - Open /sign-in with the email-first door open
+      - Type a valid email
+      - Press Email code and enter the six digits
+    expect:
+      - Before the email there is no way in to press, and no Malafat button
+      - Email code, Passkey and Password show as three buttons
+      - The code step has Another way, and the sixth digit signs in and lands on Home
+  - id: email-first-password
+    title: In the email-first card Password opens its field with Forgot your password? and Another way; a wrong password gets the generic message (MUT-2319)
+    tier: core
+    tickets: [MUT-2319]
+    paths:
+      - src/hosted/pages/auth/EmailFirstSignIn.tsx
+    steps:
+      - Type a valid email and press Password
+      - Type a wrong password and press Sign in
+      - Type the right password and press Sign in
+    expect:
+      - The field opens in the same card with Forgot your password? and Another way
+      - The refusal reads "That email and password don't match." like every sign-in refusal
+      - The right password lands on Home
+

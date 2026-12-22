@@ -1,4 +1,4 @@
-import { ApiError, apiErrorFields, retryMinutes, type SetupLinkRefusal } from '../../api/client';
+import { ApiError, apiErrorFields, apiErrorReason, retryMinutes, type SetupLinkRefusal } from '../../api/client';
 
 /**
  * The pure half of `/setup` (MUT-236, mut-236-setup-page.md §2.3–§2.4): the
@@ -15,6 +15,10 @@ import { ApiError, apiErrorFields, retryMinutes, type SetupLinkRefusal } from '.
 export const NEW_PASSWORD_POLICY = { minLength: 12, maxLength: 128 } as const;
 
 export type PasswordProblem = 'tooShort' | 'tooLong';
+
+/** MUT-2244: the server's `details.reason` (422 VALIDATION_FAILED) for a password on the common-password list. */
+export const COMMON_PASSWORD_REASON = 'PASSWORD_COMMON';
+export const isCommonPasswordRefusal = (error: unknown): boolean => error instanceof ApiError && error.status === 422 && apiErrorReason(error) === COMMON_PASSWORD_REASON;
 
 export function passwordProblem(password: string): PasswordProblem | null {
   if (password.length < NEW_PASSWORD_POLICY.minLength) return 'tooShort';
@@ -36,6 +40,8 @@ export type RedeemFailure =
   /** "used" after an attempt whose answer never arrived: that attempt most likely set the password (TD-149, D3). */
   | { kind: 'trySignIn' }
   | { kind: 'policy' }
+  /** MUT-2244: the password is on the common-password list; it is not the length rule. */
+  | { kind: 'commonPassword' }
   /** MUT-368: a SIGNUP redeem's time zone was refused (review P1-2: never shown as the password rule). */
   | { kind: 'timezone' }
   /** MUT-324: the terms changed since the page asked; `current` is the version to show and accept now. */
@@ -67,6 +73,7 @@ export function redeemFailure(error: unknown, answerLost: boolean): RedeemFailur
     const current = (error.details as { current?: unknown } | null)?.current;
     return { kind: 'termsChanged', current: typeof current === 'string' ? current : null };
   }
+  if (isCommonPasswordRefusal(error)) return { kind: 'commonPassword' };
   if (error.status === 422) {
     // Only a 422 about the password is the password rule (MUT-368 review P1-2); the page sends every other field itself.
     const fields = apiErrorFields(error);

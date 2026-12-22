@@ -50,6 +50,12 @@ const ALLOWED_GETS = [
   'GET /v1/customers/{customerId}/statement',
   // MUT-2274: the ways to pay chosen for a customer (account number masked for the accountant).
   'GET /v1/customers/{customerId}/pay-methods',
+  // MUT-2322 (COLLECTIONS): an accountant reads a customer's collections, the list and the policy (customers:read).
+  'GET /v1/collections',
+  'GET /v1/collections/policy',
+  'GET /v1/customers/{customerId}/collections',
+  // MUT-2323: an evidence file of a collection file (the handler answers 404 for an id nobody uploaded).
+  'GET /v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}/file',
   'GET /v1/expense-categories',
   'GET /v1/expense-groups',
   'GET /v1/expense-groups/{groupId}',
@@ -216,7 +222,7 @@ const call = (op: Operation, query = '') =>
 beforeAll(async () => {
   storage = new MemoryAttachmentStorage();
   // MUT-507: the invoice inbox is mounted (INVOICE_INBOX, on the OCR reader), so its routes are walked too: never an accountant's.
-  h = issuingHarness({ howToPay: true, businessPapers: true, repeatDocuments: true, savedItems: true, cheques: true, supplierCredits: true, linkedPapers: true, vatAtRisk: true, reviewInbox: true, booksCheck: { fx: null }, receiptsLibrary: true, attachments: storage, periodDownloads: true, receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } }, invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true }, invoiceCopies: true, taxAuthority: { client: new FakeTaxAuthority(), box: new TokenBox('matrix-secret-with-at-least-32-characters'), stateSecret: 'matrix-state', accountingSoftwareNumber: 987654321 } });
+  h = issuingHarness({ customerReminders: true, collections: true, howToPay: true, businessPapers: true, repeatDocuments: true, savedItems: true, cheques: true, supplierCredits: true, linkedPapers: true, vatAtRisk: true, reviewInbox: true, booksCheck: { fx: null }, receiptsLibrary: true, attachments: storage, periodDownloads: true, receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } }, invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true }, invoiceCopies: true, taxAuthority: { client: new FakeTaxAuthority(), box: new TokenBox('matrix-secret-with-at-least-32-characters'), stateSecret: 'matrix-state', accountingSoftwareNumber: 987654321 } });
   owner = await person(h, { displayName: 'Basel Sader' });
   profileId = await businessOf(h, owner, 'Sader Studio');
   const other = await businessOf(h, owner, 'Other Studio');
@@ -364,11 +370,11 @@ describe('the accountant route matrix (MUT-559)', () => {
     for (const key of ALLOWED_GETS) {
       const op = operations.find((o) => o.key === key)!;
       // The expense's receipt and the library's receipt are both {receiptId}.
-      const path = op.path.replace(/\{([^}]+)\}/g, (_m, name: string) => (name === 'receiptId' && op.path.startsWith('/v1/expenses/') ? ids.expenseReceiptId : name === 'batchId' || name === 'scheduleId' ? PLACEHOLDER : name === 'kind' ? 'books_approval' : ids[name]) ?? `missing-${name}`);
+      const path = op.path.replace(/\{([^}]+)\}/g, (_m, name: string) => (name === 'receiptId' && op.path.startsWith('/v1/expenses/') ? ids.expenseReceiptId : name === 'batchId' || name === 'scheduleId' || name === 'evidenceId' ? PLACEHOLDER : name === 'currency' ? 'ILS' : name === 'kind' ? 'books_approval' : ids[name]) ?? `missing-${name}`);
       const res = await h.app.request(`${path}${QUERIES[key] ?? ''}`, { headers: accountant.on(profileId) });
       // The streak is a person's own personal profile's (409 NOT_PERSONAL on a shared business profile).
       // A schedule nobody made (MUT-2008) and a kind with no paper (MUT-2012) are 404 from the handler too. A batch nobody uploaded is 404 from the handler itself (MUT-1061), after the guard let the accountant in; so is the original email of a receipt that was uploaded (MUT-1143).
-      const expected = key === 'GET /v1/expenses/streak' ? 409 : key === 'GET /v1/issued-documents/{documentId}/repeat' ? 200 : key === 'GET /v1/books-check/batches/{batchId}' || key === 'GET /v1/receipts/{receiptId}/original-email' || key === 'GET /v1/repeat-schedules/{scheduleId}' || key === 'GET /v1/business-papers/{kind}/file' ? 404 : 200;
+      const expected = key === 'GET /v1/expenses/streak' ? 409 : key === 'GET /v1/issued-documents/{documentId}/repeat' ? 200 : key === 'GET /v1/books-check/batches/{batchId}' || key === 'GET /v1/receipts/{receiptId}/original-email' || key === 'GET /v1/repeat-schedules/{scheduleId}' || key === 'GET /v1/business-papers/{kind}/file' || key === 'GET /v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}/file' ? 404 : 200;
       if (res.status !== expected) wrong.push(`${key} → ${res.status} ${await res.text()}`);
     }
     expect(wrong).toEqual([]);

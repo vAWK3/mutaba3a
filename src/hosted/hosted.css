@@ -1081,6 +1081,15 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
 .hp-you-row--action .hp-you-row-label { color: var(--accent-text); font-weight: var(--weight-medium); }
 .hp-you-row--action[aria-disabled='true'] { cursor: not-allowed; }
 .hp-you-row--action[aria-disabled='true'] .hp-you-row-label { color: var(--muted); }
+/* BAR-69: a business the person has no MTB3A role in: greyed, no hover, never opened. */
+.hp-profile-no-access[aria-disabled='true'] { cursor: default; }
+.hp-profile-no-access[aria-disabled='true']:hover { background: transparent; }
+.hp-profile-no-access .hp-you-row-label, .hp-profile-no-access .hp-profile-mark { color: var(--muted); }
+/* BAR-69 (moments.md): removed while a business is open, a full screen with one action; fade only. */
+.hp-removed-team { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-4); padding: var(--space-6) var(--hp-gutter); background: var(--bg); text-align: center; animation: hp-removed-in var(--duration-toggle) var(--ease-spring); }
+.hp-removed-team h1 { margin: 0; max-width: 520px; }
+@keyframes hp-removed-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .hp-removed-team { animation: none; } }
 .hp-you-row--danger .hp-you-row-label { color: var(--error); font-weight: var(--weight-medium); }
 .hp-you-row--static, .hp-you-row--static:hover, .hp-you-row--note, .hp-you-row--note:hover { cursor: default; background: transparent; }
 .hp-you-row--note { color: var(--muted); }
@@ -1635,6 +1644,19 @@ a.hp-glance-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-consent-name { font-weight: var(--weight-semibold); }
 .hp-consent-scopes { margin: 0; padding-inline-start: var(--space-5); display: grid; gap: var(--space-1); }
 .hp-consent-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+/* MUT-2237 (wireframe B): the unverified app's own first step, the step count, the app mark placeholder and the access choice. */
+.hp-consent-step { justify-self: end; font-size: var(--text-label); color: var(--muted); font-variant-numeric: tabular-nums; }
+.hp-consent-warn { display: grid; justify-items: center; text-align: center; gap: var(--space-2); }
+.hp-consent-warn > * { margin: 0; }
+.hp-consent-warn-icon { inline-size: 40px; block-size: 40px; color: var(--warning); }
+.hp-consent-who { display: flex; gap: var(--space-2); align-items: center; margin: 0; }
+.hp-consent-who > p { margin: 0; }
+.hp-consent-app-mark { flex: none; inline-size: 40px; block-size: 40px; border-radius: var(--radius-md); border: 1.5px dashed var(--border-strong); }
+.hp-consent-ask { font-weight: var(--weight-semibold); text-align: center; }
+.hp-consent-badge { justify-self: start; }
+.hp-consent-legend { margin: 0 0 var(--space-2); font-size: var(--text-label); font-weight: var(--weight-semibold); color: var(--muted); }
+.hp-consent-actions-even .btn { flex: 1; }
+.hp-consent h1:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
 .hp-owner-action { flex: none; min-height: 44px; padding-inline: var(--space-2); justify-self: start; }
 .hp-owner-confirm { margin-block: var(--space-2); }
 .hp-owner-add { margin: 0; }
@@ -1643,8 +1665,6 @@ a.hp-glance-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 /* MUT-373: the shared cue truncates with its full text in title (DR12); the cap hint sits under the count (DR2); the lost-access banner (DR3). */
 .hp-profile-kind { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hp-profiles-cap-hint { display: block; font-size: var(--text-label); }
-.hp-lost-access { margin-block-end: var(--space-4); }
-.hp-lost-access .hp-link-button { min-height: 44px; padding-inline: var(--space-2); }
 /* MUT-362: Settings › Billing. Status first (DR1), chip colour by meaning on the AAA pairs (DR8), amounts in <bdi>
    figures (MUT-109), logical properties only, 44 px targets and a pinned full-width Continue on a phone (DR10). */
 .hp-billing { display: flex; flex-direction: column; gap: var(--space-4); }
@@ -2424,6 +2444,16 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-issue-lines { display: grid; gap: var(--space-3); }
 .hp-issue-lines-head { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: space-between; }
 .hp-issue-lines-head h3, .hp-issue-payment h3 { margin: 0; font-size: var(--text-body); }
+/* MUT-1955 (pick B): the document's currency as a pill on the lines' head and by the total; the code reads LTR. */
+.hp-currency-pill { display: inline-flex; align-items: center; gap: var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--bg); color: var(--text); font-size: var(--text-label); font-variant-numeric: tabular-nums; vertical-align: middle; }
+.hp-currency-pill select { appearance: auto; min-height: 32px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-pill); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.hp-currency-pill:focus-within, .hp-currency-pill.is-locked:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-currency-pill.is-locked { min-height: 32px; padding: 0 var(--space-3); background: var(--surface-2); color: var(--muted); cursor: pointer; }
+.hp-currency-pill.is-locked:disabled { cursor: default; opacity: 1; }
+.hp-currency-locked { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.hp-currency-lock-label { font-size: var(--text-label); }
+.hp-currency-tip { flex-basis: 100%; color: var(--text); font-size: var(--text-label); }
+.hp-issue-gross dt { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .hp-issue-line { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); }
 .hp-issue-line-numbers { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-2); align-items: end; }
 .hp-issue-line-net { text-align: end; font-family: var(--font-mono); font-variant-numeric: tabular-nums; padding-block-end: var(--space-2); }
@@ -3924,6 +3954,8 @@ div.hp-msg-row-main { cursor: default; }
 .hp-profile-gear:hover { color: var(--text); }
 .hp-profile-gear:active { background: var(--surface-2); }
 .hp-profile-gear:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* BAR-76: at the plan's business count, New profile is inert and Change plan sits at its inline end (44px target). */
+.hp-new-profile-change { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding-inline: var(--space-4); }
 .hp-sheet[data-leaving='true'] { opacity: 0; transition: opacity 150ms linear; pointer-events: none; }
 
 /* MUT-289: signed out, one slim bar under the top bar: on this device only, then Create account, the phone app,
@@ -4285,3 +4317,6 @@ button.hp-conv-file-open { cursor: pointer; }
 .hp-account-page { display: flex; flex-direction: column; gap: var(--space-3); align-items: flex-start; }
 .hp-account-page > .hp-strip, .hp-account-page > ul, .hp-account-page > .hp-account-pane { align-self: stretch; }
 .hp-account-page-title { margin: 0; font-family: var(--font-heading); font-size: var(--text-headline); }
+
+/* MUT-2319: the email-first sign-in's three equal method buttons, stacked under the email */
+.hp-signin-methods { display: flex; flex-direction: column; gap: var(--space-2); margin: 0 0 var(--space-3); }

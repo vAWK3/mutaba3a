@@ -58,6 +58,11 @@ describe('redeemFailure', () => {
     expect(redeemFailure(new ApiError(409, 'TERMS_VERSION_STALE', 'changed'), false)).toEqual({ kind: 'termsChanged', current: null });
   });
 
+  it('a common password is its own state, so the page says so and not the length rule (MUT-2244)', () => {
+    const common = new ApiError(422, 'VALIDATION_FAILED', 'bad', { reason: 'PASSWORD_COMMON', fields: ['password'], issues: [] });
+    expect(redeemFailure(common, false)).toEqual({ kind: 'commonPassword' });
+  });
+
   it('maps a policy refusal, a rate limit (in whole minutes) and an unreachable server', () => {
     expect(redeemFailure(new ApiError(422, 'VALIDATION_FAILED', 'bad'), false)).toEqual({ kind: 'policy' });
     expect(redeemFailure(new ApiError(429, 'RATE_LIMITED', 'slow', null, null, 61), false)).toEqual({ kind: 'rateLimited', minutes: 2 });

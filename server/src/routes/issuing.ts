@@ -1,5 +1,5 @@
 import { grantedAllocator } from '../issuing/allocation-grant.js';
-import { withholdingAllowedOn, withholdingFields, withholdingFromBody, withholdingInvalid, type Withholding } from '../issuing/withholding.js';
+import { assertWithholdingAvailable, withholdingAllowedOn, withholdingFields, withholdingFromBody, withholdingInvalid, type Withholding } from '../issuing/withholding.js';
 import { featureOn, requireFeature } from '../feature-grants.js';
 import { requestUsage } from '../usage/request.js';
 import { readShortLinkToken } from '../issuing/sms-text.js';
@@ -41,7 +41,7 @@ import { DOC_TYPE_TITLES, documentNumberLabel } from '../issuing/labels.js';
 import { amendmentOf, convertRefusal, convertStartOf, defaultValidUntil, isExpired, QUOTE_VALIDITY_MAX_DAYS, quoteFacts, shareOf, validUntilRefusal, type ConvertStart, type QuoteFacts, type ShareChoice } from '../issuing/quote.js';
 import { todayIn } from '../dates.js';
 import { sampleDocument } from '../issuing/sample.js';
-import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, ORDER_REF_TYPES, issueAccent, SIGN_IMAGE_SLOT, type DealerType, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
+import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, ORDER_REF_TYPES, issueAccent, isNoMoneyDocType, SIGN_IMAGE_SLOT, type DealerType, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
 import { documentTypeSettings, isTypeOn, type DocumentTypeSetting } from '../issuing/document-switches.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE } from '../issuing/documents-due.js';
 import { customerSkipAllowed } from '../issuing/next-step.js';
@@ -700,10 +700,10 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   /** One issue, from a request (POST /v1/issued-documents, and each item of MUT-660's Issue all). Throws the route's errors. */
   async function issueOne(c: Context<AppEnv>, organization: Organization, request: IssueRequest, requestKey: string): Promise<{ document: IssuedDocumentRecord; created: boolean; warnings: CashLimitWarning[] }> {
       const body = splitBundle(request);
-      // MUT-1956 (S4, ADR-705, Basel 2026-12-19): money received issued to nobody (a receipt; an invoice-receipt from a
+      // MUT-1956 (S4, ADR-705, Basel 2026-12-19; behind CUSTOMER_FIRST_STRICT, ADR-712, off until the phone floors are 50): money received issued to nobody (a receipt; an invoice-receipt from a
       // Received) needs a customer or an explicit Skip; the bare request older clients sent is refused. A receipt that pays
       // an earlier document (appliesToDocumentId) stands on that document and is not money received on its own.
-      if (!body.customerId && !body.skipCustomer && !body.appliesToDocumentId && customerSkipAllowed(body.docType, body.fromEntry?.kind === 'received')) {
+      if (c.get('customerFirstStrict') && !body.customerId && !body.skipCustomer && !body.appliesToDocumentId && customerSkipAllowed(body.docType, body.fromEntry?.kind === 'received')) {
         throw new ApiError('VALIDATION_FAILED', 'Choose a customer, or send skipCustomer for a private sale', { field: 'customerId', reason: 'CUSTOMER_OR_SKIP_REQUIRED' });
       }
       assertQuotesOn(c, body);
@@ -757,7 +757,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const fromPayment = body.fromEntry?.kind === 'received' ? await store.payments.getById(organization.id, body.fromEntry.id) : null;
       if (body.fromEntry?.kind === 'received' && !fromPayment) throw new ApiError('NOT_FOUND', 'No such entry', { field: 'fromEntry' });
       // MUT-1322 (ADR-705): the withholding tax kept by the client: the payment lines then hold gross − withheld.
-      const withholding = withholdingOfIssue(body, composed.grossMinor, fromPayment);
+      const withholding = withholdingOfIssue(c, body, composed.grossMinor, fromPayment);
       const { payment, paymentLines } = await paymentOf(c, organization, body, fromPayment, composed.grossMinor - (withholding?.withheldMinor ?? 0n), todayFor(organization, now));
       // MUT-1481 (L5): warn, never block, above the pack's cash limit for the payer (a walk-in is a private person).
       const cashWarning = cashLimitWarning(packFor(issuer.country).cashLimits, paymentLines ?? [], customer?.kind ?? null, body.currency);
@@ -932,7 +932,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
    * sum's share takes none). Refused: on another type, with an entry or a bundle (FIELD_NOT_ALLOWED_FOR_TYPE, field
    * `withholding`), or a bad percent or amount (WITHHOLDING_INVALID).
    */
-  function withholdingOfIssue(body: IssueBody, grossMinor: bigint, fromPayment: PaymentRecord | null): Withholding | null {
+  function withholdingOfIssue(c: Context<AppEnv>, body: IssueBody, grossMinor: bigint, fromPayment: PaymentRecord | null): Withholding | null {
+    assertWithholdingAvailable(c.get('withholdingTax'), body.withholding);
     if (body.withholding) {
       if (!withholdingAllowedOn(body.docType)) throw validationError('FIELD_NOT_ALLOWED_FOR_TYPE', 'Only a receipt or a tax invoice/receipt carries withholding tax', { field: 'withholding' });
       if (body.fromEntry || body.fromBundle) throw validationError('FIELD_NOT_ALLOWED_FOR_TYPE', 'A document for a recorded payment takes that payment’s withholding', { field: 'withholding' });
@@ -1217,6 +1218,12 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     if (original && original.currency !== body.currency) throw validationError('CURRENCY_MISMATCH', 'A credit note is in its original document\'s currency', { field: 'currency' });
     if (body.currency === base) {
       if (override !== undefined) throw validationError('FX_RATE_NOT_APPLICABLE', 'A document in the base currency has no exchange rate', { field: 'fxRateOverride' });
+      return null;
+    }
+    // MUT-1955: a quote (and a delivery note) carries no shekel figures (compose drops them), so it reads no rate: a USD quote
+    // issues while no official rate is published, and an own rate on one is refused as on a shekel document.
+    if (isNoMoneyDocType(body.docType)) {
+      if (override !== undefined) throw validationError('FX_RATE_NOT_APPLICABLE', 'A quote has no exchange rate', { field: 'fxRateOverride' });
       return null;
     }
     const foreign = pack.currency.foreign;
@@ -2004,7 +2011,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const allocationSkipped = allocation ? null : allocationSkippedOf(pack.clearance, { docType: body.docType, currency: body.currency, documentDate, composed }, customer, pack.country);
       // MUT-1481 (L5): the same lines and cash warning the issue would give (nothing is written).
       const fromPayment = body.fromEntry?.kind === 'received' ? await store.payments.getById(organization.id, body.fromEntry.id) : null;
-      const withholding = withholdingOfIssue(body, composed.grossMinor, fromPayment);
+      const withholding = withholdingOfIssue(c, body, composed.grossMinor, fromPayment);
       const { paymentLines } = await paymentOf(c, organization, body, fromPayment, composed.grossMinor - (withholding?.withheldMinor ?? 0n), todayFor(organization, now));
       const cashWarning = cashLimitWarning(packFor(issuer.country).cashLimits, paymentLines ?? [], customer?.kind ?? null, body.currency);
       const warnings = cashWarning ? [{ code: cashWarning.code, limit: formatMoney({ minor: cashWarning.limitMinor, currency: cashWarning.currency as Currency }), currency: cashWarning.currency }] : [];
@@ -2403,7 +2410,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
         const next = (await store.issuing.counters(organization.id)).find((k) => k.docType === body.docType)?.next ?? 1;
         // MUT-1481: the draft prints the same payment lines the issue would (a captured Received is not previewed here).
-        const withholding = withholdingOfIssue(body, composed.grossMinor, null);
+        const withholding = withholdingOfIssue(c, body, composed.grossMinor, null);
         const { payment, paymentLines } = await paymentOf(c, organization, body, null, composed.grossMinor - (withholding?.withheldMinor ?? 0n), todayFor(organization, c.get('now')()));
         const draft: IssuedDocumentRecord = {
           id: '00000000-0000-0000-0000-000000000000',

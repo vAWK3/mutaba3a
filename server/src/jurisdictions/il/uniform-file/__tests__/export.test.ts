@@ -94,7 +94,7 @@ describe('buildUniformFile', () => {
     expect([...file.bkmv].every((b) => b === 0x0d || b === 0x0a || (b >= 0x20 && b < 0x7f) || (b >= 0xe0 && b <= 0xfa))).toBe(true);
   });
 
-  it('MUT-1322 (ADR-705): a receipt with withholding: C100 1224 holds what was withheld, D120 the money, 1223 the gross', () => {
+  it('MUT-1322 (ADR-705): a receipt with withholding: C100 1224 holds what was withheld, 1223 the gross, D120 the money then the withholding (MUT-2306)', () => {
     const receipt = doc('RECEIPT', 11, { lines: [line('תשלום', 1_000n, 10_000)] });
     const withheld = { ...receipt, withheldMinor: shekels(500), paymentLines: [{ index: 0, method: 'BANK' as const, amountMinor: shekels(9_500), receivedOn: '2026-03-10', reference: null, cheque: null, cardLast4: null, cardIssuer: null, tenderedMinor: null, paymentId: null, chequeId: null }] };
     const bkmv = lines(buildUniformFile(input([withheld, doc('RECEIPT', 12)])).bkmv);
@@ -102,8 +102,15 @@ describe('buildUniformFile', () => {
     expect(signed(field(c100!, 348, 15))).toBe(shekels(10_000));
     expect(signed(field(c100!, 363, 12))).toBe(shekels(500));
     expect(signed(field(plain!, 363, 12))).toBe(0n);
-    const d120 = bkmv.find((l) => code(l) === 'D120')!;
-    expect(signed(field(d120, 104, 15))).toBe(shekels(9_500));
+    // MUT-2306 (ADR-713): the money first, then the withholding as its own line, 1306 "other": the lines add up to 1223.
+    const d120 = bkmv.filter((l) => code(l) === 'D120' && field(l, 26, 20).trim() === '11');
+    expect(d120.map((l) => [Number(field(l, 46, 4)), field(l, 50, 1), signed(field(l, 104, 15))])).toEqual([
+      [1, '4', shekels(9_500)],
+      [2, '9', shekels(500)],
+    ]);
+    expect(d120.reduce((s, l) => s + signed(field(l, 104, 15)), 0n)).toBe(signed(field(c100!, 348, 15)));
+    // A document with nothing withheld gets no withholding line.
+    expect(bkmv.filter((l) => code(l) === 'D120' && field(l, 26, 20).trim() === '12').every((l) => field(l, 50, 1) !== '9')).toBe(true);
   });
 
   it('AC2: INI counts match BKMVDATA, record numbers run from 1, and the primary id is the same in three places', () => {

@@ -24,14 +24,16 @@ interface Option {
   label: string;
   chip?: string;
   chipNeutral?: boolean;
+  /** MUT-1955: an item in another currency than the document's (the second list). */
+  other?: boolean;
   pick: () => PickedLine;
   from: 'suggest' | 'list' | 'recent';
 }
 
 /**
  * MUT-2217 (epic MUT-2005, W2 A + C): a line's description as a combobox over the price list. Typing searches the items'
- * names in all three languages; the list shows the items in the document's currency, then Other currencies (picking one
- * copies the name, VAT and kind, never the price, and a chip shows the original), then the lines typed three times
+ * names in all three languages; the list shows the items in the document's currency, then Other currencies under their
+ * own heading (MUT-1955 Q5: picking one copies its number unchanged, never converted; a chip shows its own currency), then the lines typed three times
  * or more in your documents. Arrows and Enter pick, Escape closes. Under a typed line, Add to price list saves it
  * (a same-named item at the same price is offered, not duplicated). Absent while SAVED_ITEMS is off: a plain field.
  */
@@ -95,8 +97,8 @@ export function LineDescription({
       return {
         key: item.id,
         label: name,
-        ...(other ? { chip: money(item) } : missing ? { chip: t('hosted.priceList.noName', { language: t(`hosted.priceList.lang.${missing}`) }), chipNeutral: true } : {}),
-        pick: () => lineFromItem(item, language, currency, pricesIncludeVat, linePrice),
+        ...(other ? { chip: money(item), other: true } : missing ? { chip: t('hosted.priceList.noName', { language: t(`hosted.priceList.lang.${missing}`) }), chipNeutral: true } : {}),
+        pick: () => lineFromItem(item, language, pricesIncludeVat),
         from: value.trim() ? 'suggest' : 'list',
       };
     };
@@ -113,7 +115,8 @@ export function LineDescription({
         from: 'recent',
       })),
     ];
-  }, [items.data, recent.data, currency, language, portalLanguage, pricesIncludeVat, linePrice, value, t]);
+  }, [items.data, recent.data, currency, language, portalLanguage, pricesIncludeVat, value, t]);
+  const firstOther = options.findIndex((o) => o.other);
   const shown = on && open && options.length > 0;
   const pick = (option: Option) => {
     onPick(option.pick());
@@ -182,12 +185,17 @@ export function LineDescription({
       />
       {shown && (
         <ul className="hp-line-desc-list" role="listbox" id={listId} aria-label={t('hosted.priceList.title')} data-testid="line-picker">
-          {options.map((option, i) => (
+          {options.map((option, i) => [
+            i === firstOther && (
+              <li key="other-heading" role="presentation" className="hp-line-desc-heading" data-testid="line-picker-other-heading">
+                {t('hosted.priceList.otherCurrencies')}
+              </li>
+            ),
             <li key={option.key} id={`${listId}-${i}`} role="option" aria-selected={i === active} className="hp-line-desc-option" data-testid="line-picker-option" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(option)}>
               <span dir="auto">{option.label}</span>
               {option.chip && <bdi className={`hp-line-desc-chip${option.chipNeutral ? ' hp-line-desc-chip-neutral' : ''}`}>{option.chip}</bdi>}
-            </li>
-          ))}
+            </li>,
+          ])}
         </ul>
       )}
       {canAdd && (

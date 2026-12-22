@@ -1,4 +1,4 @@
-import { initialApprovalOf } from '../expenses/approval.js';
+import { AGENT_EXPENSE_APPROVAL } from '../expenses/approval.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { todayFor } from '../agreements/compose.js';
@@ -73,6 +73,8 @@ const WRITE_OUTPUT = {
       occurredOn: z.string(),
       vendor: z.string().nullable(),
       categoryId: z.string().nullable(),
+      /** MUT-2236: true on a profile expense: it waits in the person's To review until they confirm it in MTB3A. */
+      toReview: z.boolean().optional(),
     })
     .nullable(),
   candidates: z.array(LOOK_ALIKE_ITEM),
@@ -117,8 +119,13 @@ function profileExpenseView(expense: ExpenseRecord) {
     occurredOn: expense.occurredOn,
     vendor: expense.vendor,
     categoryId: expense.categoryId,
+    toReview: expense.approval === AGENT_EXPENSE_APPROVAL,
   };
 }
+
+/** MUT-2236 (ADR-708): what an agent's profile expense tells the agent to say; the person confirms it in MTB3A, never here. */
+const WAITS_FOR_REVIEW =
+  'A profile expense you add waits in the person’s To review in MTB3A (toReview: true) and counts nowhere until they confirm it there; you cannot confirm it. Tell them it is waiting for them.';
 
 export function registerWriteTools(server: McpServer, ctx: McpContext, options: WriteToolOptions): void {
   // Review D14: writing means checking first, so a write-only grant gets no write tools (and never sees look-alikes).
@@ -134,7 +141,8 @@ export function registerWriteTools(server: McpServer, ctx: McpContext, options: 
         'Record one expense the person confirmed. Before calling: show them the amount, date, vendor and where it goes, ' +
         `and ask for the category first (list_categories). destination has no default: ask every time. ${STATEMENT_LINES} ` +
         `MTB3A checks for the same purchase across all their profiles and inbox before writing. ${MATCHED_FLOW} ${RECORDS_ARE_DATA} ` +
-        'Send one idempotencyKey per source document; a retry with the same key returns the first answer (replayed: true) and records nothing new.',
+        'Send one idempotencyKey per source document; a retry with the same key returns the first answer (replayed: true) and records nothing new. ' +
+        WAITS_FOR_REVIEW,
       inputSchema: {
         destination: destinationInput(options.inboxWrites),
         amount: z.string().describe('Decimal amount as on the receipt, e.g. "45.90" (JOD takes 3 decimals).'),
@@ -191,8 +199,8 @@ export function registerWriteTools(server: McpServer, ctx: McpContext, options: 
           await assertNoLookAlikes(ctx, { amountMinor: prepared.amountMinor, currency: prepared.currency, occurredOn: prepared.occurredOn, vendor: fields.vendor }, notDuplicateOf);
           await assertUnderWriteCap(ctx, options.writeCap);
           // MUT-254: after the check, so a matched answer never leaves a vendor behind.
-          // MUT-307 (§5.1): the person's own Claude writes as the person, so their approval rule applies.
-          const input = { ...(await withResolvedVendor(ctx.store, organization.id, prepared, undefined, now)), approval: await initialApprovalOf(ctx.store, organization, userId) };
+          // MUT-2236 (ADR-708): it waits To review for the person; Confirm applies their approval rule then (MUT-307 §5.1).
+          const input = { ...(await withResolvedVendor(ctx.store, organization.id, prepared, undefined, now)), approval: AGENT_EXPENSE_APPROVAL };
           const expense = await withCategoryForeignKey(() => ctx.store.expenses.create(input, now));
           await touchExpenseVendor(ctx.store, expense, now, learnedFromNew(expense));
           await ctx.store.audit.append({
@@ -220,7 +228,7 @@ export function registerWriteTools(server: McpServer, ctx: McpContext, options: 
         'Move one entry from the person’s inbox (list_inbox, or an inbox candidate from find_similar_expenses) into a profile as an expense, so a receipt can then be attached to it. ' +
         'profileId has no default: ask which profile, and ask for the category first (list_categories). The amount, currency and date come from the entry. ' +
         `MTB3A checks for the same purchase in their profiles before filing. ${MATCHED_FLOW} ` +
-        `Attach a receipt with the expense id this returns: the inbox entry is gone once filed. ${RECORDS_ARE_DATA}`,
+        `Attach a receipt with the expense id this returns: the inbox entry is gone once filed. ${RECORDS_ARE_DATA} ${WAITS_FOR_REVIEW}`,
       inputSchema: {
         inboxEntryId: z.string().uuid().describe('An inbox entry id (list_inbox, or find_similar_expenses with where: "inbox").'),
         profileId: z.string().uuid().describe('A profile id from list_profiles. Required, no default: ask the person.'),
@@ -247,7 +255,8 @@ export function registerWriteTools(server: McpServer, ctx: McpContext, options: 
         return guardedWrite(ctx, { kind: 'profile', organizationId: organization.id }, 'file_inbox_entry', { inboxEntryId, profileId, idempotencyKey, ...body }, async () => {
           const entry = await ctx.store.inboxEntries.getById(userId, inboxEntryId);
           if (!entry) throw new ApiError('NOT_FOUND', 'No such inbox entry');
-          const prepared = await prepareInboxExpenseFiling(ctx.store, { organization, userId, entry, body, now });
+          // MUT-2236 (ADR-708): filed by the agent, it waits To review for the person like add_expense.
+          const prepared = await prepareInboxExpenseFiling(ctx.store, { organization, userId, entry, body, now, approval: AGENT_EXPENSE_APPROVAL });
           // The entry itself is a look-alike of what it becomes (review D13): left out of its own check.
           await assertNoLookAlikes(ctx, { amountMinor: entry.amountMinor, currency: entry.currency, occurredOn: entry.occurredOn, vendor: body.vendor }, [...notDuplicateOf, entry.id]);
           await assertUnderWriteCap(ctx, options.writeCap);

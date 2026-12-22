@@ -17,11 +17,16 @@ import { CheckingSession } from './BootScreens';
 import { EMAIL_SHAPE } from './selfService';
 import { UnderReviewNotice } from './UnderReviewNotice';
 import { SignInCodeStep } from './SignInCodeStep';
+import { EmailFirstSignIn, type EmailFirstStep } from './EmailFirstSignIn';
+import { countPublicPage } from '../../analytics/portalAnalytics';
 import { keptSignIn, type KeptSignIn } from './signInResume';
 import { useKeepWhileAway } from '../../session/keptStep';
 import { ErrorIcon, InfoIcon } from '../../../components/icons/generated';
 import { PasskeyIcon } from '../../components/Icons';
-import { MalafatMark } from '../../components/MalafatMark';
+import { goToIdentityPage, handOffIdToken, IDENTITY_RETURN_PATH } from './identity/identityPage';
+import { inPlaceUsable, isRefusal, signInWithBarmajiyatPasskey } from '../../passkeys/barmajiyatPasskey';
+import { failureReason, reportCeremony } from '../../passkeys/ceremonyReport';
+import { CancelCounter } from '../../passkeys/passkeyFlow';
 import { PasskeyCeremonyError, usePasskeySignIn } from '../../passkeys/usePasskeySignIn';
 import { useToast } from '../../components/Toast';
 import { TwoFactorStep } from '../../twoFactor/TwoFactorStep';
@@ -34,7 +39,10 @@ import type { Me, TwoFactorChallenge } from '../../api/client';
  * Since MUT-368 it offers the self-service doors the server opens
  * (GET /v1/self-service): "Forgot your password?" and "Create an account". The right
  * password on an account waiting for review shows the under-review screen.
- * No invite door exists; the one other way in is Sign in with Malafat (MUT-596), when the server opens it.
+ * No invite door exists. Sign in with Malafat left this screen (MUT-2319, Basel 2026-12-20); its /malafat route stays.
+ *
+ * MUT-2319 (epic MUT-2316, ADR-724): with the `emailFirstSignIn` door open the card is `EmailFirstSignIn` (option C): the
+ * email, then three ways in. The state, ceremonies and refusals below are the same ones either way.
  *
  * Since MUT-286 the page is also the session-expired choice (brief §2.6):
  * sign in again, or continue on this device without an account. Never a
@@ -103,6 +111,10 @@ function SignInForm({ next, reason }: SignInPageProps) {
   const [fieldErrors, setFieldErrors] = useState<{ email?: FieldError; password?: FieldError }>({});
   const [banner, setBanner] = useState<Banner | null>(null);
   const [underReview, setUnderReview] = useState(false);
+  /** MUT-2319: the email-first card shows the three buttons, or the password field in their place. */
+  const [efStep, setEfStep] = useState<EmailFirstStep>('choose');
+  /** MUT-2319: a method was already chosen on this visit (the event's `again`). */
+  const chosenBefore = useRef(false);
   /** MUT-1627: a code step left less than ten minutes ago (this tab reloaded meanwhile) comes back where it was. */
   const [resumed] = useState(() => keptSignIn.kept());
   /** MUT-618: the emailed-code step, in place of the form, for the address typed here. */
@@ -113,6 +125,7 @@ function SignInForm({ next, reason }: SignInPageProps) {
   const [twoFactor, setTwoFactor] = useState<TwoFactorChallenge | null>(resumed?.kind === 'twoFactor' ? resumed.challenge : null);
   const showToast = useToast();
   const doors = useSelfServiceDoors();
+  const emailFirst = doors.emailFirstSignIn === true;
   const continueOnThisDevice = useContinueOnThisDevice();
 
   /** One success path for the password and the passkey (MUT-115 §11.11): remote mode, the account's language, `next`. */
@@ -167,6 +180,48 @@ function SignInForm({ next, reason }: SignInPageProps) {
   }
 
   const passkey = usePasskeySignIn({ onSignedIn, onError: (error) => showRefusal(error, 'passkey') });
+
+  // BAR-58/59 (ADR-720, passkey plan rules 1-2): the quiet "Passkey" link runs the Barmajiyat ceremony in place where the
+  // browser honours related origins; a cancel says nothing, shows one line for the older MTB3A passkey, and two in a
+  // row put the focus on the email field. Where it cannot run in place the link keeps its older meaning.
+  const [inPlace, setInPlace] = useState(false);
+  const [barmajiyatBusy, setBarmajiyatBusy] = useState(false);
+  const [olderLine, setOlderLine] = useState(false);
+  const cancels = useRef(new CancelCounter());
+  useEffect(() => {
+    let live = true;
+    void inPlaceUsable().then((yes) => live && setInPlace(yes));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  async function barmajiyatPasskey() {
+    setBanner(null);
+    passkey.pause();
+    setBarmajiyatBusy(true);
+    const outcome = await signInWithBarmajiyatPasskey();
+    setBarmajiyatBusy(false);
+    if (outcome.kind === 'ok') {
+      cancels.current.reset();
+      void navigate({ to: IDENTITY_RETURN_PATH, hash: handOffIdToken(outcome.idToken, next ? safeNext(next) : undefined), replace: true } as never);
+      return;
+    }
+    passkey.resume();
+    if (outcome.kind === 'unsupported') {
+      reportCeremony({ outcome: 'fallback_used', reason: 'related_origins' });
+      return goToIdentityPage({ mode: 'signin', locale: language, next: next ? safeNext(next) : undefined });
+    }
+    if (outcome.kind === 'cancelled') {
+      reportCeremony({ outcome: 'cancelled' });
+      setOlderLine(passkey.supported);
+      if (cancels.current.cancel()) emailRef.current?.focus();
+      return;
+    }
+    cancels.current.reset();
+    reportCeremony({ outcome: 'failed', reason: failureReason(outcome.code) });
+    setBanner(isRefusal(outcome.code) ? { kind: 'passkeyInvalid' } : { kind: 'unreachable' });
+  }
 
   // MUT-1627: the step on screen is kept while it is open, and again each time the page is left; any other screen drops it.
   const step: KeptSignIn | null = twoFactor ? { kind: 'twoFactor', challenge: twoFactor } : codeFor !== null && codeSentAt !== null ? { kind: 'code', email: codeFor, sentAt: codeSentAt } : null;
@@ -233,7 +288,15 @@ function SignInForm({ next, reason }: SignInPageProps) {
   function leaveCode() {
     setCodeFor(null);
     setCodeSentAt(null);
+    setEfStep('choose');
     passkey.resume();
+  }
+
+  /** MUT-2319: one press on a method button, counted without the address (cookieless). */
+  function chose(method: 'code' | 'passkey' | 'password') {
+    countPublicPage({ event: 'sign_in_method_chosen', properties: { method, again: chosenBefore.current } });
+    chosenBefore.current = true;
+    setBanner(null);
   }
 
   /** Leaving the under-review screen: nobody is signed in, so an empty form is a fresh start (D16). */
@@ -265,13 +328,18 @@ function SignInForm({ next, reason }: SignInPageProps) {
             setUnderReview(true);
           }}
           onUsePassword={leaveCode}
+          {...(emailFirst ? { otherWayLabel: t('hosted.auth.otherWay'), autoSubmit: true } : {})}
           onTwoFactor={askSecondStep}
         />
       </AuthLayout>
     );
   }
 
-  const pending = signIn.isPending || passkey.pending;
+  const pending = signIn.isPending || passkey.pending || barmajiyatBusy;
+  /** BAR-38 (ADR-720): Barmajiyat is the main button; the MTB3A form stays below it, and passkey and Malafat become quiet links. */
+  const barmajiyat = doors.barmajiyatSignIn === true;
+  // BAR-77: the passkey service's kill switch (`GET /v1/config`, read by the API) hides the Passkey link; the other ways in stay.
+  const passkeyLink = doors.barmajiyatPasskeyDoor !== false && (passkey.supported || inPlace);
   // MUT-460 (design 2A): an operator arriving from the digest signs in with the passkey first; it also opens their step-up.
   const passkeyFirst = passkey.supported && isOperatorPath(safeNext(next));
   const passkeyButton = passkey.supported && (
@@ -294,37 +362,96 @@ function SignInForm({ next, reason }: SignInPageProps) {
       <span>{t('hosted.auth.passkey.or')}</span>
     </div>
   );
+  const bannerId = `${ids}-banner`;
+  const notice = (
+    <>
+      {reason && !banner && (
+        <div className="hp-banner hp-banner-info" role="note">
+          <InfoIcon className="hp-banner-icon" />
+          <span>{t(reason === 'expired' ? 'hosted.auth.expired' : 'hosted.auth.signedOut')}</span>
+        </div>
+      )}
+
+      {banner && (
+        <div className="hp-banner hp-banner-error" role="alert" id={bannerId}>
+          <ErrorIcon className="hp-banner-icon" />
+          <span>
+            {banner.kind === 'invalid' && t('hosted.auth.invalid')}
+            {banner.kind === 'passkeyInvalid' && t('hosted.auth.passkey.invalid')}
+            {banner.kind === 'rateLimited' && tp('hosted.auth.rateLimited', banner.minutes)}
+            {banner.kind === 'unreachable' && t('hosted.auth.unreachable')}
+          </span>
+        </div>
+      )}
+    </>
+  );
   const offerUrl = hostedOfferHref();
   const termsLink = termsHref(language);
-  const bannerId = `${ids}-banner`;
   const describedBy = (field: string, error?: FieldError) =>
     [error ? `${ids}-${field}-error` : null, banner ? bannerId : null].filter(Boolean).join(' ') || undefined;
 
+  const card = emailFirst ? (
+    <EmailFirstSignIn
+      step={efStep}
+      email={email}
+      onEmail={setEmail}
+      emailError={fieldErrors.email ? t(`hosted.auth.${fieldErrors.email}`) : undefined}
+      emailRef={emailRef}
+      password={password}
+      onPassword={setPassword}
+      passwordError={fieldErrors.password ? t(`hosted.auth.${fieldErrors.password}`) : undefined}
+      passwordRef={passwordRef}
+      showPassword={showPassword}
+      onShowPassword={setShowPassword}
+      pending={pending}
+      passkeySupported={passkey.supported}
+      passkeyPending={passkey.pending}
+      passwordPending={signIn.isPending}
+      recoveryDoor={doors.recovery}
+      notice={notice}
+      onCode={() => {
+        chose('code');
+        startCode();
+      }}
+      onPasskey={() => {
+        chose('passkey');
+        void passkey.start();
+      }}
+      onPasswordMethod={() => {
+        chose('password');
+        setFieldErrors({});
+        setEfStep('password');
+      }}
+      onSubmitPassword={onSubmit}
+      onOtherWay={() => {
+        setPassword('');
+        setFieldErrors({});
+        setBanner(null);
+        setEfStep('choose');
+      }}
+    />
+  ) : null;
+
   return (
     <AuthLayout>
+      {card ?? (
       <form className="hp-card hp-signin-card" noValidate onSubmit={onSubmit}>
         <h1>{t('hosted.auth.title')}</h1>
 
-        {reason && !banner && (
-          <div className="hp-banner hp-banner-info" role="note">
-            <InfoIcon className="hp-banner-icon" />
-            <span>{t(reason === 'expired' ? 'hosted.auth.expired' : 'hosted.auth.signedOut')}</span>
-          </div>
+        {notice}
+
+        {barmajiyat && (
+          <>
+            <button type="button" className="btn btn-primary btn-md hp-block" disabled={pending} onClick={() => goToIdentityPage({ mode: 'signin', locale: language, next: next ? safeNext(next) : undefined })}>
+              <span>{t('hosted.barmajiyat.button')}</span>
+            </button>
+            <div className="hp-divider" role="separator">
+              <span>{t('hosted.barmajiyat.or')}</span>
+            </div>
+          </>
         )}
 
-        {banner && (
-          <div className="hp-banner hp-banner-error" role="alert" id={bannerId}>
-            <ErrorIcon className="hp-banner-icon" />
-            <span>
-              {banner.kind === 'invalid' && t('hosted.auth.invalid')}
-              {banner.kind === 'passkeyInvalid' && t('hosted.auth.passkey.invalid')}
-              {banner.kind === 'rateLimited' && tp('hosted.auth.rateLimited', banner.minutes)}
-              {banner.kind === 'unreachable' && t('hosted.auth.unreachable')}
-            </span>
-          </div>
-        )}
-
-        {passkeyFirst && (
+        {passkeyFirst && !barmajiyat && (
           <>
             {passkeyButton}
             {passkeyDivider}
@@ -390,33 +517,60 @@ function SignInForm({ next, reason }: SignInPageProps) {
           )}
         </div>
 
-        <button type="submit" className={`btn ${passkeyFirst ? 'btn-secondary' : 'btn-primary'} btn-md hp-block`} disabled={pending} aria-busy={signIn.isPending}>
+        <button type="submit" className={`btn ${passkeyFirst || barmajiyat ? 'btn-secondary' : 'btn-primary'} btn-md hp-block`} disabled={pending} aria-busy={signIn.isPending}>
           {signIn.isPending && <span className="btn-spinner hp-inline-spinner" aria-hidden="true" />}
           <span>{t(signIn.isPending ? 'hosted.auth.submitting' : 'hosted.auth.submit')}</span>
         </button>
 
         {/* MUT-115 (DR1): only where passkeys work on this host; the password stays the primary path, except for /operator */}
-        {passkey.supported && !passkeyFirst && (
+        {passkey.supported && !passkeyFirst && !barmajiyat && (
           <>
             {passkeyDivider}
             {passkeyButton}
           </>
         )}
 
-        {/* MUT-596: another way in, when the server opens it (MALAFAT_SIGN_IN); it starts on the office page */}
-        {doors.malafatSignIn && (
-          <>
-            {(!passkey.supported || passkeyFirst) && passkeyDivider}
-            <Link to="/malafat" className="btn btn-secondary btn-md hp-block" aria-disabled={pending || undefined}>
-              <MalafatMark />
-              <span>{t('hosted.malafatSignIn.button')}</span>
-            </Link>
-          </>
+        {barmajiyat && passkeyLink && (
+          <p className="hp-help">
+            {passkeyLink && (
+              <button
+                type="button"
+                className="hp-link-button press"
+                disabled={pending}
+                aria-busy={barmajiyatBusy}
+                onClick={() => {
+                  if (inPlace) return void barmajiyatPasskey();
+                  setBanner(null);
+                  void passkey.start();
+                }}
+              >
+                {t('hosted.barmajiyat.quiet.passkey')}
+              </button>
+            )}
+          </p>
+        )}
+
+        {barmajiyat && passkeyLink && inPlace && olderLine && passkey.supported && (
+          <p className="hp-help">
+            <button
+              type="button"
+              className="hp-link-button press"
+              disabled={pending}
+              onClick={() => {
+                setBanner(null);
+                reportCeremony({ outcome: 'fallback_used', reason: 'older_passkey' });
+                void passkey.start();
+              }}
+            >
+              {t('hosted.barmajiyat.quiet.olderPasskey')}
+            </button>
+          </p>
         )}
       </form>
+      )}
       {/* D14: the door shows once the server can really mail a link; until then, who to ask */}
       {/* MUT-618 (Basel, 2026-11-14): "Email me a sign-in code" sits beside "Forgot your password?" */}
-      {doors.recovery || doors.signInCode ? (
+      {emailFirst ? null : doors.recovery || doors.signInCode ? (
         <p className="hp-help">
           {doors.recovery && <Link to="/recover">{t('hosted.auth.forgot')}</Link>}
           {doors.recovery && doors.signInCode && <span aria-hidden="true"> · </span>}

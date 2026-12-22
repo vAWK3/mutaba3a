@@ -27,9 +27,12 @@ export const USAGE_RECORD_KEY = 'mutaba3a-portal-usage';
 export type UsageChoice = 'on' | 'off';
 export type UsagePrompt = 'first_run' | 'settings';
 /** MUT-1491 (contract 2.65.0, epic MUT-1402): To review. Counts and closed lists only; never an amount, a name or file text. */
-export type ReviewEvent = 'review_suggestion_shown' | 'review_opened' | 'review_item_opened' | 'review_item_confirmed' | 'review_item_rerouted' | 'review_item_dismissed' | 'review_undo' | 'review_also_in_opened' | 'home_review_group_opened';
-export type PortalEvent = ReviewEvent | PageLayoutEvent | SupplierCreditEvent | 'receipt_kind_corrected' | 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | 'coverage_ending_viewed' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | 'accountant_plan_subscribed' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | InvoiceCopiesEvent | CoOwnerEvent | PayrollEvent | 'expense_decided' | 'month_closed' | 'month_reopened' | AccountantMessageEvent | AccountantThreadEvent | 'vat_summary_opened' | StatementEvent | 'save_moment_closed' | MomentEvent | BooksCheckEvent | 'receipt_preview_opened' | ReceiptsLibraryEvent | AccountantTrialEvent | 'income_view_opened' | 'expense_view_opened' | 'suggestion_shown' | 'suggestion_accepted' | 'expense_paid_answered' | 'bill_term_days_changed' | 'payment_account_added' | 'payment_account_picked' | 'bill_receipt_asked' | 'bill_receipt_added' | 'bill_receipt_later' | EmptyGuideEvent | SupportEvent | TaxIdentityEvent | ClientSearchEvent | 'issued_document_action' | ClientIdentityEvent | ClientManagerEvent | 'document_sent' | BusinessDetailsEvent | HelpEvent | 'settings_opened' | 'setting_info_opened' | 'customer_saved' | 'send_after_issue_opened' | 'send_after_issue_closed' | 'language_changed' | ClientDocumentsEvent | AllocationStepEvent | PilotReadEvent | DocumentFirstEvent | DocumentsListEvent | 'profile_settings_opened' | 'more_item_opened' | 'quick_entry_completed' | LetterheadEvent | MalafatIssuingEvent | 'brand_saved' | 'welcome_mail_step_opened' | ChequeEvent | Form101Event | DocumentHistoryEvent | InvoicingIdentityEvent | MoneyNextStepEvent | IssueHelpEvent | IssueFirstEvent | MoneyListEvent | AccountantRequestEvent | AllocationCheckEvent | BellEvent | VatAtRiskEvent | HomeEvent | 'default_profile_chosen' | 'personal_hidden' | 'personal_shown' | LinkedPapersEvent | CategoryEvent | ReminderEvent | 'pay_methods_changed' | QuoteAcceptEvent | BusinessPaperEvent | PriceListEvent | RepeatEvent | CustomerStepEvent | 'entity_home_opened';
+export type ReviewEvent = 'review_suggestion_shown' | 'review_opened' | 'review_item_opened' | 'review_item_confirmed' | 'review_item_rerouted' | 'review_item_dismissed' | 'review_undo' | 'review_also_in_opened' | 'home_review_group_opened' | 'agent_expense_reviewed';
+/* MUT-2236 (contract 2.215.0): agent_expense_reviewed {action confirm | confirm_all | delete, count}; never an amount, a name or an id. */
+export type PortalEvent = ReviewEvent | PageLayoutEvent | SupplierCreditEvent | 'receipt_kind_corrected' | 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | 'coverage_ending_viewed' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | PasskeyOfferEvent | 'accountant_plan_offer_shown' | 'accountant_plan_subscribed' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | InvoiceCopiesEvent | CoOwnerEvent | PayrollEvent | 'expense_decided' | 'month_closed' | 'month_reopened' | AccountantMessageEvent | AccountantThreadEvent | 'vat_summary_opened' | StatementEvent | 'save_moment_closed' | MomentEvent | BooksCheckEvent | 'receipt_preview_opened' | ReceiptsLibraryEvent | AccountantTrialEvent | 'income_view_opened' | 'expense_view_opened' | 'suggestion_shown' | 'suggestion_accepted' | 'expense_paid_answered' | 'bill_term_days_changed' | 'payment_account_added' | 'payment_account_picked' | 'bill_receipt_asked' | 'bill_receipt_added' | 'bill_receipt_later' | EmptyGuideEvent | SupportEvent | TaxIdentityEvent | ClientSearchEvent | 'issued_document_action' | ClientIdentityEvent | ClientManagerEvent | 'document_sent' | BusinessDetailsEvent | HelpEvent | 'settings_opened' | 'setting_info_opened' | 'customer_saved' | 'send_after_issue_opened' | 'send_after_issue_closed' | 'language_changed' | ClientDocumentsEvent | AllocationStepEvent | PilotReadEvent | DocumentFirstEvent | DocumentsListEvent | 'profile_settings_opened' | 'more_item_opened' | 'quick_entry_completed' | LetterheadEvent | MalafatIssuingEvent | 'brand_saved' | 'welcome_mail_step_opened' | ChequeEvent | Form101Event | DocumentHistoryEvent | InvoicingIdentityEvent | MoneyNextStepEvent | IssueHelpEvent | IssueFirstEvent | MoneyListEvent | AccountantRequestEvent | AllocationCheckEvent | BellEvent | VatAtRiskEvent | HomeEvent | 'default_profile_chosen' | 'personal_hidden' | 'personal_shown' | LinkedPapersEvent | CategoryEvent | ReminderEvent | 'pay_methods_changed' | QuoteAcceptEvent | BusinessPaperEvent | PriceListEvent | RepeatEvent | CustomerStepEvent | DocumentCurrencyEvent | 'entity_home_opened' | 'team_access_lost';
 /** MUT-2214 (contract 2.204.0, epic MUT-2005): the owner's side of a quote's acceptance. Never the quote, the customer, a name or an amount. */
+/** MUT-1955 (contract 2.214.0, epic MUT-566): the currency chosen on a document, and a locked currency's line. Never the currency, an amount or a rate. */
+export type DocumentCurrencyEvent = 'document_currency_changed' | 'document_currency_locked_shown';
 export type QuoteAcceptEvent = 'quote_link_created' | 'quote_marked_accepted';
 /** MUT-2212 (contract 2.204.0, epic MUT-2005): a payment reminder was sent. Never the customer, the number or the text. */
 export type ReminderEvent = 'customer_reminder_sent';
@@ -228,6 +231,8 @@ export type AccountantEvent = 'accountant_invited' | 'accountant_revoked' | 'sha
 export type TrialCardPromptEvent = 'trial_card_prompt_shown' | 'trial_card_prompt_accepted' | 'trial_card_prompt_skipped';
 /** MUT-619: the setup page's passkey step, offered and answered (`link`: setup | reset | signup; `_not_created` adds `reason`). */
 export type SetupPasskeyEvent = 'setup_passkey_offered' | 'setup_passkey_created' | 'setup_passkey_not_now' | 'setup_passkey_not_created';
+/** BAR-77 (contract 2.216.0): the Home passkey card, shown (`offers_left`), added, or answered Not now. Never the account or the passkey. */
+export type PasskeyOfferEvent = 'passkey_offer_shown' | 'passkey_offer_accepted' | 'passkey_offer_dismissed';
 /** MUT-525 (D10): the launch offer seen (`billing_offer_shown`), and Continue opening a Stripe Checkout (`billing_checkout_started`). */
 export type BillingOfferEvent = 'billing_offer_shown' | 'billing_checkout_started';
 
@@ -405,7 +410,10 @@ export type PublicPageEvent =
   | { event: 'pricing_period_switched'; properties: { period: 'month' | 'year' } }
   // MUT-289 (contract 2.105.0): the signed-out bar and its Settings rows (ADR-511)
   | { event: 'local_marker_clicked'; properties: { action: 'signup' | 'app' | 'sign_in' | 'dismiss'; place: 'bar' | 'settings' } }
-  | { event: 'pricing_plan_chosen'; properties: { plan: 'starter' | 'solo' | 'business' | 'firm'; period: 'month' | 'year'; currency: 'ILS' | 'USD'; offer: boolean } };
+  | { event: 'pricing_plan_chosen'; properties: { plan: 'starter' | 'solo' | 'business' | 'firm'; period: 'month' | 'year'; currency: 'ILS' | 'USD'; offer: boolean } }
+  // MUT-2319 (contract 2.220.0, epic MUT-2316): the email-first sign-in's method buttons and the sign-up's Next. Never the address.
+  | { event: 'sign_in_method_chosen'; properties: { method: 'code' | 'passkey' | 'password'; again: boolean } }
+  | { event: 'signup_submitted'; properties: { marketing_opt_in: boolean } };
 
 export function countPublicPage({ event, properties }: PublicPageEvent): void {
   if (!POSTHOG_KEY) return;
@@ -856,4 +864,11 @@ export type CategoryEvent = 'category_created' | 'category_offer_applied' | 'cat
 export type CategoryCreatedPlace = 'expense_form' | 'receipt_review' | 'bill' | 'statement' | 'settings';
 export function trackCategoryCreated(place: CategoryCreatedPlace, group: string): void {
   void trackPortal('category_created', { place, group });
+}
+
+/** BAR-77: the Add a passkey card on Home. `notNowCount` is how many of the three offers the person already spent. */
+export function trackPasskeyOffer(event: 'passkey_offer_shown', notNowCount: number): void;
+export function trackPasskeyOffer(event: 'passkey_offer_accepted' | 'passkey_offer_dismissed'): void;
+export function trackPasskeyOffer(event: PasskeyOfferEvent, notNowCount = 0): void {
+  void trackPortal(event, event === 'passkey_offer_shown' ? { offers_left: notNowCount <= 0 ? 'three' : notNowCount === 1 ? 'two' : 'one' } : {});
 }

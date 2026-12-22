@@ -1,5 +1,5 @@
 import { createRoute, OpenAPIHono, type z } from '@hono/zod-openapi';
-import { withholdingFields, withholdingFromBody, withholdingInvalid, type Withholding } from '../issuing/withholding.js';
+import { assertWithholdingAvailable, withholdingFields, withholdingFromBody, withholdingInvalid, type Withholding } from '../issuing/withholding.js';
 import { featureOn } from '../feature-grants.js';
 import { remindedFieldOf } from '../reminders/customer-reminder.js';
 import { incomeBackingFor, principalOf } from '../income/amount-backing-load.js';
@@ -95,6 +95,7 @@ export async function settleOwed(
       const paidAt = body.paidAt ? pastMoneyDate(body.paidAt, today, 'paidAt') : today;
       const method = body.method ?? 'CASH';
       // MUT-1322 (ADR-705): the part the client withheld at source; the whole amount still settles.
+      assertWithholdingAvailable(c.get('withholdingTax'), body.withholding);
       const withholding = withholdingFromBody(body.withholding, amountMinor, (text) => parseAmount(text, currency, 'withholding.amount'), withholdingInvalid);
       // MUT-1476 (ADR-482): the bank account it went into; absent takes the BANK default for a card or bank payment.
       const paymentAccountId = (await resolvePaymentAccount(store, organization.id, 'income', method, body.paymentAccountId, { defaultWhenAbsent: true })) ?? null;

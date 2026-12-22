@@ -31,11 +31,11 @@ describe('endSession', () => {
     expect(useMalafatPortalMoments.getState()).toMatchObject({ businessCreatedId: null, clientsRetiredThisVisit: false });
   });
 
-  it('MUT-373: the next person in this tab sees no banner naming a profile someone else lost', () => {
+  it('MUT-373, BAR-69: the next person in this tab sees no removed screen naming a profile someone else lost', () => {
     useLostAccess.getState().remember('p-1', 'Sader & Haddad');
-    useLostAccess.getState().lose('Sader & Haddad');
+    useLostAccess.getState().refused();
     endSession(new QueryClient(), { navigate: vi.fn() } as unknown as AnyRouter, { reason: 'signed_out' });
-    expect(useLostAccess.getState()).toMatchObject({ open: null, lost: null });
+    expect(useLostAccess.getState()).toMatchObject({ open: null, refusedAt: null });
   });
 
   it('MUT-155: sign-out forgets the usage choice and its ID; an expired session keeps them (same person)', () => {

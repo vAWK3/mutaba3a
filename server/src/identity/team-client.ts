@@ -1,0 +1,132 @@
+/**
+ * BAR-39 / BAR-46 (ADR-711 d1, d3): MTB3A's client for the Team service (`barmajiyat-platform/services/team`; the
+ * contract is vendored in `team-openapi.yaml`, BAR-66: consumers never install a service). Service-key calls only: the
+ * seed, the mirror, the feed and the by-uid reads (MTB3A never holds the person's Identity token, ADR-719 d1).
+ * The types below are written by hand and checked against the vendored YAML by `__tests__/team-contract.test.ts`.
+ */
+/** The vendored contract this client is written against (`npm run team:check`). */
+export const TEAM_CONTRACT_VERSION = '0.4.0';
+
+export type TeamRole = 'ADMIN' | 'MEMBER';
+export type TeamMemberStatus = 'INVITED' | 'ACTIVE' | 'REMOVED';
+export type TeamSource = 'MIRROR' | 'TEAM';
+export interface SeedMember { id: string; role: TeamRole; status: TeamMemberStatus }
+/** One row of `/v1/people/{uid}/orgs` (OrgRow): REMOVED is never listed. */
+export interface TeamOrgRow { orgId: string; name: string | null; role: TeamRole; status: 'INVITED' | 'ACTIVE'; source: TeamSource; isOwner: boolean }
+/** `/v1/orgs/{orgId}/members/{id}` (Membership): REMOVED included. */
+export interface TeamMembership { id: string; role: TeamRole; status: TeamMemberStatus; isOwner: boolean; source: TeamSource; cacheTtlSeconds: number; outageGraceSeconds: number }
+export interface TeamEvent { seq: number; orgId: string; type: string; actor: string; target: string | null; app: string; at: string; detail?: Record<string, unknown> }
+
+/** BAR-85: the team changes a person can make (the Team service's person routes; `invite` carries an address). */
+export type TeamChange =
+  | { kind: 'add'; id: string; role: TeamRole; status?: 'INVITED' | 'ACTIVE' | undefined }
+  | { kind: 'invite'; email: string; role: TeamRole }
+  | { kind: 'role'; id: string; role: TeamRole }
+  | { kind: 'remove'; id: string }
+  | { kind: 'approve'; requestId: string }
+  | { kind: 'deny'; requestId: string }
+  | { kind: 'cancel_invite'; inviteId: string }
+  | { kind: 'resend_invite'; inviteId: string };
+
+export class TeamClientError extends Error {
+  constructor(readonly status: number, readonly code: string) {
+    super(`team service: ${status} ${code}`);
+  }
+}
+
+export interface TeamClientConfig {
+  baseUrl: string;
+  /** This app's name in the service's key list (`mtb3a`). */
+  app: string;
+  /** The raw secret; the service holds only its SHA-256. Never logged. */
+  secret: string;
+  fetch?: typeof globalThis.fetch;
+}
+
+export class TeamClient {
+  private readonly fetchImpl: typeof globalThis.fetch;
+  constructor(private readonly config: TeamClientConfig) {
+    this.fetchImpl = config.fetch ?? globalThis.fetch;
+  }
+
+  private async call<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const res = await this.fetchImpl(new URL(path, this.config.baseUrl), {
+      method,
+      headers: { 'content-type': 'application/json', 'x-service-key': `${this.config.app}.${this.config.secret}` },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const json = (await res.json().catch(() => ({}))) as { error?: { code?: string } } & Record<string, unknown>;
+    if (!res.ok) throw new TeamClientError(res.status, json.error?.code ?? 'UNKNOWN');
+    return json as T;
+  }
+
+  /** Idempotent: creates the MIRROR team or refreshes it; never deletes a person the list omits. */
+  seed(orgId: string, ownerId: string, members: SeedMember[]): Promise<{ created: boolean; changed: boolean }> {
+    return this.call('PUT', `/v1/orgs/${encodeURIComponent(orgId)}/seed`, { ownerId, members });
+  }
+
+  mirrorMember(orgId: string, id: string, role: TeamRole, status: TeamMemberStatus): Promise<{ changed: boolean }> {
+    return this.call('PUT', `/v1/orgs/${encodeURIComponent(orgId)}/members/${encodeURIComponent(id)}`, { role, status });
+  }
+
+  setSource(orgId: string, source: TeamSource): Promise<{ source: TeamSource; changed: boolean }> {
+    return this.call('PUT', `/v1/orgs/${encodeURIComponent(orgId)}/source`, { source });
+  }
+
+  /** The whole team, REMOVED rows included. null when the business has no team yet (404). */
+  async state(orgId: string): Promise<{ ownerId: string; source: TeamSource; members: SeedMember[] } | null> {
+    try {
+      return await this.call('GET', `/v1/orgs/${encodeURIComponent(orgId)}/state`);
+    } catch (e) {
+      if (e instanceof TeamClientError && e.status === 404) return null;
+      throw e;
+    }
+  }
+
+  /** BAR-63: the businesses a person belongs to, by uid (REMOVED excluded). */
+  async orgsOf(uid: string): Promise<TeamOrgRow[]> {
+    const { orgs } = await this.call<{ orgs: TeamOrgRow[] }>('GET', `/v1/people/${encodeURIComponent(uid)}/orgs`);
+    return orgs;
+  }
+
+  /** BAR-63: one person's row in one business, REMOVED included. null when the business has no team or no such row (404). */
+  async memberOf(orgId: string, uid: string): Promise<TeamMembership | null> {
+    try {
+      return await this.call('GET', `/v1/orgs/${encodeURIComponent(orgId)}/members/${encodeURIComponent(uid)}`);
+    } catch (e) {
+      if (e instanceof TeamClientError && e.status === 404) return null;
+      throw e;
+    }
+  }
+
+  /**
+   * BAR-85: a person's team change, made with the person's fresh Identity token AND this app's service key (the Team
+   * service's two-key rule). The token is used for this one call and never kept here. 401 CONFIRM_REQUIRED means the
+   * token's auth_time is past the window; the caller sends the person to the Barmajiyat page (mode=confirm).
+   */
+  async personChange(orgId: string, change: TeamChange, idToken: string): Promise<{ status: number; body: Record<string, unknown> }> {
+    const o = encodeURIComponent(orgId);
+    const req = ((): { method: string; path: string; body?: unknown } => {
+      switch (change.kind) {
+        case 'add': return { method: 'POST', path: `/v1/orgs/${o}/members`, body: { id: change.id, role: change.role, status: change.status ?? 'ACTIVE' } };
+        case 'invite': return { method: 'POST', path: `/v1/orgs/${o}/invites`, body: { email: change.email, role: change.role } };
+        case 'role': return { method: 'PATCH', path: `/v1/orgs/${o}/members/${encodeURIComponent(change.id)}`, body: { role: change.role } };
+        case 'remove': return { method: 'DELETE', path: `/v1/orgs/${o}/members/${encodeURIComponent(change.id)}` };
+        case 'approve': return { method: 'POST', path: `/v1/orgs/${o}/requests/${encodeURIComponent(change.requestId)}/approve` };
+        case 'deny': return { method: 'POST', path: `/v1/orgs/${o}/requests/${encodeURIComponent(change.requestId)}/deny` };
+        case 'cancel_invite': return { method: 'DELETE', path: `/v1/orgs/${o}/invites/${encodeURIComponent(change.inviteId)}` };
+        case 'resend_invite': return { method: 'POST', path: `/v1/orgs/${o}/invites/${encodeURIComponent(change.inviteId)}/resend` };
+      }
+    })();
+    const res = await this.fetchImpl(new URL(req.path, this.config.baseUrl), {
+      method: req.method,
+      headers: { 'content-type': 'application/json', 'x-service-key': `${this.config.app}.${this.config.secret}`, authorization: `Bearer ${idToken}` },
+      ...(req.body === undefined ? {} : { body: JSON.stringify(req.body) }),
+    });
+    return { status: res.status, body: ((await res.json().catch(() => ({}))) as Record<string, unknown>) };
+  }
+
+  feed(after: number, limit = 100): Promise<{ events: TeamEvent[]; next: number }> {
+    return this.call('GET', `/v1/feed?after=${after}&limit=${limit}`);
+  }
+}

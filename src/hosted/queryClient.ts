@@ -1,5 +1,6 @@
 import { MutationCache, QueryCache, QueryClient, type DefaultOptions } from '@tanstack/react-query';
-import { ApiError } from './api/client';
+import { ApiError, apiErrorReason } from './api/client';
+import { useLostAccess } from './session/lostAccess';
 import { ME_KEY } from './session/me';
 
 /**
@@ -34,11 +35,21 @@ export function isRoleRefusal(error: unknown): boolean {
   return error instanceof ApiError && error.code === 'ROLE_NOT_PERMITTED';
 }
 
+/**
+ * BAR-69: the person is no longer on the profile this page asked for (removed from its team, a co-owner taken off).
+ * `/v1/me` is read again, so the removed-from-team screen takes over; the refusal is remembered for its analytics.
+ */
+export function isProfileGoneRefusal(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 'NOT_FOUND' && apiErrorReason(error) === 'PROFILE_NOT_FOUND';
+}
+
 /** `defaultOptions` replaces the portal's own (tests: no retries, no stale time); the lapse handling stays. */
 export function createPortalQueryClient(defaultOptions?: DefaultOptions): QueryClient {
   const rereadMe = (error: unknown) => {
     // cancelRefetch false: a page of refused reads re-reads /v1/me once, not once per query (review).
-    if (isLapseRefusal(error) || isClosingRefusal(error) || isRoleRefusal(error)) void client.invalidateQueries({ queryKey: ME_KEY }, { cancelRefetch: false });
+    const gone = isProfileGoneRefusal(error);
+    if (gone) useLostAccess.getState().refused();
+    if (gone || isLapseRefusal(error) || isClosingRefusal(error) || isRoleRefusal(error)) void client.invalidateQueries({ queryKey: ME_KEY }, { cancelRefetch: false });
   };
   const client: QueryClient = new QueryClient({
     queryCache: new QueryCache({ onError: rereadMe }),

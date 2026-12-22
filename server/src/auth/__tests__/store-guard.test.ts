@@ -132,6 +132,9 @@ describe('STORE_ACCESS', () => {
       'bankStatementReads.listPendingForSweep',
       'bankStatementReads.release',
       'bankStatementReads.saveWindow',
+      // BAR-38 (ADR-711 d5): the Identity link, read and written by the identity sign-in routes on the raw store.
+      'barmajiyatIdentities.findByUid',
+      'barmajiyatIdentities.link',
       // MUT-358: grants, links, trial starts and Stripe's mirror are the operator's (and, from MUT-360, the webhook's).
       // MUT-360: the Stripe webhook's event bookkeeping, also on the unguarded store.
       // MUT-1355: the daily accountant-trial end notices (a job, on the unguarded store).
@@ -182,7 +185,12 @@ describe('STORE_ACCESS', () => {
       'businessPapers.markReminded',
       'businessPapers.purgeOld',
       'businessPapers.recordLinkOpen',
+      // MUT-2323: the daily collections run deletes removed evidence after its 30 days, unguarded.
+      'caseEvidence.purgeOld',
       'chequeIntakes.create',
+      // MUT-2322: the daily collections run reads every profile's open sequences and the auto-start profiles, unguarded.
+      'collectionPolicies.autoStartProfiles',
+      'collectionSequences.listOpen',
       // MUT-1112: the operator's anonymous consent counts.
       'consents.counts',
       // MUT-1002: the daily check-in sweep (unguarded store).

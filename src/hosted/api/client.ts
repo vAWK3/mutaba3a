@@ -518,6 +518,8 @@ export type TwoFactorChallenge = OkJson<'/v1/me/two-factor/challenge', 'post'>;
 export type SelfServiceDoors = Schemas['SelfServiceDoors'];
 /** MUT-596: Sign in with Malafat's next step, or the person signed in. */
 export type MalafatSignInState = Schemas['MalafatSignInState'];
+/** BAR-38 (ADR-720): Sign in with Barmajiyat. */
+export type IdentityState = Schemas['IdentitySignInState'];
 export type MalafatConsentRequest = Schemas['MalafatConsentRequest'];
 /** MUT-596: Malafat acting for the person in one firm (You › Connected apps). */
 export type ConnectedApp = Schemas['ConnectedApp'];
@@ -1147,9 +1149,9 @@ export const api = {
   operatorStepUp: (body: Schemas['PasskeySignInRequest']) => request<Schemas['OperatorStepUp']>('POST', '/v1/operator/step-up', { body }),
   /** MUT-434: the agent asking to connect, for the consent page (404 once answered or expired). */
   oauthRequest: (requestId: string, signal?: AbortSignal) => request<Schemas['OAuthAuthorizationRequest']>('GET', `/v1/oauth/requests/${encodeURIComponent(requestId)}`, { signal }),
-  /** MUT-434: allow or deny; either way the answer is where to send the browser (409 when already answered). */
-  decideOauthRequest: (requestId: string, decision: Schemas['OAuthDecisionRequest']['decision']) =>
-    request<Schemas['OAuthDecision']>('POST', `/v1/oauth/requests/${encodeURIComponent(requestId)}/decision`, { body: { decision } }),
+  /** MUT-434: allow or deny; either way the answer is where to send the browser (409 when already answered). MUT-2237: an approve may narrow `scopes` and carry `acknowledgeUnverified`. */
+  decideOauthRequest: (requestId: string, body: Schemas['OAuthDecisionRequest']) =>
+    request<Schemas['OAuthDecision']>('POST', `/v1/oauth/requests/${encodeURIComponent(requestId)}/decision`, { body }),
   /** MUT-434: connected agents and the MCP address (403 FEATURE_NOT_ENABLED without agent_access). */
   listOauthGrants: (signal?: AbortSignal) => request<Schemas['OAuthGrantList']>('GET', '/v1/oauth/grants', { signal }),
   /** MUT-434: the agent loses access on its next call. */
@@ -1176,6 +1178,13 @@ export const api = {
   /** MUT-596 (MUT-595): whether an address is a Malafat office (404 when not, or when Sign in with Malafat is off). */
   malafatOffice: (tenant: string, signal?: AbortSignal) => request<Schemas['MalafatOffice']>('GET', '/v1/auth/malafat/office', { query: { tenant }, signal }),
   /** MUT-596: the result code Malafat's return carries in the fragment; single use. A signed_in answer sets the session cookie. */
+  /** BAR-38: the Barmajiyat page's ID token for an MTB3A session: signed_in, or needs_link with what the link screens show. */
+  /** BAR-77: a passkey sign-in that did not finish, for analytics (enums only). 204. */
+  passkeyCeremony: (report: Schemas['PasskeyCeremonyReport']) => request<void>('POST', '/v1/auth/identity/passkey-ceremony', { body: report }),
+  identitySignIn: (idToken: string) => request<IdentityState>('POST', '/v1/auth/identity', { body: { idToken, client: 'web' } }),
+  identityLink: (body: { idToken: string; email: string; password?: string; code?: string }) => request<IdentityState>('POST', '/v1/auth/identity/link', { body: { ...body, client: 'web' } }),
+  identityLinkCode: (idToken: string, email: string) => request<{ sent: true; resendAfterSeconds: number }>('POST', '/v1/auth/identity/link/code', { body: { idToken, email, client: 'web' } }),
+  identitySignup: (body: Omit<Schemas['IdentitySignupRequest'], 'client'>) => request<IdentityState>('POST', '/v1/auth/identity/signup', { body: { ...body, client: 'web' } }),
   malafatExchange: (result: string) => request<MalafatSignInState>('POST', '/v1/auth/malafat/exchange', { body: { result } }),
   /** MUT-596: prove the MTB3A account that has the email, with its password or a passkey assertion. */
   malafatLink: (body: Schemas['MalafatLinkRequest']) => request<MalafatSignInState>('POST', '/v1/auth/malafat/link', { body }),
@@ -1211,6 +1220,20 @@ export const api = {
   /** MUT-580: whether a partner's /join code opens a link now (public; never names the partner). */
   joinCode: (code: string, signal?: AbortSignal) => request<Schemas['JoinCodeCheck']>('GET', `/v1/join/${encodeURIComponent(code)}`, { signal }),
   signup: (body: SignupRequest, signal?: AbortSignal) => request<Schemas['SelfServiceAccepted']>('POST', '/v1/signups', { body, signal }),
+  /**
+   * MUT-2319 (ADR-724): the terms version the sign-up boxes name. No signed-out route says it, so this asks POST /v1/signups
+   * with a version that cannot be current: the server checks `consent` before the bot check, mails nothing, and answers
+   * 409 TERMS_VERSION_STALE naming `details.current`. Null when it cannot be learnt (the caller then waits for a real 409).
+   */
+  currentTermsVersion: async (signal?: AbortSignal): Promise<string | null> => {
+    try {
+      await api.signup({ email: 'terms-probe@example.com', turnstileToken: 'terms-probe', consent: { termsVersion: '1970-01-01', marketingEmail: false } }, signal);
+    } catch (error) {
+      const current = error instanceof ApiError && error.code === 'TERMS_VERSION_STALE' ? (error.details as { current?: unknown } | null)?.current : null;
+      return typeof current === 'string' ? current : null;
+    }
+    return null;
+  },
   /** MUT-366/368: always 202 {status:"sent"}; mails a link only to an account that can use one. */
   recoverAccount: (body: AccountRecoveryRequest, signal?: AbortSignal) =>
     request<Schemas['SelfServiceAccepted']>('POST', '/v1/account-recovery', { body, signal }),

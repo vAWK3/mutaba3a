@@ -16,6 +16,20 @@ export function termsHref(language: Language, version?: string): string {
 }
 
 /**
+ * MUT-2319: the landing's /privacy in the portal's language (same origin as the terms, `?lang` as there).
+ * Empty when the build sets no terms address.
+ */
+export function privacyHref(language: Language): string {
+  const base = typeof __TERMS_URL__ !== 'undefined' ? __TERMS_URL__ : '';
+  if (!base) return '';
+  try {
+    return `${new URL(base).origin}/privacy?lang=${termsLanguageOf(language)}`;
+  } catch {
+    return '';
+  }
+}
+
+/**
  * MUT-686 (D10, D14): the terms exist in Arabic and English. A Hebrew reader opens the English text, and an acceptance
  * records `en`, the text that was read, not the interface language.
  */

@@ -34,8 +34,10 @@ export interface ConsentEntry extends ConsentRuleEntry {
   /**
    * The ask's string ids. Either the two data lists (`taken` ✓ / `notTaken` ✕, together, 3 to 4 each), or plain
    * `points` (MUT-1253: 1 to 4 short sentences, for an agreement rather than a data ask), or both.
+   * MUT-2318 (ADR-724): absent on a consent the engine never asks (`marketing_email`: asked on the sign-up screen and
+   * changed from the mail settings); such an entry has no illustration or motif either.
    */
-  readonly strings: {
+  readonly strings?: {
     readonly title: string;
     readonly taken?: readonly string[];
     readonly notTaken?: readonly string[];
@@ -92,7 +94,8 @@ export function catalogProblems(raw: unknown): string[] {
     }
     if (entry.scope === 'device' && Array.isArray(entry.surfaces) && entry.surfaces.includes('portal')) problems.push(`${at}: a device-scope ask has no portal surface`);
     for (const key of ['illustration', 'motif'] as const) if (entry[key] !== undefined && (typeof entry[key] !== 'string' || !ASSET_KEY.test(entry[key] as string))) problems.push(`${at}: ${key} must be an asset key`);
-    problems.push(...stringProblems(at, entry.strings, stringIds));
+    if (entry.strings !== undefined) problems.push(...stringProblems(at, entry.strings, stringIds));
+    else if (entry.illustration !== undefined || entry.motif !== undefined) problems.push(`${at}: an entry without strings is never shown, so it has no illustration or motif`);
     const reask = entry.reask;
     if (!reaskOk(reask)) {
       problems.push(`${at}: reask must be { accepted: never, declinedOlderVersion: once | never, declinedPromptAfterDays?: whole days ≥ 1 }`);
@@ -148,9 +151,14 @@ export function consentEntry(id: string, catalog: ConsentCatalog = CONSENT_CATAL
   return catalog.consents.find((c) => c.id === id) ?? null;
 }
 
-/** The person-scope asks, in catalog order: the ones whose answer the server keeps. */
+/** The person-scope consents, in catalog order: the ones whose answer the server keeps. */
 export function personConsents(catalog: ConsentCatalog = CONSENT_CATALOG): readonly ConsentEntry[] {
   return catalog.consents.filter((c) => c.scope === 'person');
+}
+
+/** MUT-2318 (ADR-724): the engine asks an entry only when it has strings; one without is recorded by its own routes. */
+export function askedByEngine(entry: ConsentEntry): boolean {
+  return entry.strings !== undefined;
 }
 
 /** The versions a client may still answer: the current one and those in `history`. */

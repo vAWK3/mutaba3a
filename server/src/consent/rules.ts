@@ -14,7 +14,11 @@
  * - Anything else (a version the entry doesn't know): don't ask.
  */
 export type ConsentChoice = 'yes' | 'no';
-export type ConsentSource = 'prompt' | 'settings' | 'legacy';
+/**
+ * MUT-2318 (ADR-724): `marketing_email` adds its own sources, never seen by the engine's asks: `signup` (the sign-up
+ * screen's box), `unsubscribe` (a mail's link), `existing_account` (the backfill), `pilot_offline` (a pilot grant).
+ */
+export type ConsentSource = 'prompt' | 'settings' | 'legacy' | 'signup' | 'unsubscribe' | 'existing_account' | 'pilot_offline';
 
 export interface ConsentRuleEntry {
   readonly version: number;

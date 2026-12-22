@@ -187,3 +187,42 @@ T1 first, T2 and T3 in parallel. Estimate (agent time, QA excluded): T1 ~0.25 da
 7. **Which types offer the control**: all money-bearing (305, 320, 400, payment request, quote)? Recommended yes; none for a delivery note.
 8. **Gate off or pack without foreign currencies**: no control at all (recommended) or a disabled one?
 9. **Copy**: approve the draft table in §6 (and the Owed label's business word).
+
+## 11. Decisions and the fixed contract (Basel 2026-12-19; server built on `feature/mut-1955-document-currency`)
+
+Basel's answers: **1** = B+C (a currency pill on the Price column and the totals; plus a one-line offer under the client from its last document's currency). **2** = lock + label + one line on tap. **3** = keep the numbers, never convert. **4** = decided by the server tests: foreign cheque and card lines are **allowed** (see below), so no refusal line is needed. **5** = price-list picker shows all items: the document's currency first, the others in a second list below; picking one of those inserts its own amount unchanged, as a number in the document's currency (no conversion). **6** = issue again may change currency unless a credit note or entry-linked. **7** = control on 305, 320, 400, payment request, quote; none on a delivery note (a credit note shows it locked). **8** = gate off: no control at all.
+
+**API contract (API 1.502.0-mut1955; phone and portal build to this):**
+
+| What | Contract |
+|---|---|
+| Issue / preview / draft request | Unchanged: `currency` (one of `rules.currency.issuing`) and optional `fxRateOverride: { rate }`. No new request field. |
+| Every money type in a foreign currency, no `fromEntry` | 201 for TAX_INVOICE, PAYMENT_REQUEST, TAX_INVOICE_RECEIPT, RECEIPT (with `payment` or `payments[]`), QUOTE. `fx` filled (BOI or ISSUER) on all but QUOTE. The Owed (`receivableId`) and each Received (`paymentId`, payment lines) are in the document's currency. |
+| **Quote** | A quote carries **no `fx`** (`fx: null`, MUT-1975: not a money document) and **reads no rate**: it issues in USD even when no official rate is published. `fxRateOverride` on a quote → **422 `FX_RATE_NOT_APPLICABLE`** (field `fxRateOverride`). Clients: no shekel equivalent, no rate control and no "waiting for a rate" on a quote. (Server fix in this ticket: before, a foreign quote with no rate was refused `FX_RATE_UNAVAILABLE`.) |
+| Q4: foreign payment lines | CARD and CHEQUE lines in USD/EUR/JOD are accepted; the cheque row is recorded in the document's currency. No new refusal code. |
+| Entry currency | A `fromEntry` document in another currency than the entry: **422 `VALIDATION_FAILED`, `details.reason: ENTRY_MISMATCH`, `details.mismatch: "currency"`**, `field: fromEntry` (it is 422, not 409). Clients map it to the locked line (`lockedTip.income` / `.owed`). |
+| Credit note | Unchanged: another currency than its original → 422 `CURRENCY_MISMATCH`; own rate → 422 `FX_RATE_FIXED_BY_ORIGINAL`. |
+| Quote conversion | Unchanged: 422 `QUOTE_MISMATCH` (field `currency`). |
+| Currency not issuable | Gate off or a currency outside the pack → 422 `CURRENCY_NOT_SUPPORTED`. |
+| **New client field (S2, option C)** | **`lastCurrency: string \| null`** on **`GET /v1/customers/{customerId}`** only, for session and device-session callers (absent for API keys and from the list `GET /v1/customers`): the currency of the customer's newest issued document by document date, delivery notes skipped (looks at its newest 10); `null` when none. Derived, no column, no migration. |
+| Default | ILS unless the start carries a currency (entry, original, quote, repeat/similar). The offer never changes the currency by itself: it shows `Issue in {code}?` when `lastCurrency` is a foreign currency in `rules.currency.issuing`, differs from the current one, and the person has not chosen yet. A client abroad with no history gets no offer (no country-to-currency guess). |
+
+**Analytics contract 2.214.0** (`docs/analytics/events.json`; the phone copies the file byte-identical, sha256 `f4623cc5925a767689dd3c27ba601b5d7369d9a26feaca07c52d4e8718f46a1e`): `document_currency_changed { from_kind: base|foreign, to_kind: base|foreign, via: menu|offer, doc_type: tax_invoice|tax_invoice_receipt|receipt|payment_request|quote }`; `document_currency_locked_shown { source: income|owed|original|quote, doc_type }`; `document_issued.currency_chosen: boolean` (only where foreign currencies are on, beside `currency_kind`). The plan's `surface` property is the shared `surface` every event already carries.
+
+**Lock sources** (portal `currencyLockOf`, phone the same): `fromEntry received` or `bundle` → income; `fromEntry owed` → owed; credit note (`originalId`) or a receipt/invoice for an earlier document (`appliesToDocumentId`) → original; `quote` conversion → quote.
+
+**Copy as built (draft until Basel or a native reviewer approves; Arabic checker clean):** keys `hosted.issue.currency.*` and `hosted.priceList.otherCurrencies`. The Owed label follows the glossary's business word (للتحصيل / To collect / לגבייה, S6b), not «المستحق». Tips are one per source.
+
+| Key | ar | en | he |
+|---|---|---|---|
+| `label` | العملة | Currency | מטבע |
+| `locked.income` | عملة الدخل | Income’s currency | מטבע ההכנסה |
+| `locked.owed` | عملة المبلغ للتحصيل | Currency of the amount to collect | מטבע הסכום לגבייה |
+| `locked.original` | عملة المستند الأصلي | Original’s currency | מטבע המסמך המקורי |
+| `locked.quote` | عملة عرض السعر | Quote’s currency | מטבע הצעת המחיר |
+| `lockedTip.income` | يصدر المستند بعملة الدخل نفسها. | A document keeps its income’s currency. | המסמך מופק במטבע ההכנסה. |
+| `lockedTip.owed` | يصدر المستند بعملة المبلغ للتحصيل نفسها. | A document keeps the currency of the amount to collect. | המסמך מופק במטבע הסכום לגבייה. |
+| `lockedTip.original` | يصدر المستند بعملة المستند الأصلي نفسها. | A document keeps its original’s currency. | המסמך מופק במטבע המסמך המקורי. |
+| `lockedTip.quote` | يصدر المستند بعملة عرض السعر نفسها. | A document keeps its quote’s currency. | המסמך מופק במטבע הצעת המחיר. |
+| `offer` | الإصدار بعملة {code}؟ | Issue in {code}? | להפיק ב-{code}? |
+| `priceList.otherCurrencies` | عملات أخرى | Other currencies | מטבעות אחרים |

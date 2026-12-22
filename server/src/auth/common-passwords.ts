@@ -30,3 +30,19 @@ export function isCommonPassword(password: string): boolean {
   const value = normalize(password);
   return COMMON_SET.has(value) || isTrivialPattern(value) || /^(.{1,4})\1+$/u.test(value);
 }
+
+/** The `details.reason` of a 422 VALIDATION_FAILED for a common password (published in VALIDATION_REASONS). */
+export const COMMON_PASSWORD_REASON = 'PASSWORD_COMMON';
+
+/**
+ * MUT-2244: the answer's details for a validation failure. A common password carries its own reason and the fields it
+ * names (so a client words it), beside the validator's issues; any other failure keeps the plain list of issues.
+ */
+export function validationDetails(issues: ReadonlyArray<{ path?: ReadonlyArray<PropertyKey>; params?: unknown }>): unknown {
+  const isCommon = (issue: (typeof issues)[number]) => (issue.params as { reason?: unknown } | undefined)?.reason === COMMON_PASSWORD_REASON;
+  // A password that is also too short or too long is told its length first: the common-password reason stands alone.
+  const common = issues.filter((issue) => isCommon(issue) && !issues.some((other) => !isCommon(other) && String(other.path) === String(issue.path)));
+  if (common.length === 0) return issues;
+  const fields = common.flatMap((issue) => (typeof issue.path?.[0] === 'string' ? [issue.path[0]] : []));
+  return { reason: COMMON_PASSWORD_REASON, fields, issues };
+}

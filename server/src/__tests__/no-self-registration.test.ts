@@ -49,6 +49,9 @@ const FIRM_INVITATION_PATHS = [
 ];
 const REVIEWED_SELF_SERVICE_PATHS: ReadonlySet<string> = new Set([
   '/v1/signups',
+  // BAR-38 (ADR-720 d5), deliberately: a Barmajiyat account opens any Barmajiyat product. The account is made only from an address
+  // Identity verified (a signed token, never a typed address), only when no MTB3A account holds it, with the IP limiter and terms.
+  '/v1/auth/identity/signup',
   '/oauth/register',
   '/v1/accountant-invites/check',
   '/v1/accountant-invites/accept',
@@ -174,6 +177,13 @@ describe('no self-registration route exists (MUT-37)', () => {
       // MUT-559 (ADR-245): the accountant invite's check, and signing up from it.
       'POST /v1/accountant-invites/check',
       'POST /v1/accountant-invites/signup',
+      // BAR-38: Sign in with Barmajiyat Identity; links only an existing account by proof of control, creates none.
+      'POST /v1/auth/identity',
+      'POST /v1/auth/identity/link',
+      'POST /v1/auth/identity/link/code',
+      // BAR-77: the portal reports a passkey sign-in that did not finish; a coarse browser family goes to analytics, same-site only, and it creates no account.
+      'POST /v1/auth/identity/passkey-ceremony',
+      'POST /v1/auth/identity/signup',
       'POST /v1/auth/malafat/consent',
       'POST /v1/auth/malafat/exchange',
       'POST /v1/auth/malafat/link',

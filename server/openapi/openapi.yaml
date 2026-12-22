@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.501.0-mut1322
+  version: 1.514.0-mut2314
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
     Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read, people:read, people:write, business:read, business:write.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, SERVICE_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, THREAD_BLOCKED, NOT_NOTE_AUTHOR, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, NO_OTHER_PROFILE, PRECONDITION_FAILED, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, ASK_NOT_DUE, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, GONE, VALIDATION_FAILED, NOT_AVAILABLE, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, SCAN_UNAVAILABLE, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, PARTNER_SERVICE_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, SERVICE_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, THREAD_BLOCKED, NOT_NOTE_AUTHOR, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, NO_OTHER_PROFILE, PRECONDITION_FAILED, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, ASK_NOT_DUE, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, GONE, VALIDATION_FAILED, NOT_AVAILABLE, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, SERVICE_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, SCAN_UNAVAILABLE, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, PARTNER_SERVICE_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -19,7 +19,7 @@ info:
 
     409 CONFLICT responses carry details.reason, one of: VERSION_MISMATCH, CURRENCY_LOCKED, CUSTOMER_MISMATCH, HAS_ACTIVE_PROJECTS, PREVIEW_STALE, INTEGRATION_NOT_CONNECTED, RATE_ALREADY_SET, AGREEMENT_HAS_POSTED_RECEIVABLES, AGREEMENT_CANCELLED, PROJECT_HAS_OUTSTANDING, ALREADY_REVERSED, PROPOSAL_OPEN, PROPOSAL_NOT_OPEN, CATEGORY_NAME_TAKEN, ALREADY_SETTLED, ALREADY_ALLOCATED, REVERSED_BY_MALAFAT, ENTRY_KIND_MISMATCH, RECEIPT_ALREADY_FILED, OUTCOME_ALREADY_RECORDED, OUTCOME_NOT_RECORDED, OUTCOME_HAS_PAYMENTS, ALREADY_SUBSCRIBED, RESUME_IN_PORTAL, CONTACT_US, NOTHING_TO_COVER, COVERED_BY_MALAFAT, COVERED_BY_GRANT, NO_BILLING_ACCOUNT, BILLING_ACCOUNT_NEEDS_HELP, PASSKEY_EXISTS, INSTALLMENT_VOIDED, PAYMENT_NOT_POSTED, ALREADY_INVITED, ACCOUNTANT_LIMIT, ALREADY_HAS_ACCESS, ACCOUNT_EXISTS, HAS_DOCUMENT, NOT_A_FIRM, NOT_A_BUSINESS, BILL_HAS_PAYMENTS, POSTED_BY_BILL, RECEIPT_NOT_READY, STATEMENT_NOT_READY, ALREADY_CONFIRMED, STATEMENT_NOT_CONFIRMED, UNDO_TOO_LATE.
 
-    422 VALIDATION_FAILED responses raised by business rules carry details.reason, one of: AMOUNT_INVALID, VAT_RATE_MISSING, INSTALLMENTS_DO_NOT_SUM, PERCENTS_DO_NOT_SUM, MIXED_INSTALLMENT_BASIS, NO_INSTALLMENTS, TOO_MANY_INSTALLMENTS, NON_POSITIVE_INSTALLMENT, CURRENCY_MISMATCH, PROJECT_ARCHIVED, CUSTOMER_ARCHIVED, NOT_MANUAL, NOT_FIXED, NOT_RECURRING, SUPPLEMENT_EXCEEDS_UNPOSTED, NEW_INSTALLMENT_REQUIRED, NEGATIVE_NEW_INSTALLMENT, BILLING_DAY_INVALID, START_MONTH_INVALID, END_MONTH_INVALID, END_BEFORE_START, DATE_INVALID, TRIGGER_DATE_REQUIRED, ALLOCATION_EXCEEDS_PAYMENT, ALLOCATION_EXCEEDS_OUTSTANDING, ALLOCATION_DUPLICATE, RECEIVABLE_NOT_FOUND, RECEIVABLE_NOT_OPEN, RECEIVABLE_CUSTOMER_MISMATCH, PAYMENT_NOT_POSTED, NO_UNALLOCATED_FUNDS, CREDIT_EXCEEDS_OUTSTANDING, REPLACES_NOT_REVERSED, REPLACES_CUSTOMER_MISMATCH, NO_ELIGIBLE_RECEIVABLES, CUSTOMER_NOT_FOUND, CHANGE_EFFECTIVE_INVALID, CHANGE_NOTHING_CHANGED, FINAL_MONTH_INVALID, PREVIEW_TOKEN_REQUIRED, UPLOAD_INCOMPLETE, UPLOAD_MISMATCH, ATTACHMENT_TARGET_REQUIRED, ATTACHMENT_TARGET_AMBIGUOUS, MIME_TYPE_UNSUPPORTED, FILE_TOO_LARGE, FILENAME_INVALID, ATTACHMENT_NOT_READY, PROJECT_NOT_FOUND, PROFILE_REQUIRED, PROJECT_CUSTOMER_MISMATCH, CATEGORY_NOT_FOUND, CATEGORY_ARCHIVED, TOO_MANY_RECEIPTS, CUSTOMER_REQUIRED_FOR_OWED, CUSTOMER_REQUIRED, CUSTOMER_NOT_LINKED, CUSTOMER_OR_SKIP_REQUIRED, REASON_RESERVED, EXTERNAL_REFERENCE_NOT_ALLOWED, PAYMENT_HAS_NO_CUSTOMER, COMMISSION_RATE_INVALID, NOT_CONTINGENCY, OUTCOME_DATE_INVALID, COMMISSION_LABEL_REQUIRED, SCHEDULE_REQUIRED, NAME_REQUIRED, GROUP_RANGE_TOO_LONG, GROUP_LIMIT, GROUP_ID_REQUIRED, AMOUNT_REQUIRED, SAME_CURRENCY, COUNTRY_NEEDS_BUSINESS, PASSKEY_NOT_VERIFIED, PERIOD_INVALID, RECEIPT_NUMBER_INVALID, RECEIPT_NUMBER_NOT_ALLOWED, REDUCTION_EXCEEDS_OPEN, USE_CANCEL, REASON_REQUIRED, DRAFT_CONFLICT, DRAFT_REQUIRED, AGREEMENT_TYPE_MISMATCH, PRICING_BASIS_MISMATCH, PAYMENT_NOT_CORRECTABLE, NOTHING_TO_CORRECT, POSTED_INSTALLMENT_CHANGED, SELF_INVITE, INVITE_ADDRESS_REFUSED, VENDOR_REQUIRED, DUE_BEFORE_ISSUE, ALLOCATIONS_OR_VENDOR, PAYMENT_NOT_FULLY_ALLOCATED, BILL_NOT_FOUND, BILL_NOT_OPEN, BILL_VENDOR_MISMATCH (schema failures carry the zod issues in details instead).
+    422 VALIDATION_FAILED responses raised by business rules carry details.reason, one of: PASSWORD_COMMON, AMOUNT_INVALID, VAT_RATE_MISSING, INSTALLMENTS_DO_NOT_SUM, PERCENTS_DO_NOT_SUM, MIXED_INSTALLMENT_BASIS, NO_INSTALLMENTS, TOO_MANY_INSTALLMENTS, NON_POSITIVE_INSTALLMENT, CURRENCY_MISMATCH, PROJECT_ARCHIVED, CUSTOMER_ARCHIVED, NOT_MANUAL, NOT_FIXED, NOT_RECURRING, SUPPLEMENT_EXCEEDS_UNPOSTED, NEW_INSTALLMENT_REQUIRED, NEGATIVE_NEW_INSTALLMENT, BILLING_DAY_INVALID, START_MONTH_INVALID, END_MONTH_INVALID, END_BEFORE_START, DATE_INVALID, TRIGGER_DATE_REQUIRED, ALLOCATION_EXCEEDS_PAYMENT, ALLOCATION_EXCEEDS_OUTSTANDING, ALLOCATION_DUPLICATE, RECEIVABLE_NOT_FOUND, RECEIVABLE_NOT_OPEN, RECEIVABLE_CUSTOMER_MISMATCH, PAYMENT_NOT_POSTED, NO_UNALLOCATED_FUNDS, CREDIT_EXCEEDS_OUTSTANDING, REPLACES_NOT_REVERSED, REPLACES_CUSTOMER_MISMATCH, NO_ELIGIBLE_RECEIVABLES, CUSTOMER_NOT_FOUND, CHANGE_EFFECTIVE_INVALID, CHANGE_NOTHING_CHANGED, FINAL_MONTH_INVALID, PREVIEW_TOKEN_REQUIRED, UPLOAD_INCOMPLETE, UPLOAD_MISMATCH, ATTACHMENT_TARGET_REQUIRED, ATTACHMENT_TARGET_AMBIGUOUS, MIME_TYPE_UNSUPPORTED, FILE_TOO_LARGE, FILENAME_INVALID, ATTACHMENT_NOT_READY, PROJECT_NOT_FOUND, PROFILE_REQUIRED, PROJECT_CUSTOMER_MISMATCH, CATEGORY_NOT_FOUND, CATEGORY_ARCHIVED, TOO_MANY_RECEIPTS, CUSTOMER_REQUIRED_FOR_OWED, CUSTOMER_REQUIRED, CUSTOMER_NOT_LINKED, CUSTOMER_OR_SKIP_REQUIRED, REASON_RESERVED, EXTERNAL_REFERENCE_NOT_ALLOWED, PAYMENT_HAS_NO_CUSTOMER, COMMISSION_RATE_INVALID, NOT_CONTINGENCY, OUTCOME_DATE_INVALID, COMMISSION_LABEL_REQUIRED, SCHEDULE_REQUIRED, NAME_REQUIRED, GROUP_RANGE_TOO_LONG, GROUP_LIMIT, GROUP_ID_REQUIRED, AMOUNT_REQUIRED, SAME_CURRENCY, COUNTRY_NEEDS_BUSINESS, PASSKEY_NOT_VERIFIED, PERIOD_INVALID, RECEIPT_NUMBER_INVALID, RECEIPT_NUMBER_NOT_ALLOWED, REDUCTION_EXCEEDS_OPEN, USE_CANCEL, REASON_REQUIRED, DRAFT_CONFLICT, DRAFT_REQUIRED, AGREEMENT_TYPE_MISMATCH, PRICING_BASIS_MISMATCH, PAYMENT_NOT_CORRECTABLE, NOTHING_TO_CORRECT, POSTED_INSTALLMENT_CHANGED, SELF_INVITE, INVITE_ADDRESS_REFUSED, VENDOR_REQUIRED, DUE_BEFORE_ISSUE, ALLOCATIONS_OR_VENDOR, PAYMENT_NOT_FULLY_ALLOCATED, BILL_NOT_FOUND, BILL_NOT_OPEN, BILL_VENDOR_MISMATCH (schema failures carry the zod issues in details instead).
     A DATE_INVALID on a range check also carries details.bound: past when the date is more than ten years (3660 days) before the organization's today (the floor on every money date, MUT-227), future when it is later than allowed.
 
     Amounts are canonical decimal strings in the project currency; dates are YYYY-MM-DD in the organization timezone. VAT rates are basis points (1800 = 18 %).
@@ -308,6 +308,19 @@ components:
               $ref: "#/components/schemas/TrialPrompt"
             passkeyPrompt:
               $ref: "#/components/schemas/PasskeyPrompt"
+            identity:
+              type: object
+              properties:
+                passkeys:
+                  type: integer
+                  nullable: true
+                  minimum: 0
+                passkeyDoor:
+                  type: boolean
+              required:
+                - passkeys
+                - passkeyDoor
+              additionalProperties: false
             status:
               $ref: "#/components/schemas/UserStatus"
             closure:
@@ -356,6 +369,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/HostedProfile"
+        teamNoAccess:
+          type: array
+          items:
+            $ref: "#/components/schemas/TeamNoAccessProfile"
+          description: "BAR-69: TEAM businesses the person is on without an MTB3A role; listed greyed, never opened. Absent when none."
         limits:
           $ref: "#/components/schemas/ProfileLimits"
         currencies:
@@ -956,6 +974,17 @@ components:
         - MISSING
         - LATER
         - ANSWERED
+    TeamNoAccessProfile:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          nullable: true
+      required:
+        - id
+        - name
     ProfileLimits:
       type: object
       properties:
@@ -965,6 +994,25 @@ components:
         maxOwnedProfiles:
           type: integer
           minimum: 1
+        businesses:
+          type: object
+          properties:
+            owned:
+              type: integer
+              minimum: 0
+              description: "The businesses the caller created that the plan counts: never a co-owned one, the personal profile or a Malafat-covered business. Past `cap` when the person already had more (kept, none added)."
+            cap:
+              type: integer
+              minimum: 0
+              description: The plan’s business count (PLAN_LIMITS.businesses).
+            plan:
+              type: string
+              description: The plan whose count it is (starter, solo, business, firm).
+          required:
+            - owned
+            - cap
+            - plan
+          description: "BAR-76: present only where a plan caps the caller’s businesses (Starter; the paid plans with PAID_BUSINESS_CAPS on). Additive since 1.506.0-bar76."
       required:
         - ownedProfiles
         - maxOwnedProfiles
@@ -1372,6 +1420,7 @@ components:
                 - STRIPE_UNAVAILABLE
                 - REGISTRY_UNAVAILABLE
                 - TAX_AUTHORITY_UNAVAILABLE
+                - SERVICE_UNAVAILABLE
                 - ATTACHMENTS_NOT_CONFIGURED
                 - SCAN_UNAVAILABLE
                 - BILLING_NOT_CONFIGURED
@@ -1754,6 +1803,9 @@ components:
         limit:
           type: integer
           description: The most passkeys a person may hold (409 PASSKEY_LIMIT past it)
+        barmajiyatLinked:
+          type: boolean
+          description: "BAR-38: this account is linked to a Barmajiyat account (so these rows are the old, MTB3A ones). Additive."
       required:
         - items
         - limit
@@ -2104,6 +2156,8 @@ components:
                 - codeLocked
             wantedPlan:
               $ref: "#/components/schemas/WantedPlan"
+            termsAccepted:
+              type: boolean
           required:
             - state
             - email
@@ -2271,6 +2325,12 @@ components:
           type: boolean
         malafatSignIn:
           type: boolean
+        barmajiyatSignIn:
+          type: boolean
+        barmajiyatPasskeyDoor:
+          type: boolean
+        barmajiyatLinkCode:
+          type: boolean
         signInCode:
           type: boolean
         starterPlan:
@@ -2284,6 +2344,8 @@ components:
         support:
           type: boolean
         deviceSignupCaptcha:
+          type: boolean
+        emailFirstSignIn:
           type: boolean
       required:
         - signup
@@ -2324,6 +2386,8 @@ components:
           $ref: "#/components/schemas/WantedPlan"
         acquisition:
           $ref: "#/components/schemas/SiteAcquisitionInput"
+        consent:
+          $ref: "#/components/schemas/SignupConsent"
       required:
         - email
         - turnstileToken
@@ -2348,6 +2412,17 @@ components:
         utm_campaign:
           type: string
           maxLength: 64
+    SignupConsent:
+      type: object
+      properties:
+        termsVersion:
+          $ref: "#/components/schemas/TermsVersion"
+        marketingEmail:
+          type: boolean
+      required:
+        - termsVersion
+        - marketingEmail
+      additionalProperties: false
     AccountRecoveryRequest:
       type: object
       properties:
@@ -2395,6 +2470,8 @@ components:
           type: string
           minLength: 1
           maxLength: 2048
+        consent:
+          $ref: "#/components/schemas/SignupConsent"
       required:
         - email
     PartnerView:
@@ -2691,6 +2768,191 @@ components:
           maxLength: 32
       required:
         - ticket
+    IdentitySignInState:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+            - signed_in
+            - needs_link
+        email:
+          type: string
+          nullable: true
+          description: "needs_link: the address Identity knows, for the link screens"
+        emailVerified:
+          type: boolean
+          description: "needs_link: whether Identity verified that address"
+        accountExists:
+          type: boolean
+          description: "needs_link: an MTB3A account has this address. Only disclosed when Identity verified the address; false otherwise"
+        me:
+          allOf:
+            - $ref: "#/components/schemas/Me"
+            - description: "signed_in: the person, as GET /v1/me"
+        token:
+          type: string
+          description: "signed_in with client=app: a device session token"
+      required:
+        - state
+    IdentitySignInRequest:
+      type: object
+      properties:
+        idToken:
+          type: string
+          minLength: 20
+          maxLength: 8192
+          description: The Barmajiyat Identity (Firebase Auth) ID token
+        client:
+          type: string
+          enum:
+            - web
+            - app
+          default: web
+      required:
+        - idToken
+    IdentityLinkRequest:
+      type: object
+      properties:
+        idToken:
+          type: string
+          minLength: 20
+          maxLength: 8192
+          description: The Barmajiyat Identity (Firebase Auth) ID token
+        client:
+          type: string
+          enum:
+            - web
+            - app
+          default: web
+        email:
+          type: string
+          minLength: 3
+          maxLength: 320
+          description: The email of the MTB3A account being connected
+        code:
+          type: string
+          pattern: ^\d{6}$
+          description: "The six-digit code mailed by POST /v1/auth/identity/link/code: the mailbox proof (needs the same verified address on both sides)."
+        password:
+          type: string
+          maxLength: 1024
+          description: "That account’s password. Omit to prove it by the mailbox instead: Identity must have verified the same address in the last 10 minutes and MTB3A must have verified it too."
+      required:
+        - idToken
+        - email
+    IdentityLinkCodeSent:
+      type: object
+      properties:
+        sent:
+          type: boolean
+          enum:
+            - true
+        resendAfterSeconds:
+          type: integer
+      required:
+        - sent
+        - resendAfterSeconds
+    IdentityLinkCodeRequest:
+      type: object
+      properties:
+        idToken:
+          type: string
+          minLength: 20
+          maxLength: 8192
+          description: The Barmajiyat Identity (Firebase Auth) ID token
+        client:
+          type: string
+          enum:
+            - web
+            - app
+          default: web
+        email:
+          type: string
+          minLength: 3
+          maxLength: 320
+      required:
+        - idToken
+        - email
+    IdentitySignupRequest:
+      type: object
+      properties:
+        idToken:
+          type: string
+          minLength: 20
+          maxLength: 8192
+          description: The Barmajiyat Identity (Firebase Auth) ID token
+        client:
+          type: string
+          enum:
+            - web
+            - app
+          default: web
+        locale:
+          type: string
+          enum:
+            - ar
+            - en
+            - he
+        defaultCurrency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        timezone:
+          type: string
+          minLength: 1
+          maxLength: 64
+        acceptedTermsVersion:
+          type: string
+        partnerCode:
+          type: string
+          maxLength: 64
+      required:
+        - idToken
+        - defaultCurrency
+        - timezone
+    PasskeyCeremonyReport:
+      oneOf:
+        - type: object
+          properties:
+            outcome:
+              type: string
+              enum:
+                - cancelled
+          required:
+            - outcome
+          additionalProperties: false
+        - type: object
+          properties:
+            outcome:
+              type: string
+              enum:
+                - failed
+            reason:
+              type: string
+              enum:
+                - refused
+                - network
+                - timeout
+                - other
+          required:
+            - outcome
+            - reason
+          additionalProperties: false
+        - type: object
+          properties:
+            outcome:
+              type: string
+              enum:
+                - fallback_used
+            reason:
+              type: string
+              enum:
+                - related_origins
+                - older_passkey
+          required:
+            - outcome
+            - reason
+          additionalProperties: false
     AccountantGrant:
       type: object
       properties:
@@ -5529,6 +5791,8 @@ components:
             - business_details_missing
             - to_issue
             - overdue_owed
+            - collection_step_due
+            - collection_case_ready
             - needs_receipt
             - cheque_to_clear
             - cheque_received_to_clear
@@ -5601,6 +5865,7 @@ components:
                 - books_check
                 - period_request
                 - scan
+                - customer
             params:
               type: object
               additionalProperties:
@@ -10746,7 +11011,8 @@ components:
         - APPROVED
         - PENDING
         - REJECTED
-      description: "MUT-307: APPROVED counts in money totals; PENDING waits for an owner or bookkeeper; REJECTED stays with its submitter. Every row of a profile that never required approval is APPROVED. Since 1.290.0-mut307."
+        - TO_REVIEW
+      description: "MUT-307: APPROVED counts in money totals; PENDING waits for an owner or bookkeeper; REJECTED stays with its submitter. Every row of a profile that never required approval is APPROVED. MUT-2236: TO_REVIEW is an expense an agent added, waiting To review for its person (never listed; read by id only, e.g. its drawer). Clients that do not know it read APPROVED. Since 1.290.0-mut307."
     ChequeDirection:
       type: string
       enum:
@@ -12556,6 +12822,11 @@ components:
               format: uuid
           required:
             - profileId
+        lastCurrency:
+          type: string
+          nullable: true
+          minLength: 3
+          maxLength: 3
       required:
         - id
         - name
@@ -14381,7 +14652,7 @@ components:
           required:
             - amount
           additionalProperties: false
-      description: "MUT-1322 (ADR-705): what the payer withheld at source and paid to the Tax Authority (ניכוי במקור). The payment's whole amount settles; the money that came in is amount − withheld. 422 WITHHOLDING_INVALID (bad percent, nothing, or all of it). Since 1.501.0-mut1322."
+      description: "MUT-1322 (ADR-705): what the payer withheld at source and paid to the Tax Authority (ניכוי במקור). The payment's whole amount settles; the money that came in is amount − withheld. 422 WITHHOLDING_INVALID (bad percent, nothing, or all of it). While WITHHOLDING_TAX is off (/v1/me features does not name withholding_tax) any withholding is refused: 422 VALIDATION_FAILED, details.reason WITHHOLDING_UNAVAILABLE, field withholding. Since 1.501.0-mut1322; the flag since 1.504.0-mut1322."
     AllocationPreviewResponse:
       type: object
       properties:
@@ -21034,7 +21305,7 @@ components:
                 - kind
                 - bundleId
               description: "MUT-1481 (C3): a receipt for a bundle of cheques (POST /v1/cheque-bundles): it takes over every Received of the bundle (no new Received; their allocations stay) and prints one payment line per cheque, from the cheque rows. Receipt only, with no `payment`, `payments` or `appliesToDocumentId`; the gross is the bundle's total (422 ENTRY_MISMATCH). 404 when the bundle is unknown or a cheque of it already has a document. Needs PAYMENT_LINES and CHEQUES (422 FEATURE_OFF). Since 1.408.0-mut1481."
-          description: "I1-a: the recorded Owed (tax invoice) or Received (invoice-receipt or receipt) this document is for. The document takes it over; no new Owed or Received is posted. Same customer, currency and amount (422 ENTRY_MISMATCH). MUT-1481: or a bundle of cheques (`kind: bundle`)."
+          description: "I1-a: the recorded Owed (tax invoice) or Received (invoice-receipt or receipt) this document is for. The document takes it over; no new Owed or Received is posted. Same customer, currency and amount (422 ENTRY_MISMATCH, `details.mismatch` customer, currency or amount; MUT-1955: the apps show `currency` as the entry's locked currency, never a generic error). MUT-1481: or a bundle of cheques (`kind: bundle`)."
         notes:
           type: string
           nullable: true
@@ -21158,7 +21429,7 @@ components:
           description: "MUT-2008 (ADR-657): issue one date of a repeat schedule (GET /v1/repeat-schedules/{id}/issue-start gives the body). The type, customer and currency must be the schedule's (422 REPEAT_MISMATCH, `details.field`); the date one of its dates (422 REPEAT_DATE_INVALID); not with fromEntry, fromQuote or originalId. One document per date: a second is 409 REPEAT_ALREADY_ISSUED with `documentId`, and nothing is numbered. An ordinary issue otherwise (number, allocation and VAT of the issue date). 422 FEATURE_OFF while REPEAT_DOCUMENTS is off. Since 1.477.0-mut2005."
         skipCustomer:
           type: boolean
-          description: "MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957. MUT-1956 (S4, since 1.500.0-mut1956): a receipt, or an invoice-receipt from a Received, with neither a customerId nor skipCustomer is 422 CUSTOMER_OR_SKIP_REQUIRED (field customerId); with skipCustomer on a Received the payment is remembered as a private sale (To issue lists it until a document is issued)."
+          description: "MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957. MUT-1956 (S4, since 1.500.0-mut1956, only while the server flag CUSTOMER_FIRST_STRICT is on, ADR-712; off by default: the bare request issues): a receipt, or an invoice-receipt from a Received, with neither a customerId nor skipCustomer is 422 CUSTOMER_OR_SKIP_REQUIRED (field customerId); with skipCustomer on a Received the payment is remembered as a private sale (To issue lists it until a document is issued)."
         lines:
           type: array
           items:
@@ -25284,13 +25555,14 @@ components:
                 - INVOICE_COPY
                 - STATEMENT
                 - INBOX_ENTRY
+                - EXPENSE
             id:
               type: string
               format: uuid
           required:
             - kind
             - id
-          description: The existing review the client opens for the row.
+          description: "The existing review the client opens for the row. EXPENSE (MUT-2236, since 1.503.0-mut2236): an expense an agent added, waiting for its person; it confirms through POST /v1/review/confirm and is deleted with DELETE /v1/expenses/{id}. A client that does not know EXPENSE can leave the row out."
         documentKind:
           allOf:
             - $ref: "#/components/schemas/ReceiptDocumentKind"
@@ -25323,6 +25595,11 @@ components:
             - label
             - tail
           description: "MUT-2090: a statement's linked card or bank account (kind, its name, last four digits); null while none is linked; absent for every other row. Since 1.470.0-mut2090."
+        categoryId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-2236: an agent's waiting expense's category (null = none); absent for every other row. Since 1.503.0-mut2236."
         version:
           type: integer
           minimum: 0
@@ -25406,6 +25683,10 @@ components:
           required:
             - IN
             - OUT
+        fromAgent:
+          type: integer
+          minimum: 0
+          description: "MUT-2236: of `total`, the expenses an agent (MCP) added that wait for the caller to confirm (Home's Needs you line). Since 1.503.0-mut2236."
       required:
         - total
         - unknownDirection
@@ -26425,6 +26706,28 @@ components:
             type: string
             format: uuid
           description: "MUT-2275. The ways to pay this send would show (this send’s ticks, else the customer’s, else the business’s), in the business’s order. Absent while HOW_TO_PAY is off and on personal profiles. Non-empty: the message gains its one “View and pay” line."
+        stage:
+          type: string
+          nullable: true
+          enum:
+            - friendly
+            - firm
+            - final
+            - prelegal
+            - null
+          description: "MUT-2322 (COLLECTIONS). The collection step this send would record (the one asked for, or the one due); null: a plain reminder. Absent while COLLECTIONS is off."
+        sequenceId:
+          type: string
+          nullable: true
+          format: uuid
+        deadlineOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: MUT-2322. The pay-by day the step’s message names (final and pre-legal); null otherwise.
+        quietNow:
+          type: boolean
+          description: "MUT-2322. True inside the profile’s quiet hours (its zone): the client asks before handing the message off. Absent while COLLECTIONS is off."
       required:
         - customerName
         - contact
@@ -26471,6 +26774,18 @@ components:
     CustomerReminderDraftRequest:
       type: object
       properties:
+        stage:
+          type: string
+          enum:
+            - friendly
+            - firm
+            - final
+            - prelegal
+          description: "MUT-2322 (COLLECTIONS). The collection step this send is: it must be the sequence’s next one (409 STAGE_NOT_NEXT). Absent: a step that is due is recorded anyway."
+        sequenceId:
+          type: string
+          format: uuid
+          description: MUT-2322 (COLLECTIONS). The active sequence the client read; 409 SEQUENCE_NOT_ACTIVE when it is not the open active one.
         currency:
           $ref: "#/components/schemas/Currency"
         language:
@@ -26499,12 +26814,34 @@ components:
         remindedAt:
           type: string
           format: date-time
+        stage:
+          type: string
+          nullable: true
+          enum:
+            - friendly
+            - firm
+            - final
+            - prelegal
+            - null
+          description: "MUT-2322. The collection step recorded; null: a plain reminder. Absent while COLLECTIONS is off."
       required:
         - id
         - remindedAt
     CustomerReminderRecordRequest:
       type: object
       properties:
+        stage:
+          type: string
+          enum:
+            - friendly
+            - firm
+            - final
+            - prelegal
+          description: "MUT-2322 (COLLECTIONS). The collection step this send is: it must be the sequence’s next one (409 STAGE_NOT_NEXT). Absent: a step that is due is recorded anyway."
+        sequenceId:
+          type: string
+          format: uuid
+          description: MUT-2322 (COLLECTIONS). The active sequence the client read; 409 SEQUENCE_NOT_ACTIVE when it is not the open active one.
         currency:
           $ref: "#/components/schemas/Currency"
         channel:
@@ -26577,6 +26914,679 @@ components:
               - count
       required:
         - items
+    CollectionPolicy:
+      type: object
+      properties:
+        version:
+          type: integer
+          description: Send it back as If-Match with the next PUT.
+        custom:
+          type: boolean
+          description: True when the profile changed something; false = the defaults throughout.
+        autoStart:
+          type: boolean
+          description: Start a sequence by itself for every late customer (the daily run). Off by default.
+        stages:
+          type: array
+          items:
+            $ref: "#/components/schemas/CollectionStageRule"
+        minDaysBetweenSteps:
+          type: integer
+        defaults:
+          type: object
+          properties:
+            stages:
+              type: array
+              items:
+                $ref: "#/components/schemas/CollectionStageRule"
+            minDaysBetweenSteps:
+              type: integer
+          required:
+            - stages
+            - minDaysBetweenSteps
+          description: The country’s defaults, for Reset.
+        case:
+          type: object
+          nullable: true
+          properties:
+            minDaysOverdue:
+              type: integer
+            minAmount:
+              type: object
+              additionalProperties:
+                type: string
+            minAttempts:
+              type: integer
+            defaults:
+              type: object
+              properties:
+                minDaysOverdue:
+                  type: integer
+                minAmount:
+                  type: object
+                  additionalProperties:
+                    type: string
+                minAttempts:
+                  type: integer
+              required:
+                - minDaysOverdue
+                - minAmount
+                - minAttempts
+          required:
+            - minDaysOverdue
+            - minAmount
+            - minAttempts
+            - defaults
+          description: "MUT-2323: when a collection file is ready; null where the country has none."
+      required:
+        - version
+        - custom
+        - autoStart
+        - stages
+        - minDaysBetweenSteps
+        - defaults
+        - case
+    CollectionStageRule:
+      type: object
+      properties:
+        key:
+          $ref: "#/components/schemas/CollectionStage"
+        offsetDays:
+          type: integer
+          minimum: 0
+          maximum: 365
+          description: Days after the anchor (the oldest overdue due day) the step is due.
+        deadlineDays:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 90
+          description: The pay-by days the step’s message names; null for none.
+      required:
+        - key
+        - offsetDays
+        - deadlineDays
+    CollectionStage:
+      type: string
+      enum:
+        - friendly
+        - firm
+        - final
+        - prelegal
+    PutCollectionPolicyRequest:
+      type: object
+      properties:
+        autoStart:
+          type: boolean
+        stages:
+          type: array
+          nullable: true
+          items:
+            $ref: "#/components/schemas/CollectionStageRule"
+          maxItems: 4
+          description: "In the order friendly, firm, final, prelegal (any may be left out), offsets rising. Null: the defaults."
+        minDaysBetweenSteps:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 60
+          description: "Null: the default."
+        case:
+          $ref: "#/components/schemas/CollectionFileThresholdsInput"
+          description: "MUT-2323: the collection file’s thresholds; absent: unchanged."
+      required:
+        - autoStart
+        - stages
+        - minDaysBetweenSteps
+    CollectionFileThresholdsInput:
+      type: object
+      properties:
+        minDaysOverdue:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 3650
+        minAmount:
+          type: object
+          nullable: true
+          additionalProperties:
+            type: string
+          description: "Per currency, a decimal string; null: the country’s."
+        minAttempts:
+          type: integer
+          nullable: true
+          minimum: 0
+          maximum: 50
+      required:
+        - minDaysOverdue
+        - minAmount
+        - minAttempts
+    CollectionList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CollectionListItem"
+        nextCursor:
+          type: string
+          nullable: true
+      required:
+        - items
+        - nextCursor
+    CollectionListItem:
+      type: object
+      properties:
+        sequenceId:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        currency:
+          $ref: "#/components/schemas/Currency"
+        state:
+          type: string
+          enum:
+            - ACTIVE
+            - PAUSED
+        stage:
+          allOf:
+            - $ref: "#/components/schemas/CollectionStage"
+            - nullable: true
+              description: The next step’s stage; null when none is left or it is paused.
+        dueOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        pauseReason:
+          type: string
+          nullable: true
+          enum:
+            - DISPUTED
+            - PROMISED
+            - PAYMENT_PLAN
+            - OTHER
+            - null
+        promisedOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+      required:
+        - sequenceId
+        - customerId
+        - customerName
+        - currency
+        - state
+        - stage
+        - dueOn
+        - pauseReason
+        - promisedOn
+    CustomerCollections:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        currencies:
+          type: array
+          items:
+            type: object
+            properties:
+              currency:
+                $ref: "#/components/schemas/Currency"
+              outstanding:
+                type: string
+                description: What is overdue now in this currency, a decimal string.
+              overdueCount:
+                type: integer
+              oldestDueOn:
+                type: string
+                nullable: true
+                pattern: ^\d{4}-\d{2}-\d{2}$
+                description: Calendar date in the organization timezone, YYYY-MM-DD
+              sequence:
+                $ref: "#/components/schemas/CollectionSequence"
+              attempts:
+                type: integer
+                description: "Live contacts in this currency: every send and every logged contact."
+              contacts:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CollectionContact"
+                description: The newest 20, newest first. Never the message.
+              case:
+                $ref: "#/components/schemas/CollectionFile"
+            required:
+              - currency
+              - outstanding
+              - overdueCount
+              - oldestDueOn
+              - sequence
+              - attempts
+              - contacts
+              - case
+      required:
+        - customerId
+        - currencies
+    CollectionSequence:
+      type: object
+      nullable: true
+      properties:
+        id:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          format: uuid
+        currency:
+          $ref: "#/components/schemas/Currency"
+        state:
+          type: string
+          enum:
+            - ACTIVE
+            - PAUSED
+            - ENDED
+          description: "ENDED with endReason PAID and a null endedAt: nothing is overdue now; the daily run records the end."
+        anchorOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        startedAt:
+          type: string
+          format: date-time
+        startedBy:
+          type: string
+          enum:
+            - person
+            - auto
+        pausedAt:
+          type: string
+          nullable: true
+          format: date-time
+        pauseReason:
+          type: string
+          nullable: true
+          enum:
+            - DISPUTED
+            - PROMISED
+            - PAYMENT_PLAN
+            - OTHER
+            - null
+        promisedOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        endedAt:
+          type: string
+          nullable: true
+          format: date-time
+        endReason:
+          type: string
+          nullable: true
+          enum:
+            - PAID
+            - STOPPED
+            - CASE
+            - CUSTOMER_ARCHIVED
+            - null
+        version:
+          type: integer
+        nextStep:
+          $ref: "#/components/schemas/CollectionNextStep"
+        stepsSent:
+          type: array
+          items:
+            type: object
+            properties:
+              stage:
+                $ref: "#/components/schemas/CollectionStage"
+              on:
+                type: string
+                pattern: ^\d{4}-\d{2}-\d{2}$
+                description: Calendar date in the organization timezone, YYYY-MM-DD
+            required:
+              - stage
+              - on
+      required:
+        - id
+        - customerId
+        - currency
+        - state
+        - anchorOn
+        - startedAt
+        - startedBy
+        - pausedAt
+        - pauseReason
+        - promisedOn
+        - endedAt
+        - endReason
+        - version
+        - nextStep
+        - stepsSent
+      description: The open sequence (or one that ends on this read); null when there is none.
+    CollectionNextStep:
+      type: object
+      nullable: true
+      properties:
+        stage:
+          $ref: "#/components/schemas/CollectionStage"
+        dueOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        deadlineOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: The pay-by day the message names if it goes out today (final and pre-legal).
+        due:
+          type: boolean
+          description: "`dueOn` is today or earlier in the profile’s zone."
+      required:
+        - stage
+        - dueOn
+        - deadlineOn
+        - due
+    CollectionContact:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        at:
+          type: string
+          format: date-time
+        channel:
+          type: string
+          enum:
+            - whatsapp
+            - email
+            - copy
+            - document_email
+            - phone_call
+            - in_person
+            - letter
+        stage:
+          allOf:
+            - $ref: "#/components/schemas/CollectionStage"
+            - nullable: true
+        registered:
+          type: boolean
+          nullable: true
+          description: A letter sent by registered mail.
+      required:
+        - id
+        - at
+        - channel
+        - stage
+        - registered
+    CollectionFile:
+      type: object
+      properties:
+        available:
+          type: boolean
+          description: False where the profile’s country has no collection file; the other fields are then absent.
+        ready:
+          type: boolean
+          description: Days overdue, the amount and the contacts are at their minimums, and it is not dismissed. The checklist is shown, not required.
+        daysOverdue:
+          type: integer
+        attempts:
+          type: integer
+        checklist:
+          type: array
+          items:
+            $ref: "#/components/schemas/CollectionFileChecklistItem"
+        dismissedUntil:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        actedAt:
+          type: string
+          nullable: true
+          format: date-time
+          description: The owner took it further (the sequence ended CASE). Reopen = start a new sequence.
+        lastExportedAt:
+          type: string
+          nullable: true
+          format: date-time
+        smallClaimsCeiling:
+          type: string
+          nullable: true
+          description: The small-claims ceiling in force today in this currency (data, shown only), or null.
+        evidence:
+          type: array
+          items:
+            $ref: "#/components/schemas/CollectionFileEvidence"
+          description: Owners, co-owners, bookkeepers and accountants; absent for others.
+      required:
+        - available
+      description: "MUT-2323: the collection file for this customer in this currency."
+    CollectionFileChecklistItem:
+      type: object
+      properties:
+        item:
+          type: string
+          enum:
+            - agreement
+            - service_proof
+            - attempts
+            - prelegal
+          description: agreement (signed, with the fees), service_proof (the work or goods were delivered), attempts (contacts at the minimum), prelegal (the pre-legal notice went out and its days passed).
+        state:
+          type: string
+          enum:
+            - met
+            - missing
+        source:
+          type: string
+          nullable: true
+          enum:
+            - agreement
+            - quote
+            - document
+            - evidence
+            - log
+            - null
+          description: "What met it: a fee agreement, an accepted quote, an issued document, attached evidence, the contact log."
+      required:
+        - item
+        - state
+        - source
+    CollectionFileEvidence:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - AGREEMENT
+            - SERVICE_PROOF
+            - CORRESPONDENCE
+            - POSTAL_RECEIPT
+            - OTHER
+        currency:
+          allOf:
+            - $ref: "#/components/schemas/Currency"
+            - nullable: true
+              description: "Null: for every currency."
+        addedAt:
+          type: string
+          format: date-time
+        file:
+          type: object
+          properties:
+            name:
+              type: string
+            mimeType:
+              type: string
+            sizeBytes:
+              type: integer
+            ready:
+              type: boolean
+              description: "Uploaded, scanned and clean: it counts and can be opened."
+          required:
+            - name
+            - mimeType
+            - sizeBytes
+            - ready
+      required:
+        - id
+        - kind
+        - currency
+        - addedAt
+        - file
+    PauseCollectionRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          enum:
+            - DISPUTED
+            - PROMISED
+            - PAYMENT_PLAN
+            - OTHER
+        promisedOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "PROMISED only, required: the day the customer promised to pay (after today, within 180 days). The sequence resumes the day after it, counting from it."
+      required:
+        - reason
+    ContactAttemptRecorded:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        at:
+          type: string
+          format: date-time
+        stage:
+          allOf:
+            - $ref: "#/components/schemas/CollectionStage"
+            - nullable: true
+        sequence:
+          $ref: "#/components/schemas/CollectionSequence"
+      required:
+        - id
+        - at
+        - stage
+        - sequence
+    ContactAttemptRequest:
+      type: object
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        channel:
+          type: string
+          enum:
+            - phone_call
+            - in_person
+            - letter
+        on:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: The day of the contact (default today; up to 30 days back). Only today’s can be undone.
+        registered:
+          type: boolean
+          description: "letter only: sent by registered mail."
+        stage:
+          allOf:
+            - $ref: "#/components/schemas/CollectionStage"
+            - description: "The step this contact was (“I called instead”): it must be the next one. Absent: a step that is due is recorded."
+        promisedOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "The customer promised to pay by this day: the active sequence pauses until it."
+      required:
+        - currency
+        - channel
+    DismissCollectionFileRequest:
+      type: object
+      properties:
+        days:
+          type: integer
+          minimum: 1
+          maximum: 365
+      required:
+        - days
+    CollectionEvidenceUpload:
+      type: object
+      properties:
+        evidenceId:
+          type: string
+          format: uuid
+        upload:
+          type: object
+          properties:
+            url:
+              type: string
+            method:
+              type: string
+              enum:
+                - PUT
+            headers:
+              type: object
+              additionalProperties:
+                type: string
+            expiresAt:
+              type: string
+              format: date-time
+          required:
+            - url
+            - method
+            - headers
+            - expiresAt
+      required:
+        - evidenceId
+        - upload
+    CollectionEvidenceUploadRequest:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - AGREEMENT
+            - SERVICE_PROOF
+            - CORRESPONDENCE
+            - POSTAL_RECEIPT
+            - OTHER
+        filename:
+          type: string
+          minLength: 1
+          maxLength: 200
+        mimeType:
+          type: string
+          maxLength: 100
+        sizeBytes:
+          type: integer
+        forAllCurrencies:
+          type: boolean
+      required:
+        - kind
+        - filename
+        - mimeType
+        - sizeBytes
+    CollectionEvidenceDownload:
+      type: object
+      properties:
+        url:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+        - url
+        - expiresAt
     QuoteLink:
       type: object
       properties:
@@ -37940,6 +38950,43 @@ components:
         - checked
         - drifted
         - byField
+    TeamReconcile:
+      type: object
+      properties:
+        dryRun:
+          type: boolean
+        businesses:
+          type: integer
+          description: Business profiles planned (PERSONAL profiles never are).
+        inSync:
+          type: integer
+        drift:
+          type: integer
+          description: Operations needed (dry run) or sent (apply).
+        changed:
+          type: integer
+        seeded:
+          type: integer
+        skipped:
+          type: integer
+          description: "Businesses left alone: already TEAM, owner changed, or the Team service failed for them."
+        oldestUnmirroredSeconds:
+          type: integer
+          nullable: true
+          description: Age of the oldest dated change the copy was missing.
+        undatedChanges:
+          type: integer
+          description: Changes MTB3A holds no timestamp for (first seed, role change, removal).
+      required:
+        - dryRun
+        - businesses
+        - inSync
+        - drift
+        - changed
+        - seeded
+        - skipped
+        - oldestUnmirroredSeconds
+        - undatedChanges
     DailyCheckinSweepSummary:
       type: object
       properties:
@@ -37962,6 +39009,28 @@ components:
         - skipped
         - failed
         - incomplete
+    CollectionsSweepSummary:
+      type: object
+      properties:
+        ended:
+          type: integer
+        resumed:
+          type: integer
+        started:
+          type: integer
+        casesReady:
+          type: integer
+        evidencePurged:
+          type: integer
+        failed:
+          type: integer
+      required:
+        - ended
+        - resumed
+        - started
+        - casesReady
+        - evidencePurged
+        - failed
     VatPeriodSweepSummary:
       type: object
       properties:
@@ -42384,6 +43453,212 @@ components:
         - scopes
         - connectedAt
         - lastUsedAt
+    TeamConfirmStarted:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        state:
+          type: string
+        expiresAt:
+          type: string
+      required:
+        - url
+        - state
+        - expiresAt
+    TeamChangeRequest:
+      type: object
+      properties:
+        orgId:
+          type: string
+          format: uuid
+        change:
+          $ref: "#/components/schemas/TeamChange"
+        locale:
+          type: string
+          enum:
+            - ar
+            - en
+            - he
+          default: ar
+      required:
+        - orgId
+        - change
+    TeamChange:
+      oneOf:
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - add
+            id:
+              type: string
+              minLength: 1
+              maxLength: 128
+            role:
+              type: string
+              enum:
+                - ADMIN
+                - MEMBER
+            status:
+              type: string
+              enum:
+                - INVITED
+                - ACTIVE
+          required:
+            - kind
+            - id
+            - role
+          additionalProperties: false
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - invite
+            email:
+              type: string
+              minLength: 3
+              maxLength: 254
+            role:
+              type: string
+              enum:
+                - ADMIN
+                - MEMBER
+          required:
+            - kind
+            - email
+            - role
+          additionalProperties: false
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - role
+            id:
+              type: string
+              minLength: 1
+              maxLength: 128
+            role:
+              type: string
+              enum:
+                - ADMIN
+                - MEMBER
+          required:
+            - kind
+            - id
+            - role
+          additionalProperties: false
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - remove
+            id:
+              type: string
+              minLength: 1
+              maxLength: 128
+          required:
+            - kind
+            - id
+          additionalProperties: false
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - approve
+            requestId:
+              type: string
+              minLength: 1
+              maxLength: 128
+          required:
+            - kind
+            - requestId
+          additionalProperties: false
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - deny
+            requestId:
+              type: string
+              minLength: 1
+              maxLength: 128
+          required:
+            - kind
+            - requestId
+          additionalProperties: false
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - cancel_invite
+            inviteId:
+              type: string
+              minLength: 1
+              maxLength: 128
+          required:
+            - kind
+            - inviteId
+          additionalProperties: false
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - resend_invite
+            inviteId:
+              type: string
+              minLength: 1
+              maxLength: 128
+          required:
+            - kind
+            - inviteId
+          additionalProperties: false
+    TeamChangeApplied:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+            - applied
+        status:
+          type: integer
+        result:
+          type: object
+          additionalProperties:
+            nullable: true
+        grantExpiresAt:
+          type: string
+      required:
+        - state
+        - status
+        - result
+    TeamConfirmComplete:
+      type: object
+      properties:
+        state:
+          type: string
+          minLength: 16
+          maxLength: 128
+        idToken:
+          type: string
+          minLength: 20
+          maxLength: 8192
+        error:
+          type: string
+          enum:
+            - cancelled
+            - failed
+      required:
+        - state
     OAuthCleanupSummary:
       type: object
       properties:
@@ -46750,7 +48025,7 @@ paths:
       tags:
         - Device sessions
       summary: Sign in from a native app with an emailed code (returns a bearer token) (MUT-618); finishes Create an account (MUT-1044)
-      description: "Send the address and the 6-digit code from POST /v1/device-sign-in-codes. The same IP budget, throttle and lockout as the password sign-in; the session is not step-up stamped. MUT-1044 (ADR-378): a code a create ask mailed to an address with no account creates the account here (ACTIVE on Starter, the address verified, no terms recorded: GET /v1/me asks for them as for anyone whose terms are due), at most 3 a day per client address; `defaultCurrency` and `timezone` set its personal profile (ILS and Asia/Jerusalem when absent). `referred` is in the answer only then, and only while the partner program is on."
+      description: "Send the address and the 6-digit code from POST /v1/device-sign-in-codes. The same IP budget, throttle and lockout as the password sign-in; the session is not step-up stamped. MUT-1044 (ADR-378): a code a create ask mailed to an address with no account creates the account here (ACTIVE on Starter, the address verified), at most 3 a day per client address; `defaultCurrency` and `timezone` set its personal profile (ILS and Asia/Jerusalem when absent). `referred` is in the answer only then, and only while the partner program is on. MUT-2330 (ADR-724): when the ask carried the sign-up screen's `consent`, the terms it named (if still current) are recorded with the account (surface phone, client release from X-App-Build) and marketing_email as ticked (surface from X-App-Platform); otherwise no terms are recorded and GET /v1/me asks for them as for anyone whose terms are due."
       security: []
       requestBody:
         required: true
@@ -47706,7 +48981,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: TERMS_VERSION_STALE — acceptedTermsVersion is missing or not the current terms; details.current names it
+          description: "TERMS_VERSION_STALE — acceptedTermsVersion is missing or not the current terms; details.current names it. MUT-2318: a SIGNUP link whose check answered termsAccepted needs none (one sent must still be current)"
           content:
             application/json:
               schema:
@@ -47775,6 +49050,12 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: "NOT_FOUND: signup is not open on this server"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "TERMS_VERSION_STALE (MUT-2318): consent.termsVersion is not the current terms; details.current names it. Depends only on the request"
           content:
             application/json:
               schema:
@@ -47870,8 +49151,8 @@ paths:
     post:
       tags:
         - Device sessions
-      summary: Email me a sign-in code, from the phone app (same answer for every address) (MUT-618); with partnerCode, Create an account (MUT-1044)
-      description: "As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen's budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with. MUT-1045 (ADR-378 §9): with DEVICE_SIGNUP_CAPTCHA on, a create ask also needs `turnstileToken` (action device-signup, from the portal's /device-check page), checked before any budget is spent (403 CHECK_FAILED). A sign-in ask never needs it."
+      summary: Email me a sign-in code, from the phone app (same answer for every address) (MUT-618); with partnerCode (MUT-1044) or consent (MUT-2330), Create an account
+      description: "As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen's budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with. MUT-1045 (ADR-378 §9): with DEVICE_SIGNUP_CAPTCHA on, a create ask also needs `turnstileToken` (action device-signup, from the portal's /device-check page), checked before any budget is spent (403 CHECK_FAILED). A sign-in ask never needs it. MUT-2330 (ADR-724): `consent` without `partnerCode` is the phone's own sign-up: while DEVICE_SIGNUP is open it is a create ask under every guard above (captcha, the 5-a-day network budget, the domain screen, the per-domain and server-wide mail caps, the floor), and the code it mails creates the account at POST /v1/device-sessions/code with the terms and the marketing answer recorded. An address that has an account gets its ordinary sign-in code and the consent is ignored. A `consent.termsVersion` that is not the current terms is 409 TERMS_VERSION_STALE, whatever the address. DEVICE_SIGNUP closed: the ask is a plain sign-in ask."
       security: []
       requestBody:
         required: true
@@ -47894,6 +49175,12 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "403":
           description: "CHECK_FAILED (a create ask only, while DEVICE_SIGNUP_CAPTCHA is on): the Turnstile check, action device-signup, is missing or didn’t pass; nothing is sent (MUT-1045)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "TERMS_VERSION_STALE (MUT-2318): consent.termsVersion is not the current terms; details.current names it. Depends only on the request"
           content:
             application/json:
               schema:
@@ -48320,6 +49607,210 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: "VALIDATION_FAILED: a new account without defaultCurrency or timezone"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/auth/identity:
+    post:
+      tags:
+        - Sign in with Barmajiyat
+      summary: Exchange a Barmajiyat Identity token for an MTB3A session (BAR-38)
+      description: "signed_in when the Identity uid is linked to an account; needs_link otherwise (nothing is created: ADR-711 d5, proof of control). client=web sets the session cookie; client=app returns a device token."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IdentitySignInRequest"
+      responses:
+        "200":
+          description: Signed in, or the next step
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentitySignInState"
+        "401":
+          description: "UNAUTHENTICATED reason TOKEN_INVALID, or INVALID_CREDENTIALS: the linked account can no longer sign in"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "TWO_FACTOR_REQUIRED: finish with POST /v1/sessions/two-factor (web) or /v1/device-sessions/two-factor (app)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/auth/identity/link:
+    post:
+      tags:
+        - Sign in with Barmajiyat
+      summary: Connect an MTB3A account to a Barmajiyat Identity account (BAR-38)
+      description: "Proof of control, never email alone (ADR-711 d5): the account’s own password (throttled like sign-in), or, with no password, the same verified mailbox seen by both Identity (signed in within 10 minutes) and MTB3A. A uid belongs to one person and a person has one uid."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IdentityLinkRequest"
+      responses:
+        "200":
+          description: Linked and signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentitySignInState"
+        "401":
+          description: "UNAUTHENTICATED reason TOKEN_INVALID, or INVALID_CREDENTIALS: the proof failed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: TWO_FACTOR_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT reason IDENTITY_UID_TAKEN (this Barmajiyat account is another MTB3A account’s) or ACCOUNT_ALREADY_LINKED (this MTB3A account has another Barmajiyat account)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/auth/identity/link/code:
+    post:
+      tags:
+        - Sign in with Barmajiyat
+      summary: Mail a six-digit code to the address both sides verified (BAR-38, ADR-711 d5)
+      description: The mailbox proof of a link. Needs the email-code service configured (404 otherwise), an Identity token whose verified address is the one given, and an MTB3A account with that address verified. One a minute, five an hour.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IdentityLinkCodeRequest"
+      responses:
+        "200":
+          description: Sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityLinkCodeSent"
+        "401":
+          description: "UNAUTHENTICATED reason TOKEN_INVALID, or INVALID_CREDENTIALS: the addresses do not match or are not verified"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND: the code door is off"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED reason COOLDOWN or CODE_LIMIT; details.retryAfterSeconds
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/auth/identity/signup:
+    post:
+      tags:
+        - Sign in with Barmajiyat
+      summary: Start an MTB3A account from a Barmajiyat account (BAR-38, ADR-720 d5)
+      description: A Barmajiyat account opens any Barmajiyat product; MTB3A makes the person an ordinary ACTIVE account from the address Identity verified (no password anyone holds, the normal trial or Starter, the personal profile) and signs them in. Refused when Identity did not verify the address, when an MTB3A account already has it (link instead) or when the Barmajiyat account is already linked.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IdentitySignupRequest"
+      responses:
+        "200":
+          description: Created, linked and signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentitySignInState"
+        "401":
+          description: UNAUTHENTICATED reason TOKEN_INVALID or EMAIL_NOT_VERIFIED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: TWO_FACTOR_REQUIRED (never on a new account), CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT reason ACCOUNT_EXISTS (link instead) or ALREADY_LINKED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/auth/identity/passkey-ceremony:
+    post:
+      tags:
+        - Sign in with Barmajiyat
+      summary: The portal reports a passkey sign-in that did not finish (BAR-77)
+      description: "Sends passkey_sign_in_cancelled, passkey_sign_in_unfinished or passkey_fallback_used to analytics with a coarse browser family and nothing else: no account, no address, no token. Same-site portal calls only. 204 always, whether or not analytics is on."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasskeyCeremonyReport"
+      responses:
+        "204":
+          description: Noted
+        "403":
+          description: CROSS_SITE_REQUEST
           content:
             application/json:
               schema:
@@ -52605,7 +54096,7 @@ paths:
       tags:
         - Home
       summary: "The business Home: what needs the person, the newest documents and the accountant (MUT-2043)"
-      description: "BUSINESS_HOME only (404 off). Needs you: up to 8 cards, ranked overdue → due (within 7 days) → open → nudge, then by days late or soonest, then a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type, the rest counted in `overflow`; nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. `statements` is null where statements are off. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`."
+      description: "BUSINESS_HOME only (404 off). Needs you: up to 8 cards, ranked overdue → due (within 7 days) → open → nudge, then by days late or soonest, then a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, collection_step_due, collection_case_ready, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type, the rest counted in `overflow`; nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. `statements` is null where statements are off. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`."
       security:
         - session: []
         - deviceSession: []
@@ -60974,11 +62465,14 @@ paths:
           name: groupMembership
           in: query
         - schema:
-            allOf:
-              - $ref: "#/components/schemas/ExpenseApproval"
-              - description: "MUT-307: only expenses in this approval state (PENDING = the To approve queue). Absent = every state. Since 1.290.0-mut307."
+            type: string
+            enum:
+              - APPROVED
+              - PENDING
+              - REJECTED
+            description: "MUT-307: only expenses in this approval state (PENDING = the To approve queue). Absent = every state but an agent's expense waiting To review (MUT-2236), which only GET /v1/review lists. Since 1.290.0-mut307."
           required: false
-          description: "MUT-307: only expenses in this approval state (PENDING = the To approve queue). Absent = every state. Since 1.290.0-mut307."
+          description: "MUT-307: only expenses in this approval state (PENDING = the To approve queue). Absent = every state but an agent's expense waiting To review (MUT-2236), which only GET /v1/review lists. Since 1.290.0-mut307."
           name: approval
           in: query
         - schema:
@@ -61319,7 +62813,7 @@ paths:
       tags:
         - Expenses
       summary: Delete an expense (soft)
-      description: 204 again for an expense already deleted; 404 for an id this profile never had. Where the receipts library is on (RECEIPTS_LIBRARY, MUT-255/389), its READY receipts stay, back under To review in the library, and an unfinished upload is deleted with its file. Where it is off (the production default until MUT-260/258) and in the signed-out portal, every receipt is deleted with its file.
+      description: 204 again for an expense already deleted; 404 for an id this profile never had. Where the receipts library is on (RECEIPTS_LIBRARY, MUT-255/389), its READY receipts stay, back under To review in the library, and an unfinished upload is deleted with its file. Where it is off (the production default until MUT-260/258) and in the signed-out portal, every receipt is deleted with its file. An expense an agent added that still waits To review (MUT-2236) is deleted with every receipt and its file.
       security:
         - session: []
         - deviceSession: []
@@ -70303,7 +71797,7 @@ paths:
       tags:
         - Profiles
       summary: Create a standalone profile you own
-      description: "Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to 6 owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-1406: `taxIdentity.businessType` (and optionally `taxIdentity.incomeTaxTrack`) answers setup's question for a BUSINESS profile (CLIENT_IDENTITY on); a track that does not fit the type is 422 VALIDATION_FAILED, details.reason FIELD_NOT_FOR_TYPE. MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless `carriedOver`. MUT-787: a BUSINESS profile gives you the business role (/v1/me `user.roles.business`) when you don't have it. MUT-1606 (ADR-488, BUSINESS_DETAILS; 422 FEATURE_OFF while off): a BUSINESS profile may answer `customersPayByTransfer` and give its `transferAccount`, made its BANK account printed on invoices in the same transaction (the checks of POST /v1/payment-accounts)."
+      description: "Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to 6 owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT), where no plan caps the person. BAR-76: where one does (Starter; Solo, Business and Firm with PAID_BUSINESS_CAPS on), the plan's business count decides instead (409 PLAN_LIMIT, details.limit businesses, `used` the businesses owned and `cap`): only businesses you created count, never a co-owned one, the personal profile or a Malafat-covered business; someone past it keeps them all and adds none. The type picks the expense categories. MUT-1406: `taxIdentity.businessType` (and optionally `taxIdentity.incomeTaxTrack`) answers setup's question for a BUSINESS profile (CLIENT_IDENTITY on); a track that does not fit the type is 422 VALIDATION_FAILED, details.reason FIELD_NOT_FOR_TYPE. MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless `carriedOver`. MUT-787: a BUSINESS profile gives you the business role (/v1/me `user.roles.business`) when you don't have it. MUT-1606 (ADR-488, BUSINESS_DETAILS; 422 FEATURE_OFF while off): a BUSINESS profile may answer `customersPayByTransfer` and give its `transferAccount`, made its BANK account printed on invoices in the same transaction (the checks of POST /v1/payment-accounts)."
       security:
         - session: []
         - deviceSession: []
@@ -72595,6 +74089,1108 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/collections/policy:
+    get:
+      tags:
+        - Collections
+      summary: The profile’s collection steps and spacing, over its country’s defaults (MUT-2322)
+      description: Everyone on the profile reads it, accountants too. 404 while COLLECTIONS is off; 404 NOT_A_BUSINESS_PROFILE; 404 COLLECTIONS_NOT_AVAILABLE where the country has no collection rules.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The policy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionPolicy"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    put:
+      tags:
+        - Collections
+      summary: Replace the profile’s collection steps, spacing and auto start (MUT-2322, If-Match)
+      description: Owners and co-owners (403 ROLE_NOT_PERMITTED otherwise). Null fields go back to the defaults. 422 STAGES_INVALID (order, each once, offsets rising). 409 VERSION_MISMATCH. Sequences already running take the new steps from their next one.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutCollectionPolicyRequest"
+      responses:
+        "200":
+          description: The policy now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionPolicy"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/collections:
+    get:
+      tags:
+        - Collections
+      summary: "The profile’s collections: steps due, active or paused (MUT-2322)"
+      description: "One row per customer and currency, oldest started first, no amounts. `due` may return fewer rows than `limit` with a `nextCursor`: keep reading. Everyone on the profile reads it, accountants too."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - due
+              - active
+              - paused
+              - case_ready
+            description: "due: active with a step due today or earlier (the default); active; paused; case_ready (MUT-2323): an open collection whose file is ready and not taken further."
+          required: false
+          description: "due: active with a step due today or earlier (the default); active; paused; case_ready (MUT-2323): an open collection whose file is ready and not taken further."
+          name: state
+          in: query
+        - schema:
+            type: integer
+            nullable: true
+          required: false
+          name: limit
+          in: query
+        - schema:
+            type: string
+          required: false
+          name: cursor
+          in: query
+      responses:
+        "200":
+          description: The rows
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionList"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/customers/{customerId}/collections:
+    get:
+      tags:
+        - Collections
+      summary: "A customer’s collections, per currency: what is overdue, the sequence, its next step and the contact log (MUT-2322)"
+      description: Every currency with something overdue or an open sequence. Never a message. Everyone on the profile reads it, accountants too.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+      responses:
+        "200":
+          description: The customer’s collections
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerCollections"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/customers/{customerId}/collections/{currency}/start:
+    post:
+      tags:
+        - Collections
+      summary: Start chasing a late customer in one currency (MUT-2322)
+      description: Counts the steps from the oldest overdue due day. 409 NOTHING_OVERDUE; 409 SEQUENCE_EXISTS (one open per customer and currency; `details.sequenceId`). Owners, co-owners and bookkeepers.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+        - schema:
+            $ref: "#/components/schemas/Currency"
+          required: true
+          name: currency
+          in: path
+      responses:
+        "201":
+          description: Started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionSequence"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/customers/{customerId}/collections/{currency}/pause:
+    post:
+      tags:
+        - Collections
+      summary: "Pause a collection: disputed, promised by a day, a payment plan, or another reason (MUT-2322)"
+      description: "PROMISED needs `promisedOn` (after today, within 180 days): the daily run resumes it the day after, counting from that day. Other reasons stay paused until a person resumes. 404 NO_SEQUENCE; 409 SEQUENCE_NOT_ACTIVE; 409 VERSION_MISMATCH with a stale If-Match. Owners, co-owners and bookkeepers."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+        - schema:
+            $ref: "#/components/schemas/Currency"
+          required: true
+          name: currency
+          in: path
+        - schema:
+            type: string
+            description: The `version` you read; a stale one is 409 VERSION_MISMATCH. Optional.
+          required: false
+          description: The `version` you read; a stale one is 409 VERSION_MISMATCH. Optional.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PauseCollectionRequest"
+      responses:
+        "200":
+          description: The sequence now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionSequence"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/customers/{customerId}/collections/{currency}/resume:
+    post:
+      tags:
+        - Collections
+      summary: Resume a paused collection (MUT-2322)
+      description: From the next step not yet sent. 404 NO_SEQUENCE; 409 SEQUENCE_NOT_PAUSED; 409 VERSION_MISMATCH. Owners, co-owners and bookkeepers.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+        - schema:
+            $ref: "#/components/schemas/Currency"
+          required: true
+          name: currency
+          in: path
+        - schema:
+            type: string
+            description: The `version` you read; a stale one is 409 VERSION_MISMATCH. Optional.
+          required: false
+          description: The `version` you read; a stale one is 409 VERSION_MISMATCH. Optional.
+          name: if-match
+          in: header
+      responses:
+        "200":
+          description: The sequence now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionSequence"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/customers/{customerId}/collections/{currency}/stop:
+    post:
+      tags:
+        - Collections
+      summary: Stop chasing a customer in one currency (MUT-2322)
+      description: Ends the sequence (STOPPED); a new one can be started later. 404 NO_SEQUENCE; 409 VERSION_MISMATCH. Owners, co-owners and bookkeepers.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+        - schema:
+            $ref: "#/components/schemas/Currency"
+          required: true
+          name: currency
+          in: path
+        - schema:
+            type: string
+            description: The `version` you read; a stale one is 409 VERSION_MISMATCH. Optional.
+          required: false
+          description: The `version` you read; a stale one is 409 VERSION_MISMATCH. Optional.
+          name: if-match
+          in: header
+      responses:
+        "200":
+          description: The sequence now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionSequence"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/customers/{customerId}/contact-attempts:
+    post:
+      tags:
+        - Collections
+      summary: Log a call, a meeting or a letter with a late customer (MUT-2322)
+      description: "One contact-log row (who, when, channel, currency; never what was said). Today’s contact, while a step is due, counts as that step (or the one named in `stage`, which must be the next: 409 STAGE_NOT_NEXT). `promisedOn` pauses the active sequence until that day. Undo today’s through POST /v1/customer-reminders/{reminderId}/undo within 10 seconds. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContactAttemptRequest"
+      responses:
+        "201":
+          description: Logged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContactAttemptRecorded"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/customers/{customerId}/collections/{currency}/case/act:
+    post:
+      tags:
+        - Collections
+      summary: "Take a collection file further: chasing ends (MUT-2323)"
+      description: Records that the owner took it to a lawyer or the court; the open sequence ends (CASE). Reopen = start a new sequence. 409 NOTHING_OVERDUE. 404 CASE_NOT_AVAILABLE where the country has no collection file. Owners and co-owners (403 ROLE_NOT_PERMITTED).
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+        - schema:
+            $ref: "#/components/schemas/Currency"
+          required: true
+          name: currency
+          in: path
+      responses:
+        "200":
+          description: The collection file now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionFile"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/customers/{customerId}/collections/{currency}/case/dismiss:
+    post:
+      tags:
+        - Collections
+      summary: Dismiss a collection file for some days (MUT-2323)
+      description: Off Home and the ready list until `days` from today (1–365); it comes back on that day if still ready. Owners and co-owners.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+        - schema:
+            $ref: "#/components/schemas/Currency"
+          required: true
+          name: currency
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DismissCollectionFileRequest"
+      responses:
+        "200":
+          description: The collection file now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionFile"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/customers/{customerId}/collections/{currency}/case/evidence/upload:
+    post:
+      tags:
+        - Collections
+      summary: Start an evidence file upload for a collection file (MUT-2323)
+      description: "PDF, JPEG, PNG or HEIC up to 15 MB. PUT the bytes to upload.url, then POST …/case/evidence/{evidenceId}/complete. `forAllCurrencies`: it counts in every currency (an agreement usually does). Private: never shared by a link. Owners and co-owners."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+        - schema:
+            $ref: "#/components/schemas/Currency"
+          required: true
+          name: currency
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CollectionEvidenceUploadRequest"
+      responses:
+        "201":
+          description: Started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionEvidenceUpload"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}/complete:
+    post:
+      tags:
+        - Collections
+      summary: Finish an evidence file upload (MUT-2323)
+      description: Verifies the object (422 UPLOAD_INCOMPLETE or UPLOAD_MISMATCH, its first bytes against the declared type) and queues its scan; it counts once clean. Idempotent. Owners and co-owners.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+        - schema:
+            $ref: "#/components/schemas/Currency"
+          required: true
+          name: currency
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: evidenceId
+          in: path
+      responses:
+        "200":
+          description: Uploaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionFileEvidence"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}:
+    delete:
+      tags:
+        - Collections
+      summary: Remove an evidence file (MUT-2323)
+      description: It stops counting at once; the file is deleted after 30 days by the daily run. Owners and co-owners.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+        - schema:
+            $ref: "#/components/schemas/Currency"
+          required: true
+          name: currency
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: evidenceId
+          in: path
+      responses:
+        "204":
+          description: Removed
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}/file:
+    get:
+      tags:
+        - Collections
+      summary: Open an evidence file (MUT-2323)
+      description: A signed link for 120 seconds, once scanned and clean (409 FILE_NOT_READY before). Owners, co-owners, bookkeepers and accountants.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+        - schema:
+            $ref: "#/components/schemas/Currency"
+          required: true
+          name: currency
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: evidenceId
+          in: path
+      responses:
+        "200":
+          description: The link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionEvidenceDownload"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/customers/{customerId}/collections/{currency}/case-file:
+    post:
+      tags:
+        - Collections
+      summary: "Download the collection file: summary, statement, documents and evidence in one ZIP (MUT-2333)"
+      description: "Streams `case-<customer id prefix>-<currency>.zip`: `case-summary.pdf` (the parties, what is owed in this currency, the contact log, the checklist), `statement.pdf`, a signed copy of each overdue entry's issued document under `documents/`, and the evidence files scanned clean under `evidence/`. Never stored. At most 50 files and 40 MB (413 PAYLOAD_TOO_LARGE, reason CASE_FILE_TOO_LARGE); 10 per person per hour (429). 409 NOTHING_OVERDUE. 503 SIGNING_NOT_CONFIGURED or SIGNING_UNAVAILABLE when a document cannot be signed. Owners and co-owners (403 for others, accountants too). POST: it records the export."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+        - schema:
+            $ref: "#/components/schemas/Currency"
+          required: true
+          name: currency
+          in: path
+        - schema:
+            type: string
+            enum:
+              - ar
+              - he
+              - en
+            description: "The PDFs’ language. Default: ar."
+          required: false
+          description: "The PDFs’ language. Default: ar."
+          name: language
+          in: query
+      responses:
+        "200":
+          description: The ZIP
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "413":
+          description: CASE_FILE_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/customers/{customerId}/collections/{currency}/letter:
+    get:
+      tags:
+        - Collections
+      summary: The final or pre-legal step as a printed letter (MUT-2333)
+      description: "A PDF on the business’s letterhead: the date, the customer, the step’s wording with the amount owed in this currency, the oldest due day and the pay-by day (today plus the step’s days), and room for a signature. No statement link (paper). Records nothing: log the letter as a contact when it is sent. 409 NOTHING_OVERDUE; 409 STAGE_NOT_IN_POLICY when the profile’s steps leave it out. Owners, co-owners and bookkeepers."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+        - schema:
+            $ref: "#/components/schemas/Currency"
+          required: true
+          name: currency
+          in: path
+        - schema:
+            type: string
+            enum:
+              - final
+              - prelegal
+          required: true
+          name: stage
+          in: query
+        - schema:
+            type: string
+            enum:
+              - ar
+              - he
+              - en
+          required: false
+          name: language
+          in: query
+      responses:
+        "200":
+          description: The letter
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/issued-documents/{documentId}/accept-link:
     post:
       tags:
@@ -74609,7 +77205,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: CONFLICT; `details.reason` is PLAN_CHECKOUT_OFF, NOT_SUBSCRIBED (use Checkout), SAME_PLAN, PAUSED, PAST_DUE, CANCELLING, SCHEDULE_PENDING (undo it first), LEGACY_PLAN (Freelancer and founder plans move with MUT-707), PRICES_NOT_SET, PREVIEW_EXPIRED (preview again), AMOUNT_CHANGED (nothing charged), PAYMENT_FAILED (the plan stays as it was), or NOTHING_SCHEDULED (undo)
+          description: "CONFLICT; `details.reason` is PLAN_CHECKOUT_OFF, NOT_SUBSCRIBED (use Checkout), SAME_PLAN, PAUSED, PAST_DUE, CANCELLING, SCHEDULE_PENDING (undo it first), LEGACY_PLAN (Freelancer and founder plans move with MUT-707), PRICES_NOT_SET, PREVIEW_EXPIRED (preview again), AMOUNT_CHANGED (nothing charged), PAYMENT_FAILED (the plan stays as it was), or NOTHING_SCHEDULED (undo). BAR-76: PLAN_LIMIT (limit businesses, `used` the businesses owned, `cap` the target plan’s) when PAID_BUSINESS_CAPS is on and a change down would leave more businesses than the target includes"
           content:
             application/json:
               schema:
@@ -74679,7 +77275,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: CONFLICT; `details.reason` is PLAN_CHECKOUT_OFF, NOT_SUBSCRIBED (use Checkout), SAME_PLAN, PAUSED, PAST_DUE, CANCELLING, SCHEDULE_PENDING (undo it first), LEGACY_PLAN (Freelancer and founder plans move with MUT-707), PRICES_NOT_SET, PREVIEW_EXPIRED (preview again), AMOUNT_CHANGED (nothing charged), PAYMENT_FAILED (the plan stays as it was), or NOTHING_SCHEDULED (undo)
+          description: "CONFLICT; `details.reason` is PLAN_CHECKOUT_OFF, NOT_SUBSCRIBED (use Checkout), SAME_PLAN, PAUSED, PAST_DUE, CANCELLING, SCHEDULE_PENDING (undo it first), LEGACY_PLAN (Freelancer and founder plans move with MUT-707), PRICES_NOT_SET, PREVIEW_EXPIRED (preview again), AMOUNT_CHANGED (nothing charged), PAYMENT_FAILED (the plan stays as it was), or NOTHING_SCHEDULED (undo). BAR-76: PLAN_LIMIT (limit businesses, `used` the businesses owned, `cap` the target plan’s) when PAID_BUSINESS_CAPS is on and a change down would leave more businesses than the target includes"
           content:
             application/json:
               schema:
@@ -74741,7 +77337,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: CONFLICT; `details.reason` is PLAN_CHECKOUT_OFF, NOT_SUBSCRIBED (use Checkout), SAME_PLAN, PAUSED, PAST_DUE, CANCELLING, SCHEDULE_PENDING (undo it first), LEGACY_PLAN (Freelancer and founder plans move with MUT-707), PRICES_NOT_SET, PREVIEW_EXPIRED (preview again), AMOUNT_CHANGED (nothing charged), PAYMENT_FAILED (the plan stays as it was), or NOTHING_SCHEDULED (undo)
+          description: "CONFLICT; `details.reason` is PLAN_CHECKOUT_OFF, NOT_SUBSCRIBED (use Checkout), SAME_PLAN, PAUSED, PAST_DUE, CANCELLING, SCHEDULE_PENDING (undo it first), LEGACY_PLAN (Freelancer and founder plans move with MUT-707), PRICES_NOT_SET, PREVIEW_EXPIRED (preview again), AMOUNT_CHANGED (nothing charged), PAYMENT_FAILED (the plan stays as it was), or NOTHING_SCHEDULED (undo). BAR-76: PLAN_LIMIT (limit businesses, `used` the businesses owned, `cap` the target plan’s) when PAID_BUSINESS_CAPS is on and a change down would leave more businesses than the target includes"
           content:
             application/json:
               schema:
@@ -77055,7 +79651,7 @@ paths:
       tags:
         - To review
       summary: Confirm clean To-review items together, each through its own approval
-      description: "At most 50 items `{id, version}`. Each is its own transaction and answers on its own: a receipt is approved into an expense from what it read; an invoice copy is approved the way its suggestion says (add, attach or settle) with no choice left to make. A row whose `missing` is not empty is refused REVIEW_ITEM_INCOMPLETE (`details.missing`); a stale version REVIEW_ITEM_CHANGED; statements, unsorted entries, batches and copies that need a choice REVIEW_ITEM_OPENS_ONLY. The same Idempotency-Key answers the same."
+      description: "At most 50 items `{id, version}`. Each is its own transaction and answers on its own: a receipt is approved into an expense from what it read; an expense an agent added (MUT-2236) enters the books as it is, for its own person only and never on a delegated call; an invoice copy is approved the way its suggestion says (add, attach or settle) with no choice left to make. A row whose `missing` is not empty is refused REVIEW_ITEM_INCOMPLETE (`details.missing`); a stale version REVIEW_ITEM_CHANGED; statements, unsorted entries, batches and copies that need a choice REVIEW_ITEM_OPENS_ONLY. The same Idempotency-Key answers the same."
       security:
         - session: []
         - deviceSession: []
@@ -84997,6 +87593,45 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/team-reconcile:
+    post:
+      tags:
+        - Sign in with Barmajiyat
+      summary: Bring the Team service copy of every MIRROR business to MTB3A (every 5 minutes; a dry run unless dryRun=false)
+      description: BAR-78 (BAR-46, ADR-711 d3). Idempotent. A business already TEAM is skipped. Counts only. Sentry gets one message when the oldest dated change the copy was missing is over 120 seconds.
+      security:
+        - jobToken: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+            default: "true"
+            description: false writes to the Team service; anything else is a dry run.
+          required: false
+          description: false writes to the Team service; anything else is a dry run.
+          name: dryRun
+          in: query
+      responses:
+        "200":
+          description: The run’s counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamReconcile"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: This is off on this server (TEAM_RECONCILER_ENABLED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /jobs/v1/daily-checkin/sweep:
     post:
       tags:
@@ -85012,6 +87647,39 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DailyCheckinSweepSummary"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: The feature is off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: JOBS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/collections/sweep:
+    post:
+      tags:
+        - Collections
+      summary: "Daily: end paid collections, resume lapsed promises, auto start where a profile asked (Cloud Scheduler)"
+      description: "A sequence with nothing overdue ends PAID; one whose customer was archived ends CUSTOMER_ARCHIVED; a promise whose day passed resumes counting from it; a collection file that became ready is noted once (MUT-2323); where a profile turned auto start on, each late customer and currency without a sequence (or whose last one ended PAID) gets one; removed evidence older than 30 days is deleted with its file. Every write is at the version read: a second run the same day does nothing more. No push, no mail."
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: The run’s counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionsSweepSummary"
         "401":
           description: JOB_UNAUTHORIZED
           content:
@@ -89034,6 +91702,138 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: NOT_FOUND — no such live connection of yours, or Malafat access is switched off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/team/confirm/start:
+    post:
+      tags:
+        - Team
+      summary: The Barmajiyat confirm page for a pending team change (BAR-85)
+      description: Returns the page URL (`mode=confirm`) with a state bound to this session and this change, good for 10 minutes and one use. The caller must be an ACTIVE team ADMIN of a business whose team is authoritative.
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamChangeRequest"
+      responses:
+        "200":
+          description: Open the URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamConfirmStarted"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: ROLE_NOT_PERMITTED reason NOT_LINKED or NOT_TEAM_ADMIN; PRINCIPAL_NOT_ACCEPTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/team/confirm/complete:
+    post:
+      tags:
+        - Team
+      summary: "The confirm page came back: verify the token, make the pending change (BAR-85)"
+      description: Verifies the Identity token (issuer, audience, the same Barmajiyat account as this session, a sign-in at most 10 minutes old), keeps a confirm window for this session until the token's 10 minutes are up and makes the pending change at once. A cancel or failure from the page leaves nothing changed. The token is never stored outside memory, logged or returned.
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamConfirmComplete"
+      responses:
+        "200":
+          description: The change was made
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamChangeApplied"
+        "401":
+          description: UNAUTHENTICATED reason STATE_INVALID, TOKEN_INVALID or CONFIRM_REQUIRED (the sign-in is too old)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: ROLE_NOT_PERMITTED reason OTHER_ACCOUNT, STRONG_REQUIRED or one the Team service gave
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT reason CANCELLED, FAILED or one the Team service gave
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/team/changes:
+    post:
+      tags:
+        - Team
+      summary: Make a team change inside the confirm window (BAR-85)
+      description: "Add, invite, role, remove, approve, deny, cancel or resend an invite, made with the Team service's two keys (the service key and the confirmed token). Outside the window: 401 UNAUTHENTICATED reason CONFIRM_REQUIRED with details.confirmUrl for this very change."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamChangeRequest"
+      responses:
+        "200":
+          description: Made (or a pending request for an admin's removal)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamChangeApplied"
+        "401":
+          description: UNAUTHENTICATED reason CONFIRM_REQUIRED + confirmUrl, windowSeconds
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: ROLE_NOT_PERMITTED, PRINCIPAL_NOT_ACCEPTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT reason: the Team service's code (LAST_ADMIN, OWNER_PROTECTED, ALREADY_MEMBER …)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: SERVICE_UNAVAILABLE
           content:
             application/json:
               schema:

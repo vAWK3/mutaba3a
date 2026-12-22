@@ -582,6 +582,8 @@ export interface FakeApiSeed {
   ownerInvite?: { check?: Record<string, unknown>; joins?: StubProfile; refuse?: { status: number; code: string; details?: Record<string, unknown> } };
   /** MUT-834: /v1/me `handoverOffers` (the receiver's Take over card). */
   handoverOffers?: Array<{ inviteId: string; profileId: string; profileName: string; fromName: string | null; fromEmail: string | null; expiresAt: string }>;
+  /** BAR-69: TEAM businesses the person is on without an MTB3A role (`/v1/me` `teamNoAccess`). */
+  teamNoAccess?: Array<{ id: string; name: string | null }>;
   /** MUT-309: the firm's vendor bills (qa/support/billsApi.ts); none when absent, and every bills route still answers. */
   bills?: StubBill[];
   /** MUT-2178 (LINKED_PAPERS): a bill's `linked[]` by bill id, answered on its read; the list is the caller's, so its own paper routes can change it. */
@@ -665,6 +667,8 @@ export interface FakeApiSeed {
   signedIn?: boolean;
   /** The setup link `/setup#<token>` carries (MUT-236); `valid` turns `used` once redeemed, as on the server. */
   setupLink?: StubSetupLink;
+  /** MUT-2319: the public doors GET /v1/self-service answers (a spec that opens /sign-in or /signup signed out). Absent: not asked. */
+  doors?: Record<string, boolean>;
   /** The account's password (MUT-237): POST /v1/me/password checks it against this. */
   currentPassword?: string;
   /** MUT-324: false makes the portal show the Updated-terms step until the spec agrees. Defaults to true. */
@@ -832,6 +836,8 @@ export interface FakeApiSeed {
   foreignCurrency?: { rates: Partial<Record<'USD' | 'EUR' | 'JOD', string>>; rateDate: string };
   /** MUT-1868: the clients' countries by index (ISO 3166-1; null = none), beside `clientNames`. */
   clientCountries?: Array<string | null>;
+  /** MUT-1955 (S2): each client's `lastCurrency` on GET /v1/customers/{id} (the server derives it from the issued documents). */
+  clientLastCurrencies?: Array<string | null>;
   /** MUT-660: Reports' income split (GET /v1/summaries/activity invoiceSplit); absent = not an invoicing profile's answer. */
   invoiceSplit?: Array<{ currency: Currency; invoiceIncome: string; notForInvoice: string; all: string }>;
   /**
@@ -1175,7 +1181,9 @@ export interface StubSetupLink {
   state: SetupLinkState;
   email?: string;
   locale?: 'en' | 'ar' | 'he';
-  purpose?: 'SETUP' | 'RESET';
+  purpose?: 'SETUP' | 'RESET' | 'SIGNUP';
+  /** MUT-2319 (ADR-724): the sign-up screen already recorded the current terms; the redeem then needs no version. */
+  termsAccepted?: boolean;
   /**
    * MUT-769: an account an accountant created (MUT-764/765): the check names him and the business, the code is checked
    * on /v1/account-setup/claim-code (five tries) and again with the password. On a dead link it adds `provisioned`.
@@ -1213,6 +1221,11 @@ export interface PaidSeed {
   gift?: { used?: boolean; running?: 'documents' | 'scans' };
   /** MUT-734: a change already scheduled for the period end. */
   scheduled?: { plan: 'starter' | 'solo' | 'business'; kind: 'DOWNGRADE' | 'TO_STARTER' };
+  /**
+   * BAR-76: the server's PAID_BUSINESS_CAPS on: /v1/me `limits.businesses` names the count, and a change down below the
+   * businesses owned is refused (409 PLAN_LIMIT {used, cap}) instead of asking which stay active. Off by default (MUT-734).
+   */
+  businessCaps?: boolean;
 }
 
 /** MUT-734: the ladder the fake's plan changes rank by (ADR-275 RANK). */
@@ -1377,6 +1390,7 @@ export class FakeApi {
   /** MUT-453: each Owed entry's credits, newest first. */
   private readonly credits = new Map<string, { id: string; receivableId: string; amount: string; net: string; vat: string; reason: string; effectiveDate: string; createdAt: string }[]>();
   private setupLink: StubSetupLink | null;
+  private readonly doors: Record<string, boolean> | null;
   private currentPassword: string;
   /** MUT-324: false = the person is behind on the terms and the portal asks them first. */
   private termsAccepted: boolean;
@@ -1385,6 +1399,7 @@ export class FakeApi {
   /** MUT-1099: the `/owner-invite` page's seed, and the receiver's handover offers. */
   private ownerInviteSeed: FakeApiSeed['ownerInvite'] | null = null;
   private handoverOffers: NonNullable<FakeApiSeed['handoverOffers']> | null = null;
+  private teamNoAccess: NonNullable<FakeApiSeed['teamNoAccess']> = [];
   /** MUT-373: profiles the person lost access to elsewhere; a request naming one answers 404, as the server does. */
   private readonly gone = new Set<string>();
   /** MUT-175: per-profile Reports records. */
@@ -1499,6 +1514,8 @@ export class FakeApi {
   private docTypes: FakeApiSeed['documentTypes'];
   /** MUT-1868: the foreign-currency gate and the official rates it freezes. */
   private readonly foreign: { rates: Partial<Record<string, string>>; rateDate: string } | null;
+  /** MUT-1955 (S2): the clients' last document currencies by index (GET /v1/customers/{id} `lastCurrency`). */
+  private readonly lastCurrencies: ReadonlyArray<string | null>;
   private readonly issuerBankDetails: string | null;
 
   constructor(seed: FakeApiSeed) {
@@ -1576,8 +1593,10 @@ export class FakeApi {
     this.defaultProfileId = seed.defaultProfileId !== undefined ? seed.defaultProfileId : seed.profiles.length >= 2 ? (seed.profiles.find((p) => !p.personalDefault) ?? seed.profiles[0]).id : null;
     this.ownerInviteSeed = seed.ownerInvite ?? null;
     this.handoverOffers = seed.handoverOffers ? [...seed.handoverOffers] : null;
+    this.teamNoAccess = seed.teamNoAccess ? [...seed.teamNoAccess] : [];
     this.customers = Array.from({ length: seed.clients ?? 0 }, (_, i) => ({ ...customer(i), ...(seed.clientNames?.[i] ? { name: seed.clientNames[i] } : {}), ...(seed.clientPreference ? { documentsPreference: seed.clientPreference } : {}), ...(seed.clientTaxIds?.[i] ? { taxId: seed.clientTaxIds[i], noTaxId: false } : {}), country: seed.clientCountries?.[i] ?? null, ...(seed.clientKinds?.[i] ? { kind: seed.clientKinds[i] } : {}) }));
     this.foreign = seed.foreignCurrency ?? null;
+    this.lastCurrencies = seed.clientLastCurrencies ?? [];
     this.projects = [...(seed.projects ?? [])];
     this.receivables = [...(seed.receivables ?? [])];
     this.payments = [...(seed.payments ?? [])];
@@ -1596,6 +1615,7 @@ export class FakeApi {
     this.registry = new Map((seed.registry ?? []).map((r) => [r.taxId, r]));
     this.uncategorized = seed.uncategorizedOnTypeChange ?? 0;
     this.setupLink = seed.setupLink ?? null;
+    this.doors = seed.doors ?? null;
     this.currentPassword = seed.currentPassword ?? 'the-current-password';
     this.termsAccepted = seed.termsAccepted ?? true;
     this.closure = seed.closure ?? null;
@@ -1887,12 +1907,13 @@ export class FakeApi {
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)
       ...(this.accountants ? { clients: [] } : {}),
       ...(this.handoverOffers && this.handoverOffers.length > 0 ? { handoverOffers: this.handoverOffers } : {}),
+      ...(this.teamNoAccess.length > 0 ? { teamNoAccess: this.teamNoAccess } : {}),
       billingStanding: this.billingStanding,
       consents: [this.usageConsentState(), this.agreementState()],
       ...(this.receiptAi ? { receiptAi: this.receiptAiState() } : {}),
       ...(this.booksCheck ? { booksCheck: { access: this.booksCheck.access } } : {}),
       ...(this.starter ? { plan: this.starterPlan() } : {}),
-      ...(this.paid ? { plan: this.paidPlan(), limits: { ...body.limits, maxOwnedProfiles: PAID_CAPS[this.paid.plan].businesses + 1 } } : {}),
+      ...(this.paid ? { plan: this.paidPlan(), limits: { ...body.limits, maxOwnedProfiles: PAID_CAPS[this.paid.plan].businesses + 1, ...(this.paid.businessCaps ? { businesses: { owned: this.ownedBusinesses().length, cap: PAID_CAPS[this.paid.plan].businesses, plan: this.paid.plan } } : {}) } } : {}),
       // MUT-731: the server publishes Starter's one business plus the personal profile as the owned-profile cap (me.ts).
       ...(this.starter && !this.starter.cancelled ? { limits: { ...body.limits, maxOwnedProfiles: Math.min(body.limits.maxOwnedProfiles, 2) } } : {}),
       profiles: body.profiles.map((p) => {
@@ -2211,6 +2232,10 @@ export class FakeApi {
       });
     }
     // MUT-734: Change plan: the preview, the change (up applied now, down scheduled), and Undo.
+    if (e.method === 'POST' && id === 'plan-change') {
+      const refused = this.belowCount(((e.body ?? {}) as { plan: 'starter' | 'solo' | 'business' | 'firm' }).plan);
+      if (refused) return refused;
+    }
     if (e.method === 'POST' && id === 'plan-change' && sub === 'preview') return json(this.planChangePreview(((e.body ?? {}) as { plan: 'starter' | 'solo' | 'business' | 'firm' }).plan));
     if (e.method === 'POST' && id === 'plan-change' && !sub) {
       const body = (e.body ?? {}) as { plan: 'starter' | 'solo' | 'business' | 'firm'; activeBusinessIds?: string[] };
@@ -2250,6 +2275,21 @@ export class FakeApi {
       return json({ cap: PAID_CAPS[p.plan].businesses, active: p.businesses.active, readOnly: p.businesses.readOnly, mustChoose: false });
     }
     return null;
+  }
+
+  /** The person's own businesses, as the plan counts them. */
+  private ownedBusinesses() {
+    return this.profiles.filter((s) => s.stub.owned && s.stub.type === 'BUSINESS');
+  }
+
+  /** BAR-76: with `businessCaps`, a change down below the businesses owned is 409 PLAN_LIMIT, as the server answers it. */
+  private belowCount(plan: 'starter' | 'solo' | 'business' | 'firm') {
+    const p = this.paid!;
+    if (!p.businessCaps || (plan !== 'starter' && PLAN_RANK[plan] > PLAN_RANK[p.plan])) return null;
+    const cap = plan === 'starter' ? 1 : PAID_CAPS[plan].businesses;
+    const used = this.ownedBusinesses().length;
+    if (used <= cap) return null;
+    return json({ error: { code: 'PLAN_LIMIT', message: 'limit', details: { limit: 'businesses', plan, nextPlan: null, canUpgrade: false, used, cap } } }, 409);
   }
 
   /** MUT-734: POST /v1/billing/plan-change/preview, as the server answers it (the proration fixed for QA). */
@@ -2398,7 +2438,9 @@ export class FakeApi {
       await route.fulfill(this.setupAnswer(entry));
       return true;
     }
-    const isSession = entry.path === '/v1/sessions' || entry.path === '/v1/sessions/current';
+    const isSession = entry.path === '/v1/sessions' || entry.path === '/v1/sessions/current' || entry.path === '/v1/sessions/code';
+    // MUT-2319: the public sign-in and sign-up routes (the doors, the emailed code, the sign-up ask) answer signed out.
+    if (this.doors && (entry.path === '/v1/self-service' || /^\/v1\/(signups|sign-in-codes)$/.test(entry.path))) return this.publicAuth(entry, route);
     // MUT-1099: the owner invitation's check, decline and signup are public (the page opens signed out); the in-app handover answers need a session.
     const isPublicInvite = /^\/v1\/owner-invites\/(check|accept|decline|signup)$/.test(entry.path);
     if (!this.signedIn && !isSession && !isPublicInvite) {
@@ -2408,6 +2450,18 @@ export class FakeApi {
     const answer = this.answer(entry, language);
     if (answer === undefined) return false;
     await route.fulfill(answer);
+    return true;
+  }
+
+  /** MUT-2319: GET /v1/self-service, POST /v1/signups (consent checked as the server does) and POST /v1/sign-in-codes. */
+  private async publicAuth(e: Logged, route: Route): Promise<boolean> {
+    if (e.path === '/v1/self-service') await route.fulfill(json(this.doors));
+    else if (e.path === '/v1/sign-in-codes') await route.fulfill(json({ status: 'sent' }, 202));
+    else {
+      const consent = (e.body as { consent?: { termsVersion?: string } } | null)?.consent;
+      if (consent && consent.termsVersion !== this.termsVersion) await route.fulfill(json({ error: { code: 'TERMS_VERSION_STALE', message: 'changed', details: { current: this.termsVersion } } }, 409));
+      else await route.fulfill(json({ status: 'sent' }, 202));
+    }
     return true;
   }
 
@@ -2677,7 +2731,8 @@ export class FakeApi {
     if (resource === 'customers' && method === 'GET') {
       if (!id) return page(this.customers);
       const found = this.customers.find((c) => c.id === id);
-      return found ? json(found) : notFound();
+      // MUT-1955 (S2): the single read carries the currency of the client's last document (null when none).
+      return found ? json({ ...found, lastCurrency: this.lastCurrencies[this.customers.indexOf(found)] ?? null }) : notFound();
     }
     if (resource === 'projects' && method === 'POST' && !id) {
       // MUT-318: the matter picker's Add «name». The new matter joins every matter list the next GET returns.
@@ -4074,6 +4129,8 @@ export class FakeApi {
     const treatment = this.treatmentOf(body);
     const currency = String(body.currency ?? 'ILS');
     if (currency === 'ILS') return { facts: { vatTreatment: treatment, fx: null } };
+    // MUT-1955: a quote (and a delivery note) carries no shekel figures and reads no rate, as the server.
+    if (body.docType === 'QUOTE' || body.docType === 'DELIVERY_NOTE') return { facts: { vatTreatment: treatment, fx: null } };
     const official = this.foreign?.rates[currency];
     const own = (body.fxRateOverride as { rate?: string } | undefined)?.rate;
     if (!own && !official) return { error: json({ error: { code: 'VALIDATION_FAILED', message: 'No official rate', details: { reason: 'FX_RATE_UNAVAILABLE' } } }, 422) };
@@ -4120,7 +4177,7 @@ export class FakeApi {
     if (e.path === '/v1/account-setup/check') {
       if (link.state !== 'valid') return json(claim && link.state !== 'invalid' ? { state: link.state, purpose: 'SETUP', provisioned: true } : { state: link.state });
       const named = claim ? { claim: { accountantName: claim.accountantName, businessName: claim.businessName, codeLocked: (claim.triesLeft ?? 5) <= 0 } } : {};
-      return json({ state: 'valid', email, locale: link.locale ?? 'en', purpose: link.purpose ?? 'SETUP', expiresAt: '2026-10-19T09:00:00.000Z', termsVersion: this.termsVersion, ...named });
+      return json({ state: 'valid', email, locale: link.locale ?? 'en', purpose: link.purpose ?? 'SETUP', expiresAt: '2026-10-19T09:00:00.000Z', termsVersion: this.termsVersion, ...(link.termsAccepted ? { termsAccepted: true } : {}), ...named });
     }
     if (link.state !== 'valid') return json({ error: { code: 'SETUP_LINK_UNUSABLE', message: 'Ask for a new link', details: { state: link.state } } }, 410);
     // MUT-765: the claim code on its own route, and again with the password; the fifth wrong one locks it
@@ -4131,7 +4188,7 @@ export class FakeApi {
       if (e.path === '/v1/account-setup/claim-code') return json({ ok: true });
     }
     // MUT-324: the real server checks the version after the link state
-    if ((e.body as { acceptedTermsVersion?: string } | null)?.acceptedTermsVersion !== this.termsVersion) {
+    if (!link.termsAccepted && (e.body as { acceptedTermsVersion?: string } | null)?.acceptedTermsVersion !== this.termsVersion) {
       return json({ error: { code: 'TERMS_VERSION_STALE', message: 'changed', details: { current: this.termsVersion } } }, 409);
     }
     this.markSetupLink('used');

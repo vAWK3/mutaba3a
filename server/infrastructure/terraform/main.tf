@@ -55,6 +55,7 @@ locals {
   usage_prune_job = "mutaba3a-usage-prune${local.suffix}"
   # MUT-1962 (ADR-554): the daily business identity drift count.
   business_identity_drift_job = "mutaba3a-business-identity-drift${local.suffix}"
+  team_reconcile_job          = "mutaba3a-team-reconcile${local.suffix}"
   # MUT-767 (ADR-300): the daily sweep of accounts an accountant created that nobody claimed.
   accountant_unclaimed_sweep_job = "mutaba3a-accountant-unclaimed-sweep${local.suffix}"
   # MUT-580 (ADR-374): the daily expiry of partner referrals with no first payment after 90 days.
@@ -69,6 +70,8 @@ locals {
   # MUT-1002 (ADR-385): the opt-in daily check-in, every 15 minutes.
   daily_checkin_sweep_job   = "mutaba3a-daily-checkin-sweep${local.suffix}"
   business_papers_sweep_job = "mutaba3a-business-papers-sweep${local.suffix}"
+  # MUT-2322 (epic MUT-2321): the daily collections run (ends paid ones, resumes lapsed promises, auto start).
+  collections_sweep_job = "mutaba3a-collections-sweep${local.suffix}"
   # MUT-1374 (ADR-476): the support desk's reply-clock sweep, every 10 minutes.
   support_sweep_job  = "mutaba3a-support-sweep${local.suffix}"
   support_weekly_job = "mutaba3a-support-weekly${local.suffix}"
@@ -972,6 +975,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2318 (ADR-724): the email-first sign-in and the sign-up screen with its two boxes (the doors' emailFirstSignIn).
+        dynamic "env" {
+          for_each = var.email_first_sign_in ? { EMAIL_FIRST_SIGN_IN = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1044 (ADR-378): the phone's Create an account; needs self_signup_enabled and open_signup.
         dynamic "env" {
           for_each = var.device_signup ? { DEVICE_SIGNUP = "true" } : {}
@@ -1250,6 +1261,22 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2305 (ADR-712): the S4 refusal of a receipt with no customer and no Skip; off = the bare request issues.
+        dynamic "env" {
+          for_each = var.customer_first_strict ? { CUSTOMER_FIRST_STRICT = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1322 (ADR-710): withholding tax controls and input; off = hidden in the clients, `withholding` input answers 422.
+        dynamic "env" {
+          for_each = var.withholding_tax ? { WITHHOLDING_TAX = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-2035 (ADR-567): business profiles' state words; off = every profile keeps today's words.
         dynamic "env" {
           for_each = var.business_terms ? { BUSINESS_TERMS = "true" } : {}
@@ -1402,6 +1429,23 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2322 (epic MUT-2321): collections; stays false in production until MUT-2326's lawyer review (the API refuses
+        # to start with it on in production while the pack's reviewed.on is empty).
+        dynamic "env" {
+          for_each = var.collections ? { COLLECTIONS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-2314 (epic MUT-2310, ADR-726): the phone's one current profile; on only with the phone build that has MUT-2313.
+        dynamic "env" {
+          for_each = var.one_profile ? { ONE_PROFILE = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-2006 (epic MUT-2005): customer_reminders
         dynamic "env" {
           for_each = var.customer_reminders ? { CUSTOMER_REMINDERS = "true" } : {}
@@ -1522,6 +1566,55 @@ resource "google_cloud_run_v2_service" "api" {
           content {
             name  = env.key
             value = env.value
+          }
+        }
+        # BAR-38 (ADR-711 R1): Sign in with Barmajiyat Identity; unset = its routes answer 404.
+        dynamic "env" {
+          for_each = var.identity_project_id != "" ? { IDENTITY_PROJECT_ID = var.identity_project_id } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # BAR-77: the passkey service (the offer's passkey count, the door's kill switch); unset = the offer is hidden for linked accounts and the door stays on.
+        dynamic "env" {
+          for_each = local.passkey_service_enabled ? { PASSKEY_SERVICE_URL = var.passkey_service_url } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # BAR-78 (BAR-46): the MIRROR reconciler job; off (default) = POST /jobs/v1/team-reconcile answers 404. The Team service URL
+        # and this server's key in its list (a hand-made Secret Manager secret, team_service_secret) come with it (team_reconciler.tf).
+        dynamic "env" {
+          for_each = var.team_reconciler_enabled ? { TEAM_RECONCILER_ENABLED = "true", TEAM_SERVICE_URL = var.team_service_url } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        dynamic "env" {
+          for_each = local.passkey_service_enabled ? [var.passkey_service_secret] : []
+          content {
+            name = "PASSKEY_SERVICE_SECRET"
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
+          }
+        }
+        dynamic "env" {
+          for_each = var.team_reconciler_enabled ? [var.team_service_secret] : []
+          content {
+            name = "TEAM_SERVICE_SECRET"
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
           }
         }
         # MUT-595 (ADR-254 D1): Sign in with Malafat; off = its routes answer 404.
@@ -1872,6 +1965,8 @@ resource "google_cloud_run_v2_service" "api" {
     google_secret_manager_secret_iam_member.api_reads_front_door_token,
     google_secret_manager_secret_iam_member.api_reads_mthool_service_token,
     google_secret_manager_secret_iam_member.api_reads_malafat_service_token,
+    google_secret_manager_secret_iam_member.api_reads_passkey_service_secret,
+    google_secret_manager_secret_iam_member.api_reads_team_service_secret,
     google_secret_manager_secret_iam_member.api_reads_job_token,
     google_secret_manager_secret_iam_member.api_reads_stripe_secret_key,
     google_secret_manager_secret_iam_member.api_reads_stripe_webhook_secret,
@@ -2470,6 +2565,37 @@ resource "google_cloud_scheduler_job" "vat_period_sweep" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/vat-periods/sweep"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-2322 (epic MUT-2321): the daily collections run at 07:00 Israel time: a sequence with nothing overdue ends, a
+# lapsed promise resumes, and profiles that turned auto start on get theirs. Every write is at the version read, so a
+# retry does nothing twice. No push, no mail. Only with collections.
+resource "google_cloud_scheduler_job" "collections_sweep" {
+  count = var.collections ? 1 : 0
+
+  project          = var.project_id
+  name             = local.collections_sweep_job
+  region           = var.region
+  description      = "Daily collections run (MUT-2322)."
+  schedule         = "0 7 * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "280s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 2
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/collections/sweep"
     headers = {
       "X-Job-Token"  = random_password.job_token.result
       "Content-Type" = "application/json"

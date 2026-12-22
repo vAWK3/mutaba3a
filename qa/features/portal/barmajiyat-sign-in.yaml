@@ -1,0 +1,89 @@
+app: portal
+area: barmajiyat-sign-in
+title: Sign in with Barmajiyat (BAR-38, ADR-720)
+tier: secondary
+# BAR-38: the sign-in door, the return from id.brmajiyat.com, the link screens and the passkey rows. Marked manual until the
+# Barmajiyat page is deployed: the round trip needs the real page and Identity project. The portal side is covered by
+# src/hosted/pages/auth/identity/__tests__ and the server side by server/src/__tests__/routes-identity-sign-in.test.ts.
+paths:
+  - src/hosted/pages/auth/identity/**
+  - src/hosted/pages/auth/SignInPage.tsx
+  - src/hosted/passkeys/barmajiyatPasskey.ts
+  - src/hosted/passkeys/passkeyFlow.ts
+  - src/hosted/passkeys/ceremonyReport.ts
+  - src/hosted/components/PasskeySuggestion.tsx
+  - src/hosted/data/passkeyPrompt.ts
+  - server/src/identity/passkey-client.ts
+  - server/src/analytics/sign-in-events.ts
+  - src/hosted/components/PasskeysDrawer.tsx
+  - server/src/routes/identity-sign-in.ts
+  - server/src/identity/**
+features:
+  - id: door-and-link
+    title: Barmajiyat is the main sign-in button; a first sign-in links by code or password, or starts an MTB3A account
+    tier: secondary
+    manual: true
+    tickets: [BAR-38]
+    steps:
+      - Open Sign in and press Continue with Barmajiyat
+      - Sign in on the Barmajiyat page and come back
+      - With the same verified address, press Send a code and type the code
+      - With no MTB3A account, press Start with MTB3A
+    expect:
+      - The MTB3A form stays under the button, with Passkey and Malafat as quiet links
+      - A linked account signs in; a first return links by code or password, or starts an account and opens the profile
+      - The passkey offer shows once, and Not now goes on
+  - id: passkey-rows
+    title: With a Barmajiyat account linked, old passkeys say so and Add opens the Barmajiyat page
+    tier: secondary
+    manual: true
+    tickets: [BAR-38]
+    steps:
+      - Open Account › Passkeys on a linked account
+    expect:
+      - Rows read "MTB3A (old)", a Barmajiyat row has Manage, and Add a passkey opens the Barmajiyat page
+  - id: passkey-in-place
+    title: The Passkey link opens the system sheet on the MTB3A screen (related origins), and a cancel says nothing
+    tier: secondary
+    manual: true
+    tickets: [BAR-58, BAR-59]
+    steps:
+      - On a device with a Barmajiyat passkey, open Sign in and press Passkey
+      - Choose the passkey in the system sheet
+      - Close the system sheet instead, and press Passkey again, and close it again
+    expect:
+      - The sheet opens without leaving the page (Chrome, Edge, Safari 18 and later)
+      - A passkey with a linked account signs in; with none, the link or start screens open
+      - A cancel shows no error, the line "Try your older MTB3A passkey" appears once, and after two cancels the email field has the focus
+      - Where the browser does not honour related origins, the Barmajiyat page opens instead
+    # Real devices only (BAR-62 owns the matrix); the unit and integration tests mock the sheet.
+  - id: passkey-offer
+    title: After a sign-in the passkey card shows once, never when a Barmajiyat passkey exists, and Not now hides it
+    tier: secondary
+    manual: true
+    tickets: [BAR-77]
+    steps:
+      - Sign in with Barmajiyat on a device that can hold a passkey, with an account that has no Barmajiyat passkey
+      - Look at Home
+      - Press Not now, and reload
+      - Add a passkey on the Barmajiyat page for the same account, and open Home again
+    expect:
+      - The Add a passkey card shows on Home, never full screen and never during a failed sign-in
+      - Not now hides it for 30 days; after the third Not now it never comes back
+      - With a Barmajiyat passkey on the account the card does not show, on any device
+    # Needs the real passkey service (count by uid) and a real authenticator; server rules are server/src/__tests__/routes-passkey-offer.test.ts,
+    # the card is src/hosted/components/__tests__/PasskeySuggestion.test.tsx.
+  - id: passkey-door-flag
+    title: Turning the passkey door off hides the Passkey link and sign-in goes on by the other ways
+    tier: secondary
+    manual: true
+    tickets: [BAR-77, BAR-61]
+    steps:
+      - Set the passkey service flag passkeyDoor to false and wait a minute
+      - Open Sign in
+      - Set it back to true and wait a minute
+    expect:
+      - The Passkey link is gone while the email form, Continue with Barmajiyat and Malafat stay
+      - The link is back a minute after the flag is on
+    # The flag is the passkey service's config/flags.passkeyDoor; the portal reads it through GET /v1/self-service (60 s cache).
+

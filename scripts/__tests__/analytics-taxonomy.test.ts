@@ -438,6 +438,28 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.212.0': '29c74b3f02a43da2dbc875a826b2eb8bcd8240130a9b871c98654db3d578cd8c',
   // MUT-1956 round 2 (S4): document_issue_refused and its sibling code lists gain customer_or_skip_required (422 CUSTOMER_OR_SKIP_REQUIRED). The phone's fixture must carry the same bytes.
   '2.213.0': 'd33e3018924a0bed1b44f1cc76efb105577cfe75a0b153f0f669203314417e7d',
+  // MUT-1955 (epic MUT-566, pick B+C): document_currency_changed (from_kind, to_kind, via, doc_type) and document_currency_locked_shown (source, doc_type) on the portal and the phone; document_issued gains currency_chosen. The phone's fixture must carry the same bytes.
+  '2.214.0': 'f4623cc5925a767689dd3c27ba601b5d7369d9a26feaca07c52d4e8718f46a1e',
+  // MUT-2236 (epic MUT-2232, ADR-708): agent_expense_reviewed (confirm, confirm_all, delete; count) and home_review_group_opened gains group agent and the phone as an emitter.
+  '2.215.0': '7d3be1afbe40f46b498bf173968110660f44e28a4da72867e6109479e0debef7',
+  // BAR-77 (ADR-720, ADR-721): passkey_offer_shown, passkey_offer_accepted, passkey_offer_dismissed (portal); serverEvents signed_in (method, platform), passkey_sign_in_success, passkey_sign_in_cancelled, passkey_sign_in_unfinished, passkey_fallback_used.
+  '2.216.0': '2d1e8391da7a6aa19e0e7d841a8a9819a39da6f9572aa0e0d6037eaf3712ccd3',
+  // BAR-76 (epic BAR-37): plan_cap_reached gains place (new_profile_row, plan_change) and plan_upgrade_chosen gains place (new_profile_row): the business count by plan. Portal only.
+  '2.217.0': 'd27c56117e23f712f9d613af4dba971543449f8fdfa50be67bb6ba256515a939',
+  // BAR-69 (epic BAR-37): team_access_lost (trigger refused | background) on the portal and the phone. The phone's fixture must carry the same bytes.
+  '2.218.0': 'fe060d76fdf8d329f1ac1affa250c61ef0101aed5ca46051189a4feb66319e73',
+  // BAR-85 (epic BAR-37): serverEvents team_change_confirmed (method) and team_change_confirm_cancelled; no client sends them.
+  '2.219.0': '41484d8d7e5d90c6211b39df8bddf711f762e9d1cfd01245b1cd425701ede653',
+  // MUT-2318 (epic MUT-2316, ADR-724): sign_in_method_chosen (method, again) and signup_submitted (marketing_opt_in) on the portal and the phone; serverEvents marketing_email_consent_changed (choice, source, surface). The phone's fixture must carry the same bytes.
+  '2.220.0': '35d793e4878fa877c80991461f4f4f048a0d2caf6bf7808d9e549014189509ac',
+  // MUT-2322 (epic MUT-2321): serverEvents collection_sequence_started (trigger), collection_sequence_paused (reason), collection_sequence_resumed (by), collection_sequence_ended (reason, stage_reached), collection_step_sent (stage, channel, days_late_bucket, is_manual_remind), collection_attempt_logged (channel); home_card_shown and home_card_tapped gain type collection_step_due. The phone's fixture must carry the same bytes.
+  '2.221.0': 'edef6d0fd91860be26cf829b41c5a3bb64b141b1cf5d5e1b83b048112f5b68d4',
+  // MUT-2323 (epic MUT-2321): serverEvents collection_case_ready, collection_case_acted, collection_case_dismissed (days), collection_evidence_added (kind); home_card_shown and home_card_tapped gain type collection_case_ready. The phone's fixture must carry the same bytes.
+  '2.222.0': 'fa8c38c896f22e1cfd12d2e45388a37b220f8106f1e1bfbb8c6aa51773b41761',
+  // MUT-2333 (epic MUT-2321): serverEvents collection_case_exported (evidence_bucket, language) and collection_letter_printed (stage, language); no client sends them.
+  '2.223.0': '7e67d7cfa0a983ac3543b0c51347ce6db803181b7d7c87b5ad229ebf7590f65d',
+  // MUT-2314 (epic MUT-2310): current_profile_switched (source, profile_kind, visible_profiles), profile_tag_tapped (page, profile_kind), intake_profile_picked (flow, differs_from_current, profile_kind), phone only; page_profile_switched is retired with ONE_PROFILE on. The phone's fixture must carry the same bytes (MUT-2312).
+  '2.224.0': 'fe4799f3b7fb414eb0375d5253e4dd82f6b0b39b64ea107d0a8b9224d65f24b1',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -636,6 +658,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       app_first_opened: ['ios', 'android'],
       quick_surface_opened: ['ios', 'android'],
       portal_opened: ['portal'],
+      sign_in_method_chosen: ['portal', 'ios', 'android'],
+      signup_submitted: ['portal', 'ios', 'android'],
       analytics_opted_in: ['portal', 'ios', 'android'],
       analytics_opted_out: ['portal', 'ios', 'android'],
       client_created: ['ios', 'android'],
@@ -646,6 +670,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       special_sheet_opened: ['ios', 'android'],
       // MUT-1537 (contract 2.60.0): the MUT-1530 navigation round.
       page_profile_switched: ['ios', 'android'],
+      current_profile_switched: ['ios', 'android'],
+      profile_tag_tapped: ['ios', 'android'],
+      intake_profile_picked: ['ios', 'android'],
       entries_sheet_opened: ['ios', 'android'],
       business_profile_prompt_action: ['ios', 'android'],
       invoice_inbox_opened: ['ios', 'android'],
@@ -659,7 +686,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       document_next_step_taken: ['portal', 'ios', 'android'],
       document_chain_opened: ['portal', 'ios', 'android'],
       // MUT-2135 (contract 2.184.0): a Home review group opened.
-      home_review_group_opened: ['portal'],
+      home_review_group_opened: ['portal', 'ios', 'android'],
       // MUT-2121 (contract 2.183.0): the default profile and Hide Personal.
       personal_hidden: ['portal', 'ios', 'android'],
       personal_shown: ['portal', 'ios', 'android'],
@@ -686,6 +713,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       review_opened: ['portal', 'ios', 'android'],
       review_item_opened: ['portal', 'ios', 'android'],
       review_also_in_opened: ['portal', 'ios', 'android'],
+      agent_expense_reviewed: ['portal', 'ios', 'android'],
       review_item_confirmed: ['portal', 'ios', 'android'],
       review_item_rerouted: ['portal', 'ios', 'android'],
       review_item_dismissed: ['portal', 'ios', 'android'],
@@ -752,6 +780,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       payment_account_picked: ['portal', 'ios', 'android'],
       client_manager_set: ['portal'],
       team_access_granted: ['portal'],
+      // BAR-69 (2.218.0): the removed-from-team screen on the portal and the phone.
+      team_access_lost: ['portal', 'ios', 'android'],
       client_manager_reassigned: ['portal'],
       accountant_entry_recorded: ['portal', 'ios', 'android'],
       accountant_entry_amended: ['portal', 'ios', 'android'],
@@ -878,6 +908,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       document_issue_refused: ['portal', 'ios', 'android'],
       // MUT-667 (contract 2.138.0): the person's own exchange rate saved in the issue drawer.
       fx_rate_overridden: ['portal', 'ios', 'android'],
+      // MUT-1955 (contract 2.214.0): the currency chosen on the document itself, and a locked one's line.
+      document_currency_changed: ['portal', 'ios', 'android'],
+      document_currency_locked_shown: ['portal', 'ios', 'android'],
       receipt_filed: ['portal', 'ios', 'android'],
       uniform_file_downloaded: ['portal'],
       accountant_messages_pill_tapped: ['portal'],
@@ -1013,6 +1046,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-582: the partner funnel (the link page is the portal's; the rest follow on the phone with MUT-584).
       partner_link_opened: ['portal'],
       partner_signup_attributed: ['portal', 'ios', 'android'],
+      // BAR-77 (ADR-721 P4): the Add a passkey card on Home.
+      passkey_offer_shown: ['portal'],
+      passkey_offer_accepted: ['portal'],
+      passkey_offer_dismissed: ['portal'],
       // MUT-2006, MUT-2274 (epic MUT-2005): reminders and the ways to pay they carry.
       customer_reminder_sent: ['portal', 'ios', 'android'],
       pay_methods_changed: ['portal', 'ios', 'android'],
@@ -1126,8 +1163,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
   it('2.14.0: the plan ladder (MUT-705), the gift (MUT-733), changing plan (MUT-734) and the first-run choice (MUT-737); never an amount', () => {
     const shape = (event: string) =>
       Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, p.type === 'enum' ? p.values : p.type]));
-    expect(shape('plan_upgrade_chosen')).toEqual({ from: ['starter', 'solo', 'business', 'firm', 'freelancer'], to: ['solo', 'business', 'firm'] });
-    expect(shape('plan_cap_reached')).toEqual({ limit: ['documents', 'scans', 'businesses', 'partners', 'tax_authority', 'members'], plan: ['starter', 'solo', 'business', 'firm'] });
+    // BAR-76 (2.217.0): `place` on both, for the business count by plan.
+    expect(shape('plan_upgrade_chosen')).toEqual({ from: ['starter', 'solo', 'business', 'firm', 'freelancer'], to: ['solo', 'business', 'firm'], place: ['new_profile_row'] });
+    expect(shape('plan_cap_reached')).toEqual({ limit: ['documents', 'scans', 'businesses', 'partners', 'tax_authority', 'members'], plan: ['starter', 'solo', 'business', 'firm'], place: ['new_profile_row', 'plan_change'] });
     expect(shape('plan_gift_shown')).toEqual({ limit: ['documents', 'scans'] });
     expect(shape('plan_change_confirmed')).toEqual({ from: ['solo', 'business', 'firm', 'freelancer', 'starter'], to: ['starter', 'solo', 'business', 'firm'], kind: ['upgrade', 'downgrade', 'to_starter'] });
     expect(shape('plan_change_undone')).toEqual({});
@@ -1171,6 +1209,17 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(contract.events?.ai_consent_answered?.emitters).toEqual(['portal', 'ios', 'android']);
   });
 
+  it('2.224.0: the one current profile events are phone-only and carry closed lists and a count, never a profile name or id (MUT-2314)', () => {
+    const props = (name: string) => Object.keys(contract.events?.[name]?.properties ?? {}).sort();
+    for (const name of ['current_profile_switched', 'profile_tag_tapped', 'intake_profile_picked']) expect(contract.events?.[name]?.emitters).toEqual(['ios', 'android']);
+    expect(props('current_profile_switched')).toEqual(['profile_kind', 'source', 'visible_profiles']);
+    expect(props('profile_tag_tapped')).toEqual(['page', 'profile_kind']);
+    expect(props('intake_profile_picked')).toEqual(['differs_from_current', 'flow', 'profile_kind']);
+    expect(contract.events?.current_profile_switched?.properties?.source?.values).toEqual(['account', 'push', 'link', 'fallback']);
+    expect(contract.events?.intake_profile_picked?.properties?.flow?.values).toEqual(['capture', 'record_sheet', 'share', 'invoice', 'move']);
+    expect(contract.events?.page_profile_switched?.description).toContain('Retired with ONE_PROFILE on');
+  });
+
   it('is pinned under its version, so a content change needs a version bump (R2)', () => {
     const version = contract.version as string;
     expect(PINNED_VERSIONS[version]).toBe(createHash('sha256').update(raw).digest('hex'));
@@ -1205,6 +1254,8 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
       cash_limit_warned: 'boolean',
       // MUT-667 (2.138.0): a document in a foreign currency, and whose rate it took.
       currency_kind: ['base', 'foreign'],
+      // MUT-1955 (2.214.0): the person changed the currency before issuing.
+      currency_chosen: 'boolean',
       rate_source: ['official', 'issuer'],
       // MUT-1866 (2.139.0): export at 0% VAT.
       vat_treatment: ['standard', 'zero_rated_export'],
@@ -1253,6 +1304,8 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
     expect(shape('document_issue_refused').doc_type).toEqual(DOC_TYPES);
     expect(shape('document_issue_refused').currency_kind).toEqual(['base', 'foreign']);
     expect(shape('fx_rate_overridden')).toEqual({ currency_kind: ['foreign'], direction: ['up', 'down', 'none'], far: 'boolean' });
+    expect(shape('document_currency_changed')).toEqual({ from_kind: ['base', 'foreign'], to_kind: ['base', 'foreign'], via: ['menu', 'offer'], doc_type: ['tax_invoice', 'tax_invoice_receipt', 'receipt', 'payment_request', 'quote'] });
+    expect(shape('document_currency_locked_shown')).toEqual({ source: ['income', 'owed', 'original', 'quote'], doc_type: ['tax_invoice', 'tax_invoice_receipt', 'receipt', 'credit_note', 'payment_request', 'quote'] });
     expect(shape('document_issue_refused').code).toContain('allocation_number_required');
     expect((shape('document_issue_refused').code as string[]).at(-1)).toBe('other');
     expect(shape('receipt_filed')).toEqual({ to: ['review', 'expense'] });

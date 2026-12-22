@@ -199,6 +199,7 @@
         "openErr": "הקובץ לא נפתח"
       },
       "priceList": {
+        "otherCurrencies": "מטבעות אחרים",
         "title": "מחירון",
         "noName": "אין שם ב{language}",
         "lang": {
@@ -616,6 +617,9 @@
       "reload": "טעינה מחדש"
     },
     "auth": {
+      "method": { "code": "קוד בדוא״ל", "passkey": "מפתח גישה" },
+      "otherWay": "דרך אחרת",
+      "changeEmail": "שינוי",
       "checking": "בודקים את ההתחברות",
       "title": "התחברות",
       "email": "דוא״ל",
@@ -657,7 +661,10 @@
       "signOut": "התנתקות",
       "signOutFailed": "לא ניתן להתנתק. בדקו את החיבור ונסו שוב.",
       "changePassword": "שינוי סיסמה",
-      "lostAccess": "אין עוד גישה אל {profile}.",
+      "removedFromTeam": {
+        "title": "כבר לא בצוות של {biz}",
+        "switch": "החלפת פרופיל"
+      },
       "forgot": "לא זוכרים את הסיסמה?",
       "create": {
         "lead": "אין חשבון?",
@@ -763,6 +770,7 @@
       "rule": "בין {min} ל-{max} תווים.",
       "tooShort": "נדרשים לפחות {min} תווים.",
       "tooLong": "עד {max} תווים.",
+      "common": "יש לבחור סיסמה פחות נפוצה.",
       "submit": "שמירה והתחברות",
       "saving": "נשמר…",
       "signingIn": "מתחברים…",
@@ -851,6 +859,8 @@
           "personal": "אישי",
           "member": "חבר צוות"
         },
+        "noAccess": "ללא גישה ב-MTB3A",
+        "unnamed": "פרופיל עסקי",
         "firm": "צוות"
       },
       "attention": "תשובה חדשה"
@@ -3040,6 +3050,7 @@
         "title": "החודש הזה",
         "documents": "{used} מתוך {cap} מסמכים",
         "scans": "{used} מתוך {cap} סריקות",
+        "businesses": "{used} מתוך {cap} עסקים",
         "thisMonth": "{usage} החודש",
         "resets": "מתאפס ב-{date}",
         "documentsLeft": {
@@ -3174,6 +3185,11 @@
           "changed": "הסכום עודכן",
           "chooseBusinesses": "בחירת העסקים שיישארו פעילים",
           "failed": "לא הצלחנו לשנות את המסלול"
+        },
+        "businessesOwned": {
+          "one": "יש לך עסק אחד",
+          "two": "יש לך {count} עסקים",
+          "other": "יש לך {count} עסקים"
         }
       },
       "accountantTrial": {
@@ -3231,6 +3247,9 @@
       "lead": "הזינו את כתובת הדוא״ל.",
       "termsLink": "קריאת התנאים",
       "submit": "הבא",
+      "agree": { "terms": "הסכמה לתנאי השימוש ולמדיניות הפרטיות", "marketing": "הסכמה לקבלת דוא״ל שיווקי", "privacyName": "מדיניות הפרטיות" },
+      "optional": "אופציונלי",
+      "termsRequired": "סמנו הסכמה לתנאי השימוש ולמדיניות הפרטיות.",
       "sent": {
         "title": "בדיקת הדוא״ל",
         "body": "שלחנו קישור אל {email}. פתחו אותו תוך 24 שעות."
@@ -3654,12 +3673,22 @@
       "wants": "מבקש להתחבר לחשבון MTB3A.",
       "trust": {
         "VERIFIED": "זה Claude של Anthropic.",
-        "LOOPBACK": "זו אפליקציה במכשיר המקומי, כמו Claude Code.",
-        "UNVERIFIED": "לא הצלחנו לאמת את האפליקציה הזו. לאשר רק אם החיבור הזה הופעל ביוזמה אישית. היא תחזיר אל"
+        "LOOPBACK": "זו אפליקציה במכשיר המקומי, כמו Claude Code."
       },
-      "scope": {
-        "read": "צפייה בפרופילים, בלקוחות, בקטגוריות, בספקים ובהוצאות",
-        "write": "הוספת הוצאות לתיבת הנכנסות או לפרופיל שנבחר, לאחר אישור בצ׳אט"
+      "access": "הרשאה",
+      "choice": {
+        "read": "קריאה בלבד",
+        "readLine": "רואה את הפרופילים, הלקוחות, הקטגוריות, הספקים וההוצאות",
+        "write": "קריאה והוספה",
+        "writeLine": "מוסיף הוצאות לבדיקה"
+      },
+      "unverified": {
+        "title": "אפליקציה שלא אומתה",
+        "line": "לא הצלחנו לאמת את האפליקציה.",
+        "returnsTo": "מחזירה אל {host}",
+        "ask": "האם החיבור הזה התחיל ביוזמתך?",
+        "no": "לא, ביטול",
+        "yes": "כן, הבא"
       },
       "allow": "אישור",
       "deny": "דחייה",
@@ -5092,6 +5121,61 @@
         }
       }
     },
+      "barmajiyat": {
+        "title": "Barmajiyat",
+        "button": "המשך עם Barmajiyat",
+        "or": "או עם החשבון שלכם ב-MTB3A",
+        "back": "חזרה להתחברות",
+        "submit": "קישור",
+        "quiet": {
+          "passkey": "מפתח גישה",
+          "olderPasskey": "נסו את מפתח הגישה הישן של MTB3A",
+          "malafat": "Malafat"
+        },
+        "choice": {
+          "title": "המשך אל MTB3A",
+          "start": "התחלה ב-MTB3A",
+          "have": "כבר יש לי חשבון ב-MTB3A"
+        },
+        "link": {
+          "title": "קישור החשבון ב-MTB3A",
+          "sendCode": "שליחת קוד",
+          "usePassword": "להשתמש בסיסמה במקום",
+          "email": "הדוא״ל ב-MTB3A",
+          "password": "הסיסמה ב-MTB3A",
+          "none": "אין לי חשבון ב-MTB3A"
+        },
+        "code": {
+          "title": "הזינו את הקוד",
+          "label": "קוד",
+          "resend": "שליחה חוזרת",
+          "again": "שליחה חוזרת בעוד {seconds} שנ׳"
+        },
+        "passkey": {
+          "title": "הוספת מפתח גישה",
+          "add": "הוספת מפתח גישה",
+          "later": "לא עכשיו"
+        },
+        "passkeys": {
+          "old": "MTB3A (ישן)",
+          "linked": "מקושר",
+          "manage": "ניהול"
+        },
+        "error": {
+          "cancelled": "ההתחברות בוטלה.",
+          "failed": "ההתחברות עם Barmajiyat לא הושלמה. נסו שוב.",
+          "state_invalid": "תוקף ההתחברות פג. התחילו מחדש.",
+          "unreachable": "אין חיבור ל-MTB3A. בדקו את החיבור ונסו שוב.",
+          "rateLimited": "יותר מדי ניסיונות. נסו שוב מאוחר יותר.",
+          "wrongPassword": "סיסמה שגויה",
+          "alreadyLinked": "הכתובת הזו כבר מקושרת",
+          "invalidEmail": "הזינו כתובת דוא״ל תקינה.",
+          "codeWrong": "קוד שגוי",
+          "codeExpired": "תוקף הקוד פג",
+          "codeLocked": "יותר מדי קודים שגויים. נסו שוב מאוחר יותר.",
+          "codeCooldown": "קוד נשלח זה עתה. המתינו רגע."
+        }
+      },
     "malafatSignIn": {
       "button": "התחברות עם Malafat",
       "officeTitle": "העסק ב-Malafat",
@@ -5862,6 +5946,23 @@
       "issueAs": "הפקת {type}",
       "failed": "אירעה תקלה אצלנו. נסו שוב: המסמך לא יופק פעמיים.",
       "openSetup": "פתיחת הגדרות החשבוניות",
+      "currency": {
+        "label": "מטבע",
+        "locked": {
+          "income": "מטבע ההכנסה",
+          "owed": "מטבע הסכום לגבייה",
+          "original": "מטבע המסמך המקורי",
+          "quote": "מטבע הצעת המחיר"
+        },
+        "lockedTip": {
+          "income": "המסמך מופק במטבע ההכנסה.",
+          "owed": "המסמך מופק במטבע הסכום לגבייה.",
+          "original": "המסמך מופק במטבע המסמך המקורי.",
+          "quote": "המסמך מופק במטבע הצעת המחיר."
+        },
+        "offer": "להפיק ב-{code}?",
+        "priceDecimals": "עד {digits} ספרות אחרי הנקודה ב-{code}."
+      },
       "fx": {
         "currency": "מטבע",
         "shekelEquivalent": "שווי בשקלים",
@@ -9234,6 +9335,13 @@
       "none": "—"
     },
     "review": {
+      "agent": {
+        "group": "הוצאות מ-{app}",
+        "confirm": "אישור",
+        "confirmAll": "אישור הכול",
+        "deleteAsk": "למחוק את ההוצאה?",
+        "confirmed": { "one": "הוצאה אחת אושרה", "two": "שתי הוצאות אושרו", "other": "{count} הוצאות אושרו" }
+      },
         "title": "לבדיקה",
         "tab": "לבדיקה",
         "tabCount": "לבדיקה · {count}",
@@ -9529,6 +9637,8 @@
         "FORMAL": "רשמי"
       },
       "pages": {
+        "one": "עמוד אחד",
+        "two": "שני עמודים",
         "other": "{count} עמודים"
       }
     },

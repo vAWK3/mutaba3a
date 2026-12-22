@@ -10,6 +10,7 @@ import { COMEBACK_STAGES, comebackPlanOf, comebackRefusalOf, comebackStageOf, ty
 import { comebackFactsOf } from './comeback-read.js';
 import type { OfferEntry } from './offer.js';
 import type { PlanName } from './plans.js';
+import { marketingEmailOf } from '../consent/marketing-email.js';
 
 /**
  * MUT-534 (plan D10–D13, ADR-243): the come-back mail. Once a day (Cloud Scheduler, `POST /jobs/v1/billing/comeback-mail`,
@@ -180,7 +181,8 @@ async function skipReason(options: ComebackRunOptions, candidate: ComebackCandid
   if (!offer) return 'no-offer';
   if (offer.firstMonth[candidate.currency] === null) return 'no-price';
   if (await store.email.isSuppressed(normalizeEmail(candidate.email))) return 'suppressed';
-  if ((await store.users.getById(candidate.userId))?.offerMail === 'OFF') return 'opted-out';
+  // MUT-2318 (ADR-724): the offer is marketing mail; only a yes to marketing_email lets it go (no answer is off).
+  if (!(await marketingEmailOf(store, candidate.userId))) return 'opted-out';
   if ((await options.stripe.paidInvoices(candidate.stripeSubscriptionId)) < 1) return 'never-paid';
   return null;
 }

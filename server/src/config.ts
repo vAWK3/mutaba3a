@@ -1,5 +1,6 @@
 import { parseLiveJurisdictions } from './issuing/jurisdictions.js';
 import { BOI_RATES_DEFAULT_URL } from './jurisdictions/index.js';
+import { unreviewedCollectionCountries } from './collections/review.js';
 import { isIP } from 'node:net';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { webauthnConfigOf } from './auth/webauthn.js';
@@ -229,6 +230,12 @@ const envSchema = z.object({
    * address is TD-213's abuse case). Off: webmail and unverified domains wait for review, as before.
    */
   OPEN_SIGNUP: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-2318 (epic MUT-2316, ADR-724): the email-first sign-in and the sign-up screen with its terms and marketing boxes
+   * (portal MUT-2319, phone MUT-2320), published as `emailFirstSignIn` on GET /v1/self-service. Recording the boxes'
+   * answers never depends on it. Only "true" turns it on.
+   */
+  EMAIL_FIRST_SIGN_IN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-1044 (ADR-378): the phone's Create an account. Only exactly "true" turns it on: a create ask (a `partnerCode` on
    * POST /v1/device-sign-in-codes) mails an address with no account a code, and signing in with it creates the account,
@@ -528,6 +535,19 @@ const envSchema = z.object({
    */
   BUSINESS_TERMS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-2305 / MUT-1956 (CUSTOMER_FIRST_STRICT, ADR-712): the S4 refusal. On, an issue of a receipt (or an invoice-receipt from a Received) with
+   * neither a customerId nor skipCustomer (and no appliesToDocumentId) is 422 VALIDATION_FAILED, reason CUSTOMER_OR_SKIP_REQUIRED. Off (the default,
+   * and production until the phone min-build floors reach 50): that bare request issues as in api-v0.37.0. The portal and the phone always send a customer or Skip.
+   */
+  CUSTOMER_FIRST_STRICT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1322 (WITHHOLDING_TAX, ADR-705, phone 0.14.0 gate): withholding tax (ניכוי במקור) on a payment or receipt: the control on Record payment
+   * and issue, and the withholding report. On, /v1/me names `withholding_tax` and the portal and the phone show them; `withholding` input is
+   * accepted. Off (the default): both clients hide them (a missing name reads as off) and a request that carries `withholding` answers 422
+   * VALIDATION_FAILED (details.reason WITHHOLDING_UNAVAILABLE, field `withholding`). Reading what was already recorded is never gated.
+   */
+  WITHHOLDING_TAX: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): the phone's business Home. On, /v1/me names `business_home` and
    * GET /v1/profiles/{profileId}/home answers; off (the default), that route is 404 and the apps keep today's bar.
    */
@@ -633,6 +653,19 @@ const envSchema = z.object({
   IQR_READER: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-2274 (epic MUT-2005): ways to pay on the customer's statement link. Off (the default): `how_to_pay` is in /v1/me only for a person with the operator's `how_to_pay` grant, the routes answer 404 for everyone else, and the public statement page carries no `pay`. */
   HOW_TO_PAY: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-2322 (epic MUT-2321): Collections (sequences, steps through Remind, the contact log, the daily run). Off (the
+   * default): `collections` is absent from /v1/me, its routes and the job answer 404, Home shows no step. An environment
+   * flag only (never a per-person grant). Production refuses it while a country's collection rules are unreviewed
+   * (MUT-2326, `reviewed.on` in the pack); dev, test, staging and QA may turn it on.
+   */
+  COLLECTIONS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-2314 (epic MUT-2310, ADR-726): the phone keeps one app-wide current profile (switched on the Account page, shown
+   * as a top-bar tag). On, /v1/me names `one_profile`. Off (the default): the phone keeps ADR-487's per-page profiles.
+   * No route, no migration; turn on only with the phone build that has MUT-2313.
+   */
+  ONE_PROFILE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-1662 (epic MUT-1401, ADR-537): Won't be paid (`/v1/receivables/{id}/write-off`, `undo-write-off`, `written-off`, the
    * Books check's R14, `write_off` in /v1/me features). On (the default); `false` makes the routes answer 404 before
@@ -860,6 +893,43 @@ const envSchema = z.object({
    * on; Malafat's side must list this server's callback in MTB3A_SIGN_IN_REDIRECT_URIS (MAL-1539).
    */
   MALAFAT_SIGN_IN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** BAR-38 (ADR-541): the Barmajiyat Identity project whose ID tokens are accepted (`barmajiyat-identity`). Unset = Sign in with Barmajiyat is off. */
+  IDENTITY_PROJECT_ID: z.string().min(1).max(64).optional(),
+  /**
+   * BAR-77 (ADR-720, ADR-721): the passkey service (`barmajiyat-platform/services/passkey`) and this server's key in its list
+   * (`mtb3a.<secret>`). Both set = on: /v1/me says `identity.passkeys` (so the offer never shows when one exists) and the
+   * sign-in doors read the kill switch (`GET /v1/config`). Unset = the offer is hidden for linked accounts and the door stays on.
+   */
+  PASSKEY_SERVICE_URL: z.string().url().optional(),
+  PASSKEY_SERVICE_SECRET: z.string().min(16).optional(),
+  /**
+   * BAR-78 (BAR-46, ADR-711 d3): the Team service (`barmajiyat-platform/services/team`) and this server's key in its list
+   * (`mtb3a.<secret>`). TEAM_RECONCILER_ENABLED turns on the 5-minute MIRROR reconciler job (POST /jobs/v1/team-reconcile);
+   * off (the default) it answers 404. On needs both of the others.
+   */
+  TEAM_RECONCILER_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * BAR-69 (ADR-711 d10): /v1/me's profile list follows the Team service for a person linked to Identity: removed from a
+   * TEAM business = gone within a minute, a TEAM business without an MTB3A role listed as `teamNoAccess`. Off (the
+   * default) = the list is MTB3A's own. On needs TEAM_SERVICE_URL and TEAM_SERVICE_SECRET.
+   */
+  TEAM_PROFILE_LIST: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * BAR-85 (decision A): team changes from MTB3A are confirmed on the Barmajiyat page first (`mode=confirm`, BAR-84), then
+   * made with the Team service's two keys (POST /v1/team/*). Off (the default) = those routes answer 404. On needs
+   * TEAM_SERVICE_URL, TEAM_SERVICE_SECRET, IDENTITY_PROJECT_ID and IDENTITY_RETURN_URL (the portal's exact `/identity/return`
+   * entry in the page's allowlist). TEAM_CONFIRM_STRONG (BAR-51): also demand a passkey or the page's `second_factor` claim;
+   * leave off until the page can put that claim in the token for the email code.
+   */
+  TEAM_CONFIRM: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  TEAM_CONFIRM_STRONG: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  IDENTITY_PAGE_ORIGIN: z.string().url().default('https://id.brmajiyat.com'),
+  IDENTITY_RETURN_URL: z.string().url().optional(),
+  TEAM_SERVICE_URL: z.string().url().optional(),
+  TEAM_SERVICE_SECRET: z.string().min(16).optional(),
+  /** BAR-38/BAR-45: the email-code service (mailbox proof of a link). Both set = on; unset = the link falls back to a fresh Identity sign-in. */
+  EMAIL_CODE_URL: z.string().url().optional(),
+  EMAIL_CODE_SECRET: z.string().min(16).optional(),
   /** MUT-595: a firm's own Malafat origin, `{slug}` for its address. A local tenant host in dev. */
   MALAFAT_ORIGIN_TEMPLATE: z
     .string()
@@ -1180,6 +1250,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   receiptReadingConfig(config);
   issuingSignerConfig(config);
+  collectionsConfig(config);
   if (config.QA_MAX_OWNED_PROFILES !== undefined && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging')) {
     throw new ConfigError(`Invalid configuration:\n  QA_MAX_OWNED_PROFILES: the profile cap override is for the dev server and local QA only, never ${config.NODE_ENV}`);
   }
@@ -1196,6 +1267,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     }
   }
   return { ...config, ...attachments, SENTRY_ENVIRONMENT: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, ...mailConfig(config), TURNSTILE_SECRET: turnstileSecret(config), EMAIL_DOMAIN_CHECKER: domainChecker(config) };
+}
+
+/** MUT-2322 (the MUT-2326 gate): production runs Collections only once a lawyer has reviewed each country's rules and wording. */
+export function collectionsConfig(config: Pick<z.infer<typeof envSchema>, 'COLLECTIONS' | 'NODE_ENV'>, unreviewed: () => string[] = unreviewedCollectionCountries): void {
+  if (!config.COLLECTIONS || config.NODE_ENV !== 'production') return;
+  const pending = unreviewed();
+  if (pending.length > 0) {
+    throw new ConfigError(`Invalid configuration:\n  COLLECTIONS: the collection rules and wording for ${pending.join(', ')} wait for the lawyer's review (MUT-2326; set reviewed.on in the jurisdiction pack); keep COLLECTIONS=false in production until then`);
+  }
 }
 
 /** MUT-641 (ADR-265): production signs only with a real certificate, and a KMS signer has everything it needs. */
@@ -1262,6 +1342,10 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   if (config.CLIENT_IDENTITY && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.PROFILE_PII_KEY) {
     refuse('PROFILE_PII_KEY', `business profiles' ID numbers need their own key on ${config.NODE_ENV}`);
   }
+  if (Boolean(config.PASSKEY_SERVICE_URL) !== Boolean(config.PASSKEY_SERVICE_SECRET)) refuse('PASSKEY_SERVICE_URL', 'the passkey service needs both PASSKEY_SERVICE_URL and PASSKEY_SERVICE_SECRET, or neither');
+  if (config.TEAM_RECONCILER_ENABLED && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET)) refuse('TEAM_RECONCILER_ENABLED', 'the reconciler needs TEAM_SERVICE_URL and TEAM_SERVICE_SECRET');
+  if (config.TEAM_PROFILE_LIST && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET)) refuse('TEAM_PROFILE_LIST', 'the Team profile list needs TEAM_SERVICE_URL and TEAM_SERVICE_SECRET');
+  if (config.TEAM_CONFIRM && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET && config.IDENTITY_PROJECT_ID && config.IDENTITY_RETURN_URL)) refuse('TEAM_CONFIRM', 'team changes need TEAM_SERVICE_URL, TEAM_SERVICE_SECRET, IDENTITY_PROJECT_ID and IDENTITY_RETURN_URL');
   if (config.ONE_BUSINESS_IDENTITY && !config.CLIENT_IDENTITY) refuse('ONE_BUSINESS_IDENTITY', 'Business details own the identity: turn CLIENT_IDENTITY on first');
   if (config.FORM_101 && !config.PAYROLL) refuse('FORM_101', 'Form 101 lives inside payroll: turn PAYROLL on first');
   if (config.FORM_101_SIGNER === 'inApp' && !config.FORM_101_SIGNER_A) refuse('FORM_101_SIGNER', 'signing in the app waits for the Tax Authority: turn FORM_101_SIGNER_A on first');

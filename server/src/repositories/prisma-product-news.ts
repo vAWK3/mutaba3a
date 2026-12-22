@@ -1,6 +1,5 @@
 import type { Prisma, PrismaClient, ProductNewsIssue } from '@prisma/client';
 import type { ProductNewsIssueRecord, ProductNewsRepository, UserLocale } from './ports.js';
-import { mailPrefsOf } from './ports.js';
 
 /**
  * MUT-1233: the monthly product-news issues on Postgres. Every state change is one conditional statement
@@ -82,11 +81,12 @@ export function prismaProductNews(db: () => PrismaClient): ProductNewsRepository
       const rows = await db().user.findMany({
         // The mail is for owners: an accountant (an accepted grant, ended or not, or an approved provisioner) has their own news.
         where: { status: 'ACTIVE', closeRequestedAt: null, accountantGrants: { none: {} }, accountantProvisioningEnabledAt: null, ...(after ? { id: { gt: after } } : {}) },
-        select: { id: true, email: true, locale: true, mailPrefs: true },
+        // MUT-2318 (ADR-724): Product news goes only to a yes to marketing_email; no answer is off.
+        select: { id: true, email: true, locale: true, consentAnswers: { where: { consentId: 'marketing_email' }, select: { choice: true } } },
         orderBy: { id: 'asc' },
         take: limit,
       });
-      return rows.map((p) => ({ userId: p.id, email: p.email, locale: p.locale as UserLocale, optedOut: mailPrefsOf(p.mailPrefs).productNews === 'OFF' }));
+      return rows.map((p) => ({ userId: p.id, email: p.email, locale: p.locale as UserLocale, optedOut: p.consentAnswers[0]?.choice !== 'YES' }));
     },
   };
 }

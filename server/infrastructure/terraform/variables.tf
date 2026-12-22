@@ -684,6 +684,12 @@ variable "open_signup" {
   }
 }
 
+variable "email_first_sign_in" {
+  description = "MUT-2318 (epic MUT-2316, ADR-724): sets EMAIL_FIRST_SIGN_IN=true: GET /v1/self-service answers emailFirstSignIn, so the portal (MUT-2319) and the phone (MUT-2320) show the email-first sign-in and the sign-up screen with its terms and marketing boxes. Recording the boxes' answers does not depend on it. false (default) = the current screens."
+  type        = bool
+  default     = false
+}
+
 variable "device_signup" {
   description = "MUT-1044 (ADR-378): sets DEVICE_SIGNUP=true: the phone's Create an account (a /join partner link) mails an address with no account a sign-in code that creates the account, with no Turnstile unless device_signup_captcha (per-network and server-wide budgets, the domain screen and the mailbox proof instead). Needs self_signup_enabled and open_signup (the server refuses to boot otherwise). false (default) = the phone signs in existing accounts only."
   type        = bool
@@ -762,6 +768,18 @@ variable "review_inbox" {
 
 variable "tax_details_required" {
   description = "MUT-1853 (epic MUT-1401, ADR-541): sets TAX_DETAILS_REQUIRED=true: `tax_details_required` in /v1/me features; a business customer is created (or switched to Business) only with its number and gets a tax invoice, invoice-receipt or credit note only with it; a business profile issues only once its tax identity is complete (409 ISSUING_SETUP_INCOMPLETE with TAX_IDENTITY); bookkeepers may remind the owners. Needs the mut1853 migration. false (default) = none of it. Turn on only after MUT-1855..1858 are merged and the phone build with MUT-1857/1858 is live (docs/operations/before-release.md)."
+  type        = bool
+  default     = false
+}
+
+variable "customer_first_strict" {
+  description = "MUT-2305 (MUT-1956, ADR-712): sets CUSTOMER_FIRST_STRICT=true: an issue of a receipt, or an invoice-receipt from a Received, with neither a customer nor skipCustomer is refused (422 CUSTOMER_OR_SKIP_REQUIRED). false (default) = that bare request issues as in api-v0.37.0. Turn on in the same apply that raises ios_min_build and android_min_build to 50, after iOS 0.14.0 is live and Android is at 100% (docs/operations/before-release.md)."
+  type        = bool
+  default     = false
+}
+
+variable "withholding_tax" {
+  description = "MUT-1322 (ADR-705, ADR-710): sets WITHHOLDING_TAX=true: `withholding_tax` in /v1/me features; the portal and the phone show the Withholding tax control on Record payment and the Reports withholding section, and `withholding` input is accepted. false (default) = hidden in both and a request carrying `withholding` answers 422 WITHHOLDING_UNAVAILABLE. Turn on with the API release that has MUT-1322 (docs/operations/before-release.md)."
   type        = bool
   default     = false
 }
@@ -852,6 +870,18 @@ variable "delivery_notes" {
 
 variable "linked_papers" {
   description = "MUT-2175 (epic MUT-2175, ADR-643): sets LINKED_PAPERS=true: bills and expenses carry `linked[]`, issued documents `papers[]`, the paper link routes answer, /v1/me names `linked_papers`. MUT-2176 adds one migration (attachments.issued_document_id). false (default) = the fields are absent and the routes answer 404."
+  type        = bool
+  default     = false
+}
+
+variable "collections" {
+  description = "MUT-2322 (epic MUT-2321): sets COLLECTIONS=true: collection sequences, steps through Remind, the contact log, Home's step card and the daily collections run (its Cloud Scheduler job). false (default). Production refuses to start with it on until MUT-2326's lawyer review is recorded in the jurisdiction pack."
+  type        = bool
+  default     = false
+}
+
+variable "one_profile" {
+  description = "MUT-2314 (epic MUT-2310, ADR-726): sets ONE_PROFILE=true: `one_profile` in /v1/me features; the phone keeps one app-wide current profile, switched on the Account page and shown as a top-bar tag. No route, no migration. false (default) = the phone keeps ADR-487's per-page profiles. Turn on only with the phone build that has MUT-2313 (docs/operations/before-release.md)."
   type        = bool
   default     = false
 }
@@ -1118,6 +1148,12 @@ variable "email_receipts_auto_forward" {
   default     = true
 }
 
+variable "identity_project_id" {
+  description = "BAR-38 (ADR-711 R1): sets IDENTITY_PROJECT_ID: the Firebase project whose ID tokens POST /v1/auth/identity accepts (issuer and audience). Empty (default) = the two identity routes answer 404. Production: barmajiyat-identity."
+  type        = string
+  default     = ""
+}
+
 variable "malafat_sign_in" {
   description = "MUT-595 (ADR-254 D1): sets MALAFAT_SIGN_IN=true: Sign in with Malafat (GET /v1/self-service says malafatSignIn: true; the portal and phone doors show). false (default) = its routes answer 404. Turn on only after Malafat lists this server's callback in MTB3A_SIGN_IN_REDIRECT_URIS and releases it (MAL-1539)."
   type        = bool
@@ -1257,6 +1293,36 @@ variable "mthool_service_token_secret" {
 
 variable "malafat_service_token_secret" {
   description = "MUT-1970 (ADR-557): the id of the EXISTING Secret Manager secret holding Malafat's service token (production: malafat-service-token, created by hand, not by Terraform). Set, it reaches Cloud Run as MALAFAT_SERVICE_TOKEN, opening /partner/v1/MALAFAT/* (the business identity feed). Empty (default) = no token mounted, the Malafat door answers 503 PARTNER_SERVICE_NOT_CONFIGURED."
+  type        = string
+  default     = ""
+}
+
+variable "passkey_service_url" {
+  description = "BAR-77 (ADR-720, ADR-721): the passkey service's base URL (barmajiyat-platform/services/passkey on Cloud Run). With passkey_service_secret it sets PASSKEY_SERVICE_URL: /v1/me says `identity.passkeys` so the passkey offer never shows to an account that has one, and the sign-in doors read the service's kill switch. Empty (default) = neither: the offer is hidden for linked accounts and the door stays on. Needs identity_project_id to matter."
+  type        = string
+  default     = ""
+}
+
+variable "team_reconciler_enabled" {
+  description = "BAR-78 (BAR-46, ADR-711 d3): sets TEAM_RECONCILER_ENABLED=true and creates the 5-minute Cloud Scheduler job that runs POST /jobs/v1/team-reconcile: the Team service's copy of every MIRROR business is brought to MTB3A's memberships. false (default) = the route answers 404 and no job exists. Needs team_service_url and team_service_secret. The scheduler_paused switch still applies."
+  type        = bool
+  default     = false
+}
+
+variable "team_service_url" {
+  description = "BAR-78: the Team service's base URL (barmajiyat-platform/services/team on Cloud Run). Used only with team_reconciler_enabled."
+  type        = string
+  default     = ""
+}
+
+variable "passkey_service_secret" {
+  description = "BAR-77: the id of the EXISTING Secret Manager secret holding this server's key for the passkey service (the raw secret; the service holds its SHA-256 under the app name mtb3a). Created by hand, only referenced here. Empty (default) = no passkey service."
+  type        = string
+  default     = ""
+}
+
+variable "team_service_secret" {
+  description = "BAR-78: the id of the EXISTING Secret Manager secret holding this server's key for the Team service (the raw secret; the service holds its SHA-256 under the app name mtb3a). Created by hand, only referenced here. Used only with team_reconciler_enabled."
   type        = string
   default     = ""
 }

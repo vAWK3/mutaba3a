@@ -1,3 +1,26 @@
+## MUT-2330 (phone self sign-up by email code, server)
+- Server: `server/src/__tests__/routes-device-self-signup-mut2330.test.ts` (code mailed and account made with terms phone/build and marketing IN android, Me terms accepted; unticked OUT; no consent = nothing mailed; DEVICE_SIGNUP closed = plain ask; captcha 403 then 202; network budget 429 CREATE_LIMIT; domain screen 400; per-domain and server-wide caps mail nothing with 202; stale version 409; a known address signs in and records nothing). The partner ask's suites (`routes-device-signup*.test.ts`) unchanged and green.
+- Release-QA: covered by the phone flow `ios.signup.consent` (MUT-2320).
+
+## MUT-2318 (terms and marketing email at sign-up, server)
+- Server: `server/src/__tests__/signup-consent-mut2318.test.ts` (ticked sign-up: check `termsAccepted`, redeem without a terms version, terms + IN + history + event; unticked OUT and Product news off; no consent = older rules, no answer; stale version 409 and no mail; strict block 422; a sent version must be current; an existing account ignores it; doors `emailFirstSignIn`; device code consent and 409; the switch writes settings/portal|ios and a repeat is no change; other categories untouched; mail-off page, offers page and one-click write unsubscribe/email; pilot grant IN, an own OUT kept, a non-pilot grant nothing; the engine leaves marketing_email out and PUT is 404). `store-contract-consents.ts` (history: change, repeat, purge; memory and Prisma). `consent/__tests__/catalog.test.ts` (marketing_email shape, no art without strings). `scripts/__tests__/marketing-consent-backfill-check.test.ts`. Updated: product news, mail prefs, offers, come-back (people need a marketing yes; no answer is off).
+- `test:db` (not run here: no local Postgres): `server/src/repositories/__tests__/migration-mut2318.test.ts` (backfill IN/OUT, idempotent, never overrides, cascade, rollback, schema diff) and the Prisma consents contract; CI runs them.
+- Root: `scripts/__tests__/consent-catalog.test.ts` (catalog 1.5.0 pinned), `scripts/__tests__/analytics-taxonomy.test.ts` (2.220.0 pinned).
+- Release-QA: `portal.setup.terms-carried` and `portal.mailprefs.marketing-consent` are written with the portal screens in MUT-2319 and recorded against this server.
+
+## MUT-2236 (an agent's expenses wait To review)
+- Server: `server/src/__tests__/mcp-pending-review.test.ts` (TO_REVIEW stored; not in Expenses, count=only, totals; To review row and `fromAgent`; no expiry; app expense never waits; MCP filing waits; Confirm, Confirm all, stale, edit keeps waiting, Delete; no MCP tool confirms; bearer cannot confirm; another member cannot). Updated: `mcp-write-tools.test.ts` (reads waiting rows by id), `mcp-write-cap.test.ts`, `routes-review.test.ts` (`fromAgent: 0`).
+- Not run here: `test:db` (Postgres) for the Prisma filters (`expenseWhere` default, Needs receipt SQL, Books check `NOT expense.is`); CI runs it.
+- Portal: `src/hosted/data/__tests__/reviewAgentRows.test.ts`, `src/hosted/pages/__tests__/ReviewAgentExpenses.test.tsx` (group, bare rows, Confirm, Confirm all, Delete asks, events); `src/hosted/local/__tests__/review.test.ts` (`fromAgent: 0`); `scripts/__tests__/analytics-taxonomy.test.ts` (2.215.0 pin, emitters).
+- Release-QA (not run, sprint): `qa/features/portal/review.yaml` `agent-expenses-confirm`, `agent-expenses-delete`, `agent-expenses-home`.
+
+## MUT-1955 (the currency on the document, server + portal)
+- Server: `server/src/__tests__/routes-issuing-document-currency.test.ts` (every money type in USD with no entry; Owed, Received and cheque in USD; foreign card/cheque lines; a quote reads no rate, own rate refused; ENTRY_MISMATCH mismatch=currency; currency outside the rules; `lastCurrency` null then newest, absent from the list).
+- Portal unit: `src/hosted/data/__tests__/documentCurrency.test.ts` (lock sources, control shown, offer rules, labels, refusal match); `priceList.test.ts` (an other-currency item keeps its number).
+- Portal: `src/hosted/components/__tests__/IssueDocumentCurrency.test.tsx` (gate off no control; ILS default with ILS-first list; USD keeps numbers, shows the shekel group, back to ILS; own rate dropped on change; locked owed with label, tap line, event; ENTRY_MISMATCH line; offer take/keep; currency_chosen); `IssuePriceList.test.tsx` (Other currencies heading, price copied); `IssueForeignCurrency.test.tsx` AC11 carries currency_chosen.
+- Analytics: `scripts/__tests__/analytics-taxonomy.test.ts` (2.214.0 pin, the two events' shapes, currency_chosen).
+- Release-QA (not run, sprint): `qa/features/portal/issuing.yaml` `currency-*` with specs in `qa/specs/portal/issuing.spec.ts`; `currency-usd-allocation` and `currency-credit-note-locked` manual.
+
 ## MUT-2264 (technical SEO pass, website)
 - Node: `scripts/prerender/__tests__/seo.test.mjs` (registry-wide hreflang and canonical, lastmod from content dates, font preload, calculators lazy, no visitor-based redirects in `netlify/**`, IndexNow key and docs, speed budget) and the earlier IndexNow, budget and netlify.toml tests; `npm run seo:test`.
 - Vitest: `src/pages/landing/__tests__/linkGraph.test.tsx` (ar, en, he: every sitemap page within 3 clicks, back-links, no link to a missing legal page), `src/pages/landing/site/__tests__/SitePages.test.tsx` (RTL isolation), `refKind.test.ts`, landing analytics, `scripts/__tests__/analytics-taxonomy.test.ts`.
@@ -8,6 +31,7 @@
 - Server unit: `server/src/issuing/__tests__/documents-due.test.ts` (NEEDS_CUSTOMER item per preference and dealer type; not listed when not for invoice, documented, attached, reversed, receipt number, integration; currency reason kept; No client last). Routes: `server/src/__tests__/income-routes.test.ts` (own-profile link once, stale version, other profile's client, Bookkeeper yes / Submitter no, ALREADY_LINKED), `routes-documents-due.test.ts` (No client group, Issue all refuses NEEDS_CUSTOMER with WAITS NOT_ISSUABLE), `routes-next-step.test.ts` (the no-client Received waits in To issue).
 - Local mode: `src/hosted/local/__tests__/customerFirst.test.ts` (the link route signed out).
 - Portal: `src/hosted/pages/__tests__/CustomerFirst.test.tsx` (No client row without Issue all; choose then Add the client to the income gates Issue; Skip sends skipCustomer; un-skip; failed link; closed event; standalone receipt Skip vs tax invoice; standalone invoice-receipt has none), `NextStepResult.test.tsx` and `IncomeCaptureDrawer.test.tsx` (NEEDS_CUSTOMER is one Choose a client button opening the drawer with no client).
+- S4 flag (MUT-2305, ADR-712): `server/src/__tests__/routes-next-step.test.ts` refusal with `customerFirstStrict: true`; flag off (default) bare Received and bare receipt issue (201).
 - Round 2 (S3b, S4): `server/src/issuing/__tests__/documents-due.test.ts` (private sale issuable, exempt dealer receipt), `next-step.test.ts` (Skip and Later wait in To issue, PRIVATE_SALE), `server/src/__tests__/routes-next-step.test.ts` (private-sale group apart from No client; Issue all with privateSale issues with no customer, privateSale false refuses it; a Skip on a refused issue is remembered and a linked client ends it; S4 422 CUSTOMER_OR_SKIP_REQUIRED for a Received's 320 and a receipt, Skip passes). Portal `CustomerFirst.test.tsx` (Private sale group order, Issue all body, row opens with Skip pressed).
 - Release-QA (not run): `qa/features/portal/issuing.yaml` `customer-first-*` (11) with specs in `qa/specs/portal/issuing.spec.ts`.
 
@@ -7011,8 +7035,54 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 
 ## MUT-1322 withholding tax
 - Server unit: `issuing/__tests__/withholding.test.ts`, `ledger-plan.test.ts`, `payment-lines.test.ts`, `pdf/__tests__/payment-lines.test.ts` (MUT-1322 block), `uniform-file/__tests__/{journal,export}.test.ts`, `summaries/__tests__/withholding.test.ts`.
-- Server routes: `__tests__/routes-withholding.test.ts` (AC1 10,000 / 500 / 9,500 settled, settle, settle-and-issue 320, lines total, refusals, AC2 report); `__tests__/uniform-file-fixture-withholding.test.ts` (AC3 fixture, writes the simulator files).
+- Server routes: `__tests__/routes-withholding.test.ts` (AC1 10,000 / 500 / 9,500 settled, settle, settle-and-issue 320, lines total, refusals, AC2 report); `__tests__/uniform-file-fixture-withholding.test.ts` (AC3 fixture, writes the simulator files; MUT-2306/ADR-713: every 320/400's D120 lines add up to its C100 1223, the withholding a 1306 9 line). `uniform-file/__tests__/export.test.ts` pins the money line then the withholding line. Simulator: run 191220261904 totals תקין (README).
 - Portal: `components/__tests__/{withholding.test.ts,RecordPaymentDrawer.withholding.test.tsx}`, `pages/views/__tests__/WithholdingCard.test.tsx`.
-- Release QA: `@portal.withholding.settle-owed`, `@portal.withholding.report`, phone `ios.recent.withholding` (written, not run).
+- Release QA: `@portal.withholding.settle-owed`, `@portal.withholding.report`, `@portal.withholding.hidden-off`, phone `ios.recent.withholding` (written, not run).
+- WITHHOLDING_TAX gate (ADR-710): `routes-withholding.test.ts` (names `withholding_tax` in /v1/me only when on; off: 422 WITHHOLDING_UNAVAILABLE on settle, settle-and-issue and issue, a plain payment still settles), `RecordPaymentDrawer.withholding.test.tsx` (hidden without the name), `data/__tests__/withholdingQueries.test.ts`. Phone: `withholding_gate_test.dart`, `reports_withholding_test.dart`.
 
 - MUT-668: `server/src/__tests__/routes-issuing-api-payment.test.ts` (API payment listed issuable, receipt and invoice-receipt issue, origin kept, reverse/correct 409 HAS_DOCUMENT, no second document); `fromEntryMode` and `documentsDue` unit cases for INTEGRATION. QA `@portal.documents-due.api-payment-issuable` (written, not run).
+
+### MUT-2244 (2026-12-19): a common password has its own reason and message
+- `server/src/__tests__/routes-common-password.test.ts` (+3): `POST /v1/me/password` with a common password is 422 `VALIDATION_FAILED` with `details.reason` `PASSWORD_COMMON` and `fields ['newPassword']`; too short keeps the issues list; a short common password is told its length (no reason).
+- `setupLink.test.ts` (+1), `SetupPage.test.tsx` (+1), `ChangePasswordDrawer.test.tsx` (+1): the portal says "Choose a less common password." and not the length rule.
+
+## MUT-2237: consent page wireframe B (epic MUT-2232)
+
+| File | Layer | Tests | Covers |
+|---|---|---|---|
+| `src/hosted/pages/connect/__tests__/consentRules.test.ts` | Unit | 5 | extra step only for UNVERIFIED non-CONFIDENTIAL; default access (read for unverified, else read and add); choice only when read+write asked; approve body narrows scopes and acknowledges only on the unverified path; deny carries the decision alone |
+| `src/hosted/pages/connect/__tests__/ConsentPage.test.tsx` | Portal | 21 (+8, 1 replaced) | new read/write lines, no "approve in the chat"; Claude starts on Read and add and Can read sends `["read"]`; loopback has no step and never acknowledges; read-only app shows lines, no choice; unverified step (warning, host, question, no Allow), No, cancel denies, Yes, next → card marked unverified on Can read, Allow sends `acknowledgeUnverified: true`, Read and add still choosable, Deny never acknowledges; CONFIDENTIAL skips the step |
+| QA `portal-selfservice.connect.read-only`, `.unverified-step`, `.unverified-cancel` | E2E (live API) | 3 | written, not run (sprint mode) |
+
+
+## MUT-1955 follow-up (price decimals, one locked line per source)
+- `documentCurrency.test.ts`: `priceDecimalsOf` (JOD 3, others 2), `priceTooPrecise` (too many, exact, integer, not a number).
+- `IssueDocumentCurrency.test.tsx`: a JOD item with 3 decimals picked onto a USD document keeps its number and shows the line, editing clears it; the same item on a JOD document shows none and sends 3 decimals; ar/en/he each carry a distinct label and tip for income, owed, original and quote.
+- QA (sprint, not run): `portal.issuing.currency-price-decimals`, `currency-locked-tip-owed` (en/ar/he from the i18n files); two manual features.
+
+## BAR-58 / BAR-59 (2026-12-20): passkey in place
+- `src/hosted/passkeys/__tests__/barmajiyatPasskey.test.ts`: capability detection, `inPlaceUsable`, the ceremony's outcomes (ok, cancelled, unsupported, refused, network), the token exchange, `CancelCounter`.
+- `src/hosted/pages/auth/identity/__tests__/BarmajiyatPasskeyDoor.test.tsx`: the Passkey link in place, silent cancel plus the older-passkey line, two cancels focus email, origin refused goes to the page, refusal and unreachable lines, the older meaning where it cannot run in place.
+- Real-device matrix: manual (BAR-62), `qa/features/portal/barmajiyat-sign-in.yaml` id `passkey-in-place`.
+
+## MUT-2319 (2026-12-22): email-first sign-in, sign-up consent, terms carried
+- `EmailFirstSignIn.test.tsx`: buttons only after a valid email, no Malafat button, Email code to the code step and "Another way" back, sixth digit signs in with no button, Password field with Forgot, generic refusal, footer, door closed = today's form.
+- `SignupConsent.test.tsx`: both boxes unticked, dimmed Next focuses the terms box with the message and sends nothing, `consent` with the current version and the marketing answer, stale version unticks, `/join/<code>`, door closed = no boxes and no probe.
+- `SetupPage.test.tsx`: no terms box and no `acceptedTermsVersion` when the link carries the terms; other links keep it.
+- QA (recorded, passing): `portal.signin.email-first`, `email-first-password`, `portal.signup.consent`, `portal.setup.terms-carried`, `portal.mailprefs.marketing-consent`.
+
+## MUT-2322 (2026-12-22): Collections, server (epic MUT-2321, ADR-725)
+- Engine (`server/src/collections/__tests__/engine.test.ts`): each stage's day from the anchor, spacing after a late step, pay-by days, a sent stage never returns and a later one passes earlier ones, paused/ended give none, a lapsed promise counts from its day, partial payment keeps the step and nothing overdue ends it, a profile's own stages, the profile's day of a send at 23:30 UTC, quiet hours (night, Friday afternoon, Saturday), stage validation.
+- Routes (`server/src/__tests__/routes-collections.test.ts`, memory store): start (NOTHING_OVERDUE, SEQUENCE_EXISTS), steps through Remind (auto and named, STAGE_NOT_NEXT, SEQUENCE_NOT_ACTIVE, events without names or figures), pause/resume/stop with If-Match, contact attempts (back-dated, registered letter, promise pauses, never in the reminders' history, Undo), the daily sweep (promise resumes, settled ends, idempotent, archived customer), auto start only by policy and never after a stop, the list (due, active, paused; no amounts), Home (step card replaces overdue_owed), flag off / no reminders / personal 404, accountant reads only; `overdueItemsOf` write-off regression.
+- Store contract (`store-contract-collections.ts`, memory and Postgres): policy versions, one open sequence, optimistic updates, lists, log step columns and hand-logged channels.
+- Config (`config.test.ts`): production refuses COLLECTIONS while the pack is unreviewed; dev, test and staging allow it.
+- Release-QA: no recorded flow (no UI). `portal.collections.*` and `ios.collections.*` come with MUT-2324/2325; `server/src/collections/**` maps to the portal owed/remind feature until then.
+
+## MUT-2323 (2026-12-22): the collection file, server (epic MUT-2321)
+- Pure (`server/src/collections/__tests__/case.test.ts`): ready at each threshold and not one short, a currency with no minimum, the profile's own thresholds, dismissed until a day, each checklist item by each source (fee agreement, accepted quote and its switch, evidence; issued document or SERVICE_PROOF; contacts; pre-legal with a registered letter, a postal receipt, before its days, without the posting rule, without a pre-legal step), the dated small-claims ceiling, closed after acting until a new sequence.
+- Routes (`server/src/__tests__/routes-collection-file.test.ts`): readiness and checklist from real records; evidence upload (type refused, first bytes refused, not counted before the scan, counted after, signed read, accountant reads but cannot write, never on /v1/attachments, removed stops counting, purged after 30 days; audit and events without the file name); act ends the sequence CASE, dismiss, the ready list, Home's card, the sweep notes it once, reopen by a new sequence; policy thresholds; owners only act and dismiss.
+- Store contract (`store-contract-collection-cases.ts`, memory and Postgres).
+
+## MUT-2333 (2026-12-22): the collection file ZIP and the printed letter (epic MUT-2321)
+- Pure (`server/src/collections/case-file/__tests__/summary-model.test.ts`): the debt in one currency with its total, the contact log on the profile's day (registered letter named), the checklist and facts, Arabic and Hebrew right to left, template filling, ASCII entry names.
+- Routes (`server/src/__tests__/routes-case-file.test.ts`, real PDF engine and the development signer): the ZIP's entries (summary, statement, a signed document, the evidence bytes), the summary's text (pdfjs), headers (no-store, ASCII filename), `lastExportedAt`, audit and event without names, amounts or file names; Arabic and Hebrew summaries with no missing glyphs; 413 by files and by bytes, 429, 409 NOTHING_OVERDUE, 404 flag off, 403 accountant; the letter (letterhead, subject, customer, amount, pay-by day), STAGE_NOT_IN_POLICY, 403 accountant, events.

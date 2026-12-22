@@ -6,7 +6,7 @@ import { renderNewsMarkdown } from '../email/product-news.js';
 import { DEFAULT_MOMENTS_BUDGET, spendsInApp, spendsPush } from '../moments/budget.js';
 import { runProductNewsSend } from '../product-news/run.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
-import { NEWS_JOB_TOKEN, get, harness, json, operator, passwordSignIn, person, read, withSession, type Harness } from './helpers/operator-harness.js';
+import { NEWS_JOB_TOKEN, get, harness, json, operator, optIn, optOut, passwordSignIn, person, read, withSession, type Harness } from './helpers/operator-harness.js';
 
 /**
  * MUT-1233 (epic MUT-1222): the monthly product-news email. The harness clock is 2026-10-27 09:00 UTC (Israel: October).
@@ -29,6 +29,8 @@ const newsMail = (h: Harness) => h.outbox.list().filter((m) => m.template === 'p
 
 async function approved(h: Harness, draft: typeof DRAFT = DRAFT) {
   const op = await operator(h);
+  // MUT-2318: Product news goes only to a yes to marketing_email (the backfill gave every earlier account one).
+  await optIn(h, op.id);
   expect((await put(h, op.token, MONTH, draft)).status).toBe(200);
   expect((await approve(h, op.token)).status).toBe(200);
   return op;
@@ -111,14 +113,18 @@ describe('the send (MUT-1233)', () => {
     const h = harness({ productNews: ON });
     const quiet = await person(h);
     const optedOut = await person(h);
-    await h.store.users.setMailCategory(optedOut.id, 'productNews', true, h.clock.now);
+    const neverAsked = await person(h);
+    await optIn(h, quiet.id, optedOut.id);
+    await optOut(h, optedOut.id);
     const op = await approved(h);
     const first = await read(await sendFromConsole(h, op.token));
-    expect(first).toMatchObject({ status: 'sent', reason: null, optedOut: 1, failed: 0 });
+    expect(first).toMatchObject({ status: 'sent', reason: null, optedOut: 2, failed: 0 });
     const to = newsMail(h).map((m) => m.to);
     expect(to).toContain(quiet.email);
     expect(to).toContain(op.email);
     expect(to).not.toContain(optedOut.email);
+    // MUT-2318: an account with no marketing answer (made after the backfill, box unticked or never shown) gets none.
+    expect(to).not.toContain(neverAsked.email);
     const before = newsMail(h).length;
     expect(await read(await sendFromConsole(h, op.token))).toMatchObject({ status: 'skipped', reason: 'already-sent' });
     expect(await read(await sendJob(h, { month: MONTH }))).toMatchObject({ status: 'skipped', reason: 'already-sent' });
@@ -155,6 +161,7 @@ describe('the send (MUT-1233)', () => {
     await accept(ended, ended.email, 'digest-ended');
     expect(await h.store.accountantGrants.leave({ organizationId: owner.orgId, accountantUserId: ended.userId, at: stamp, auditFor: () => [] })).not.toBeNull();
     await h.store.provision.setApproval({ userId: provisioner.userId, enabled: true, createLimitPerDay: null, lookupLimitPerDay: null, at: stamp });
+    await optIn(h, owner.userId, withGrant.userId, provisioner.userId, ended.userId);
     const op = await approved(h);
     expect(await read(await sendFromConsole(h, op.token))).toMatchObject({ status: 'sent', failed: 0 });
     const to = newsMail(h).map((m) => m.to);
@@ -166,6 +173,7 @@ describe('the send (MUT-1233)', () => {
   it('carries the advertisement label, the sender, the unsubscribe link and the one-click headers; no tracking', async () => {
     const h = harness({ productNews: ON });
     const p = await person(h);
+    await optIn(h, p.id);
     await approved(h);
     await sendJob(h, { month: MONTH });
     const mail = newsMail(h).find((m) => m.to === p.email)!;
@@ -180,6 +188,7 @@ describe('the send (MUT-1233)', () => {
   it('writes one email row per person to the ledger and spends nothing from the moments budget', async () => {
     const h = harness({ productNews: ON });
     const p = await person(h);
+    await optIn(h, p.id);
     await approved(h);
     await sendJob(h, { month: MONTH });
     const rows = await h.store.moments.eventsOf(p.id, new Date(0));
@@ -195,6 +204,7 @@ describe('the send (MUT-1233)', () => {
       const he = await person(h);
       await h.store.users.setLocale(en.id, 'en', h.clock.now);
       await h.store.users.setLocale(he.id, 'he', h.clock.now);
+      await optIn(h, none.id, en.id, he.id);
       await approved(h, FULL_HE);
       await sendJob(h, { month: MONTH });
       const subject = (email: string) => newsMail(h).find((m) => m.to === email)!.subject;
@@ -225,6 +235,7 @@ describe('the per-recipient cap is respected (MUT-1233)', () => {
     const mailer = createMailer({ transport, store, logger, now: () => now, fromAddress: 'no-reply@mail.example.test', replyTo: null, limits: { daily: 500, securityReserve: 50, perRecipient: 1 } });
     const h = harness({ productNews: ON });
     const p = await person(h);
+    await optIn(h, p.id);
     // The same store the app uses, a mailer with a cap of one mail a day per person.
     const user = await h.store.users.getById(p.id);
     await h.store.productNews.saveDraft({ month: MONTH, subject: DRAFT.subject, body: DRAFT.body, features: [], at: now });

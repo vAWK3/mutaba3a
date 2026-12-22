@@ -193,6 +193,7 @@
         "openErr": "The file did not open"
       },
       "priceList": {
+        "otherCurrencies": "Other currencies",
         "title": "Price list",
         "noName": "No {language} name",
         "lang": {
@@ -599,6 +600,9 @@
       "reload": "Reload"
     },
     "auth": {
+      "method": { "code": "Email code", "passkey": "Passkey" },
+      "otherWay": "Another way",
+      "changeEmail": "Change",
       "checking": "Checking your session",
       "title": "Sign in",
       "email": "Email",
@@ -639,7 +643,10 @@
       "signOut": "Sign out",
       "signOutFailed": "Couldn't sign out. Check your connection and try again.",
       "changePassword": "Change password",
-      "lostAccess": "You no longer have access to {profile}.",
+      "removedFromTeam": {
+        "title": "You're no longer on {biz}'s team",
+        "switch": "Switch profile"
+      },
       "forgot": "Forgot your password?",
       "create": {
         "lead": "No account?",
@@ -745,6 +752,7 @@
       "rule": "Use {min} to {max} characters.",
       "tooShort": "Use at least {min} characters.",
       "tooLong": "Use {max} characters or fewer.",
+      "common": "Choose a less common password.",
       "submit": "Save and sign in",
       "saving": "Saving…",
       "signingIn": "Signing in…",
@@ -833,6 +841,8 @@
           "personal": "Personal",
           "member": "Member"
         },
+        "noAccess": "No access in MTB3A",
+        "unnamed": "Business profile",
         "firm": "Team"
       },
       "attention": "New reply"
@@ -2964,6 +2974,7 @@
         "title": "This month",
         "documents": "{used} of {cap} documents",
         "scans": "{used} of {cap} scans",
+        "businesses": "{used} of {cap} businesses",
         "thisMonth": "{usage} this month",
         "resets": "Resets on {date}",
         "documentsLeft": {
@@ -3091,6 +3102,10 @@
           "changed": "Amount updated",
           "chooseBusinesses": "Choose which businesses stay active",
           "failed": "Couldn't change the plan"
+        },
+        "businessesOwned": {
+          "one": "You have {count} business",
+          "other": "You have {count} businesses"
         }
       },
       "accountantTrial": {
@@ -3144,7 +3159,10 @@
       "title": "Create your account",
       "lead": "Enter your email.",
       "termsLink": "Read the terms",
-      "submit": "Continue",
+      "submit": "Next",
+      "agree": { "terms": "I agree to the Terms of service and Privacy policy", "marketing": "I agree to receive marketing emails", "privacyName": "Privacy policy" },
+      "optional": "optional",
+      "termsRequired": "Tick to agree to the Terms of service and Privacy policy.",
       "sent": {
         "title": "Check your email",
         "body": "We sent a link to {email}. Open it within 24 hours."
@@ -3559,12 +3577,22 @@
       "wants": "wants to connect to your MTB3A account.",
       "trust": {
         "VERIFIED": "This is Claude, by Anthropic.",
-        "LOOPBACK": "This is an app on your own computer, such as Claude Code.",
-        "UNVERIFIED": "We couldn’t verify this app. Allow it only if you started this connection yourself. It will send you back to"
+        "LOOPBACK": "This is an app on your own computer, such as Claude Code."
       },
-      "scope": {
-        "read": "See your profiles, clients, categories, suppliers and expenses",
-        "write": "Add expenses to your inbox or to a profile you choose, after you approve them in the chat"
+      "access": "Access",
+      "choice": {
+        "read": "Can read",
+        "readLine": "Sees your profiles, customers, categories, suppliers and expenses",
+        "write": "Can read and add",
+        "writeLine": "Adds expenses to review"
+      },
+      "unverified": {
+        "title": "Unverified app",
+        "line": "We couldn’t verify this app.",
+        "returnsTo": "Sends you back to {host}",
+        "ask": "Did you start this connection?",
+        "no": "No, cancel",
+        "yes": "Yes, next"
       },
       "allow": "Allow",
       "deny": "Deny",
@@ -4984,6 +5012,61 @@
         }
       }
     },
+      "barmajiyat": {
+        "title": "Barmajiyat",
+        "button": "Continue with Barmajiyat",
+        "or": "or with your MTB3A account",
+        "back": "Back to sign in",
+        "submit": "Link",
+        "quiet": {
+          "passkey": "Passkey",
+          "olderPasskey": "Try your older MTB3A passkey",
+          "malafat": "Malafat"
+        },
+        "choice": {
+          "title": "Continue to MTB3A",
+          "start": "Start with MTB3A",
+          "have": "I already have an MTB3A account"
+        },
+        "link": {
+          "title": "Link your MTB3A account",
+          "sendCode": "Send a code",
+          "usePassword": "Use my MTB3A password instead",
+          "email": "MTB3A email",
+          "password": "MTB3A password",
+          "none": "I have no MTB3A account"
+        },
+        "code": {
+          "title": "Enter the code",
+          "label": "Code",
+          "resend": "Send again",
+          "again": "Send again in {seconds}s"
+        },
+        "passkey": {
+          "title": "Add a passkey",
+          "add": "Add a passkey",
+          "later": "Not now"
+        },
+        "passkeys": {
+          "old": "MTB3A (old)",
+          "linked": "linked",
+          "manage": "Manage"
+        },
+        "error": {
+          "cancelled": "Sign-in was cancelled.",
+          "failed": "Barmajiyat sign-in didn’t finish. Try again.",
+          "state_invalid": "This sign-in has expired. Start again.",
+          "unreachable": "Couldn’t reach MTB3A. Check your connection and try again.",
+          "rateLimited": "Too many tries. Try again later.",
+          "wrongPassword": "Wrong password",
+          "alreadyLinked": "This address is already linked",
+          "invalidEmail": "Enter a valid email.",
+          "codeWrong": "Wrong code",
+          "codeExpired": "Code expired",
+          "codeLocked": "Too many wrong codes. Try again later.",
+          "codeCooldown": "A code was just sent. Wait a moment."
+        }
+      },
     "malafatSignIn": {
       "button": "Sign in with Malafat",
       "officeTitle": "Your Malafat office",
@@ -5628,6 +5711,23 @@
       "issueAs": "Issue the {type}",
       "failed": "Something went wrong on our side. Trying again won't issue it twice.",
       "openSetup": "Open the invoicing setup",
+      "currency": {
+        "label": "Currency",
+        "locked": {
+          "income": "Income’s currency",
+          "owed": "Currency of the amount to collect",
+          "original": "Original’s currency",
+          "quote": "Quote’s currency"
+        },
+        "lockedTip": {
+          "income": "A document keeps its income’s currency.",
+          "owed": "A document keeps the currency of the amount to collect.",
+          "original": "A document keeps its original’s currency.",
+          "quote": "A document keeps its quote’s currency."
+        },
+        "offer": "Issue in {code}?",
+        "priceDecimals": "Up to {digits} decimals in {code}."
+      },
       "fx": {
         "currency": "Currency",
         "shekelEquivalent": "Shekel equivalent",
@@ -9072,6 +9172,13 @@
       "none": "—"
     },
     "review": {
+      "agent": {
+        "group": "Expenses from {app}",
+        "confirm": "Confirm",
+        "confirmAll": "Confirm all",
+        "deleteAsk": "Delete this expense?",
+        "confirmed": { "one": "1 expense confirmed", "other": "{count} expenses confirmed" }
+      },
         "title": "To review",
         "tab": "To review",
         "tabCount": "To review · {count}",

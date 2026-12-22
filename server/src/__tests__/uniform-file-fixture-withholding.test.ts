@@ -8,8 +8,8 @@ import { ADMIN, accountantHarness, businessOf, idem, json, person, read } from '
 /**
  * MUT-1322 (ADR-705, AC3): the simulator fixture with withholding tax (ניכוי במקור): a ₪10,000 tax invoice paid by a
  * receipt of ₪9,500 with ₪500 withheld (5%), an invoice-receipt with 10% withheld, a USD invoice-receipt with 5% withheld,
- * and plain documents beside them. C100 1224 holds what was withheld; D120 the money; B100 debits the withholding account
- * (WHTREC). With UNIFORM_FILE_FIXTURE_WHT_OUT=<dir> the files are written there for the upload:
+ * and plain documents beside them. C100 1224 holds what was withheld; D120 the money and then the withholding as its own
+ * line (1306 9, MUT-2306, ADR-713), so the lines add up to 1223; B100 debits the withholding account (WHTREC). With UNIFORM_FILE_FIXTURE_WHT_OUT=<dir> the files are written there for the upload:
  *
  *   UNIFORM_FILE_FIXTURE_WHT_OUT="$PWD/../docs/operations/tax-authority/uniform-file/fixture-withholding" \
  *     SOFTWARE_HOUSE_VAT_ID=517108775 SOFTWARE_HOUSE_NAME='נאראבנד סטודיו בע"מ' npx vitest run src/__tests__/uniform-file-fixture-withholding.test.ts
@@ -26,8 +26,8 @@ const ISSUER = { legalName: 'סטודיו לדוגמה בע״מ', vatId: '515151
 const field = (line: string, start: number, width: number) => line.slice(start - 1, start - 1 + width);
 
 describe('uniform file simulator fixture with withholding tax (MUT-1322, AC3)', () => {
-  it('C100 1224 holds the withholding, D120 the money, the journal balances on the withholding account', async () => {
-    const h = accountantHarness({ uniformFileSoftware: HOUSE, paymentLines: true });
+  it('C100 1224 holds the withholding, D120 the money then the withholding (adding up to 1223), the journal balances on the withholding account', async () => {
+    const h = accountantHarness({ uniformFileSoftware: HOUSE, paymentLines: true, withholdingTax: true });
     const owner = await person(h);
     for (const feature of ['invoicing', 'issuing_foreign_currency']) expect((await h.app.request(`/admin/v1/users/${owner.userId}/features/${feature}`, { method: 'PUT', headers: ADMIN })).status).toBe(200);
     const profileId = await businessOf(h, owner, 'Sample Studio');
@@ -69,6 +69,16 @@ describe('uniform file simulator fixture with withholding tax (MUT-1322, AC3)', 
     const withheld = c100.map((r) => BigInt(field(r, 363, 12))).filter((v) => v > 0n).sort((a, b) => (a < b ? -1 : 1));
     // ₪236 (10% of 2,360), ₪218.36 (the shekel gross ₪4,367.18 less the shekel money ₪4,148.82), ₪500.
     expect(withheld).toEqual([21_836n, 23_600n, 50_000n]);
+    // MUT-2306 (ADR-713): every 320/400's D120 lines add up to its 1223: the money, then the withholding as a line of its
+    // own (1306 9, "other"). The Tax Authority simulator's totals check compares the two for receipts (2026-12-19).
+    // C100 1203 type at 23 (3), 1204 number at 26 (20), 1223 at 348 (15); D120 1306 at 50 (1), 1312 at 104 (15).
+    const key = (r: string) => `${field(r, 23, 3)}/${field(r, 26, 20).trim()}`;
+    for (const header of c100.filter((r) => ['320', '400'].includes(field(r, 23, 3)))) {
+      const lines = records.filter((r) => r.startsWith('D120') && key(r) === key(header));
+      expect(lines.reduce((s, r) => s + BigInt(field(r, 104, 15)), 0n), key(header)).toBe(BigInt(field(header, 348, 15)));
+      const wht = lines.filter((r) => field(r, 50, 1) === '9').map((r) => BigInt(field(r, 104, 15)));
+      expect(wht, key(header)).toEqual(BigInt(field(header, 363, 12)) > 0n ? [BigInt(field(header, 363, 12))] : []);
+    }
     // The journal balances, with the withholding account debited by every withholding.
     const b100 = records.filter((r) => r.startsWith('B100'));
     expect(b100.length).toBeGreaterThan(0);
