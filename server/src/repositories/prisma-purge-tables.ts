@@ -149,6 +149,10 @@ export const PURGE_PROFILE_TABLES = [
   // MUT-1164: the profile's accounting-export cards and card map (also ON DELETE CASCADE).
   'accounting_cards',
   'accounting_card_maps',
+  // MUT-1280: the books' mappings, then the accounts they name, then the books row (also ON DELETE CASCADE).
+  'gl_mappings',
+  'gl_accounts',
+  'gl_books',
   // MUT-1407: every accountant's number, notes and identity-seen stamp for the deleted profile (also ON DELETE CASCADE).
   'accountant_client_records',
   // MUT-791: statements being read, and what they read (also ON DELETE CASCADE; files under the profile's prefix).

@@ -57,7 +57,7 @@ const incomeAccounts = (): LedgerAccount[] =>
     return { key: account.key, names: rate === 0 ? named(account.name, 'إيرادات معفاة', 'Exempt income') : named(account.name, `إيرادات ${rate / 100}%`, `Income ${rate / 100}%`), group: 'income' as const };
   });
 
-async function dealerTypeOfProfile(store: LedgerStore, organizationId: string): Promise<DealerType> {
+export async function dealerTypeOfProfile(store: LedgerStore, organizationId: string): Promise<DealerType> {
   const issuer = await store.issuing.getIssuer(organizationId);
   if (issuer) return issuer.dealerType;
   const identity = await store.taxIdentities.get(organizationId);

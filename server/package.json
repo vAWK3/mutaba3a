@@ -28,6 +28,7 @@
     "db:proxy": "scripts/db.sh proxy",
     "backup:restore-drill": "scripts/israel-backup-restore-drill.sh",
     "db:run": "scripts/db.sh run --",
+    "gl:open-books": "tsx src/scripts/gl-open-books.ts",
     "signing:interim-cert": "tsx src/scripts/signing-interim-cert.ts",
     "openapi:generate": "tsx src/scripts/export-openapi.ts",
     "openapi:check": "tsx src/scripts/export-openapi.ts --check",

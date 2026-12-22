@@ -918,3 +918,6 @@ A schedule keeps a document's lines (from an issued document or a draft) and rep
 
 ## MUT-1322 — Withholding tax (2026-12-19, ADR-705)
 - A payment may carry what the client withheld at source (`withheldMinor`, `withholdingRateBp`): the whole amount settles the Owed, money in is the rest. A 320/400 keeps it too; its payment lines are the money. PDF prints gross, withheld, collected; the uniform file writes C100 1224 and B100 WHTREC. `GET /v1/summaries/withholding` lists it per client. Portal and phone: Record payment (business profiles) and Reports.
+
+## MUT-1280 — General ledger: chart and mappings (2026-12-22, ADR-564, epic MUT-1277, dark behind `GENERAL_LEDGER`)
+Books of record for a business profile, for accountants only. This step holds the books row, the chart of accounts seeded per business type and the mappings; nothing posts yet (MUT-1281/1282) and books wait in `REPLAYING` (MUT-1283). The accountant works under `/v1/clients/{profileId}/ledger/*`, a firm's Bookkeeper under `/v1/ledger/*` (`general-ledger/access.ts`). Opening books locks the profile's default currency. No portal or phone screen yet (MUT-1285).

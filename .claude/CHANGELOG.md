@@ -1,3 +1,10 @@
+## 2026-12-22 - MUT-1280: general ledger, chart of accounts and mappings (ADR-564, epic MUT-1277), dark behind `GENERAL_LEDGER`
+- What: tables gl_books, gl_accounts, gl_mappings (migration mut1280_gl_chart, additive, purged with the profile); a chart template per business type (ar/en/he names, form 6111 lines, 19 system roles); open books; accounts add, rename, 6111 line, archive, delete; mappings per expense category, payment account, income rate, payment method and partner event. Routes under `/v1/clients/{profileId}/ledger/*` (accountant) and `/v1/ledger/*` (firm Bookkeeper); owners, co-owners, keys and delegated tokens get 403 `LEDGER_ACCOUNTANT_ONLY`. With books open the default currency is locked (409 `LEDGER_CURRENCY_LOCKED`). Operator CLI `npm run gl:open-books`. New write domain `ledger`, server event `gl_books_opened`, API 1.523.0-mut1280.
+- Why: MUT-1281 to 1283 post records into these accounts. Books open as `REPLAYING` until the replay (MUT-1283) exists.
+- Defaults are code (`general-ledger/mappings.ts`); `gl_mappings` holds only what somebody changed.
+- Account codes, 6111 lines and Arabic and Hebrew account names are drafts until the accountant's review (MUT-1279).
+- Files: server/src/general-ledger/, server/src/routes/general-ledger.ts, server/src/repositories/{memory,prisma}-general-ledger.ts, server/prisma/, server/src/auth/, server/infrastructure/terraform/, server/openapi/openapi.yaml, src/hosted/api/schema.d.ts, docs/analytics/events.json.
+
 ## 2026-12-22 - Released API 0.39.0 and web 0.22.1
 - API 0.39.0 (`api-v0.39.0`, 01e8a135d) is live on Cloud Run; web 0.22.1 (`web-v0.22.1`, 49b905ae9) is the live website. web 0.22.0 was tagged but never deployed (its Netlify build failed, fixed in 0.22.1).
 - Migrations applied (additive): bar38_barmajiyat_identities, mut2318_consent_events_marketing, mut2322_collections, mut2323_collection_cases, mut2338_collection_level, mut2341_home_dismissals, mut2339_collection_push_log, mut2375_provisioned_marketing_consent.
