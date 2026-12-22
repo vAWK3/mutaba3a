@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import { ORG_A, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
 import type { OrganizationSummary, ReceiptListItem } from '../../api/client';
+import { remindCardKey, weekStartOf, writeRemindCard } from '../../data/reminderRules';
+import { todayLocalISO } from '../../format/dates';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { CUSTOMERS, C1, C2, C3, page } from './fixtures';
 
@@ -117,6 +119,18 @@ describe('home, Receipts & to-dos (MUT-657)', () => {
     expect(within(group).getByRole('link', { name: /Nablus Trading/ })).toHaveAttribute('href', `/p/${ORG_A}/clients/${C2}`);
     expect(within(group).getByRole('link', { name: 'Show all customers overdue' })).toHaveAttribute('href', `/p/${ORG_A}/owed`);
     expect(within(group).queryByRole('button', { name: /Remind/ })).toBeNull();
+  });
+
+  it('lists each late client once: the weekly card names them, the overdue group does not repeat them (MUT-2405)', async () => {
+    const person = me([OWN]);
+    person.user.features = ['customer_reminders'];
+    // The weekly card only shows in a week it has started in (a Sunday open).
+    writeRemindCard(remindCardKey(ORG_A, person.user.id), { shownWeek: weekStartOf(todayLocalISO()) });
+    portal(HOME, { summary: BUSY, account: person });
+    const card = await screen.findByTestId('late-to-pay-card');
+    expect(within(card).getByText('Nablus Trading')).toBeInTheDocument();
+    expect(screen.getAllByText('Nablus Trading')).toHaveLength(1);
+    expect(screen.queryByRole('region', { name: 'Customers overdue' })).toBeNull();
   });
 
   it('shows no totals anywhere on Receipts & to-dos', async () => {

@@ -1,3 +1,8 @@
+## 2026-12-23 - MUT-2405: Home lists each late client once; every late client is in Needs you (API 1.523.0)
+- Needs you order: overdue VAT filing, other deadlines, late clients (most days late first), then open cards. `overdue_owed` is no longer capped; a customer on a collection card has no late card beside it.
+- Portal: the Waiting lane no longer repeats the weekly card's names under it; an overdue filing sits above the client reminders on both homes.
+- Files: server/src/home/rank.ts, server/src/routes/profile-home.ts, src/hosted/pages/home/{HomeTodo,LateToPayCard,useWaiting,business/NeedsYou}.tsx.
+
 ## 2026-12-22 - Released API 0.39.0 and web 0.22.1
 - API 0.39.0 (`api-v0.39.0`, 01e8a135d) is live on Cloud Run; web 0.22.1 (`web-v0.22.1`, 49b905ae9) is the live website. web 0.22.0 was tagged but never deployed (its Netlify build failed, fixed in 0.22.1).
 - Migrations applied (additive): bar38_barmajiyat_identities, mut2318_consent_events_marketing, mut2322_collections, mut2323_collection_cases, mut2338_collection_level, mut2341_home_dismissals, mut2339_collection_push_log, mut2375_provisioned_marketing_consent.

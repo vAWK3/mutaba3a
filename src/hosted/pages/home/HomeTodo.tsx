@@ -25,7 +25,8 @@ import { ToApproveGroup } from './ToApproveGroup';
 import { BooksCheckGroup } from './BooksCheckGroup';
 import { NotClosedGroup } from './NotClosedGroup';
 import { NoTaxIdGroup } from './NoTaxIdGroup';
-import { useWaiting } from './useWaiting';
+import { useFilingLate, useWaiting } from './useWaiting';
+import { OVERDUE_SHOWN, overdueClients } from '../../data/homeTodo';
 
 /**
  * Home's Receipts & to-dos (MUT-657, "Two lanes"): an Add lane beside a Waiting lane, Add first in reading order and
@@ -66,6 +67,23 @@ function WaitingLane({ profile, availability, toReview }: { profile: HostedProfi
   const features = useMe().user.features;
   const { writable } = useWriteGate();
 
+  // MUT-2405: the clients the weekly card names are not listed again under it.
+  const lateRest = (listed: ReadonlySet<string>) => {
+    if (!w.summary.data) return null;
+    const clients = overdueClients(w.summary.data, OVERDUE_SHOWN + listed.size)
+      .filter((c) => !listed.has(c.customerId))
+      .slice(0, OVERDUE_SHOWN);
+    return clients.length === 0 ? null : <OverdueGroup profileId={profile.id} count={w.overdue} clients={clients} names={w.names.data} />;
+  };
+  // MUT-2405: an overdue tax filing ranks above the client reminders.
+  const filingLate = useFilingLate(profile.id, w);
+  const filing = (
+    <>
+      {w.vatShown && w.vat && <VatPeriodGroup profileId={profile.id} period={w.vat} />}
+      {w.periodCard && w.status && <PeriodCard profileId={profile.id} view={w.periodCard} accountant={w.status.accountant.state} firm={profile.managedInMalafat === true} />}
+    </>
+  );
+
   let body;
   if (w.state === 'error') body = <Unreachable onRetry={() => void w.summary.refetch()} />;
   else if (w.state === 'pending') body = <Skeleton rows={2} />;
@@ -73,6 +91,7 @@ function WaitingLane({ profile, availability, toReview }: { profile: HostedProfi
   else
     body = (
       <>
+        {filingLate && filing}
         {w.toApprove > 0 && <ToApproveGroup profileId={profile.id} count={w.toApprove} />}
         {w.notClosed && <NotClosedGroup profileId={profile.id} month={w.notClosed} />}
         {w.reviewCounts && w.reviewCount > 0 && <ReviewGroup profileId={profile.id} counts={w.reviewCounts} />}
@@ -80,14 +99,18 @@ function WaitingLane({ profile, availability, toReview }: { profile: HostedProfi
         {!w.reviewOn && w.statements.toReview.length > 0 && <StatementToReviewGroup profileId={profile.id} reads={w.statements.toReview} />}
         {w.booksCheckCount > 0 && <BooksCheckGroup profileId={profile.id} count={w.booksCheckCount} />}
         {w.needsCount > 0 && <NeedsReceiptGroup profileId={profile.id} page={w.needs.data} items={w.needsItems} />}
-        {w.overdue > 0 && w.summary.data && canRemind(profile, writable, features) && <LateToPayCard profile={profile} summary={w.summary.data} customers={w.names.data} />}
-        {w.overdue > 0 && w.summary.data && <OverdueGroup profileId={profile.id} count={w.overdue} clients={w.overdueList} names={w.names.data} />}
+        {w.overdue > 0 &&
+          w.summary.data &&
+          (canRemind(profile, writable, features) ? (
+            <LateToPayCard profile={profile} summary={w.summary.data} customers={w.names.data} rest={lateRest} />
+          ) : (
+            lateRest(new Set())
+          ))}
         {w.billsShown && <BillsDueGroup profileId={profile.id} bills={w.billsDue} today={w.today} />}
         {w.toIssue > 0 && <ToIssueGroup profileId={profile.id} count={w.toIssue} names={w.names.data} />}
         {w.invoicesToReview > 0 && <InvoicesToReviewGroup profileId={profile.id} count={w.invoicesToReview} />}
         {w.noTaxIdCount > 0 && w.noTaxIdFirst && <NoTaxIdGroup profileId={profile.id} count={w.noTaxIdCount} firstClientId={w.noTaxIdFirst} />}
-        {w.vatShown && w.vat && <VatPeriodGroup profileId={profile.id} period={w.vat} />}
-        {w.periodCard && w.status && <PeriodCard profileId={profile.id} view={w.periodCard} accountant={w.status.accountant.state} firm={profile.managedInMalafat === true} />}
+        {!filingLate && filing}
         {w.rhythmAsk && <RhythmCard profileId={profile.id} />}
       </>
     );
