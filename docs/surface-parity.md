@@ -1,17 +1,18 @@
 # Surface parity matrix: portal and phone
 
 How to read this file:
-- **Status** is one of `both`, `gap: phone` (portal has it, phone lacks it), `gap: portal` (phone has it, portal lacks it), `partial` (one surface does only part of the action; Notes say which part), `exempt: store | role | hardware | security`. A trailing `?` means not fully verified in code.
+- **Status** is one of `both`, `gap: phone` (portal has it, phone lacks it), `gap: portal` (phone has it, portal lacks it), `not built` (neither surface has it: product backlog, not a parity gap), `partial` (one surface does only part of the action; Notes say which part), `exempt: store | role | hardware | security`, `n/a` (the action does not apply to the other surface; Notes give the reason, Basel approved). A trailing `?` means not fully verified in code.
 - **Rule (ADR-725):** every action has at least one way on every surface; ways may differ and be several; depth for power users may differ. The only exemptions are store rules, role, hardware or OS, and security. "Later", "not yet" and "follow-up" are gaps, not exemptions.
 - **Portal** column: route or drawer under `src/hosted` (`P/` = `/p/$profileId`). **Phone** column: screen in `mutaba3a-flutter`. `none` means no way found.
 - **Ticket** is empty until the gap is filed (label `phone-parity` on the phone's ticket). A gap with no ticket, or an exemption with no reason, fails the future `parity:check`.
 - **Keep it current:** a change that adds, moves or removes an action updates its row in the same commit; closing a gap changes the row to `both`.
+- **Scope:** person-facing actions on the portal and the phone. Out of scope: actions only available through the API or an integration (Malafat agreements, retainers, fee proposals) until MTB3A gets a screen for them, and recipient pages opened from a link (share, statement, quote, paper, upload, Form 101, mail-off, sender check), which are web by design; the actions that create and manage those links are in the matrix. Non-goal: a signed-out mode on the phone.
 - Decision: ADR-725 in `.claude/DECISIONS.md`.
 - Confluence copy (summary, every gap, the both-surface actions, open questions): https://barmajiyat.atlassian.net/wiki/spaces/MTB3A/pages/46792705 . Update it in the same change as this file.
 
 ## Summary
 
-| Area | both | gap: phone | gap: portal | gap: both | partial | exempt | n/a | unverified (?) | Total |
+| Area | both | gap: phone | gap: portal | not built | partial | exempt | n/a | unverified (?) | Total |
 |---|---|---|---|---|---|---|---|---|---|
 | Home | 14 | 2 | 1 | 0 | 1 | 0 | 0 | 0 | 18 |
 | Owed and income | 21 | 0 | 0 | 1 | 2 | 0 | 0 | 0 | 24 |
@@ -28,14 +29,13 @@ How to read this file:
 | Sharing and owners | 11 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 11 |
 | Firm | 1 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 6 |
 | Employees | 8 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 12 |
-| Account and security | 23 | 3 | 2 | 0 | 1 | 5 | 0 | 0 | 34 |
-| Auth and onboarding | 9 | 4 | 0 | 0 | 0 | 1 | 1 | 1 | 15 |
-| Billing | 4 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 5 |
+| Account and security | 23 | 3 | 1 | 0 | 1 | 5 | 1 | 0 | 34 |
+| Auth and onboarding | 9 | 4 | 0 | 0 | 0 | 1 | 1 | 0 | 15 |
+| Billing | 3 | 0 | 0 | 0 | 1 | 1 | 0 | 0 | 5 |
 | Support and messages | 10 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 11 |
 | Accountant desk | 14 | 17 | 0 | 0 | 2 | 1 | 0 | 0 | 34 |
-| Public links | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
 | Operator | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 1 |
-| **All** | **267** | **53** | **3** | **3** | **9** | **13** | **1** | **1** | **349** |
+| **All** | **264** | **53** | **2** | **3** | **10** | **13** | **2** | **0** | **347** |
 
 ## Home
 
@@ -57,7 +57,7 @@ How to read this file:
 | Home | Answer a feature prompt or empty-state guide | FeaturePromptBanner | feature_prompt_repository | both |  | |
 | Home | Open notifications and act on one | Shell bell | Notifications screen | both |  | |
 | Home | Dismiss a security alert | SecurityAlertNotice | security_alert_repository | both |  | |
-| Home | See streak and milestones | none (celebration.milestone id only; no streak/milestone UI) | Streak badge (streak_badge.dart), milestone celebration (celebration_moment.dart) | gap: portal | Phone has capture/home/streak_badge.dart, streak_repository.dart (GET /v1/expenses/streak), income_milestones.dart, celebration_moment.dart; portal only lists the id 'celebration.milestone' in moments/portalMoments.ts and has no streak or income-milestone UI (api/schema.d.ts has the streak endpoint, no hook/screen calls it; PilotMilestones.tsx is pilot-only) |  |
+| Home | See streak and milestones | none (celebration.milestone id only; no streak/milestone UI) | Streak badge (streak_badge.dart), milestone celebration (celebration_moment.dart) | gap: portal | Phone has capture/home/streak_badge.dart, streak_repository.dart (GET /v1/expenses/streak), income_milestones.dart, celebration_moment.dart; portal only lists the id 'celebration.milestone' in moments/portalMoments.ts and has no streak or income-milestone UI (api/schema.d.ts has the streak endpoint, no hook/screen calls it; PilotMilestones.tsx is pilot-only) Decided 2026-12-22: portal ticket (milestone celebration and streak badge via the moments system). |  |
 | Home | Mark a cheque cleared from Home | To clear | Home card | both |  | |
 
 ## Owed and income
@@ -80,7 +80,7 @@ How to read this file:
 | Owed and income | Reduce or cancel an Owed with a reason | Entry drawer > Reduce amount owed / Cancel (CorrectionPane via RedateDrawer) | Row sheet > corrections (correction_sheet.dart) | both | Portal components/CorrectionPane.tsx (reduce/cancel, reason required, opened from RedateDrawer, credits endpoint); phone screens/recent/recent_actions.dart + correction_sheet.dart (corrections.reduce/cancel with reason). |  |
 | Owed and income | Filter and group receivables | P/receivables | List filter sheet | both |  | |
 | Owed and income | Mark an entry Not for invoice / back to invoice | NotForInvoiceAction | Row sheet; To issue | both |  | |
-| Owed and income | Move an income entry to another profile | none (expense and receipt only) | none (expense, receipt, statement rows only) | gap: both | neither built. portal MoveToProfileDrawer is used only by MoveExpenseDrawer and MoveReceiptDrawer (client.ts has move for expenses/receipts only; income only has move-to-receipts, a different action); phone moves expenses (expense_repository /move), receipts and statement rows, no income move |  |
+| Owed and income | Move an income entry to another profile | none (expense and receipt only) | none (expense, receipt, statement rows only) | not built | Decided 2026-12-22 (Basel): build for both. The brief must settle issued documents, allocation numbers and payments. Feature ticket, not a parity gap. |  |
 | Owed and income | Remind a client about money owed | RemindDrawer | Remind sheet (WhatsApp, mail, copy) | both |  | |
 | Owed and income | Undo a reminder | Remind toast | Remind sheet | both |  | |
 | Owed and income | Send reminders to several clients at once | BulkSendDrawer | Late to pay queue, one by one | partial | Phone has no multi-select send for reminders | |
@@ -114,7 +114,7 @@ How to read this file:
 | Customers | Edit a client (details, contact, tax) | CustomerForm | Client > Details > Edit | both |  | |
 | Customers | Look up a client business by number | AddClientView | Client form registry lookup | both |  | |
 | Customers | View client detail (owed, payments, documents) | P/clients/$id | Client screen | both |  | |
-| Customers | Add or pick a matter on a client | ProjectPicker (add/pick) + ClientMatters read-only tab | Target picker matter step (pick); no matter list on client screen | partial | portal picks and adds in drawers, no matter list on phone. portal ProjectPicker.tsx adds/picks a matter inside income drawers (canCreate) and ClientMatters.tsx is a read-only Matters tab (Malafat owns matters); phone capture/target_picker_sheet.dart has Profile>Client>Matter step to pick, no matter list on the client screen (screens/customer) |  |
+| Customers | Add or pick a matter on a client | ProjectPicker (add/pick) + ClientMatters read-only tab | Target picker matter step (pick); no matter list on client screen | partial | portal picks and adds in drawers, no matter list on phone. portal ProjectPicker.tsx adds/picks a matter inside income drawers (canCreate) and ClientMatters.tsx is a read-only Matters tab (Malafat owns matters); phone capture/target_picker_sheet.dart has Profile>Client>Matter step to pick, no matter list on the client screen (screens/customer) Decided 2026-12-22: ticket for add a matter in the phone picker; the read-only matter list follows as a smaller ticket. |  |
 | Customers | Set a client's payment ways | CustomerPayMethods | Customer ways sheet | both |  | |
 | Customers | Clear a client's payment ways | CustomerPayMethods | Customer ways sheet (reset) | both |  | |
 | Customers | Set per-client reminders | CustomerReminders (customer page, Remind + history) | customer_remind_section.dart / customer_remind_sheet.dart | both | Portal components/reminders/CustomerReminders.tsx + RemindButton (draft, record, undo, history via data/reminderQueries.ts) and phone screens/customer/customer_remind_section.dart + customer_remind_sheet.dart (customer_reminders_repository.dart: POST /v1/customers/{id}/reminders/draft, /reminders, undo); both are remind-now plus history, not a per-client schedule (none exists on either surface) |  |
@@ -125,7 +125,7 @@ How to read this file:
 | Customers | Import contacts from file | P/profiles import | Your data > Import | both |  | |
 | Customers | Open a supplier's page | P/vendors/$id | none (supplier list in filter only) | gap: phone | Phone notes list it as missing | |
 | Customers | Browse suppliers | Expenses supplier filter | Suppliers list | both |  | |
-| Customers | Delete or merge customers and suppliers | none found | none | gap: both | neither built. no customer/vendor delete or merge API call in portal api/client.ts or phone repositories (only contact-import merge_empty_fields, unrelated) |  |
+| Customers | Delete or merge customers and suppliers | none found | none | not built | Decided 2026-12-22 (Basel): build merge, delete only when a contact has no records; plan for both surfaces from the start (ADR-725 point 4). Feature ticket, not a parity gap. |  |
 
 ## Expenses
 
@@ -309,11 +309,11 @@ How to read this file:
 | Profile settings | Set document types and starting numbers | DocumentTypesSection | Document types, starting number | both |  | |
 | Profile settings | Answer the numbering question | InvoicingSteps | Invoicing setup | both |  | |
 | Profile settings | Mark that I issue elsewhere | IssuesElsewhereSection | Issues elsewhere switch | both |  | |
-| Profile settings | Connect or disconnect Tax Authority allocation | InvoicingSetupPage | none ("Connect in the portal") | gap: phone | Not hardware; a browser hand-off may serve (open question) | |
+| Profile settings | Connect or disconnect Tax Authority allocation | InvoicingSetupPage | none ("Connect in the portal") | gap: phone | Not hardware; a browser hand-off may serve (open question) Decided 2026-12-22: stays a gap; ticket for an in-app browser OAuth flow. |  |
 | Profile settings | Send the uniform file and refresh its status | UniformFileSend | none | gap: phone |  | |
 | Profile settings | Choose active businesses over the plan cap | PickActiveBusinessDialog | Pick active business | both |  | |
 | Profile settings | Manage Malafat firm members | MalafatMembersSection | none | gap: phone |  | |
-| Profile settings | Choose a profile's accounting export card map | none in portal UI | none | gap: both | no UI either side. no card-map/accounting-export UI found in portal src/hosted tsx or phone lib dart; server routes only |  |
+| Profile settings | Choose a profile's accounting export card map | none in portal UI | none | not built | Server routes only. Decided 2026-12-22: no new ticket; MUT-1162 gets a comment that its UI brief needs a Surfaces section for portal and phone. |  |
 
 ## Sharing and owners
 
@@ -394,8 +394,8 @@ How to read this file:
 | Account and security | Unlock the app | none | Lock screen | exempt: hardware | Biometrics | |
 | Account and security | Turn on push for desk alerts | none | Push ask | exempt: hardware |  | |
 | Account and security | Update the app | none | Update nudge, force update | exempt: hardware |  | |
-| Account and security | Manage shortcuts (edit, reorder, remove) | none | Shortcuts screen | gap: portal | phone settings/shortcuts_screen.dart and shortcut_edit_screen.dart; no shortcuts feature in portal src/hosted (only unrelated PartnerLinkBar match) |  |
-| Account and security | Set what the app opens on | none (opens on default profile Home; no setting) | Account > Ways to record > Opens on (account_ways_screen.dart) | gap: portal | Phone screens/account/account_ways_screen.dart "Opens on" (Home or Keypad, home_page_preference.dart, MUT-2044/ADR-601; choice is Home vs the phone's keypad, stored on the device); portal has no such choice (it opens on the default profile's Home, MUT-2120) and no keypad, so low value |  |
+| Account and security | Manage shortcuts (edit, reorder, remove) | none | Shortcuts screen | gap: portal | phone settings/shortcuts_screen.dart and shortcut_edit_screen.dart; no shortcuts feature in portal src/hosted (only unrelated PartnerLinkBar match) Decided 2026-12-22: low-priority portal ticket (pin and reorder entries in the Add menu). |  |
+| Account and security | Set what the app opens on | none (opens on default profile Home; no setting) | Account > Ways to record > Opens on (account_ways_screen.dart) | n/a | Decided 2026-12-22: the choice exists only because the phone has a keypad capture screen; the portal has one landing page. |  |
 | Account and security | Open privacy policy and terms | footer links | Account > About | both |  | |
 
 ## Auth and onboarding
@@ -415,14 +415,14 @@ How to read this file:
 | Auth and onboarding | Set up with a setup link or claim code | /setup (SetupPage, ClaimCodeStep) | none | gap: phone | Portal /setup -> pages/auth/SetupPage.tsx with ClaimCodeStep.tsx and SetupPasskeyStep.tsx; phone has no setup-link or claim-code screen (claim code appears only on the accountant side, client_books/desk_customers.dart, which shows it). |  |
 | Auth and onboarding | Recover an account | /recover | Opens the web | gap: phone |  | |
 | Auth and onboarding | Create an account as a partner invitee | /accountant-invite signup | Partner create view | both | portal pages/accountant-invite/AcceptInvitePage.tsx (signup then accept); phone screens/auth/partner_create_view.dart (plus accountant_invite_accept_screen, owner_invite_accept_screen) |  |
-| Auth and onboarding | Carry data over from signed-out use | /carry-over, /carry-over/receive (legacy host move) | none (no signed-out mode on the phone) | n/a? | Portal pages/carry-over/CarryOverPage.tsx + ReceivePage.tsx are the MUT-291 legacy-host move of browser-stored signed-out records (lib/carryOver/protocol); phone has no signed-out mode and no browser origin to move from, so nothing to build; none of the four exempt reasons (store, role, hardware, security) fits, recommend dropping the row as not applicable (portal-only legacy migration) |  |
+| Auth and onboarding | Carry data over from signed-out use | /carry-over, /carry-over/receive (legacy host move) | none (no signed-out mode on the phone) | n/a | Decided 2026-12-22: legacy-host migration (MUT-291), retired with that ticket; delete this row then. The phone needs no signed-out mode (ADR-725 non-goal). |  |
 | Auth and onboarding | Take the private tour | SignupScanTour in sign-up | signup/private_tour.dart | both | Portal pages/auth/SignupScanTour.tsx (private-path receipt screens in sign-up); phone screens/signup/private_tour.dart ("the portal's three receipt screens"). |  |
 
 ## Billing
 
 | Area | Action | Portal (route/drawer) | Phone (screen) | Status | Notes | Ticket |
 |---|---|---|---|---|---|---|
-| Billing | View plan, status, trial and usage | ?billing | Billing screen | both |  | |
+| Billing | View plan, status, trial and usage | ?billing | Billing screen | partial | Phone shows trial, pilot, grace, scheduled change, over cap and locked; no paused state and no plain "cancelling, ends on date" line (the model reads cancelAtPeriodEnd, only the accountant plan offer uses it). Decided 2026-12-22: small phone ticket, read-only with a web link. |  |
 | Billing | Subscribe, change, pause, cancel, pay or retry a plan; solo trial | BillingDrawer, BillingPlanPicker, BillingCancelFlow | Opens the web, shows state only | exempt: store | ADR-181, ADR-330: the phone never takes payment or shows offers | |
 | Billing | Choose or keep the Starter plan after a pilot | StarterPlan | Pilot Starter sheet | both |  | |
 | Billing | Accept an over-cap gift | BillingDrawer | Over-cap gift sheet | both |  | |
@@ -483,29 +483,22 @@ How to read this file:
 | Accountant desk | Approve a client's expense or month close | /firm/close | none | gap: phone |  | |
 | Accountant desk | Call or email a client | ClientDrawer > Copy phone, Copy email (no call/mail link) | Client details > mailto/tel (desk_contact.dart) | partial | Portal pages/client-books/ClientDrawer.tsx shows phone and email each with Copy only (no mailto: or tel: link found under pages/client-books); phone client_books/desk_contact.dart opens mailto:/tel: in the phone's own app. |  |
 
-## Public links
-
-| Area | Action | Portal (route/drawer) | Phone (screen) | Status | Notes | Ticket |
-|---|---|---|---|---|---|---|
-| Public links | View or unlock a shared book, statement, quote or business paper link (public page) | /share, /s, /q, /bp | Phone browser | both | Public page, no sign-in; opens in any browser (open question 7) | |
-| Public links | Use an upload link, fill Form 101, turn off mail, verify a sender, check a device (public pages) | /u, /101, /mail-off, /verify-sender, /device-check | Phone browser | both | Public pages; open in any browser | |
-
 ## Operator
 
 | Area | Action | Portal (route/drawer) | Phone (screen) | Status | Notes | Ticket |
 |---|---|---|---|---|---|---|
 | Operator | Operator tools (signups, accounts, partners, support, product news, moments, usage) | /operator/* | none | exempt: role | Staff only | |
 
-## Open questions
+## Decisions (2026-12-22, Basel)
 
-Audit of the 59 unverified rows done 2026-12-22 (both surfaces' code read per row). One row stays `n/a?`.
+Open questions settled one by one; each row's Notes carry its decision.
 
-1. **Tax Authority connection on the phone:** the connect step is an OAuth redirect, not hardware, so it is a gap; a hand-off to the phone's browser may be enough. Decide whether it counts as "security: ceremony on one surface".
-2. **Delete or merge customers and suppliers, move an income entry to another profile** are built on neither surface (`gap: both`); **add or pick a matter** is `partial`. Say whether each is wanted.
-3. **Accounting export (card map, missing items)** has server routes and no UI on either surface; the card-map row is `gap: both`. Say when it is wanted.
-4. **Accountant fees, agreements, retainers, fee proposals** have server routes; the portal has the Fees tab only. Rows for agreements may be missing.
-5. **Carry data over from signed-out use** (`n/a?`): the signed-out local mode and the carry-over page exist only on the portal (ADR-097, ADR-100, MUT-291); the phone has no signed-out mode. Decide whether it needs a phone way or is retired by sign-up on the phone.
-6. **Phone-only actions** now confirmed as `gap: portal`: streak and milestones, "app opens on" (Home or keypad; low value). Say whether the portal should show a streak.
-7. **Public pages** (share, statement, quote, paper, upload, Form 101, mail-off) are `both` because they open in the phone's browser. If the rule needs an in-app screen, they become gaps.
-8. **Billing rows** are `exempt: store`. "View plan, status and usage" stays `both`; check the phone also shows the pending-change and pause states.
-9. **Row granularity:** a few clusters (Home groups, firm and desk actions) may need splitting when tickets are filed.
+1. **Tax Authority connect on the phone:** a gap; ticket for an in-app browser OAuth flow.
+2. **Merge and delete customers and suppliers; move income to another profile:** build both for both surfaces (`not built`, feature tickets). **Add a matter:** phone ticket.
+3. **Accounting export card map:** `not built`; comment on MUT-1162 that its UI brief needs a Surfaces section; no separate ticket.
+4. **Agreements, retainers, fee proposals:** out of scope (integration-only); see Scope.
+5. **Carry-over and signed-out mode:** `n/a`, retired with MUT-291; no signed-out mode on the phone (non-goal).
+6. **Phone-only actions:** portal tickets for streak and milestones and for arranging shortcuts (low priority); "opens on" is `n/a`.
+7. **Recipient pages:** out of scope; see Scope.
+8. **Billing states:** partial; small phone ticket for paused and cancelling.
+9. **Tickets:** grouped by feature, about 30, one epic with label `phone-parity`, each ticket lists the matrix rows it closes.
