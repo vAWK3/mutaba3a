@@ -1,5 +1,5 @@
 {
-  "version": "2.234.0",
+  "version": "2.235.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -874,7 +874,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "BAR-69 (contract 2.218.0, epic BAR-37): the removed-from-team screen took over a profile that was open, because the person is no longer on its team. Never the profile, its name or an id.",
       "properties": {
-        "trigger": { "type": "enum", "values": ["refused", "background"], "description": "refused = it answered a request the server refused (a tap); background = /v1/me's own re-read showed it." }
+        "trigger": { "type": "enum", "values": ["refused", "background"], "description": "refused = it answered a request the server refused (a tap); background = the profile list's own re-read showed it." }
       }
     },
     "page_profile_switched": {
