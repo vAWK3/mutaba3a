@@ -70,7 +70,7 @@ import { ME_DAILY_CHECKIN_ORGANIZATION_INDEPENDENT_ROUTES, meDailyCheckinRoutes 
 import { dailyCheckinSweepRoutes } from './routes/daily-checkin-sweep.js';
 import type { DailyCheckinUnsubscribe } from './reminders/daily-checkin-mail.js';
 import { vatPeriodSweepRoutes } from './routes/vat-period-sweep.js';
-import { collectionRoutes } from './routes/collections.js';
+import { CASE_FILE_POLICY, collectionRoutes } from './routes/collections.js';
 import { collectionsSweepRoutes } from './routes/collections-sweep.js';
 import { ACCOUNTANT_MESSAGE_ENDPOINTS, ACCOUNTANT_MESSAGE_ORGANIZATION_INDEPENDENT_ROUTES, accountantMessageRoutes } from './routes/accountant-message-templates.js';
 import { ACCOUNTANT_MESSAGE_SEND_ENDPOINTS, ACCOUNTANT_MESSAGE_SEND_ORGANIZATION_INDEPENDENT_ROUTES, accountantMessageSendRoutes } from './routes/accountant-messages.js';
@@ -637,6 +637,10 @@ export interface AppDependencies {
   serverEvents?: ServerEvents;
   /** MUT-2006: drafts per person per hour (REMINDER_DRAFT_POLICY). */
   customerReminderDraftLimiter?: RateLimiter;
+  /** MUT-2333: case files per person per hour (CASE_FILE_POLICY); tests pass their own. */
+  caseFileLimiter?: RateLimiter;
+  /** MUT-2333: TESTS ONLY: smaller case-file limits (production: CASE_FILE_LIMITS). */
+  caseFileLimits?: { maxFiles: number; maxBytes: number };
   form101IpLimiter?: RateLimiter;
   form101InvitationLimiter?: RateLimiter;
   /**
@@ -1003,7 +1007,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.512.0-mut2323';
+export const API_VERSION = '1.513.0-mut2333';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1609,7 +1613,20 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     }),
   );
   // MUT-2322 (COLLECTIONS): the policy, sequences, the next step and the contact log.
-  app.route('/', collectionRoutes({ store, events: deps.serverEvents ?? loggedServerEvents(deps.logger), storage: deps.attachments ?? null, uploadTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900 }));
+  app.route(
+    '/',
+    collectionRoutes({
+      store,
+      events: deps.serverEvents ?? loggedServerEvents(deps.logger),
+      storage: deps.attachments ?? null,
+      uploadTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900,
+      // MUT-2333: the case file carries signed copies of the overdue documents, and is made ten times an hour per person.
+      issuedPdf: portalRouteDeps.issuedPdf ?? null,
+      caseFileLimiter: deps.caseFileLimiter ?? limiterFor('caseFile', CASE_FILE_POLICY.perUserPerHour, 3_600_000),
+      logger: deps.logger,
+      ...(deps.caseFileLimits ? { caseFileLimits: deps.caseFileLimits } : {}),
+    }),
+  );
   // MUT-2010 (QUOTE_ACCEPT): a quote's public link and its acceptance. Hosted only (no quotes signed out), so outside
   // PORTAL_ROUTES; the public page reads on the base store, like the statement links' visitor routes.
   app.route(

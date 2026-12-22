@@ -1,3 +1,19 @@
+import { DOCUMENT_LANGUAGES, documentNumberLabel, type DocumentLanguage } from '../issuing/labels.js';
+import { renderIssuedWithLogo, type IssuedPdf } from './issuing.js';
+import type { RateLimiter } from '../rate-limit.js';
+import type { Logger } from '../logger.js';
+import { pullStream } from '../http/pull-stream.js';
+import { ZIP_MIME } from '../period-pack/index.js';
+import { buildStatement, type StatementView } from '../statements/build.js';
+import { MAX_STATEMENT_PDF_LINES } from '../statements/links.js';
+import { renderStatementPdf } from '../statements/pdf/render.js';
+import { businessOf, longDate, withSign } from '../statements/pdf/model.js';
+import { caseSummaryModel, type CaseSummaryModel } from '../collections/case-file/summary-model.js';
+import { renderCaseSummaryPdf, renderLetterPdf, type LetterModel } from '../collections/case-file/pdf.js';
+import { caseFileZip, safeEntryName, type CaseFileEntry } from '../collections/case-file/zip.js';
+import { fill, LETTER_SIGNATURE_LABEL, LETTER_SUBJECT_LABEL, LETTER_TEMPLATES } from '../collections/case-file/labels.js';
+import { ErrorEnvelopeSchema } from '../schemas.js';
+import type { IssuedDocumentRecord } from '../repositories/ports.js';
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import type { ServerEvents } from '../analytics/server-events.js';
@@ -226,7 +242,21 @@ export interface CollectionRouteOptions {
   /** MUT-2323: where evidence files live; null: the evidence routes answer 503 ATTACHMENTS_NOT_CONFIGURED. */
   storage?: AttachmentStorage | null;
   uploadTtlSeconds?: number;
+  /** MUT-2333: the issued documents' renderer and signer (the case file carries signed copies); null: 503 SIGNING_NOT_CONFIGURED when there are documents. */
+  issuedPdf?: IssuedPdf | null;
+  /** MUT-2333: case files per person per hour (CASE_FILE_POLICY). */
+  caseFileLimiter?: RateLimiter;
+  /** MUT-2333: tests make the limits small. */
+  caseFileLimits?: { maxFiles: number; maxBytes: number };
+  /** MUT-2333: tests swap the PDF engine for a stub. */
+  renderCaseSummary?: (m: CaseSummaryModel) => Promise<Uint8Array>;
+  renderLetter?: (m: LetterModel) => Promise<Uint8Array>;
+  logger?: Pick<Logger, 'error'>;
 }
+
+/** MUT-2333: a case file holds at most this many files and bytes (413 CASE_FILE_TOO_LARGE), and a person makes ten an hour. */
+export const CASE_FILE_LIMITS = { maxFiles: 50, maxBytes: 40 * 1024 * 1024 } as const;
+export const CASE_FILE_POLICY = { perUserPerHour: 10 } as const;
 
 /** MUT-2323: how long a dismissed collection file stays off Home and the ready list, at most. */
 export const DISMISS_MAX_DAYS = 365;
@@ -235,7 +265,7 @@ export const caseEvidenceStorageKey = (organizationId: string, fileId: string) =
 type Auth = ReturnType<typeof sessionAuth>;
 
 export function collectionRoutes(options: CollectionRouteOptions): OpenAPIHono<AppEnv> {
-  const { store, events } = options;
+  const { store, events, logger } = options;
   const app = new OpenAPIHono<AppEnv>();
 
   /** The flag and a business profile whose jurisdiction has collection rules; then the policy. */
@@ -865,6 +895,153 @@ export function collectionRoutes(options: CollectionRouteOptions): OpenAPIHono<A
       const found = await store.caseEvidence.get(auth.organization.id, evidenceId);
       if (!found || found.evidence.customerId !== customerId) throw new ApiError('NOT_FOUND', 'No such evidence');
       return c.json(await signedFile(storage(), found.file, c.get('now')()), 200);
+    },
+  );
+
+  // ---- MUT-2333: the case file (ZIP) and the printed letter ----------------------------------------------------------
+
+  const LanguageQuerySchema = z.enum(DOCUMENT_LANGUAGES);
+  const tooLarge = (details: Record<string, string | number>) => new ApiError('PAYLOAD_TOO_LARGE', 'This collection file is too large to download in one file', { reason: 'CASE_FILE_TOO_LARGE', ...details });
+  const evidenceBucket = (n: number) => (n === 0 ? 'none' : n <= 2 ? 'one_two' : 'three_plus');
+
+  /** A signed view copy of an issued document (as GET /v1/issued-documents/{id}/pdf makes it); never an unsigned one. */
+  async function signedCopyOf(doc: IssuedDocumentRecord, now: Date): Promise<Uint8Array> {
+    const pdfs = options.issuedPdf;
+    if (!pdfs?.sign) throw new ApiError('SIGNING_NOT_CONFIGURED', 'Signed documents are not available on this server yet');
+    const original = doc.originalId ? await store.issuing.getById(doc.organizationId, doc.originalId) : null;
+    const bytes = await renderIssuedWithLogo(store, pdfs, pdfs.render, doc, { mark: 'COPY', originalNumber: original ? documentNumberLabel(original.docType, original.number) : null });
+    try {
+      return await pdfs.sign(doc, bytes, now);
+    } catch (error) {
+      pdfs.signingFailed?.({ organizationId: doc.organizationId, documentId: doc.id, error });
+      throw new ApiError('SIGNING_UNAVAILABLE', 'A document could not be signed, so the file was not made. Try again shortly.');
+    }
+  }
+
+  /** The client statement in this currency, the ledger card's own build (asked today, no period): for the client. */
+  async function statementPdfOf(organization: Organization, customer: CustomerRecord, currency: Currency, language: DocumentLanguage, now: Date): Promise<Uint8Array> {
+    const view: StatementView = { asOf: todayIn(organization.timezone, now), timezone: organization.timezone, from: null, to: null, projectId: null };
+    const sources = await store.receivables.statementSources(organization.id, customer.id, currency);
+    const page = buildStatement(sources, view, { limit: MAX_STATEMENT_PDF_LINES + 1, cursor: null });
+    if (page.lines.length > MAX_STATEMENT_PDF_LINES) throw tooLarge({ part: 'statement' });
+    const issuer = await store.issuing.getIssuer(organization.id);
+    return renderStatementPdf({ layout: 'CLIENT', language, currency, view, page, customer, organizationName: organization.name, issuer, logo: null, note: null, qrUrl: null, printedAt: now });
+  }
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/customers/{customerId}/collections/{currency}/case-file',
+      tags: ['Collections'],
+      summary: 'Download the collection file: summary, statement, documents and evidence in one ZIP (MUT-2333)',
+      description: `Streams \`case-<customer id prefix>-<currency>.zip\`: \`case-summary.pdf\` (the parties, what is owed in this currency, the contact log, the checklist), \`statement.pdf\`, a signed copy of each overdue entry's issued document under \`documents/\`, and the evidence files scanned clean under \`evidence/\`. Never stored. At most ${CASE_FILE_LIMITS.maxFiles} files and 40 MB (413 PAYLOAD_TOO_LARGE, reason CASE_FILE_TOO_LARGE); ${CASE_FILE_POLICY.perUserPerHour} per person per hour (429). 409 NOTHING_OVERDUE. 503 SIGNING_NOT_CONFIGURED or SIGNING_UNAVAILABLE when a document cannot be signed. Owners and co-owners (403 for others, accountants too). POST: it records the export.`,
+      security: SESSION_ONLY,
+      request: { params: CurrencyParamSchema, query: z.object({ language: LanguageQuerySchema.optional().openapi({ description: 'The PDFs’ language. Default: ar.' }) }) },
+      responses: { 200: { description: 'The ZIP', content: { 'application/zip': { schema: z.string().openapi({ format: 'binary' }) } } }, 413: { description: 'CASE_FILE_TOO_LARGE', content: { 'application/json': { schema: ErrorEnvelopeSchema } } }, ...notFoundResponse, ...conflictResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { auth, policy } = await caseWriter(c);
+      const organization = auth.organization;
+      const { customerId, currency } = c.req.valid('param');
+      const language: DocumentLanguage = c.req.valid('query').language ?? 'ar';
+      const customer = await customerOf(organization.id, customerId);
+      const now = c.get('now')();
+      const limits = options.caseFileLimits ?? CASE_FILE_LIMITS;
+      if (options.caseFileLimiter) {
+        const budget = await options.caseFileLimiter.check(`case-file:${auth.user.id}`, now);
+        if (!budget.allowed) {
+          c.header('Retry-After', String(budget.retryAfterSeconds));
+          throw new ApiError('RATE_LIMITED', 'Too many collection files; try again later', { retryAfterSeconds: budget.retryAfterSeconds });
+        }
+      }
+      const [overdue, log, evidence] = await Promise.all([overdueItemsOf(store, organization, customer.id, currency, now), store.customerReminders.logOf(organization.id, customer.id, currency), store.caseEvidence.listOf(organization.id, customer.id, currency)]);
+      if (overdue.length === 0) throw new ApiError('CONFLICT', 'Nothing is overdue in this currency', { reason: 'NOTHING_OVERDUE' });
+      const file = await caseViewOf(store, organization, policy, { customerId: customer.id, currency, now, overdue, log });
+      if (!file) throw caseNotAvailable();
+      const clean = evidence.filter((e) => e.file.status === 'READY' && e.file.scanStatus === 'CLEAN');
+      const documents = [...new Map(overdue.flatMap((i) => (i.document ? [[i.document.id, i.document] as const] : []))).values()];
+      // The limits from what is known before anything is made: the files, then the bytes once the PDFs exist.
+      const fileCount = 2 + documents.length + clean.length;
+      if (fileCount > limits.maxFiles) throw tooLarge({ files: fileCount, maxFiles: limits.maxFiles });
+      const evidenceBytes = clean.reduce((sum, e) => sum + e.file.sizeBytes, 0);
+      if (evidenceBytes > limits.maxBytes) throw tooLarge({ maxBytes: limits.maxBytes });
+      const issuer = await store.issuing.getIssuer(organization.id);
+      const summary = await (options.renderCaseSummary ?? renderCaseSummaryPdf)(caseSummaryModel({ language, currency: currency as Currency, organizationName: organization.name, timezone: organization.timezone, issuer, customer, overdue, log, file, printedAt: now }));
+      const statement = await statementPdfOf(organization, customer, currency as Currency, language, now);
+      const docs: Array<{ name: string; bytes: Uint8Array }> = [];
+      for (const d of documents) {
+        const doc = await store.issuing.getById(organization.id, d.id);
+        if (doc) docs.push({ name: `documents/${doc.docType.toLowerCase()}-${doc.number}.pdf`, bytes: await signedCopyOf(doc, now) });
+      }
+      const madeBytes = summary.byteLength + statement.byteLength + docs.reduce((sum, d) => sum + d.bytes.byteLength, 0);
+      if (madeBytes + evidenceBytes > limits.maxBytes) throw tooLarge({ maxBytes: limits.maxBytes });
+      const s = clean.length > 0 ? storage() : null;
+      const entries: CaseFileEntry[] = [
+        { name: 'case-summary.pdf', bytes: summary, deflate: false, mtime: now },
+        { name: 'statement.pdf', bytes: statement, deflate: false, mtime: now },
+        ...docs.map((d) => ({ name: d.name, bytes: d.bytes, deflate: false, mtime: now })),
+        ...clean.map((e, i) => ({ name: safeEntryName('evidence', i, e.evidence.kind.toLowerCase(), e.file.filename), open: () => s!.read(e.file.storageKey, e.file.objectGeneration ?? null), deflate: false, mtime: e.evidence.createdAt })),
+      ];
+      const row = await store.collectionCases.set({ organizationId: organization.id, customerId: customer.id, currency, patch: { lastExportedAt: now }, at: now });
+      await caseAudit(c, auth, 'collections.case_exported', row.id, { currency });
+      events.emit('collection_case_exported', { evidence_bucket: evidenceBucket(clean.length), language });
+      const requestId = c.get('requestId');
+      const body = pullStream(caseFileZip(entries, (missing) => logger?.error({ requestId, organizationId: organization.id, missing }, 'collection file: evidence missing from the bucket')), {
+        onError: (error) => logger?.error({ err: error, requestId }, 'collection file failed mid-stream'),
+      });
+      // ASCII only: the customer's short id, never their name.
+      return c.body(body, 200, { 'content-type': ZIP_MIME, 'content-disposition': `attachment; filename="case-${customer.id.slice(0, 8)}-${currency}.zip"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/customers/{customerId}/collections/{currency}/letter',
+      tags: ['Collections'],
+      summary: 'The final or pre-legal step as a printed letter (MUT-2333)',
+      description: 'A PDF on the business’s letterhead: the date, the customer, the step’s wording with the amount owed in this currency, the oldest due day and the pay-by day (today plus the step’s days), and room for a signature. No statement link (paper). Records nothing: log the letter as a contact when it is sent. 409 NOTHING_OVERDUE; 409 STAGE_NOT_IN_POLICY when the profile’s steps leave it out. Owners, co-owners and bookkeepers.',
+      security: SESSION_ONLY,
+      request: { params: CurrencyParamSchema, query: z.object({ stage: z.enum(['final', 'prelegal']), language: LanguageQuerySchema.optional() }) },
+      responses: { 200: { description: 'The letter', content: { 'application/pdf': { schema: z.string().openapi({ format: 'binary' }) } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { auth, policy } = await actor(c);
+      const organization = auth.organization;
+      const { customerId, currency } = c.req.valid('param');
+      const { stage, language: asked } = c.req.valid('query');
+      const language: DocumentLanguage = asked ?? 'ar';
+      const customer = await customerOf(organization.id, customerId);
+      const now = c.get('now')();
+      const rule = policy.stages.find((s) => s.key === stage);
+      if (!rule) throw new ApiError('CONFLICT', 'The profile’s steps leave this one out', { reason: 'STAGE_NOT_IN_POLICY' });
+      const overdue = await overdueItemsOf(store, organization, customer.id, currency, now);
+      const oldest = oldestDueOf(overdue);
+      if (oldest === null) throw new ApiError('CONFLICT', 'Nothing is overdue in this currency', { reason: 'NOTHING_OVERDUE' });
+      const issuer = await store.issuing.getIssuer(organization.id);
+      const business = businessOf({ issuer, language, organizationName: organization.name });
+      const today = todayIn(organization.timezone, now);
+      const template = LETTER_TEMPLATES[language][stage];
+      const values = {
+        first: customer.contactName?.trim() || customer.name,
+        business: business.name,
+        amount: withSign(overdue.reduce((sum, i) => sum + i.outstandingMinor, 0n), currency as Currency, language),
+        due: longDate(oldest, language),
+        deadline: longDate(addDays(today, rule.deadlineDays ?? 0), language),
+      };
+      const bytes = await (options.renderLetter ?? renderLetterPdf)({
+        language,
+        rtl: language !== 'en',
+        business,
+        date: longDate(today, language),
+        recipient: { name: customer.name, address: customer.address?.trim() || null },
+        subject: template.subject ? { label: LETTER_SUBJECT_LABEL[language], text: template.subject } : null,
+        body: fill(template.body, values),
+        signature: LETTER_SIGNATURE_LABEL[language],
+      });
+      await caseAudit(c, auth, 'collections.letter_printed', customer.id, { currency, stage });
+      events.emit('collection_letter_printed', { stage, language });
+      return c.body(new Uint8Array(bytes), 200, { 'content-type': 'application/pdf', 'content-disposition': `inline; filename="letter-${stage}.pdf"`, 'cache-control': 'no-store' });
     },
   );
 
