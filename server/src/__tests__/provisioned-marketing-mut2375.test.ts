@@ -162,7 +162,7 @@ describe('MUT-2375 the accountant changes it while the account is unclaimed', ()
     expect((await setChoice(h, accountant, c.userId, 'yes')).status).toBe(422);
   });
 
-  it.each(['signup', 'settings', 'unsubscribe', 'existing_account'] as const)('AC4, AC5: an answer from %s is never changed: 200 null, no history, no event', async (source) => {
+  it.each(['signup', 'setup_page', 'settings', 'unsubscribe', 'existing_account'] as const)('AC4, AC5: an answer from %s is never changed: 200 null, no history, no event', async (source) => {
     const { h, events } = setup();
     const accountant = await approved(h);
     const c = await customer(h, accountant, { marketingEmail: true });
@@ -202,6 +202,80 @@ describe('MUT-2375 the accountant changes it while the account is unclaimed', ()
     expect((await prefs(await signIn(same.email), true)).status).toBe(200);
     expect((await historyOf(h.store, same.userId)).map((e) => [e.choice, e.source])).toEqual([['yes', 'by_accountant'], ['yes', 'settings']]);
     expect((await historyOf(h.store, same.userId))[1]).not.toHaveProperty('recordedByUserId');
+  });
+});
+
+describe('MUT-2377 the client answers for themselves on the setup page', () => {
+  const post = (h: AccountantHarness, path: string, payload: object) => h.app.request(`/v1/account-setup${path}`, json(payload, SAME_ORIGIN));
+  const code = async (h: AccountantHarness, c: { email: string; claimCode: string }) => read(await post(h, '/claim-code', { token: tokenOf(h, c.email), claimCode: c.claimCode }));
+  const redeem = (h: AccountantHarness, c: { email: string; claimCode: string }, over: Record<string, unknown> = {}) => post(h, '', { token: tokenOf(h, c.email), password: PASSWORD, claimCode: c.claimCode, acceptedTermsVersion: CURRENT_TERMS.version, ...over });
+
+  it('AC1: the right code gives the choice on record: true, false, or null when there is none', async () => {
+    const { h } = setup();
+    const accountant = await approved(h);
+    const [yes, no, none] = [await customer(h, accountant, { marketingEmail: true }), await customer(h, accountant), await customer(h, accountant)];
+    await setChoice(h, accountant, no.userId, false);
+    expect(await code(h, yes)).toEqual({ ok: true, marketingEmail: true });
+    expect(await code(h, no)).toEqual({ ok: true, marketingEmail: false });
+    expect(await code(h, none)).toEqual({ ok: true, marketingEmail: null });
+  });
+
+  it('AC5: the check never says it, nor does a wrong code, a locked code or a used link', async () => {
+    const { h } = setup();
+    const accountant = await approved(h);
+    const [locked, used] = [await customer(h, accountant, { marketingEmail: true }), await customer(h, accountant, { marketingEmail: true })];
+    const check = async (token: string) => read(await post(h, '/check', { token }));
+    expect(await check(tokenOf(h, locked.email))).not.toHaveProperty('marketingEmail');
+    const wrong = locked.claimCode === '000000' ? '111111' : '000000';
+    for (let i = 0; i < 5; i++) expect(JSON.stringify(await code(h, { ...locked, claimCode: wrong }))).not.toContain('marketing');
+    expect(await check(tokenOf(h, locked.email))).toMatchObject({ claim: { codeLocked: true } });
+    expect(JSON.stringify(await code(h, locked))).not.toContain('marketing');
+    expect((await redeem(h, used)).status).toBe(200);
+    expect(await check(tokenOf(h, used.email))).toEqual({ state: 'used', purpose: 'SETUP', provisioned: true });
+    expect(JSON.stringify(await code(h, used))).not.toContain('marketing');
+  });
+
+  it.each([[true, true], [true, false], [false, true], [false, false]])('AC2, AC6, AC7: the accountant recorded %s, the client answers %s: theirs is recorded, and it counts for sending', async (by, own) => {
+    const { h, events } = setup();
+    const accountant = await approved(h);
+    const c = await customer(h, accountant);
+    await setChoice(h, accountant, c.userId, by);
+    expect((await redeem(h, c, { marketingEmail: own })).status).toBe(200);
+    expect((await historyOf(h.store, c.userId)).at(-1)).toEqual({ userId: c.userId, consentId: MARKETING_EMAIL_ID, version: 1, choice: own ? 'yes' : 'no', source: 'setup_page', surface: 'portal', at: h.now() });
+    expect(await historyOf(h.store, c.userId)).toHaveLength(2);
+    expect(changed(events).at(-1)).toEqual({ choice: own ? 'in' : 'out', source: 'setup_page', surface: 'portal' });
+    expect(await marketingMailAllowedFor(h.store, c.userId)).toBe(own);
+    expect((await rowOf(h, accountant, c.userId)).marketingEmail).toBeNull();
+    expect((await setChoice(h, accountant, c.userId, !own)).status).toBe(403);
+  });
+
+  it('AC2: a yes from a pilot grant becomes the client’s own', async () => {
+    const { h } = setup();
+    const c = await customer(h, await approved(h));
+    await h.app.request('/admin/v1/billing/grants', json({ userId: c.userId, tier: 'BUSINESS', reason: 'pilot', cohort: 'dec-2026' }, ADMIN));
+    await redeem(h, c, { marketingEmail: true });
+    expect((await historyOf(h.store, c.userId)).map((e) => e.source)).toEqual(['pilot_offline', 'setup_page']);
+  });
+
+  it.each([[true, 1], [false, 0]])('AC3: absent keeps what is on record (recorded: %s)', async (recorded, rows) => {
+    const { h, events } = setup();
+    const c = await customer(h, await approved(h), recorded ? { marketingEmail: true } : {});
+    expect((await redeem(h, c)).status).toBe(200);
+    expect((await historyOf(h.store, c.userId)).map((e) => e.source)).toEqual(recorded ? ['by_accountant'] : []);
+    expect(changed(events)).toHaveLength(rows);
+  });
+
+  it('AC4: an operator’s setup link and a reset link ignore it', async () => {
+    const { h, events } = setup();
+    const made = await read(await h.app.request('/admin/v1/users', json({ email: 'op-link@shop.ps', displayName: 'Op', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, ADMIN)));
+    const userId = made.user.id as string;
+    const answer = (url: string) => post(h, '', { token: /setup#([A-Za-z0-9_-]{43})/.exec(url)![1], password: PASSWORD, acceptedTermsVersion: CURRENT_TERMS.version, marketingEmail: true });
+    expect((await answer(JSON.stringify(made))).status).toBe(200);
+    const reset = await h.app.request(`/admin/v1/users/${userId}/setup-link`, json({}, ADMIN));
+    expect(reset.status).toBe(200);
+    expect((await answer(JSON.stringify(await read(reset)))).status).toBe(200);
+    expect(await historyOf(h.store, userId)).toEqual([]);
+    expect(changed(events)).toEqual([]);
   });
 });
 

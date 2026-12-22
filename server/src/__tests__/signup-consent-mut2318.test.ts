@@ -83,6 +83,16 @@ describe('MUT-2318 sign-up records terms and marketing email', () => {
     expect(changed(events)).toEqual([]);
   });
 
+  it('MUT-2377 AC4: a sign-up link keeps the sign-up screen’s answer; the setup page’s field is ignored', async () => {
+    const { h, events } = setup();
+    const email = address();
+    await ask(h, email, { consent: consent(false) });
+    expect((await redeem(h, tokenFor(h, email), { marketingEmail: true })).status).toBe(200);
+    const user = (await h.store.users.findByEmail(email))!;
+    expect(await marketing(h, user.id)).toMatchObject({ choice: 'no', source: 'signup' });
+    expect(changed(events)).toHaveLength(1);
+  });
+
   it('AC3: a stale terms version is 409 TERMS_VERSION_STALE at the ask, and nothing is mailed', async () => {
     const { h } = setup();
     const email = address();

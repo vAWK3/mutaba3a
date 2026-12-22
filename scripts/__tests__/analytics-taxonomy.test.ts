@@ -468,10 +468,13 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.227.0': '0046d18dcc77aa6ab2ae40f1ab5f8ebef99cec7016e135a7416b1b17b374b2ac',
   // MUT-2375 (epic MUT-2316, ADR-728): marketing_email_consent_changed gains source by_accountant|by_operator|by_malafat and surface malafat. The phone's fixture must carry the same bytes.
   '2.228.0': 'a1bfa284bd1c2d2d38d4deba3052085ddf02b84a389a17e5e2290f50ca90a286',
+
   // MUT-2324: the portal's and phone's Collections events (todo row, chase card, start, level, push opened).
   '2.229.0': 'a75112560512e978ff0ccbb69137fcc1fad4133a12ae0145e127c89b863a300e',
+  // MUT-2377 (epic MUT-2316, ADR-728): marketing_email_consent_changed gains source setup_page. The phone's fixture must carry the same bytes.
+  '2.230.0': '588940422689b6e3885157fdbd11eb6d5ad6b9e7ec17227e4c690714c2faaa0b',
   // MUT-2051 (epic MUT-2048): serverEvents mail_one_click_unsubscribed (mail).
-  '2.230.0': 'f5888773475f10a03c78b368d7515c60ab1982e7b2095136a4997267f410a6bf',
+  '2.231.0': 'e6fce4d27747a674cb55abae66805bcd5090e73042818854d74878d35b359156',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

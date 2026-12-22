@@ -148,6 +148,22 @@ export function describeLedgerStoreAccountSetupContract(name: string, makeStore:
       }
     });
 
+    it('MUT-2377: the person’s own marketing answer commits with the password, replaces a provisioner’s, and a refused redeem writes none', async () => {
+      const store = await makeStore();
+      const { user } = await person(store, null);
+      const row = (choice: 'yes' | 'no', source: 'by_operator' | 'setup_page', when: Date) => ({ consentId: 'marketing_email', version: 1, choice, source, surface: 'portal', at: when }) as const;
+      await store.consents.recordWithHistory({ userId: user.id, ...row('yes', 'by_operator', at(1)) });
+      const link = await store.accountSetup.issue(issueInput(user.id));
+      const input = { ...NO_NEW_TERMS, tokenDigest: link.tokenDigest, passwordHash: NEW_HASH, at: at(3), audit: [], consentChange: row('yes', 'setup_page', at(3)) };
+      expect(await store.accountSetup.redeem(input)).toMatchObject({ id: user.id, consentChanged: true });
+      expect(await store.accountSetup.redeem({ ...input, consentChange: row('no', 'setup_page', at(4)), at: at(4) })).toBeNull();
+      expect(await store.consents.historyOf(user.id, 'marketing_email')).toEqual([{ userId: user.id, ...row('yes', 'by_operator', at(1)) }, { userId: user.id, ...row('yes', 'setup_page', at(3)) }]);
+      const again = await store.accountSetup.issue(issueInput(user.id, { purpose: 'RESET' }));
+      const repeat = await store.accountSetup.redeem({ ...input, tokenDigest: again.tokenDigest, at: at(5), consentChange: row('yes', 'setup_page', at(5)) });
+      expect(repeat).not.toBeNull();
+      expect(repeat).not.toHaveProperty('consentChanged');
+    });
+
     describe('a refused redeem returns null and writes nothing', () => {
       async function refused(setup: (store: LedgerStore, user: UserRecord) => Promise<{ tokenDigest: string; at: Date }>) {
         const store = await makeStore();

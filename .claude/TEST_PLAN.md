@@ -1,3 +1,7 @@
+## MUT-2377 (the client's own marketing answer at the claim, server)
+- Server: `provisioned-marketing-mut2375.test.ts` (block MUT-2377: the choice after the right code; never on the check, a wrong or locked code, a used link; own answer over yes and no, same choice included; absent; operator and reset links), `signup-consent-mut2318.test.ts` (sign-up link ignores it). Both stores: `store-contract-account-setup.ts` (redeem transaction).
+- Root: `scripts/__tests__/analytics-taxonomy.test.ts` (2.230.0 pinned). Release-QA: with MUT-2337.
+
 ## MUT-2375 (a provisioner records a person's marketing choice, server)
 - Server: `server/src/__tests__/provisioned-marketing-mut2375.test.ts` (one block per path: accountant create, exists/requested untouched, change until the claim, another accountant 404, own answers never replaced, new link/code/email keep it, Settings and mail link win; operator; pilot; Product news held until claimed; Malafat held value, created vs linked, removed, future time, malformed), `server/src/scripts/__tests__/users-cli.test.ts` (`--marketing-email`).
 - Both stores: `store-contract-consents.ts` (who replaces whom, the recorder's purge, Product news, Malafat's held value), `store-contract-accountant-provision.ts` (create transaction, change, claim). Postgres: `migration-mut2375.test.ts`.
