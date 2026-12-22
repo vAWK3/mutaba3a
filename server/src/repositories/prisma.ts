@@ -1845,7 +1845,7 @@ export class PrismaLedgerStore implements LedgerStore {
       const out: VatSweepTarget[] = [];
       const batch = Math.max(limit, 50);
       let cursor = after;
-      const person = (u: { id: string; email: string; displayName: string; locale: string }): VatSweepPerson => ({ userId: u.id, email: u.email, displayName: u.displayName, locale: u.locale as UserLocale });
+      const person = (u: { id: string; email: string; displayName: string; locale: string; mailPrefs: unknown }): VatSweepPerson => ({ userId: u.id, email: u.email, displayName: u.displayName, mailPrefs: mailPrefsOf(u.mailPrefs), locale: u.locale as UserLocale });
       const live = { status: 'ACTIVE', passwordHash: { not: null }, closeRequestedAt: null } as const;
       while (out.length < limit) {
         const orgs = await this.prisma.organization.findMany({
@@ -1858,8 +1858,8 @@ export class PrismaLedgerStore implements LedgerStore {
             name: true,
             timezone: true,
             vatPeriodSetting: { select: { kind: true, setBy: true } },
-            memberships: { where: { role: 'OWNER', user: live }, select: { user: { select: { id: true, email: true, displayName: true, locale: true } } } },
-            accountantGrants: { where: { status: 'ACTIVE', accountantUserId: { not: null }, accountant: live }, select: { accountant: { select: { id: true, email: true, displayName: true, locale: true } } } },
+            memberships: { where: { role: 'OWNER', user: live }, select: { user: { select: { id: true, email: true, displayName: true, locale: true, mailPrefs: true } } } },
+            accountantGrants: { where: { status: 'ACTIVE', accountantUserId: { not: null }, accountant: live }, select: { accountant: { select: { id: true, email: true, displayName: true, locale: true, mailPrefs: true } } } },
           },
         });
         if (orgs.length === 0) break;

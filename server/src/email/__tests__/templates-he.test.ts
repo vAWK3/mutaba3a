@@ -79,9 +79,9 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'accountant-request': { officeName: 'Haddad', link: LINK, expiresOn: { year: 2026, month: 11, day: 20 }, newAccount: false },
   'quote-accepted': { quoteNumber: 'QT-0012', acceptedName: 'Rana Khoury', profileName: 'Sader Studio', link: 'https://portal.example.test/p/x/documents', offLink: 'https://portal.example.test/mail-off?mail=document-notices#t' },
   'accountant-accepted': { accountantName: 'Sami Haddad', profileName: 'Sader Studio', link: 'https://portal.example.test/p/x/you/sharing', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#t' },
-  'accountant-unclaimed-digest': { waiting: 2, removingSoon: 1, deskLink: 'https://portal.example.test/desk' },
-  'vat-period-client': { businessName: 'Sader Studio', period: { kind: 'MONTHLY', year: 2026, firstMonth: 10, lastMonth: 10 }, dueOn: { year: 2026, month: 11, day: 15 }, link: LINK, reminder: false },
-  'vat-period-accountant-digest': { ended: 2, deskLink: 'https://portal.example.test/desk' },
+  'accountant-unclaimed-digest': { waiting: 2, removingSoon: 1, deskLink: 'https://portal.example.test/desk', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#tok_ABC123def' },
+  'vat-period-client': { businessName: 'Sader Studio', period: { kind: 'MONTHLY', year: 2026, firstMonth: 10, lastMonth: 10 }, dueOn: { year: 2026, month: 11, day: 15 }, link: LINK, reminder: false, offLink: 'https://portal.example.test/mail-off?mail=period-notices#tok_ABC123def' },
+  'vat-period-accountant-digest': { ended: 2, deskLink: 'https://portal.example.test/desk', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#tok_ABC123def' },
   'receipt-sender-verify': { ownerName: 'Dana', email: 'dana@studio.example', profileName: 'Sader Studio', link: LINK, hours: 72 },
   // MUT-1104: the pilot-end series; one sample for the six stages.
   'pilot-end-d30': PILOT_END_SAMPLE,
