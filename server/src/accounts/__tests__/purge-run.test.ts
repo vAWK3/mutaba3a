@@ -73,6 +73,18 @@ describe('runAccountPurge (MUT-333)', () => {
     expect([...storage.objects.keys()]).toEqual(['org/someone-else/expense-receipts/r2']);
   });
 
+  it('MUT-2334: the Identity link and the profile’s contact imports go with the person', async () => {
+    const { store, run } = world();
+    const { user, personalId } = await closingPerson(store);
+    await store.barmajiyatIdentities.link({ uid: 'uid-purge', userId: user.id, proof: 'EMAIL', at: T0, audit: [] });
+    const id = randomUUID();
+    await store.contactImports.create({ id, organizationId: personalId, createdByUserId: user.id, kind: 'customers', format: 'CSV', storageKey: null, sizeBytes: 1, rowCount: 1, expiresAt: DUE, createdAt: T0 }, T0);
+
+    expect((await run()).summary).toMatchObject({ purged: 1 });
+    expect(await store.barmajiyatIdentities.findByUid('uid-purge')).toBeNull();
+    expect(await store.contactImports.get(personalId, id)).toBeNull();
+  });
+
   it('leaves an account in its grace alone', async () => {
     const { store, run } = world();
     const { user } = await closingPerson(store, new Date(DUE.getTime() - GRACE_MS + DAY_MS));

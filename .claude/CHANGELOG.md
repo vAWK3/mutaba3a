@@ -1,3 +1,119 @@
+## 2026-12-22 - Portal (MUT-2387, epic MUT-2025, ADR-730): "Show without document" on Income and Expenses
+- Why: Basel's decision and pick (layout A): documents stay first; a switch, off by default and remembered per page, person and profile on the device, mixes undocumented records into the same list by date, each marked.
+- Income reads `/v1/income/amounts` while on (export passes `undocumented=with`); Expenses drops `receipt=with`. The Without document / Without receipt row is hidden then. No switch signed out, for a submitter or on the client page.
+- An undocumented income row opens its Owed or Received drawer, which now offers Issue document or Attach invoice (from this list only). A person who cannot open that drawer gets a row that is not a button.
+- Wording: the bill's cheque-returned toast says "Bill to pay again". The bounced toast keeps "owed again" in the base strings (personal profiles keep Owed, MUT-2031); business profiles already read "to collect again".
+- Files: `src/hosted/data/{showUndocumented,issuedQueries,incomeQueries}.ts`, `components/documentFirst/{ShowUndocumentedSwitch,EntryDocumentAction}.tsx`, `components/{IncomeDrawerHost,RedateDrawer}.tsx`, `pages/{income,views,expenses}/*`, i18n ar/en/he. QA `portal.income-documents.show-without-document`, `portal.expenses-documents.show-without-document` (written, not run).
+
+## 2026-12-22 - mac-main checks green before release (MUT-2334)
+- Account deletion: `contact_imports` goes with its profile (and loses its uploader on a surviving one); `barmajiyat_identities` goes with the person. Postgres and memory stores.
+- Arabic names the product متابعة in the signup marketing title and the older-passkey button.
+- Page and font editor: the margin boxes are placed by CSS areas in right-to-left, with no computed `dir`; `DIR_SITES` re-baselined.
+- Fixed: three server lint errors; three hardcoded `app.mtb3a.com` mentions.
+
+## 2026-12-22 - Server and portal (MUT-2334, MUT-1802): the rest of the green-main list
+
+- Billing gate: `PUT /v1/accountant/customers/:userId/marketing-email` is `open`, so a lapsed accountant can record a customer's answer (a consent is never a paid feature).
+- Records export: `privateSale` is in the file only when true, the same on the memory and Postgres stores (absent reads false).
+- Brand guard: Collections, Ways to pay, page layout and consent styles use tokens, the loaded weights and contrast-safe colour pairs; no guard changed.
+- Tests: TRUNCATE of `issued_documents` is asserted with CASCADE, so the immutability guard is what refuses it. Server README says `test:db` needs a UTC Postgres.
+
+## 2026-12-22 - Server (MUT-2386, epic MUT-2025, ADR-730): the read behind "Show without document"
+- Why: Basel's decision: Income and Expenses stay document-first; a switch mixes undocumented records into the same list by date, each marked.
+- Server: `GET /v1/income/amounts` (documents + undocumented Owed and Received, each amount once, filters, paging, `count=only`); the income export follows `undocumented=with` and both exports add a mark column then. Expenses need no new read (pinned by test).
+- API 1.521.0-mut2386; analytics 2.233.0 (`undocumented_shown_changed`, emitted by MUT-2387/2388). No migration, no flag.
+- Files: `server/src/income/{undocumented-amounts,undocumented-load}.ts`, `server/src/routes/{income-amounts,issued-list-items,issuing,list-exports}.ts`, `server/src/list-exports/sources.ts`, `server/src/repositories/{ports,memory,prisma}.ts`, OpenAPI, `src/hosted/api/schema.d.ts`, `docs/analytics/events.json`
+
+## 2026-12-22 - Portal (MUT-2378): one more marketing-email ask after sign-up
+- Why: Basel's picks (layout A, offers A, the open-letter drawing): a self-service sign-up with the box off is asked once more, as its own step.
+- `/setup` of a sign-up link: after the password and the passkey offer, before business details or the receipt tour, only while `marketingEmailAsk.due`. Two equal buttons; a tap goes on at once and saves behind with one retry; a yes that still fails shows the approved line. The portal sends `shown`/`accept`/`decline`; events are the server's.
+- Claude Design scene `marketing-ask` (+ `-tall`, `-rtl`), copied unchanged; tall beside the text, wide under 620 px.
+- Files: `pages/auth/{SignupMarketingStep,marketingAsk,SetupPage}`, `api/client.ts`, `hosted.css`, ar/en/he, the generated scenes, `validate_illustrations.mjs`. QA `portal.signup.marketing-ask` (written, never run).
+
+## 2026-12-22 - Portal (MUT-2337, ADR-728): the marketing-email choice on a client's account
+- Why: Basel's pick (layouts A + C): an accountant records that a client agreed to marketing emails; the client answers for themselves when they claim.
+- Add client: a last-row switch, off; on sends `marketingEmail: true`, off sends nothing. The unclaimed client's drawer shows and changes it (`PUT …/marketing-email`), puts it back on a failed save; gone once claimed or answered.
+- Setup page of a claim link: an optional box under the terms, starting as the accountant set it (`claimMarketingStart`), sent with the password only when it was shown.
+- Files: `pages/client-books/{AddCustomerDrawer,CustomerDrawer,ClientMarketingRow}.tsx`, `pages/auth/{SetupPage,ClaimCodeStep,claimStep}`, `data/accountantCustomersQueries.ts`, `api/client.ts`, ar/en/he. QA `portal.accountant-desk.marketing-consent`, `portal.setup.claim-marketing` (written, never run).
+
+## 2026-12-22 - Website build: no parameter property in BarmajiyatPasskeyError (MUT-2374)
+- Why: `tsc -b` (erasableSyntaxOnly) refused `constructor(readonly code)`, so `build:web` and the portal typecheck failed on main.
+- `src/hosted/passkeys/barmajiyatPasskey.ts`: `code` is a declared field. No behaviour change.
+
+## 2026-12-22 - Server (MUT-2051, epic MUT-2048, ADR-729): every mail template has a kind; every optional mail has a one-click unsubscribe
+- Why: Basel, ADR-602 d4 (2026-12-15 ruling): one-click unsubscribe on every mail except essential, functional and confirmation mail; a new mail must not be able to skip it.
+- Server: `email/mail-kinds.ts` `MAIL_KINDS` (`essential` + why | `optional` + mail-off category | `internal`), `satisfies Record<MailTemplateId, MailKind>`, so a new template fails to compile without a kind. Audit result: the VAT period reminder to owners (`periodNotices`) and the VAT period digest and unclaimed-accounts digest to accountants (`accountantNotices`) were optional without a way out: they now check the person's switch, carry `List-Unsubscribe` + `List-Unsubscribe-Post` and the footer link (`offLink`, existing strings). `runVatPeriodSweep` gains `pepper`; `VatSweepPerson` gains `mailPrefs`. The Tax Authority reconnect reminder stays essential (functional; the plan had it under period notices).
+- One-click POST (`/v1/mail-preferences/unsubscribe`) emits `mail_one_click_unsubscribed {mail}`; analytics 2.232.0.
+- No migration, flag or API contract change; no new category and no new screen.
+- Files: `server/src/email/mail-kinds.ts`, `server/src/email/ports.ts`, `server/src/email/templates/copy.ts`, `server/src/vat-periods/run.ts`, `server/src/accountants/unclaimed-sweep.ts`, `server/src/routes/{vat-period-sweep,monthly-summary-mail}.ts`, `server/src/repositories/{ports,memory,prisma}.ts`, `server/src/scripts/mail-preview.ts`, `docs/analytics/events.json`, `qa/features/portal-selfservice/mail.yaml` (manual `one-click-optional`); tests `server/src/email/__tests__/mail-kinds.test.ts`, `vat-periods/__tests__/run.test.ts`, `__tests__/routes-accountant-sweep.test.ts`, `__tests__/mail-prefs.test.ts`.
+
+## 2026-12-22 - Server (MUT-2381, epic MUT-2316, ADR-724 addendum): one more marketing-email ask after sign-up
+- Why: Basel's pick on MUT-2378 (layout A, offers A): self-service sign-up starts with the box off and asks once more, as its own step; a no there is final for the ask.
+- Server: `GET /v1/me` carries `marketingEmailAsk {due: true}` only for a sign-up's no of the last 7 days that was never asked again; `POST /v1/me/marketing-email-ask {step}` spends it (state in `users.prompts.marketingEmail`) and records a yes as `signup_ask`, in one transaction (`reminders.takeMarketingAsk`). `shown` and `decline` write no consent. The generic prompt route answers 404 for the key and the arbiter never picks the moment.
+- API 1.520.0-mut2381; analytics 2.231.0 (`marketing_ask`, source `signup_ask`); moments catalog 1.15.0 (`ask.marketing_email`). No migration, no flag.
+- Files: `server/src/prompts/{marketing-email-ask,policy}.ts`, `server/src/routes/{marketing-email-ask,me,prompts}.ts`, `server/src/consent/{rules,marketing-email}.ts`, `server/src/moments/{catalog.json,eligibility.ts,ledger.ts}`, `server/src/repositories/{ports,prisma,memory}.ts`; tests `marketing-email-ask-mut2381.test.ts`, `store-contract-consents.ts`.
+
+## 2026-12-22 - Server (MUT-2377, epic MUT-2316, ADR-728): the client's own marketing answer on the setup page
+- Why: Basel's pick on MUT-2337 (A + C): the accountant sets the box, the client answers for themselves when they claim, and theirs is what counts.
+- Server: `POST /v1/account-setup/claim-code` answers `marketingEmail` (on record, or null) once the code is right; the check never says it. `POST /v1/account-setup` takes `marketingEmail` on an accountant's link and records it in the redeem's transaction, source `setup_page`; absent keeps what is on record; other links ignore it.
+- `replacesAnswer`: the person's own answer also replaces a pilot grant's when the choice is the same.
+- API 1.519.0-mut2377; analytics 2.230.0. No migration.
+- Files: `server/src/consent/{rules,marketing-email}.ts`, `server/src/routes/account-setup.ts`, `server/src/repositories/{ports,prisma,memory}.ts`, `server/src/schemas.ts`; tests `provisioned-marketing-mut2375.test.ts`, `signup-consent-mut2318.test.ts`, `store-contract-account-setup.ts`.
+
+## 2026-12-22 - Collections before switch-on (MUT-2389, epic MUT-2321, ADR-731)
+- What: To collect rows show "File closed" and "Collection file · Ready / N missing"; the download pane lists the statement and each invoice in the ZIP; the pre-legal row says from when the file is ready; Home's item folds its sent row away and Tab goes row, Send, ✕; contact-log, reminder, stop and close-file writes take an optional `Idempotency-Key`.
+- Fixed on the way: the panes' Back button showed the raw key `common.back` (also in held items and the paper link panes).
+- API 1.522.0-mut2389. No migration, no analytics change.
+- Files: `server/src/{idempotency.ts,routes/collections.ts,routes/customer-reminders.ts}`, `src/hosted/{components/collections,data,i18n}`, `src/lib/motion/rowExit.ts`.
+
+## 2026-12-22 - Collections portal follow-up (MUT-2324)
+- Level change also morphs the track and hides the file at once; chase card state tests; the 13 glossary rows are in `docs/i18n/glossary.json` too.
+
+## 2026-12-22 - Collections review gate met (MUT-2326, ADR-725 override)
+- Why: Basel approved the wording and asked for the feature in the next release.
+- `reviewed` set in `server/src/jurisdictions/il/collections.ts`; comments, config error and terraform descriptions updated; before-release.md has the switch-on order. `production.tfvars` and the `COLLECTIONS` default are unchanged.
+
+## 2026-12-22 - Portal (MUT-2324, epic MUT-2321, ADR-725): Collections on the portal (dark behind COLLECTIONS)
+- Why: the reminder steps built on the server (MUT-2322/2323/2338/2341) need their portal surfaces.
+- Home (business): one "Reminders to send" item from the grouped card, hidden until tomorrow with Undo; a "Collection file ready" line. Chase card drawer (`?chase=`) with level, track, pause, contact log, collection file, download and the steps for every customer; the customer page shows it per currency. To collect rows carry the step (Send / Open / Remind in steps); Late to pay lists only customers with no steps running.
+- Stop steps and Close file are held writes (sent when the Undo toast goes): the server has no un-stop or un-close.
+- Analytics 2.229.0; nine delivered icons; glossary section "Collections". Strings are drafts until Basel approves (Review Desk, mut-2324).
+- Tests: `data/__tests__/collectionRules.test.ts`, `pages/__tests__/Collections.test.tsx`; QA specs written, not run (sprint mode).
+- Files: `src/hosted/components/collections/**`, `src/hosted/data/collection{Rules,Queries}.ts`, `src/hosted/components/reminders/RemindDrawer.tsx`, the pages that carry the rows, `docs/analytics/events.json`, `qa/features/portal/collections.yaml`, `qa/specs/portal/collections.spec.ts`.
+
+## 2026-12-22 - Server and portal (MUT-2050, epic MUT-2048): no «פרסומת» in any mail subject
+- Why: Basel, 2026-12-15: remove the advertisement label from all mails (ADR-602 amendment; overrides ADR-446 d2 and the come-back offer's label of ADR-279).
+- Server: `ADVERTISEMENT_LABEL` removed from `email/templates/copy.ts`; the product-news and come-back-offer subjects (ar/en/he) start with their own words. Sender block, the promotional footer line and the one-click Unsubscribe unchanged. Operator hint text and the OpenAPI description no longer say the mail adds «פרסומת:».
+- Landing (ar/en privacy policy): two sentences that said the subject is labelled lose that clause (deletions only, no new wording; for Basel's review).
+- Tests: new `server/src/email/__tests__/no-advert-label.test.ts` (every template id and variant, ar/en/he); existing assertions flipped (templates, templates-he, comeback-mail, product-news, OperatorProductNews, PrivacyPolicyPage, qa specs `operator.spec.ts`, `mail.spec.ts`). `mail-preview.ts` now exports `SAMPLE` and `VARIANTS`.
+- No migration, flag or API contract change (OpenAPI description only).
+
+## 2026-12-22 - Server (MUT-2049, epic MUT-2048): `mail:effect`, a read-only script that counts what the MUT-1852 earlier-accounts mail did
+- Why: PostHog cannot answer it (no tagged links, no click log); the send log is pruned at 30 days, so it must run before 2027-01-11.
+- Server: `npm --prefix server run mail:effect -- --read-only-ack` rebuilds who was mailed from `email_deliveries.keyDigest` (`earlier:<audience>:<id>`), and prints counts per audience (setup, welcome, baseline of unmailed earlier accounts) for 7 days and to now: mailed, sent, bounced, signed in, finished setup, first entry, any entry. Refuses without the flag or `DATABASE_URL`; reads in `SET TRANSACTION READ ONLY`; cells under 3 print `<3`; no id, address or name printed.
+- Not run against production yet: Basel's answer is an agent may run it as a separate logged step after the merge.
+- No migration, flag, API or analytics change.
+- Files: `server/src/scripts/mail-effect.ts`, `server/src/scripts/mail-effect-core.ts`, `server/package.json`, `qa/features/portal-selfservice/mail.yaml` (manual `effect-read`); test `server/src/scripts/__tests__/mail-effect.test.ts`.
+
+## 2026-12-22 - Server (MUT-2375, epic MUT-2316, ADR-728): who opens an account for someone else may record their yes to marketing email
+- Why: Basel's decision on MUT-2337: the accountant, the operator or Malafat asks the person and sets the choice; the person's own answer always wins.
+- Server: `marketingEmail` on `POST /v1/accountant/customers` and `POST /admin/v1/users` (true only is recorded, in the create transaction); `PUT /v1/accountant/customers/{userId}/marketing-email` while unclaimed; the desk row's `marketingEmail` true, false or null; `members[].marketingEmail {on, askedAt, bySubject}` on `PUT /v1/integration/members`, held on the pending seat and recorded when Sign in with Malafat makes the account; users script `--marketing-email on|off`. Sources `by_accountant`, `by_operator`, `by_malafat`; `consent_events.recordedByUserId` / `recordedByRef`.
+- One write rule for both stores (`consent/rules.ts` `replacesAnswer`); a provisioner's yes sends nothing until the account is claimed (`marketingMailAllowed`: Product news, come-back mail); a pilot grant leaves a provisioner's no.
+- Migration `20261222230000_mut2375_provisioned_marketing_consent` (nullable columns only). API 1.518.0-mut2375; analytics 2.228.0.
+- Files: `server/src/consent/{rules,marketing-email}.ts`, `server/src/repositories/{ports,memory,memory-consents,memory-product-news,prisma,prisma-consents,prisma-product-news,prisma-purge-tables}.ts`, `server/src/routes/{accountant-customers,admin-users,integration,malafat-sign-in}.ts`, `server/src/billing/comeback-mail.ts`, `server/src/scripts/users.ts`; tests `server/src/__tests__/provisioned-marketing-mut2375.test.ts`, `migration-mut2375.test.ts`, the consents and accountant-provision store contracts, `users-cli.test.ts`.
+
+## 2026-12-22 - Server (MUT-2233, epic MUT-2232): /admin, /jobs and /openapi.json closed to the public front door; failed admin/job token tries limited per address
+- Why: pen-test finding (Infoguard Gray-Box): operator and job endpoints and the API spec were reachable from the public internet.
+- Server: `http/edge-closed.ts` answers 404 for `/admin/*`, `/jobs/*` and `/openapi.json` on any request that carries a valid front-door token (the server's own copy of the edge rule); the front-door Worker answers 404 at the edge. `routes/admin.ts` `tokenFailureGuard`: 10 failed `X-Admin-Token` / `X-Job-Token` tries a minute per client address (`adminBadToken` limiter), 429 + Retry-After, also on the direct run.app host. `scripts/check-edge-closed.sh` checks a deployment.
+- Operator step (not applied): `terraform plan` + `apply` in `server/infrastructure/frontdoor`, then the check script (see before-release.md, Basel's inbox).
+- No migration, no flag, no API contract change.
+- Files: `server/src/http/edge-closed.ts`, `server/src/app.ts`, `server/src/routes/admin.ts`, `server/infrastructure/frontdoor/worker/front-door.js`, `server/scripts/check-edge-closed.sh`, `docs/operations/before-release.md`; tests `server/src/http/__tests__/edge-closed.test.ts`, `server/src/__tests__/routes-admin-token-limit.test.ts`, `scripts/__tests__/front-door-worker.test.ts`.
+
+## 2026-12-22 - Server (MUT-2339, epic MUT-2321, ADR-725): one daily "reminders due" push (dark behind COLLECTIONS)
+- Why: Basel's decision: one push a day at 09:00, count only, never in quiet hours.
+- Server: `POST /jobs/v1/collections/push` (job token; Cloud Scheduler `collections_push`, 09:00 Asia/Jerusalem) sends one `collections_due` push per person across their business profiles; `collection_push_log` (migration `20261222220000_mut2339_collection_push_log`, additive) keeps it to one a day.
+- API 1.517.0-mut2339; analytics 2.227.0 (`collection_push_sent`). Also pins events.json 2.225.0 and 2.226.0, which MUT-2338 and MUT-2341 had left unpinned.
+
 ## 2026-12-22 - Server (MUT-2314, epic MUT-2310, ADR-726): ONE_PROFILE flag, current-profile analytics events, ADR-487 override
 - Why: the phone gets one app-wide current profile (Basel, 2026-12-19); this is the server flag, the analytics contract and the decision record the phone tickets (MUT-2312, MUT-2313) build on. No UI.
 - Server: `ONE_PROFILE` (env, default false) → `one_profile` in `/v1/me` `user.features`, wired like the other features flags (`config.ts`, `index.ts`, `app.ts`, `app-shell.ts`, `auth/middleware.ts`, `routes/me.ts`). Terraform `one_profile` (default false) in `variables.tf` and `main.tf`; `production.tfvars.example` lists it off. `server/.env.next-release-flags` untouched.
@@ -5,6 +121,16 @@
 - Decisions: ADR-726; ADR-487 points 1-3 and ADR-638 d3 overridden on the phone with the flag on (override log in ADR-726).
 - API 1.514.0-mut2314. No migration. OpenAPI changes only its version.
 - Files: `server/src/{config,index,app,app-shell}.ts`, `server/src/auth/middleware.ts`, `server/src/routes/me.ts`, `server/infrastructure/terraform/{main.tf,variables.tf,production.tfvars.example}`, `server/openapi/openapi.yaml`, `docs/analytics/events.json`, `docs/operations/before-release.md`, `.claude/DECISIONS.md`; tests `server/src/__tests__/routes-me-one-profile.test.ts`, `scripts/__tests__/analytics-taxonomy.test.ts`.
+
+## 2026-12-22 - Server (MUT-2341, epic MUT-2321, ADR-725): one Reminders to send card on Home, dismissable until tomorrow (dark behind COLLECTIONS)
+- Why: Basel's layout answer: due steps are one To-do item the person can put away for the day, the same on phone and portal.
+- Server: `GET …/home` sends one `collection_steps_due` card (`items[]`, `count`, cap 5) instead of a `collection_step_due` card per customer; `POST /v1/profiles/{id}/home/dismissals` and `DELETE …/dismissals/{item}`; `home_dismissals` (migration `20261222210000_mut2341_home_dismissals`, additive, in the purge catalog); `collectionsDueToday` for the daily push.
+- API 1.516.0-mut2341; analytics 2.226.0 (`home_item_dismissed`, `home_item_undismissed`).
+
+## 2026-12-22 - Server (MUT-2338, epic MUT-2321, ADR-725): per-customer collection level (dark behind COLLECTIONS)
+- Why: the owner chooses per customer whether to only remind or to escalate (Basel, 2026-12-22).
+- Server: `customers.collectionLevel` and `collection_policies.defaultLevel` (migration `20261222200000_mut2338_collection_level`, additive); IL default `REMINDERS` (data; inbox `mut-2338-1222105218` open). `REMINDERS` runs friendly and firm only and has no collection file. `PUT /v1/customers/{id}/collections/level`; `…/start` takes optional `level`; reads carry `level`, `levelSource`, `levelEditable`, `stages`, `sent`. Audit `collections.level_changed`.
+- API 1.515.0-mut2338; analytics 2.225.0 (`collection_level_set`; `collection_sequence_started` gains `level`).
 
 ## 2026-12-22 - Server (MUT-2333, epic MUT-2321, ADR-725): the collection file as one ZIP, and the printed letter (dark behind COLLECTIONS)
 - Why: the owner hands a lawyer or the court one file: what is owed, the contact log, the checklist, the documents and the evidence. The final and pre-legal steps print as a letter for registered mail.

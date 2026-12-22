@@ -1,3 +1,6 @@
+import type { CollectionLevel, CollectionStage } from '../collections/records.js';
+import type { Currency } from '../money.js';
+
 /**
  * MUT-2043 (epic MUT-2041, ADR-630): the business Home's cards. A card names what is waiting and where to act on it;
  * it never carries an amount (no money on Home, Basel's rule).
@@ -6,12 +9,14 @@
 /**
  * MUT-2322: `collection_step_due` (a collection step due for a customer in a currency, COLLECTIONS only) ranks right
  * after `overdue_owed`, then MUT-2323's `collection_case_ready` (a collection file ready, owners only); whose card leaves for a customer while that currency has an open collection (no double to-do).
+ * MUT-2341: `collection_steps_due`, one card with a row per due step, replaces the per-customer `collection_step_due`
+ * (no longer sent; its name stays in the enum one release).
  *
  * Card types in their tie order (plan amendment 2026-12-16: an accountant waiting on the owner ranks right after VAT).
  * `cheque_to_clear` is a cheque given to a supplier; `cheque_received_to_clear` one received from a customer, still in
  * hand or deposited (Basel, /epic-builder 2026-12-16).
  */
-export const HOME_CARD_TYPES = ['vat_period_due', 'accountant_request', 'business_details_missing', 'to_issue', 'overdue_owed', 'collection_step_due', 'collection_case_ready', 'needs_receipt', 'cheque_to_clear', 'cheque_received_to_clear', 'bill_due', 'books_check'] as const;
+export const HOME_CARD_TYPES = ['vat_period_due', 'accountant_request', 'business_details_missing', 'to_issue', 'overdue_owed', 'collection_step_due', 'collection_steps_due', 'collection_case_ready', 'needs_receipt', 'cheque_to_clear', 'cheque_received_to_clear', 'bill_due', 'books_check'] as const;
 export type HomeCardType = (typeof HOME_CARD_TYPES)[number];
 
 /** Get-started nudges, in their fixed order; shown only when no other card exists. */
@@ -54,7 +59,22 @@ export interface HomeCard {
   subject?: HomeSubject;
   /** How many, where the object is plural (expenses needing a receipt, findings, receipts asked). */
   count?: number;
+  /** MUT-2341: `collection_steps_due` only: its rows. */
+  items?: HomeCollectionStep[];
   target: { route: HomeTargetRoute; params: Record<string, string> };
+}
+
+/** MUT-2341: one due step on the Reminders to send card. Never an amount. */
+export interface HomeCollectionStep {
+  customerId: string;
+  name: string;
+  currency: Currency;
+  stage: CollectionStage;
+  dueOn: string;
+  level: CollectionLevel;
+  /** The stages the level runs, and those already sent: the row's track. */
+  stages: CollectionStage[];
+  sent: CollectionStage[];
 }
 
 /** A card before ranking. */

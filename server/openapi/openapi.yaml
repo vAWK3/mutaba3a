@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.514.0-mut2314
+  version: 1.522.0-mut2389
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -518,6 +518,15 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ConsentState"
+        marketingEmailAsk:
+          type: object
+          properties:
+            due:
+              type: boolean
+              enum:
+                - true
+          required:
+            - due
         agentAccess:
           type: object
           properties:
@@ -2222,8 +2231,12 @@ components:
           type: boolean
           enum:
             - true
+        marketingEmail:
+          type: boolean
+          nullable: true
       required:
         - ok
+        - marketingEmail
     SetupLinkClaimCodeRequest:
       type: object
       properties:
@@ -2312,6 +2325,8 @@ components:
           type: string
           pattern: ^\s*\d{3}\s?\d{3}\s*$
         business:
+          type: boolean
+        marketingEmail:
           type: boolean
       required:
         - token
@@ -4067,6 +4082,8 @@ components:
           required:
             - days
           additionalProperties: false
+        marketingEmail:
+          type: boolean
       required:
         - email
         - displayName
@@ -4157,6 +4174,9 @@ components:
           type: boolean
         trial:
           $ref: "#/components/schemas/DeskTrial"
+        marketingEmail:
+          type: boolean
+          nullable: true
       required:
         - userId
         - email
@@ -4167,6 +4187,7 @@ components:
         - link
         - paid
         - trial
+        - marketingEmail
     DeskTrial:
       allOf:
         - $ref: "#/components/schemas/AccountantTrial"
@@ -4216,6 +4237,23 @@ components:
           maximum: 90
       required:
         - days
+      additionalProperties: false
+    ProvisionedMarketingEmail:
+      type: object
+      properties:
+        marketingEmail:
+          type: boolean
+          nullable: true
+          description: The choice on record now; null when the person has answered themselves (nothing was changed).
+      required:
+        - marketingEmail
+    ProvisionedMarketingEmailRequest:
+      type: object
+      properties:
+        on:
+          type: boolean
+      required:
+        - on
       additionalProperties: false
     CurrentVatPeriodResponse:
       type: object
@@ -5792,6 +5830,7 @@ components:
             - to_issue
             - overdue_owed
             - collection_step_due
+            - collection_steps_due
             - collection_case_ready
             - needs_receipt
             - cheque_to_clear
@@ -5848,7 +5887,12 @@ components:
         count:
           type: integer
           minimum: 0
-          description: How many, where the object is plural (expenses needing a receipt, findings, items asked for, Owed late).
+          description: How many, where the object is plural (expenses needing a receipt, findings, items asked for, Owed late, reminders to send).
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/HomeCollectionStep"
+          description: "MUT-2341: `collection_steps_due` only: one row per customer and currency, oldest due first, at most the policy’s daily cap. Never an amount."
         target:
           type: object
           properties:
@@ -5879,6 +5923,61 @@ components:
         - rank
         - urgency
         - target
+    HomeCollectionStep:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        currency:
+          $ref: "#/components/schemas/Currency"
+        stage:
+          type: string
+          enum:
+            - friendly
+            - firm
+            - final
+            - prelegal
+        dueOn:
+          type: string
+          format: date
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        level:
+          type: string
+          enum:
+            - REMINDERS
+            - ESCALATE
+        stages:
+          type: array
+          items:
+            type: string
+            enum:
+              - friendly
+              - firm
+              - final
+              - prelegal
+          description: "The stages the level runs: the row’s track."
+        sent:
+          type: array
+          items:
+            type: string
+            enum:
+              - friendly
+              - firm
+              - final
+              - prelegal
+          description: Those already sent.
+      required:
+        - customerId
+        - name
+        - currency
+        - stage
+        - dueOn
+        - level
+        - stages
+        - sent
     HomeDocument:
       type: object
       properties:
@@ -6111,6 +6210,29 @@ components:
           format: uuid
       required:
         - customerId
+    HomeDismissal:
+      type: object
+      properties:
+        item:
+          type: string
+          enum:
+            - collection_steps_due
+        until:
+          type: string
+          format: date
+          pattern: ^\d{4}-\d{2}-\d{2}$
+      required:
+        - item
+        - until
+    HomeDismissalRequest:
+      type: object
+      properties:
+        item:
+          type: string
+          enum:
+            - collection_steps_due
+      required:
+        - item
     NotificationList:
       type: object
       properties:
@@ -6442,6 +6564,26 @@ components:
         - slot
         - caps
         - flags
+    MarketingEmailAskResponse:
+      type: object
+      properties:
+        marketingEmail:
+          type: boolean
+          description: Whether marketing email is on now
+      required:
+        - marketingEmail
+    MarketingEmailAskRequest:
+      type: object
+      properties:
+        step:
+          type: string
+          enum:
+            - shown
+            - accept
+            - decline
+      required:
+        - step
+      additionalProperties: false
     UserPromptsResponse:
       type: object
       properties:
@@ -7204,6 +7346,26 @@ components:
                   - ASSOCIATE
                   - INTERN
                 description: "PARTNER → OWNER, BOOKKEEPER → BOOKKEEPER (the money-only role, MUT-713), OFFICE_ADMIN, ASSOCIATE and INTERN → SUBMITTER (MUT-712: the office admin was a BOOKKEEPER)"
+              marketingEmail:
+                type: object
+                properties:
+                  on:
+                    type: boolean
+                  askedAt:
+                    type: string
+                    format: date-time
+                    description: When the person was asked
+                  bySubject:
+                    type: string
+                    minLength: 1
+                    maxLength: 255
+                    description: The Malafat user who asked them
+                required:
+                  - on
+                  - askedAt
+                  - bySubject
+                additionalProperties: false
+                description: "MUT-2375 (ADR-728): what the person said about marketing email. Held on the pending seat and recorded when Sign in with Malafat creates their account; ignored for a linked member or a person whose account already exists. Absent leaves the held value as it is. Additive since 1.518.0-mut2375."
             required:
               - subject
               - email
@@ -12057,6 +12219,1180 @@ components:
         - amount
         - currency
         - date
+    IncomeAmounts:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/IncomeAmountItem"
+          description: Newest day first; on one day the documents, then the Owed, then the Received.
+        nextCursor:
+          type: string
+          nullable: true
+        count:
+          type: integer
+          minimum: 0
+          maximum: 9999
+          description: "Only with `count=only`: how many rows the filters keep, capped at 9999."
+      required:
+        - items
+        - nextCursor
+    IncomeAmountItem:
+      anyOf:
+        - type: object
+          properties:
+            source:
+              type: string
+              enum:
+                - document
+            document:
+              $ref: "#/components/schemas/IssuedDocumentListItem"
+          required:
+            - source
+            - document
+        - $ref: "#/components/schemas/UndocumentedAmount"
+    IssuedDocumentListItem:
+      allOf:
+        - $ref: "#/components/schemas/IssuedDocument"
+        - type: object
+          properties:
+            paidBy:
+              type: array
+              items:
+                $ref: "#/components/schemas/IssuedDocumentPaidBy"
+              description: "MUT-2069: with `billing=true` only: the receipts and tax invoice/receipts that refer to this document or pay its Owed, oldest first; [] when none. A receipt paying several documents is in each one's list. Absent without `billing`. Since 1.444.0-mut2069."
+      description: An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue).
+    IssuedDocType:
+      type: string
+      enum:
+        - TAX_INVOICE
+        - TAX_INVOICE_RECEIPT
+        - CREDIT_NOTE
+        - RECEIPT
+        - PAYMENT_REQUEST
+        - QUOTE
+        - DELIVERY_NOTE
+      description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.468.0-mut2143). Clients skip types they don't know."
+    IssuedPaymentLine:
+      type: object
+      properties:
+        index:
+          type: integer
+        method:
+          $ref: "#/components/schemas/PaymentMethod"
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        receivedOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        reference:
+          type: string
+          nullable: true
+        cheque:
+          type: object
+          nullable: true
+          properties:
+            number:
+              type: string
+            bankCode:
+              type: string
+            branch:
+              type: string
+            account:
+              type: string
+            maturityOn:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+          required:
+            - number
+            - bankCode
+            - branch
+            - account
+            - maturityOn
+        cardLast4:
+          type: string
+          nullable: true
+        cardIssuer:
+          type: string
+          nullable: true
+        tendered:
+          type: string
+          nullable: true
+          pattern: ^-?\d+(\.\d+)?$
+          description: "CASH: what was handed over; null otherwise"
+        change:
+          type: string
+          nullable: true
+          pattern: ^-?\d+(\.\d+)?$
+          description: "CASH with `tendered`: the change given (tendered − amount), never money in; null otherwise"
+        paymentId:
+          type: string
+          nullable: true
+          format: uuid
+          description: The Received this line is
+        chequeId:
+          type: string
+          nullable: true
+          format: uuid
+      required:
+        - index
+        - method
+        - amount
+        - receivedOn
+        - reference
+        - cheque
+        - cardLast4
+        - cardIssuer
+        - tendered
+        - change
+        - paymentId
+        - chequeId
+    IssuedFx:
+      type: object
+      nullable: true
+      properties:
+        baseCurrency:
+          type: string
+          description: The currency of the legal figures (ILS)
+        rate:
+          type: string
+          description: Base per 1 unit of the document's currency, 8 decimals
+          example: "3.65120000"
+        rateDate:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "BOI: the day the Bank of Israel published the rate (on or before the document date). ISSUER: the document date."
+        source:
+          type: string
+          description: "BOI: the Bank of Israel representative rate. ISSUER: the person's own rate (`fxRateOverride`)."
+        proposed:
+          type: object
+          nullable: true
+          properties:
+            rate:
+              type: string
+            rateDate:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+            source:
+              type: string
+          required:
+            - rate
+            - rateDate
+            - source
+          description: "With source ISSUER: the official rate that was proposed (null when none was available). Null with source BOI."
+        netBase:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: "The net at the rate, in the base currency: what the allocation threshold, the Tax Authority, the VAT report and the books take"
+        vatBase:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: "VAT computed in the base currency from `netBase`: the VAT due"
+        grossBase:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+      required:
+        - baseCurrency
+        - rate
+        - rateDate
+        - source
+        - proposed
+        - netBase
+        - vatBase
+        - grossBase
+      description: "MUT-667 (ADR-544): the shekel equivalent of a foreign-currency document, frozen at issue; null in ILS (and on every document before). Since 1.417.0-mut667."
+    PaymentRequestFacts:
+      type: object
+      nullable: true
+      properties:
+        status:
+          type: string
+          enum:
+            - UNPAID
+            - PARTLY_PAID
+            - PAID
+            - CANCELLED
+        covered:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: What the referring invoice-receipts and receipts cover, after their credit notes
+        linked:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              docType:
+                $ref: "#/components/schemas/IssuedDocType"
+              number:
+                type: integer
+              gross:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            required:
+              - id
+              - docType
+              - number
+              - gross
+        cancellation:
+          type: object
+          nullable: true
+          properties:
+            number:
+              type: integer
+            displayNumber:
+              type: string
+            cancelledAt:
+              type: string
+              format: date-time
+            reason:
+              type: string
+              nullable: true
+          required:
+            - number
+            - displayNumber
+            - cancelledAt
+            - reason
+      required:
+        - status
+        - covered
+        - linked
+        - cancellation
+      description: "MUT-662: a payment request's derived status; null for other types"
+    QuoteFacts:
+      type: object
+      nullable: true
+      properties:
+        status:
+          type: string
+          enum:
+            - OPEN
+            - PARTLY_CONVERTED
+            - CONVERTED
+            - EXPIRED
+            - CANCELLED
+          description: CANCELLED, then CONVERTED (nothing remains), then PARTLY_CONVERTED, then EXPIRED (past validUntil in the profile's day), then OPEN.
+        expired:
+          type: boolean
+          description: Past validUntil, whatever the status (a partly converted quote may be expired too).
+        validUntil:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        quoted:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: The quote's gross.
+        converted:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: What the live conversions cover (each counts the share chosen, N3).
+        remaining:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Quoted less converted, never below 0.
+        conversions:
+          type: array
+          items:
+            type: object
+            properties:
+              documentId:
+                type: string
+                format: uuid
+              docType:
+                $ref: "#/components/schemas/IssuedDocType"
+              number:
+                type: integer
+              displayNumber:
+                type: string
+              mode:
+                type: string
+                enum:
+                  - FULL
+                  - PERCENT
+                  - AMOUNT
+              percent:
+                type: string
+                nullable: true
+                description: 'PERCENT: the share in percent (up to 2 decimals, "12.5"); null otherwise.'
+              covers:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: The share of the quote this conversion covers.
+              issued:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: "The gross the document was issued for (it may differ: negotiated)."
+              amended:
+                type: boolean
+              outcome:
+                type: string
+                enum:
+                  - AS_QUOTED
+                  - NEGOTIATED
+                  - COUNTER_OFFER
+              note:
+                type: string
+                nullable: true
+                description: The person's note on why it changed. Members and the accountant read it; it is never printed (N7).
+              live:
+                type: boolean
+                description: "False once its payment request is cancelled or its invoice fully credited: its share is returned (N4)."
+              at:
+                type: string
+                format: date-time
+            required:
+              - documentId
+              - docType
+              - number
+              - displayNumber
+              - mode
+              - percent
+              - covers
+              - issued
+              - amended
+              - outcome
+              - note
+              - live
+              - at
+          description: Oldest first.
+        cancellation:
+          type: object
+          nullable: true
+          properties:
+            number:
+              type: integer
+            displayNumber:
+              type: string
+            cancelledAt:
+              type: string
+              format: date-time
+            reason:
+              type: string
+              nullable: true
+          required:
+            - number
+            - displayNumber
+            - cancelledAt
+            - reason
+      required:
+        - status
+        - expired
+        - validUntil
+        - quoted
+        - converted
+        - remaining
+        - conversions
+        - cancellation
+      description: "MUT-1975: a quote's derived facts; null for other types (and where a document is only issued). Since 1.450.0-mut1975."
+    DeliveryNoteFacts:
+      type: object
+      nullable: true
+      properties:
+        pricesShown:
+          type: boolean
+          description: "It was issued with prices (printed; they count nowhere). False: no prices and no totals."
+        status:
+          type: string
+          enum:
+            - ISSUED
+            - CANCELLED
+        cancellation:
+          type: object
+          nullable: true
+          properties:
+            number:
+              type: integer
+            displayNumber:
+              type: string
+            cancelledAt:
+              type: string
+              format: date-time
+            reason:
+              type: string
+              nullable: true
+          required:
+            - number
+            - displayNumber
+            - cancelledAt
+            - reason
+          description: Null while it stands (and where a document is only issued, never read back).
+      required:
+        - pricesShown
+        - status
+        - cancellation
+      description: "MUT-2143 (ADR-639): a delivery note's facts; null for other types. Since 1.468.0-mut2143."
+    IssuedPaper:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: "The attachment: its file is GET /v1/attachments/{id}/download."
+        kind:
+          $ref: "#/components/schemas/IssuedPaperKind"
+        number:
+          type: string
+          nullable: true
+          description: The number the paper prints, as the person gave it.
+        date:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        filename:
+          type: string
+        fileType:
+          type: string
+          enum:
+            - PDF
+            - IMAGE
+        status:
+          type: string
+          enum:
+            - UPLOADING
+            - READY
+        linkedAt:
+          type: string
+          nullable: true
+          format: date-time
+      required:
+        - id
+        - kind
+        - number
+        - date
+        - filename
+        - fileType
+        - status
+        - linkedAt
+      description: "MUT-2176 (epic MUT-2175, ADR-643): a paper from outside MTB3A linked to an issued document. It carries no money: never counted, never a VAT document, never a next step, never in `chain`. Since 1.470.0-mut2176."
+    IssuedPaperKind:
+      type: string
+      enum:
+        - DELIVERY_NOTE
+        - ORDER
+        - TAX_INVOICE
+        - RECEIPT
+        - CREDIT_NOTE
+        - OTHER
+    IssuedDelivery:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+            - NOT_SENT
+            - SENT
+            - SHARED
+          description: "SENT: MTB3A emailed it. SHARED: a copy went to the share sheet or an email app. NOT_SENT: neither. Since 1.340.0-mut1605."
+        at:
+          type: string
+          nullable: true
+          format: date-time
+          description: When the latest SENT or SHARED copy was produced; null when NOT_SENT
+        channel:
+          type: string
+          nullable: true
+          enum:
+            - EMAIL
+            - SMS
+            - SHARE
+            - null
+          description: "EMAIL or SMS (MUT-1436): sent by MTB3A. SHARE: shared by the person. Null when NOT_SENT"
+        to:
+          type: string
+          nullable: true
+          description: The address MTB3A sent it to; null for a share and when NOT_SENT
+        emailState:
+          type: string
+          nullable: true
+          enum:
+            - SENT
+            - DELIVERED
+            - BOUNCED
+            - FAILED
+            - null
+          description: "MUT-1435 (MUT-1436: also the SMS provider): what the mail provider says of the latest send: SENT (accepted), DELIVERED, BOUNCED (the address did not take it), FAILED (never handed over). Null when MTB3A sent nothing. A bounced or failed send is not counted as SENT. Since 1.347.0-mut1435."
+        sendCount:
+          type: integer
+          minimum: 0
+          description: "MUT-1641: how many times MTB3A sent it (EMAIL and SMS sends that did not fail or bounce). Since 1.362.0-mut1641."
+      required:
+        - state
+        - at
+        - channel
+        - to
+        - emailState
+        - sendCount
+    DocumentNextSteps:
+      type: object
+      properties:
+        main:
+          $ref: "#/components/schemas/DocumentNextStep"
+        others:
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentNextStep"
+          description: The other legal next steps, in the order offered.
+      required:
+        - main
+        - others
+      description: "MUT-2152 (ADR-637): the document's legal next steps from the jurisdiction pack's flow map: none when nothing is left to do; a payment recorded elsewhere without its document comes first (the same item To issue shows); an exempt dealer never gets a tax document. Only while `document_flow` is on (on the list, with `include=flow`); absent otherwise. Since 1.461.0-mut2152."
+    DocumentNextStep:
+      type: object
+      nullable: true
+      properties:
+        action:
+          type: string
+          enum:
+            - ISSUE
+            - RECORD_PAYMENT
+            - ISSUE_FROM_QUOTE
+          description: "ISSUE: issue `docType`. RECORD_PAYMENT: record a payment and issue `docType` (a receipt or tax invoice/receipt) for it. ISSUE_FROM_QUOTE: issue `docType` from the quote `quoteId` (the issue request's `fromQuote`)."
+        docType:
+          allOf:
+            - $ref: "#/components/schemas/IssuedDocType"
+            - description: The document the step issues.
+        appliesToDocumentId:
+          type: string
+          nullable: true
+          format: uuid
+          description: The document it pays or settles (the issue request's `appliesToDocumentId`) or, on a credit note, the one it credits (`originalId`); null on Issue from quote.
+        quoteId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "ISSUE_FROM_QUOTE: the quote; null otherwise."
+        fromEntry:
+          type: object
+          nullable: true
+          properties:
+            received:
+              type: string
+              format: uuid
+            shareOf:
+              type: string
+              nullable: true
+              format: uuid
+          required:
+            - received
+            - shareOf
+          description: "A payment already recorded without its document (the same item To issue shows): issue with `fromEntry: {kind: received, id: received, shareOf}`; nothing new is recorded. Null otherwise."
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: "What the step starts with, in `currency`: what is still to collect, what remains of the quote, or the recorded payment."
+        currency:
+          type: string
+      required:
+        - action
+        - docType
+        - appliesToDocumentId
+        - quoteId
+        - fromEntry
+        - amount
+        - currency
+      description: The main next step; null when nothing is left to do.
+    DocumentChainItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        docType:
+          $ref: "#/components/schemas/IssuedDocType"
+        number:
+          type: integer
+        displayNumber:
+          type: string
+        issuedAt:
+          type: string
+          format: date-time
+        state:
+          type: string
+          enum:
+            - OPEN
+            - PARTLY_COLLECTED
+            - COLLECTED
+            - CANCELLED
+            - CREDITED
+            - PARTLY_ISSUED
+            - ISSUED
+            - EXPIRED
+          description: OPEN, PARTLY_COLLECTED, COLLECTED (a bill or a money document), CANCELLED (a transaction invoice cancelled by its record, or a cancelled quote), CREDITED (a tax invoice or tax invoice/receipt credit notes cover in full), PARTLY_ISSUED, ISSUED (a quote; a credit note is ISSUED), EXPIRED (a quote).
+        relation:
+          type: string
+          enum:
+            - ROOT
+            - ISSUED_FROM_QUOTE
+            - PAYS
+            - CREDITS
+            - SETTLES_REQUEST
+            - DOCUMENTS_RECEIPT
+            - INVOICES_REQUEST
+          description: "How it is linked to the document it was issued against: ROOT (the first), ISSUED_FROM_QUOTE, PAYS (a receipt of a tax invoice), CREDITS (a credit note), SETTLES_REQUEST (a tax invoice/receipt or receipt of a transaction invoice), DOCUMENTS_RECEIPT (MUT-2167: a tax invoice for a receipt's amount), INVOICES_REQUEST (MUT-2168: a tax invoice for a transaction invoice's open amount)."
+        current:
+          type: boolean
+          description: The document this chain was read for.
+      required:
+        - id
+        - docType
+        - number
+        - displayNumber
+        - issuedAt
+        - state
+        - relation
+        - current
+    IssueWarning:
+      type: object
+      properties:
+        code:
+          type: string
+          enum:
+            - CASH_OVER_LIMIT
+          description: "CASH_OVER_LIMIT: the cash lines pass the jurisdiction's cash limit for the payer (a walk-in counts as a private person)"
+        limit:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        currency:
+          type: string
+      required:
+        - code
+        - limit
+        - currency
+    IssuedDocumentPaidBy:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        docType:
+          $ref: "#/components/schemas/IssuedDocType"
+        number:
+          type: integer
+        displayNumber:
+          type: string
+      required:
+        - id
+        - docType
+        - number
+        - displayNumber
+    IssuedDocument:
+      allOf:
+        - $ref: "#/components/schemas/IssuedDocumentBase"
+        - type: object
+          properties:
+            acceptance:
+              type: object
+              nullable: true
+              properties:
+                name:
+                  type: string
+                  description: The name typed on the link, or given with Mark as accepted. Never called a signature.
+                at:
+                  type: string
+                  format: date-time
+                  description: When it was recorded (server time).
+                on:
+                  type: string
+                  pattern: ^\d{4}-\d{2}-\d{2}$
+                  description: "The day it was accepted: the profile's day of `at`, or the day the owner gave."
+                source:
+                  type: string
+                  enum:
+                    - CUSTOMER
+                    - OWNER
+                  description: "CUSTOMER: typed on the link. OWNER: marked by the business."
+              required:
+                - name
+                - at
+                - on
+                - source
+              description: "MUT-2010 (ADR-655): a quote's acceptance, a fact beside `quote.status` (an accepted quote can be partly converted too); null when none. Absent on other types and while QUOTE_ACCEPT is off. Since 1.477.0-mut2005."
+            papers:
+              type: array
+              items:
+                $ref: "#/components/schemas/IssuedPaper"
+              maxItems: 50
+              description: "MUT-2176 (ADR-643): the papers linked to this document, in link order, at most 50; absent while LINKED_PAPERS is off. Never part of `chain`. Since 1.470.0-mut2176."
+            settled:
+              type: string
+              nullable: true
+              pattern: ^-?\d+(\.\d+)?$
+              description: Paid + credited on its Owed, at most its gross; null on a credit note
+            settlement:
+              type: string
+              nullable: true
+              enum:
+                - OPEN
+                - PARTLY_PAID
+                - PAID
+                - CANCELLED
+                - null
+              description: "CANCELLED: credit notes cover its gross. Null on a credit note. Since 1.340.0-mut1605 on the single document too."
+            outstanding:
+              type: string
+              nullable: true
+              pattern: ^-?\d+(\.\d+)?$
+              description: "MUT-1605: what is still owed, in the document’s own currency; 0 when cancelled; null on a credit note, receipt and invoice-receipt. Since 1.340.0-mut1605."
+            dueDate:
+              type: string
+              nullable: true
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: "MUT-1605: the Owed’s due date; null when it has none. Since 1.340.0-mut1605."
+            overdue:
+              type: boolean
+              description: "MUT-1605: unpaid or partly paid and past its due date (the profile’s today). Since 1.340.0-mut1605."
+            delivery:
+              $ref: "#/components/schemas/IssuedDelivery"
+            nextSteps:
+              $ref: "#/components/schemas/DocumentNextSteps"
+            chain:
+              type: array
+              items:
+                $ref: "#/components/schemas/DocumentChainItem"
+              description: "MUT-2152 (ADR-637): every document linked to this one (through what each was issued against, quote conversions and the receipts paying a bill), from the first, then in issue order, at most 50, this one marked `current`; cancelled and credited ones included with their state. Only while `document_flow` is on (on the list, with `include=flow`); absent otherwise. Since 1.461.0-mut2152."
+            warnings:
+              type: array
+              items:
+                $ref: "#/components/schemas/IssueWarning"
+              description: "MUT-1481 (L5): on the issue response only: what the issue warns about (it went through). Absent on reads. Since 1.408.0-mut1481."
+          required:
+            - settled
+            - settlement
+            - outstanding
+            - dueDate
+            - overdue
+            - delivery
+      description: An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue).
+    IssuedDocumentBase:
+      type: object
+      properties:
+        subtotal:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        discount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        net:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        vatRateBasisPoints:
+          type: integer
+        vat:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        gross:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        pricesIncludeVat:
+          type: boolean
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              index:
+                type: integer
+              description:
+                type: string
+              kind:
+                type: string
+              quantity:
+                type: string
+              unitPrice:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+              discount:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+              net:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+              pricesIncludeVat:
+                type: boolean
+              vatRateBasisPoints:
+                type: integer
+              vat:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+              unit:
+                type: string
+                nullable: true
+                description: "MUT-2143: a delivery-note line's unit of measure; null on every other line. Since 1.468.0-mut2143."
+            required:
+              - index
+              - description
+              - kind
+              - quantity
+              - unitPrice
+              - discount
+              - net
+              - pricesIncludeVat
+              - vatRateBasisPoints
+              - vat
+        id:
+          type: string
+          format: uuid
+        docType:
+          $ref: "#/components/schemas/IssuedDocType"
+        number:
+          type: integer
+        documentDate:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        issuedAt:
+          type: string
+          format: date-time
+        currency:
+          type: string
+        language:
+          type: string
+        style:
+          type: string
+        ink:
+          type: string
+        customerId:
+          type: string
+          nullable: true
+          format: uuid
+        customer:
+          type: object
+          additionalProperties:
+            nullable: true
+        issuer:
+          type: object
+          additionalProperties:
+            nullable: true
+        notes:
+          type: string
+          nullable: true
+        originalId:
+          type: string
+          nullable: true
+          format: uuid
+        paymentDetails:
+          type: object
+          nullable: true
+          properties:
+            method:
+              type: string
+            reference:
+              type: string
+              nullable: true
+            receivedOn:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+            cheque:
+              type: object
+              properties:
+                number:
+                  type: string
+                bankCode:
+                  type: string
+                branch:
+                  type: string
+                account:
+                  type: string
+                maturityOn:
+                  type: string
+                  pattern: ^\d{4}-\d{2}-\d{2}$
+                  description: Calendar date in the organization timezone, YYYY-MM-DD
+              required:
+                - number
+                - bankCode
+                - branch
+                - account
+                - maturityOn
+              description: "MUT-1443: the cheque the document prints (a CHEQUE line). Since 1.353.0-mut1443."
+          required:
+            - method
+            - reference
+            - receivedOn
+          deprecated: true
+          description: "Deprecated since 1.408.0-mut1481: the first of `paymentLines`, kept for older readers."
+        withheld:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: "MUT-1322 (ADR-705): a 320/400's withholding tax; its payment lines hold gross − withheld. \"0.00\" when none, and on other types. Since 1.501.0-mut1322."
+        withholdingPercent:
+          type: string
+          nullable: true
+          description: 'MUT-1322: the percent chosen ("5"); null when none, or an amount was given. Since 1.501.0-mut1322.'
+        paymentLines:
+          type: array
+          items:
+            $ref: "#/components/schemas/IssuedPaymentLine"
+          description: "MUT-1481 (ADR-534): how an invoice-receipt or receipt was paid, one line per Received, adding up to the gross; empty on other types. Documents issued before read back one line. Since 1.408.0-mut1481."
+        allocationNumber:
+          type: string
+          nullable: true
+        allocationSource:
+          type: string
+          nullable: true
+          enum:
+            - API
+            - MANUAL
+            - null
+          description: "MUT-711: where the allocation number came from: requested by MTB3A (API) or entered by the business (MANUAL). Null when there is none. Since 1.133.0-mut711."
+        receivableId:
+          type: string
+          nullable: true
+          format: uuid
+        paymentId:
+          type: string
+          nullable: true
+          format: uuid
+        shareReceivableId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-85 (ADR-372): a lump sum’s per-entry document: the Owed whose share of paymentId it covers. Since 1.234.0-mut85."
+        refundId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-643: a credit note whose paid part was refunded. Since 1.137.0-mut643."
+        projectId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-725 (ADR-513 d4): the matter (project) the document is for: its Owed's or Received's project when issued from an entry, a credit note's original's, else the request's `projectId`. Null when none. Since 1.389.0-mut725."
+        coreVersion:
+          type: string
+        jurisdiction:
+          type: string
+          description: "MUT-742 (ADR-287): the country (ISO 3166-1) whose jurisdiction pack the document was issued under. Documents issued before it read IL. Since 1.148.0-mut742."
+        jurisdictionPackVersion:
+          type: string
+          description: "MUT-742: the version of that pack; with `coreVersion` it names the rules the document was issued under. Since 1.148.0-mut742."
+        printedDueDate:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "MUT-1607: the due date the document printed (tax invoice, payment request); null when none, and before 1.345.0-mut1607. `dueDate` beside it is the Owed's live due date."
+        fx:
+          $ref: "#/components/schemas/IssuedFx"
+        vatTreatment:
+          type: string
+          enum:
+            - STANDARD
+            - ZERO_RATED_EXPORT
+          description: "MUT-667/MUT-1866: the document's VAT treatment; documents before read STANDARD. Since 1.417.0-mut667."
+        displayNumber:
+          type: string
+          description: "The number as shown: PR-0007 for a payment request, the plain number otherwise"
+        paymentRequest:
+          $ref: "#/components/schemas/PaymentRequestFacts"
+        validUntil:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "MUT-1975: until when a quote stands; null on every other type. Since 1.450.0-mut1975."
+        quote:
+          $ref: "#/components/schemas/QuoteFacts"
+        customerOrderRef:
+          type: string
+          nullable: true
+          description: "MUT-2056: the customer's own order number; null when none (and on every receipt). Since 1.477.0-mut2005."
+        exitTime:
+          type: string
+          nullable: true
+          description: "MUT-2143: when a delivery note's goods left (HH:mm); null when not given and on every other type. Since 1.468.0-mut2143."
+        hasIqr:
+          type: boolean
+          description: "MUT-2017 (ADR-673): the PDF carries an iQR (a QR with the document's own data for the buyer's expense app). Decided at issue; false on every document issued before it. Since 1.477.0-mut2005, contract 2.204.0."
+        deliveryNote:
+          $ref: "#/components/schemas/DeliveryNoteFacts"
+        fromQuote:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            number:
+              type: integer
+            displayNumber:
+              type: string
+            mode:
+              type: string
+              enum:
+                - FULL
+                - PERCENT
+                - AMOUNT
+            percent:
+              type: string
+              nullable: true
+            covers:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            outcome:
+              type: string
+              enum:
+                - AS_QUOTED
+                - NEGOTIATED
+                - COUNTER_OFFER
+            note:
+              type: string
+              nullable: true
+          required:
+            - id
+            - number
+            - displayNumber
+            - mode
+            - percent
+            - covers
+            - outcome
+            - note
+          description: "MUT-1975: the quote this document was converted from, and the share it covers; null otherwise (and where a document is only issued). Since 1.450.0-mut1975."
+      required:
+        - subtotal
+        - discount
+        - net
+        - vatRateBasisPoints
+        - vat
+        - gross
+        - pricesIncludeVat
+        - lines
+        - id
+        - docType
+        - number
+        - documentDate
+        - issuedAt
+        - currency
+        - language
+        - style
+        - ink
+        - customerId
+        - customer
+        - issuer
+        - notes
+        - originalId
+        - paymentDetails
+        - withheld
+        - withholdingPercent
+        - paymentLines
+        - allocationNumber
+        - allocationSource
+        - receivableId
+        - paymentId
+        - shareReceivableId
+        - refundId
+        - projectId
+        - coreVersion
+        - jurisdiction
+        - jurisdictionPackVersion
+        - printedDueDate
+        - fx
+        - vatTreatment
+        - displayNumber
+        - paymentRequest
+        - validUntil
+        - quote
+        - customerOrderRef
+        - exitTime
+        - hasIqr
+        - deliveryNote
+        - fromQuote
+      description: An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue).
+    UndocumentedAmount:
+      type: object
+      properties:
+        source:
+          type: string
+          enum:
+            - owed
+            - received
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        title:
+          type: string
+          nullable: true
+        customerId:
+          type: string
+          nullable: true
+          format: uuid
+        client:
+          type: string
+          nullable: true
+          description: The client’s name.
+        date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: An Owed’s posting day, or the day the money was received.
+        dueDate:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        overdue:
+          type: boolean
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: "What no document stands for: an Owed’s open rest plus what undocumented payments paid of it; a Received’s unallocated money. Written-off and credited money is never in it."
+        left:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Still to collect.
+        currency:
+          $ref: "#/components/schemas/Currency"
+        state:
+          type: string
+          enum:
+            - TO_COLLECT
+            - PARTLY_COLLECTED
+            - COLLECTED
+        mark:
+          type: string
+          enum:
+            - TO_ISSUE
+            - TO_ATTACH
+            - WITHOUT_DOCUMENT
+          description: TO_ISSUE (TO_ATTACH while the profile issues its invoices elsewhere) when the entry, or a payment on it, has a document due; else WITHOUT_DOCUMENT.
+      required:
+        - source
+        - id
+        - number
+        - title
+        - customerId
+        - client
+        - date
+        - dueDate
+        - overdue
+        - amount
+        - left
+        - currency
+        - state
+        - mark
     BooksCheckRunResponse:
       type: object
       properties:
@@ -20475,17 +21811,6 @@ components:
         - docType
         - source
       description: "MUT-2151: the type a new document starts on (`docType` is always one the profile's dealer type may issue; a quote only while QUOTES is on). An opening document is not a credit note, not issued against another document, not issued from a quote and not cancelled. Read-only; the route answers whatever the ISSUE_FIRST flag says."
-    IssuedDocType:
-      type: string
-      enum:
-        - TAX_INVOICE
-        - TAX_INVOICE_RECEIPT
-        - CREDIT_NOTE
-        - RECEIPT
-        - PAYMENT_REQUEST
-        - QUOTE
-        - DELIVERY_NOTE
-      description: "305, 320, 330, 400 and 300 (MUT-662: payment request, חשבונית עסקה, not a tax document) in the Tax Authority's codes. MUT-1975 (ADR-627): QUOTE (הצעת מחיר), no code, not a tax document, while the `quotes` feature is on (since 1.450.0-mut1975). MUT-2143 (ADR-639): DELIVERY_NOTE (תעודת משלוח, code 200), no money, while the `delivery_notes` feature is on (since 1.468.0-mut2143). Clients skip types they don't know."
     IssuingRules:
       type: object
       properties:
@@ -20891,7 +22216,9 @@ components:
               - vatRateBasisPoints
               - vat
         fx:
-          $ref: "#/components/schemas/IssuedFx"
+          allOf:
+            - $ref: "#/components/schemas/IssuedFx"
+            - description: "MUT-667: the shekel equivalent the issue would freeze (null in ILS). The issue's answer is the truth: the official rate may be published in between. Since 1.417.0-mut667."
         vatTreatment:
           type: string
           enum:
@@ -20965,63 +22292,6 @@ components:
         - warnings
         - validUntil
         - fromQuote
-    IssuedFx:
-      type: object
-      nullable: true
-      properties:
-        baseCurrency:
-          type: string
-          description: The currency of the legal figures (ILS)
-        rate:
-          type: string
-          description: Base per 1 unit of the document's currency, 8 decimals
-          example: "3.65120000"
-        rateDate:
-          type: string
-          pattern: ^\d{4}-\d{2}-\d{2}$
-          description: "BOI: the day the Bank of Israel published the rate (on or before the document date). ISSUER: the document date."
-        source:
-          type: string
-          description: "BOI: the Bank of Israel representative rate. ISSUER: the person's own rate (`fxRateOverride`)."
-        proposed:
-          type: object
-          nullable: true
-          properties:
-            rate:
-              type: string
-            rateDate:
-              type: string
-              pattern: ^\d{4}-\d{2}-\d{2}$
-              description: Calendar date in the organization timezone, YYYY-MM-DD
-            source:
-              type: string
-          required:
-            - rate
-            - rateDate
-            - source
-          description: "With source ISSUER: the official rate that was proposed (null when none was available). Null with source BOI."
-        netBase:
-          type: string
-          pattern: ^-?\d+(\.\d+)?$
-          description: "The net at the rate, in the base currency: what the allocation threshold, the Tax Authority, the VAT report and the books take"
-        vatBase:
-          type: string
-          pattern: ^-?\d+(\.\d+)?$
-          description: "VAT computed in the base currency from `netBase`: the VAT due"
-        grossBase:
-          type: string
-          pattern: ^-?\d+(\.\d+)?$
-          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
-      required:
-        - baseCurrency
-        - rate
-        - rateDate
-        - source
-        - proposed
-        - netBase
-        - vatBase
-        - grossBase
-      description: "MUT-667: the shekel equivalent the issue would freeze (null in ILS). The issue's answer is the truth: the official rate may be published in between. Since 1.417.0-mut667."
     IssueAllocation:
       type: object
       nullable: true
@@ -21093,24 +22363,6 @@ components:
         - paid
         - maximum
       description: "MUT-643: a credit note's facts against its original; null for other types. Since 1.137.0-mut643."
-    IssueWarning:
-      type: object
-      properties:
-        code:
-          type: string
-          enum:
-            - CASH_OVER_LIMIT
-          description: "CASH_OVER_LIMIT: the cash lines pass the jurisdiction's cash limit for the payer (a walk-in counts as a private person)"
-        limit:
-          type: string
-          pattern: ^-?\d+(\.\d+)?$
-          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
-        currency:
-          type: string
-      required:
-        - code
-        - limit
-        - currency
     IssueDocumentRequest:
       type: object
       properties:
@@ -21595,962 +22847,6 @@ components:
             - mode
             - amount
       description: "FULL: what remains, exactly. PERCENT: of the quoted gross. AMOUNT: as typed. Each counts the share chosen, whatever the issued total (N3). Since 1.450.0-mut1975."
-    IssuedDocument:
-      allOf:
-        - $ref: "#/components/schemas/IssuedDocumentBase"
-        - type: object
-          properties:
-            acceptance:
-              type: object
-              nullable: true
-              properties:
-                name:
-                  type: string
-                  description: The name typed on the link, or given with Mark as accepted. Never called a signature.
-                at:
-                  type: string
-                  format: date-time
-                  description: When it was recorded (server time).
-                on:
-                  type: string
-                  pattern: ^\d{4}-\d{2}-\d{2}$
-                  description: "The day it was accepted: the profile's day of `at`, or the day the owner gave."
-                source:
-                  type: string
-                  enum:
-                    - CUSTOMER
-                    - OWNER
-                  description: "CUSTOMER: typed on the link. OWNER: marked by the business."
-              required:
-                - name
-                - at
-                - on
-                - source
-              description: "MUT-2010 (ADR-655): a quote's acceptance, a fact beside `quote.status` (an accepted quote can be partly converted too); null when none. Absent on other types and while QUOTE_ACCEPT is off. Since 1.477.0-mut2005."
-            papers:
-              type: array
-              items:
-                $ref: "#/components/schemas/IssuedPaper"
-              maxItems: 50
-              description: "MUT-2176 (ADR-643): the papers linked to this document, in link order, at most 50; absent while LINKED_PAPERS is off. Never part of `chain`. Since 1.470.0-mut2176."
-            settled:
-              type: string
-              nullable: true
-              pattern: ^-?\d+(\.\d+)?$
-              description: Paid + credited on its Owed, at most its gross; null on a credit note
-            settlement:
-              type: string
-              nullable: true
-              enum:
-                - OPEN
-                - PARTLY_PAID
-                - PAID
-                - CANCELLED
-                - null
-              description: "CANCELLED: credit notes cover its gross. Null on a credit note. Since 1.340.0-mut1605 on the single document too."
-            outstanding:
-              type: string
-              nullable: true
-              pattern: ^-?\d+(\.\d+)?$
-              description: "MUT-1605: what is still owed, in the document’s own currency; 0 when cancelled; null on a credit note, receipt and invoice-receipt. Since 1.340.0-mut1605."
-            dueDate:
-              type: string
-              nullable: true
-              pattern: ^\d{4}-\d{2}-\d{2}$
-              description: "MUT-1605: the Owed’s due date; null when it has none. Since 1.340.0-mut1605."
-            overdue:
-              type: boolean
-              description: "MUT-1605: unpaid or partly paid and past its due date (the profile’s today). Since 1.340.0-mut1605."
-            delivery:
-              $ref: "#/components/schemas/IssuedDelivery"
-            nextSteps:
-              $ref: "#/components/schemas/DocumentNextSteps"
-            chain:
-              type: array
-              items:
-                $ref: "#/components/schemas/DocumentChainItem"
-              description: "MUT-2152 (ADR-637): every document linked to this one (through what each was issued against, quote conversions and the receipts paying a bill), from the first, then in issue order, at most 50, this one marked `current`; cancelled and credited ones included with their state. Only while `document_flow` is on (on the list, with `include=flow`); absent otherwise. Since 1.461.0-mut2152."
-            warnings:
-              type: array
-              items:
-                $ref: "#/components/schemas/IssueWarning"
-              description: "MUT-1481 (L5): on the issue response only: what the issue warns about (it went through). Absent on reads. Since 1.408.0-mut1481."
-          required:
-            - settled
-            - settlement
-            - outstanding
-            - dueDate
-            - overdue
-            - delivery
-      description: An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue).
-    IssuedPaymentLine:
-      type: object
-      properties:
-        index:
-          type: integer
-        method:
-          $ref: "#/components/schemas/PaymentMethod"
-        amount:
-          type: string
-          pattern: ^-?\d+(\.\d+)?$
-          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
-        receivedOn:
-          type: string
-          pattern: ^\d{4}-\d{2}-\d{2}$
-          description: Calendar date in the organization timezone, YYYY-MM-DD
-        reference:
-          type: string
-          nullable: true
-        cheque:
-          type: object
-          nullable: true
-          properties:
-            number:
-              type: string
-            bankCode:
-              type: string
-            branch:
-              type: string
-            account:
-              type: string
-            maturityOn:
-              type: string
-              pattern: ^\d{4}-\d{2}-\d{2}$
-              description: Calendar date in the organization timezone, YYYY-MM-DD
-          required:
-            - number
-            - bankCode
-            - branch
-            - account
-            - maturityOn
-        cardLast4:
-          type: string
-          nullable: true
-        cardIssuer:
-          type: string
-          nullable: true
-        tendered:
-          type: string
-          nullable: true
-          pattern: ^-?\d+(\.\d+)?$
-          description: "CASH: what was handed over; null otherwise"
-        change:
-          type: string
-          nullable: true
-          pattern: ^-?\d+(\.\d+)?$
-          description: "CASH with `tendered`: the change given (tendered − amount), never money in; null otherwise"
-        paymentId:
-          type: string
-          nullable: true
-          format: uuid
-          description: The Received this line is
-        chequeId:
-          type: string
-          nullable: true
-          format: uuid
-      required:
-        - index
-        - method
-        - amount
-        - receivedOn
-        - reference
-        - cheque
-        - cardLast4
-        - cardIssuer
-        - tendered
-        - change
-        - paymentId
-        - chequeId
-    PaymentRequestFacts:
-      type: object
-      nullable: true
-      properties:
-        status:
-          type: string
-          enum:
-            - UNPAID
-            - PARTLY_PAID
-            - PAID
-            - CANCELLED
-        covered:
-          type: string
-          pattern: ^-?\d+(\.\d+)?$
-          description: What the referring invoice-receipts and receipts cover, after their credit notes
-        linked:
-          type: array
-          items:
-            type: object
-            properties:
-              id:
-                type: string
-                format: uuid
-              docType:
-                $ref: "#/components/schemas/IssuedDocType"
-              number:
-                type: integer
-              gross:
-                type: string
-                pattern: ^-?\d+(\.\d+)?$
-                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
-            required:
-              - id
-              - docType
-              - number
-              - gross
-        cancellation:
-          type: object
-          nullable: true
-          properties:
-            number:
-              type: integer
-            displayNumber:
-              type: string
-            cancelledAt:
-              type: string
-              format: date-time
-            reason:
-              type: string
-              nullable: true
-          required:
-            - number
-            - displayNumber
-            - cancelledAt
-            - reason
-      required:
-        - status
-        - covered
-        - linked
-        - cancellation
-      description: "MUT-662: a payment request's derived status; null for other types"
-    QuoteFacts:
-      type: object
-      nullable: true
-      properties:
-        status:
-          type: string
-          enum:
-            - OPEN
-            - PARTLY_CONVERTED
-            - CONVERTED
-            - EXPIRED
-            - CANCELLED
-          description: CANCELLED, then CONVERTED (nothing remains), then PARTLY_CONVERTED, then EXPIRED (past validUntil in the profile's day), then OPEN.
-        expired:
-          type: boolean
-          description: Past validUntil, whatever the status (a partly converted quote may be expired too).
-        validUntil:
-          type: string
-          pattern: ^\d{4}-\d{2}-\d{2}$
-          description: Calendar date in the organization timezone, YYYY-MM-DD
-        quoted:
-          type: string
-          pattern: ^-?\d+(\.\d+)?$
-          description: The quote's gross.
-        converted:
-          type: string
-          pattern: ^-?\d+(\.\d+)?$
-          description: What the live conversions cover (each counts the share chosen, N3).
-        remaining:
-          type: string
-          pattern: ^-?\d+(\.\d+)?$
-          description: Quoted less converted, never below 0.
-        conversions:
-          type: array
-          items:
-            type: object
-            properties:
-              documentId:
-                type: string
-                format: uuid
-              docType:
-                $ref: "#/components/schemas/IssuedDocType"
-              number:
-                type: integer
-              displayNumber:
-                type: string
-              mode:
-                type: string
-                enum:
-                  - FULL
-                  - PERCENT
-                  - AMOUNT
-              percent:
-                type: string
-                nullable: true
-                description: 'PERCENT: the share in percent (up to 2 decimals, "12.5"); null otherwise.'
-              covers:
-                type: string
-                pattern: ^-?\d+(\.\d+)?$
-                description: The share of the quote this conversion covers.
-              issued:
-                type: string
-                pattern: ^-?\d+(\.\d+)?$
-                description: "The gross the document was issued for (it may differ: negotiated)."
-              amended:
-                type: boolean
-              outcome:
-                type: string
-                enum:
-                  - AS_QUOTED
-                  - NEGOTIATED
-                  - COUNTER_OFFER
-              note:
-                type: string
-                nullable: true
-                description: The person's note on why it changed. Members and the accountant read it; it is never printed (N7).
-              live:
-                type: boolean
-                description: "False once its payment request is cancelled or its invoice fully credited: its share is returned (N4)."
-              at:
-                type: string
-                format: date-time
-            required:
-              - documentId
-              - docType
-              - number
-              - displayNumber
-              - mode
-              - percent
-              - covers
-              - issued
-              - amended
-              - outcome
-              - note
-              - live
-              - at
-          description: Oldest first.
-        cancellation:
-          type: object
-          nullable: true
-          properties:
-            number:
-              type: integer
-            displayNumber:
-              type: string
-            cancelledAt:
-              type: string
-              format: date-time
-            reason:
-              type: string
-              nullable: true
-          required:
-            - number
-            - displayNumber
-            - cancelledAt
-            - reason
-      required:
-        - status
-        - expired
-        - validUntil
-        - quoted
-        - converted
-        - remaining
-        - conversions
-        - cancellation
-      description: "MUT-1975: a quote's derived facts; null for other types (and where a document is only issued). Since 1.450.0-mut1975."
-    DeliveryNoteFacts:
-      type: object
-      nullable: true
-      properties:
-        pricesShown:
-          type: boolean
-          description: "It was issued with prices (printed; they count nowhere). False: no prices and no totals."
-        status:
-          type: string
-          enum:
-            - ISSUED
-            - CANCELLED
-        cancellation:
-          type: object
-          nullable: true
-          properties:
-            number:
-              type: integer
-            displayNumber:
-              type: string
-            cancelledAt:
-              type: string
-              format: date-time
-            reason:
-              type: string
-              nullable: true
-          required:
-            - number
-            - displayNumber
-            - cancelledAt
-            - reason
-          description: Null while it stands (and where a document is only issued, never read back).
-      required:
-        - pricesShown
-        - status
-        - cancellation
-      description: "MUT-2143 (ADR-639): a delivery note's facts; null for other types. Since 1.468.0-mut2143."
-    IssuedPaper:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-          description: "The attachment: its file is GET /v1/attachments/{id}/download."
-        kind:
-          $ref: "#/components/schemas/IssuedPaperKind"
-        number:
-          type: string
-          nullable: true
-          description: The number the paper prints, as the person gave it.
-        date:
-          type: string
-          nullable: true
-          pattern: ^\d{4}-\d{2}-\d{2}$
-          description: Calendar date in the organization timezone, YYYY-MM-DD
-        filename:
-          type: string
-        fileType:
-          type: string
-          enum:
-            - PDF
-            - IMAGE
-        status:
-          type: string
-          enum:
-            - UPLOADING
-            - READY
-        linkedAt:
-          type: string
-          nullable: true
-          format: date-time
-      required:
-        - id
-        - kind
-        - number
-        - date
-        - filename
-        - fileType
-        - status
-        - linkedAt
-      description: "MUT-2176 (epic MUT-2175, ADR-643): a paper from outside MTB3A linked to an issued document. It carries no money: never counted, never a VAT document, never a next step, never in `chain`. Since 1.470.0-mut2176."
-    IssuedPaperKind:
-      type: string
-      enum:
-        - DELIVERY_NOTE
-        - ORDER
-        - TAX_INVOICE
-        - RECEIPT
-        - CREDIT_NOTE
-        - OTHER
-    IssuedDelivery:
-      type: object
-      properties:
-        state:
-          type: string
-          enum:
-            - NOT_SENT
-            - SENT
-            - SHARED
-          description: "SENT: MTB3A emailed it. SHARED: a copy went to the share sheet or an email app. NOT_SENT: neither. Since 1.340.0-mut1605."
-        at:
-          type: string
-          nullable: true
-          format: date-time
-          description: When the latest SENT or SHARED copy was produced; null when NOT_SENT
-        channel:
-          type: string
-          nullable: true
-          enum:
-            - EMAIL
-            - SMS
-            - SHARE
-            - null
-          description: "EMAIL or SMS (MUT-1436): sent by MTB3A. SHARE: shared by the person. Null when NOT_SENT"
-        to:
-          type: string
-          nullable: true
-          description: The address MTB3A sent it to; null for a share and when NOT_SENT
-        emailState:
-          type: string
-          nullable: true
-          enum:
-            - SENT
-            - DELIVERED
-            - BOUNCED
-            - FAILED
-            - null
-          description: "MUT-1435 (MUT-1436: also the SMS provider): what the mail provider says of the latest send: SENT (accepted), DELIVERED, BOUNCED (the address did not take it), FAILED (never handed over). Null when MTB3A sent nothing. A bounced or failed send is not counted as SENT. Since 1.347.0-mut1435."
-        sendCount:
-          type: integer
-          minimum: 0
-          description: "MUT-1641: how many times MTB3A sent it (EMAIL and SMS sends that did not fail or bounce). Since 1.362.0-mut1641."
-      required:
-        - state
-        - at
-        - channel
-        - to
-        - emailState
-        - sendCount
-    DocumentNextSteps:
-      type: object
-      properties:
-        main:
-          $ref: "#/components/schemas/DocumentNextStep"
-        others:
-          type: array
-          items:
-            $ref: "#/components/schemas/DocumentNextStep"
-          description: The other legal next steps, in the order offered.
-      required:
-        - main
-        - others
-      description: "MUT-2152 (ADR-637): the document's legal next steps from the jurisdiction pack's flow map: none when nothing is left to do; a payment recorded elsewhere without its document comes first (the same item To issue shows); an exempt dealer never gets a tax document. Only while `document_flow` is on (on the list, with `include=flow`); absent otherwise. Since 1.461.0-mut2152."
-    DocumentNextStep:
-      type: object
-      nullable: true
-      properties:
-        action:
-          type: string
-          enum:
-            - ISSUE
-            - RECORD_PAYMENT
-            - ISSUE_FROM_QUOTE
-          description: "ISSUE: issue `docType`. RECORD_PAYMENT: record a payment and issue `docType` (a receipt or tax invoice/receipt) for it. ISSUE_FROM_QUOTE: issue `docType` from the quote `quoteId` (the issue request's `fromQuote`)."
-        docType:
-          allOf:
-            - $ref: "#/components/schemas/IssuedDocType"
-            - description: The document the step issues.
-        appliesToDocumentId:
-          type: string
-          nullable: true
-          format: uuid
-          description: The document it pays or settles (the issue request's `appliesToDocumentId`) or, on a credit note, the one it credits (`originalId`); null on Issue from quote.
-        quoteId:
-          type: string
-          nullable: true
-          format: uuid
-          description: "ISSUE_FROM_QUOTE: the quote; null otherwise."
-        fromEntry:
-          type: object
-          nullable: true
-          properties:
-            received:
-              type: string
-              format: uuid
-            shareOf:
-              type: string
-              nullable: true
-              format: uuid
-          required:
-            - received
-            - shareOf
-          description: "A payment already recorded without its document (the same item To issue shows): issue with `fromEntry: {kind: received, id: received, shareOf}`; nothing new is recorded. Null otherwise."
-        amount:
-          type: string
-          pattern: ^-?\d+(\.\d+)?$
-          description: "What the step starts with, in `currency`: what is still to collect, what remains of the quote, or the recorded payment."
-        currency:
-          type: string
-      required:
-        - action
-        - docType
-        - appliesToDocumentId
-        - quoteId
-        - fromEntry
-        - amount
-        - currency
-      description: The main next step; null when nothing is left to do.
-    DocumentChainItem:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        docType:
-          $ref: "#/components/schemas/IssuedDocType"
-        number:
-          type: integer
-        displayNumber:
-          type: string
-        issuedAt:
-          type: string
-          format: date-time
-        state:
-          type: string
-          enum:
-            - OPEN
-            - PARTLY_COLLECTED
-            - COLLECTED
-            - CANCELLED
-            - CREDITED
-            - PARTLY_ISSUED
-            - ISSUED
-            - EXPIRED
-          description: OPEN, PARTLY_COLLECTED, COLLECTED (a bill or a money document), CANCELLED (a transaction invoice cancelled by its record, or a cancelled quote), CREDITED (a tax invoice or tax invoice/receipt credit notes cover in full), PARTLY_ISSUED, ISSUED (a quote; a credit note is ISSUED), EXPIRED (a quote).
-        relation:
-          type: string
-          enum:
-            - ROOT
-            - ISSUED_FROM_QUOTE
-            - PAYS
-            - CREDITS
-            - SETTLES_REQUEST
-            - DOCUMENTS_RECEIPT
-            - INVOICES_REQUEST
-          description: "How it is linked to the document it was issued against: ROOT (the first), ISSUED_FROM_QUOTE, PAYS (a receipt of a tax invoice), CREDITS (a credit note), SETTLES_REQUEST (a tax invoice/receipt or receipt of a transaction invoice), DOCUMENTS_RECEIPT (MUT-2167: a tax invoice for a receipt's amount), INVOICES_REQUEST (MUT-2168: a tax invoice for a transaction invoice's open amount)."
-        current:
-          type: boolean
-          description: The document this chain was read for.
-      required:
-        - id
-        - docType
-        - number
-        - displayNumber
-        - issuedAt
-        - state
-        - relation
-        - current
-    IssuedDocumentBase:
-      type: object
-      properties:
-        subtotal:
-          type: string
-          pattern: ^-?\d+(\.\d+)?$
-          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
-        discount:
-          type: string
-          pattern: ^-?\d+(\.\d+)?$
-          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
-        net:
-          type: string
-          pattern: ^-?\d+(\.\d+)?$
-          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
-        vatRateBasisPoints:
-          type: integer
-        vat:
-          type: string
-          pattern: ^-?\d+(\.\d+)?$
-          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
-        gross:
-          type: string
-          pattern: ^-?\d+(\.\d+)?$
-          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
-        pricesIncludeVat:
-          type: boolean
-        lines:
-          type: array
-          items:
-            type: object
-            properties:
-              index:
-                type: integer
-              description:
-                type: string
-              kind:
-                type: string
-              quantity:
-                type: string
-              unitPrice:
-                type: string
-                pattern: ^-?\d+(\.\d+)?$
-                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
-              discount:
-                type: string
-                pattern: ^-?\d+(\.\d+)?$
-                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
-              net:
-                type: string
-                pattern: ^-?\d+(\.\d+)?$
-                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
-              pricesIncludeVat:
-                type: boolean
-              vatRateBasisPoints:
-                type: integer
-              vat:
-                type: string
-                pattern: ^-?\d+(\.\d+)?$
-                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
-              unit:
-                type: string
-                nullable: true
-                description: "MUT-2143: a delivery-note line's unit of measure; null on every other line. Since 1.468.0-mut2143."
-            required:
-              - index
-              - description
-              - kind
-              - quantity
-              - unitPrice
-              - discount
-              - net
-              - pricesIncludeVat
-              - vatRateBasisPoints
-              - vat
-        id:
-          type: string
-          format: uuid
-        docType:
-          $ref: "#/components/schemas/IssuedDocType"
-        number:
-          type: integer
-        documentDate:
-          type: string
-          pattern: ^\d{4}-\d{2}-\d{2}$
-          description: Calendar date in the organization timezone, YYYY-MM-DD
-        issuedAt:
-          type: string
-          format: date-time
-        currency:
-          type: string
-        language:
-          type: string
-        style:
-          type: string
-        ink:
-          type: string
-        customerId:
-          type: string
-          nullable: true
-          format: uuid
-        customer:
-          type: object
-          additionalProperties:
-            nullable: true
-        issuer:
-          type: object
-          additionalProperties:
-            nullable: true
-        notes:
-          type: string
-          nullable: true
-        originalId:
-          type: string
-          nullable: true
-          format: uuid
-        paymentDetails:
-          type: object
-          nullable: true
-          properties:
-            method:
-              type: string
-            reference:
-              type: string
-              nullable: true
-            receivedOn:
-              type: string
-              pattern: ^\d{4}-\d{2}-\d{2}$
-              description: Calendar date in the organization timezone, YYYY-MM-DD
-            cheque:
-              type: object
-              properties:
-                number:
-                  type: string
-                bankCode:
-                  type: string
-                branch:
-                  type: string
-                account:
-                  type: string
-                maturityOn:
-                  type: string
-                  pattern: ^\d{4}-\d{2}-\d{2}$
-                  description: Calendar date in the organization timezone, YYYY-MM-DD
-              required:
-                - number
-                - bankCode
-                - branch
-                - account
-                - maturityOn
-              description: "MUT-1443: the cheque the document prints (a CHEQUE line). Since 1.353.0-mut1443."
-          required:
-            - method
-            - reference
-            - receivedOn
-          deprecated: true
-          description: "Deprecated since 1.408.0-mut1481: the first of `paymentLines`, kept for older readers."
-        withheld:
-          type: string
-          pattern: ^-?\d+(\.\d+)?$
-          description: "MUT-1322 (ADR-705): a 320/400's withholding tax; its payment lines hold gross − withheld. \"0.00\" when none, and on other types. Since 1.501.0-mut1322."
-        withholdingPercent:
-          type: string
-          nullable: true
-          description: 'MUT-1322: the percent chosen ("5"); null when none, or an amount was given. Since 1.501.0-mut1322.'
-        paymentLines:
-          type: array
-          items:
-            $ref: "#/components/schemas/IssuedPaymentLine"
-          description: "MUT-1481 (ADR-534): how an invoice-receipt or receipt was paid, one line per Received, adding up to the gross; empty on other types. Documents issued before read back one line. Since 1.408.0-mut1481."
-        allocationNumber:
-          type: string
-          nullable: true
-        allocationSource:
-          type: string
-          nullable: true
-          enum:
-            - API
-            - MANUAL
-            - null
-          description: "MUT-711: where the allocation number came from: requested by MTB3A (API) or entered by the business (MANUAL). Null when there is none. Since 1.133.0-mut711."
-        receivableId:
-          type: string
-          nullable: true
-          format: uuid
-        paymentId:
-          type: string
-          nullable: true
-          format: uuid
-        shareReceivableId:
-          type: string
-          nullable: true
-          format: uuid
-          description: "MUT-85 (ADR-372): a lump sum’s per-entry document: the Owed whose share of paymentId it covers. Since 1.234.0-mut85."
-        refundId:
-          type: string
-          nullable: true
-          format: uuid
-          description: "MUT-643: a credit note whose paid part was refunded. Since 1.137.0-mut643."
-        projectId:
-          type: string
-          nullable: true
-          format: uuid
-          description: "MUT-725 (ADR-513 d4): the matter (project) the document is for: its Owed's or Received's project when issued from an entry, a credit note's original's, else the request's `projectId`. Null when none. Since 1.389.0-mut725."
-        coreVersion:
-          type: string
-        jurisdiction:
-          type: string
-          description: "MUT-742 (ADR-287): the country (ISO 3166-1) whose jurisdiction pack the document was issued under. Documents issued before it read IL. Since 1.148.0-mut742."
-        jurisdictionPackVersion:
-          type: string
-          description: "MUT-742: the version of that pack; with `coreVersion` it names the rules the document was issued under. Since 1.148.0-mut742."
-        printedDueDate:
-          type: string
-          nullable: true
-          pattern: ^\d{4}-\d{2}-\d{2}$
-          description: "MUT-1607: the due date the document printed (tax invoice, payment request); null when none, and before 1.345.0-mut1607. `dueDate` beside it is the Owed's live due date."
-        fx:
-          allOf:
-            - $ref: "#/components/schemas/IssuedFx"
-            - description: "MUT-667 (ADR-544): the shekel equivalent of a foreign-currency document, frozen at issue; null in ILS (and on every document before). Since 1.417.0-mut667."
-        vatTreatment:
-          type: string
-          enum:
-            - STANDARD
-            - ZERO_RATED_EXPORT
-          description: "MUT-667/MUT-1866: the document's VAT treatment; documents before read STANDARD. Since 1.417.0-mut667."
-        displayNumber:
-          type: string
-          description: "The number as shown: PR-0007 for a payment request, the plain number otherwise"
-        paymentRequest:
-          $ref: "#/components/schemas/PaymentRequestFacts"
-        validUntil:
-          type: string
-          nullable: true
-          pattern: ^\d{4}-\d{2}-\d{2}$
-          description: "MUT-1975: until when a quote stands; null on every other type. Since 1.450.0-mut1975."
-        quote:
-          $ref: "#/components/schemas/QuoteFacts"
-        customerOrderRef:
-          type: string
-          nullable: true
-          description: "MUT-2056: the customer's own order number; null when none (and on every receipt). Since 1.477.0-mut2005."
-        exitTime:
-          type: string
-          nullable: true
-          description: "MUT-2143: when a delivery note's goods left (HH:mm); null when not given and on every other type. Since 1.468.0-mut2143."
-        hasIqr:
-          type: boolean
-          description: "MUT-2017 (ADR-673): the PDF carries an iQR (a QR with the document's own data for the buyer's expense app). Decided at issue; false on every document issued before it. Since 1.477.0-mut2005, contract 2.204.0."
-        deliveryNote:
-          $ref: "#/components/schemas/DeliveryNoteFacts"
-        fromQuote:
-          type: object
-          nullable: true
-          properties:
-            id:
-              type: string
-              format: uuid
-            number:
-              type: integer
-            displayNumber:
-              type: string
-            mode:
-              type: string
-              enum:
-                - FULL
-                - PERCENT
-                - AMOUNT
-            percent:
-              type: string
-              nullable: true
-            covers:
-              type: string
-              pattern: ^-?\d+(\.\d+)?$
-              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
-            outcome:
-              type: string
-              enum:
-                - AS_QUOTED
-                - NEGOTIATED
-                - COUNTER_OFFER
-            note:
-              type: string
-              nullable: true
-          required:
-            - id
-            - number
-            - displayNumber
-            - mode
-            - percent
-            - covers
-            - outcome
-            - note
-          description: "MUT-1975: the quote this document was converted from, and the share it covers; null otherwise (and where a document is only issued). Since 1.450.0-mut1975."
-      required:
-        - subtotal
-        - discount
-        - net
-        - vatRateBasisPoints
-        - vat
-        - gross
-        - pricesIncludeVat
-        - lines
-        - id
-        - docType
-        - number
-        - documentDate
-        - issuedAt
-        - currency
-        - language
-        - style
-        - ink
-        - customerId
-        - customer
-        - issuer
-        - notes
-        - originalId
-        - paymentDetails
-        - withheld
-        - withholdingPercent
-        - paymentLines
-        - allocationNumber
-        - allocationSource
-        - receivableId
-        - paymentId
-        - shareReceivableId
-        - refundId
-        - projectId
-        - coreVersion
-        - jurisdiction
-        - jurisdictionPackVersion
-        - printedDueDate
-        - fx
-        - vatTreatment
-        - displayNumber
-        - paymentRequest
-        - validUntil
-        - quote
-        - customerOrderRef
-        - exitTime
-        - hasIqr
-        - deliveryNote
-        - fromQuote
-      description: An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue).
     IssuedDocumentPage:
       type: object
       properties:
@@ -22569,34 +22865,6 @@ components:
       required:
         - items
         - nextCursor
-    IssuedDocumentListItem:
-      allOf:
-        - $ref: "#/components/schemas/IssuedDocument"
-        - type: object
-          properties:
-            paidBy:
-              type: array
-              items:
-                $ref: "#/components/schemas/IssuedDocumentPaidBy"
-              description: "MUT-2069: with `billing=true` only: the receipts and tax invoice/receipts that refer to this document or pay its Owed, oldest first; [] when none. A receipt paying several documents is in each one's list. Absent without `billing`. Since 1.444.0-mut2069."
-      description: An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue).
-    IssuedDocumentPaidBy:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        docType:
-          $ref: "#/components/schemas/IssuedDocType"
-        number:
-          type: integer
-        displayNumber:
-          type: string
-      required:
-        - id
-        - docType
-        - number
-        - displayNumber
     IssuedDocumentCounts:
       type: object
       properties:
@@ -27071,6 +27339,11 @@ components:
         nextCursor:
           type: string
           nullable: true
+        closedFiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/CollectionClosedFile"
+          description: "MUT-2389: files the owner closed with no collection running since, so a late row can read File closed. On the first page only (no `cursor`), whatever `state`; absent on later pages."
       required:
         - items
         - nextCursor
@@ -27116,6 +27389,31 @@ components:
           nullable: true
           pattern: ^\d{4}-\d{2}-\d{2}$
           description: Calendar date in the organization timezone, YYYY-MM-DD
+        level:
+          $ref: "#/components/schemas/CollectionLevel"
+        stages:
+          type: array
+          items:
+            $ref: "#/components/schemas/CollectionStage"
+          description: The stages the level runs.
+        sent:
+          type: array
+          items:
+            $ref: "#/components/schemas/CollectionStage"
+          description: The stages already sent, oldest first.
+        file:
+          type: object
+          nullable: true
+          properties:
+            ready:
+              type: boolean
+            missing:
+              type: integer
+              description: Checklist items still missing.
+          required:
+            - ready
+            - missing
+          description: "MUT-2389: the collection file of a running row whose every step is sent; null before that, while paused, or where the customer has no file (Reminders only, or a country without one)."
       required:
         - sequenceId
         - customerId
@@ -27126,12 +27424,47 @@ components:
         - dueOn
         - pauseReason
         - promisedOn
+        - level
+        - stages
+        - sent
+    CollectionLevel:
+      type: string
+      enum:
+        - REMINDERS
+        - ESCALATE
+      description: "REMINDERS: the friendly and firm steps only. ESCALATE: through the final and pre-legal notices, with a collection file."
+    CollectionClosedFile:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        currency:
+          $ref: "#/components/schemas/Currency"
+        closedAt:
+          type: string
+          format: date-time
+      required:
+        - customerId
+        - currency
+        - closedAt
     CustomerCollections:
       type: object
       properties:
         customerId:
           type: string
           format: uuid
+        level:
+          $ref: "#/components/schemas/CollectionLevel"
+        levelSource:
+          type: string
+          enum:
+            - customer
+            - default
+          description: The customer’s own choice, or the profile’s default.
+        levelEditable:
+          type: boolean
+          description: True for owners and co-owners.
         currencies:
           type: array
           items:
@@ -27139,6 +27472,31 @@ components:
             properties:
               currency:
                 $ref: "#/components/schemas/Currency"
+              documents:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    docType:
+                      type: string
+                      enum:
+                        - TAX_INVOICE
+                        - TAX_INVOICE_RECEIPT
+                        - CREDIT_NOTE
+                        - RECEIPT
+                        - PAYMENT_REQUEST
+                        - QUOTE
+                        - DELIVERY_NOTE
+                    number:
+                      type: string
+                  required:
+                    - id
+                    - docType
+                    - number
+                description: "MUT-2389: the issued documents of what is overdue, as the collection file’s ZIP carries them."
               outstanding:
                 type: string
                 description: What is overdue now in this currency, a decimal string.
@@ -27172,6 +27530,9 @@ components:
               - case
       required:
         - customerId
+        - level
+        - levelSource
+        - levelEditable
         - currencies
     CollectionSequence:
       type: object
@@ -27239,6 +27600,11 @@ components:
           type: integer
         nextStep:
           $ref: "#/components/schemas/CollectionNextStep"
+        stages:
+          type: array
+          items:
+            $ref: "#/components/schemas/CollectionStage"
+          description: "MUT-2338: the stages the customer’s level runs, in order (the track to draw). After the last one is sent the sequence stays ACTIVE with no next step."
         stepsSent:
           type: array
           items:
@@ -27268,6 +27634,7 @@ components:
         - endReason
         - version
         - nextStep
+        - stages
         - stepsSent
       description: The open sequence (or one that ends on this read); null when there is none.
     CollectionNextStep:
@@ -27331,7 +27698,7 @@ components:
       properties:
         available:
           type: boolean
-          description: False where the profile’s country has no collection file; the other fields are then absent.
+          description: False where the profile’s country has no collection file, or the customer is on Reminders only; the other fields are then absent.
         ready:
           type: boolean
           description: Days overdue, the amount and the contacts are at their minimums, and it is not dismissed. The checklist is shown, not required.
@@ -27445,6 +27812,36 @@ components:
         - currency
         - addedAt
         - file
+    CustomerCollectionLevel:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        level:
+          $ref: "#/components/schemas/CollectionLevel"
+        levelSource:
+          type: string
+          enum:
+            - customer
+            - default
+          description: The customer’s own choice, or the profile’s default.
+      required:
+        - customerId
+        - level
+        - levelSource
+    PutCollectionLevelRequest:
+      type: object
+      properties:
+        level:
+          $ref: "#/components/schemas/CollectionLevel"
+      required:
+        - level
+    StartCollectionRequest:
+      type: object
+      properties:
+        level:
+          $ref: "#/components/schemas/CollectionLevel"
     PauseCollectionRequest:
       type: object
       properties:
@@ -35428,6 +35825,8 @@ components:
           type: integer
           minimum: 1
           maximum: 720
+        marketingEmail:
+          type: boolean
       required:
         - email
         - displayName
@@ -37984,7 +38383,7 @@ components:
             - en
             - he
           additionalProperties: false
-          description: One plain line per language; the mail adds «פרסומת:» and the month.
+          description: One plain line per language; the mail adds the month.
         body:
           type: object
           properties:
@@ -39030,6 +39429,19 @@ components:
         - started
         - casesReady
         - evidencePurged
+        - failed
+    CollectionsPushSummary:
+      type: object
+      properties:
+        people:
+          type: integer
+        sent:
+          type: integer
+        failed:
+          type: integer
+      required:
+        - people
+        - sent
         - failed
     VatPeriodSweepSummary:
       type: object
@@ -51435,7 +51847,7 @@ paths:
       tags:
         - Accountants
       summary: Create a customer’s account and business profile (an approved accountant)
-      description: "MUT-764 (accountant channel). MUT-1352 (ADR-469): with `trial` the account starts with a free trial from today (in the pilot window Business for 1..60 days, a pilot grant; after it the `plan` you choose for 1..30 days), refused with 422 VALIDATION_FAILED details.reason TRIALS_OFF, TRIAL_DAYS_RANGE (details.max), TRIAL_PLAN_REQUIRED or TRIAL_PLAN_PILOT. One call makes the customer's passwordless account, their business profile and your read-only grant (ADR-245: you view issued invoices and scanned receipts and act on nothing). The customer is mailed a setup link, valid 14 days; no response ever carries the link or its token. The 201 carries the 6-digit claim code once: tell it to the customer, who types it on the setup page; a repeat of the same Idempotency-Key returns the same account without the code. An address that already has an account makes none: you get `{ status: \"exists\" }` (ask the customer to share their books with you); with ACCOUNTANT_REQUESTS on (MUT-2001) it gets a connection request instead and you get `{ status: \"requested\" }` (the request's limits apply: 429 RATE_LIMITED with details.retryAfterSeconds). Per UTC day an approved accountant makes at most 50 accounts and at most 100 attempts on addresses that already have one (the operator can change both): beyond that 429 RATE_LIMITED, details.limit CREATE_PER_DAY or LOOKUP_PER_DAY. 403 ACCOUNTANT_NOT_APPROVED until the operator approves you. 404 while the feature is off."
+      description: "MUT-764 (accountant channel). MUT-1352 (ADR-469): with `trial` the account starts with a free trial from today (in the pilot window Business for 1..60 days, a pilot grant; after it the `plan` you choose for 1..30 days), refused with 422 VALIDATION_FAILED details.reason TRIALS_OFF, TRIAL_DAYS_RANGE (details.max), TRIAL_PLAN_REQUIRED or TRIAL_PLAN_PILOT. One call makes the customer's passwordless account, their business profile and your read-only grant (ADR-245: you view issued invoices and scanned receipts and act on nothing). The customer is mailed a setup link, valid 14 days; no response ever carries the link or its token. The 201 carries the 6-digit claim code once: tell it to the customer, who types it on the setup page; a repeat of the same Idempotency-Key returns the same account without the code. An address that already has an account makes none: you get `{ status: \"exists\" }` (ask the customer to share their books with you); with ACCOUNTANT_REQUESTS on (MUT-2001) it gets a connection request instead and you get `{ status: \"requested\" }` (the request's limits apply: 429 RATE_LIMITED with details.retryAfterSeconds). Per UTC day an approved accountant makes at most 50 accounts and at most 100 attempts on addresses that already have one (the operator can change both): beyond that 429 RATE_LIMITED, details.limit CREATE_PER_DAY or LOOKUP_PER_DAY. 403 ACCOUNTANT_NOT_APPROVED until the operator approves you. 404 while the feature is off. MUT-2375 (ADR-728): `marketingEmail` true records, with the account, that the customer told you they agree to marketing email; false or absent records nothing. No marketing mail goes out before they claim the account, and their own answer always replaces yours."
       security:
         - session: []
         - deviceSession: []
@@ -51686,6 +52098,53 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: IDEMPOTENCY_KEY_REQUIRED, IDEMPOTENCY_KEY_REUSED, or VALIDATION_FAILED (details.reason TRIAL_DAYS_RANGE with details.max, or TRIALS_OFF)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/accountant/customers/{userId}/marketing-email:
+    put:
+      tags:
+        - Accountants
+      summary: Record what the customer told you about marketing email (MUT-2375)
+      description: ADR-728. Only while the customer has not claimed the account. Recorded as said through you. Once the person has answered themselves nothing changes and the answer is null. Repeating a choice changes nothing, so no Idempotency-Key. Additive since 1.518.0-mut2375.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: userId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProvisionedMarketingEmailRequest"
+      responses:
+        "200":
+          description: The choice on record now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProvisionedMarketingEmail"
+        "403":
+          description: "ACCOUNTANT_NOT_APPROVED, or CUSTOMER_CLAIMED: the customer has claimed the account"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No customer you created by this id, or the feature is off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
           content:
             application/json:
               schema:
@@ -54096,7 +54555,7 @@ paths:
       tags:
         - Home
       summary: "The business Home: what needs the person, the newest documents and the accountant (MUT-2043)"
-      description: "BUSINESS_HOME only (404 off). Needs you: up to 8 cards, ranked overdue → due (within 7 days) → open → nudge, then by days late or soonest, then a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, collection_step_due, collection_case_ready, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type, the rest counted in `overflow`; nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. `statements` is null where statements are off. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`."
+      description: "BUSINESS_HOME only (404 off). Needs you: up to 8 cards, ranked overdue → due (within 7 days) → open → nudge, then by days late or soonest, then a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, collection_steps_due (one card with a row per due reminder; it replaced collection_step_due, which is no longer sent; absent while the caller dismissed it, POST …/home/dismissals), collection_case_ready, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type, the rest counted in `overflow`; nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. `statements` is null where statements are off. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`."
       security:
         - session: []
         - deviceSession: []
@@ -54165,6 +54624,97 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: BUSINESS_HOME off, no such profile for you, or no such customer on it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason NOT_BUSINESS_PROFILE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/home/dismissals:
+    post:
+      tags:
+        - Home
+      summary: Put a Home item away until tomorrow (MUT-2341)
+      description: "For the caller on this profile, on every device: GET …/home leaves the item out until `until` (tomorrow in the profile’s zone), steps falling due meanwhile included. Others on the profile still see it. Idempotent. Same access as GET …/home."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HomeDismissalRequest"
+      responses:
+        "200":
+          description: Dismissed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeDismissal"
+        "403":
+          description: "ROLE_NOT_PERMITTED: a submitter, or an accountant without a membership"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: BUSINESS_HOME or COLLECTIONS off, or no such profile for you
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason NOT_BUSINESS_PROFILE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/home/dismissals/{item}:
+    delete:
+      tags:
+        - Home
+      summary: Undo a Home dismissal (MUT-2341)
+      description: The item is back on the next GET …/home. Idempotent. Same access as GET …/home.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            enum:
+              - collection_steps_due
+          required: true
+          name: item
+          in: path
+      responses:
+        "204":
+          description: Undone
+        "403":
+          description: "ROLE_NOT_PERMITTED: a submitter, or an accountant without a membership"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: BUSINESS_HOME or COLLECTIONS off, or no such profile for you
           content:
             application/json:
               schema:
@@ -54266,6 +54816,46 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: No such profile for you
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/marketing-email-ask:
+    post:
+      tags:
+        - Reminders
+      summary: Report a step of the marketing-email ask after sign-up (MUT-2381)
+      description: "For the ask GET /v1/me `marketingEmailAsk` says is due. `shown` when the screen appears; `accept` or `decline` for the tap. Any step ends the ask for good on every device, and the first answer stands: a repeat, or another answer later, changes nothing. `accept` records the person’s yes only while their latest answer is still the no they left at sign-up; `shown` and `decline` record no consent. The server writes the moments ledger row itself, so do not report this moment to POST /v1/me/moments/events. Additive since 1.520.0-mut2381."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarketingEmailAskRequest"
+      responses:
+        "200":
+          description: Whether marketing email is on now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketingEmailAskResponse"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED, or CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
           content:
             application/json:
               schema:
@@ -58507,6 +59097,159 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WithoutDocumentBucket"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/income/amounts:
+    get:
+      tags:
+        - Issuing
+      summary: Income with the amounts no document stands for (MUT-2386)
+      description: The documents list with `billing=true` (the same items, `paidBy` included) merged by date with the Owed and Received that have no document, each amount once. Filters mean what they mean on the documents list; newest first only; the cursor is opaque. 404 unless invoicing is on. Since 1.521.0-mut2386.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: The profile the request is on; 422 PROFILE_MISMATCH when it names another.
+          required: false
+          description: The profile the request is on; 422 PROFILE_MISMATCH when it names another.
+          name: profileId
+          in: query
+        - schema:
+            type: string
+            enum:
+              - unpaid
+              - overdue
+              - paid
+            description: "As on the documents list: unpaid (to collect, partly or wholly, overdue or not), overdue, paid."
+          required: false
+          description: "As on the documents list: unpaid (to collect, partly or wholly, overdue or not), overdue, paid."
+          name: state
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: customerId
+          in: query
+        - schema:
+            allOf:
+              - $ref: "#/components/schemas/Currency"
+              - description: MUT-664
+          required: false
+          description: MUT-664
+          name: currency
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: "Dated on or after: a document’s date, an Owed’s posting day, the day money was received."
+          required: false
+          description: "Dated on or after: a document’s date, an Owed’s posting day, the day money was received."
+          name: from
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Dated on or before (as `from`).
+          required: false
+          description: Dated on or before (as `from`).
+          name: to
+          in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+            description: "As on the documents list: the client’s name, the number as shown, or an amount equal to the total or to what is still to collect."
+          required: false
+          description: "As on the documents list: the client’s name, the number as shown, or an amount equal to the total or to what is still to collect."
+          name: q
+          in: query
+        - schema:
+            type: string
+            pattern: ^-?\d+(\.\d+)?$
+            description: "MUT-1988: amount at least this, in `currency` (422 AMOUNT_NEEDS_CURRENCY without it; 422 AMOUNT_RANGE_INVALID above `amountMax`)."
+          required: false
+          description: "MUT-1988: amount at least this, in `currency` (422 AMOUNT_NEEDS_CURRENCY without it; 422 AMOUNT_RANGE_INVALID above `amountMax`)."
+          name: amountMin
+          in: query
+        - schema:
+            type: string
+            pattern: ^-?\d+(\.\d+)?$
+            description: "MUT-1988: amount at most this, in `currency`."
+          required: false
+          description: "MUT-1988: amount at most this, in `currency`."
+          name: amountMax
+          in: query
+        - schema:
+            type: string
+            enum:
+              - only
+            description: "MUT-1988: `only` answers a page with `items` empty and `count` set (the rows the filters keep, capped at 9999); `limit` and `cursor` are ignored."
+          required: false
+          description: "MUT-1988: `only` answers a page with `items` empty and `count` set (the rows the filters keep, capped at 9999); `limit` and `cursor` are ignored."
+          name: count
+          in: query
+        - schema:
+            type: string
+            enum:
+              - flow
+            description: "MUT-2152 (ADR-637): flow adds each item's `nextSteps` and `chain` (read for the whole page at once), while `document_flow` is on; ignored otherwise. Off by default. Since 1.461.0-mut2152."
+          required: false
+          description: "MUT-2152 (ADR-637): flow adds each item's `nextSteps` and `chain` (read for the whole page at once), while `document_flow` is on; ignored otherwise. Off by default. Since 1.461.0-mut2152."
+          name: include
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+          required: false
+          name: limit
+          in: query
+        - schema:
+            type: string
+            maxLength: 1024
+          required: false
+          name: cursor
+          in: query
+      responses:
+        "200":
+          description: A page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncomeAmounts"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:
@@ -73923,7 +74666,7 @@ paths:
       tags:
         - Customers
       summary: Record that the person reminded a customer (MUT-2006)
-      description: "Writes one dated history row (who, when, channel, currency, the Owed listed, the message language) and moves the customer’s latest reminder, which Home’s 3-day hide reads. Never the message. MUT-2275: with HOW_TO_PAY, `payMethodIds` (this send’s ticks; null or absent follows the customer, then the business) and the message language are stored on the live link with a 60-day window, and Undo puts the link back; 422 PAY_METHOD_UNKNOWN, 409 BANK_SHARE_NOT_CONFIRMED for a bad tick. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off."
+      description: "Writes one dated history row (who, when, channel, currency, the Owed listed, the message language) and moves the customer’s latest reminder, which Home’s 3-day hide reads. Never the message. MUT-2275: with HOW_TO_PAY, `payMethodIds` (this send’s ticks; null or absent follows the customer, then the business) and the message language are stored on the live link with a 60-day window, and Undo puts the link back; 422 PAY_METHOD_UNKNOWN, 409 BANK_SHARE_NOT_CONFIRMED for a bad tick. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off. Send an optional `Idempotency-Key` to make a retry safe (MUT-2389): the same key and body replays the first answer and writes nothing; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED."
       security:
         - session: []
         - deviceSession: []
@@ -74311,12 +75054,71 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/customers/{customerId}/collections/level:
+    put:
+      tags:
+        - Collections
+      summary: "Set how far a customer is chased: reminders only, or escalate (MUT-2338)"
+      description: "For every currency of the customer, running collections too: lowering stops further steps after the firm one (what was sent stays), raising continues from the next step not sent. No If-Match: the last write wins. Owners and co-owners (403 ROLE_NOT_PERMITTED)."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutCollectionLevelRequest"
+      responses:
+        "200":
+          description: The level now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerCollectionLevel"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/customers/{customerId}/collections/{currency}/start:
     post:
       tags:
         - Collections
       summary: Start chasing a late customer in one currency (MUT-2322)
-      description: Counts the steps from the oldest overdue due day. 409 NOTHING_OVERDUE; 409 SEQUENCE_EXISTS (one open per customer and currency; `details.sequenceId`). Owners, co-owners and bookkeepers.
+      description: Counts the steps from the oldest overdue due day. 409 NOTHING_OVERDUE; 409 SEQUENCE_EXISTS (one open per customer and currency; `details.sequenceId`). Owners, co-owners and bookkeepers. `level` also sets the customer’s level (MUT-2338; owners and co-owners only, 403 ROLE_NOT_PERMITTED).
       security:
         - session: []
         - deviceSession: []
@@ -74332,6 +75134,12 @@ paths:
           required: true
           name: currency
           in: path
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartCollectionRequest"
       responses:
         "201":
           description: Started
@@ -74522,7 +75330,7 @@ paths:
       tags:
         - Collections
       summary: Stop chasing a customer in one currency (MUT-2322)
-      description: Ends the sequence (STOPPED); a new one can be started later. 404 NO_SEQUENCE; 409 VERSION_MISMATCH. Owners, co-owners and bookkeepers.
+      description: "Ends the sequence (STOPPED); a new one can be started later. 404 NO_SEQUENCE; 409 VERSION_MISMATCH. Owners, co-owners and bookkeepers. Send an optional `Idempotency-Key` to make a retry safe (MUT-2389): the same key and body replays the first answer and writes nothing; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED."
       security:
         - session: []
         - deviceSession: []
@@ -74593,7 +75401,7 @@ paths:
       tags:
         - Collections
       summary: Log a call, a meeting or a letter with a late customer (MUT-2322)
-      description: "One contact-log row (who, when, channel, currency; never what was said). Today’s contact, while a step is due, counts as that step (or the one named in `stage`, which must be the next: 409 STAGE_NOT_NEXT). `promisedOn` pauses the active sequence until that day. Undo today’s through POST /v1/customer-reminders/{reminderId}/undo within 10 seconds. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers."
+      description: "One contact-log row (who, when, channel, currency; never what was said). Today’s contact, while a step is due, counts as that step (or the one named in `stage`, which must be the next: 409 STAGE_NOT_NEXT). `promisedOn` pauses the active sequence until that day. Undo today’s through POST /v1/customer-reminders/{reminderId}/undo within 10 seconds. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers. Send an optional `Idempotency-Key` to make a retry safe (MUT-2389): the same key and body replays the first answer and writes nothing; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED."
       security:
         - session: []
         - deviceSession: []
@@ -74658,7 +75466,7 @@ paths:
       tags:
         - Collections
       summary: "Take a collection file further: chasing ends (MUT-2323)"
-      description: Records that the owner took it to a lawyer or the court; the open sequence ends (CASE). Reopen = start a new sequence. 409 NOTHING_OVERDUE. 404 CASE_NOT_AVAILABLE where the country has no collection file. Owners and co-owners (403 ROLE_NOT_PERMITTED).
+      description: "Records that the owner took it to a lawyer or the court; the open sequence ends (CASE). Reopen = start a new sequence. 409 NOTHING_OVERDUE. 404 CASE_NOT_AVAILABLE where the country has no collection file. Owners and co-owners (403 ROLE_NOT_PERMITTED). Send an optional `Idempotency-Key` to make a retry safe (MUT-2389): the same key and body replays the first answer and writes nothing; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED."
       security:
         - session: []
         - deviceSession: []
@@ -75114,7 +75922,7 @@ paths:
       tags:
         - Collections
       summary: The final or pre-legal step as a printed letter (MUT-2333)
-      description: "A PDF on the business’s letterhead: the date, the customer, the step’s wording with the amount owed in this currency, the oldest due day and the pay-by day (today plus the step’s days), and room for a signature. No statement link (paper). Records nothing: log the letter as a contact when it is sent. 409 NOTHING_OVERDUE; 409 STAGE_NOT_IN_POLICY when the profile’s steps leave it out. Owners, co-owners and bookkeepers."
+      description: "A PDF on the business’s letterhead: the date, the customer, the step’s wording with the amount owed in this currency, the oldest due day and the pay-by day (today plus the step’s days), and room for a signature. No statement link (paper). Records nothing: log the letter as a contact when it is sent. 409 NOTHING_OVERDUE; 409 STAGE_NOT_IN_POLICY when the profile’s steps or the customer’s level (MUT-2338) leave it out. Owners, co-owners and bookkeepers."
       security:
         - session: []
         - deviceSession: []
@@ -77919,7 +78727,7 @@ paths:
       tags:
         - Your data
       summary: Export a list as CSV or Excel, as filtered on screen
-      description: "The list's own route is read with `filters` (the same query it takes, so 422 and 403 are its own), page by page, so the rows are the list's rows. Up to 20000 rows (422 EXPORT_TOO_LARGE with `count`, at least that many: narrow the filter). CSV: UTF-8 with a BOM and the formula guard; XLSX: right to left for ar and he. Each amount in its own currency with a currency column. Answers a 120-second ticket for the stream. income = the Income list (`/v1/receivables`). Since 1.477.0-mut2005, contract 2.204.0; 404 while LIST_EXPORT is off."
+      description: "The list's own route is read with `filters` (the same query it takes, so 422 and 403 are its own), page by page, so the rows are the list's rows. Up to 20000 rows (422 EXPORT_TOO_LARGE with `count`, at least that many: narrow the filter). CSV: UTF-8 with a BOM and the formula guard; XLSX: right to left for ar and he. Each amount in its own currency with a currency column. Answers a 120-second ticket for the stream. income = the Income list (`/v1/receivables`). Since 1.477.0-mut2005, contract 2.204.0; 404 while LIST_EXPORT is off. MUT-2386 (1.521.0-mut2386): `filters.undocumented=with` on `documents` reads `/v1/income/amounts` (newest first; the filters that list takes) and on `expenses` drops `receipt`; both gain a Document column that marks the rows with none."
       security:
         - session: []
         - deviceSession: []
@@ -87680,6 +88488,39 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CollectionsSweepSummary"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: The feature is off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: JOBS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/collections/push:
+    post:
+      tags:
+        - Collections
+      summary: "Daily at 09:00: one push per person with reminders due (Cloud Scheduler)"
+      description: "For each person who sends collection steps (owners, co-owners, bookkeepers), has a live phone and keeps the Owed reminder on: one push across their business profiles with the number of reminders due (capped per profile as on Home, dismissed profiles left out). Never a name or an amount. Nothing is sent or queued on a profile in the jurisdiction’s quiet hours, or on the person’s days off. A second run the same day sends nothing again."
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: The run’s counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionsPushSummary"
         "401":
           description: JOB_UNAUTHORIZED
           content:

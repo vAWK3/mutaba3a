@@ -24,6 +24,12 @@ paths:
   - src/hosted/data/incomeBacking.ts
   - src/hosted/components/RedateDrawer.tsx
   - src/hosted/pages/views/DocumentsDuePage.tsx
+  - src/hosted/data/showUndocumented.ts
+  - src/hosted/data/issuedQueries.ts
+  - src/hosted/components/documentFirst/ShowUndocumentedSwitch.tsx
+  - src/hosted/components/documentFirst/showUndocumented.css
+  - src/hosted/components/documentFirst/EntryDocumentAction.tsx
+  - src/hosted/components/IncomeDrawerHost.tsx
 features:
   - id: documents-states
     title: The old Receivables address opens To collect, each document with its state word, Overdue as a chip instead of the word
@@ -112,3 +118,18 @@ features:
       - Open To issue with one Owed waiting for its tax invoice
     expect:
       - The row's line ends with To collect (Collected for a Received); a partly collected Owed reads «Partly collected · {amount} left · of {gross}»
+  - id: show-without-document
+    title: Show without document mixes the Owed and Received with no document into Income by date, each marked
+    tier: secondary
+    tickets: [MUT-2387]
+    steps:
+      - Open Income on a business profile with a tax invoice and money logged with no document
+      - Turn on Show without document
+      - Open Income again
+      - Tap the row with no document
+    expect:
+      - The switch is off and only documents are listed
+      - On, every record shows once by date, the undocumented one marked To issue, and the Without document row goes
+      - The choice is remembered
+      - The entry's drawer opens and offers Issue document
+

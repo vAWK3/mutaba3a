@@ -407,6 +407,10 @@ export const STORE_ACCESS: StoreAccess = {
    * MUT-2322 (epic MUT-2321): Collections is customer data: the policy and the sequences are written by the people the
    * routes allow (owners, co-owners, bookkeepers); accountants read. The daily sweep writes on the raw store.
    */
+  // MUT-2341: the person's own dismissals on a profile's Home (a preference, not a record; the routes are session-only).
+  homeDismissals: { listOf: 'sessionOnly', put: 'sessionOnly', remove: 'sessionOnly' },
+  // MUT-2339: the daily push job's claim.
+  collectionPushLog: { claim: 'operator' },
   collectionPolicies: { get: 'read', put: { write: 'customers' }, autoStartProfiles: 'operator' },
   collectionSequences: { start: { write: 'customers' }, get: 'read', openOf: 'read', latestOf: 'read', update: { write: 'customers' }, list: 'read', listOpen: 'operator' },
   /**
@@ -417,7 +421,7 @@ export const STORE_ACCESS: StoreAccess = {
   caseEvidence: { start: 'sessionOnly', get: { read: 'attachments' }, completeFile: 'sessionOnly', listOf: { read: 'attachments' }, remove: 'sessionOnly', purgeOld: 'operator' },
   // MUT-2083: the bell is the person's own; the routes are session-only and /v1/me reads the flag for any principal that may read it.
   notifications: { record: 'sessionOnly', recentOf: 'sessionOnly', hasUnread: 'read', markRead: 'sessionOnly', markRequestRead: 'sessionOnly', readRequestKeys: 'sessionOnly' },
-  customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' }, findByTaxId: 'read', findByName: 'read', listRecent: 'read' },
+  customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' }, findByTaxId: 'read', findByName: 'read', listRecent: 'read', collectionLevelOf: 'read', setCollectionLevel: { write: 'customers' } },
   projects: {
     create: { write: 'projects' },
     getById: 'read',
@@ -967,7 +971,7 @@ export const STORE_ACCESS: StoreAccess = {
    */
   // MUT-763: `create` and `approvalOf` are the approved accountant's own session (create re-checks the approval inside
   // its transaction); the operator stamps the approval, and the claim step reads the origin and the setup link, all below the guards.
-  provision: { create: 'provision', approvalOf: 'provision', countCreatedSince: 'provision', countLookupsSince: 'provision', setApproval: 'operator', originOf: 'operator', setupLinkOf: 'operator', listUnclaimed: 'operator', reissue: 'provision', failClaimCode: 'operator', claimOf: 'operator', setMailStatus: 'provision', countReissuesSince: 'provision', customersOf: 'provision', unclaimedCustomerOf: 'provision', sweepRows: 'operator', remindedStages: 'operator', expireUnclaimed: 'operator' },
+  provision: { create: 'provision', recordConsent: 'provision', approvalOf: 'provision', countCreatedSince: 'provision', countLookupsSince: 'provision', setApproval: 'operator', originOf: 'operator', setupLinkOf: 'operator', listUnclaimed: 'operator', reissue: 'provision', failClaimCode: 'operator', claimOf: 'operator', setMailStatus: 'provision', countReissuesSince: 'provision', customersOf: 'provision', unclaimedCustomerOf: 'provision', sweepRows: 'operator', remindedStages: 'operator', expireUnclaimed: 'operator' },
   /**
    * MUT-306: an owner invites, resends, revokes and lists from their session (the route checks they are the firm's
    * OWNER); the invitee lists theirs, accepts and declines from theirs. The public check and signup run on the store
@@ -1510,6 +1514,7 @@ export const STORE_ACCESS: StoreAccess = {
     userPromptsOf: 'sessionOnly',
     profilePromptsOf: 'sessionOnly',
     answerUserPrompt: 'sessionOnly',
+    takeMarketingAsk: 'sessionOnly',
     answerProfilePrompt: 'sessionOnly',
     prefsOf: 'sessionOnly',
     updatePrefs: 'sessionOnly',

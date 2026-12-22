@@ -8,7 +8,7 @@ type DueStore = Pick<LedgerStore, 'issuing' | 'features'>;
 type DueProfile = Pick<Organization, 'id' | 'issuesInvoicesElsewhere' | 'ownerUserId' | 'personalOwnerUserId'>;
 
 /** MUT-667 (T11): the pack the due list reads: its foreign currencies are issuable while the owner's gate is on. */
-async function duePackOf(store: DueStore, organization: DueProfile): Promise<JurisdictionPack> {
+export async function duePackOf(store: DueStore, organization: DueProfile): Promise<JurisdictionPack> {
   const [pack, foreignOn] = await Promise.all([issuerPackOf(store, organization.id), foreignCurrencyOn(store, organization)]);
   return withIssuingCurrencies(pack, foreignOn);
 }

@@ -278,6 +278,7 @@ model Organization {
   payMethodSet          PayMethodSet?
   /// MUT-2322: the profile's own collection policy (no row = the pack's defaults).
   collectionPolicy      CollectionPolicy?
+  homeDismissals        HomeDismissal[]
   /// MUT-1443 (ADR-493): cheques received and paid with.
   cheques               Cheque[]
   chequeIntakes         ChequeIntake[]
@@ -701,10 +702,14 @@ model User {
   /// MUT-1112 (ADR-386): the person's latest answer to each person-scope consent.
   consentAnswers               ConsentAnswer[]
   /// MUT-2318 (ADR-724): every change of a consent that keeps a history (marketing_email), oldest first.
-  consentEvents                ConsentEvent[]
+  consentEvents                ConsentEvent[] @relation("ConsentOf")
+  /// MUT-2375: consents this person recorded for someone else.
+  recordedConsents ConsentEvent[] @relation("ConsentRecordedBy")
   /// MUT-1224 (ADR-441): the person's moments ledger (shown, answered, sent, opened, goal, suppressed).
   momentEvents                 MomentEvent[]
   notificationEvents           NotificationEvent[]
+  homeDismissals               HomeDismissal[]
+  collectionPushLog            CollectionPushLog?
   /// MUT-1060 (ADR-432): who asked for a books-check run, dismissed or applied a finding (SET NULL when they go).
   booksCheckRunsRequested      BooksCheckRun[]           @relation("BooksCheckRunRequestedBy")
   booksCheckFindingsApplied    BooksCheckFinding[]       @relation("BooksCheckFindingAppliedBy")
@@ -1336,6 +1341,8 @@ model Customer {
   /// foreign number is free-form, never required and never sent to the Tax Authority.
   status              EntityStatus         @default(ACTIVE)
   archivedAt          DateTime?
+  /// MUT-2338: REMINDERS | ESCALATE (CHECK); null = the collection policy's default.
+  collectionLevel     String?              @db.VarChar(10)
   /// Optimistic concurrency: PATCH sends If-Match: <version>.
   version             Int                  @default(1)
   createdAt           DateTime             @default(now())
@@ -3523,6 +3530,10 @@ model ExternalIdentity {
   user           User?               @relation(fields: [userId], references: [id], onDelete: Cascade)
   linkedAt       DateTime?
   removedAt      DateTime?
+  /// MUT-2375 (ADR-728): the marketing_email choice Malafat's screen recorded, held while the seat is pending; cleared once it is linked or removed.
+  marketingEmailOn        Boolean?
+  marketingEmailAskedAt   DateTime?
+  marketingEmailBySubject String?   @db.VarChar(255)
   createdAt      DateTime
   updatedAt      DateTime
 
@@ -4350,6 +4361,8 @@ model CollectionPolicy {
   /// MUT-2323: { "ILS": "<minor units>" }.
   caseMinAmount       Json?
   caseMinAttempts     Int?
+  /// MUT-2338: the level of a customer with none of their own (CHECK; null = the pack's).
+  defaultLevel        String?      @db.VarChar(10)
   version             Int
   updatedAt           DateTime
   /// A plain id.
@@ -5256,15 +5269,20 @@ model ConsentAnswer {
 /// Israel's Communications Law §30A): one row per change, written in the same transaction as the `consent_answers` row
 /// it produced. Never updated. Deleted with the person (cascade, and the purge).
 model ConsentEvent {
-  id        String        @id @default(uuid()) @db.Uuid
-  userId    String        @db.Uuid
-  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  consentId String        @db.VarChar(48)
-  version   Int
-  choice    ConsentChoice
-  source    String        @db.VarChar(16)
-  surface   String        @db.VarChar(16)
-  at        DateTime
+  id               String        @id @default(uuid()) @db.Uuid
+  userId           String        @db.Uuid
+  user             User          @relation("ConsentOf", fields: [userId], references: [id], onDelete: Cascade)
+  consentId        String        @db.VarChar(48)
+  version          Int
+  choice           ConsentChoice
+  source           String        @db.VarChar(16)
+  surface          String        @db.VarChar(16)
+  at               DateTime
+  /// MUT-2375 (ADR-728): who recorded it for the person; null when they answered themselves (or the recorder's account is gone).
+  recordedByUserId String?       @db.Uuid
+  recordedBy       User?         @relation("ConsentRecordedBy", fields: [recordedByUserId], references: [id], onDelete: SetNull)
+  /// MUT-2375: who recorded it in another system (the Malafat subject).
+  recordedByRef    String?       @db.VarChar(255)
 
   @@index([userId, consentId, at])
   @@map("consent_events")
@@ -6763,4 +6781,29 @@ model BarmajiyatIdentity {
   linkedAt DateTime
 
   @@map("barmajiyat_identities")
+}
+
+/// MUT-2341 (epic MUT-2321): a Home item a person put away until `until` (the profile's day), on every device.
+model HomeDismissal {
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String       @db.Uuid
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  item           String       @db.VarChar(40)
+  until          String       @db.VarChar(10)
+  updatedAt      DateTime
+
+  @@id([organizationId, userId, item])
+  @@index([userId])
+  @@map("home_dismissals")
+}
+
+/// MUT-2339 (epic MUT-2321): the day of a person's last collections push: one a day.
+model CollectionPushLog {
+  userId    String   @id @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sentOn    String   @db.VarChar(10)
+  updatedAt DateTime
+
+  @@map("collection_push_log")
 }

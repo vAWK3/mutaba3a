@@ -532,7 +532,7 @@ const app = createApp({
   iqrReader: config.IQR_READER,
   // MUT-2274 (epic MUT-2005): dark unless HOW_TO_PAY, or the owner's `how_to_pay` grant.
   howToPay: config.HOW_TO_PAY,
-  // MUT-2322 (epic MUT-2321): dark unless COLLECTIONS (production refuses it until MUT-2326's review, config.ts).
+  // MUT-2322 (epic MUT-2321): dark unless COLLECTIONS (production refuses an unapproved country, config.ts, MUT-2326).
   collections: config.COLLECTIONS,
   // MUT-2314 (epic MUT-2310, ADR-726): the phone's one current profile, dark unless ONE_PROFILE.
   oneProfile: config.ONE_PROFILE,

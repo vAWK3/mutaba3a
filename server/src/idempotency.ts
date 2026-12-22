@@ -179,6 +179,15 @@ export function idempotent(store: LedgerStore, operation: string): MiddlewareHan
 }
 
 /**
+ * MUT-2389: [idempotent] where the key is optional, for writes that released phone builds and the portal send without
+ * one. The phone's Collections outbox sends one and replays after a lost answer; without the header nothing changes.
+ */
+export function idempotentWhenKeyed(store: LedgerStore, operation: string): MiddlewareHandler<AppEnv> {
+  const keyed = idempotent(store, operation);
+  return async (c, next) => (c.req.header(IDEMPOTENCY_HEADER) === undefined ? next() : keyed(c, next));
+}
+
+/**
  * MUT-131: the same contract as [idempotent], for a route with no
  * organization at all (POST /v1/inbox) — partitioned by the signed-in
  * person instead. No `claimKeyFor`-style hashing needed: the userId column

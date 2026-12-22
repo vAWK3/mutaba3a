@@ -6,6 +6,8 @@ import type { LedgerStore, MembershipRole, Organization } from '../repositories/
 import { NO_VAT_VIEW, periodBlockOf, type PeriodBlock } from '../reminders/period-view.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
 import type { CollectionSequenceRecord } from '../collections/records.js';
+import { OPEN_COLLECTIONS_READ } from '../collections/due.js';
+import type { HomeDismissal } from './dismissals.js';
 
 /**
  * MUT-2043 (ADR-630): what every Home source reads about the caller and the profile, decided once by the route, and
@@ -53,6 +55,8 @@ export interface HomeShared {
   periods(): Promise<{ kind: VatPeriodKind; block: PeriodBlock | null }>;
   /** MUT-2322: the profile's open collection sequences (empty while COLLECTIONS is off). */
   openCollections(): Promise<CollectionSequenceRecord[]>;
+  /** MUT-2341: what the person dismissed on this profile. */
+  dismissals(): Promise<HomeDismissal[]>;
 }
 
 function once<T>(read: () => Promise<T>): () => Promise<T> {
@@ -60,12 +64,10 @@ function once<T>(read: () => Promise<T>): () => Promise<T> {
   return () => (value ??= read());
 }
 
-/** MUT-2322: the most open sequences Home reads; more is a page for Collections, not Home. */
-const OPEN_COLLECTIONS_READ = 500;
-
-export function homeShared(input: Pick<HomeContext, 'store' | 'organization' | 'canIssue' | 'today'> & { repeat?: { now: Date } | null; collections?: boolean }): HomeShared {
+export function homeShared(input: Pick<HomeContext, 'store' | 'organization' | 'userId' | 'canIssue' | 'today'> & { repeat?: { now: Date } | null; collections?: boolean }): HomeShared {
   const { store, organization, today } = input;
   return {
+    dismissals: once(() => store.homeDismissals.listOf(organization.id, input.userId)),
     openCollections: once(async () => (input.collections ? (await store.collectionSequences.list(organization.id, { states: ['ACTIVE', 'PAUSED'] }, { limit: OPEN_COLLECTIONS_READ, cursor: null })).items : [])),
     repeatDue: once(async () => (input.canIssue && input.repeat ? (await repeatDueOf(store, organization, input.repeat.now)).map((r) => ({ customerId: r.schedule.customerId, date: r.date, scheduleId: r.schedule.id })) : [])),
     toIssue: once(async () => (input.canIssue ? toIssueListOf(store, organization) : { items: [], action: 'ISSUE' as const })),

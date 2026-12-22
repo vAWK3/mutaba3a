@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
-import { ORG_A, emptyProfileRoutes, locationOf, me, ok, profile, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
+import { ORG_A, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
 import { todayInZone } from '../../../format/dates';
 
@@ -208,5 +208,103 @@ describe('Income on layout C (MUT-2030)', () => {
     expect(call.url.searchParams.get('customerId')).toBe(C1);
     expect(call.url.searchParams.get('billing')).toBe('true');
     expect(screen.queryByTestId('bucket-row-income')).toBeNull();
+  });
+});
+
+describe('Show without document on Income (MUT-2387)', () => {
+  const receivable = {
+    id: '7a000000-0000-4000-8000-000000000001', number: 'CHG-2026-0043', customerId: 'c1111111-1111-4111-8111-111111111111', projectId: null, title: 'Logo design', currency: 'ILS', gross: '1200.00', paid: '0.00', credited: '0.00', outstanding: '1200.00',
+    status: 'OPEN', origin: 'ADJUSTMENT', postingDate: '2026-11-04', dueDate: '2099-01-01', version: 1, capturedByUserId: null, createdBy: null, backing: null,
+  };
+  const entry = (o: Record<string, unknown> = {}) => ({
+    source: 'owed', id: '7a000000-0000-4000-8000-000000000001', number: 'CHG-2026-0043', title: 'Logo design', customerId: null, client: 'Layla', date: '2026-11-04', dueDate: '2099-01-01', overdue: false,
+    amount: '1200.00', left: '1200.00', currency: 'ILS', state: 'TO_COLLECT', mark: 'TO_ISSUE', ...o,
+  });
+  const amounts = (...entries: unknown[]) => () => ok({ items: [{ source: 'document', document: doc(1) }, ...entries], nextCursor: null });
+  const owed = { 'GET /v1/income/without-document': () => ok({ currencies: [{ currency: 'ILS', totalMinor: '35000', total: '350.00', count: 1, categories: [] }], items: [], nextCursor: null }) };
+
+  it('is off by default and asks for documents only; on, it reads the merged list, marks the entry and hides Without document', async () => {
+    const { stub, user } = setup(['business_terms'], () => ok({ items: [doc(1)], nextCursor: null }), `/p/${ORG_A}/owed`, BUSINESS, { ...owed, 'GET /v1/income/amounts': amounts(entry()) });
+    await screen.findAllByTestId('income-document-row');
+    expect(await screen.findByTestId('bucket-row-income')).toBeInTheDocument();
+    const toggle = screen.getByRole('switch', { name: 'Show without document' });
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    expect(stub.calls.some((c) => c.url.pathname === '/v1/income/amounts')).toBe(false);
+    await user.click(toggle);
+    await waitFor(() => expect(screen.getAllByTestId('income-document-row')).toHaveLength(2));
+    const row = screen.getAllByTestId('income-document-row')[1]!;
+    expect(row).toHaveTextContent('Logo design');
+    expect(within(row).getByTestId('income-document-mark')).toHaveTextContent('To issue');
+    expect(within(row).queryByTestId('income-document-state')).toBeNull();
+    expect(screen.queryByTestId('bucket-row-income')).toBeNull();
+    expect(trackPortal).toHaveBeenCalledWith('undocumented_shown_changed', { page: 'income', on: true });
+    expect(Object.keys(localStorage).some((k) => k.startsWith('mutaba3a-show-undocumented:') && k.endsWith(`:${ORG_A}:income`))).toBe(true);
+  });
+
+  it('is remembered, keeps the State filter, and Overdue wins the state cell while the mark stays on the row', async () => {
+    const late = entry({ overdue: true, dueDate: '2020-01-01', mark: 'WITHOUT_DOCUMENT' });
+    const first = setup(['business_terms'], () => ok({ items: [], nextCursor: null }), `/p/${ORG_A}/owed`, BUSINESS, { 'GET /v1/income/amounts': amounts(late) });
+    await first.user.click(await screen.findByRole('switch'));
+    await screen.findByTestId('income-document-mark');
+    first.unmount();
+    const { stub } = setup(['business_terms'], () => ok({ items: [], nextCursor: null }), `/p/${ORG_A}/owed?view=documents&state=to-collect`, BUSINESS, { 'GET /v1/income/amounts': amounts(late) });
+    const row = (await screen.findAllByTestId('income-document-row'))[1]!;
+    expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+    expect(within(row).getByTestId('income-document-overdue')).toBeInTheDocument();
+    expect(within(row).getByTestId('income-document-mark')).toHaveTextContent('Without document');
+    expect(stub.calls.filter((c) => c.url.pathname === '/v1/income/amounts').at(-1)!.url.searchParams.get('state')).toBe('unpaid');
+  });
+
+  it('opens an entry\'s own drawer, which offers to issue its document', async () => {
+    const due = { kind: 'TAX_INVOICE', entry: { kind: 'owed', id: '7a000000-0000-4000-8000-000000000001', number: 'CHG-2026-0043' }, customerId: null, amount: '1200.00', currency: 'ILS', date: '2026-11-04', issuable: true, action: 'ISSUE', reason: 'NONE', appliesToDocumentId: null, shareOf: null };
+    const { user, router } = setup(['business_terms'], () => ok({ items: [], nextCursor: null }), `/p/${ORG_A}/owed`, BUSINESS, {
+      'GET /v1/income/amounts': amounts(entry()),
+      'GET /v1/documents-due': () => ok({ view: 'to-issue', groups: [{ customerId: null, items: [due] }], counts: { total: 1, byKind: {} } }),
+      'GET /v1/receivables/7a000000-0000-4000-8000-000000000001': () => ok(receivable),
+    });
+    await user.click(await screen.findByRole('switch'));
+    await user.click((await screen.findAllByTestId('income-document-row'))[1]!);
+    await waitFor(() => expect(locationOf(router)).toContain('income=7a000000'));
+    expect(await screen.findByTestId('entry-issue-document')).toHaveTextContent('Issue document');
+  });
+
+  it('attaches an invoice from an entry\'s drawer without submitting the entry\'s own form: a refusal is said and both stay open', async () => {
+    const attach = vi.fn(() => fail(409, 'CONFLICT', { reason: 'EXTERNAL_INVOICE_EXISTS' }));
+    const { user, router, stub } = setup(['business_terms'], () => ok({ items: [], nextCursor: null }), `/p/${ORG_A}/owed`, BUSINESS, {
+      'GET /v1/income/amounts': amounts(entry({ mark: 'WITHOUT_DOCUMENT' })),
+      'GET /v1/receivables/7a000000-0000-4000-8000-000000000001': () => ok(receivable),
+      'POST /v1/issuing/external-invoices/read': () => ok({ read: true, number: '3381', documentDate: '2026-11-04', amount: '1200.00' }),
+      'POST /v1/issuing/external-invoices': attach,
+    });
+    await user.click(await screen.findByRole('switch'));
+    await user.click((await screen.findAllByTestId('income-document-row'))[1]!);
+    await user.click(await screen.findByTestId('entry-attach-invoice'));
+    await user.upload(screen.getByTestId('external-file'), new File(['%PDF-1.4 x'], 'invoice.pdf', { type: 'application/pdf' }));
+    const form = await screen.findByTestId('external-confirm');
+    expect(form.parentElement!.closest('form')).toBeNull();
+    await user.click(screen.getByTestId('external-attach'));
+    await waitFor(() => expect(attach).toHaveBeenCalledTimes(1));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByTestId('external-confirm')).toBeInTheDocument();
+    expect(locationOf(router)).toContain('income=7a000000');
+    expect(stub.calls.some((c) => c.method === 'PATCH')).toBe(false);
+  });
+
+  it('sends undocumented=with to the export while on', async () => {
+    const { stub, user } = setup(['business_terms', 'list_export'], () => ok({ items: [doc(1)], nextCursor: null }), `/p/${ORG_A}/owed`, BUSINESS, {
+      'GET /v1/income/amounts': amounts(entry()),
+      'POST /v1/list-exports': () => ok({ ticket: 't1', expiresAt: '2099-01-01T00:00:00.000Z', rows: 2, filename: 'documents.xlsx' }),
+      'POST /v1/list-exports/stream': () => ok({}),
+    });
+    await user.click(await screen.findByRole('switch'));
+    await user.click(await screen.findByTestId('list-export-documents'));
+    await waitFor(() => expect(stub.calls.some((c) => c.url.pathname === '/v1/list-exports')).toBe(true));
+    expect(stub.calls.find((c) => c.url.pathname === '/v1/list-exports')!.body).toMatchObject({ list: 'documents', filters: { undocumented: 'with' } });
+  });
+
+  it('has no switch on the client page or without business_terms', async () => {
+    setup([], () => ok({ items: [doc(1)], nextCursor: null }), `/p/${ORG_A}/owed?view=documents`);
+    await screen.findByTestId('issued-chip-unpaid');
+    expect(screen.queryByRole('switch')).toBeNull();
   });
 });

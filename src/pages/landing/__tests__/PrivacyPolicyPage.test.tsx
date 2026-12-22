@@ -435,10 +435,10 @@ describe('PrivacyPolicyPage self-service signup (MUT-369)', () => {
     expect(usage).toMatch(/an income, an expense or a payment received, and when it shows the free trial's reminder to add a card and whether you chose to add one or not/);
   });
 
-  it('says the come-back offer is the one promotional email: labelled «פרסומת», with the sender and an unsubscribe (s.30A, ADR-279)', () => {
+  it('says the come-back offer is a promotional email with the sender and an unsubscribe, and no longer a «פרסומת» label (ADR-602, MUT-2050)', () => {
     renderPage('en');
     const email = sectionOf(/Emails we send/);
-    expect(email).toContain('«פרסומת»');
+    expect(email).not.toContain('«פרסומת»');
     // MUT-732 (ADR-286): Barmajiyat Ltd is the sender
     expect(email).toContain('Barmajiyat Ltd, our address and how to contact us');
     expect(email).not.toContain('Narabnd');
@@ -447,7 +447,7 @@ describe('PrivacyPolicyPage self-service signup (MUT-369)', () => {
     cleanup();
     renderPage('ar');
     const ar = sectionOf('الرسائل التي نرسلها');
-    expect(ar).toContain('«פרסומת»');
+    expect(ar).not.toContain('«פרסומת»');
     expect(ar).toContain('Barmajiyat Ltd');
   });
 

@@ -1,4 +1,5 @@
 import { BUSINESS_TYPES, INCOME_TAX_TRACKS, PROFILE_ACTIVITIES, REGISTRATION_FIELDS } from './tax-identity/business-type.js';
+import { MARKETING_ASK_STEPS } from './prompts/marketing-email-ask.js';
 import { BACKING_ROLES, INCOME_AWAITING, INCOME_BACKING_STATES } from './income/amount-backing.js';
 import { BILL_BACKING_STATES, EXPENSE_AWAITING } from './expenses/backing.js';
 import { WithoutBucketCurrencySchema } from './routes/without-bucket.js';
@@ -1482,6 +1483,8 @@ export const CreateUserRequestSchema = z
     timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }).optional(),
     /** MUT-235: how long the setup link lasts; defaults to 72 hours. */
     setupLinkValidHours: z.number().int().min(SETUP_LINK_POLICY.minHours).max(SETUP_LINK_POLICY.maxHours).optional(),
+    /** MUT-2375 (ADR-728): true when the person told the operator they agree to marketing email. False or absent records nothing (off). */
+    marketingEmail: z.boolean().optional(),
   })
   .openapi('CreateUserRequest');
 
@@ -2063,6 +2066,10 @@ export const ConsentStateSchema = z
   })
   .openapi('ConsentState');
 
+/** MUT-2381 (ADR-724): one step of the marketing-email ask after sign-up. */
+export const MarketingEmailAskRequestSchema = z.object({ step: z.enum(MARKETING_ASK_STEPS) }).strict().openapi('MarketingEmailAskRequest');
+export const MarketingEmailAskResponseSchema = z.object({ marketingEmail: z.boolean().openapi({ description: 'Whether marketing email is on now' }) }).openapi('MarketingEmailAskResponse');
+
 export const ConsentListSchema = z.object({ consents: z.array(ConsentStateSchema) }).openapi('ConsentList');
 
 /** MUT-1112: a device-scope answer, taken in with no person kept: whether it was counted (a prompt answer is; Settings is not). */
@@ -2352,6 +2359,12 @@ export const MeSchema = z
      * since 1.250.0-mut1112.
      */
     consents: z.array(ConsentStateSchema).optional(),
+    /**
+     * MUT-2381 (ADR-724): present only while the person is to be asked once more about marketing email: they left the box
+     * off on the self-service sign-up screen at most 7 days ago and were never asked again. A client shows the ask only
+     * inside the sign-up flow and reports to POST /v1/me/marketing-email-ask. Additive since 1.520.0-mut2381.
+     */
+    marketingEmailAsk: z.object({ due: z.literal(true) }).optional(),
     /**
      * MUT-1158: the person's own Claude switch: `on` = they may connect an agent now (AGENT_ACCESS_FOR_ALL or the operator's
      * grant, and not switched off in Settings). `features` names `agent_access` exactly when it is on. Absent under a
@@ -2711,12 +2724,27 @@ export const SetupLinkRedeemRequestSchema = z
     claimCode: z.string().regex(/^\s*\d{3}\s?\d{3}\s*$/).optional(),
     /** MUT-788, SIGNUP links only: "For a business" on the signup choice gives the new account the business role. MUT-787: false records the private choice (`roles.choiceMade`); absent records no choice. Ignored for other links. */
     business: z.boolean().optional(),
+    /**
+     * MUT-2377 (ADR-728): the person's own answer about marketing email, on the link of an account an accountant created
+     * (the check's `claim`): true or false replaces what the accountant recorded; absent keeps it. Ignored for other
+     * links. Additive since 1.519.0-mut2377.
+     */
+    marketingEmail: z.boolean().optional(),
   })
   .openapi('SetupLinkRedeemRequest');
 
 /** MUT-765: the claim code alone, checked before the password step. */
 export const SetupLinkClaimCodeRequestSchema = z.object({ token: SetupTokenSchema, claimCode: z.string().regex(/^\s*\d{3}\s?\d{3}\s*$/) }).openapi('SetupLinkClaimCodeRequest');
-export const SetupLinkClaimCodeResponseSchema = z.object({ ok: z.literal(true) }).openapi('SetupLinkClaimCodeResponse');
+export const SetupLinkClaimCodeResponseSchema = z
+  .object({
+    ok: z.literal(true),
+    /**
+     * MUT-2377 (ADR-728): the marketing-email choice on record for this person, which the setup page's box starts from;
+     * null when there is none. Given only after the right code, never by the check. Additive since 1.519.0-mut2377.
+     */
+    marketingEmail: z.boolean().nullable(),
+  })
+  .openapi('SetupLinkClaimCodeResponse');
 
 /** MUT-710 (D11): what a setup link's second step needs, from POST /v1/account-setup/two-factor (the TWO_FACTOR_REQUIRED details). */
 export const SetupLinkTwoFactorResponseSchema = z
@@ -2789,9 +2817,21 @@ export const ProvisionCustomerRequestSchema = z
      * Additive since 1.324.0-mut1352.
      */
     trial: z.object({ days: z.number().int().min(1).max(90), plan: z.enum(['SOLO', 'BUSINESS', 'FIRM']).optional() }).strict().optional(),
+    /**
+     * MUT-2375 (ADR-728): true when the customer told you they agree to marketing email; recorded as said through you,
+     * never as their own answer. False or absent records nothing (off). Ignored when the address already has an account.
+     * Additive since 1.518.0-mut2375.
+     */
+    marketingEmail: z.boolean().optional(),
   })
   .strict()
   .openapi('ProvisionCustomerRequest');
+
+/** MUT-2375 (ADR-728): the customer's marketing-email choice, as the accountant records it. */
+export const ProvisionedMarketingEmailRequestSchema = z.object({ on: z.boolean() }).strict().openapi('ProvisionedMarketingEmailRequest');
+export const ProvisionedMarketingEmailSchema = z
+  .object({ marketingEmail: z.boolean().nullable().openapi({ description: 'The choice on record now; null when the person has answered themselves (nothing was changed).' }) })
+  .openapi('ProvisionedMarketingEmail');
 
 /**
  * MUT-1352 (ADR-469): a trial an accountant gave. Days are Asia/Jerusalem calendar days: `startDay` is day 1, `lastDay`
@@ -2875,6 +2915,12 @@ export const ProvisionedCustomerRowSchema = z
     paid: z.boolean(),
     /** MUT-1352: the live trial you gave this customer; null without one (or once it ended). Additive since 1.324.0-mut1352. */
     trial: DeskTrialSchema.nullable(),
+    /**
+     * MUT-2375 (ADR-728): the marketing-email choice on record (false when none), changeable with
+     * PUT /v1/accountant/customers/{userId}/marketing-email; null once claimed or once the person has answered
+     * themselves. Additive since 1.518.0-mut2375.
+     */
+    marketingEmail: z.boolean().nullable(),
   })
   .openapi('ProvisionedCustomerRow');
 
@@ -7810,6 +7856,15 @@ export const SyncMembersRequestSchema = z
           subject: z.string().trim().min(1).max(255).openapi({ description: 'The Malafat user id: stable, never the email' }),
           email: z.string().trim().email().max(320),
           role: z.enum(['PARTNER', 'BOOKKEEPER', 'OFFICE_ADMIN', 'ASSOCIATE', 'INTERN']).openapi({ description: 'PARTNER → OWNER, BOOKKEEPER → BOOKKEEPER (the money-only role, MUT-713), OFFICE_ADMIN, ASSOCIATE and INTERN → SUBMITTER (MUT-712: the office admin was a BOOKKEEPER)' }),
+          marketingEmail: z
+            .object({
+              on: z.boolean(),
+              askedAt: z.string().datetime({ offset: true }).openapi({ description: 'When the person was asked' }),
+              bySubject: z.string().trim().min(1).max(255).openapi({ description: 'The Malafat user who asked them' }),
+            })
+            .strict()
+            .optional()
+            .openapi({ description: 'MUT-2375 (ADR-728): what the person said about marketing email. Held on the pending seat and recorded when Sign in with Malafat creates their account; ignored for a linked member or a person whose account already exists. Absent leaves the held value as it is. Additive since 1.518.0-mut2375.' }),
         }),
       )
       .max(MEMBER_SYNC_MAX)
@@ -9577,7 +9632,7 @@ const NewsTextsSchema = (max: number) => z.object({ ar: z.string().max(max), en:
 export const ProductNewsMonthParamSchema = z.object({ month: NewsMonthSchema.openapi({ param: { name: 'month', in: 'path' } }) });
 export const ProductNewsDraftRequestSchema = z
   .object({
-    subject: NewsTextsSchema(NEWS_SUBJECT_MAX).openapi({ description: 'One plain line per language; the mail adds «פרסומת:» and the month.' }),
+    subject: NewsTextsSchema(NEWS_SUBJECT_MAX).openapi({ description: 'One plain line per language; the mail adds the month.' }),
     body: NewsTextsSchema(NEWS_BODY_MAX).openapi({ description: 'Markdown per language: headings, paragraphs, bullets, bold, links. Nothing else is rendered.' }),
     features: z.array(z.enum(FEATURE_PROMPT_IDS)).max(FEATURE_PROMPT_IDS.length).openapi({ description: 'Feature-ladder ids the issue covers: their discovery tips wait newsHoldDays after it is sent.' }),
   })

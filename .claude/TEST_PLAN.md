@@ -1,3 +1,32 @@
+## MUT-2387 (2026-12-22): "Show without document" on the portal (epic MUT-2025)
+- Component (`IncomeDocuments.test.tsx`, `ExpenseDocuments.test.tsx`): off reads today's queries; on reads the merged list, marks, hides the closing row, sends the event; remembered; State filter kept; Overdue wins the state cell; the entry's drawer offers Issue document; no switch for a submitter or without `business_terms`.
+- Release-QA `portal.income-documents.show-without-document`, `portal.expenses-documents.show-without-document`: written, not run (sprint mode).
+
+## MUT-2386 (2026-12-22): the read behind "Show without document" (epic MUT-2025)
+- Pure (`server/src/income/__tests__/undocumented-amounts.test.ts`): each case of the rule, filters, order, and a seeded property test (500 books): documents plus entries sum per currency to what is owed plus what was received, once.
+- Routes (`server/src/__tests__/routes-income-amounts.test.ts`): merge and paging across a tie day, filters and counts, partial / settle / write-off, outside invoice, 404s, read grants, export on and off, the expense rows' `backing.awaiting`.
+- Store contract (`store-contract-issuing.ts`): `dueInputs` fields, memory and Postgres. Recorded flows come with MUT-2387 / MUT-2388.
+
+## MUT-2378 (one more marketing-email ask after sign-up, portal)
+- `auth/__tests__/SignupMarketingAsk.test.tsx`: due and not due, order with a passkey, business and private, one tap each way, a failed or hanging save, recovery, Arabic. QA `portal.signup.marketing-ask`: written, never run (sprint mode).
+
+## MUT-2337 (the marketing-email choice on a client's account, portal)
+- `client-books/__tests__/DeskCustomers.test.tsx` ("marketing consent for a client": sent only when on; drawer change by keyboard; failed save; gone when claimed or answered). `auth/__tests__/SetupClaim.test.tsx` (the box starts as recorded, the client's change is sent, no box and no field without a record). QA `portal.accountant-desk.marketing-consent`, `portal.setup.claim-marketing`: written, never run (sprint mode).
+
+## MUT-2381 (one more marketing-email ask after sign-up, server)
+- Server: `marketing-email-ask-mut2381.test.ts` (AC1-AC9). Both stores: `store-contract-consents.ts` (two devices at once, accept twice, after a decline, after Settings changed the answer).
+- Root: `analytics-taxonomy.test.ts` (2.231.0), `moments-catalog.test.ts` (1.15.0). Release-QA: with MUT-2378.
+
+## MUT-2377 (the client's own marketing answer at the claim, server)
+- Server: `provisioned-marketing-mut2375.test.ts` (block MUT-2377: the choice after the right code; never on the check, a wrong or locked code, a used link; own answer over yes and no, same choice included; absent; operator and reset links), `signup-consent-mut2318.test.ts` (sign-up link ignores it). Both stores: `store-contract-account-setup.ts` (redeem transaction).
+- Root: `scripts/__tests__/analytics-taxonomy.test.ts` (2.230.0 pinned). Release-QA: with MUT-2337.
+
+## MUT-2375 (a provisioner records a person's marketing choice, server)
+- Server: `server/src/__tests__/provisioned-marketing-mut2375.test.ts` (one block per path: accountant create, exists/requested untouched, change until the claim, another accountant 404, own answers never replaced, new link/code/email keep it, Settings and mail link win; operator; pilot; Product news held until claimed; Malafat held value, created vs linked, removed, future time, malformed), `server/src/scripts/__tests__/users-cli.test.ts` (`--marketing-email`).
+- Both stores: `store-contract-consents.ts` (who replaces whom, the recorder's purge, Product news, Malafat's held value), `store-contract-accountant-provision.ts` (create transaction, change, claim). Postgres: `migration-mut2375.test.ts`.
+- Root: `scripts/__tests__/analytics-taxonomy.test.ts` (2.228.0 pinned).
+- Release-QA: none here (no screen); the portal flow comes with MUT-2337.
+
 ## MUT-2330 (phone self sign-up by email code, server)
 - Server: `server/src/__tests__/routes-device-self-signup-mut2330.test.ts` (code mailed and account made with terms phone/build and marketing IN android, Me terms accepted; unticked OUT; no consent = nothing mailed; DEVICE_SIGNUP closed = plain ask; captcha 403 then 202; network budget 429 CREATE_LIMIT; domain screen 400; per-domain and server-wide caps mail nothing with 202; stale version 409; a known address signs in and records nothing). The partner ask's suites (`routes-device-signup*.test.ts`) unchanged and green.
 - Release-QA: covered by the phone flow `ios.signup.consent` (MUT-2320).
@@ -7086,3 +7115,32 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 ## MUT-2333 (2026-12-22): the collection file ZIP and the printed letter (epic MUT-2321)
 - Pure (`server/src/collections/case-file/__tests__/summary-model.test.ts`): the debt in one currency with its total, the contact log on the profile's day (registered letter named), the checklist and facts, Arabic and Hebrew right to left, template filling, ASCII entry names.
 - Routes (`server/src/__tests__/routes-case-file.test.ts`, real PDF engine and the development signer): the ZIP's entries (summary, statement, a signed document, the evidence bytes), the summary's text (pdfjs), headers (no-store, ASCII filename), `lastExportedAt`, audit and event without names, amounts or file names; Arabic and Hebrew summaries with no missing glyphs; 413 by files and by bytes, 429, 409 NOTHING_OVERDUE, 404 flag off, 403 accountant; the letter (letterhead, subject, customer, amount, pay-by day), STAGE_NOT_IN_POLICY, 403 accountant, events.
+
+## MUT-2233 (2026-12-22): /admin, /jobs, /openapi.json closed at the front door (epic MUT-2232)
+- `server/src/http/__tests__/edge-closed.test.ts` (404 on the three paths with a valid front-door token, case/encoding/double-slash variants, direct calls without the token untouched); `server/src/__tests__/routes-admin-token-limit.test.ts` (10 failed admin/job token tries a minute per address, 429 + Retry-After, a good token is not blocked, real /jobs route); `scripts/__tests__/front-door-worker.test.ts` (the Worker answers 404 for the paths).
+- Not covered: the deployed edge (operator runs `server/scripts/check-edge-closed.sh` after the front-door apply). Release QA: none (no user-visible flow).
+## Collection level (MUT-2338)
+- `collections/__tests__/engine.test.ts` (both levels, lower mid-run, raise), `__tests__/routes-collections.test.ts` ("the customer’s level": default, set, start with level, access, flag off), `store-contract-collections.ts` (memory + Postgres). No recorded flow: MUT-2324 / MUT-2325.
+
+## Reminders to send and dismissals (MUT-2341)
+- `__tests__/routes-collections.test.ts` (grouped card and cap, dismiss, undo, next day, other person, access, `collectionsDueToday`), `store-contract-collections.ts` (`homeDismissals`, memory + Postgres). No recorded flow: MUT-2324 / MUT-2325.
+
+## Daily collections push (MUT-2339)
+- `__tests__/routes-collections.test.ts` (one a day, count and profile, quiet day and hour, dismissed, Owed reminder off, job token, flag off, copy per locale), `store-contract-collections.ts` (`collectionPushLog`, memory + Postgres). No recorded flow: the tap is MUT-2325.
+
+## Collections on the portal (MUT-2324)
+- `src/hosted/data/__tests__/collectionRules.test.ts` (gating, track, row action, next box, `?chase=`, Home cards, step messages in ar/en/he), `src/hosted/pages/__tests__/Collections.test.tsx` (due row Send records stage and sequence, level rollback, flag off, Home item dismiss and Undo).
+- Not covered by a test: pause, log, attach, download, settings panes; held Stop and Close; reduced motion. QA: `qa/features/portal/collections.yaml`, spec written, never run.
+
+## Collections before switch-on (MUT-2389)
+- `routes-collection-file.test.ts` (list `file` and `closedFiles`, card `documents`), `routes-collections.test.ts` (daily cap; keyed writes replay once, unkeyed as before), `Collections.test.tsx` (To collect row actions, Pause / Log / Attach / Download / Settings panes, offline Home item), `hosted/local/__tests__/collections.test.ts` (signed out has none; reduced-motion CSS).
+- Looked at in a browser against stubbed answers (ar/en/he, 390 and 1280, light and dark); no recorded flow yet.
+
+## Mail effect read (MUT-2049)
+- `server/src/scripts/__tests__/mail-effect.test.ts`: digest match per audience, baseline, bounce after the send, 7-day cut, first vs any entry, `<3`, no id or address in output, grouped reads, refusal without `--read-only-ack`. Production run is an operator step; QA feature `effect-read` is manual.
+
+## No advertisement label (MUT-2050)
+- `server/src/email/__tests__/no-advert-label.test.ts` renders every template id and variant in ar/en/he and asserts no label in subject or text. Recorded flows `operator` (product news) and `mail` specs assert the same; not re-run (sprint mode).
+
+## Mail kinds and one-click (MUT-2051)
+- `server/src/email/__tests__/mail-kinds.test.ts`: every template has a kind; optional ones render their footer link in ar/en/he and are only sent by code that signs `unsubscribeHeaders`; essential and internal ones render no mail-off link. `vat-periods/__tests__/run.test.ts` (headers, footer, opted-out owner, opted-out accountant), `__tests__/routes-accountant-sweep.test.ts` (digest headers, opted-out accountant, setup reminder carries none), `__tests__/mail-prefs.test.ts` (one-click event). QA feature `one-click-optional` is manual.

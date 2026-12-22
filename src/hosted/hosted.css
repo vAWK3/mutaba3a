@@ -1645,7 +1645,7 @@ a.hp-glance-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-consent-scopes { margin: 0; padding-inline-start: var(--space-5); display: grid; gap: var(--space-1); }
 .hp-consent-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
 /* MUT-2237 (wireframe B): the unverified app's own first step, the step count, the app mark placeholder and the access choice. */
-.hp-consent-step { justify-self: end; font-size: var(--text-label); color: var(--muted); font-variant-numeric: tabular-nums; }
+.hp-consent-step { justify-self: end; font-size: var(--text-label); color: var(--muted); }
 .hp-consent-warn { display: grid; justify-items: center; text-align: center; gap: var(--space-2); }
 .hp-consent-warn > * { margin: 0; }
 .hp-consent-warn-icon { inline-size: 40px; block-size: 40px; color: var(--warning); }
@@ -1968,6 +1968,9 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-desk-trial { border: 0; padding: 0; margin: var(--space-4) 0 0; min-inline-size: 0; }
 .hp-desk-trial-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 44px; margin-bottom: var(--space-2); }
 .hp-desk-trial-head .form-label { margin: 0; }
+/* MUT-2337: the marketing-consent switch row, last in Add client and in the unclaimed customer's drawer. */
+.hp-desk-marketing { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 44px; margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--border); }
+.hp-desk-marketing .form-label { margin: 0; }
 .hp-desk-trial-plan { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; }
 .hp-desk-trial-plan .hp-muted { margin-inline-start: auto; }
 .hp-desk-trial-days { max-inline-size: 8rem; }
@@ -2445,7 +2448,7 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-issue-lines-head { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: space-between; }
 .hp-issue-lines-head h3, .hp-issue-payment h3 { margin: 0; font-size: var(--text-body); }
 /* MUT-1955 (pick B): the document's currency as a pill on the lines' head and by the total; the code reads LTR. */
-.hp-currency-pill { display: inline-flex; align-items: center; gap: var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--bg); color: var(--text); font-size: var(--text-label); font-variant-numeric: tabular-nums; vertical-align: middle; }
+.hp-currency-pill { display: inline-flex; align-items: center; gap: var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--bg); color: var(--text); font-size: var(--text-label); vertical-align: middle; }
 .hp-currency-pill select { appearance: auto; min-height: 32px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-pill); background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .hp-currency-pill:focus-within, .hp-currency-pill.is-locked:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-currency-pill.is-locked { min-height: 32px; padding: 0 var(--space-3); background: var(--surface-2); color: var(--muted); cursor: pointer; }
@@ -3257,7 +3260,7 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-pay-card[data-kind='BANK_TRANSFER'] { grid-column: 1 / -1; }
 .hp-pay-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .hp-pay-card-title { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text-secondary); }
-.hp-pay-card-title h3 { margin: 0; font-size: var(--text-body); font-weight: var(--weight-semibold); color: var(--text); }
+.hp-pay-card-title h3 { margin: 0; font-size: var(--text-body); font-weight: var(--weight-bold); color: var(--text); }
 .hp-pay-fields { margin: 0; display: flex; flex-direction: column; }
 .hp-pay-field { display: grid; grid-template-columns: minmax(0, 9rem) minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); border-top: 1px solid var(--border-subtle); min-block-size: 44px; }
 .hp-pay-field:first-child { border-top: 0; }
@@ -3267,7 +3270,7 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-pay-line { color: var(--text); }
 .hp-pay-line--muted { color: var(--text-secondary); font-size: var(--text-label); }
 .hp-pay-action { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); align-self: flex-start; min-block-size: 44px; padding-inline: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--text); text-decoration: none; font-weight: var(--weight-medium); background: var(--surface-2); }
-.hp-pay-action--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.hp-pay-action--primary { background: var(--accent-solid); border-color: var(--accent-solid); color: var(--on-accent); }
 .hp-pay-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 520px) { .hp-pay-field { grid-template-columns: minmax(0, 1fr) auto; } .hp-pay-field dt { grid-column: 1 / -1; padding-block-start: var(--space-2); } }
 .hp-statement-doc { color: var(--text-secondary); }
@@ -3293,6 +3296,28 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-signup-tile:active { transform: scale(0.98); transition-duration: 120ms; }
 .hp-signup-tile:hover, .hp-signup-tile:focus-visible, .hp-signup-tile[aria-pressed="true"] { border-color: var(--m-primary); background: var(--m-lavender); outline: none; }
 .hp-signup-tile-icon { width: 44px; height: 44px; border-radius: var(--radius-sm); background: var(--m-field-bg); display: grid; place-items: center; flex: none; color: var(--m-lavender-ink); }
+/* MUT-2378 (wireframe A): the marketing ask. Two halves on a wide card, the art where reading starts; stacked under 620 px. */
+.hp-signin-card.hp-signup-ask { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: var(--space-5); max-width: 780px; animation: hp-signup-in 240ms var(--ease-spring) both; }
+html[dir="rtl"] .hp-signin-card.hp-signup-ask { animation-name: hp-signup-in-rtl; }
+.hp-signup-ask-art .hp-scene { display: block; }
+.hp-signup-ask-art svg { display: block; inline-size: 100%; block-size: auto; margin-inline: auto; }
+.hp-signup-ask-art .hp-signup-ask-wide { display: none; }
+.hp-signup-ask-list { display: grid; gap: var(--space-2); margin: 0 0 var(--space-3); padding: 0; list-style: none; }
+.hp-signup-ask-list li { display: flex; align-items: center; gap: var(--space-2); }
+.hp-signup-ask-list svg { flex: none; color: var(--m-lavender-ink); }
+.hp-signup-ask-to { overflow-wrap: anywhere; }
+.hp-signup-ask-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.hp-signup-ask-actions .btn { min-height: 52px; white-space: normal; }
+@media (max-width: 620px) {
+  .hp-signin-card.hp-signup-ask { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); max-width: var(--hp-card-width); }
+  .hp-signup-ask-art .hp-signup-ask-tall { display: none; }
+  .hp-signup-ask-art .hp-signup-ask-wide { display: block; }
+  .hp-signup-ask-art svg { max-inline-size: 346px; }
+  .hp-signup-ask-actions { grid-template-columns: 1fr; }
+}
+/* A short screen keeps both buttons in view: the art gives way first. */
+@media (max-width: 620px) and (max-height: 620px) { .hp-signup-ask-art svg { max-inline-size: 132px; } }
+@media (prefers-reduced-motion: reduce) { .hp-signin-card.hp-signup-ask, html[dir="rtl"] .hp-signin-card.hp-signup-ask { animation: none; } }
 .hp-signup-scene { display: grid; place-items: center; margin: 0 auto var(--space-3); width: 160px; max-width: 100%; }
 .hp-signup-scene svg { width: 160px; height: auto; max-width: 100%; }
 .hp-signup-count { color: var(--m-lavender-ink); font-weight: 600; margin: 0 0 var(--space-3); }

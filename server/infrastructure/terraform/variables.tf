@@ -875,7 +875,7 @@ variable "linked_papers" {
 }
 
 variable "collections" {
-  description = "MUT-2322 (epic MUT-2321): sets COLLECTIONS=true: collection sequences, steps through Remind, the contact log, Home's step card and the daily collections run (its Cloud Scheduler job). false (default). Production refuses to start with it on until MUT-2326's lawyer review is recorded in the jurisdiction pack."
+  description = "MUT-2322 (epic MUT-2321): sets COLLECTIONS=true: collection sequences, steps through Remind, the contact log, Home's step card and the daily collections run (its Cloud Scheduler job). false (default). Production refuses to start with it on while a country's rules have no approval recorded in the jurisdiction pack (MUT-2326)."
   type        = bool
   default     = false
 }

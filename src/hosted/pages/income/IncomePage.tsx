@@ -6,6 +6,11 @@ import { Skeleton } from '../../components/QueryView';
 import { ADD_BUTTON_ATTR, IncomeDrawerHost } from '../../components/IncomeDrawerHost';
 import { IssueDocumentDrawer } from '../../components/IssueDocumentDrawer';
 import { IssueFirstActions, IssueFirstActionsSkeleton } from '../../components/IssueFirstActions';
+import { ShowUndocumentedSwitch } from '../../components/documentFirst/ShowUndocumentedSwitch';
+import { useIncomeAmounts } from '../../data/issuedQueries';
+import { isSubmitter } from '../../data/roleAccess';
+import { useShowUndocumented } from '../../data/showUndocumented';
+import { serverStateOf } from '../views/incomeDocumentRows';
 import { useIssueFirstLead } from '../../data/useIssueFirstLead';
 import { INCOME_DOC_STATES, splitIncomeDrawer, type DocumentFilters, type DocumentsListSearch, type IncomePageSearch, type IncomeView, type PaymentFilters, type ReceivableFilters } from '../../data/filters';
 import { incomeAffordancesFor, redateAffordancesFor } from '../../data/incomeAffordances';
@@ -74,6 +79,15 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
   // MUT-2227: the State filter's To review, in place: the inbox's list (or To review's income view) under the same button.
   const toReview = layoutC && view === 'documents' && search.state === 'to-review';
   useIncomeListViewed('to-review', toReview);
+  // MUT-2387: only on the document-first list, signed in, never for a submitter.
+  const documentsShown = layoutC && view === 'documents' && !toReview;
+  const undocumented = useShowUndocumented('income', profile.id, documentsShown && !local && !isSubmitter(profile));
+  // The entry whose drawer is open from the list, for what that drawer offers (issue or attach).
+  const amounts = useIncomeAmounts(profile.id, { state: serverStateOf(docState) }, undocumented.on);
+  const openedId = drawer.income ?? drawer.payment;
+  const opened = openedId
+    ? amounts.data?.pages.flatMap((page) => page.items).find((item) => item.source !== 'document' && item.id === openedId)
+    : undefined;
 
   const openAdd = () => go({ ...filters, newIncome: (view === 'received' || (layoutC && view === 'documents' && docState === 'collected')) && kinds.includes('received') ? 'received' : kinds.includes('owed') ? 'owed' : kinds[0] } as IncomePageSearch);
   // The header copy carries ADD_BUTTON_ATTR (focus returns there after a save); an empty state reuses it without.
@@ -108,7 +122,9 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
         </span>
       </PageHeader>
       {layoutC ? (
-        <IncomeStateFilter active={view === 'to-issue' ? 'to-issue' : toReview ? 'to-review' : docState} setSearch={setSearch} />
+        <IncomeStateFilter active={view === 'to-issue' ? 'to-issue' : toReview ? 'to-review' : docState} setSearch={setSearch}>
+          {undocumented.offered && <ShowUndocumentedSwitch on={undocumented.on} onChange={undocumented.set} />}
+        </IncomeStateFilter>
       ) : (
         <IncomeViewSwitch active={view} />
       )}
@@ -167,6 +183,7 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
             go(merged as IncomePageSearch);
           }}
           stateMenu
+          showUndocumented={undocumented.on}
         />
       ) : facts.issuing ? (
         <>
@@ -183,7 +200,13 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
       ) : (
         <FilesView />
       )}
-      <IncomeDrawerHost profile={profile} drawer={drawer} onClose={() => go(filters as IncomePageSearch)} onOpen={(next) => go({ ...filters, ...next } as IncomePageSearch)} />
+      <IncomeDrawerHost
+        profile={profile}
+        drawer={drawer}
+        documentFor={opened && opened.source !== 'document' ? opened : undefined}
+        onClose={() => go(filters as IncomePageSearch)}
+        onOpen={(next) => go({ ...filters, ...next } as IncomePageSearch)}
+      />
       {issuing && (
         <IssueDocumentDrawer
           profile={profile}

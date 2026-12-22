@@ -25,6 +25,8 @@ describe('the provision guard class (MUT-763)', () => {
       'provision.countReissuesSince',
       'provision.create',
       'provision.customersOf',
+      // MUT-2375: what the customer said about marketing email, until the claim.
+      'provision.recordConsent',
       'provision.reissue',
       'provision.setMailStatus',
       'provision.unclaimedCustomerOf',

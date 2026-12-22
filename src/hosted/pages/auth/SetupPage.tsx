@@ -23,6 +23,7 @@ import { CheckingSession } from './BootScreens';
 import { UnderReviewNotice } from './UnderReviewNotice';
 import { SetupPasskeyStep, type SetupLinkKind } from './SetupPasskeyStep';
 import { SignupChoiceStep } from './SignupChoiceStep';
+import { SignupMarketingStep } from './SignupMarketingStep';
 import { SignupBusinessStep } from './SignupBusinessStep';
 import { SignupCategoriesStep } from './SignupCategoriesStep';
 import { SignupScanTour } from './SignupScanTour';
@@ -32,7 +33,7 @@ import { NEW_PASSWORD_POLICY, answerWasLost, passwordProblem, redeemFailure, tok
 import { TwoFactorFields } from '../../twoFactor/TwoFactorFields';
 import { HandoverClaimedMotion } from '../../components/HandoverClaimedMotion';
 import { ClaimCodeStep, ClaimContextLine, ClaimDeadEnd, ClaimStepCount } from './ClaimCodeStep';
-import { claimNext, isClaimRefusal, type ClaimContext } from './claimStep';
+import { claimMarketingStart, claimNext, isClaimRefusal, type ClaimContext } from './claimStep';
 import { TwoFactorStep } from '../../twoFactor/TwoFactorStep';
 import { answerOf, EMPTY_TWO_FACTOR_INPUT, endsTheTry, twoFactorChallengeOf, twoFactorFailure, type TwoFactorAnswer, type TwoFactorFailure } from '../../twoFactor/twoFactor';
 
@@ -141,7 +142,8 @@ function SignupFlow({ form }: { form: Omit<SetupFormProps, 'choice'> }) {
 
 /** MUT-769: the code first, then the password with it. A code that locks (now or at the redeem) ends on the locked screen. */
 function ClaimSetup({ claim, form }: { claim: ClaimContext; form: Omit<SetupFormProps, 'claim'> }) {
-  const [code, setCode] = useState<string | null>(null);
+  /** The checked code, and what is on record about marketing email (MUT-2337; undefined: no box, nothing sent). */
+  const [verified, setVerified] = useState<{ code: string; marketingEmail?: boolean | null | undefined } | null>(null);
   const [locked, setLocked] = useState(claim.codeLocked);
   if (locked) {
     return (
@@ -150,14 +152,14 @@ function ClaimSetup({ claim, form }: { claim: ClaimContext; form: Omit<SetupForm
       </SetupLayout>
     );
   }
-  if (code === null) {
+  if (verified === null) {
     return (
       <SetupLayout>
-        <ClaimCodeStep token={form.token} claim={claim} onVerified={setCode} onLocked={() => setLocked(true)} />
+        <ClaimCodeStep token={form.token} claim={claim} onVerified={(code, marketingEmail) => setVerified({ code, marketingEmail })} onLocked={() => setLocked(true)} />
       </SetupLayout>
     );
   }
-  return <SetupForm {...form} claim={{ code, context: claim, onCodeRefused: (nowLocked) => (nowLocked ? setLocked(true) : setCode(null)) }} />;
+  return <SetupForm {...form} claim={{ ...verified, context: claim, onCodeRefused: (nowLocked) => (nowLocked ? setLocked(true) : setVerified(null)) }} />;
 }
 
 function SetupLayout({ children }: { children: ReactNode }) {
@@ -255,7 +257,7 @@ interface SetupFormProps {
   twoFactor: boolean;
   onOutcome: (outcome: Outcome) => void;
   /** MUT-769: an accountant's link: the code already checked (sent with the password), and who set it up. */
-  claim?: { code: string; context: ClaimContext; onCodeRefused: (locked: boolean) => void };
+  claim?: { code: string; marketingEmail?: boolean | null | undefined; context: ClaimContext; onCodeRefused: (locked: boolean) => void };
   /** MUT-788: a signup link's choice (the business flag at the redeem, and the path after sign-in). */
   choice?: SignupChoice;
   /** MUT-365: the plan chosen with the sign-up (the website, the /signup picker): the path ends in Billing › Subscribe on it. */
@@ -303,6 +305,9 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
   const [phase, setPhase] = useState<Phase>('idle');
   const [termsVersion, setTermsVersion] = useState(checkedTermsVersion);
   const [agreed, setAgreed] = useState(false);
+  /** MUT-2337: the client's own marketing answer, only on an accountant's link whose code gave the record. */
+  const asksMarketing = claim?.marketingEmail !== undefined;
+  const [marketing, setMarketing] = useState(() => claimMarketingStart(claim?.marketingEmail ?? null));
   /** Carried on the link until the terms change while the page is open: then the box comes back (MUT-324). */
   const [carried, setCarried] = useState(termsAccepted);
   const [termsProblem, setTermsProblem] = useState<'required' | 'changed' | null>(null);
@@ -316,6 +321,9 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
   const [afterPasskey, setAfterPasskey] = useState<AfterPasskey | null>(null);
   /** MUT-788: signed up and past the passkey offer: the business screen or a scan screen. */
   const [pathStage, setPathStage] = useState<PathStage | null>(null);
+  /** MUT-2378: the marketing ask is due on this sign-up, and then shows before the path. */
+  const marketingDue = useRef(false);
+  const [askingMarketing, setAskingMarketing] = useState(false);
   /** MUT-769: claimed, no passkey to offer: the moment with Continue; where it goes next. */
   const [claimedNext, setClaimedNext] = useState<NextPlace | null>(null);
   /**
@@ -383,7 +391,14 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
 
   /** MUT-788: the passkey offer (when due), then the path the choice picked. */
   function afterSignup(signedInAs: Me) {
+    marketingDue.current = Boolean(signedInAs.marketingEmailAsk?.due);
     if (passkeyOfferable(signedInAs, { supported: passkeySupport(), local: false })) return setAfterPasskey('path');
+    startPath();
+  }
+
+  /** MUT-2378: both ways into the path: the marketing ask first when it is due. */
+  function startPath() {
+    if (marketingDue.current) return setAskingMarketing(true);
     setPathStage(pathStartFor(choiceOf()));
   }
 
@@ -456,7 +471,7 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
     try {
       const termsLocale = termsLanguageOf(language);
       const redeemed = await api.redeemSetupLink(
-        { token, password, ...(carried ? {} : { acceptedTermsVersion: termsVersion, termsLocale }), clientRelease: TERMS_CLIENT_RELEASE, ...newAccountFields(), ...second, ...(claim?.code ? { claimCode: claim.code } : {}) },
+        { token, password, ...(carried ? {} : { acceptedTermsVersion: termsVersion, termsLocale }), clientRelease: TERMS_CLIENT_RELEASE, ...newAccountFields(), ...second, ...(claim?.code ? { claimCode: claim.code } : {}), ...(asksMarketing ? { marketingEmail: marketing } : {}) },
         requestTimeout(),
       );
       // MUT-367: an account waiting for review can't sign in yet; say so without trying
@@ -507,11 +522,24 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
     const onDone = () => {
       if (afterPasskey !== 'path') return void navigate(afterPasskey);
       setAfterPasskey(null);
-      setPathStage(pathStartFor(choiceOf()));
+      startPath();
     };
     return (
       <SetupLayout>
         <SetupPasskeyStep link={LINK_KIND[purpose]} password={password} onDone={onDone} art={claim ? <ClaimedMoment /> : undefined} />
+      </SetupLayout>
+    );
+  }
+
+  if (askingMarketing) {
+    const onDone = () => {
+      marketingDue.current = false;
+      setAskingMarketing(false);
+      setPathStage(pathStartFor(choiceOf()));
+    };
+    return (
+      <SetupLayout>
+        <SignupMarketingStep email={email} onDone={onDone} />
       </SetupLayout>
     );
   }
@@ -689,6 +717,17 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
                 {t(`hosted.setup.terms.${termsProblem}`)}
               </p>
             )}
+          </div>
+        )}
+
+        {asksMarketing && (
+          <div className="hp-field">
+            <label className="hp-check-row">
+              <input type="checkbox" checked={marketing} disabled={pending} onChange={(e) => setMarketing(e.target.checked)} />
+              <span>
+                {t('hosted.signup.agree.marketing')} <span className="hp-field-hint">({t('hosted.signup.optional')})</span>
+              </span>
+            </label>
           </div>
         )}
 

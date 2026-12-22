@@ -138,7 +138,7 @@ const BANK_STATEMENT_OPERATIONS = ['POST /v1/bank-statements/reads', 'GET /v1/ba
   // MUT-1795 (ADR-635): the VAT at risk on Needs receipt.
   'GET /v1/expenses/vat-at-risk', 'POST /v1/expenses/vat-at-risk/later', 'DELETE /v1/expenses/vat-at-risk/later',
   // MUT-1651 (ADR-497): the month's "No receipt", its undo, and the Without receipt / Without document buckets.
-  'POST /v1/expenses/needs-receipt/waive-month', 'POST /v1/expenses/needs-receipt/unwaive', 'GET /v1/expenses/without-receipt', 'GET /v1/income/without-document',
+  'POST /v1/expenses/needs-receipt/waive-month', 'POST /v1/expenses/needs-receipt/unwaive', 'GET /v1/expenses/without-receipt', 'GET /v1/income/amounts', 'GET /v1/income/without-document',
   // MUT-1060 (ADR-432): the books check reads the person's own expenses and receipts: sessions only, never an API key.
   'POST /v1/books-check/runs', 'GET /v1/books-check/latest', 'GET /v1/books-check/counts',
   // MUT-1061: an upload batch's summary.
@@ -308,7 +308,7 @@ const ISSUING_OPERATIONS = [
   // MUT-2274: ways to pay, the business's and a customer's (HOW_TO_PAY or the owner's grant).
   'GET /v1/pay-methods', 'PUT /v1/pay-methods', 'GET /v1/customers/{customerId}/pay-methods', 'PUT /v1/customers/{customerId}/pay-methods', 'DELETE /v1/customers/{customerId}/pay-methods',
   // MUT-2322 (COLLECTIONS): the policy, the list, a customer's collections, a sequence's changes and logged contacts.
-  'GET /v1/collections/policy', 'PUT /v1/collections/policy', 'GET /v1/collections', 'GET /v1/customers/{customerId}/collections', 'POST /v1/customers/{customerId}/collections/{currency}/start', 'POST /v1/customers/{customerId}/collections/{currency}/pause', 'POST /v1/customers/{customerId}/collections/{currency}/resume', 'POST /v1/customers/{customerId}/collections/{currency}/stop', 'POST /v1/customers/{customerId}/contact-attempts',
+  'GET /v1/collections/policy', 'PUT /v1/collections/policy', 'GET /v1/collections', 'GET /v1/customers/{customerId}/collections', 'PUT /v1/customers/{customerId}/collections/level', 'POST /v1/customers/{customerId}/collections/{currency}/start', 'POST /v1/customers/{customerId}/collections/{currency}/pause', 'POST /v1/customers/{customerId}/collections/{currency}/resume', 'POST /v1/customers/{customerId}/collections/{currency}/stop', 'POST /v1/customers/{customerId}/contact-attempts',
   // MUT-2323: the collection file: act, dismiss and its evidence.
   'POST /v1/customers/{customerId}/collections/{currency}/case/act', 'POST /v1/customers/{customerId}/collections/{currency}/case/dismiss', 'POST /v1/customers/{customerId}/collections/{currency}/case/evidence/upload', 'POST /v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}/complete', 'DELETE /v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}', 'GET /v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}/file',
   // MUT-2333: the collection file as one ZIP and the printed letter.
@@ -391,6 +391,8 @@ const ACCOUNTANT_OPERATIONS = [
   'POST /v1/accountant/customers/{userId}/link',
   'PUT /v1/accountant/customers/{userId}/email',
   'PUT /v1/accountant/customers/{userId}/trial',
+  // MUT-2375: what the customer told the accountant about marketing email, until they claim the account.
+  'PUT /v1/accountant/customers/{userId}/marketing-email',
   // MUT-766: the activation Checkout for an unclaimed customer.
   'POST /v1/accountant/customers/{userId}/checkout-session',
   // MUT-782 (ADR-343): VAT periods. The client's Done and read, and the accountant's two writes under /v1/clients.
@@ -458,12 +460,17 @@ const ACCOUNTANT_OPERATIONS = [
   // MUT-2043 (ADR-630): the phone's business Home and its Remind mark.
   'GET /v1/profiles/{profileId}/home',
   'POST /v1/profiles/{profileId}/home/reminded',
+  // MUT-2341: put a Home item away until tomorrow, and undo it.
+  'POST /v1/profiles/{profileId}/home/dismissals',
+  'DELETE /v1/profiles/{profileId}/home/dismissals/{item}',
   // MUT-2083 (ADR-631): the bell's list and read mark.
   'GET /v1/me/notifications',
   'POST /v1/me/notifications/{id}/read',
   'GET /v1/me/prompts',
   'GET /v1/me/prompts/next',
   'POST /v1/me/prompts/{key}/answer',
+  // MUT-2381: the marketing-email ask after a self-service sign-up.
+  'POST /v1/me/marketing-email-ask',
   'POST /v1/profiles/{profileId}/prompts/{key}/answer',
   'GET /v1/me/reminders',
   'PUT /v1/me/reminders',

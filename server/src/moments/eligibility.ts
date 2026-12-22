@@ -8,6 +8,7 @@ import { promptPolicy, promptView, resolvePrompt } from '../prompts/policy.js';
 import { approachOfMoment, RECEIPT_AI_ASK_KEY, receiptAiAskClosed } from '../prompts/receipt-ai-ask.js';
 import { receiptAiAskFor } from '../receipts/ai/view.js';
 import type { LedgerStore, ProfileType } from '../repositories/ports.js';
+import { MARKETING_ASK_MOMENT_ID } from '../prompts/marketing-email-ask.js';
 import { MOMENTS_CATALOG, serverDecides, type MomentEntry, type MomentsCatalog } from './catalog.js';
 import type { MomentCandidate } from './choose.js';
 import { ladderFromCatalog, type Ladder } from './ladder.js';
@@ -190,6 +191,8 @@ export async function eligibleMoments(input: EligibilityInput): Promise<Eligibil
     const { source } = entry;
     const named = input.clientCandidates.has(entry.id);
     if (!serverDecides(entry) && !named) continue;
+    // MUT-2381: a step of the sign-up flow (GET /v1/me `marketingEmailAsk`), never the arbiter's, whatever a client names.
+    if (entry.id === MARKETING_ASK_MOMENT_ID) continue;
     switch (source.kind) {
       case 'client':
         eligible.push(entry);

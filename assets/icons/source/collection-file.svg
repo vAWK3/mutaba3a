@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path id="paper-1" d="M7 3h10"/>
+  <path id="paper-2" d="M5 6.5h14"/>
+  <path id="folder" d="M3 11.5a1.500 1.500 0 0 1 1.500-1.500H9l2 2h8.500a1.500 1.500 0 0 1 1.500 1.500V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+  <circle id="nuqta" cx="12" cy="16.5" r="1.6" fill="currentColor" stroke="none"/>
+</svg>

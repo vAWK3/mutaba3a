@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { IL_COLLECTIONS } from '../../jurisdictions/il/collections.js';
 import { isQuiet, nextStep, stageReached, type EngineSequence, type SentStep } from '../engine.js';
-import { mergePolicy, stagesProblem } from '../policy.js';
+import { levelOf, mergePolicy, stagesProblem } from '../policy.js';
 import { sentStepsOf } from '../sequences.js';
+import type { CollectionLevel } from '../records.js';
 import type { CustomerReminderLogRecord } from '../../repositories/ports.js';
 
 /**
@@ -13,8 +14,8 @@ import type { CustomerReminderLogRecord } from '../../repositories/ports.js';
 const policy = mergePolicy(IL_COLLECTIONS, null);
 const active = (over: Partial<EngineSequence> = {}): EngineSequence => ({ state: 'ACTIVE', anchorOn: '2026-10-15', promisedOn: null, ...over });
 const late = { oldestDueOn: '2026-10-15' };
-const step = (input: { sequence?: EngineSequence; sent?: SentStep[]; today: string; overdue?: { oldestDueOn: string | null } }) =>
-  nextStep({ sequence: input.sequence ?? active(), policy, overdue: input.overdue ?? late, sent: input.sent ?? [], today: input.today });
+const step = (input: { sequence?: EngineSequence; sent?: SentStep[]; today: string; overdue?: { oldestDueOn: string | null }; level?: CollectionLevel }) =>
+  nextStep({ sequence: input.sequence ?? active(), policy, level: input.level ?? 'ESCALATE', overdue: input.overdue ?? late, sent: input.sent ?? [], today: input.today });
 
 describe('nextStep (MUT-2322)', () => {
   it.each([
@@ -55,10 +56,32 @@ describe('nextStep (MUT-2322)', () => {
   });
 
   it('a profile’s own stages: only those, in their order; the defaults otherwise', () => {
-    const own = mergePolicy(IL_COLLECTIONS, { organizationId: 'o', stages: [{ key: 'firm', offsetDays: 5, deadlineDays: null }, { key: 'prelegal', offsetDays: 40, deadlineDays: 14 }], autoStart: false, minDaysBetweenSteps: 3, caseMinDaysOverdue: null, caseMinAmount: null, caseMinAttempts: null, version: 2, updatedAt: new Date(), updatedByUserId: null });
-    const next = (sent: SentStep[], today: string) => nextStep({ sequence: active(), policy: own, overdue: late, sent, today });
+    const own = mergePolicy(IL_COLLECTIONS, { organizationId: 'o', stages: [{ key: 'firm', offsetDays: 5, deadlineDays: null }, { key: 'prelegal', offsetDays: 40, deadlineDays: 14 }], autoStart: false, minDaysBetweenSteps: 3, caseMinDaysOverdue: null, caseMinAmount: null, caseMinAttempts: null, defaultLevel: null, version: 2, updatedAt: new Date(), updatedByUserId: null });
+    const next = (sent: SentStep[], today: string) => nextStep({ sequence: active(), policy: own, level: 'ESCALATE', overdue: late, sent, today });
     expect(next([], '2026-10-20')).toMatchObject({ stage: 'firm', dueOn: '2026-10-20' });
     expect(next([{ stage: 'firm', on: '2026-10-20' }], '2026-11-24')).toMatchObject({ stage: 'prelegal', dueOn: '2026-11-24', deadlineOn: '2026-12-08' });
+  });
+});
+
+describe('the customer’s level (MUT-2338)', () => {
+  const friendlyAndFirm: SentStep[] = [{ stage: 'friendly', on: '2026-10-18' }, { stage: 'firm', on: '2026-10-25' }];
+
+  it('the customer’s own level, else the policy’s (Israel: reminders only; a profile’s row wins over the pack)', () => {
+    expect(levelOf(null, policy)).toEqual({ level: 'REMINDERS', levelSource: 'default' });
+    expect(levelOf('ESCALATE', policy)).toEqual({ level: 'ESCALATE', levelSource: 'customer' });
+    expect(levelOf(null, { defaultLevel: 'ESCALATE' })).toEqual({ level: 'ESCALATE', levelSource: 'default' });
+  });
+
+  it('reminders only stops after firm', () => {
+    expect(step({ today: '2026-10-18', level: 'REMINDERS' })).toMatchObject({ stage: 'friendly', due: true });
+    expect(step({ today: '2026-10-25', level: 'REMINDERS', sent: friendlyAndFirm.slice(0, 1) })).toMatchObject({ stage: 'firm', due: true });
+    expect(step({ today: '2026-12-31', level: 'REMINDERS', sent: friendlyAndFirm })).toBeNull();
+  });
+
+  it('lowered mid-run: nothing further; raised after friendly and firm: final at the anchor offset, at least 7 days after the last', () => {
+    expect(step({ today: '2026-12-31', level: 'REMINDERS', sent: [...friendlyAndFirm, { stage: 'final', on: '2026-11-05' }] })).toBeNull();
+    expect(step({ today: '2026-10-27', level: 'ESCALATE', sent: friendlyAndFirm })).toMatchObject({ stage: 'final', dueOn: '2026-11-05', due: false });
+    expect(step({ today: '2026-12-31', level: 'ESCALATE', sent: friendlyAndFirm })).toMatchObject({ stage: 'final', due: true });
   });
 });
 

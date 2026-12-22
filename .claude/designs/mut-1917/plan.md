@@ -1,6 +1,6 @@
 # MUT-1917 / MUT-1918: passkeys from the Android app (plan, 2026-12-22)
 
-Planner: epic-ops planner. Parent: MUT-1261 (Android parity). ADR: ADR-727 (this branch).
+Planner: epic-ops planner. Parent: MUT-1261 (Android parity). ADR: ADR-732 (this branch).
 
 ## 1. What changed since the first plan (2026-12-13)
 
@@ -47,7 +47,7 @@ What is missing today, and why an Android build fails right now:
 - The app's own `asset_statements` (manifest) is for password sharing with the portal, not for passkeys; it
   does not need `brmajiyat.com` (the first plan's AC4 is dropped).
 
-## 3. Technical decisions (planner's, recorded in ADR-727)
+## 3. Technical decisions (planner's, recorded in ADR-732)
 
 | # | Decision | Why |
 |---|---|---|

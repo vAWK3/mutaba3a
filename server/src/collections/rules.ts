@@ -1,6 +1,6 @@
 import type { IsoDate } from '../dates.js';
 import type { Weekday } from '../reminders/prefs.js';
-import type { CaseEvidenceKind, CollectionStageRule } from './records.js';
+import type { CaseEvidenceKind, CollectionLevel, CollectionStageRule } from './records.js';
 
 /**
  * MUT-2322 (epic MUT-2321, plan T2): what a jurisdiction pack says about chasing a late customer. Every figure is data
@@ -20,12 +20,14 @@ export interface CollectionsRules {
   readonly stages: readonly CollectionStageRule[];
   /** No step is due sooner than this many days after the previous one was sent. */
   readonly minDaysBetweenSteps: number;
+  /** MUT-2338: the level a customer with none of their own is chased at. */
+  readonly defaultLevel: CollectionLevel;
   /** The most steps Home shows on one day. */
   readonly homeDailyCap: number;
   /** When a draft says "quiet now" (the client asks before handing it off). */
   readonly quietHours: QuietHoursRule;
   /**
-   * MUT-2326: who reviewed these rules and the wording for this country, and when. `on` null = not reviewed: production
+   * MUT-2326: who reviewed and approved these rules and the wording for this country, and when. `on` null = not approved: production
    * refuses to start with COLLECTIONS on (config.ts), dev, test and QA may turn it on.
    */
   readonly reviewed: { readonly by: string | null; readonly on: IsoDate | null };
@@ -33,7 +35,7 @@ export interface CollectionsRules {
   readonly case?: CaseRules;
 }
 
-/** MUT-2323 (epic MUT-2321): the collection file's rules, all data, all to be confirmed by a lawyer (MUT-2326). */
+/** MUT-2323 (epic MUT-2321): the collection file's rules, all data, approved per country (MUT-2326). */
 export interface CaseRules {
   readonly minDaysOverdue: number;
   /** Per currency, minor units; a currency left out has no minimum. */

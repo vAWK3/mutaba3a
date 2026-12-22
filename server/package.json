@@ -53,6 +53,7 @@
     "mail:preview": "./scripts/mail-preview.sh",
     "move:notice": "tsx src/scripts/move-notice.ts",
     "mail:earlier-accounts": "tsx src/scripts/earlier-accounts-mail.ts",
+    "mail:effect": "tsx src/scripts/mail-effect.ts",
     "consent:marketing-check": "tsx src/scripts/marketing-consent-backfill-check.ts",
     "mail:office-write-notice": "tsx src/scripts/office-write-notice.ts",
     "signing:check": "tsx src/scripts/signing-check.ts",
@@ -156,7 +157,7 @@
     "pdfjs-dist": "5.4.624",
     "pino": "10.4.0",
     "pkijs": "3.4.3",
-    "sharp": "0.34.5",
+    "sharp": "0.35.6",
     "stripe": "23.0.0",
     "tldts": "7.4.19",
     "uqr": "0.1.3",
@@ -176,6 +177,7 @@
     "vitest": "^4.0.16"
   },
   "overrides": {
-    "fast-xml-parser": "5.12.1"
+    "fast-xml-parser": "5.12.1",
+    "unzipper": "^0.12.5"
   }
 }

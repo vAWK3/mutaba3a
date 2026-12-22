@@ -71,6 +71,11 @@ describe('moments catalog', () => {
     ]);
   });
 
+  it('MUT-2381: the marketing-email ask is a consent moment of the sign-up flow, never decided by the server alone', () => {
+    const entry = MOMENTS_CATALOG.moments.find((m) => m.id === 'ask.marketing_email')!;
+    expect([entry.class, entry.surfaces, serverDecides(entry)]).toEqual(['consent', ['phone', 'portal'], false]);
+  });
+
   it('only a windowed prompt key may back more than one moment', () => {
     const twice = { version: '9.9.9', classes: [...MOMENT_CLASSES], moments: [0, 1].map((i) => ({ id: `ask.rhythm_${i}`, class: 'service', surfaces: ['portal'], interrupting: true, source: { kind: 'prompt', key: 'rhythm', scope: 'profile' } })) };
     expect(momentsCatalogProblems(twice).join('\n')).toMatch(/prompt:rhythm already belongs to another moment/);
