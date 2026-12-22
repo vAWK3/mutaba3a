@@ -138,13 +138,15 @@ function pageFooter(k: K, margins: Margins) {
   };
 }
 
-const header = (k: K) => ({ bold: true, fontSize: sz(k, 9), color: k.vm.ink });
+/** MUT-1972: rules, headings and the balance box take the accent on the invoice look; else the ink. */
+const accentInk = (k: K): string => k.vm.look?.accent ?? k.vm.ink;
+const header = (k: K) => ({ bold: true, fontSize: sz(k, 9), color: accentInk(k) });
 
 function tableLayout(k: K, shaded: boolean) {
   return {
     hLineWidth: (i: number, node: { table: { body: unknown[]; headerRows?: number } }) => (i === 0 ? 0 : i === 1 ? 1.5 : i === node.table.body.length ? 1.5 : 0.5),
     vLineWidth: () => 0,
-    hLineColor: (i: number) => (i <= 1 ? k.vm.ink : '#C9C9C9'),
+    hLineColor: (i: number) => (i <= 1 ? accentInk(k) : '#C9C9C9'),
     fillColor: (row: number) => (shaded && row === 0 ? '#F3F3F3' : null),
     paddingTop: () => ROW_PADDING / 2,
     paddingBottom: () => ROW_PADDING / 2,
@@ -186,7 +188,7 @@ function closingBox(k: K): Node {
   const box = {
     width: fw(k, 240),
     table: { widths: ['*'], body: [[{ stack: [k.text(vm.closingLabel, { fontSize: sz(k, 9) }), k.num(vm.closingAmount, { bold: true, fontSize: hz(k, 20), alignment: k.start })], margin: [10, 8, 10, 8] }]] },
-    layout: { hLineColor: () => vm.ink, vLineColor: () => vm.ink, hLineWidth: () => 1.5, vLineWidth: () => 1.5 },
+    layout: { hLineColor: () => accentInk(k), vLineColor: () => accentInk(k), hLineWidth: () => 1.5, vLineWidth: () => 1.5 },
   };
   // The total sits at the end side: right in English, left in Hebrew and Arabic.
   return { columns: vm.rtl ? [box, { width: '*', text: '' }] : [{ width: '*', text: '' }, box], margin: [0, 14, 0, 0] };
@@ -211,6 +213,35 @@ function frame(k: K, content: Node[], opts: { landscape: boolean; printedInHeade
 /** The content width as a rule's length: whole points (today's 499 and 762). */
 const ruleLength = (L: ResolvedLayout): number => Math.round(L.contentWidth);
 
+/** MUT-1972 (layout C, side rule): one block with the accent rule on its start side. */
+function sideRule(k: K, stack: Node[]): Node {
+  return {
+    table: { widths: ['*'], body: [[{ stack }]] },
+    layout: { hLineWidth: () => 0, vLineWidth: (i: number) => (i === (k.vm.rtl ? 1 : 0) ? 5 : 0), vLineColor: () => accentInk(k), paddingLeft: () => 10, paddingRight: () => 10, paddingTop: () => 2, paddingBottom: () => 2 },
+  };
+}
+
+/** The client's details, each printed only when set. */
+function clientDetails(k: K): Node[] {
+  const { vm } = k;
+  const f = sz(k, 9);
+  const extra = vm.look!.client;
+  const words = [extra.attn, vm.client.idLine, vm.client.address, extra.country].filter((v): v is string => Boolean(v));
+  return [
+    k.text(vm.labels.to, { bold: true, fontSize: sz(k, 8), color: accentInk(k) }),
+    k.heading.text(vm.client.name, { bold: true, fontSize: hz(k, 12) }),
+    ...words.map((v) => k.text(v, { fontSize: f })),
+    ...extra.contact.map((c) => k.num(c, { alignment: k.start, fontSize: f })),
+  ];
+}
+
+/** The business beside its logo (at the end side). */
+function ruledBusiness(k: K, nameSize: number): Node {
+  const logo = logoNode(k, [110, 56]);
+  const block = { width: '*', ...businessBlock(k, nameSize) };
+  return logo ? sideBySide(k, block, { width: 120, stack: [logo] }, 18) : block;
+}
+
 export function clientLayout(k: K): Node {
   const { vm } = k;
   const l = vm.labels;
@@ -220,13 +251,15 @@ export function clientLayout(k: K): Node {
   const cells = (line: StatementPdfLine): Node[] => [k.num(line.date, { fontSize: f, alignment: k.start }), k.text(line.movement, { fontSize: f }), k.text(line.document, { fontSize: f, color: '#4A4A4A' }), k.num(line.debit, { fontSize: f }), k.num(line.credit, { fontSize: f }), k.num(line.balance, { fontSize: f })];
   const toBlock = { stack: [k.text(l.to, { bold: true, fontSize: sz(k, 8), color: '#5F5F64' }), k.heading.text(vm.client.name, { bold: true, fontSize: hz(k, 12) }), ...(vm.client.idLine ? [k.text(vm.client.idLine, { fontSize: f })] : []), ...(vm.client.address ? [k.text(vm.client.address, { fontSize: f })] : [])] };
   const periodBlock = { stack: [k.text(l.period, { bold: true, fontSize: sz(k, 8), color: '#5F5F64' }), k.text(vm.period, { fontSize: f }), k.text(vm.currencyLine, { fontSize: f }), k.text(vm.issued, { fontSize: f })] };
+  const title = [k.heading.text(l.title, { bold: true, fontSize: hz(k, 20), ...(vm.look ? { color: accentInk(k), margin: [0, 12, 0, 0] } : {}) }), k.text(l.notTax, { fontSize: f, color: '#4A4A4A', margin: [0, 0, 0, 10] })];
+  const opening: Node[] = vm.look
+    ? [sideRule(k, [ruledBusiness(k, hz(k, 15)), k.rule(0.5, [0, 8, 0, 8], Math.round(ruleLength(k.L) - 25)), ...clientDetails(k)]), ...title, { ...periodBlock, margin: [0, 0, 0, 6] }]
+    : [letterhead(k), k.rule(2, [0, 10, 0, 10], ruleLength(k.L)), ...title, { ...sideBySide(k, { width: '*', ...toBlock }, { width: '*', ...periodBlock }, 24), margin: [0, 0, 0, 6] }];
+  const perPage = rowsPerPage(k.L, 'CLIENT');
   const content: Node[] = [
-    letterhead(k),
-    k.rule(2, [0, 10, 0, 10], ruleLength(k.L)),
-    k.heading.text(l.title, { bold: true, fontSize: hz(k, 20) }),
-    k.text(l.notTax, { fontSize: f, color: '#4A4A4A', margin: [0, 0, 0, 10] }),
-    { ...sideBySide(k, { width: '*', ...toBlock }, { width: '*', ...periodBlock }, 24), margin: [0, 0, 0, 6] },
-    ...chunkTables(k, { cells, head, widths: [54, '*', 100, 58, 58, 64], perPage: rowsPerPage(k.L, 'CLIENT'), totalsLabel: l.totals, shaded: false }),
+    ...opening,
+    // The invoice look's two-party block is taller, so its first page holds fewer rows.
+    ...chunkTables(k, { cells, head, widths: [54, '*', 100, 58, 58, 64], perPage: vm.look ? { ...perPage, first: Math.max(1, perPage.first - 6) } : perPage, totalsLabel: l.totals, shaded: false }),
     closingBox(k),
     ...(vm.note ? [k.text(vm.note, { fontSize: f, margin: [0, 12, 0, 0] })] : []),
   ];
@@ -265,10 +298,16 @@ export function accountantLayout(k: K): Node {
   const line = fw(k, 220);
   const signature = { width: line, stack: [{ canvas: [{ type: 'line', x1: 0, y1: 0, x2: line, y2: 0, lineWidth: 1, lineColor: vm.ink }], margin: [0, 24, 0, 4] }, k.text(l.checkedBy, { fontSize: r })] };
   const closingRow = [...qrBlock(k), ...(vm.qrUrl ? [] : [{ width: '*', text: '' }]), signature];
+  const opening: Node[] = vm.look
+    ? [
+        sideRule(k, [sideBySide(k, { width: '*', stack: [ruledBusiness(k, hz(k, 13))] }, { width: '*', stack: clientDetails(k) }, 24)]),
+        { ...sideBySide(k, { width: '*', ...k.heading.text(l.title, { bold: true, fontSize: hz(k, 16), color: accentInk(k) }) }, facts, 14), margin: [0, 10, 0, 0] },
+      ]
+    : [{ columns: vm.rtl ? [...top].reverse() : top, columnGap: 14 }, k.rule(2, [0, 8, 0, 4], ruleLength(k.L))];
+  const perPage = rowsPerPage(k.L, 'ACCOUNTANT');
   const content: Node[] = [
-    { columns: vm.rtl ? [...top].reverse() : top, columnGap: 14 },
-    k.rule(2, [0, 8, 0, 4], ruleLength(k.L)),
-    ...chunkTables(k, { cells, head, widths: [50, 44, '*', 76, 50, 50, 62, 62, 66], perPage: rowsPerPage(k.L, 'ACCOUNTANT'), totalsLabel: l.totalsClosing, shaded: true }),
+    ...opening,
+    ...chunkTables(k, { cells, head, widths: [50, 44, '*', 76, 50, 50, 62, 62, 66], perPage: vm.look ? { ...perPage, first: Math.max(1, perPage.first - 4) } : perPage, totalsLabel: l.totalsClosing, shaded: true }),
     { columns: vm.rtl ? [...closingRow].reverse() : closingRow, columnGap: 14, margin: [0, 18, 0, 0], unbreakable: true },
   ];
   return frame(k, content, { landscape: true, printedInHeader: true });
