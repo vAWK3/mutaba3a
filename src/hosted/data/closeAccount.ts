@@ -18,7 +18,7 @@ export interface CloseAccountImpact {
 
 export function closeAccountImpactOf(me: Pick<Me, 'user' | 'profiles'>): CloseAccountImpact {
   const impact: CloseAccountImpact = { deletes: [], passesOn: [], leaves: [] };
-  for (const profile of me.profiles) {
+  for (const profile of me.profiles ?? []) {
     const owners = profile.owners ?? [];
     const created = profile.isPersonalDefault || owners.some((o) => o.creator && o.userId === me.user.id);
     if (!profile.owned || !created) {
