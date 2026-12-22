@@ -238,7 +238,7 @@ async function processInner(deps: InboundPipelineDeps, task: InboundTask): Promi
     sender = trusted.sender;
     mode = trusted.mode;
   } else {
-    const who = await attribute(msg, task.envelope, { resolveTxt: deps.resolveTxt, liveSender, autoForward: deps.autoForward });
+    const who = await attribute(msg, task.envelope, { resolveTxt: deps.resolveTxt, liveSender, autoForward: deps.autoForward, now });
     if (who.outcome === 'GMAIL_CONFIRMATION') return keepGmailConfirmation(deps, task, msg, who.sender, who);
     if (who.outcome === 'NOT_ADDRESSED') return log(deps, 'NOT_ADDRESSED', { reason: who.reason, signed: who.signed });
     if (who.outcome !== 'FILE') return log(deps, who.outcome, { reason: who.reason });

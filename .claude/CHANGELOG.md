@@ -1,3 +1,6 @@
+## 2026-12-22 - Email forwarding: two checks where To is unsigned (ADR-734)
+- Email forwarding: where the provider does not sign To/Cc, a forward files only when SPF passes for the From's domain and the signed Date (of the forward, not of the receipt in it) is under 30 days old (ADR-734).
+
 ## 2026-12-22 - API analytics (MUT-1918, ADR-732): `signed_in` and `passkey_sign_in_success` name the phone's os
 - Why: MUT-1918 AC6. Android passkey sign-ins must be told apart from iPhone ones; `platform` stays `web`/`app` so the R3 gate and the passkey alert keep their meaning.
 - With `platform: app`, both events carry `os: ios|android` from the X-App-Platform header (`clientSurfaceOf`); absent on the web. Contract 2.234.0 (serverEvents only; the phone's byte copy follows).

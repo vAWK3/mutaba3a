@@ -12,9 +12,10 @@ import { allHeaders, bodyText, firstHeader, headerText, htmlToText, parseMime, t
  *   2. Manual forward: one From, aligned DMARC pass, the From's key is a live sender, an aligned DKIM signature that
  *      passes (SPF alone never files), AND To or Cc names receipts@mtb3a.cloud (a Bcc-only forward does not file). Where
  *      the signature covers To/Cc, the signed header is what is checked, so a To added on top of a re-sent old mail does
- *      not count. Where it covers neither (Exchange Online signs From, Subject, Date and Message-ID only; Basel,
- *      2026-12-21, ADR-390 D3 amended by ADR-733) the header is taken as written: a replay then needs a genuine old
- *      signed mail of the person's, files once per profile (Message-ID) and lands in To review.
+ *      not count. Where it covers neither (Exchange Online signs From, Subject, Date and Message-ID only; ADR-733) the
+ *      header is taken as written, and a re-sent mail is kept out by two more checks (ADR-734): Cloudflare's SPF pass
+ *      for the From's domain (it left the sender's own provider) and a signed Date no older than 30 days (the date of
+ *      the forward itself, so an old receipt forwarded today files).
  *   3. Gmail automatic forward: the envelope `<user>+caf_=receipts=mtb3a.cloud@<domain>`, Cloudflare's SPF pass for that
  *      domain, a valid ARC chain whose latest seal is google.com, and `<user>@<domain>` a live sender. Identity from
  *      the envelope only, never X-Forwarded-For.
@@ -30,7 +31,7 @@ export type Attribution<S> =
   | { outcome: 'FILE'; mode: AttributionMode; sender: S; checks: AttributionChecks; /** Manual only: the aligned signature does not cover To/Cc (Exchange Online), so the naming of receipts@ is unsigned. */ toUnsigned?: boolean; signed?: string[] }
   | { outcome: 'GMAIL_CONFIRMATION'; sender: S; requester: string; code: string; url: string; checks: AttributionChecks }
   /** The From is a live sender, but To/Cc doesn't name us (a Bcc, or a re-sent old mail), or no aligned signature passed. */
-  | { outcome: 'NOT_ADDRESSED'; sender: S; checks: AttributionChecks; reason: 'not_named' | 'no_signature'; signed: string[] }
+  | { outcome: 'NOT_ADDRESSED'; sender: S; checks: AttributionChecks; reason: 'not_named' | 'no_signature' | 'spf_not_aligned' | 'stale'; signed: string[] }
   | { outcome: 'UNKNOWN_SENDER' | 'SPOOFED' | 'AUTO_UNATTRIBUTABLE' | 'REFUSED'; reason: string; checks?: AttributionChecks };
 
 /** Codes only: never an address, a subject or a body (plan D9). */
@@ -48,7 +49,13 @@ export interface AttributionContext<S> {
   liveSender: (emailKey: string, address?: string) => Promise<S | null>;
   /** MUT-1088: Gmail automatic forwards (EMAIL_RECEIPTS_AUTO_FORWARD, default on); off, they are AUTO_UNATTRIBUTABLE. */
   autoForward: boolean;
+  /** The clock for the unsigned-To age limit (ADR-734); defaults to the present. */
+  now?: Date;
 }
+
+/** ADR-734: how old, and how far ahead (sender clock), a signed Date may be where To/Cc is unsigned. */
+const UNSIGNED_TO_MAX_AGE_MS = 30 * 24 * 3_600_000;
+const CLOCK_SKEW_MS = 24 * 3_600_000;
 
 export interface Envelope {
   from: string;
@@ -165,6 +172,13 @@ export async function attribute<S>(msg: Message, envelope: Envelope, ctx: Attrib
         ? covered.some((k) => namesUs(allHeaders(msg, k).at(-1)?.value ?? ''))
         : ['to', 'cc'].some((k) => allHeaders(msg, k).some((h) => namesUs(h.value)));
       if (!named) return { outcome: 'NOT_ADDRESSED', sender, checks, reason: 'not_named', signed };
+      if (covered.length === 0) {
+        // ADR-734: To/Cc proves nothing here, so the mail must have left the sender's own provider, and recently.
+        if (cf.spf?.result !== 'pass' || !cf.spf.domain || orgDomain(cf.spf.domain) !== orgDomain(from.domain)) return { outcome: 'NOT_ADDRESSED', sender, checks, reason: 'spf_not_aligned', signed };
+        const sentAt = aligned.some((d) => d.h.includes('date')) ? Date.parse(allHeaders(msg, 'date').at(-1)?.value.trim() ?? '') : NaN;
+        const age = (ctx.now ?? new Date()).getTime() - sentAt;
+        if (!(age <= UNSIGNED_TO_MAX_AGE_MS && age >= -CLOCK_SKEW_MS)) return { outcome: 'NOT_ADDRESSED', sender, checks, reason: 'stale', signed };
+      }
       return { outcome: 'FILE', mode: 'MANUAL', sender, checks, signed, ...(covered.length ? {} : { toUnsigned: true }) };
     }
     // Not a sender: it may still be a Gmail auto-forward of a shop's mail (the shop's DMARC passes too). Fall through.

@@ -12646,3 +12646,9 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 **Override log.** The 2026-12-13 plan comments on MUT-1917/MUT-1918 (mtb3a.com Android origins, `asset_statements` including `mtb3a.com`) are replaced by this ADR. *Why:* Basel's answer A and ADR-711 d8. *Date:* 2026-12-22. *By:* epic-ops planner (technical choice within Basel's answer). Numbered ADR-727 on the plan branch; renumbered ADR-732 at merge (ADR-727 is MUT-2233's).
 
 **Consequences.** Android passkeys go live with the passkey service deploy and `terraform apply` of `infra/identity` (before-release.md "Android passkeys"); until then `androidPasskeys` is false and the phone hides them. Built in barmajiyat-platform (MUT-1917, merged 2026-12-22). Design: `.claude/designs/mut-1917/plan.md`.
+
+## ADR-734 (2026-12-22): An unsigned To needs the sender's own provider and a fresh signed Date (amends ADR-733)
+**Decision.** Where no aligned DKIM signature covers To or Cc, a manual forward files only if Cloudflare's SPF passes for the From's organisational domain and the signed Date is at most 30 days old (24 hours ahead allowed; Basel, 2026-12-22). That Date is the forward's own, so an old receipt forwarded now files. Refusals log `spf_not_aligned` or `stale`. Signed To/Cc is unchanged.
+**Why.** ADR-733 let anyone holding a genuine Microsoft 365 mail re-send it with `To: receipts@`. Basel asked for it closed: most businesses use Outlook.
+**Consequences.** A sender whose outbound gateway is missing from their SPF record cannot file by forward. Left open: a sender able to relay through the same provider under that domain, within 30 days of the original forward, lands one item in To review. A private per-user forwarding address would close it.
+
