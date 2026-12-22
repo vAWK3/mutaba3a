@@ -1,3 +1,8 @@
+## 2026-12-22 - API analytics (MUT-1918, ADR-732): `signed_in` and `passkey_sign_in_success` name the phone's os
+- Why: MUT-1918 AC6. Android passkey sign-ins must be told apart from iPhone ones; `platform` stays `web`/`app` so the R3 gate and the passkey alert keep their meaning.
+- With `platform: app`, both events carry `os: ios|android` from the X-App-Platform header (`clientSurfaceOf`); absent on the web. Contract 2.234.0 (serverEvents only; the phone's byte copy follows).
+- Files: `server/src/analytics/sign-in-events.ts`, `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`, `server/src/__tests__/routes-passkey-offer.test.ts`.
+
 ## 2026-12-21 - Server (ADR-733): a manual forward from Microsoft 365 files; `not_addressed` says why
 - Why: Basel forwarded two receipts from basel@sader-law.com (Exchange Online) to his Sader Law Firm profile and nothing filed. Production log: `outcome: not_addressed`. ADR-390 D3 required the aligned DKIM signature to cover To/Cc; Exchange Online's signature leaves them out, and the refusal stored nothing and told no one.
 - What: `attribute.ts` rule 2 now files when To/Cc names receipts@, DMARC passes and an aligned DKIM signature passes (without one: `no_signature`; where To/Cc is signed, only the signed instance counts), marked `toUnsigned` where no aligned signature covers To/Cc (the header is taken as written). A forward that does not name receipts@ (Bcc) is still `NOT_ADDRESSED`. The log line carries `reason` (`not_named`, `to_unsigned`) and `signed`, the header names (never values) the aligned signature covers, so the next provider shows what it signs.

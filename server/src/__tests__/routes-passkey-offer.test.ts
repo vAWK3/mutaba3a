@@ -120,6 +120,18 @@ describe('signed_in', () => {
     expect(p.userId).toBeTruthy();
   });
 
+  it('a phone sign-in names its os from X-App-Platform (MUT-1918)', async () => {
+    const t = setup();
+    await linkedPerson(t);
+    const before = t.sink.events.length;
+    const android = await t.h.app.request('/v1/auth/identity', json({ idToken: t.token('uid-1', { authMethod: 'passkey' }), client: 'app' }, { 'user-agent': CHROME, 'x-app-platform': 'android', 'x-app-build': '999' }));
+    expect(android.status).toBe(200);
+    expect(t.sink.events.slice(before)).toEqual([
+      { name: 'signed_in', properties: { method: 'barmajiyat_passkey', platform: 'app', os: 'android' } },
+      { name: 'passkey_sign_in_success', properties: { method: 'barmajiyat_passkey', platform: 'app', os: 'android', browser_family: 'chrome' } },
+    ]);
+  });
+
   it('a refused or two-step-pending sign-in sends no signed_in', async () => {
     const t = setup();
     const before = t.sink.events.length;

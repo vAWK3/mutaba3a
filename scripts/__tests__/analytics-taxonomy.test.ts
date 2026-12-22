@@ -479,6 +479,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.232.0': 'cece83f05b4fe4c51f976f38f0d3d992aecbbc61d1d12a4e00044581e2c6e9b6',
   // MUT-2386 (epic MUT-2025, ADR-730): undocumented_shown_changed (page, on). The phone's fixture must carry the same bytes.
   '2.233.0': 'ddd785fb9268990486d35b0e940eca6991d7e675225c07b11d680485039d7b53',
+  // MUT-1918 (ADR-732): serverEvents signed_in and passkey_sign_in_success gain os (ios, android) with platform app.
+  '2.234.0': '36f16895167c5e26236ff68fa0431b2cfb3136836c99bcc630fdff1505dd5b6b',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
