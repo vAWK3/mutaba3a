@@ -51,6 +51,8 @@ export const FIRM_ROLE_MATRIX: readonly FirmRoleRow[] = [
   // MUT-1882: the people directory is a partner key's door; a session reaches those people through payroll.
   { domain: 'people', OWNER: 'none', BOOKKEEPER: 'none', SUBMITTER: 'none' },
   { domain: 'issuing', OWNER: 'as session', BOOKKEEPER: 'as session', SUBMITTER: 'none' },
+  // MUT-1280 (ADR-564 d7): the books are the Bookkeeper's; owners never see debits or credits (Basel, 2026-12-05).
+  { domain: 'ledger', OWNER: 'none', BOOKKEEPER: 'read-write', SUBMITTER: 'none' },
 ];
 
 /**

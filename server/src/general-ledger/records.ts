@@ -1,0 +1,87 @@
+/** MUT-1280 (epic MUT-1277, ADR-564; `.claude/designs/general-ledger.md` §6 T2-T4): the books row, the chart and the mappings. */
+export const ACCOUNT_TYPES = ['ASSET', 'LIABILITY', 'EQUITY', 'INCOME', 'EXPENSE'] as const;
+export type AccountType = (typeof ACCOUNT_TYPES)[number];
+
+export const SYSTEM_ROLES = [
+  'CUSTOMERS_CONTROL', 'SUPPLIERS_CONTROL', 'VAT_OUTPUT', 'VAT_INPUT', 'CASH', 'BANK_DEFAULT', 'CARD_CLEARING_DEFAULT', 'CHEQUES_IN_HAND', 'CHEQUES_ISSUED',
+  'WITHHOLDING_RECEIVABLE', 'INCOME_DEFAULT', 'INCOME_EXEMPT', 'EXPENSE_UNCATEGORISED', 'BAD_DEBTS', 'FX_DIFFERENCE', 'ROUNDING', 'RETAINED_EARNINGS', 'OPENING_BALANCES', 'SUSPENSE',
+] as const;
+export type SystemRole = (typeof SYSTEM_ROLES)[number];
+
+/** Accounts a manual entry may not touch (T12): their balances are kept by the records behind them. */
+export const CONTROL_ROLES: ReadonlySet<SystemRole> = new Set(['CUSTOMERS_CONTROL', 'SUPPLIERS_CONTROL', 'VAT_OUTPUT', 'VAT_INPUT', 'CHEQUES_IN_HAND', 'CHEQUES_ISSUED', 'RETAINED_EARNINGS', 'OPENING_BALANCES']);
+
+export const BOOKS_STATUSES = ['REPLAYING', 'ACTIVE'] as const;
+export type BooksStatus = (typeof BOOKS_STATUSES)[number];
+
+export const MAPPING_KINDS = ['EXPENSE_CATEGORY', 'PAYMENT_ACCOUNT', 'INCOME_RATE', 'PAYMENT_METHOD', 'PARTNER_EVENT'] as const;
+export type MappingKind = (typeof MAPPING_KINDS)[number];
+
+export const PAYMENT_METHOD_KEYS = ['CASH', 'BANK', 'CARD', 'CHEQUE', 'OTHER'] as const;
+export type PaymentMethodKey = (typeof PAYMENT_METHOD_KEYS)[number];
+
+export interface GlBooks {
+  organizationId: string;
+  status: BooksStatus;
+  homeCurrency: string;
+  /** The dealer type whose template seeded the chart. */
+  template: string;
+  /** Null while the replay (MUT-1283) has not finished. */
+  activatedAt: Date | null;
+  createdAt: Date;
+}
+
+export interface GlAccount {
+  id: string;
+  organizationId: string;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  nameHe: string;
+  type: AccountType;
+  /** Grouping only: lines post to leaves. */
+  parentId: string | null;
+  form6111Code: string | null;
+  systemRole: SystemRole | null;
+  allowManual: boolean;
+  archivedAt: Date | null;
+  version: number;
+}
+
+export interface GlMapping {
+  organizationId: string;
+  kind: MappingKind;
+  key: string;
+  accountId: string;
+  version: number;
+}
+
+export interface ChartSnapshot {
+  /** The profile's default currency now (what opening books copies). Null: no such profile. */
+  defaultCurrency: string | null;
+  books: GlBooks | null;
+  /** By code. */
+  accounts: GlAccount[];
+  mappings: GlMapping[];
+  /** Accounts with journal lines: never deleted, only archived. Filled from MUT-1281's `gl_lines`. */
+  usedAccountIds: ReadonlySet<string>;
+}
+
+export interface ChartChange {
+  openBooks?: GlBooks;
+  /** Inserted or replaced by id. */
+  putAccounts?: readonly GlAccount[];
+  deleteAccountIds?: readonly string[];
+  putMappings?: readonly GlMapping[];
+  deleteMappings?: readonly Pick<GlMapping, 'kind' | 'key'>[];
+}
+
+/**
+ * `store.generalLedger`. Every rule lives in one pure `decide` (service.ts): `change` runs it under the organization's row
+ * lock on a fresh snapshot and applies what it returns, so both stores enforce the same rules and two writes never interleave.
+ * A `decide` that throws writes nothing.
+ */
+export interface GeneralLedgerRepository {
+  read(organizationId: string): Promise<ChartSnapshot>;
+  change<T>(organizationId: string, decide: (snapshot: ChartSnapshot) => { change: ChartChange; result: T }): Promise<T>;
+}

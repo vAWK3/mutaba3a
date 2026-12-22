@@ -715,8 +715,8 @@ describe('the inbox (MUT-66)', () => {
 
   it('mints no new matrix domain for the inbox', () => {
     expect(WRITABILITY_MATRIX.map((r) => r.domain)).not.toContain('inbox');
-    // MUT-61 minted `capture` and MUT-568 (ADR-260) `issuing` and MUT-308 (ADR-360) `bills` and MUT-1882 (ADR-543) `people` on purpose; anything else appearing here is a new row nobody decided on.
-    expect(WRITABILITY_MATRIX.map((r) => r.domain)).toEqual(['integration', 'customers', 'projects', 'agreements', 'payments', 'attachments', 'summaries', 'audit', 'expenses', 'capture', 'identity', 'conversions', 'issuing', 'bills', 'people']);
+    // MUT-61 minted `capture` and MUT-568 (ADR-260) `issuing` and MUT-308 (ADR-360) `bills` and MUT-1882 (ADR-543) `people` and MUT-1280 (ADR-564) `ledger` on purpose; anything else appearing here is a new row nobody decided on.
+    expect(WRITABILITY_MATRIX.map((r) => r.domain)).toEqual(['integration', 'customers', 'projects', 'agreements', 'payments', 'attachments', 'summaries', 'audit', 'expenses', 'capture', 'identity', 'conversions', 'issuing', 'bills', 'people', 'ledger']);
   });
 });
 

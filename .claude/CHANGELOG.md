@@ -1,7 +1,14 @@
-## 2026-12-23 - MUT-2405: Home lists each late client once; every late client is in Needs you (API 1.523.0)
+## 2026-12-23 - MUT-2405: Home lists each late client once; every late client is in Needs you (API 1.524.0)
 - Needs you order: overdue VAT filing, other deadlines, late clients (most days late first), then open cards. `overdue_owed` is no longer capped; a customer on a collection card has no late card beside it.
 - Portal: the Waiting lane no longer repeats the weekly card's names under it; an overdue filing sits above the client reminders on both homes.
 - Files: server/src/home/rank.ts, server/src/routes/profile-home.ts, src/hosted/pages/home/{HomeTodo,LateToPayCard,useWaiting,business/NeedsYou}.tsx.
+
+## 2026-12-22 - MUT-1280: general ledger, chart of accounts and mappings (ADR-564, epic MUT-1277), dark behind `GENERAL_LEDGER`
+- What: tables gl_books, gl_accounts, gl_mappings (migration mut1280_gl_chart, additive, purged with the profile); a chart template per business type (ar/en/he names, form 6111 lines, 19 system roles); open books; accounts add, rename, 6111 line, archive, delete; mappings per expense category, payment account, income rate, payment method and partner event. Routes under `/v1/clients/{profileId}/ledger/*` (accountant) and `/v1/ledger/*` (firm Bookkeeper); owners, co-owners, keys and delegated tokens get 403 `LEDGER_ACCOUNTANT_ONLY`. With books open the default currency is locked (409 `LEDGER_CURRENCY_LOCKED`). Operator CLI `npm run gl:open-books`. New write domain `ledger`, server event `gl_books_opened`, API 1.523.0-mut1280.
+- Why: MUT-1281 to 1283 post records into these accounts. Books open as `REPLAYING` until the replay (MUT-1283) exists.
+- Defaults are code (`general-ledger/mappings.ts`); `gl_mappings` holds only what somebody changed.
+- Account codes, 6111 lines and Arabic and Hebrew account names are drafts until the accountant's review (MUT-1279).
+- Files: server/src/general-ledger/, server/src/routes/general-ledger.ts, server/src/repositories/{memory,prisma}-general-ledger.ts, server/prisma/, server/src/auth/, server/infrastructure/terraform/, server/openapi/openapi.yaml, src/hosted/api/schema.d.ts, docs/analytics/events.json.
 
 ## 2026-12-22 - Released API 0.39.0 and web 0.22.1
 - API 0.39.0 (`api-v0.39.0`, 01e8a135d) is live on Cloud Run; web 0.22.1 (`web-v0.22.1`, 49b905ae9) is the live website. web 0.22.0 was tagged but never deployed (its Netlify build failed, fixed in 0.22.1).

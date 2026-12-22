@@ -795,8 +795,15 @@ const NEVER_DELEGATED_PREFIXES = [
   '/v1/clients',
 ];
 
+/** MUT-1280: the books' chart and mappings, on a named client (the accountant) and on the selected profile (a Bookkeeper). */
+const LEDGER_OPERATIONS = ['/v1/clients/{profileId}/ledger', '/v1/ledger'].flatMap((base) => [
+  `GET ${base}/books`, `POST ${base}/books`, `GET ${base}/accounts`, `POST ${base}/accounts`, `PATCH ${base}/accounts/{accountId}`,
+  `DELETE ${base}/accounts/{accountId}`, `POST ${base}/accounts/{accountId}/archive`, `GET ${base}/mappings`, `PUT ${base}/mappings/{kind}/{key}`,
+]);
 /** The portal's read surface (hosted-portal.md §5–§6), the two identity routes, and the expense operations. */
+
 const SESSION_OPERATIONS = [
+  ...LEDGER_OPERATIONS,
   ...AGENT_CONSENT_OPERATIONS,
   ...AGENT_SWITCH_OPERATIONS,
   ...OPERATOR_OPERATIONS,
@@ -1256,8 +1263,11 @@ describe('authenticate() enforces each declaration', () => {
     expect(wrong).toEqual([]);
   });
 
+  /** MUT-1280: ledger routes refuse a key as LEDGER_ACCOUNTANT_ONLY (routes-general-ledger.test.ts), not by kind. */
+  const LEDGER_KEY = /\/ledger\//;
+
   it('an API key is refused on every session-only operation', async () => {
-    const sessionOnly = operations.filter((o) => accepts(o, 'session') && !accepts(o, 'apiKey'));
+    const sessionOnly = operations.filter((o) => accepts(o, 'session') && !accepts(o, 'apiKey') && !LEDGER_KEY.test(o.key));
     expect(sessionOnly.map((o) => o.key).sort()).toEqual([...AGENT_CONSENT_OPERATIONS, ...AGENT_SWITCH_OPERATIONS, ...OPERATOR_OPERATIONS, ...IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...INCOME_INVOICE_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...TEAM_CONFIRM_OPERATIONS, ...MEMBER_OPERATIONS, ...FIRM_BOOKS_OPERATIONS, ...PROJECT_PERSON_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
     for (const op of sessionOnly) {
       const res = await request(op, { authorization: `Bearer ${fullKey}` });
@@ -1267,7 +1277,7 @@ describe('authenticate() enforces each declaration', () => {
   });
 
   it('an API key is refused on every device-session-only operation (MUT-64)', async () => {
-    const deviceOnly = operations.filter((o) => accepts(o, 'deviceSession') && !accepts(o, 'apiKey'));
+    const deviceOnly = operations.filter((o) => accepts(o, 'deviceSession') && !accepts(o, 'apiKey') && !LEDGER_KEY.test(o.key));
     expect(deviceOnly.map((o) => o.key).sort()).toEqual([...DEVICE_IDENTITY_OPERATIONS, ...AGENT_SWITCH_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...INCOME_INVOICE_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...TEAM_CONFIRM_OPERATIONS, ...MEMBER_OPERATIONS, ...FIRM_BOOKS_OPERATIONS, ...PROJECT_PERSON_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
     for (const op of deviceOnly) {
       const res = await request(op, { authorization: `Bearer ${fullKey}` });

@@ -248,6 +248,7 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'Profile not found');
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
       if (result.kind === 'co_owned') throw coOwned();
+      if (result.kind === 'ledger_locked') throw new ApiError('LEDGER_CURRENCY_LOCKED', 'This profile’s books are kept in its default currency; it can’t change', { field: 'defaultCurrency' });
       if (result.kind === 'not_business') throw body.issuesInvoicesElsewhere === true ? notBusinessForElsewhere() : body.billTermDays !== undefined ? notBusinessForBills() : body.owedPricesIncludeVat !== undefined ? new ApiError('CONFLICT', 'Only a Business profile has a VAT choice', { reason: 'NOT_BUSINESS' }) : body.address !== undefined ? new ApiError('CONFLICT', 'Only a Business profile has a business address', { reason: 'NOT_BUSINESS' }) : new ApiError('CONFLICT', 'Only a Business profile answers how its customers pay', { reason: 'NOT_BUSINESS' });
       // MUT-787 (ADR-363): turning a profile into a business gives its owner the business role, as creating one does.
       if (body.type === 'BUSINESS') await store.users.markBusiness(user.id, now);

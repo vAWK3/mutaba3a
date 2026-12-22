@@ -826,6 +826,12 @@ variable "cheques" {
   default     = false
 }
 
+variable "general_ledger" {
+  description = "MUT-1280 (epic MUT-1277, ADR-564): sets GENERAL_LEDGER=true: the general ledger (chart and mappings at /v1/ledger/* and /v1/clients/{profileId}/ledger/*). Needs the mut1280 migration. false (default) = the routes answer 404 and no books open. Stays off until posting (MUT-1281/1282) and the replay (MUT-1283) are in."
+  type        = bool
+  default     = false
+}
+
 variable "accounting_export" {
   description = "MUT-1164 (epic MUT-1162): sets ACCOUNTING_EXPORT=true: the accounting-software export (the card map at /v1/profiles/{profileId}/accounting-export/*; the export itself follows with MUT-1165). Needs the mut1164 migration. false (default) = the routes answer 404. Turn on after QA with the portal ticket (MUT-1166)."
   type        = bool

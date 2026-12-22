@@ -126,7 +126,7 @@ export const HomePayloadSchema = z
     generatedAt: z.string().datetime(),
     needsYou: z.object({
       status: z.enum(['ok', 'partial']).openapi({ description: 'partial: a source failed or ran late; its cards are missing from this read.' }),
-      cards: z.array(HomeCardSchema).openapi({ description: 'Ranked. Every late client (overdue_owed) is listed; the other types are at most 3 each and 8 in all. Since 1.523.0-mut2405.' }),
+      cards: z.array(HomeCardSchema).openapi({ description: 'Ranked. Every late client (overdue_owed) is listed; the other types are at most 3 each and 8 in all. Since 1.524.0-mut2405.' }),
       overflow: z.record(z.string(), z.number().int().min(1)).openapi({ description: 'Per type, how many more there are than the cards show (the “All” link).' }),
     }),
     documents: z.object({ status: z.enum(['ok', 'error']), items: z.array(HomeDocumentSchema).max(5) }),

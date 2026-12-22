@@ -54,6 +54,7 @@ import { prismaBusinessBrand } from './prisma-business-brand.js';
 import { prismaOfficeEntries } from './prisma-office-entries.js';
 import { prismaDocumentNotes } from './prisma-document-notes.js';
 import { prismaAccountingExport } from './prisma-accounting-export.js';
+import { prismaGeneralLedger } from './prisma-general-ledger.js';
 import { applyIssuerCopy, prismaTaxIdentities, syncTaxIdentityFromIssuer, toTaxIdentity } from './prisma-tax-identities.js';
 import { businessIdentityChanged, prismaPartnerEvents } from './prisma-partner-events.js';
 import { prismaMoments } from './prisma-moments.js';
@@ -630,6 +631,10 @@ export class PrismaLedgerStore implements LedgerStore {
           // MUT-373 (OV3): under the same lock a co-owner grant takes, so a profile can't be retyped PERSONAL while shared.
           if (retype && patch.profileType === 'PERSONAL' && (await tx.membership.count({ where: { organizationId: id, role: 'OWNER' } })) > 1) {
             return { kind: 'co_owned' as const };
+          }
+          // MUT-1280: the books keep the currency they opened in (under the lock opening them takes).
+          if (patch.defaultCurrency !== undefined && patch.defaultCurrency !== current.defaultCurrency && (await tx.glBooks.findUnique({ where: { organizationId: id }, select: { organizationId: true } }))) {
+            return { kind: 'ledger_locked' as const };
           }
           // MUT-1296: refused before any write (the CHECK would refuse it anyway); a change to PERSONAL clears it.
           const elsewhere = issuesElsewhereWrite(current, patch.profileType ?? from, patch.issuesInvoicesElsewhere);
@@ -7734,6 +7739,7 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly taxIdentities = prismaTaxIdentities(() => this.prisma);
   /** MUT-1164: a business profile's accounting-export card map. */
   readonly accountingExport = prismaAccountingExport(() => this.prisma);
+  readonly generalLedger = prismaGeneralLedger(() => this.prisma);
   /** MUT-1738 (ADR-513 d3): Malafat's step-up keys and spent assertion ids. */
   readonly stepUp = prismaStepUp(() => this.prisma, auditRows);
   /** MUT-1740 (ADR-513 d5): Malafat's brand packs. */

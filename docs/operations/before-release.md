@@ -510,6 +510,7 @@ Wording draft in `landing.privacyPolicy.support` (en, ar; the website policy has
   - A rollback (`make rollback-server`) pins `receipt-ocr` to the target commit's image, or keeps the running one when that commit has none (F6). To switch reading off, set `server_ocr_enabled = false` and release: the service, queue and job are destroyed and receipts stay unread (`readStatus` untouched). `ocr_min_instances = 1` keeps one warm (about $50–70 a month) if pilots find the first read slow (R4).
   - **Rolling back to an API from before MUT-441** (one with no `/jobs/v1/receipts/read`): first switch reading off, set `server_ocr_enabled = false` and apply, or at least pause the sweep, `gcloud scheduler jobs pause receipt-read-sweep --location=europe-west1`. Otherwise the older API answers the 5-minute sweep (and any queued `receipt-reads` task) with 401/404/503 every time, Cloud Tasks retries, and the MUT-328 error alerts fire for nothing. Resume it (`gcloud scheduler jobs resume receipt-read-sweep --location=europe-west1`) once an API with MUT-441 is back.
   - Delete this item once TD-278 is measured, and record the date on MUT-441.
+- **api (MUT-1280, general ledger):** migration `20261222235000_mut1280_gl_chart` applies before the roll (additive). `general_ledger` stays false in `production.tfvars` until MUT-1281 to 1283 ship.
 
 ## web
 
