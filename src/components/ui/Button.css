@@ -59,6 +59,15 @@
   font-size: var(--text-body);
 }
 
+/* TD-124 (MUT-916): a 44px target on touch screens; a fine pointer keeps the compact 32px.
+   min-* so it holds over index.css's own .btn-sm height. */
+@media (pointer: coarse) {
+  .btn-sm {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
 /*
  * Primary Variant
  * ----------------

@@ -1035,11 +1035,6 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
 
 /* Design 8A: the row action column stays pinned at the inline end (left in RTL) while the table scrolls. */
 .hp-table-wrapper .hp-sticky-end { position: sticky; inset-inline-end: 0; background: var(--surface); border-inline-start: 1px solid var(--border); }
-/* Design 10A: a 44px row action on touch screens; desktop rows keep the compact 32px button. */
-@media (pointer: coarse) {
-  .hp-row-action.btn-sm { height: 44px; padding-inline: var(--space-4); }
-}
-
 /* ---------- Profile management (MUT-183) ---------- */
 
 /* ---------- The You page (MUT-425, epic MUT-423 round 4 variation 3) ---------- */
