@@ -20,6 +20,19 @@ export function describeCollectionsStoreContract(name: string, makeStore: () => 
   }
 
   describe(`${name} collections store (MUT-2322)`, () => {
+    it('homeDismissals (MUT-2341): one row per profile, person and item; put replaces; remove says whether there was one', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      expect(await store.homeDismissals.listOf(w.org, w.user.id)).toEqual([]);
+      await store.homeDismissals.put({ organizationId: w.org, userId: w.user.id, item: 'collection_steps_due', until: '2026-11-07', at: at(1) });
+      await store.homeDismissals.put({ organizationId: w.org, userId: w.user.id, item: 'collection_steps_due', until: '2026-11-08', at: at(2) });
+      expect(await store.homeDismissals.listOf(w.org, w.user.id)).toEqual([{ item: 'collection_steps_due', until: '2026-11-08' }]);
+      const other = await world(store);
+      expect(await store.homeDismissals.listOf(w.org, other.user.id)).toEqual([]);
+      expect(await store.homeDismissals.remove(w.org, w.user.id, 'collection_steps_due')).toBe(true);
+      expect(await store.homeDismissals.remove(w.org, w.user.id, 'collection_steps_due')).toBe(false);
+    });
+
     it('customers.setCollectionLevel and the policy’s defaultLevel (MUT-2338): kept, without moving the customer’s version', async () => {
       const store = await makeStore();
       const w = await world(store);

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.515.0-mut2338
+  version: 1.516.0-mut2341
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -5792,6 +5792,7 @@ components:
             - to_issue
             - overdue_owed
             - collection_step_due
+            - collection_steps_due
             - collection_case_ready
             - needs_receipt
             - cheque_to_clear
@@ -5848,7 +5849,12 @@ components:
         count:
           type: integer
           minimum: 0
-          description: How many, where the object is plural (expenses needing a receipt, findings, items asked for, Owed late).
+          description: How many, where the object is plural (expenses needing a receipt, findings, items asked for, Owed late, reminders to send).
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/HomeCollectionStep"
+          description: "MUT-2341: `collection_steps_due` only: one row per customer and currency, oldest due first, at most the policy’s daily cap. Never an amount."
         target:
           type: object
           properties:
@@ -5879,6 +5885,61 @@ components:
         - rank
         - urgency
         - target
+    HomeCollectionStep:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        currency:
+          $ref: "#/components/schemas/Currency"
+        stage:
+          type: string
+          enum:
+            - friendly
+            - firm
+            - final
+            - prelegal
+        dueOn:
+          type: string
+          format: date
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        level:
+          type: string
+          enum:
+            - REMINDERS
+            - ESCALATE
+        stages:
+          type: array
+          items:
+            type: string
+            enum:
+              - friendly
+              - firm
+              - final
+              - prelegal
+          description: "The stages the level runs: the row’s track."
+        sent:
+          type: array
+          items:
+            type: string
+            enum:
+              - friendly
+              - firm
+              - final
+              - prelegal
+          description: Those already sent.
+      required:
+        - customerId
+        - name
+        - currency
+        - stage
+        - dueOn
+        - level
+        - stages
+        - sent
     HomeDocument:
       type: object
       properties:
@@ -6111,6 +6172,29 @@ components:
           format: uuid
       required:
         - customerId
+    HomeDismissal:
+      type: object
+      properties:
+        item:
+          type: string
+          enum:
+            - collection_steps_due
+        until:
+          type: string
+          format: date
+          pattern: ^\d{4}-\d{2}-\d{2}$
+      required:
+        - item
+        - until
+    HomeDismissalRequest:
+      type: object
+      properties:
+        item:
+          type: string
+          enum:
+            - collection_steps_due
+      required:
+        - item
     NotificationList:
       type: object
       properties:
@@ -54167,7 +54251,7 @@ paths:
       tags:
         - Home
       summary: "The business Home: what needs the person, the newest documents and the accountant (MUT-2043)"
-      description: "BUSINESS_HOME only (404 off). Needs you: up to 8 cards, ranked overdue → due (within 7 days) → open → nudge, then by days late or soonest, then a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, collection_step_due, collection_case_ready, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type, the rest counted in `overflow`; nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. `statements` is null where statements are off. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`."
+      description: "BUSINESS_HOME only (404 off). Needs you: up to 8 cards, ranked overdue → due (within 7 days) → open → nudge, then by days late or soonest, then a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, collection_steps_due (one card with a row per due reminder; it replaced collection_step_due, which is no longer sent; absent while the caller dismissed it, POST …/home/dismissals), collection_case_ready, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type, the rest counted in `overflow`; nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. `statements` is null where statements are off. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`."
       security:
         - session: []
         - deviceSession: []
@@ -54236,6 +54320,97 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: BUSINESS_HOME off, no such profile for you, or no such customer on it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason NOT_BUSINESS_PROFILE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/home/dismissals:
+    post:
+      tags:
+        - Home
+      summary: Put a Home item away until tomorrow (MUT-2341)
+      description: "For the caller on this profile, on every device: GET …/home leaves the item out until `until` (tomorrow in the profile’s zone), steps falling due meanwhile included. Others on the profile still see it. Idempotent. Same access as GET …/home."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HomeDismissalRequest"
+      responses:
+        "200":
+          description: Dismissed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeDismissal"
+        "403":
+          description: "ROLE_NOT_PERMITTED: a submitter, or an accountant without a membership"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: BUSINESS_HOME or COLLECTIONS off, or no such profile for you
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason NOT_BUSINESS_PROFILE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/home/dismissals/{item}:
+    delete:
+      tags:
+        - Home
+      summary: Undo a Home dismissal (MUT-2341)
+      description: The item is back on the next GET …/home. Idempotent. Same access as GET …/home.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            enum:
+              - collection_steps_due
+          required: true
+          name: item
+          in: path
+      responses:
+        "204":
+          description: Undone
+        "403":
+          description: "ROLE_NOT_PERMITTED: a submitter, or an accountant without a membership"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: BUSINESS_HOME or COLLECTIONS off, or no such profile for you
           content:
             application/json:
               schema:

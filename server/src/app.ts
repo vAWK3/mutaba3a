@@ -1009,7 +1009,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.515.0-mut2338';
+export const API_VERSION = '1.516.0-mut2341';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1490,7 +1490,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-603 (ADR-382, ADR-383): the owner's rhythm, period status, soft asks and reminder preferences.
   app.route('/', reportingRhythmRoutes({ store }));
   // MUT-2043 (ADR-630): the phone's business Home (BUSINESS_HOME; the route answers 404 while it is off).
-  app.route('/', profileHomeRoutes({ store }));
+  app.route('/', profileHomeRoutes({ store, events: deps.serverEvents ?? loggedServerEvents(deps.logger) }));
   // MUT-2083 (ADR-631): the bell's list and read mark (BUSINESS_HOME; 404 while it is off).
   app.route('/', notificationRoutes({ store }));
   app.route('/', periodStatusRoutes({ store, vatDetailed: deps.vatDetailedReport ?? false, ...(deps.reminders ? { reminders: deps.reminders } : {}) }));

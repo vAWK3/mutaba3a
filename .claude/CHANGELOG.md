@@ -6,6 +6,11 @@
 - API 1.514.0-mut2314. No migration. OpenAPI changes only its version.
 - Files: `server/src/{config,index,app,app-shell}.ts`, `server/src/auth/middleware.ts`, `server/src/routes/me.ts`, `server/infrastructure/terraform/{main.tf,variables.tf,production.tfvars.example}`, `server/openapi/openapi.yaml`, `docs/analytics/events.json`, `docs/operations/before-release.md`, `.claude/DECISIONS.md`; tests `server/src/__tests__/routes-me-one-profile.test.ts`, `scripts/__tests__/analytics-taxonomy.test.ts`.
 
+## 2026-12-22 - Server (MUT-2341, epic MUT-2321, ADR-725): one Reminders to send card on Home, dismissable until tomorrow (dark behind COLLECTIONS)
+- Why: Basel's layout answer: due steps are one To-do item the person can put away for the day, the same on phone and portal.
+- Server: `GET …/home` sends one `collection_steps_due` card (`items[]`, `count`, cap 5) instead of a `collection_step_due` card per customer; `POST /v1/profiles/{id}/home/dismissals` and `DELETE …/dismissals/{item}`; `home_dismissals` (migration `20261222210000_mut2341_home_dismissals`, additive, in the purge catalog); `collectionsDueToday` for the daily push.
+- API 1.516.0-mut2341; analytics 2.226.0 (`home_item_dismissed`, `home_item_undismissed`).
+
 ## 2026-12-22 - Server (MUT-2338, epic MUT-2321, ADR-725): per-customer collection level (dark behind COLLECTIONS)
 - Why: the owner chooses per customer whether to only remind or to escalate (Basel, 2026-12-22).
 - Server: `customers.collectionLevel` and `collection_policies.defaultLevel` (migration `20261222200000_mut2338_collection_level`, additive); IL default `REMINDERS` (data; inbox `mut-2338-1222105218` open). `REMINDERS` runs friendly and firm only and has no collection file. `PUT /v1/customers/{id}/collections/level`; `…/start` takes optional `level`; reads carry `level`, `levelSource`, `levelEditable`, `stages`, `sent`. Audit `collections.level_changed`.

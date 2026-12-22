@@ -278,6 +278,7 @@ model Organization {
   payMethodSet          PayMethodSet?
   /// MUT-2322: the profile's own collection policy (no row = the pack's defaults).
   collectionPolicy      CollectionPolicy?
+  homeDismissals        HomeDismissal[]
   /// MUT-1443 (ADR-493): cheques received and paid with.
   cheques               Cheque[]
   chequeIntakes         ChequeIntake[]
@@ -705,6 +706,7 @@ model User {
   /// MUT-1224 (ADR-441): the person's moments ledger (shown, answered, sent, opened, goal, suppressed).
   momentEvents                 MomentEvent[]
   notificationEvents           NotificationEvent[]
+  homeDismissals               HomeDismissal[]
   /// MUT-1060 (ADR-432): who asked for a books-check run, dismissed or applied a finding (SET NULL when they go).
   booksCheckRunsRequested      BooksCheckRun[]           @relation("BooksCheckRunRequestedBy")
   booksCheckFindingsApplied    BooksCheckFinding[]       @relation("BooksCheckFindingAppliedBy")
@@ -6767,4 +6769,19 @@ model BarmajiyatIdentity {
   linkedAt DateTime
 
   @@map("barmajiyat_identities")
+}
+
+/// MUT-2341 (epic MUT-2321): a Home item a person put away until `until` (the profile's day), on every device.
+model HomeDismissal {
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String       @db.Uuid
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  item           String       @db.VarChar(40)
+  until          String       @db.VarChar(10)
+  updatedAt      DateTime
+
+  @@id([organizationId, userId, item])
+  @@index([userId])
+  @@map("home_dismissals")
 }

@@ -407,6 +407,8 @@ export const STORE_ACCESS: StoreAccess = {
    * MUT-2322 (epic MUT-2321): Collections is customer data: the policy and the sequences are written by the people the
    * routes allow (owners, co-owners, bookkeepers); accountants read. The daily sweep writes on the raw store.
    */
+  // MUT-2341: the person's own dismissals on a profile's Home (a preference, not a record; the routes are session-only).
+  homeDismissals: { listOf: 'sessionOnly', put: 'sessionOnly', remove: 'sessionOnly' },
   collectionPolicies: { get: 'read', put: { write: 'customers' }, autoStartProfiles: 'operator' },
   collectionSequences: { start: { write: 'customers' }, get: 'read', openOf: 'read', latestOf: 'read', update: { write: 'customers' }, list: 'read', listOpen: 'operator' },
   /**

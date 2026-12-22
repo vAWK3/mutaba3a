@@ -1,3 +1,4 @@
+import type { HomeDismissalRepository } from '../home/dismissals.js';
 import { PAYING_SUBSCRIPTION_STATUSES, sanitizeSiteAcquisition } from '../analytics/site-acquisition.js';
 import { prismaCaseEvidence, prismaCollectionCases } from './prisma-collection-cases.js';
 import { storageKey } from '../attachments/rules.js';
@@ -4782,6 +4783,15 @@ export class PrismaLedgerStore implements LedgerStore {
       const rows = await this.prisma.customerReminder.findMany({ where: { organizationId, customerId: { in: [...customerIds] } }, select: { customerId: true, remindedAt: true } });
       return new Map(rows.map((r) => [r.customerId, r.remindedAt]));
     },
+  };
+
+  /** MUT-2341: `home_dismissals`, one row per profile, person and item. */
+  readonly homeDismissals: HomeDismissalRepository = {
+    listOf: (organizationId, userId) => this.prisma.homeDismissal.findMany({ where: { organizationId, userId }, select: { item: true, until: true } }),
+    put: async ({ organizationId, userId, item, until, at }) => {
+      await this.prisma.homeDismissal.upsert({ where: { organizationId_userId_item: { organizationId, userId, item } }, create: { organizationId, userId, item, until, updatedAt: at }, update: { until, updatedAt: at } });
+    },
+    remove: async (organizationId, userId, item) => (await this.prisma.homeDismissal.deleteMany({ where: { organizationId, userId, item } })).count > 0,
   };
 
   /** MUT-2322 (epic MUT-2321): `collection_policies`, one optional row per profile, versioned. */

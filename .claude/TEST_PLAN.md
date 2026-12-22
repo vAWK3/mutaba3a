@@ -7089,3 +7089,6 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 
 ## Collection level (MUT-2338)
 - `collections/__tests__/engine.test.ts` (both levels, lower mid-run, raise), `__tests__/routes-collections.test.ts` ("the customer’s level": default, set, start with level, access, flag off), `store-contract-collections.ts` (memory + Postgres). No recorded flow: MUT-2324 / MUT-2325.
+
+## Reminders to send and dismissals (MUT-2341)
+- `__tests__/routes-collections.test.ts` (grouped card and cap, dismiss, undo, next day, other person, access, `collectionsDueToday`), `store-contract-collections.ts` (`homeDismissals`, memory + Postgres). No recorded flow: MUT-2324 / MUT-2325.

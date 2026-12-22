@@ -1,5 +1,5 @@
 {
-  "version": "2.225.0",
+  "version": "2.226.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -3082,7 +3082,7 @@
       "emitters": ["ios", "android"],
       "description": "MUT-2043 (contract 2.172.0): a Needs you card was on screen, once per card id per day (not per render).",
       "properties": {
-        "type": { "type": "enum", "values": ["vat_period_due", "accountant_request", "business_details_missing", "to_issue", "overdue_owed", "collection_step_due", "collection_case_ready", "needs_receipt", "cheque_to_clear", "cheque_received_to_clear", "bill_due", "books_check"], "description": "The card's type. MUT-2322 (contract 2.221.0): collection_step_due; MUT-2323 (2.222.0): collection_case_ready; both behind COLLECTIONS." },
+        "type": { "type": "enum", "values": ["vat_period_due", "accountant_request", "business_details_missing", "to_issue", "overdue_owed", "collection_step_due", "collection_steps_due", "collection_case_ready", "needs_receipt", "cheque_to_clear", "cheque_received_to_clear", "bill_due", "books_check"], "description": "The card's type. MUT-2322 (contract 2.221.0): collection_step_due; MUT-2323 (2.222.0): collection_case_ready; both behind COLLECTIONS. MUT-2341 (2.226.0): collection_steps_due, one card for every due step, replaces collection_step_due." },
         "rank": { "type": "integer", "description": "Its position in Needs you, from 1." }
       }
     },
@@ -3090,7 +3090,7 @@
       "emitters": ["ios", "android"],
       "description": "MUT-2043 (contract 2.172.0): the person acted on a Needs you card (its button or the card). Never a name, number or amount.",
       "properties": {
-        "type": { "type": "enum", "values": ["vat_period_due", "accountant_request", "business_details_missing", "to_issue", "overdue_owed", "collection_step_due", "collection_case_ready", "needs_receipt", "cheque_to_clear", "cheque_received_to_clear", "bill_due", "books_check"], "description": "The card's type. MUT-2322 (contract 2.221.0): collection_step_due; MUT-2323 (2.222.0): collection_case_ready; both behind COLLECTIONS." },
+        "type": { "type": "enum", "values": ["vat_period_due", "accountant_request", "business_details_missing", "to_issue", "overdue_owed", "collection_step_due", "collection_steps_due", "collection_case_ready", "needs_receipt", "cheque_to_clear", "cheque_received_to_clear", "bill_due", "books_check"], "description": "The card's type. MUT-2322 (contract 2.221.0): collection_step_due; MUT-2323 (2.222.0): collection_case_ready; both behind COLLECTIONS. MUT-2341 (2.226.0): collection_steps_due, one card for every due step, replaces collection_step_due." },
         "rank": { "type": "integer", "description": "Its position in Needs you, from 1." }
       }
     },
@@ -3438,6 +3438,21 @@
       "properties": {
         "level": { "type": "enum", "values": ["reminders", "escalate"], "description": "Reminders only, or through the final and pre-legal notices." },
         "source": { "type": "enum", "values": ["page", "start"], "description": "Set on its own, or while starting a collection." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "home_item_dismissed": {
+      "description": "MUT-2341 (contract 2.226.0): a person put a Home item away until tomorrow.",
+      "properties": {
+        "item": { "type": "enum", "values": ["collection_steps_due"], "description": "The item." },
+        "count_bucket": { "type": "enum", "values": ["none", "one", "two_to_five", "six_to_twenty", "over_twenty"], "description": "How many reminders it showed, bucketed." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "home_item_undismissed": {
+      "description": "MUT-2341 (contract 2.226.0): a person undid a Home dismissal.",
+      "properties": {
+        "item": { "type": "enum", "values": ["collection_steps_due"], "description": "The item." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },
