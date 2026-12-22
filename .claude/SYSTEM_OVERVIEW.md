@@ -924,3 +924,6 @@ Books of record for a business profile, for accountants only. This step holds th
 
 ## MUT-1281 — General ledger: journal and posting engine (2026-12-23, ADR-564, dark behind `GENERAL_LEDGER`)
 `general-ledger/engine.ts` `syncSources` compares what a record's rule proposes with its live entry and posts the difference; both stores run it (`repositories/{prisma,memory}-gl-journal.ts`). Entries are INSERT-only, balanced and gap-free by database triggers and a counter. Accountants read them at `…/ledger/entries`. The rules are MUT-1282's.
+
+## MUT-1282 — General ledger: posting rules (2026-12-23, ADR-564, dark behind `GENERAL_LEDGER`)
+Every money record has a rule in `general-ledger/rules/`, over one record reader (`general-ledger/sources.ts`) both stores answer. On Postgres the store writes through `withPosting` (`repositories/prisma-gl-posting.ts`), which posts what a transaction wrote before it commits; tests use `enableMemoryPosting`. A profile without books costs one indexed read per money write; with the flag off the client is not wrapped.

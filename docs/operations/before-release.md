@@ -512,6 +512,7 @@ Wording draft in `landing.privacyPolicy.support` (en, ar; the website policy has
   - Delete this item once TD-278 is measured, and record the date on MUT-441.
 - **api (MUT-1280, general ledger):** migration `20261222235000_mut1280_gl_chart` applies before the roll (additive). `general_ledger` stays false in `production.tfvars` until MUT-1281 to 1283 ship.
 - **api (MUT-1281, general ledger):** migration `20261223003000_mut1281_gl_journal` applies before the roll (additive: three tables, two functions, four triggers).
+- **api (MUT-1282, general ledger):** no migration. Before the first books open, the server needs a stored exchange rate near each foreign record's date (`fx_daily_rates` fills only from the books check today); without one the record is left out of the books and logged `gl_no_rate`.
 
 ## web
 

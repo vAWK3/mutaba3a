@@ -7152,3 +7152,6 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 
 ## General ledger: journal and posting engine (MUT-1281)
 - `general-ledger/__tests__/fx.test.ts` (cross rates, BOI, stale), `repositories/__tests__/store-contract-gl-journal.ts` (memory and Postgres: post, reverse, re-post, closed month, currency and dependents, listing), `store-prisma-gl-journal.test.ts` (triggers, 20 parallel numbers with a rollback, one entry under a race, rollback on a closed month, purge), `routes-general-ledger.test.ts` (the journal routes).
+
+## General ledger: posting rules (MUT-1282)
+- `repositories/__tests__/store-contract-gl-posting.ts` (memory and Postgres): each record's lines, edit, delete, approve, reject, reverse; exchange gain and loss; cheques; documents 320, 305 + 400, 330 kept and refunded, a receipt's 305; closed month; a month of every record in two currencies balances and the control accounts equal what is open. `general-ledger/__tests__/wiring.test.ts`: no money table without a rule or a reason, no raw SQL behind the client. `__tests__/routes-gl-posting.test.ts`: the phone's write paths, and the same answers with and without books.
