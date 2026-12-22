@@ -75898,6 +75898,7 @@ export interface components {
         SetupLinkClaimCodeResponse: {
             /** @enum {boolean} */
             ok: true;
+            marketingEmail: boolean | null;
         };
         SetupLinkClaimCodeRequest: {
             token: string;
@@ -75935,6 +75936,7 @@ export interface components {
             recoveryCode?: string;
             claimCode?: string;
             business?: boolean;
+            marketingEmail?: boolean;
         };
         SelfServiceDoors: {
             signup: boolean;

@@ -1,3 +1,10 @@
+## 2026-12-22 - Server (MUT-2377, epic MUT-2316, ADR-728): the client's own marketing answer on the setup page
+- Why: Basel's pick on MUT-2337 (A + C): the accountant sets the box, the client answers for themselves when they claim, and theirs is what counts.
+- Server: `POST /v1/account-setup/claim-code` answers `marketingEmail` (on record, or null) once the code is right; the check never says it. `POST /v1/account-setup` takes `marketingEmail` on an accountant's link and records it in the redeem's transaction, source `setup_page`; absent keeps what is on record; other links ignore it.
+- `replacesAnswer`: the person's own answer also replaces a pilot grant's when the choice is the same.
+- API 1.519.0-mut2377; analytics 2.230.0. No migration.
+- Files: `server/src/consent/{rules,marketing-email}.ts`, `server/src/routes/account-setup.ts`, `server/src/repositories/{ports,prisma,memory}.ts`, `server/src/schemas.ts`; tests `provisioned-marketing-mut2375.test.ts`, `signup-consent-mut2318.test.ts`, `store-contract-account-setup.ts`.
+
 ## 2026-12-22 - Collections portal follow-up (MUT-2324)
 - Level change also morphs the track and hides the file at once; chase card state tests; the 13 glossary rows are in `docs/i18n/glossary.json` too.
 

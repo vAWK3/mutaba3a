@@ -34,7 +34,7 @@ import { twoFactorRequired, type TwoFactorFlow } from '../auth/two-factor-flow.j
 import { staleTerms, termsAcceptanceOf, termsAcceptedAudit, termsAcceptedEvent } from '../terms-acceptance.js';
 import { draftForSignupLink, PARTNER_PROGRAM_OFF, type PartnerProgramConfig } from '../partners/program.js';
 import { businessTrialStarted, type TrialEvents } from '../billing/trial-events.js';
-import { emitMarketingEmailChanged, marketingEmailRow } from '../consent/marketing-email.js';
+import { emitMarketingEmailChanged, MARKETING_EMAIL_ID, marketingEmailRow } from '../consent/marketing-email.js';
 
 /**
  * The two public routes a setup link reaches (MUT-235, ADR-088). MUT-366: a
@@ -193,7 +193,9 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
       const claim = await claimOfLink(store, found.link);
       if (!claim) throw new ApiError('CONFLICT', 'This link needs no code', { reason: 'NO_CLAIM_CODE' });
       await verifyClaimWithLog(found.person, claim, body.claimCode);
-      return c.json({ ok: true as const }, 200);
+      // MUT-2377 (ADR-728): what is on record about marketing email, for the page's box; only once the code is right.
+      const onRecord = (await store.consents.answersOf(found.person.id)).find((a) => a.consentId === MARKETING_EMAIL_ID);
+      return c.json({ ok: true as const, marketingEmail: onRecord ? onRecord.choice === 'yes' : null }, 200);
     },
   );
 
@@ -301,7 +303,7 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
     return grant ? [grantAudit(grant, 'accountant.customer_claimed', person.id, c.get('requestId'))] : [];
   }
 
-  type RedeemBody = { token: string; password: string; claimCode?: string | undefined; challengeToken?: string | undefined; code?: string | undefined; recoveryCode?: string | undefined; termsLocale?: 'en' | 'ar' | 'he' | undefined; clientRelease?: string | undefined; displayName?: string | undefined; defaultCurrency?: string | undefined; timezone?: string | undefined; business?: boolean | undefined };
+  type RedeemBody = { token: string; password: string; claimCode?: string | undefined; challengeToken?: string | undefined; code?: string | undefined; recoveryCode?: string | undefined; marketingEmail?: boolean | undefined; termsLocale?: 'en' | 'ar' | 'he' | undefined; clientRelease?: string | undefined; displayName?: string | undefined; defaultCurrency?: string | undefined; timezone?: string | undefined; business?: boolean | undefined };
   /** MUT-367 (D22): the account's status after the redeem; PENDING_REVIEW signs in to 403 ACCOUNT_UNDER_REVIEW. */
   type Redeemed = { email: string; status: 'ACTIVE' | 'PENDING_REVIEW'; referred?: boolean };
   const redeemedStatus = (status: UserRecord['status']): Redeemed['status'] => (status === 'PENDING_REVIEW' ? 'PENDING_REVIEW' : 'ACTIVE');
@@ -323,8 +325,11 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
     const termsAudit = await termsAcceptedAudit(store, person, acceptance, c.get('requestId'));
     // A fresh instant after the slow hash: the expiry check and passwordChangedAt must not predate a sign-in that ran meanwhile.
     const at = c.get('now')();
-    const redeemed = await store.accountSetup.redeem({ tokenDigest, passwordHash, at, audit, terms: acceptance, termsAudit });
+    // MUT-2377 (ADR-728): the person's own marketing answer, on an accountant's link only; absent keeps what is on record.
+    const marketing = claim && body.marketingEmail !== undefined ? { on: body.marketingEmail, source: 'setup_page' as const, surface: 'portal' as const, at } : null;
+    const redeemed = await store.accountSetup.redeem({ tokenDigest, passwordHash, at, audit, terms: acceptance, termsAudit, consentChange: marketing ? marketingEmailRow(marketing) : null });
     if (!redeemed) throw unusable(await stateAfterLosing(body.token, at));
+    if (marketing && redeemed.consentChanged) emitMarketingEmailChanged(options.serverEvents, marketing);
     twoFactor.log(c, 'password.reset', person.id, { outcome: link.purpose });
     if (claim) await verifiedAddressToStripe(person.id, redeemed.email);
     // The database lockout is cleared by the redeem; the in-process sign-in throttle is cleared here, so the sign-in that follows works.
