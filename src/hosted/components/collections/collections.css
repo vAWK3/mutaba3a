@@ -26,9 +26,14 @@
 .hp-coll-fold { display: inline-flex; align-items: center; gap: 6px; min-block-size: 44px; background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--text); cursor: pointer; }
 .hp-coll-stepper { display: inline-flex; align-items: center; gap: var(--space-2, 8px); }
 .hp-coll-drop { display: block; border: 1px dashed var(--border); border-radius: var(--radius-md, 12px); padding: var(--space-4, 16px); text-align: center; }
-.hp-coll-todo { display: flex; flex-direction: column; gap: var(--space-2, 8px); }
+.hp-coll-todo { position: relative; display: flex; flex-direction: column; gap: var(--space-2, 8px); }
+.hp-coll-todo > .hp-coll-head { min-block-size: 44px; padding-inline-end: 44px; }
 .hp-coll-row-open { display: flex; flex: 1; min-width: 0; align-items: center; gap: var(--space-3, 12px); background: none; border: 0; padding: 0; min-block-size: 44px; font: inherit; color: inherit; text-align: start; cursor: pointer; }
-.hp-coll-x { min-inline-size: 44px; min-block-size: 44px; }
+.hp-coll-x { position: absolute; inset-block-start: var(--space-3, 12px); inset-inline-end: var(--space-3, 12px); min-inline-size: 44px; min-block-size: 44px; }
+.hp-coll-todo > .hp-coll-x { border-block-start: 0; }
+/* The row leaving and the rows gliding up stay inside the item (rowExit). */
+.hp-coll-todo { overflow: hidden; }
+.hp-coll-card .btn > span { display: inline-flex; align-items: center; gap: var(--space-1, 4px); }
 .hp-coll-fade { animation: hp-coll-in 150ms linear; }
 @keyframes hp-coll-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {

@@ -1,5 +1,6 @@
 {
   "common": {
+    "back": "Back",
     "dateField": {
       "between": "Between {min} and {max}",
       "onOrAfter": "{min} or later",

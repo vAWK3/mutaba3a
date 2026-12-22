@@ -45,6 +45,7 @@ import type { CustomerRecord, CustomerReminderLogRecord, LedgerStore, Organizati
 import { CurrencySchema, CustomerIdParamSchema, IfMatchHeaderSchema, IsoDateSchema } from '../schemas.js';
 import { ifMatch } from '../if-match.js';
 import { conflictResponse, errorResponses, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
+import { idempotentWhenKeyed } from '../idempotency.js';
 
 /**
  * MUT-2322 (epic MUT-2321): Collections over the API. A profile's policy; a sequence per customer and currency (start,
@@ -706,8 +707,9 @@ export function collectionRoutes(options: CollectionRouteOptions): OpenAPIHono<A
       path: '/v1/customers/{customerId}/collections/{currency}/stop',
       tags: ['Collections'],
       summary: 'Stop chasing a customer in one currency (MUT-2322)',
-      description: 'Ends the sequence (STOPPED); a new one can be started later. 404 NO_SEQUENCE; 409 VERSION_MISMATCH. Owners, co-owners and bookkeepers.',
+      description: 'Ends the sequence (STOPPED); a new one can be started later. 404 NO_SEQUENCE; 409 VERSION_MISMATCH. Owners, co-owners and bookkeepers. Send an optional `Idempotency-Key` to make a retry safe (MUT-2389): the same key and body replays the first answer and writes nothing; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED.',
       security: SESSION_ONLY,
+      middleware: [idempotentWhenKeyed(store, 'collections.stop')] as const,
       request: { params: CurrencyParamSchema, headers: IfMatchOptionalSchema },
       responses: sequenceResponses,
     }),
@@ -732,8 +734,9 @@ export function collectionRoutes(options: CollectionRouteOptions): OpenAPIHono<A
       path: '/v1/customers/{customerId}/contact-attempts',
       tags: ['Collections'],
       summary: 'Log a call, a meeting or a letter with a late customer (MUT-2322)',
-      description: `One contact-log row (who, when, channel, currency; never what was said). Today’s contact, while a step is due, counts as that step (or the one named in \`stage\`, which must be the next: 409 STAGE_NOT_NEXT). \`promisedOn\` pauses the active sequence until that day. Undo today’s through POST /v1/customer-reminders/{reminderId}/undo within 10 seconds. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers.`,
+      description: `One contact-log row (who, when, channel, currency; never what was said). Today’s contact, while a step is due, counts as that step (or the one named in \`stage\`, which must be the next: 409 STAGE_NOT_NEXT). \`promisedOn\` pauses the active sequence until that day. Undo today’s through POST /v1/customer-reminders/{reminderId}/undo within 10 seconds. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers. Send an optional \`Idempotency-Key\` to make a retry safe (MUT-2389): the same key and body replays the first answer and writes nothing; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED.`,
       security: SESSION_ONLY,
+      middleware: [idempotentWhenKeyed(store, 'collections.contact_attempt')] as const,
       request: { params: CustomerIdParamSchema, body: jsonBody(ContactAttemptSchema) },
       responses: { 201: { description: 'Logged', content: { 'application/json': { schema: ContactRecordedSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
@@ -852,8 +855,9 @@ export function collectionRoutes(options: CollectionRouteOptions): OpenAPIHono<A
       path: '/v1/customers/{customerId}/collections/{currency}/case/act',
       tags: ['Collections'],
       summary: 'Take a collection file further: chasing ends (MUT-2323)',
-      description: 'Records that the owner took it to a lawyer or the court; the open sequence ends (CASE). Reopen = start a new sequence. 409 NOTHING_OVERDUE. 404 CASE_NOT_AVAILABLE where the country has no collection file. Owners and co-owners (403 ROLE_NOT_PERMITTED).',
+      description: 'Records that the owner took it to a lawyer or the court; the open sequence ends (CASE). Reopen = start a new sequence. 409 NOTHING_OVERDUE. 404 CASE_NOT_AVAILABLE where the country has no collection file. Owners and co-owners (403 ROLE_NOT_PERMITTED). Send an optional `Idempotency-Key` to make a retry safe (MUT-2389): the same key and body replays the first answer and writes nothing; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED.',
       security: SESSION_ONLY,
+      middleware: [idempotentWhenKeyed(store, 'collections.case_act')] as const,
       request: { params: CurrencyParamSchema },
       responses: caseResponses,
     }),

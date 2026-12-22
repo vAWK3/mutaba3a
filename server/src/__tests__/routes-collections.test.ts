@@ -255,6 +255,42 @@ describe('Collections: sequences (MUT-2322)', () => {
     expect(cards.find((c) => c.type === 'collection_steps_due')!.items).toHaveLength(5);
   });
 
+  it('MUT-2389: a replayed write under one Idempotency-Key writes once; without a key nothing changes', async () => {
+    const h = harness();
+    const w = await world(h);
+    await w.invoice();
+    await w.post(`${w.seq}/start`, {});
+    const contacts = async () => (await read(await w.get(`/v1/customers/${w.customerId}/collections`))).currencies[0].attempts as number;
+    const attempts = `/v1/customers/${w.customerId}/contact-attempts`;
+    const reminders = `/v1/customers/${w.customerId}/reminders`;
+    for (const [path, body, other] of [
+      [attempts, { currency: 'ILS', channel: 'phone_call' }, { currency: 'ILS', channel: 'in_person' }],
+      [reminders, { currency: 'ILS', channel: 'whatsapp' }, { currency: 'ILS', channel: 'email' }],
+    ] as const) {
+      const before = await contacts();
+      const key = { 'idempotency-key': `outbox-${before}-0001` };
+      const first = await w.post(path, body, key);
+      expect(first.status).toBe(201);
+      const again = await w.post(path, body, key);
+      expect(again.status).toBe(201);
+      expect(await read(again)).toEqual(await read(first));
+      expect(await contacts()).toBe(before + 1);
+      expect(await reasonOf(await w.post(path, other, key))).toMatchObject({ status: 422 });
+    }
+    // No header: each request writes, as before.
+    const before = await contacts();
+    const bare = () => h.app.request(attempts, json({ currency: 'ILS', channel: 'phone_call' }, w.on));
+    expect((await bare()).status).toBe(201);
+    expect((await bare()).status).toBe(201);
+    expect(await contacts()).toBe(before + 2);
+    // A replayed stop does not end a run started again in between.
+    const stopKey = { 'idempotency-key': 'outbox-stop-0001' };
+    expect((await w.post(`${w.seq}/stop`, {}, stopKey)).status).toBe(200);
+    expect((await w.post(`${w.seq}/start`, {})).status).toBe(201);
+    expect((await w.post(`${w.seq}/stop`, {}, stopKey)).status).toBe(200);
+    expect((await read(await w.get('/v1/collections?state=active'))).items).toHaveLength(1);
+  });
+
   it('is dark while off (404, no feature, no job), needs customer reminders, and is for business profiles only', async () => {
     const off = harness({ on: false });
     const w = await world(off);

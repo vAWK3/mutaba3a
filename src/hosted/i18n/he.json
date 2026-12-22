@@ -1,5 +1,6 @@
 {
   "common": {
+    "back": "חזרה",
     "dateField": {
       "between": "בין {min} ל־{max}",
       "onOrAfter": "{min} ואילך",

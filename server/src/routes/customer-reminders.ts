@@ -30,6 +30,7 @@ import { collectionsOn } from '../collections/flag.js';
 import { effectivePolicyOf } from '../collections/policy.js';
 import { COLLECTION_STAGES } from '../collections/records.js';
 import { stepOfSend } from '../collections/steps.js';
+import { idempotentWhenKeyed } from '../idempotency.js';
 
 /**
  * MUT-2006 (epic MUT-2005, amends ADR-630 d7): remind a customer about overdue amounts. A draft (the overdue items in one
@@ -220,8 +221,9 @@ export function customerReminderRoutes(options: CustomerReminderRouteOptions): O
       tags: ['Customers'],
       summary: 'Record that the person reminded a customer (MUT-2006)',
       description:
-        'Writes one dated history row (who, when, channel, currency, the Owed listed, the message language) and moves the customer’s latest reminder, which Home’s 3-day hide reads. Never the message. MUT-2275: with HOW_TO_PAY, `payMethodIds` (this send’s ticks; null or absent follows the customer, then the business) and the message language are stored on the live link with a 60-day window, and Undo puts the link back; 422 PAY_METHOD_UNKNOWN, 409 BANK_SHARE_NOT_CONFIRMED for a bad tick. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off.',
+        'Writes one dated history row (who, when, channel, currency, the Owed listed, the message language) and moves the customer’s latest reminder, which Home’s 3-day hide reads. Never the message. MUT-2275: with HOW_TO_PAY, `payMethodIds` (this send’s ticks; null or absent follows the customer, then the business) and the message language are stored on the live link with a 60-day window, and Undo puts the link back; 422 PAY_METHOD_UNKNOWN, 409 BANK_SHARE_NOT_CONFIRMED for a bad tick. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers; 404 while CUSTOMER_REMINDERS is off. Send an optional `Idempotency-Key` to make a retry safe (MUT-2389): the same key and body replays the first answer and writes nothing; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED.',
       security: SESSION_ONLY,
+      middleware: [idempotentWhenKeyed(store, 'customer_reminders.record')] as const,
       request: { params: CustomerIdParamSchema, body: jsonBody(RecordRequestSchema) },
       responses: { 201: { description: 'Recorded', content: { 'application/json': { schema: RecordedSchema } } }, 409: { description: 'NOTHING_OVERDUE', content: { 'application/json': { schema: ErrorEnvelopeSchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses },
     }),

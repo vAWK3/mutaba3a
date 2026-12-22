@@ -1,5 +1,6 @@
 {
   "common": {
+    "back": "رجوع",
     "dateField": {
       "between": "بين {min} و{max}",
       "onOrAfter": "{min} أو بعده",
