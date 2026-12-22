@@ -999,7 +999,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.509.0-mut2318';
+export const API_VERSION = '1.510.0-mut2330';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1098,6 +1098,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     partnerProgram,
     logger: deps.logger,
     trialEvents,
+    // MUT-2330: `marketing_email_consent_changed` when the phone's sign-up records the marketing answer.
+    serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger),
   };
   // Every route reaches the ledger through the guard authenticate() sets (ADR-037 decision 7); authenticate itself reads the base store.
   const store = requestScopedStore(deps.store);
