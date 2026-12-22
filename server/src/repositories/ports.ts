@@ -1314,6 +1314,13 @@ export interface CustomerRepository {
   findByName(organizationId: string, name: string): Promise<CustomerRecord | null>;
   /** MUT-2163: the newest `limit` ACTIVE customers by `(createdAt desc, id desc)` (the business Home's recent customers). */
   listRecent(organizationId: string, limit: number): Promise<CustomerRecord[]>;
+  /**
+   * MUT-2338: the customer's own collection level (collections/records.ts `CollectionLevel`), or null = the policy's
+   * default. Not a field of CustomerRecord: it is not the customer's own form, and a device's records never carry it.
+   */
+  collectionLevelOf(organizationId: string, id: string): Promise<string | null>;
+  /** MUT-2338: last write wins; the version and `updatedAt` stay. False: not the profile's. */
+  setCollectionLevel(organizationId: string, id: string, level: string): Promise<boolean>;
 }
 
 export interface ProjectRepository {

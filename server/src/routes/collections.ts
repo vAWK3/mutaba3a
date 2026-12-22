@@ -19,8 +19,8 @@ import type { Context } from 'hono';
 import type { ServerEvents } from '../analytics/server-events.js';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { collectionsOn } from '../collections/flag.js';
-import { effectivePolicyOf, SPACING_MAX, STAGE_DEADLINE_MAX, STAGE_OFFSET_MAX, stagesProblem, type EffectivePolicy } from '../collections/policy.js';
-import { COLLECTION_PAUSE_REASONS, COLLECTION_STAGES, type CollectionPolicyInput, type CollectionSequenceRecord } from '../collections/records.js';
+import { effectivePolicyOf, levelOf, SPACING_MAX, STAGE_DEADLINE_MAX, STAGE_OFFSET_MAX, stagesProblem, type EffectivePolicy } from '../collections/policy.js';
+import { COLLECTION_LEVELS, COLLECTION_PAUSE_REASONS, COLLECTION_STAGES, stagesForLevel, type CollectionLevel, type CollectionPolicyInput, type CollectionSequenceRecord } from '../collections/records.js';
 import { applyPatch, auditSequence, endSequence, oldestDueOf, sentStepsOf, viewOf, type ChangeContext, type SequenceView } from '../collections/sequences.js';
 import { stepOfSend } from '../collections/steps.js';
 import { CASE_ITEMS, caseOpenFor, type CaseView } from '../collections/case.js';
@@ -120,6 +120,7 @@ const SequenceSchema = z
     endReason: z.enum(['PAID', 'STOPPED', 'CASE', 'CUSTOMER_ARCHIVED']).nullable(),
     version: z.number().int(),
     nextStep: NextStepSchema.nullable(),
+    stages: z.array(StageSchema).openapi({ description: 'MUT-2338: the stages the customer’s level runs, in order (the track to draw). After the last one is sent the sequence stays ACTIVE with no next step.' }),
     stepsSent: z.array(z.object({ stage: StageSchema, on: IsoDateSchema })),
   })
   .openapi('CollectionSequence');
@@ -154,7 +155,7 @@ const EvidenceSchema = z
 
 const CaseSchema = z
   .object({
-    available: z.boolean().openapi({ description: 'False where the profile’s country has no collection file; the other fields are then absent.' }),
+    available: z.boolean().openapi({ description: 'False where the profile’s country has no collection file, or the customer is on Reminders only; the other fields are then absent.' }),
     ready: z.boolean().optional().openapi({ description: 'Days overdue, the amount and the contacts are at their minimums, and it is not dismissed. The checklist is shown, not required.' }),
     daysOverdue: z.number().int().optional(),
     attempts: z.number().int().optional(),
@@ -167,9 +168,18 @@ const CaseSchema = z
   })
   .openapi('CollectionFile');
 
+const LevelSchema = z.enum(COLLECTION_LEVELS).openapi('CollectionLevel', { description: 'REMINDERS: the friendly and firm steps only. ESCALATE: through the final and pre-legal notices, with a collection file.' });
+
+const LevelSourceSchema = z.enum(['customer', 'default']).openapi({ description: 'The customer’s own choice, or the profile’s default.' });
+
+const CustomerLevelSchema = z.object({ customerId: z.string().uuid(), level: LevelSchema, levelSource: LevelSourceSchema }).openapi('CustomerCollectionLevel');
+
 const CustomerCollectionsSchema = z
   .object({
     customerId: z.string().uuid(),
+    level: LevelSchema,
+    levelSource: LevelSourceSchema,
+    levelEditable: z.boolean().openapi({ description: 'True for owners and co-owners.' }),
     currencies: z.array(
       z.object({
         currency: CurrencySchema,
@@ -196,6 +206,9 @@ const ListItemSchema = z
     dueOn: IsoDateSchema.nullable(),
     pauseReason: z.enum(COLLECTION_PAUSE_REASONS).nullable(),
     promisedOn: IsoDateSchema.nullable(),
+    level: LevelSchema,
+    stages: z.array(StageSchema).openapi({ description: 'The stages the level runs.' }),
+    sent: z.array(StageSchema).openapi({ description: 'The stages already sent, oldest first.' }),
   })
   .openapi('CollectionListItem');
 
@@ -333,6 +346,7 @@ export function collectionRoutes(options: CollectionRouteOptions): OpenAPIHono<A
       endReason: paidNow ? ('PAID' as const) : q.endReason,
       version: q.version,
       nextStep: view.nextStep,
+      stages: view.stages,
       stepsSent: view.sent,
     };
   }
@@ -407,6 +421,7 @@ export function collectionRoutes(options: CollectionRouteOptions): OpenAPIHono<A
         caseMinDaysOverdue: caseIn ? caseIn.minDaysOverdue : (keep?.caseMinDaysOverdue ?? null),
         caseMinAmount: caseIn ? minorAmounts(caseIn.minAmount) : (keep?.caseMinAmount ?? null),
         caseMinAttempts: caseIn ? caseIn.minAttempts : (keep?.caseMinAttempts ?? null),
+        defaultLevel: keep?.defaultLevel ?? null,
       };
       const result = await store.collectionPolicies.put({ organizationId: auth.organization.id, expectedVersion: expected, policy: input, userId: auth.user.id, at: c.get('now')() });
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'Not found');
@@ -455,6 +470,9 @@ export function collectionRoutes(options: CollectionRouteOptions): OpenAPIHono<A
             dueOn: v.nextStep?.dueOn ?? null,
             pauseReason: v.sequence.pauseReason,
             promisedOn: v.sequence.promisedOn,
+            level: v.level,
+            stages: v.stages,
+            sent: v.sent.map((s) => s.stage),
           })),
           nextCursor: page.nextCursor ? encodeCursor(page.nextCursor) : null,
         },
@@ -502,7 +520,42 @@ export function collectionRoutes(options: CollectionRouteOptions): OpenAPIHono<A
           };
         }),
       );
-      return c.json({ customerId: customer.id, currencies: rows.filter((r) => r.overdueCount > 0 || r.sequence !== null) }, 200);
+      return c.json({ customerId: customer.id, ...levelOf(await store.customers.collectionLevelOf(organization.id, customer.id), policy), levelEditable: isOwner(auth), currencies: rows.filter((r) => r.overdueCount > 0 || r.sequence !== null) }, 200);
+    },
+  );
+
+  // ---- The customer's level (MUT-2338) -------------------------------------------------------------------------------
+
+  const levelNotAllowed = (auth: Auth) => new ApiError('ROLE_NOT_PERMITTED', 'Only the profile’s owners set how far a customer is chased', { action: 'collections.level', role: auth.firmRole ?? auth.membershipRole ?? 'ACCOUNTANT' });
+
+  /** Writes the level when it changes, with its audit row and `collection_level_set`. */
+  async function setLevel(c: Context<AppEnv>, auth: Auth, policy: EffectivePolicy, customer: CustomerRecord, level: CollectionLevel, source: 'page' | 'start') {
+    const stored = await store.customers.collectionLevelOf(auth.organization.id, customer.id);
+    if (stored === level) return;
+    const from = levelOf(stored, policy).level;
+    if (!(await store.customers.setCollectionLevel(auth.organization.id, customer.id, level))) throw new ApiError('NOT_FOUND', 'No such customer');
+    await store.audit.append({ organizationId: auth.organization.id, actorType: 'USER', actorId: auth.user.id, action: 'collections.level_changed', entityType: 'customer', entityId: customer.id, metadata: { from, to: level }, requestId: c.get('requestId') });
+    events.emit('collection_level_set', { level: level.toLowerCase(), source });
+  }
+
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: '/v1/customers/{customerId}/collections/level',
+      tags: ['Collections'],
+      summary: 'Set how far a customer is chased: reminders only, or escalate (MUT-2338)',
+      description: 'For every currency of the customer, running collections too: lowering stops further steps after the firm one (what was sent stays), raising continues from the next step not sent. No If-Match: the last write wins. Owners and co-owners (403 ROLE_NOT_PERMITTED).',
+      security: SESSION_ONLY,
+      request: { params: CustomerIdParamSchema, body: jsonBody(z.object({ level: LevelSchema }).openapi('PutCollectionLevelRequest')) },
+      responses: { 200: { description: 'The level now', content: { 'application/json': { schema: CustomerLevelSchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { auth, policy } = await gate(c);
+      if (!isOwner(auth)) throw levelNotAllowed(auth);
+      const customer = await customerOf(auth.organization.id, c.req.valid('param').customerId);
+      const { level } = c.req.valid('json');
+      await setLevel(c, auth, policy, customer, level, 'page');
+      return c.json({ customerId: customer.id, level, levelSource: 'customer' as const }, 200);
     },
   );
 
@@ -516,14 +569,17 @@ export function collectionRoutes(options: CollectionRouteOptions): OpenAPIHono<A
       path: '/v1/customers/{customerId}/collections/{currency}/start',
       tags: ['Collections'],
       summary: 'Start chasing a late customer in one currency (MUT-2322)',
-      description: 'Counts the steps from the oldest overdue due day. 409 NOTHING_OVERDUE; 409 SEQUENCE_EXISTS (one open per customer and currency; `details.sequenceId`). Owners, co-owners and bookkeepers.',
+      description: 'Counts the steps from the oldest overdue due day. 409 NOTHING_OVERDUE; 409 SEQUENCE_EXISTS (one open per customer and currency; `details.sequenceId`). Owners, co-owners and bookkeepers. `level` also sets the customer’s level (MUT-2338; owners and co-owners only, 403 ROLE_NOT_PERMITTED).',
       security: SESSION_ONLY,
-      request: { params: CurrencyParamSchema },
+      request: { params: CurrencyParamSchema, body: { required: false, content: { 'application/json': { schema: z.object({ level: LevelSchema.optional() }).openapi('StartCollectionRequest') } } } },
       responses: { 201: { description: 'Started', content: { 'application/json': { schema: SequenceSchema } } }, ...notFoundResponse, ...conflictResponse, ...errorResponses },
     }),
     async (c) => {
       const { auth, policy } = await actor(c);
       const { customerId, currency } = c.req.valid('param');
+      // The body is optional (older callers send none).
+      const level = c.req.header('content-type')?.includes('application/json') ? c.req.valid('json').level : undefined;
+      if (level && !isOwner(auth)) throw levelNotAllowed(auth);
       const customer = await customerOf(auth.organization.id, customerId);
       const ctx = changeCtx(c, auth);
       const items = await overdueItemsOf(store, auth.organization, customer.id, currency, ctx.at);
@@ -532,8 +588,10 @@ export function collectionRoutes(options: CollectionRouteOptions): OpenAPIHono<A
       const result = await store.collectionSequences.start({ organizationId: auth.organization.id, customerId: customer.id, currency, anchorOn: oldest, userId: auth.user.id, at: ctx.at });
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such customer');
       if (result.kind === 'exists') throw new ApiError('CONFLICT', 'This customer is already being chased in this currency', { reason: 'SEQUENCE_EXISTS', sequenceId: result.record.id });
+      // MUT-2338: only once the sequence exists, so a refused start changes nothing.
+      if (level) await setLevel(c, auth, policy, customer, level, 'start');
       await auditSequence(ctx, 'collections.sequence_started', result.record, {});
-      events.emit('collection_sequence_started', { trigger: 'owner' });
+      events.emit('collection_sequence_started', { trigger: 'owner', level: levelOf(await store.customers.collectionLevelOf(auth.organization.id, customer.id), policy).level.toLowerCase() });
       return c.json(await bodyOf(c, auth.organization, policy, result.record), 201);
     },
   );
@@ -1000,7 +1058,7 @@ export function collectionRoutes(options: CollectionRouteOptions): OpenAPIHono<A
       path: '/v1/customers/{customerId}/collections/{currency}/letter',
       tags: ['Collections'],
       summary: 'The final or pre-legal step as a printed letter (MUT-2333)',
-      description: 'A PDF on the business’s letterhead: the date, the customer, the step’s wording with the amount owed in this currency, the oldest due day and the pay-by day (today plus the step’s days), and room for a signature. No statement link (paper). Records nothing: log the letter as a contact when it is sent. 409 NOTHING_OVERDUE; 409 STAGE_NOT_IN_POLICY when the profile’s steps leave it out. Owners, co-owners and bookkeepers.',
+      description: 'A PDF on the business’s letterhead: the date, the customer, the step’s wording with the amount owed in this currency, the oldest due day and the pay-by day (today plus the step’s days), and room for a signature. No statement link (paper). Records nothing: log the letter as a contact when it is sent. 409 NOTHING_OVERDUE; 409 STAGE_NOT_IN_POLICY when the profile’s steps or the customer’s level (MUT-2338) leave it out. Owners, co-owners and bookkeepers.',
       security: SESSION_ONLY,
       request: { params: CurrencyParamSchema, query: z.object({ stage: z.enum(['final', 'prelegal']), language: LanguageQuerySchema.optional() }) },
       responses: { 200: { description: 'The letter', content: { 'application/pdf': { schema: z.string().openapi({ format: 'binary' }) } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
@@ -1013,8 +1071,8 @@ export function collectionRoutes(options: CollectionRouteOptions): OpenAPIHono<A
       const language: DocumentLanguage = asked ?? 'ar';
       const customer = await customerOf(organization.id, customerId);
       const now = c.get('now')();
-      const rule = policy.stages.find((s) => s.key === stage);
-      if (!rule) throw new ApiError('CONFLICT', 'The profile’s steps leave this one out', { reason: 'STAGE_NOT_IN_POLICY' });
+      const rule = stagesForLevel(levelOf(await store.customers.collectionLevelOf(organization.id, customer.id), policy).level, policy.stages).find((s) => s.key === stage);
+      if (!rule) throw new ApiError('CONFLICT', 'This customer’s steps leave this one out', { reason: 'STAGE_NOT_IN_POLICY' });
       const overdue = await overdueItemsOf(store, organization, customer.id, currency, now);
       const oldest = oldestDueOf(overdue);
       if (oldest === null) throw new ApiError('CONFLICT', 'Nothing is overdue in this currency', { reason: 'NOTHING_OVERDUE' });

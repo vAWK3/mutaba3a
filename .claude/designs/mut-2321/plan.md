@@ -71,3 +71,17 @@ Flag `COLLECTIONS` stays off until MUT-2326 is signed (code gate T2).
 - **Close / reopen file.** Close = `case/act` (ends the sequence, reason CASE); Reopen = start a new sequence. Dismiss `{days}` stays as an API capability; the UI uses it only if the pick draws it.
 - **Push.** Not in v1 unless Basel answers B on `mut-2321-1222022621-3`.
 - **Missing icons** for the moments-designer: pause, resume, phone-call, collection-file, registered-mail, pre-legal-notice.
+
+## UI plan after Basel's answers (2026-12-22, epic-ops planner)
+
+Basel: layout **A + C** ("A should be dismissable and only open once per day ... both on mobile and on portal"); per-customer start, autoStart off; per-customer level Reminders only | Escalate; one daily push; days 3/10/21/35; accepted quote = agreement, tax invoice = proof; copy deck approved (lawyer before the flag). Refined design: `ux-refined.md` + `wireframes-refined.html`. Moments: `~/Work/tools/epic-ops/state/claude-design/MUT-2321-collections/` (I1-I6 icons, Epic Inbox `mut-2321-1222111051`). New strings: Review Desk `mut-2324-collections-new-strings.md`.
+
+| Key | Title | Repo | Size | Build | Depends on |
+|---|---|---|---|---|---|
+| MUT-2338 | Server: per-customer level | mini-crm | S | sonnet | MUT-2322 |
+| MUT-2341 | Server: grouped Reminders to send card + dismiss for today | mini-crm | S | sonnet | MUT-2322 (MUT-2338 for `level` in items) |
+| MUT-2339 | Server: daily 09:00 push, count only | mini-crm | S | sonnet | MUT-2341 |
+| MUT-2324 | Portal: Collections UI (+ client events contract) | mini-crm | L | sonnet | MUT-2338, MUT-2341; icons I1-I6 for those slots |
+| MUT-2325 | Phone: Collections UI + push tap | mutaba3a-flutter | L | sonnet | MUT-2338, 2341, 2339, MUT-2324's events |
+
+Build order: 2338 → 2341 → (2339 ∥ 2324) → 2325. Reconciliations: the level route is `PUT …/collections/level` (ux says POST); the dismissal store is the generic `home_dismissals` table (ux §7); bookkeepers may pause/resume/stop (the merged routes' `canIssueOn`), level and file stay owner/co-owner (T6 text superseded). Default level Reminders only is data, pending Basel (`mut-2338-1222105218`).
