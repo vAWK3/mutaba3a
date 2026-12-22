@@ -1,3 +1,8 @@
+## 2026-12-22 - Android passkeys, passkey service side (MUT-1917, ADR-732; built in barmajiyat-platform)
+- Why: Basel's answer (wait for Barmajiyat Identity): Android passkeys are Barmajiyat passkeys, RP ID `brmajiyat.com`. MTB3A's legacy `mtb3a.com` WebAuthn gets no Android origins; nothing changes in this repo's code.
+- barmajiyat-platform `faa9c42` (local main, not pushed): the passkey service accepts `android:apk-key-hash:` origins from `PASSKEY_ANDROID_CERT_SHA256` (at most 4), `GET /v1/config` adds `androidPasskeys`, `passkey_ceremony` lines carry `client`. `infra/identity` derives the list from the landing repo's `assetlinks.json` (four keys, Basel 2026-12-22; debug key never).
+- Here: ADR-732 (planned as ADR-727, renumbered), `.claude/designs/mut-1917/plan.md`, before-release "Android passkeys" (deploy order). Phone side: MUT-1918.
+
 ## 2026-12-22 - Portal (MUT-2387, epic MUT-2025, ADR-730): "Show without document" on Income and Expenses
 - Why: Basel's decision and pick (layout A): documents stay first; a switch, off by default and remembered per page, person and profile on the device, mixes undocumented records into the same list by date, each marked.
 - Income reads `/v1/income/amounts` while on (export passes `undocumented=with`); Expenses drops `receipt=with`. The Without document / Without receipt row is hidden then. No switch signed out, for a submitter or on the client page.
