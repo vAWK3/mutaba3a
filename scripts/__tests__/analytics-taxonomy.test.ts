@@ -468,6 +468,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.227.0': '0046d18dcc77aa6ab2ae40f1ab5f8ebef99cec7016e135a7416b1b17b374b2ac',
   // MUT-2375 (epic MUT-2316, ADR-728): marketing_email_consent_changed gains source by_accountant|by_operator|by_malafat and surface malafat. The phone's fixture must carry the same bytes.
   '2.228.0': 'a1bfa284bd1c2d2d38d4deba3052085ddf02b84a389a17e5e2290f50ca90a286',
+  // MUT-2377 (epic MUT-2316, ADR-728): marketing_email_consent_changed gains source setup_page. The phone's fixture must carry the same bytes.
+  '2.229.0': '0d064c392865ca841e7602da7ea13d13d6924dea386bb5b78e5e736dba391b58',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

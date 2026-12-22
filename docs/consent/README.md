@@ -94,6 +94,7 @@ Whoever opens an account for someone else may record what that person said: `by_
 `by_operator` (surface `operator`), `by_malafat` (surface `malafat`). The history row says who: `recordedByUserId` (the
 accountant) or `recordedByRef` (the Malafat subject); the operator is one role with no account of their own, so only
 the source says it. `rules.ts` `replacesAnswer` is the one write rule: a provisioner never replaces the person's own
-answer; the person's own answer always replaces a provisioner's, the same choice included. A yes of this kind is not
+answer; the person's own answer always replaces a provisioner's or a pilot grant's, the same choice included. The
+person's own answer on the setup page of an account an accountant opened is `setup_page` (MUT-2377). A yes of this kind is not
 mailed on until the account is claimed (`marketingMailAllowed`).
 

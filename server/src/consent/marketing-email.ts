@@ -21,7 +21,7 @@ import { isOwnSource, isProvisionerSource, type ConsentChoice, type ProvisionerC
  */
 export const MARKETING_EMAIL_ID = 'marketing_email';
 
-export type MarketingEmailSource = 'signup' | 'settings' | 'unsubscribe' | 'existing_account' | 'pilot_offline' | ProvisionerConsentSource;
+export type MarketingEmailSource = 'signup' | 'settings' | 'unsubscribe' | 'setup_page' | 'existing_account' | 'pilot_offline' | ProvisionerConsentSource;
 
 /** The server event sent on every change except the backfill (docs/analytics/events.json `serverEvents`). */
 export const MARKETING_EMAIL_CONSENT_CHANGED = 'marketing_email_consent_changed';
