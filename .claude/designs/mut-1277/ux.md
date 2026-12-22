@@ -1,6 +1,6 @@
 # MUT-1288 · The accountant's ledger views: IA, flows, states, words
 
-Epic MUT-1277 (General ledger). Inputs: `../general-ledger.md` §2-4, §6 T3-T13, §10, §11, §13 Q1; `research.md`; `DESIGN.md`; `src/hosted/pages/client-books/`. Wireframes: `wireframes.html` (A, B, C; ar/en/he; light/dark; states). Status: three alternatives for Basel's pick (§13 Q1). Desktop portal only (P6): accountants get no phone view, so there are no phone frames.
+Epic MUT-1277 (General ledger). Inputs: `../general-ledger.md` §2-4, §6 T3-T13, §10, §11, §13 Q1; `research.md`; `DESIGN.md`; `src/hosted/pages/client-books/`. Wireframes: `wireframes.html` (A, B, C; ar/en/he; light/dark; states). Status: Basel picked **B** on 2026-12-15; `ux-refined.md` settles it and wins where the two differ. Desktop portal only (P6): accountants get no phone view, so there are no phone frames.
 
 Who: the **accountant** (active grant, Accountant plan) in a client's book, and the firm's **Bookkeeper** inside the profile. **Owners, co-owners, Submitters: nothing.** No tab, no menu row, no word; the routes answer 403 `LEDGER_ACCOUNTANT_ONLY` and the portal renders its usual not-found (G3, QA `ledger.owner-absent`). The portal shows the entry point only when `/v1/me` says `generalLedger: true`.
 

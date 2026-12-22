@@ -2,7 +2,7 @@
 
 **Status:** Draft for build, 2026-12-14, epic-ops planner (plan-mut-1277). Basel's product decisions G1-G5 (2026-12-05) and the cross-reference rulings of 2026-12-10 and 2026-12-12 are settled. Technical choices T1-T20 are the planner's (RULES §3). Questions for the pilot accountant are §12; product questions for Basel are §13. ADRs: **ADR-564** (the ledger) and **ADR-565** (the partner posting contract), both "renumber at merge".
 
-Intake reasoning: `general-ledger-intake-drafts.md`. Research: `mut-1277/research.md`. Accountant views (MUT-1288) IA, flows and wireframes: `mut-1277/ux.md`, `mut-1277/wireframes.html` (published https://claude.ai/artifact/K2Ca6JtY1inu48yctftwsA, waiting for Basel's pick). Terms: Confluence 41811969 (housekeeper, 2026-12-14).
+Intake reasoning: `general-ledger-intake-drafts.md`. Research: `mut-1277/research.md`. Accountant views (MUT-1288) IA, flows and wireframes: `mut-1277/ux.md`, `mut-1277/wireframes.html` (published https://claude.ai/artifact/K2Ca6JtY1inu48yctftwsA, Basel picked B on 2026-12-15, settled in `mut-1277/ux-refined.md`). Terms: Confluence 41811969 (housekeeper, 2026-12-14).
 
 ---
 
@@ -254,7 +254,7 @@ Migration per server ticket (`YYYYMMDDHHMMSS_mut<ticket>_gl_*`, additive), raw S
 | MUT-1285 | Month lock on the ledger, year close, reopen | 1282, MUT-1452 | M | opus: close correctness and locks |
 | MUT-1286 | Manual journal entries | 1281 | M | sonnet |
 | MUT-1287 | Reports: trial balance, account card, P&L, balance sheet, cash view, CSV/PDF | 1282 | M | sonnet |
-| MUT-1288 | Portal: accountant's ledger views (waits for Basel's pick) | 1280, 1286, 1287 | S | sonnet |
+| MUT-1288 | Portal: accountant's ledger views (layout B; waits for assets D1, D2) | 1280, 1286, 1287 | S | sonnet |
 | MUT-1289 | Uniform file and exports read the ledger | 1287 | M | sonnet |
 | MUT-1290 | Partner posting API (ADR-565) | 1282, 1285, MUT-1750, MUT-1752, MUT-1176 | M | opus: cross-repo contract and auth |
 
