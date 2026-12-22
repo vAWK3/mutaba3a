@@ -20,7 +20,7 @@ import { assertProfileMatches } from './without-bucket.js';
  * Before the income routes, so `amounts` is never read as an income id. Gated like every issuing read: 404 unless
  * invoicing is on; an accountant reads it under the grant. Nothing is summed (ADR-004).
  */
-const SINCE = 'Since 1.519.0-mut2386.';
+const SINCE = 'Since 1.521.0-mut2386.';
 
 const issued = ListIssuedDocumentsQuerySchema.shape;
 const QuerySchema = z.object({

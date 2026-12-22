@@ -16,6 +16,8 @@ export const PORTAL_SURFACE_MOMENT_IDS = [
   'consent.usage_analytics',
   'ask.receipt_ai_start',
   'ask.receipt_ai_home',
+  // MUT-2381: a step of the sign-up flow (`marketingEmailAsk` on Me), never drawn by the arbiter.
+  'ask.marketing_email',
   'ask.rhythm',
   'ask.daily_checkin',
   'notice.plan_limit',

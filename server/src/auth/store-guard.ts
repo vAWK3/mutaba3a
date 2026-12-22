@@ -1514,6 +1514,7 @@ export const STORE_ACCESS: StoreAccess = {
     userPromptsOf: 'sessionOnly',
     profilePromptsOf: 'sessionOnly',
     answerUserPrompt: 'sessionOnly',
+    takeMarketingAsk: 'sessionOnly',
     answerProfilePrompt: 'sessionOnly',
     prefsOf: 'sessionOnly',
     updatePrefs: 'sessionOnly',

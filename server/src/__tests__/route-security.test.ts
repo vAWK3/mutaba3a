@@ -469,6 +469,8 @@ const ACCOUNTANT_OPERATIONS = [
   'GET /v1/me/prompts',
   'GET /v1/me/prompts/next',
   'POST /v1/me/prompts/{key}/answer',
+  // MUT-2381: the marketing-email ask after a self-service sign-up.
+  'POST /v1/me/marketing-email-ask',
   'POST /v1/profiles/{profileId}/prompts/{key}/answer',
   'GET /v1/me/reminders',
   'PUT /v1/me/reminders',

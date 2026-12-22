@@ -1,4 +1,6 @@
 import type { LedgerStore, MomentEventRecord } from '../repositories/ports.js';
+import { MARKETING_EMAIL_ID } from '../consent/marketing-email.js';
+import type { ConsentSource } from '../consent/rules.js';
 import type { MomentEventKind } from './budget.js';
 import { MOMENTS_CATALOG, type MomentEntry, type MomentsCatalog } from './catalog.js';
 import { ledgerRow, serverEventId } from './ledger.js';
@@ -32,7 +34,8 @@ export type GoalFact =
   | { kind: 'passkey' }
   | { kind: 'accountant_grant' }
   | { kind: 'issued_document' }
-  | { kind: 'consent'; consentId: string };
+  /** `source`: only an answer given there. */
+  | { kind: 'consent'; consentId: string; source?: ConsentSource };
 
 export type GoalRule =
   /** From the product's data: the same for a held-out person, so the holdout rate is comparable. */
@@ -54,6 +57,8 @@ export const GOAL_RULES: Readonly<Record<string, GoalRule>> = Object.fromEntries
   fact('document_issued', () => ({ kind: 'issued_document' })),
   fact('entry_logged', () => ({ kind: 'entry' })),
   fact('consent_answered', (entry) => ({ kind: 'consent', consentId: entry.source.kind === 'consent' ? entry.source.consentId : '' })),
+  // MUT-2381: a yes to the ask itself; the ask's no records nothing, and a change from Settings is not the ask's doing.
+  fact('marketing_email_on', () => ({ kind: 'consent', consentId: MARKETING_EMAIL_ID, source: 'signup_ask' })),
   // Only the phone knows these, or the answer is the act (the rhythm and the check-in are set by accepting).
   ledger('rhythm_set', 'accepted'),
   ledger('checkin_on', 'accepted'),
