@@ -17,6 +17,7 @@ import { NEW_PASSWORD_POLICY, SETUP_LINK_POLICY, SETUP_TOKEN_PATTERN } from './a
 import { COMMON_PASSWORD_REASON, isCommonPassword } from './auth/common-passwords.js';
 import { SHARE_LINK_PERIODS } from './share-links/period.js';
 import { SCOPES } from './auth/scopes.js';
+import { INTEGRATION_PROVIDERS } from './platform/partner-apps.js';
 import { TURNSTILE_TOKEN_MAX_LENGTH } from './auth/turnstile.js';
 import { normalizeEmail } from './auth/users.js';
 import { isPlainAddress } from './email/ports.js';
@@ -116,6 +117,9 @@ export const UpdateOrganizationRequestSchema = z
 
 export const OrganizationResponseSchema = z.object({ organization: AdminOrganizationSchema }).openapi('OrganizationResponse');
 
+/** MUT-1881, MUT-1750: the partner apps this core hosts (platform/partner-apps.ts). External references carry any provider (ProviderSchema); only Malafat has entities to link today. */
+export const IntegrationProviderSchema = z.enum(INTEGRATION_PROVIDERS).openapi('IntegrationProvider', { description: 'The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off).' });
+
 /** Never includes the secret or its hash. */
 export const ApiKeySummarySchema = z
   .object({
@@ -132,8 +136,9 @@ export const ApiKeySummarySchema = z
   })
   .openapi('ApiKeySummary');
 
-/** MUT-1881: the partner apps this core hosts. External references carry either provider (ProviderSchema); only Malafat has entities to link today. */
-export const IntegrationProviderSchema = z.enum(['MALAFAT', 'MTHOOL']).openapi('IntegrationProvider', { description: 'The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881).' });
+/** MUT-1750: the key as the operator sees it, with the partner app it belongs to. The app's own answers keep ApiKeySummary. */
+export const AdminApiKeySummarySchema = ApiKeySummarySchema.extend({ provider: IntegrationProviderSchema }).openapi('AdminApiKeySummary');
+
 
 export const IntegrationSchema = z
   .object({
@@ -249,6 +254,7 @@ export const CreateOrganizationRequestSchema = z
 export const CreateApiKeyRequestSchema = z
   .object({
     name: z.string().min(1).max(200),
+    provider: IntegrationProviderSchema.optional().openapi({ description: 'The partner app the key is for: name it. Left out = MALAFAT, as before 1.527.0-mut1750, and only then may the key also hold `people:*`. The key binds, reads and ends only this app’s connection, and holds only scopes of the app’s `apiKey` set (`x-partner-scopes`).' }),
     scopes: z.array(ScopeSchema).min(1),
     expiresAt: z.string().datetime().nullable().optional(),
   })
@@ -256,7 +262,7 @@ export const CreateApiKeyRequestSchema = z
 
 export const CreateApiKeyResponseSchema = z
   .object({
-    apiKey: ApiKeySummarySchema,
+    apiKey: AdminApiKeySummarySchema,
     /** Shown exactly once. The service cannot reproduce it. */
     secret: z.string(),
   })
@@ -269,7 +275,7 @@ export const RevokeApiKeyRequestSchema = z
 export const OrganizationDetailSchema = z
   .object({
     organization: AdminOrganizationSchema,
-    apiKeys: z.array(ApiKeySummarySchema),
+    apiKeys: z.array(AdminApiKeySummarySchema),
     integrations: z.array(IntegrationSchema),
     /** MUT-300: everyone with access, oldest membership first, with their firm role. Additive since 1.41.0-mut300. */
     members: z.array(OrganizationMemberSchema),
@@ -3843,7 +3849,7 @@ export const RenamePasskeyRequestSchema = z
 
 // ---- Milestone 2: customers, projects, import --------------------------------
 
-export const ProviderSchema = z.enum(['MALAFAT', 'MTHOOL']).openapi('Provider');
+export const ProviderSchema = z.enum(INTEGRATION_PROVIDERS).openapi('Provider');
 export const EntityStatusSchema = z.enum(['ACTIVE', 'ARCHIVED']).openapi('EntityStatus');
 
 export const ExternalReferenceSchema = z

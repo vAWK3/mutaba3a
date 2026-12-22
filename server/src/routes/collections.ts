@@ -287,6 +287,8 @@ export interface CollectionRouteOptions {
   renderCaseSummary?: (m: CaseSummaryModel) => Promise<Uint8Array>;
   renderLetter?: (m: LetterModel) => Promise<Uint8Array>;
   logger?: Pick<Logger, 'error'>;
+  /** MUT-1972 (DOCUMENT_LOOK_V2): the case file's statement prints on the invoice look. */
+  statementLookV2?: boolean;
 }
 
 /** MUT-2333: a case file holds at most this many files and bytes (413 CASE_FILE_TOO_LARGE), and a person makes ten an hour. */
@@ -1039,7 +1041,7 @@ export function collectionRoutes(options: CollectionRouteOptions): OpenAPIHono<A
     const page = buildStatement(sources, view, { limit: MAX_STATEMENT_PDF_LINES + 1, cursor: null });
     if (page.lines.length > MAX_STATEMENT_PDF_LINES) throw tooLarge({ part: 'statement' });
     const issuer = await store.issuing.getIssuer(organization.id);
-    return renderStatementPdf({ layout: 'CLIENT', language, currency, view, page, customer, organizationName: organization.name, issuer, logo: null, note: null, qrUrl: null, printedAt: now });
+    return renderStatementPdf({ layout: 'CLIENT', language, currency, view, page, customer, organizationName: organization.name, issuer, logo: null, note: null, qrUrl: null, printedAt: now, lookV2: options.statementLookV2 === true });
   }
 
   app.openapi(

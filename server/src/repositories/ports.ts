@@ -153,6 +153,8 @@ export interface CreateOrganizationInput {
 export interface ApiKeyRecord {
   id: string;
   organizationId: string;
+  /** MUT-1750 (ADR-518): the partner app this key belongs to; it binds, reads and ends only that app's connection. */
+  provider: IntegrationProvider;
   name: string;
   environment: ApiKeyEnvironment;
   prefix: string;
@@ -167,6 +169,8 @@ export interface ApiKeyRecord {
 
 export interface CreateApiKeyInput {
   organizationId: string;
+  /** MUT-1750: the partner app the key is issued to. */
+  provider: IntegrationProvider;
   name: string;
   environment: ApiKeyEnvironment;
   prefix: string;
@@ -176,7 +180,7 @@ export interface CreateApiKeyInput {
 }
 
 /** MUT-1881: the partner apps this core hosts (ADR-514, ADR-543). */
-export type IntegrationProvider = 'MALAFAT' | 'MTHOOL';
+export type IntegrationProvider = 'MALAFAT' | 'MTHOOL' | 'SONDOK';
 export type IntegrationStatus = 'CONNECTED' | 'DISCONNECTED';
 
 export interface IntegrationRecord {

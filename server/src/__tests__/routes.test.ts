@@ -284,7 +284,7 @@ describe('personal profiles are never bound, keyed or shown as firms (MUT-120)',
     const h = harness();
     const { org } = await personalOrganization(h);
     const generated = generateApiKey('test');
-    await h.store.apiKeys.create({ organizationId: org.id, name: 'planted', environment: generated.environment, prefix: generated.prefix, keyHash: generated.keyHash, scopes: [...SCOPES], expiresAt: null });
+    await h.store.apiKeys.create({ organizationId: org.id, provider: 'MALAFAT', name: 'planted', environment: generated.environment, prefix: generated.prefix, keyHash: generated.keyHash, scopes: [...SCOPES], expiresAt: null });
     const res = await h.app.request(
       '/v1/integration/bind',
       json({ provider: 'MALAFAT', externalTenantId: 'tenant-personal', displayName: 'Nope' }, { authorization: `Bearer ${generated.secret}`, 'idempotency-key': 'idem-personal-0001' }),

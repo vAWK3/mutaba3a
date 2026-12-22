@@ -16,6 +16,8 @@ export const ERROR_CODES = {
   INVALID_SIGNATURE: 400,
   /** MUT-367: a signup address this service won't mail: `details.reason` is disposable or no-mail. Depends only on the input. */
   EMAIL_NOT_ACCEPTED: 400,
+  /** MUT-1752 (ADR-518): a scope this partner app can't hold in this kind of credential. `details`: { provider, kind, scopes }. Nothing is issued. */
+  SCOPE_NOT_ALLOWED_FOR_APP: 400,
   UNAUTHENTICATED: 401,
   INVALID_API_KEY: 401,
   API_KEY_REVOKED: 401,
@@ -38,6 +40,8 @@ export const ERROR_CODES = {
   SESSION_EXPIRED: 401,
   INSUFFICIENT_SCOPE: 403,
   PRINCIPAL_NOT_ACCEPTED: 403,
+  /** MUT-1750 (ADR-518): the key's partner app has no such capability (member sync, step-up key, brand pack are Malafat's). `details`: { capability, provider }. */
+  CAPABILITY_NOT_ALLOWED: 403,
   READ_ONLY_PROFILE: 403,
   /** MUT-1711 (ADR-508): the client blocked this accountant's messages; no detail (the grant is unchanged). */
   THREAD_BLOCKED: 403,

@@ -28,6 +28,7 @@ export function describeLedgerStoreContract(name: string, makeStore: () => Promi
       const org = await store.organizations.create({ name: 'Firm', slug: `firm-${unique()}`, defaultCurrency: 'ILS', timezone: 'UTC' });
       const prefix = unique();
       const key = await store.apiKeys.create({
+        provider: 'MTHOOL',
         organizationId: org.id,
         name: 'Malafat',
         environment: 'test',
@@ -49,7 +50,7 @@ export function describeLedgerStoreContract(name: string, makeStore: () => Promi
       expect(again?.revokedAt?.toISOString()).toBe(t1.toISOString());
 
       await expect(
-        store.apiKeys.create({ organizationId: org.id, name: 'dup', environment: 'test', prefix, keyHash: 'x'.repeat(64), scopes: [], expiresAt: null }),
+        store.apiKeys.create({ organizationId: org.id, provider: 'MALAFAT', name: 'dup', environment: 'test', prefix, keyHash: 'x'.repeat(64), scopes: [], expiresAt: null }),
       ).rejects.toBeInstanceOf(UniqueViolation);
       expect(await store.apiKeys.revoke('00000000-0000-4000-8000-000000000000', 'none', t1)).toBeNull();
     });

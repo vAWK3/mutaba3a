@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MTHOOL_REQUIRED_SCOPES, SCOPES, partnerScopeSet } from '../auth/scopes.js';
+import { MTHOOL_REQUIRED_SCOPES, SCOPES } from '../auth/scopes.js';
+import { partnerScopeSet } from '../platform/partner-apps.js';
 import { ADMIN, harness, json, operator, post, read, withSession, type Harness } from './helpers/operator-harness.js';
 
 /** MUT-1881 (ADR-543, ADR-514 d1/d2): Mthool as a partner app. */
@@ -24,7 +25,7 @@ describe('MTHOOL scope set', () => {
 
 describe('a Mthool key', () => {
   async function mthoolKey(h: Harness, orgId: string) {
-    const key = await read(await h.app.request(`/admin/v1/organizations/${orgId}/api-keys`, json({ name: 'Mthool', scopes: ['integration:read', 'integration:write', 'people:read'] }, ADMIN)));
+    const key = await read(await h.app.request(`/admin/v1/organizations/${orgId}/api-keys`, json({ name: 'Mthool', provider: 'MTHOOL', scopes: ['integration:read', 'integration:write', 'people:read'] }, ADMIN)));
     return key.secret as string;
   }
 
@@ -39,16 +40,16 @@ describe('a Mthool key', () => {
     expect(status.requiredScopes).toEqual([...MTHOOL_REQUIRED_SCOPES]);
     expect(status.missingScopes).toEqual(['people:write']);
     expect(status.integration).toMatchObject({ provider: 'MTHOOL' });
-    const malafat = await read(await h.app.request('/v1/integration', { headers: { authorization: `Bearer ${secret}` } }));
-    expect(malafat.integration).toBeNull();
-    expect(malafat.requiredScopes).not.toContain('people:read');
+    // MUT-1750: the key names its app, so no provider in the request is the same answer.
+    const own = await read(await h.app.request('/v1/integration', { headers: { authorization: `Bearer ${secret}` } }));
+    expect(own.integration).toMatchObject({ provider: 'MTHOOL' });
   });
 
   it('can be connected to Mthool and Malafat on one profile, each with its own tenant', async () => {
     const h = harness();
     const orgId = await business(h);
-    const secret = await mthoolKey(h, orgId);
-    for (const [provider, tenant] of [['MTHOOL', 'mt-1'], ['MALAFAT', 'ml-1']] as const) {
+    const malafatKey = (await read(await h.app.request(`/admin/v1/organizations/${orgId}/api-keys`, json({ name: 'Malafat', scopes: ['integration:read', 'integration:write'] }, ADMIN)))).secret as string;
+    for (const [provider, tenant, secret] of [['MTHOOL', 'mt-1', await mthoolKey(h, orgId)], ['MALAFAT', 'ml-1', malafatKey]] as const) {
       const res = await h.app.request('/v1/integration/bind', json({ provider, externalTenantId: tenant, displayName: 'Firm' }, { authorization: `Bearer ${secret}`, 'idempotency-key': `bind-${provider}-0001` }));
       expect(res.status).toBe(201);
     }

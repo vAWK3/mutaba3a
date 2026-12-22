@@ -927,3 +927,6 @@ Books of record for a business profile, for accountants only. This step holds th
 
 ## MUT-1282 — General ledger: posting rules (2026-12-23, ADR-564, dark behind `GENERAL_LEDGER`)
 Every money record has a rule in `general-ledger/rules/`, over one record reader (`general-ledger/sources.ts`) both stores answer. On Postgres the store writes through `withPosting` (`repositories/prisma-gl-posting.ts`), which posts what a transaction wrote before it commits; tests use `enableMemoryPosting`. A profile without books costs one indexed read per money write; with the flag off the client is not wrapped.
+
+## MUT-1750 — Partner apps: one registry (2026-12-23, ADR-518)
+`server/src/platform/partner-apps.ts` lists every connected app (MALAFAT, MTHOOL, SONDOK) with its capabilities, scopes and add-on namespace; adding an app is an entry there, an enum value and its scopes. An API key belongs to one app (`api_keys.provider`). Sondok can't be connected while `PARTNER_APPS` is off. MUT-1752: the same table (`grants`) holds the scopes each kind of the app's credentials may have; `allowedScopes()` is the only gate, and `x-partner-scopes` in the contract publishes it.
