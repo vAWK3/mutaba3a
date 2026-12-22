@@ -1,0 +1,88 @@
+app: portal
+area: collections
+title: Collections, the reminder steps for late customers and the collection file
+tier: secondary
+# MUT-2324 (epic MUT-2321). Needs COLLECTIONS and CUSTOMER_REMINDERS on (`collections`, `customer_reminders`) and BUSINESS_HOME for Home.
+# Specs are written with the build and not run (sprint mode).
+paths:
+  - src/hosted/components/collections/**
+  - src/hosted/data/collectionRules.ts
+  - src/hosted/data/collectionQueries.ts
+  - src/hosted/analytics/collectionsAnalytics.ts
+features:
+  - id: todo-send
+    title: The owner sends a due step from Home's Reminders to send
+    tier: secondary
+    paths:
+      - src/hosted/components/collections/CollectionsNeeds.tsx
+      - src/hosted/components/reminders/RemindDrawer.tsx
+      - src/hosted/pages/home/business/NeedsYou.tsx
+    steps:
+      - Open Home and read Reminders to send
+      - Press Send on a row
+      - Press Copy
+    expect:
+      - The drawer is titled with the step and the customer and shows the step's own message
+      - A "Recorded" toast offers Undo
+  - id: todo-dismiss
+    title: The owner hides Reminders to send until tomorrow and undoes it
+    tier: secondary
+    steps:
+      - Press the ✕ on Reminders to send
+      - Press Undo
+    expect:
+      - The item folds away with a "Hidden until tomorrow" toast
+      - Undo brings it back
+  - id: chase-card
+    title: The owner opens a customer's chase card from a row
+    tier: secondary
+    paths:
+      - src/hosted/shell/ProfileDrawers.tsx
+      - src/hosted/pages/views/ClientDetailPage.tsx
+    steps:
+      - Open a row of Reminders to send
+    expect:
+      - The drawer shows the amount, the steps' track, the next step and the contact log
+  - id: start-steps
+    title: The owner starts reminder steps for a late customer from To collect
+    tier: secondary
+    paths:
+      - src/hosted/components/collections/CollectionRowActions.tsx
+      - src/hosted/pages/views/ReceivablesList.tsx
+      - src/hosted/pages/views/ReceivablesByCustomer.tsx
+      - src/hosted/pages/views/IncomeDocumentsList.tsx
+      - src/hosted/pages/home/LateToPayCard.tsx
+    steps:
+      - Press Remind in steps on a late row
+    expect:
+      - The due friendly reminder opens, or a toast says the steps started and offers Undo
+  - id: level
+    title: The owner switches a customer between Reminders only and Escalate
+    tier: secondary
+    steps:
+      - Open the chase card and press Escalate
+    expect:
+      - The track shows four steps and the collection file appears
+  - id: pause-promise
+    title: The owner pauses the steps on a promise to pay
+    tier: secondary
+    steps:
+      - On the chase card press Pause, choose Promised to pay and a date, press Pause
+    expect:
+      - The card says Paused until that date, and Undo resumes
+  - id: file
+    title: The owner reads the collection file and downloads it
+    tier: secondary
+    steps:
+      - Open the collection file on an Escalate card
+      - Press Download file, choose a language, press Download file
+    expect:
+      - The checklist names what is missing; the file downloads whatever is missing
+  - id: paid-stops
+    title: A paid customer leaves Reminders to send
+    tier: secondary
+    manual: true
+    steps:
+      - Record the payment of everything overdue and reopen Home
+    expect:
+      - The customer's row is gone and the card says nothing to send

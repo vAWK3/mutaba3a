@@ -32,7 +32,7 @@ import { nextBoxOf, stageLabelKey, stagesOfLevel } from '../../data/collectionRu
 import { downloadNavigator } from '../../data/download';
 import { canAddClient } from '../../data/incomeAffordances';
 import { useOnline } from '../../data/useOnline';
-import { formatDay, formatInstant, todayInZone } from '../../format/dates';
+import { formatDay, formatInstant } from '../../format/dates';
 import { useQueryClient } from '@tanstack/react-query';
 import { InPlaceConfirm, useConfirmStep } from '../InPlaceConfirm';
 import { useToast } from '../Toast';
@@ -67,7 +67,6 @@ export function ChaseCard({ profile, customerId, customerName, data, entry, chas
   const showToast = useToast();
   const rtl = direction === 'rtl';
   const owner = canAddClient(profile, writable);
-  const today = todayInZone(profile.timezone);
   const { resume } = useCollectionActions(profile.id);
   const setLevel = useSetLevel(profile.id, customerId);
   const starter = useStartSteps(profile);
@@ -262,7 +261,7 @@ function CollectionFileSection({ profile, customerId, customerName, entry, owner
   const queryClient = useQueryClient();
   const { closeFile } = useCollectionActions(profile.id);
   const policy = useCollectionPolicy(profile.id, true);
-  const confirm = useConfirmStep();
+  const { open: asking, ask, cancel: cancelConfirm, close: closeConfirm, triggerRef } = useConfirmStep();
   const file = entry.case;
   const sent = entry.sequence?.stepsSent ?? [];
   const prelegalSent = sent.find((s) => s.stage === 'prelegal');
@@ -285,7 +284,7 @@ function CollectionFileSection({ profile, customerId, customerName, entry, owner
 
   // As Stop: the server has no un-close, so the write waits for the toast to go.
   const close = () => {
-    confirm.close();
+    closeConfirm();
     const key = collectionKey(profile.id, customerId);
     queryClient.setQueryData<CustomerCollections>(key, (data) => data && { ...data, currencies: data.currencies.map((c) => (c.currency === currency ? { ...c, sequence: null, case: { ...c.case, actedAt: new Date().toISOString() } } : c)) });
     showToast(t('hosted.collections.toastClosed'), {
@@ -371,8 +370,8 @@ function CollectionFileSection({ profile, customerId, customerName, entry, owner
         </ul>
         {file.lastExportedAt && <p className="hp-muted">{t('hosted.collections.downloaded', { when: formatInstant(file.lastExportedAt, language) })}</p>}
         {owner &&
-          (confirm.open ? (
-            <InPlaceConfirm message={t('hosted.collections.closeAsk', { name: customerName })} cancelLabel={t('common.cancel')} confirmLabel={t('hosted.collections.closeFile')} onCancel={confirm.cancel} onConfirm={close} />
+          (asking ? (
+            <InPlaceConfirm message={t('hosted.collections.closeAsk', { name: customerName })} cancelLabel={t('common.cancel')} confirmLabel={t('hosted.collections.closeFile')} onCancel={cancelConfirm} onConfirm={close} />
           ) : (
             <div className="hp-coll-actions">
               <Button type="button" variant={file.ready ? 'primary' : 'secondary'} size="sm" onClick={() => onPane({ kind: 'export' })} disabled={!online} data-testid="chase-download">
@@ -383,7 +382,7 @@ function CollectionFileSection({ profile, customerId, customerName, entry, owner
                 <AttachIcon size={20} />
                 {t('hosted.collections.addPaper')}
               </Button>
-              <Button ref={confirm.triggerRef} type="button" variant="ghost" size="sm" onClick={confirm.ask} disabled={!online}>
+              <Button ref={triggerRef} type="button" variant="ghost" size="sm" onClick={ask} disabled={!online}>
                 {t('hosted.collections.closeFile')}
               </Button>
             </div>

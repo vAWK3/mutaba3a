@@ -1,3 +1,11 @@
+## 2026-12-22 - Portal (MUT-2324, epic MUT-2321, ADR-725): Collections on the portal (dark behind COLLECTIONS)
+- Why: the reminder steps built on the server (MUT-2322/2323/2338/2341) need their portal surfaces.
+- Home (business): one "Reminders to send" item from the grouped card, hidden until tomorrow with Undo; a "Collection file ready" line. Chase card drawer (`?chase=`) with level, track, pause, contact log, collection file, download and the steps for every customer; the customer page shows it per currency. To collect rows carry the step (Send / Open / Remind in steps); Late to pay lists only customers with no steps running.
+- Stop steps and Close file are held writes (sent when the Undo toast goes): the server has no un-stop or un-close.
+- Analytics 2.228.0; nine delivered icons; glossary section "Collections". Strings are drafts until Basel approves (Review Desk, mut-2324).
+- Tests: `data/__tests__/collectionRules.test.ts`, `pages/__tests__/Collections.test.tsx`; QA specs written, not run (sprint mode).
+- Files: `src/hosted/components/collections/**`, `src/hosted/data/collection{Rules,Queries}.ts`, `src/hosted/components/reminders/RemindDrawer.tsx`, the pages that carry the rows, `docs/analytics/events.json`, `qa/features/portal/collections.yaml`, `qa/specs/portal/collections.spec.ts`.
+
 ## 2026-12-22 - Server (MUT-2233, epic MUT-2232): /admin, /jobs and /openapi.json closed to the public front door; failed admin/job token tries limited per address
 - Why: pen-test finding (Infoguard Gray-Box): operator and job endpoints and the API spec were reachable from the public internet.
 - Server: `http/edge-closed.ts` answers 404 for `/admin/*`, `/jobs/*` and `/openapi.json` on any request that carries a valid front-door token (the server's own copy of the edge rule); the front-door Worker answers 404 at the edge. `routes/admin.ts` `tokenFailureGuard`: 10 failed `X-Admin-Token` / `X-Job-Token` tries a minute per client address (`adminBadToken` limiter), 429 + Retry-After, also on the direct run.app host. `scripts/check-edge-closed.sh` checks a deployment.

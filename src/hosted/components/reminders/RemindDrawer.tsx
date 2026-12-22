@@ -308,7 +308,7 @@ export function RemindPane({ profile, customerId, customerName, currency: given,
             </Button>
           </div>
         )}
-        {lates.length > 1 && (
+        {!step && lates.length > 1 && (
           <SegmentedTabs<Currency> label={t('hosted.remind.currencyChoice')} options={lates.map((c) => ({ value: c, label: c }))} value={currency as Currency} onChange={(c) => { setPicked(c); setLanguage(undefined); }} />
         )}
         {draft && draft.items.length === 0 && <p className="hp-muted">{t('hosted.remind.noLate')}</p>}

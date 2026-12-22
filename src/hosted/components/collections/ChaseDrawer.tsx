@@ -64,7 +64,16 @@ export function ChaseDrawer({ profile, customerId, currency, pane: initial, plac
   const printLetter = async (stage: 'final' | 'prelegal', letterLanguage: MessageLanguage) => {
     try {
       saveBlobAs(await api.collectionLetter(profile.id, customerId, currency, stage, letterLanguage), `${stage}-letter.pdf`);
-      log.mutate({ customerId, body: { currency, channel: 'letter', stage } }, { onSuccess: () => back() });
+      log.mutate(
+        { customerId, body: { currency, channel: 'letter', stage } },
+        {
+          onSuccess: () => {
+            showToast(t('hosted.collections.toastRec', { stage: t(stageLabelKey(stage)), name }), { tone: 'info' });
+            back();
+          },
+          onError: (error) => showToast(error instanceof ApiError ? error.message : t('hosted.remind.linkErr')),
+        },
+      );
     } catch (error) {
       showToast(error instanceof ApiError ? error.message : t('hosted.remind.linkErr'));
     }

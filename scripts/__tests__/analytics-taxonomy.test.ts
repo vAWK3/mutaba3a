@@ -466,6 +466,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.226.0': '87cc92e9b9f3566608db4c744f79e97afb5f4a9cb8dd2fef3ae600613028a283',
   // MUT-2339: serverEvents collection_push_sent (count_bucket).
   '2.227.0': '0046d18dcc77aa6ab2ae40f1ab5f8ebef99cec7016e135a7416b1b17b374b2ac',
+  // MUT-2324: the portal's and phone's Collections events (todo row, chase card, start, level, push opened).
+  '2.228.0': 'e5a4b254a5897fc57d346c7608e9f6f264bb9b8d35b02b7aead67f6a00f3c5db',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -1097,6 +1099,12 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       saved_item_picked: ['portal', 'ios', 'android'],
       cheque_bounce_sheet_opened: ['ios', 'android'],
       customer_reminder_sent: ['portal', 'ios', 'android'],
+      // MUT-2324: Collections.
+      collection_todo_row_opened: ['portal', 'ios', 'android'],
+      collection_chase_card_opened: ['portal', 'ios', 'android'],
+      collection_start_tapped: ['portal', 'ios', 'android'],
+      collection_level_tapped: ['portal', 'ios', 'android'],
+      collection_push_opened: ['ios', 'android'],
       saved_item_created: ['portal', 'ios', 'android'],
       saved_item_archived: ['portal', 'ios', 'android'],
       quote_link_created: ['portal', 'ios', 'android'],

@@ -3342,8 +3342,8 @@
         "level": {
           "type": "enum",
           "values": [
-            "REMINDERS",
-            "ESCALATE"
+            "reminders",
+            "escalate"
           ],
           "description": "The level picked."
         }

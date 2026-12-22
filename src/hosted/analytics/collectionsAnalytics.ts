@@ -15,5 +15,5 @@ export function trackStartTapped(from: 'late_row' | 'to_collect' | 'card', stepD
 }
 
 export function trackLevelTapped(level: CollectionLevel): void {
-  void trackPortal('collection_level_tapped', { level });
+  void trackPortal('collection_level_tapped', { level: level.toLowerCase() });
 }
