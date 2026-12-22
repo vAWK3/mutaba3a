@@ -200,7 +200,7 @@
         "remindAgain": "לשלוח שוב",
         "toastReminded": "נשלחה תזכורת ל{name}",
         "toastCopied": "ההודעה הועתקה",
-        "undo": "ביטול",
+        "undo": "ביטול פעולה",
         "noLate": "אין איחורים",
         "linkErr": "לא הצלחנו להכין את הקישור לדף החשבון.",
         "retry": "נסו שוב",
@@ -241,7 +241,7 @@
         "accepted": "אושרה",
         "shareLink": "שיתוף קישור",
         "markAccepted": "סימון כמאושרת",
-        "undoMark": "ביטול",
+        "undoMark": "ביטול פעולה",
         "copy": "העתקה",
         "copied": "הקישור הועתק",
         "whatsapp": "וואטסאפ",
@@ -270,7 +270,7 @@
         "open": "פתיחה",
         "remove": "הסרה",
         "removed": "{paper} הוסר",
-        "undo": "ביטול",
+        "undo": "ביטול פעולה",
         "checking": "הקובץ נבדק",
         "loadErr": "המסמכים לא נטענו",
         "retry": "נסו שוב",
@@ -350,7 +350,7 @@
           "other": "שימוש {count} פעמים"
         },
         "archivedToast": "{name} הועבר לארכיון",
-        "undo": "ביטול",
+        "undo": "ביטול פעולה",
         "archive": "העברה לארכיון",
         "restore": "שחזור",
         "nameIn": "שם ({language})",
@@ -403,7 +403,7 @@
         "pause": "השהיה",
         "skipNext": "דילוג על הבא",
         "skippedToast": "{date} דולג",
-        "undo": "ביטול",
+        "undo": "ביטול פעולה",
         "endRepeat": "סיום החזרה",
         "endAsk": "לסיים את החזרה? {count} שממתינים בהפקה נשארים.",
         "endAskNone": "לסיים את החזרה?",
@@ -583,7 +583,7 @@
       "taxInvoiceIssued": "הופקה חשבונית מס {number}",
       "confirm": "מחיקת {amount}",
       "done": "נמחק · {amount}",
-      "undo": "ביטול",
+      "undo": "ביטול פעולה",
       "failed": "לא נשמר. בדקו את החיבור ונסו שוב.",
       "row": "נמחק",
       "count": {
@@ -673,7 +673,7 @@
         "two": "{count} סומנו ללא קבלה",
         "other": "{count} סומנו ללא קבלה"
       },
-      "undo": "ביטול",
+      "undo": "ביטול פעולה",
       "backInNeeds": "חזרה לחסרה קבלה",
       "failed": "השמירה נכשלה. נסו שוב.",
       "showMore": "עוד",
@@ -1308,7 +1308,7 @@
       "photoAlt": "תמונת השיק",
       "duplicate": "כבר נרשם · {date}",
       "open": "פתיחה",
-      "undo": "ביטול",
+      "undo": "ביטול פעולה",
       "fields": {
         "number": "מספר שיק",
         "bankCode": "בנק",
@@ -3781,7 +3781,7 @@
       "offDone": "Claude כבוי",
       "offFailed": "לא הצלחנו לכבות. בדקו את החיבור ונסו שוב.",
       "onFailed": "לא הצלחנו להפעיל. בדקו את החיבור ונסו שוב.",
-      "undo": "ביטול",
+      "undo": "ביטול פעולה",
       "consentOff": "חיבור Claude כבוי בחשבון שלך.",
       "openAccount": "פתיחת החשבון"
     },
@@ -6367,7 +6367,7 @@
         "left": "נשארו {n}",
         "over": "{n} תווים מעבר",
         "edit": "עריכה",
-        "undo": "ביטול"
+        "undo": "ביטול פעולה"
       },
       "facts": {
         "delivery": "משלוח"
@@ -7371,7 +7371,7 @@
       "applied": "קוזז מחשבון {n}",
       "appliedPlain": "קוזז",
       "kept": "נשמר כזיכוי",
-      "undo": "ביטול",
+      "undo": "ביטול פעולה",
       "undone": "בוטל",
       "section": "זיכוי",
       "amountsLabel": "זיכוי",
@@ -7553,7 +7553,7 @@
         "startFrom": "להתחיל מ",
         "suggested": "מוצעות",
         "remove": "הסרה",
-        "undo": "ביטול",
+        "undo": "ביטול פעולה",
         "add": "הוספה",
         "skip": "דילוג",
         "next": "הבא"
@@ -8235,7 +8235,7 @@
       },
       "fewerLikeThis": "פחות מסוג זה",
       "fewerDone": "מעכשיו פחות מסוג זה",
-      "undo": "ביטול",
+      "undo": "ביטול פעולה",
       "close": "סגירה"
     },
     "mailCategory": {
@@ -8346,7 +8346,7 @@
       "block": "חסימה",
       "unblock": "ביטול החסימה",
       "blockedToast": "הודעות מ-{name} נחסמו",
-      "undo": "ביטול",
+      "undo": "ביטול פעולה",
       "blockedFooter": "הודעות מ-{name} חסומות",
       "ended": "הגישה הסתיימה",
       "emptyAccountant": "אין עדיין שיחות",
@@ -8946,7 +8946,7 @@
       "moveTo": "העברה אל {name}",
       "doneTitle": "בוצע",
       "fileDeleted": "קובץ הדף נמחק.",
-      "undo": "ביטול",
+      "undo": "ביטול פעולה",
       "undoTooLate": "אי אפשר לבטל עכשיו",
       "back": "חזרה לדפי החשבון",
       "needsReceiptN": {
@@ -9368,7 +9368,7 @@
         "lineSignedOut": "מצורפים: שפה וגרסה",
         "remove": "הסרה",
         "removed": "לא מצורף דבר",
-        "undo": "ביטול",
+        "undo": "ביטול פעולה",
         "detailsTitle": "מה נשלח עם ההודעה",
         "detail": {
           "screen": "מסך",
@@ -9738,7 +9738,7 @@
       "headingSize": "גודל כותרות",
       "reset": "איפוס",
       "resetDone": "חזר לברירת המחדל",
-      "undo": "ביטול",
+      "undo": "ביטול פעולה",
       "save": "שמירה",
       "saved": "נשמר",
       "cancel": "ביטול",
