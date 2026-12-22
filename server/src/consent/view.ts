@@ -1,6 +1,6 @@
 import { ApiError } from '../errors.js';
 import type { ConsentAnswerRecord, ConsentCountRecord, LedgerStore } from '../repositories/ports.js';
-import { answerableVersions, consentEntry, CONSENT_CATALOG, personConsents, type ConsentCatalog, type ConsentSurface } from './catalog.js';
+import { answerableVersions, askedByEngine, consentEntry, CONSENT_CATALOG, personConsents, type ConsentCatalog, type ConsentSurface } from './catalog.js';
 import { shouldAsk, type ConsentChoice, type ConsentSource } from './rules.js';
 
 /**
@@ -13,9 +13,12 @@ export interface ConsentState {
   ask: boolean;
 }
 
-/** Each person-scope consent of the catalog, in catalog order, with the person's answer and `ask`. */
+/**
+ * Each person-scope consent the engine asks, in catalog order, with the person's answer and `ask`. MUT-2318: a consent
+ * the engine never asks (`marketing_email`) is left out, so no client shows a screen for it.
+ */
 export function consentStatesOf(answers: readonly ConsentAnswerRecord[], catalog: ConsentCatalog = CONSENT_CATALOG, now: Date = new Date()): ConsentState[] {
-  return personConsents(catalog).map((entry) => {
+  return personConsents(catalog).filter(askedByEngine).map((entry) => {
     const answer = answers.find((a) => a.consentId === entry.id) ?? null;
     return {
       id: entry.id,
@@ -53,7 +56,8 @@ export interface ConsentAnswerInput {
  */
 export function checkedEntry(consentId: string, input: ConsentAnswerInput, catalog: ConsentCatalog = CONSENT_CATALOG) {
   const entry = consentEntry(consentId, catalog);
-  if (!entry) throw new ApiError('NOT_FOUND', 'No such consent');
+  // MUT-2318: a consent the engine never asks is changed only by its own routes (marketing_email: the mail settings).
+  if (!entry || !askedByEngine(entry)) throw new ApiError('NOT_FOUND', 'No such consent');
   if (!answerableVersions(entry).includes(input.version)) throw new ApiError('VALIDATION_FAILED', 'This version of the consent is not answerable', { field: 'version' });
   if (!entry.surfaces.includes(input.surface)) throw new ApiError('VALIDATION_FAILED', 'This consent is not asked on that surface', { field: 'surface' });
   if (entry.scope === 'device' && input.source === 'legacy') throw new ApiError('VALIDATION_FAILED', 'A device-scope consent takes no legacy answer', { field: 'source' });
@@ -101,7 +105,7 @@ export function operatorConsentRows(counts: readonly ConsentCountRecord[], catal
   const countOf = (consentId: string, version: number, surface: string, choice: ConsentChoice) =>
     counts.find((c) => c.consentId === consentId && c.version === version && c.surface === surface && c.choice === choice)?.count ?? 0;
   const shown = (n: number) => (n < CONSENT_COUNT_MIN_SHOWN ? null : n);
-  return catalog.consents.flatMap((entry) =>
+  return catalog.consents.filter(askedByEngine).flatMap((entry) =>
     [...answerableVersions(entry)]
       .sort((a, b) => b - a)
       .flatMap((version) =>

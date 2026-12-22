@@ -41,7 +41,8 @@ import type { ApproveIncomeInvoicesInput, ApproveIncomeInvoicesResult, ExternalE
 import { prismaBillingInvoices } from './prisma-billing-invoices.js';
 import { prismaBooksCheck } from './prisma-books-check.js';
 import { booksCheckWindowOf as parseBooksCheckWindow, type BooksCheckWindow } from '../books-check/window.js';
-import { prismaConsents } from './prisma-consents.js';
+import { prismaConsents, recordConsentChangeTx } from './prisma-consents.js';
+import { signupConsentOf } from '../consent/marketing-email.js';
 import { prismaClientRecords } from './prisma-client-records.js';
 import { prismaStepUp } from './prisma-step-up.js';
 import { prismaBrandPacks } from './prisma-brand-packs.js';
@@ -4036,6 +4037,8 @@ export class PrismaLedgerStore implements LedgerStore {
               wantedPeriod: input.wantedPlan?.period ?? null,
               // MUT-2266: never inherited, like the wanted plan.
               acquisition: input.acquisition ? { ...input.acquisition } : Prisma.DbNull,
+              // MUT-2318: never inherited, like the wanted plan.
+              consent: input.consent ? { termsVersion: input.consent.termsVersion, marketingEmail: input.consent.marketingEmail } : Prisma.DbNull,
             },
           });
           return toSignupLink(row);
@@ -4081,6 +4084,8 @@ export class PrismaLedgerStore implements LedgerStore {
             if (input.terms) await insertTermsAcceptance(tx, user.id, input.terms, input.at);
             // MUT-580: the account's referral, with the account.
             if (input.referral) await insertReferralTx(tx, user.id, input.referral, input.at);
+            // MUT-2318 (ADR-724): the sign-up screen's marketing answer and its first history row, with the account.
+            if (input.consentChange) await recordConsentChangeTx(tx, { userId: user.id, ...input.consentChange });
             const audit = input.auditFor({ userId: user.id, personalOrganizationId: personalOrganization.id });
             if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(audit, input.at) });
             return { user, personalOrganization };
@@ -8403,6 +8408,7 @@ export class PrismaLedgerStore implements LedgerStore {
         await tx.pushDevice.deleteMany({ where: { userId } });
         // MUT-1112: the person's consent answers (also ON DELETE CASCADE); the anonymous counters stay.
         await tx.consentAnswer.deleteMany({ where: { userId } });
+        await tx.consentEvent.deleteMany({ where: { userId } });
         // MUT-1002 (ADR-188): the daily check-in send log (also ON DELETE CASCADE).
         await tx.dailyCheckinSend.deleteMany({ where: { userId } });
         // MUT-1238 (security review M3): the person's support threads go, and so do the ones opened from their address
@@ -10458,7 +10464,7 @@ function toPersonSetupLink(row: Prisma.AccountSetupTokenGetPayload<object>): Per
 
 function toSignupLink(row: Prisma.AccountSetupTokenGetPayload<object>): SignupLinkRecord {
   if (row.purpose !== 'SIGNUP' || row.email === null || row.locale === null) throw new Error(`account_setup_tokens ${row.id} is not a signup link`);
-  return { ...setupLinkFields(row), purpose: 'SIGNUP', userId: null, email: row.email, locale: row.locale as UserLocale, domainClass: row.domainClass, domainReasons: row.domainReasons ?? [], partnerLinkId: row.partnerLinkId, wantedPlan: wantedPlanOf(row), acquisition: sanitizeSiteAcquisition(row.acquisition) };
+  return { ...setupLinkFields(row), purpose: 'SIGNUP', userId: null, email: row.email, locale: row.locale as UserLocale, domainClass: row.domainClass, domainReasons: row.domainReasons ?? [], partnerLinkId: row.partnerLinkId, wantedPlan: wantedPlanOf(row), acquisition: sanitizeSiteAcquisition(row.acquisition), consent: signupConsentOf(row.consent) };
 }
 
 /** MUT-365: the CHECK keeps plan and period both set or both null, each from its list. */

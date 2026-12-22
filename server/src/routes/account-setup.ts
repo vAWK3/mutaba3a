@@ -34,6 +34,7 @@ import { twoFactorRequired, type TwoFactorFlow } from '../auth/two-factor-flow.j
 import { staleTerms, termsAcceptanceOf, termsAcceptedAudit, termsAcceptedEvent } from '../terms-acceptance.js';
 import { draftForSignupLink, PARTNER_PROGRAM_OFF, type PartnerProgramConfig } from '../partners/program.js';
 import { businessTrialStarted, type TrialEvents } from '../billing/trial-events.js';
+import { emitMarketingEmailChanged, marketingEmailRow } from '../consent/marketing-email.js';
 
 /**
  * The two public routes a setup link reaches (MUT-235, ADR-088). MUT-366: a
@@ -132,7 +133,8 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
       const state = stateOf(found, now);
       if (state === 'valid' && found.kind === 'signup') {
         const { link } = found;
-        return c.json({ state, email: link.email, locale: link.locale, purpose: link.purpose, expiresAt: link.expiresAt.toISOString(), termsVersion: terms.version, wantedPlan: link.wantedPlan }, 200);
+        // MUT-2318 (ADR-724): the sign-up screen already took the current terms, so the page asks for them no more.
+        return c.json({ state, email: link.email, locale: link.locale, purpose: link.purpose, expiresAt: link.expiresAt.toISOString(), termsVersion: terms.version, wantedPlan: link.wantedPlan, termsAccepted: termsCarried(link) }, 200);
       }
       if (state === 'valid' && found.kind === 'person' && found.link && found.person) {
         const { link, person } = found;
@@ -238,7 +240,7 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
       request: { body: { required: true, content: { 'application/json': { schema: SetupLinkRedeemRequestSchema } } } },
       responses: {
         200: { description: 'Password set; sign in with POST /v1/sessions', content: { 'application/json': { schema: SetupLinkRedeemResponseSchema } } },
-        409: errorResponse('TERMS_VERSION_STALE — acceptedTermsVersion is missing or not the current terms; details.current names it'),
+        409: errorResponse('TERMS_VERSION_STALE — acceptedTermsVersion is missing or not the current terms; details.current names it. MUT-2318: a SIGNUP link whose check answered termsAccepted needs none (one sent must still be current)'),
         403: errorResponse('CROSS_SITE_REQUEST; CLAIM_CODE_WRONG or CLAIM_CODE_LOCKED (MUT-765: a link whose check answered `claim` needs `claimCode`); TWO_FACTOR_REQUIRED (MUT-710 D11: the person has two-step sign-in on and sent no challenge; details carry a new one), TWO_FACTOR_CODE_WRONG, TWO_FACTOR_TOO_MANY_TRIES or TWO_FACTOR_CHALLENGE_EXPIRED'),
         410: errorResponse('SETUP_LINK_UNUSABLE — details.state is expired, used, superseded or invalid'),
         422: errorResponse('Validation failed (the password is 12 to 128 characters)'),
@@ -251,13 +253,20 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
       const found = await lookUp(body.token);
       const state = stateOf(found, now);
       if (state !== 'valid') throw unusable(refusalOf(state));
-      // MUT-324 C4: after the link state (a dead link says why it is dead), before the slow hash.
-      if (body.acceptedTermsVersion !== terms.version) throw staleTerms(terms);
+      // MUT-324 C4: after the link state (a dead link says why it is dead), before the slow hash. MUT-2318: a SIGNUP link
+      // that carries the sign-up screen's acceptance of the current terms needs no second one; one sent must be current.
+      const carried = found.kind === 'signup' && termsCarried(found.link);
+      if (body.acceptedTermsVersion === undefined ? !carried : body.acceptedTermsVersion !== terms.version) throw staleTerms(terms);
       if (found.kind === 'signup') return c.json(await redeemSignup(c, found.link, body), 200);
       if (!found.link || !found.person) throw unusable('invalid');
       return c.json(await redeemPersonLink(c, found.link, found.person, body), 200);
     },
   );
+
+  /** MUT-2318: the link holds the sign-up screen's acceptance of the terms in force now. */
+  function termsCarried(link: SignupLinkRecord): boolean {
+    return link.consent?.termsVersion === terms.version;
+  }
 
   /** MUT-765: a lock is logged (an alert source: brute force or a confused customer); the code is never logged. */
   async function verifyClaimWithLog(person: UserRecord, claim: Awaited<ReturnType<typeof claimOfLink>> & object, typed: string): Promise<void> {
@@ -362,6 +371,9 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
     const requestId = c.get('requestId');
     const at = c.get('now')();
     const outcome = signupAccountOutcome(link, at, { openSignup });
+    // MUT-2318 (ADR-724): the sign-up screen's marketing box, recorded with the account (ticked or not). A link from the
+    // older screens records nothing: no answer means no marketing mail.
+    const marketing = link.consent ? { on: link.consent.marketingEmail, source: 'signup' as const, surface: 'portal' as const, at } : null;
     // MUT-580 (ADR-374): the partner link the sign-up came through, if it still opens (read now, written with the account).
     const referral = await draftForSignupLink(store, options.partnerProgram ?? PARTNER_PROGRAM_OFF, settings.pepper, link, at);
     const created = await store.accountSetup.redeemSignup({
@@ -383,8 +395,10 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
         termsAcceptedEvent(personalOrganizationId, userId, acceptance, requestId),
       ],
       referral,
+      consentChange: marketing ? marketingEmailRow(marketing) : null,
     });
     if (!created) throw unusable(await stateAfterLosing(body.token, at));
+    if (marketing) emitMarketingEmailChanged(options.serverEvents, marketing);
     if (outcome.status === 'PENDING_REVIEW') await afterPendingSignup(created.user);
     // MUT-469: an account that opens at once is welcomed; one under review is, when it is approved.
     else if (options.welcomeMail) await options.welcomeMail.send({ id: created.user.id, email: created.user.email, locale: created.user.locale }, 'signup', signInLinkOf(settings, c.req.url));

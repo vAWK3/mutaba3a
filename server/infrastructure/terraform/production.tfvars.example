@@ -140,6 +140,10 @@ books_reconcile_enabled = true # MUT-1804 (ADR-636): Books check R18-R21 and To 
 # Self-service signup (MUT-366, ADR-159). GA only: after billing (MUT-361/362) and account closing (MUT-333).
 # self_signup_enabled = true
 
+# MUT-2318 (epic MUT-2316, ADR-724): the email-first sign-in and the sign-up screen with its terms and marketing boxes.
+# Stays false until Basel puts the new screens (portal MUT-2319, phone MUT-2320) in a release.
+email_first_sign_in = false
+
 # Phone minimum build (MUT-293, MUT-457; DEPLOYMENT.md "Raise the minimum app build"). Unset = no phone is told to
 # update. Only raise a floor to a build already live in that store; iOS builds before MUT-457 repeat 1–7, so the
 # first iOS floor is 8. Ships with a normal release that names each changed value, e.g.

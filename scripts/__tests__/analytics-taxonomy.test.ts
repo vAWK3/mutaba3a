@@ -450,6 +450,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.218.0': 'fe060d76fdf8d329f1ac1affa250c61ef0101aed5ca46051189a4feb66319e73',
   // BAR-85 (epic BAR-37): serverEvents team_change_confirmed (method) and team_change_confirm_cancelled; no client sends them.
   '2.219.0': '41484d8d7e5d90c6211b39df8bddf711f762e9d1cfd01245b1cd425701ede653',
+  // MUT-2318 (epic MUT-2316, ADR-724): sign_in_method_chosen (method, again) and signup_submitted (marketing_opt_in) on the portal and the phone; serverEvents marketing_email_consent_changed (choice, source, surface). The phone's fixture must carry the same bytes.
+  '2.220.0': '35d793e4878fa877c80991461f4f4f048a0d2caf6bf7808d9e549014189509ac',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -648,6 +650,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       app_first_opened: ['ios', 'android'],
       quick_surface_opened: ['ios', 'android'],
       portal_opened: ['portal'],
+      sign_in_method_chosen: ['portal', 'ios', 'android'],
+      signup_submitted: ['portal', 'ios', 'android'],
       analytics_opted_in: ['portal', 'ios', 'android'],
       analytics_opted_out: ['portal', 'ios', 'android'],
       client_created: ['ios', 'android'],

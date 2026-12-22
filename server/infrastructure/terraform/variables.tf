@@ -684,6 +684,12 @@ variable "open_signup" {
   }
 }
 
+variable "email_first_sign_in" {
+  description = "MUT-2318 (epic MUT-2316, ADR-724): sets EMAIL_FIRST_SIGN_IN=true: GET /v1/self-service answers emailFirstSignIn, so the portal (MUT-2319) and the phone (MUT-2320) show the email-first sign-in and the sign-up screen with its terms and marketing boxes. Recording the boxes' answers does not depend on it. false (default) = the current screens."
+  type        = bool
+  default     = false
+}
+
 variable "device_signup" {
   description = "MUT-1044 (ADR-378): sets DEVICE_SIGNUP=true: the phone's Create an account (a /join partner link) mails an address with no account a sign-in code that creates the account, with no Turnstile unless device_signup_captcha (per-network and server-wide budgets, the domain screen and the mailbox proof instead). Needs self_signup_enabled and open_signup (the server refuses to boot otherwise). false (default) = the phone signs in existing accounts only."
   type        = bool

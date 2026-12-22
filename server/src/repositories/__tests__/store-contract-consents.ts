@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { closureDeadline, GRACE_MS } from '../../accounts/closure.js';
-import type { ConsentAnswerRecord, ConsentCountRecord, CreateUserInput, LedgerStore } from '../ports.js';
+import type { ConsentAnswerRecord, ConsentCountRecord, ConsentEventRecord, CreateUserInput, LedgerStore } from '../ports.js';
 
 /**
  * MUT-1112 storage contract (ADR-386): a person's latest consent answer and the anonymous counters. A legacy answer only
@@ -143,6 +143,36 @@ export function describeLedgerStoreConsentsContract(name: string, makeStore: () 
       await store.accountPurge.purge(created.user.id, due);
       expect(await store.consents.answersOf(created.user.id)).toEqual([]);
       expect(await countsOf(store, id)).toEqual([{ version: 2, surface: 'ios', choice: 'yes', count: 1 }]);
+    });
+
+    // MUT-2318 (ADR-724): a consent with a history (marketing_email).
+    const change = (userId: string, id: string, choice: 'yes' | 'no', at: Date, over: Partial<ConsentEventRecord> = {}): ConsentEventRecord => ({ userId, consentId: id, version: 1, choice, source: 'settings', surface: 'portal', at, ...over });
+
+    it('MUT-2318: a change replaces the answer and appends one history row; the same choice again writes nothing; never counted', async () => {
+      const store = await makeStore();
+      const { user } = await store.users.create(userInput());
+      const id = consentId();
+      expect(await store.consents.recordWithHistory(change(user.id, id, 'yes', T0, { source: 'signup' }))).toMatchObject({ changed: true, answer: { choice: 'yes', source: 'signup' } });
+      expect(await store.consents.recordWithHistory(change(user.id, id, 'yes', plus(1)))).toMatchObject({ changed: false, answer: { choice: 'yes', source: 'signup' } });
+      expect(await store.consents.recordWithHistory(change(user.id, id, 'no', plus(2), { source: 'unsubscribe', surface: 'email' }))).toMatchObject({ changed: true });
+      expect(await store.consents.answersOf(user.id)).toEqual([{ userId: user.id, consentId: id, version: 1, choice: 'no', source: 'unsubscribe', surface: 'email', answeredAt: plus(2) }]);
+      expect(await store.consents.historyOf(user.id, id)).toEqual([change(user.id, id, 'yes', T0, { source: 'signup' }), change(user.id, id, 'no', plus(2), { source: 'unsubscribe', surface: 'email' })]);
+      expect(await countsOf(store, id)).toEqual([]);
+    });
+
+    it('MUT-2318: the history is the person’s own and goes with the purge', async () => {
+      const store = await makeStore();
+      const a = await store.users.create(userInput());
+      const b = await store.users.create(userInput());
+      const id = consentId();
+      await store.consents.recordWithHistory(change(a.user.id, id, 'yes', T0));
+      expect(await store.consents.historyOf(b.user.id, id)).toEqual([]);
+      const session = await store.sessions.create({ userId: a.user.id, tokenDigest: unique().padEnd(64, '0'), kind: 'cookie', at: T0, idleExpiresAt: plus(60), absoluteExpiresAt: plus(60), userAgent: null });
+      await store.users.requestClosure({ userId: a.user.id, at: T0, deleteAfter: closureDeadline(T0), endedSubscriptionIds: [], exceptSessionId: session.id, audit: [] });
+      const due = new Date(T0.getTime() + GRACE_MS + 1000);
+      await store.accountPurge.claim(a.user.id, due);
+      await store.accountPurge.purge(a.user.id, due);
+      expect(await store.consents.historyOf(a.user.id, id)).toEqual([]);
     });
   });
 }

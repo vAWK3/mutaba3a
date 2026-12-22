@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.508.0-bar85
+  version: 1.509.0-mut2318
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -2156,6 +2156,8 @@ components:
                 - codeLocked
             wantedPlan:
               $ref: "#/components/schemas/WantedPlan"
+            termsAccepted:
+              type: boolean
           required:
             - state
             - email
@@ -2343,6 +2345,8 @@ components:
           type: boolean
         deviceSignupCaptcha:
           type: boolean
+        emailFirstSignIn:
+          type: boolean
       required:
         - signup
         - recovery
@@ -2382,6 +2386,8 @@ components:
           $ref: "#/components/schemas/WantedPlan"
         acquisition:
           $ref: "#/components/schemas/SiteAcquisitionInput"
+        consent:
+          $ref: "#/components/schemas/SignupConsent"
       required:
         - email
         - turnstileToken
@@ -2406,6 +2412,17 @@ components:
         utm_campaign:
           type: string
           maxLength: 64
+    SignupConsent:
+      type: object
+      properties:
+        termsVersion:
+          $ref: "#/components/schemas/TermsVersion"
+        marketingEmail:
+          type: boolean
+      required:
+        - termsVersion
+        - marketingEmail
+      additionalProperties: false
     AccountRecoveryRequest:
       type: object
       properties:
@@ -2453,6 +2470,8 @@ components:
           type: string
           minLength: 1
           maxLength: 2048
+        consent:
+          $ref: "#/components/schemas/SignupConsent"
       required:
         - email
     PartnerView:
@@ -48208,7 +48227,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: TERMS_VERSION_STALE — acceptedTermsVersion is missing or not the current terms; details.current names it
+          description: "TERMS_VERSION_STALE — acceptedTermsVersion is missing or not the current terms; details.current names it. MUT-2318: a SIGNUP link whose check answered termsAccepted needs none (one sent must still be current)"
           content:
             application/json:
               schema:
@@ -48277,6 +48296,12 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: "NOT_FOUND: signup is not open on this server"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "TERMS_VERSION_STALE (MUT-2318): consent.termsVersion is not the current terms; details.current names it. Depends only on the request"
           content:
             application/json:
               schema:
@@ -48396,6 +48421,12 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "403":
           description: "CHECK_FAILED (a create ask only, while DEVICE_SIGNUP_CAPTCHA is on): the Turnstile check, action device-signup, is missing or didn’t pass; nothing is sent (MUT-1045)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "TERMS_VERSION_STALE (MUT-2318): consent.termsVersion is not the current terms; details.current names it. Depends only on the request"
           content:
             application/json:
               schema:

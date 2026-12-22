@@ -24,7 +24,7 @@ illustration, a title, a ✓ list of what is included, a ✗ list of what never 
 | `permission` | for a `device` ask that opens an OS dialog after a yes: `notifications` |
 | `surfaces` | where it is asked: `ios`, `android`, `portal` (a `device` ask never on `portal`) |
 | `illustration`, `motif` | optional asset keys of the Claude Design illustration and the ✗-list motif (none: a text-only ask, MUT-1253) |
-| `strings` | string ids, never text: `title`, `taken` (3–4) and `notTaken` (3–4) together, and/or `points` (1–4 plain sentences, no ✓/✗, for an agreement such as `receipt_ai`, MUT-1253), `accept`, `decline`. Each client maps an id to its own key: Flutter `consent` + PascalCase (`usage.taken1` → `consentUsageTaken1`), portal `hosted.consent.` + id (`hosted.consent.usage.taken1`). Every id needs ar, en and he in each client (their parity tests) |
+| `strings` | absent on a consent the engine never asks (MUT-2318: `marketing_email`, asked on the sign-up screen and changed from the mail settings; such an entry has no illustration or motif, is left out of `GET /v1/me/consents`, and `PUT` on it is 404). Otherwise string ids, never text: `title`, `taken` (3–4) and `notTaken` (3–4) together, and/or `points` (1–4 plain sentences, no ✓/✗, for an agreement such as `receipt_ai`, MUT-1253), `accept`, `decline`. Each client maps an id to its own key: Flutter `consent` + PascalCase (`usage.taken1` → `consentUsageTaken1`), portal `hosted.consent.` + id (`hosted.consent.usage.taken1`). Every id needs ar, en and he in each client (their parity tests) |
 | `reask` | `accepted: never` (a yes is never asked again); `declinedOlderVersion: once` or `never`; optional `declinedPromptAfterDays` (whole days from 1, MUT-778) |
 
 ## The re-ask rules
@@ -76,3 +76,15 @@ version** (`acceptedCurrent` in `server/src/consent/view.ts`); the feature's own
 `prompt` from an in-context offer) and only then turn the feature on. "Not now" sends nothing, so the person is asked
 again the next time. A new version of an agreement means everyone agrees again before turning it on (a yes under an
 older version no longer counts), whatever `reask` says.
+
+## Marketing email (MUT-2318, ADR-724)
+
+`marketing_email` is a person consent the engine never shows. It is asked as the sign-up screen's second box
+(`consent.marketingEmail` on `POST /v1/signups`, recorded at the setup-link redeem), and changed by the Product news
+switch (`PUT /v1/me/mail-prefs`, source `settings`), the mail-off and offers pages and a mail client's one-click
+(`unsubscribe`, surface `email`) and a pilot grant (`pilot_offline`, surface `operator`; never over the person's own
+no). Unlike the engine's asks it keeps a history: every change is a `consent_events` row written with the answer
+(`server/src/consent/marketing-email.ts`, `recordWithHistory`). Product news and the come-back offer go only to a yes;
+no answer is off. Accounts from before it were backfilled under `existing_account`. Its changes are never counted in
+`consent_counts`.
+

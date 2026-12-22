@@ -202,7 +202,8 @@ export const STORE_ACCESS: StoreAccess = {
   billingInvoices: { recordPaid: 'operator', attachRefund: 'operator', attachDispute: 'operator', listByUser: 'operator', getByProviderId: 'operator' },
   // MUT-1112 (ADR-386): a person's own consent answers (no organization, so sessionOnly: never an API key); the
   // anonymous counters are read by the operator only, on the unguarded store behind operatorGate.
-  consents: { answersOf: 'sessionOnly', recordAnswer: 'sessionOnly', countAnswer: 'sessionOnly', counts: 'operator' },
+  // MUT-2318 (ADR-724): marketing_email's change and history, the same person-level rows.
+  consents: { answersOf: 'sessionOnly', recordAnswer: 'sessionOnly', countAnswer: 'sessionOnly', counts: 'operator', recordWithHistory: 'sessionOnly', historyOf: 'sessionOnly' },
   // MUT-1224 (ADR-441): a person's own ledger rows and aging stamps (no organization, so sessionOnly: never an API key);
   // the switches are read by the arbiter on every call, set and counted by the operator only (unguarded store behind
   // operatorGate); the prune is the daily job's.

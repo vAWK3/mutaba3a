@@ -195,6 +195,8 @@ const selfService = {
   starterPlan: config.STARTER_PLAN,
   // MUT-737 (ADR-289): every verified sign-up opens at once; the review and its digest are retired.
   openSignup: config.OPEN_SIGNUP,
+  // MUT-2318 (ADR-724): the email-first sign-in and the sign-up screen with its two boxes.
+  emailFirstSignIn: config.EMAIL_FIRST_SIGN_IN,
   // MUT-1072: the doors say receipts by email is open to every paid account (stage 3).
   emailReceipts: config.EMAIL_RECEIPTS && config.EMAIL_RECEIPTS_ALL_PAID,
   // MUT-1064: the website's Books check block shows only while the books check is on and published (BOOKS_CHECK_PUBLIC).

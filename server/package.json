@@ -53,6 +53,7 @@
     "mail:preview": "./scripts/mail-preview.sh",
     "move:notice": "tsx src/scripts/move-notice.ts",
     "mail:earlier-accounts": "tsx src/scripts/earlier-accounts-mail.ts",
+    "consent:marketing-check": "tsx src/scripts/marketing-consent-backfill-check.ts",
     "mail:office-write-notice": "tsx src/scripts/office-write-notice.ts",
     "signing:check": "tsx src/scripts/signing-check.ts",
     "email:check": "domain=\"${MAIL_DOMAIN:-$(npm --prefix .. run --silent hosts -- get mailDomain --env \"${MUTABA3A_ENVIRONMENT:-production}\")}\" && MAIL_DOMAIN=\"$domain\" tsx src/scripts/email-check.ts",

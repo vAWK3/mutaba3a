@@ -698,6 +698,8 @@ model User {
   billingInvoices              BillingInvoice[]
   /// MUT-1112 (ADR-386): the person's latest answer to each person-scope consent.
   consentAnswers               ConsentAnswer[]
+  /// MUT-2318 (ADR-724): every change of a consent that keeps a history (marketing_email), oldest first.
+  consentEvents                ConsentEvent[]
   /// MUT-1224 (ADR-441): the person's moments ledger (shown, answered, sent, opened, goal, suppressed).
   momentEvents                 MomentEvent[]
   notificationEvents           NotificationEvent[]
@@ -921,6 +923,9 @@ model AccountSetupToken {
   /// MUT-2266 (ADR-707): SIGNUP only: the site page that brought the sign-up, `{ from, lang, ref_kind, tool?, ai_source?,
   /// utm_campaign? }`, enums only (analytics/site-acquisition.ts); never a referrer, URL or free text. NULL = none.
   acquisition       Json?
+  /// MUT-2318 (ADR-724): SIGNUP only: the sign-up screen's answers, `{ termsVersion, marketingEmail }`; the redeem
+  /// records the terms (when still current) and marketing_email from it. NULL = an ask without them (the older screens).
+  consent           Json?
 
   @@index([userId])
   @@index([email])
@@ -5112,6 +5117,8 @@ model RepresentativeRate {
 /// MUT-1112 (ADR-386): a person's latest answer to one person-scope consent of the catalog (server/src/consent/catalog.json).
 /// One row per (person, consent): the version answered, yes or no, where it came from (prompt | settings | legacy) and on
 /// which surface (ios | android | portal), at the server's time. This row is the consent record; no history is kept.
+/// MUT-2318 (ADR-724): except for marketing_email, whose every change is also a `consent_events` row (sources signup,
+/// settings, unsubscribe, existing_account, pilot_offline; surface email or operator for a link or a grant).
 /// Deleted with the person (cascade, and the purge).
 model ConsentAnswer {
   userId     String        @db.Uuid
@@ -5125,6 +5132,24 @@ model ConsentAnswer {
 
   @@id([userId, consentId])
   @@map("consent_answers")
+}
+
+/// MUT-2318 (ADR-724): the append-only history of a consent that needs proof of opt-in and opt-out (marketing_email,
+/// Israel's Communications Law §30A): one row per change, written in the same transaction as the `consent_answers` row
+/// it produced. Never updated. Deleted with the person (cascade, and the purge).
+model ConsentEvent {
+  id        String        @id @default(uuid()) @db.Uuid
+  userId    String        @db.Uuid
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  consentId String        @db.VarChar(48)
+  version   Int
+  choice    ConsentChoice
+  source    String        @db.VarChar(16)
+  surface   String        @db.VarChar(16)
+  at        DateTime
+
+  @@index([userId, consentId, at])
+  @@map("consent_events")
 }
 
 /// MUT-1112 (ADR-386): anonymous answer counts to the consent screens: no person, no time. Only prompt answers count,

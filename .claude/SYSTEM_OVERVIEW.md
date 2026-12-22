@@ -315,6 +315,8 @@ npm run hosted:types:check  # the portal's typed client matches server/openapi
 ### Terms of service (MUT-324, ADR-102)
 Hosted accounts are covered by terms of service at `/terms/<version>`. The texts are frozen and versioned, governed by the law of England & Wales, with English prevailing. A person accepts at their setup link, and again in the portal's Updated-terms step after a version bump. Each acceptance records the version, the language, the text's sha256 and the surface. Signed out, no terms apply.
 
+
+**Marketing email consent (MUT-2318, ADR-724).** Marketing mail (Product news, the come-back offer) goes only to a person with a yes to the consent `marketing_email` on file; no answer is off. The sign-up screen's two boxes (`consent {termsVersion, marketingEmail}` on `POST /v1/signups`, kept on the SIGNUP link) record the terms without a second box and the marketing answer at the redeem; the Product news switch, the offers page, the mail-off page and one-click unsubscribe change it; a pilot grant turns it on unless the person said no. Every change is a `consent_events` row (append-only) beside the latest `consent_answers` row. Accounts that existed before were backfilled (IN, or OUT where Product news or offers were off). The email-first sign-in screens are behind `EMAIL_FIRST_SIGN_IN` (doors `emailFirstSignIn`).
 **Billing (MUT-358, MUT-360, MUT-361, ADR-160/162/165/181).**
 - The person pays; each hosted profile is entitled. `GET /v1/me` reports `billing: { state, source, tier, until }` on every profile. `server/src/billing/entitlement.ts` resolves it from:
   - a CONNECTED Malafat integration;

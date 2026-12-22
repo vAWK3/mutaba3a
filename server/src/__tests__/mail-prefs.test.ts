@@ -89,10 +89,10 @@ const CATEGORY = '/v1/mail-preferences/category';
 const PREFS = '/v1/me/mail-prefs';
 
 describe('mail preferences: the categories (MUT-615)', () => {
-  it('starts with every category on, and the signed-in switch round-trips', async () => {
+  it('starts with every category on (Product news follows marketing_email: off with no answer, MUT-2318), and the signed-in switch round-trips', async () => {
     const h = await harness();
     const p = await h.person();
-    const on = { accountantNotices: { on: true }, periodNotices: { on: true }, dailyCheckin: { on: true }, pilotEnd: { on: true }, productNews: { on: true }, documentNotices: { on: true } };
+    const on = { accountantNotices: { on: true }, periodNotices: { on: true }, dailyCheckin: { on: true }, pilotEnd: { on: true }, productNews: { on: false }, documentNotices: { on: true } };
     expect(await read(await h.request(PREFS, { method: 'GET', headers: p.session }))).toEqual(on);
     expect(await read(await h.request(PREFS, { method: 'PUT', headers: p.session, body: { category: 'periodNotices', on: false } }))).toEqual({ category: 'periodNotices', on: false });
     expect(await read(await h.request(PREFS, { method: 'GET', headers: p.session }))).toEqual({ ...on, periodNotices: { on: false } });
@@ -142,22 +142,28 @@ describe('mail preferences: the categories (MUT-615)', () => {
   });
 });
 
-describe('Product news is a category of its own (MUT-1233)', () => {
+describe('Product news is a category of its own (MUT-1233); MUT-2318: it is marketing_email', () => {
+  const marketing = async (h: Awaited<ReturnType<typeof harness>>, userId: string) => (await h.store.consents.answersOf(userId)).find((a) => a.consentId === 'marketing_email')?.choice ?? null;
+
   it('round-trips signed in, turns off on the mail-off page and by one-click unsubscribe, and leaves the other categories alone', async () => {
     const h = await harness();
     const p = await h.person();
+    expect(await read(await h.request(PREFS, { method: 'PUT', headers: p.session, body: { category: 'productNews', on: true } }))).toEqual({ category: 'productNews', on: true });
     expect(await read(await h.request(PREFS, { method: 'PUT', headers: p.session, body: { category: 'productNews', on: false } }))).toEqual({ category: 'productNews', on: false });
     expect((await read(await h.request(PREFS, { method: 'GET', headers: p.session }))).productNews).toEqual({ on: false });
-    expect((await h.store.users.getById(p.userId))?.mailPrefs).toEqual({ productNews: 'OFF' });
+    expect(await marketing(h, p.userId)).toBe('no');
     await h.request(PREFS, { method: 'PUT', headers: p.session, body: { category: 'productNews', on: true } });
-    expect((await h.store.users.getById(p.userId))?.mailPrefs).toEqual({});
+    expect(await marketing(h, p.userId)).toBe('yes');
+    // MUT-2318: mailPrefs no longer holds it.
+    expect((await h.store.users.getById(p.userId))?.mailPrefs ?? {}).toEqual({});
     const page = await h.request(CATEGORY, { headers: SAME_ORIGIN, body: { token: mailOffToken(PEPPER, p.userId), category: 'productNews', on: false } });
     expect(await read(page)).toEqual({ category: 'productNews', on: false });
     await h.request(CATEGORY, { headers: SAME_ORIGIN, body: { token: mailOffToken(PEPPER, p.userId), category: 'productNews', on: true } });
     const good = unsubscribeToken(PEPPER, 'product-news', p.userId);
     const oneClick = (query: string) => h.request(`${ONE_CLICK}?${query}`, { headers: { 'content-type': 'application/x-www-form-urlencoded' }, rawBody: 'List-Unsubscribe=One-Click' });
     expect((await oneClick(`mail=product-news&token=${good}`)).status).toBe(200);
-    expect((await h.store.users.getById(p.userId))?.mailPrefs).toEqual({ productNews: 'OFF' });
+    expect(await marketing(h, p.userId)).toBe('no');
+    expect((await h.store.users.getById(p.userId))?.mailPrefs ?? {}).toEqual({});
     // a token for another mail can't switch it
     expect((await oneClick(`mail=product-news&token=${unsubscribeToken(PEPPER, 'daily-checkin', p.userId)}`)).status).toBe(404);
   });

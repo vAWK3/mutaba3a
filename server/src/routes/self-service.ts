@@ -18,7 +18,9 @@ import { ApiError } from '../errors.js';
 import type { Logger } from '../logger.js';
 import { limiterFor, type PrunableRateLimiter, type RateLimiter } from '../rate-limit.js';
 import { StateConflict } from '../repositories/memory.js';
-import type { LedgerStore, UserLocale, UserRecord, WantedPlan } from '../repositories/ports.js';
+import type { LedgerStore, SignupConsent, UserLocale, UserRecord, WantedPlan } from '../repositories/ports.js';
+import { CURRENT_TERMS, type CurrentTerms } from '../legal.js';
+import { staleTerms } from '../terms-acceptance.js';
 import { AccountRecoveryRequestSchema, DeviceSignInCodeRequestSchema, ErrorEnvelopeSchema, SelfServiceAcceptedSchema, SelfServiceDoorsSchema, SignInCodeRequestSchema, SignupRequestSchema } from '../schemas.js';
 import { DEVICE_SIGNUP_POLICY, deviceSignupLinkDigest, generateSignInCode, mailsSignInCode, SIGN_IN_CODE_POLICY, signInCodeDigest } from '../auth/sign-in-code.js';
 import { signInLinkOf } from './account-setup.js';
@@ -56,6 +58,8 @@ export interface SelfServiceOptions {
   booksCheck?: boolean;
   /** MUT-1467 (ADR-470): SUPPORT_DESK_ENABLED, set by createApp from its `supportDesk`, published on the doors. Absent = false. */
   support?: boolean;
+  /** MUT-2318 (ADR-724): EMAIL_FIRST_SIGN_IN, published on the doors (the new sign-in and sign-up screens). Absent = false. */
+  emailFirstSignIn?: boolean;
   /**
    * MUT-368 (D1): this server really mails links: a mailer other than noop and a Turnstile secret. GET /v1/self-service
    * reports it, so the portal shows no door that can only fail. Absent = false. Recovery itself stays on either way.
@@ -154,6 +158,8 @@ export interface SelfServiceRouteDependencies {
   now: () => Date;
   /** MUT-580: the partner program's switches (a /join code rides the SIGNUP link). Absent = off. */
   partnerProgram?: PartnerProgramConfig;
+  /** MUT-2318: the terms a sign-up screen's `consent.termsVersion` must name. Absent = CURRENT_TERMS. */
+  terms?: CurrentTerms;
 }
 
 const SIGNUPS_PATH = '/v1/signups';
@@ -170,6 +176,12 @@ const accepted = { description: 'Accepted. The same answer for every address, wh
 
 export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHono<AppEnv> {
   const { store, settings, mailer, logger, options } = deps;
+  const terms = deps.terms ?? CURRENT_TERMS;
+  /** MUT-2318 (ADR-724): the sign-up screen's terms box names the current terms, else 409; the address plays no part. */
+  const checkedConsent = (consent: SignupConsent | undefined): SignupConsent | undefined => {
+    if (consent && consent.termsVersion !== terms.version) throw staleTerms(terms);
+    return consent;
+  };
   const clock = options.clock ?? SYSTEM_CLOCK;
   // Built on first use when not injected: the fixture screen reads the vendored lists from disk, which the portal's
   // local mode (createApp in a browser or jsdom) must never do just by composing the app. index.ts injects the
@@ -203,7 +215,7 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
     async (c) => {
       const mails = options.mailsLinks ?? false;
       c.header('Access-Control-Allow-Origin', '*');
-      return c.json({ signup: mails && options.signupEnabled, recovery: mails && (options.mailHealth ? await options.mailHealth.healthy() : true), malafatSignIn: options.malafatSignIn ?? false, barmajiyatSignIn: options.barmajiyatSignIn ?? false, ...(options.barmajiyatSignIn && options.barmajiyatPasskeyDoor ? { barmajiyatPasskeyDoor: await options.barmajiyatPasskeyDoor() } : {}), barmajiyatLinkCode: options.barmajiyatLinkCode ?? false, signInCode: mails, starterPlan: options.starterPlan ?? false, openSignup: options.openSignup ?? false, deviceSignupCaptcha: deviceSignup && Boolean(options.deviceSignupCaptcha), emailReceipts: options.emailReceipts ?? false, booksCheck: options.booksCheck ?? false, support: options.support ?? false }, 200);
+      return c.json({ signup: mails && options.signupEnabled, recovery: mails && (options.mailHealth ? await options.mailHealth.healthy() : true), malafatSignIn: options.malafatSignIn ?? false, barmajiyatSignIn: options.barmajiyatSignIn ?? false, ...(options.barmajiyatSignIn && options.barmajiyatPasskeyDoor ? { barmajiyatPasskeyDoor: await options.barmajiyatPasskeyDoor() } : {}), barmajiyatLinkCode: options.barmajiyatLinkCode ?? false, signInCode: mails, starterPlan: options.starterPlan ?? false, openSignup: options.openSignup ?? false, deviceSignupCaptcha: deviceSignup && Boolean(options.deviceSignupCaptcha), emailReceipts: options.emailReceipts ?? false, booksCheck: options.booksCheck ?? false, support: options.support ?? false, emailFirstSignIn: options.emailFirstSignIn ?? false }, 200);
     },
   );
 
@@ -291,6 +303,7 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
         400: errorResponse('EMAIL_NOT_ACCEPTED: details.reason is disposable (a throwaway service) or no-mail (the domain takes no mail). Depends only on the address; nothing is sent (MUT-367)'),
         403: errorResponse('CROSS_SITE_REQUEST, or CHECK_FAILED (the Turnstile check, action "signup")'),
         404: errorResponse('NOT_FOUND: signup is not open on this server'),
+        409: errorResponse('TERMS_VERSION_STALE (MUT-2318): consent.termsVersion is not the current terms; details.current names it. Depends only on the request'),
         422: errorResponse('Validation failed'),
         429: errorResponse('RATE_LIMITED: this client or this address asked too often; details.retryAfterSeconds'),
       },
@@ -299,6 +312,7 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       const now = c.get('now')();
       const ip = await guard(c, now);
       const body = c.req.valid('json');
+      const consent = checkedConsent(body.consent);
       const email = normalizeEmail(body.email);
       await checkAndBudget(c, { ip, email, token: body.turnstileToken, action: 'signup', now });
       // MUT-367 (ADR-159 §7a): the business-email screen, for every address alike, before anything is issued. A refusal
@@ -309,14 +323,14 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       if (screened.kind === 'refused') throw new ApiError('EMAIL_NOT_ACCEPTED', 'Please use a permanent work email address', { reason: screened.reason });
       const domain = { domainClass: screened.domainClass, domainReasons: screened.reasons };
       const floorMs = options.floors.signupMs + (options.floors.screenMs ?? 0);
-      return runBranch(c, startedMs, floorMs, () => signupBranch(c, { email, locale: body.locale, now, domain, partnerCode: body.partnerCode, wantedPlan: body.wantedPlan, acquisition: sanitizeSiteAcquisition(body.acquisition) }));
+      return runBranch(c, startedMs, floorMs, () => signupBranch(c, { email, locale: body.locale, now, domain, partnerCode: body.partnerCode, wantedPlan: body.wantedPlan, acquisition: sanitizeSiteAcquisition(body.acquisition), consent }));
     },
   );
 
   /** The branch's store work; resolves to its mail, still sending, or null when it mails nothing. */
   async function signupBranch(
     c: Context<AppEnv>,
-    input: { email: string; locale: UserLocale; now: Date; domain: { domainClass: EmailDomainClass; domainReasons: string[] }; partnerCode?: string | undefined; wantedPlan?: WantedPlan | undefined; acquisition?: SiteAcquisition | null },
+    input: { email: string; locale: UserLocale; now: Date; domain: { domainClass: EmailDomainClass; domainReasons: string[] }; partnerCode?: string | undefined; wantedPlan?: WantedPlan | undefined; acquisition?: SiteAcquisition | null; consent?: SignupConsent | undefined },
   ): Promise<PendingMail | null> {
     // D15: a suppressed address gets nothing, not even a token.
     if (await store.email.isSuppressed(input.email)) return null;
@@ -348,6 +362,8 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       ...(input.wantedPlan ? { wantedPlan: input.wantedPlan } : {}),
       // MUT-2266 (ADR-703): the site page that brought the ask, enums only; the redeem copies it to the account.
       ...(input.acquisition ? { acquisition: input.acquisition } : {}),
+      // MUT-2318 (ADR-724): the screen's two boxes; the redeem records them. An existing account (above) never reaches here.
+      ...(input.consent ? { consent: input.consent } : {}),
     });
     return {
       sending: send({
@@ -475,6 +491,7 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
         202: accepted,
         400: errorResponse('EMAIL_NOT_ACCEPTED (a create ask only): details.reason is disposable or no-mail. Depends only on the address; nothing is sent (MUT-1044)'),
         403: errorResponse('CHECK_FAILED (a create ask only, while DEVICE_SIGNUP_CAPTCHA is on): the Turnstile check, action device-signup, is missing or didn’t pass; nothing is sent (MUT-1045)'),
+        409: errorResponse('TERMS_VERSION_STALE (MUT-2318): consent.termsVersion is not the current terms; details.current names it. Depends only on the request'),
         422: signInCodeResponses[422],
         429: errorResponse('RATE_LIMITED: this client or this address asked too often; details.retryAfterSeconds. details.reason is CREATE_LIMIT when it is this network\'s 5 create asks a day (MUT-1045); the wait of any other budget carries none'),
       },
@@ -484,6 +501,7 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       const now = c.get('now')();
       const ip = await ipBudget(c, now, 'sign-in-code');
       const body = c.req.valid('json');
+      checkedConsent(body.consent);
       const email = normalizeEmail(body.email);
       // MUT-1045 (ADR-378 §9): with DEVICE_SIGNUP_CAPTCHA on, a create ask passes the bot check first, as POST
       // /v1/signups does, so a request without a passing token never spends a person's budget. A sign-in ask never reads it.

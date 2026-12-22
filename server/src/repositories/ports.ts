@@ -3128,6 +3128,14 @@ export interface SignupLinkRecord extends SetupLinkFields {
   wantedPlan: WantedPlan | null;
   /** MUT-2266 (ADR-703): the site page that brought the sign-up (validated enums); the redeem copies it to the account. */
   acquisition: SiteAcquisition | null;
+  /** MUT-2318 (ADR-724): the sign-up screen's answers; null for an ask from the older screens. */
+  consent: SignupConsent | null;
+}
+
+/** MUT-2318 (ADR-724): the sign-up screen's two boxes: the terms version agreed to, and the marketing email choice. */
+export interface SignupConsent {
+  termsVersion: string;
+  marketingEmail: boolean;
 }
 
 /** MUT-365: a paid plan and billing period chosen before the account existed. */
@@ -3187,6 +3195,8 @@ export interface IssueSignupLinkInput {
   wantedPlan?: WantedPlan | null;
   /** MUT-2266: the site page that brought this ask, already sanitized; never inherited, like `wantedPlan`. */
   acquisition?: SiteAcquisition | null;
+  /** MUT-2318: the sign-up screen's answers; never inherited (the newest ask is what the person agreed to). */
+  consent?: SignupConsent | null;
 }
 
 /** MUT-366: redeeming a SIGNUP link creates the account it was for. */
@@ -3220,6 +3230,11 @@ export interface RedeemSignupLinkInput {
   auditFor(created: { userId: string; personalOrganizationId: string }): AuditEventInput[];
   /** MUT-580: the new account's referral, written in the same transaction. Absent or null = none. */
   referral?: ReferralDraft | null;
+  /**
+   * MUT-2318 (ADR-724): the new account's marketing_email answer and its first history row, written in the same
+   * transaction (`userId` is the new account's). Absent = none (no answer reads as no marketing mail).
+   */
+  consentChange?: Omit<ConsentEventRecord, 'userId'> | null;
 }
 
 export interface AccountSetupRepository {
@@ -5828,8 +5843,25 @@ export interface ConsentAnswerRecord {
   version: number;
   choice: ConsentChoice;
   source: ConsentSource;
-  surface: ConsentSurface;
+  surface: ConsentEventSurface;
   answeredAt: Date;
+}
+
+/**
+ * MUT-2318 (ADR-724): where a consent with a history was changed: a client surface, a mail's link (`email`) or the
+ * operator's pilot grant (`operator`). The engine's own asks only ever use the client surfaces.
+ */
+export type ConsentEventSurface = ConsentSurface | 'email' | 'operator';
+
+/** MUT-2318 (ADR-724): one change of a consent that keeps a history (`consent_events`); never updated. */
+export interface ConsentEventRecord {
+  userId: string;
+  consentId: string;
+  version: number;
+  choice: ConsentChoice;
+  source: ConsentSource;
+  surface: ConsentEventSurface;
+  at: Date;
 }
 
 /** MUT-1112: one anonymous counter: how many prompt answers of one choice a consent version had on one surface. */
@@ -5855,6 +5887,14 @@ export interface ConsentRepository {
   countAnswer(input: Omit<ConsentCountRecord, 'count'>): Promise<void>;
   /** Every counter (the operator's read). */
   counts(): Promise<ConsentCountRecord[]>;
+  /**
+   * MUT-2318 (ADR-724): one change of a consent that keeps a history (marketing_email). One transaction: when the
+   * person has no answer, or it differs in version or choice, the answer row becomes this one and one history row is
+   * appended (`changed`); otherwise nothing is written (a second "off" from another link is not a change). Never counted.
+   */
+  recordWithHistory(change: ConsentEventRecord): Promise<{ answer: ConsentAnswerRecord; changed: boolean }>;
+  /** MUT-2318: the person's history of one consent, oldest first. */
+  historyOf(userId: string, consentId: string): Promise<ConsentEventRecord[]>;
 }
 
 // ---- MUT-1224 (ADR-441, ADR-442): the moments ledger and the operator's switches ------------------------------------
