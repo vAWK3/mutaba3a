@@ -1,14 +1,18 @@
 import { addMonths, monthOf, type IsoDate, type IsoMonth } from '../dates.js';
 import type { AuditEventInput, FirmAudit } from '../repositories/ports.js';
 import { teamFeaturesOn } from '../firm.js';
+import { profileTypeOf } from '../personal-profile.js';
 
 /**
- * MUT-312 (firm-books §9, D2, O2, O6; ADR-099 amendment "close"): a firm's month close.
+ * MUT-312 (firm-books §9, D2, O2, O6; ADR-099 amendment "close"): a profile's month close (a firm's, or a business an accountant serves).
  *
  * `Organization.closedThroughMonth` is one watermark: every month up to and including it is closed. A closed month
  * refuses every expense create, change (old and new date), delete, approval decision, receipt approve, inbox filing
  * and move; MUT-800: and every bill create, change (old and new issue date), delete, payment (paid-on date) and
- * reversal (the payment's own date: reopen the month first, D2). Income, payments, receivables and conversions are never locked (D11). Fixing a
+ * reversal (the payment's own date: reopen the month first, D2). MUT-1452 (overrides D11): and every Owed or Received
+ * create, change (old and new date), delete and reversal, every credit, write-off and refund dated in it, and a cheque
+ * bounced or un-bounced on a day in it. Paying an Owed from an earlier month today is allowed: the money's date is today.
+ * Conversions are not locked. Fixing a
  * closed month means reopening it (D2: no correction by negative entries).
  *
  * The check runs inside each store's write (behind the port): Postgres reads the watermark under `FOR SHARE` on the
@@ -44,9 +48,14 @@ export function assertOpenPeriod(closedThrough: string | null | undefined, dates
   if (month) throw new PeriodClosed(month, closedThrough as IsoMonth);
 }
 
-/** Whether a write on this organization must read the watermark under the row lock: a team, or a watermark already set. */
-export function periodLockApplies(organization: Parameters<typeof teamFeaturesOn>[0] & { closedThroughMonth?: string | null }): boolean {
-  return teamFeaturesOn(organization) || Boolean(organization.closedThroughMonth);
+/** MUT-1452: which profiles have a month close: a team, one an accountant serves, or one already closed (so it can reopen). */
+export function closeAvailable(organization: Parameters<typeof teamFeaturesOn>[0] & { closedThroughMonth?: string | null }, accountantServed: boolean): boolean {
+  return teamFeaturesOn(organization) || Boolean(organization.closedThroughMonth) || (accountantServed && profileTypeOf({ ...organization, profileType: organization.profileType ?? null }) === 'BUSINESS');
+}
+
+/** Whether a write on this organization must read the watermark under the row lock: any profile that can be closed. */
+export function periodLockApplies(organization: Parameters<typeof closeAvailable>[0] & { accountantServed?: boolean }): boolean {
+  return closeAvailable(organization, organization.accountantServed ?? false);
 }
 
 /**

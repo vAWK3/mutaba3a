@@ -23,6 +23,8 @@ import { useToast } from './Toast';
 import { OfficeWriterLine } from './OfficeWriterLine';
 import { DateInput } from '../../components/ui/DateInput';
 import { useRefusalText } from './pausedRefusal';
+import { ClosedMonthNotice } from './ClosedMonthNotice';
+import { closedMonthOf } from '../data/closeRules';
 
 /**
  * MUT-224: change the date of an Owed entry (`?income=`, PATCH /v1/income/{id}) or of a payment the person recorded
@@ -193,6 +195,7 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
   const money = (value: string) => isolateAmount(formatDecimal(value, record.currency, language));
   const amount = receivable ? receivable.gross : pay!.amount;
   const saving = redateOwed.isPending || redatePayment.isPending;
+  const [closedMonth, setClosedMonth] = useState<string | null>(null);
   // MUT-2077: the two facts (the amount's document, where its money stands), on a business profile with the business words.
   const businessTerms = useBusinessTerms(profile);
   const backing = businessTerms ? backingLine(receivable ? receivable.backing : pay!.backing, t) : null;
@@ -206,12 +209,15 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
     if (date === loadedDate) return onClose();
     if (date < floor) return setDateError(t('hosted.income.errors.dateTooOld'));
     setDateError(null);
+    setClosedMonth(null);
     try {
       if (kind === 'owed') await redateOwed.mutateAsync({ receivableId: record.id, occurredOn: date, version: record.version });
       else await redatePayment.mutateAsync({ paymentId: record.id, receivedOn: date, version: record.version });
       if (mounted.current) onClose();
     } catch (error) {
       if (!mounted.current) return;
+      const closed = closedMonthOf(error);
+      if (closed) return setClosedMonth(closed);
       const mapped = mapRedateError(error, kind);
       if (mapped.fields[0]) setDateError(t(mapped.fields[0].key));
       if (mapped.toast) showToast(refusalText(mapped.toast));
@@ -304,6 +310,7 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
             {t(kind === 'owed' ? 'hosted.redate.date' : 'hosted.redate.receivedOn')}: {formatDay(loadedDate, language)}
           </p>
         )}
+        {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile} />}
         <div className="form-group" hidden={!dateEditable}>
           <label className="form-label" htmlFor="hosted-redate-date">
             {t(kind === 'owed' ? 'hosted.redate.date' : 'hosted.redate.receivedOn')}

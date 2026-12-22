@@ -4519,6 +4519,12 @@ The owner decided on 2026-10-15 to remove both, quote: "drop data it's ok, remov
    - Close is blocked while the month has pending expenses (DR10).
    - Income, payments, receivables and conversions are not locked, so packs never say "final" (D11).
      > **2026-12-15:** superseded by ADR-564 — a closed month locks every posting, income and payments included (Basel 2026-12-10).
+
+**MUT-1452 amendment "closed income" (2026-12-23; overrides D11; Basel 2026-12-10, epic cross-reference):**
+- **Why.** An invoice dated in a filed month but entered later still landed in the filed period.
+- **What replaces D11.** A closed month refuses (409 `PERIOD_CLOSED`) every Owed and Received create, date change (old and new date), delete and reversal dated in it, and every credit, write-off, refund and cheque bounce dated in it. Paying an Owed of a closed month with money received later is allowed: the lock is on the money's own date. A statement Confirm with an income row in a closed month writes nothing. Conversions stay unlocked. The check sits where a new record takes its number (`nextReceivableNumberTx`, `nextPaymentNumberTx`; memory `newReceivable`, `insertPayment`), so a new write path can't skip it.
+- **Plans billed late.** The read-time catch-up leaves an installment or retainer charge dated in a closed month unposted instead of failing the read; reopening posts it. A close posts what is due first.
+- **Where the close is.** A team, a business profile with an ACTIVE accountant grant, or a profile closed before. A writing accountant (ADR-512 d8) closes and reopens; a read-only grant still writes nothing (open question for Basel on the ticket: the 2026-12-10 ruling says "an accountant with an active grant").
 7. **Invites (MUT-306).**
    - An INVITE token is bound to the email, and **the link is mailed only to that address** (D10). The owner gets the same response for every email (D3).
    - The User row is created on redemption. The membership is pending until accepted.
