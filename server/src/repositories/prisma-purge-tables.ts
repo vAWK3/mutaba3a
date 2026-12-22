@@ -74,6 +74,8 @@ export const PURGE_PROFILE_TABLES = [
   // profile's collection policy goes with it.
   'collection_sequences',
   'collection_policies',
+  // MUT-2341: who put a Home item away until tomorrow (also ON DELETE CASCADE).
+  'home_dismissals',
   // MUT-2323: a collection file's decisions and its evidence rows name the customer (also ON DELETE CASCADE); the
   // evidence files are attachments (kind CASE_EVIDENCE), which the profile's attachments purge takes with their objects.
   'case_evidence',
@@ -259,6 +261,8 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   // MUT-1102 (ADR-388): the pilot-end notices sent to the person (also ON DELETE CASCADE, and with their grant's).
   'pilot_end_notices.userId': 'delete',
   'inbox_entries.userId': 'delete',
+  // MUT-2341: the person's dismissed Home items (also ON DELETE CASCADE).
+  'home_dismissals.userId': 'delete',
   'memberships.userId': 'delete',
   'passkeys.userId': 'delete',
   // MUT-780: the person's phone push tokens (also ON DELETE CASCADE).

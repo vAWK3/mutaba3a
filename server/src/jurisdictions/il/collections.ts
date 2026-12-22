@@ -17,7 +17,7 @@ export const IL_COLLECTIONS: CollectionsRules = {
   minDaysBetweenSteps: 7,
   // MUT-2338: Basel's inbox mut-2338-1222105218 is still open; this is the only line his answer changes.
   defaultLevel: 'REMINDERS',
-  homeDailyCap: 3,
+  homeDailyCap: 5,
   quietHours: {
     nightFromMinutes: 21 * 60,
     nightToMinutes: 8 * 60,

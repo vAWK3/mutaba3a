@@ -1,3 +1,4 @@
+import type { HomeDismissal, HomeDismissalRepository } from '../home/dismissals.js';
 import { PAYING_SUBSCRIPTION_STATUSES, type SiteAcquisition } from '../analytics/site-acquisition.js';
 import { MemoryCaseEvidence, MemoryCollectionCases } from './memory-collection-cases.js';
 import { storageKey } from '../attachments/rules.js';
@@ -5639,6 +5640,13 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-2338: customerId → collection level. Not in the snapshot: a device has no Collections. */
   private readonly collectionLevelMap = new Map<string, string>();
   private readonly collectionSequenceMap = new Map<string, CollectionSequenceRecord>();
+  private readonly homeDismissalMap = new Map<string, HomeDismissal & { organizationId: string; userId: string }>();
+  readonly homeDismissals: HomeDismissalRepository = {
+    listOf: async (organizationId, userId) => [...this.homeDismissalMap.values()].filter((d) => d.organizationId === organizationId && d.userId === userId).map(({ item, until }) => ({ item, until })),
+    put: async ({ organizationId, userId, item, until }) => void this.homeDismissalMap.set(`${organizationId}|${userId}|${item}`, { organizationId, userId, item, until }),
+    remove: async (organizationId, userId, item) => this.homeDismissalMap.delete(`${organizationId}|${userId}|${item}`),
+  };
+
   readonly collectionPolicies: CollectionPolicyRepository = {
     get: async (organizationId) => {
       const row = this.collectionPolicyMap.get(organizationId);

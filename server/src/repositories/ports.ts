@@ -1,3 +1,4 @@
+import type { HomeDismissalRepository } from '../home/dismissals.js';
 import type { SiteAcquisition } from '../analytics/site-acquisition.js';
 import type { ContactImportRecord, ImportMapping, ImportResult } from '../contact-import/types.js';
 import type { PaidByRef } from '../issuing/billing-documents.js';
@@ -4283,6 +4284,8 @@ export interface LedgerStore {
   customerReminders: CustomerReminderRepository;
   /** MUT-2322 (epic MUT-2321): a profile's collection policy over the jurisdiction pack's defaults. */
   collectionPolicies: CollectionPolicyRepository;
+  /** MUT-2341: Home items a person put away until tomorrow. */
+  homeDismissals: HomeDismissalRepository;
   /** MUT-2322: collection sequences, the owner's decisions per customer and currency (steps are computed from the reminder log). */
   collectionSequences: CollectionSequenceRepository;
   /** MUT-2323: a collection file's decisions (act, dismiss, exported, noted ready); readiness is computed. */

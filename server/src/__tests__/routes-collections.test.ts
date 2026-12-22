@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { memoryServerEvents } from '../analytics/server-events.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import { overdueItemsOf } from '../reminders/customer-reminder.js';
+import { collectionsDueToday } from '../collections/due.js';
+import type { HomeCard } from '../home/types.js';
+import { reroleMember } from './helpers/roles.js';
 import { ADMIN, businessOf, idem, issuingHarness, JOB, json, person, read, shared, type AccountantHarness } from './helpers/accountants.js';
 
 /**
@@ -227,12 +230,12 @@ describe('Collections: sequences (MUT-2322)', () => {
     await w.post(`${w.seq}/start`, {});
     const cards = await home();
     expect(cards.map((c) => c.type)).not.toContain('overdue_owed');
-    const step = cards.find((c) => c.type === 'collection_step_due')!;
-    expect(step).toMatchObject({ dueOn: '2026-10-18', subject: { name: 'Acme Digital Ltd.' }, target: { route: 'remind', params: { customerId: w.customerId, currency: 'ILS', stage: 'friendly' } } });
+    const step = cards.find((c) => c.type === 'collection_steps_due')!;
+    expect(step).toMatchObject({ dueOn: '2026-10-18', items: [{ name: 'Acme Digital Ltd.' }], target: { route: 'remind', params: { customerId: w.customerId, currency: 'ILS', stage: 'friendly' } } });
     expect(JSON.stringify(cards)).not.toMatch(/1180|1000/);
     // Sent: no step due today; the overdue card stays away while the customer is chased.
     await w.post(`/v1/customers/${w.customerId}/reminders`, { currency: 'ILS', channel: 'copy' });
-    expect((await home()).map((c) => c.type)).not.toContain('collection_step_due');
+    expect((await home()).map((c) => c.type)).not.toContain('collection_steps_due');
   });
 
   it('is dark while off (404, no feature, no job), needs customer reminders, and is for business profiles only', async () => {
@@ -358,5 +361,90 @@ describe('Collections: the customer’s level (MUT-2338)', () => {
     const off = harness({ on: false });
     const o = await world(off);
     expect((await off.app.request(`/v1/customers/${o.customerId}/collections/level`, json({ level: 'ESCALATE' }, o.on, 'PUT'))).status).toBe(404);
+  });
+});
+
+describe('Collections: the Reminders to send card and dismiss for today (MUT-2341)', () => {
+  type W = Awaited<ReturnType<typeof world>>;
+  const home = async (h: H, w: W, headers = w.on) => (await read(await h.app.request(`/v1/profiles/${w.profileId}/home`, { headers }))).needsYou.cards as HomeCard[];
+  const card = async (h: H, w: W, headers?: Record<string, string>) => (await home(h, w, headers)).find((c) => c.type === 'collection_steps_due');
+  const dismiss = (h: H, w: W, headers = w.on) => h.app.request(`/v1/profiles/${w.profileId}/home/dismissals`, json({ item: 'collection_steps_due' }, headers));
+  const undo = (h: H, w: W) => h.app.request(`/v1/profiles/${w.profileId}/home/dismissals/collection_steps_due`, { method: 'DELETE', headers: w.on });
+  async function chased(w: W, count: number) {
+    await w.invoice();
+    await w.post(`${w.seq}/start`, {});
+    for (let i = 1; i < count; i++) {
+      const customer = await read(await w.post('/v1/customers', { name: `Client ${i}` }));
+      await w.invoice({ customerId: customer.id, dueDate: `2026-10-${16 + i}` });
+      expect((await w.post(`/v1/customers/${customer.id}/collections/ILS/start`, {})).status).toBe(201);
+    }
+  }
+
+  it('is one card with a row per due step, oldest first, capped, with the track and no amount', async () => {
+    const h = harness();
+    const w = await world(h);
+    await chased(w, 6);
+    const cards = await home(h, w);
+    expect(cards.map((c) => c.type)).not.toContain('collection_step_due');
+    const found = cards.filter((c) => c.type === 'collection_steps_due');
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ id: 'collection_steps_due', urgency: 'overdue', dueOn: '2026-10-18', count: 5, target: { route: 'remind', params: { customerId: w.customerId, currency: 'ILS', stage: 'friendly' } } });
+    const rows = found[0]!.items!;
+    expect(rows).toHaveLength(5);
+    expect(rows[0]).toEqual({ customerId: w.customerId, name: 'Acme Digital Ltd.', currency: 'ILS', stage: 'friendly', dueOn: '2026-10-18', level: 'ESCALATE', stages: ['friendly', 'firm', 'final', 'prelegal'], sent: [] });
+    expect(rows.map((i) => i.name)).toEqual(['Acme Digital Ltd.', 'Client 1', 'Client 2', 'Client 3', 'Client 4']);
+    expect(Object.keys(rows[0]!)).not.toContain('outstanding');
+  });
+
+  it('dismissed until tomorrow for that person only, later steps included; undo brings it back; the next day it returns', async () => {
+    const h = harness();
+    const w = await world(h);
+    await chased(w, 1);
+    const acc = await person(h);
+    await h.store.memberships.grant(acc.userId, w.profileId, h.now());
+    await reroleMember(h.store, acc.userId, w.profileId, 'BOOKKEEPER');
+    expect((await read(await dismiss(h, w)))).toEqual({ item: 'collection_steps_due', until: '2026-11-07' });
+    expect((await dismiss(h, w)).status).toBe(200);
+    expect(await card(h, w)).toBeUndefined();
+    expect(await card(h, w, acc.on(w.profileId))).toBeDefined();
+    // A step falling due later the same day does not bring it back.
+    const later = await read(await w.post('/v1/customers', { name: 'Later Ltd.' }));
+    await w.invoice({ customerId: later.id });
+    await w.post(`/v1/customers/${later.id}/collections/ILS/start`, {});
+    expect(await card(h, w)).toBeUndefined();
+    expect((await undo(h, w)).status).toBe(204);
+    expect((await undo(h, w)).status).toBe(204);
+    expect((await card(h, w))?.count).toBe(2);
+    await dismiss(h, w);
+    h.setNow(new Date('2026-11-07T06:00:00Z'));
+    expect((await card(h, w))?.count).toBe(2);
+    expect(h.events.events.filter((e) => e.name.startsWith('home_item')).map((e) => [e.name, e.properties])).toEqual([
+      ['home_item_dismissed', { item: 'collection_steps_due', count_bucket: 'one' }],
+      ['home_item_undismissed', { item: 'collection_steps_due' }],
+      ['home_item_dismissed', { item: 'collection_steps_due', count_bucket: 'two_to_five' }],
+    ]);
+  });
+
+  it('collectionsDueToday counts across business profiles and leaves out a dismissed one (the push reads it)', async () => {
+    const h = harness();
+    const w = await world(h);
+    await chased(w, 2);
+    expect(await collectionsDueToday(h.store, w.owner.userId, h.now())).toEqual({ count: 2, profiles: [{ organizationId: w.profileId, count: 2, oldestDueOn: '2026-10-18' }] });
+    await dismiss(h, w);
+    expect(await collectionsDueToday(h.store, w.owner.userId, h.now())).toEqual({ count: 0, profiles: [] });
+  });
+
+  it('access: a stranger and an accountant are refused; flag off 404; an unknown item 422', async () => {
+    const h = harness();
+    const w = await world(h);
+    const stranger = await person(h);
+    expect((await dismiss(h, w, stranger.on(w.profileId))).status).toBe(404);
+    const acc = await shared(h, w.owner, w.profileId);
+    expect((await dismiss(h, w, acc.on(w.profileId))).status).toBe(403);
+    expect((await h.app.request(`/v1/profiles/${w.profileId}/home/dismissals`, json({ item: 'other' }, w.on))).status).toBe(422);
+    const off = harness({ on: false });
+    const o = await world(off);
+    expect((await dismiss(off, o)).status).toBe(404);
+    expect((await undo(off, o)).status).toBe(404);
   });
 });
