@@ -224,6 +224,48 @@ export function describeLedgerStoreConsentsContract(name: string, makeStore: () 
       expect(await seat()).toBeNull();
     });
 
+    it('MUT-2381: the marketing ask is spent once under a race; a yes is recorded once and only over the sign-up’s no', async () => {
+      const store = await makeStore();
+      const id = 'marketing_email';
+      const row = (choice: 'yes' | 'no', source: ConsentEventRecord['source'], at: Date) => ({ consentId: id, version: 1, choice, source, surface: 'portal' as const, at });
+      const signedUp = async () => {
+        const { user } = await store.users.create(userInput());
+        await store.consents.recordWithHistory({ userId: user.id, ...row('no', 'signup', T0) });
+        return user.id;
+      };
+      const take = (userId: string, step: 'shown' | 'accept' | 'decline', minutes: number) => store.reminders.takeMarketingAsk({ userId, step, at: plus(minutes), change: row('yes', 'signup_ask', plus(minutes)) });
+      const sources = async (userId: string) => (await store.consents.historyOf(userId, id)).map((e) => `${e.source}:${e.choice}`);
+
+      const raced = await signedUp();
+      const shown = await Promise.all([take(raced, 'shown', 1), take(raced, 'shown', 1)]);
+      expect(shown.map((r) => r!.counted).sort()).toEqual([false, true]);
+      expect(await sources(raced)).toEqual(['signup:no']);
+      const yes = await Promise.all([take(raced, 'accept', 2), take(raced, 'accept', 2)]);
+      expect(yes.map((r) => [r!.marketingEmail, r!.recorded]).sort()).toEqual([[true, false], [true, true]]);
+      expect(await sources(raced)).toEqual(['signup:no', 'signup_ask:yes']);
+
+      const declined = await signedUp();
+      expect(await take(declined, 'decline', 1)).toEqual({ marketingEmail: false, counted: true, recorded: false, spent: true });
+      expect(await take(declined, 'accept', 2)).toEqual({ marketingEmail: false, counted: false, recorded: false, spent: true });
+      expect(await sources(declined)).toEqual(['signup:no']);
+
+      const changed = await signedUp();
+      await take(changed, 'shown', 1);
+      await store.consents.recordWithHistory({ userId: changed, ...row('yes', 'settings', plus(2)) });
+      await store.consents.recordWithHistory({ userId: changed, ...row('no', 'settings', plus(3)) });
+      expect(await take(changed, 'accept', 4)).toMatchObject({ marketingEmail: false, recorded: false });
+      expect(await sources(changed)).toEqual(['signup:no', 'settings:yes', 'settings:no']);
+
+      // The ask's goal counts the yes given to the ask alone.
+      const goal = await store.goalFacts.times({ kind: 'consent', consentId: id, source: 'signup_ask' }, [raced, declined, changed], T0, plus(10));
+      expect(goal).toEqual([{ userId: raced, at: plus(2) }]);
+
+      const { user: other } = await store.users.create(userInput());
+      expect(await take(other.id, 'accept', 1)).toEqual({ marketingEmail: false, counted: false, recorded: false, spent: false });
+      expect(await store.reminders.userPromptsOf(other.id)).toBeNull();
+      expect(await take('00000000-0000-4000-8000-000000000000', 'shown', 1)).toBeNull();
+    });
+
     it('MUT-2318: the history is the person’s own and goes with the purge', async () => {
       const store = await makeStore();
       const a = await store.users.create(userInput());

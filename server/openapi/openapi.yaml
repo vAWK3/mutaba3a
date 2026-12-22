@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.519.0-mut2377
+  version: 1.520.0-mut2381
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -518,6 +518,15 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ConsentState"
+        marketingEmailAsk:
+          type: object
+          properties:
+            due:
+              type: boolean
+              enum:
+                - true
+          required:
+            - due
         agentAccess:
           type: object
           properties:
@@ -6555,6 +6564,26 @@ components:
         - slot
         - caps
         - flags
+    MarketingEmailAskResponse:
+      type: object
+      properties:
+        marketingEmail:
+          type: boolean
+          description: Whether marketing email is on now
+      required:
+        - marketingEmail
+    MarketingEmailAskRequest:
+      type: object
+      properties:
+        step:
+          type: string
+          enum:
+            - shown
+            - accept
+            - decline
+      required:
+        - step
+      additionalProperties: false
     UserPromptsResponse:
       type: object
       properties:
@@ -54623,6 +54652,46 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: No such profile for you
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/marketing-email-ask:
+    post:
+      tags:
+        - Reminders
+      summary: Report a step of the marketing-email ask after sign-up (MUT-2381)
+      description: "For the ask GET /v1/me `marketingEmailAsk` says is due. `shown` when the screen appears; `accept` or `decline` for the tap. Any step ends the ask for good on every device, and the first answer stands: a repeat, or another answer later, changes nothing. `accept` records the person’s yes only while their latest answer is still the no they left at sign-up; `shown` and `decline` record no consent. The server writes the moments ledger row itself, so do not report this moment to POST /v1/me/moments/events. Additive since 1.520.0-mut2381."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarketingEmailAskRequest"
+      responses:
+        "200":
+          description: Whether marketing email is on now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketingEmailAskResponse"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED, or CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
           content:
             application/json:
               schema:
