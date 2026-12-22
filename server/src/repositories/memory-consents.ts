@@ -1,3 +1,4 @@
+import { replacesAnswer } from '../consent/rules.js';
 import type { ConsentAnswerRecord, ConsentCountRecord, ConsentEventRecord, ConsentRepository } from './ports.js';
 
 /** One order for the counters in both stores: consent, version, surface, choice. */
@@ -43,7 +44,7 @@ export class MemoryConsents implements ConsentRepository {
   recordChangeNow(change: ConsentEventRecord): { answer: ConsentAnswerRecord; changed: boolean } {
     const key = `${change.userId}\n${change.consentId}`;
     const existing = this.#answers.get(key);
-    if (existing && existing.version === change.version && existing.choice === change.choice) return { answer: { ...existing }, changed: false };
+    if (existing && !replacesAnswer(existing, change)) return { answer: { ...existing }, changed: false };
     const answer: ConsentAnswerRecord = { userId: change.userId, consentId: change.consentId, version: change.version, choice: change.choice, source: change.source, surface: change.surface, answeredAt: change.at };
     this.#answers.set(key, answer);
     this.#history.push({ ...change });
@@ -60,9 +61,10 @@ export class MemoryConsents implements ConsentRepository {
 
   historyOf: ConsentRepository['historyOf'] = async (userId, consentId) => this.#history.filter((e) => e.userId === userId && e.consentId === consentId).map((e) => ({ ...e }));
 
-  /** MUT-333 purge: the person's answers go; the counters name no one and stay. */
+  /** MUT-333 purge: the person's answers go; the counters name no one and stay. MUT-2375: what they recorded for others stays, naming no one. */
   forgetPerson(userId: string): void {
     for (const [key, answer] of this.#answers) if (answer.userId === userId) this.#answers.delete(key);
     for (let i = this.#history.length - 1; i >= 0; i -= 1) if (this.#history[i]!.userId === userId) this.#history.splice(i, 1);
+    for (const e of this.#history) if (e.recordedByUserId === userId) delete e.recordedByUserId;
   }
 }

@@ -1,3 +1,9 @@
+## MUT-2375 (a provisioner records a person's marketing choice, server)
+- Server: `server/src/__tests__/provisioned-marketing-mut2375.test.ts` (one block per path: accountant create, exists/requested untouched, change until the claim, another accountant 404, own answers never replaced, new link/code/email keep it, Settings and mail link win; operator; pilot; Product news held until claimed; Malafat held value, created vs linked, removed, future time, malformed), `server/src/scripts/__tests__/users-cli.test.ts` (`--marketing-email`).
+- Both stores: `store-contract-consents.ts` (who replaces whom, the recorder's purge, Product news, Malafat's held value), `store-contract-accountant-provision.ts` (create transaction, change, claim). Postgres: `migration-mut2375.test.ts`.
+- Root: `scripts/__tests__/analytics-taxonomy.test.ts` (2.228.0 pinned).
+- Release-QA: none here (no screen); the portal flow comes with MUT-2337.
+
 ## MUT-2330 (phone self sign-up by email code, server)
 - Server: `server/src/__tests__/routes-device-self-signup-mut2330.test.ts` (code mailed and account made with terms phone/build and marketing IN android, Me terms accepted; unticked OUT; no consent = nothing mailed; DEVICE_SIGNUP closed = plain ask; captcha 403 then 202; network budget 429 CREATE_LIMIT; domain screen 400; per-domain and server-wide caps mail nothing with 202; stale version 409; a known address signs in and records nothing). The partner ask's suites (`routes-device-signup*.test.ts`) unchanged and green.
 - Release-QA: covered by the phone flow `ios.signup.consent` (MUT-2320).

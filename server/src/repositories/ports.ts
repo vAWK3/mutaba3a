@@ -532,14 +532,25 @@ export interface ExternalIdentityRecord {
   linkedAt: Date | null;
   /** Set when Malafat's sync stops listing the person; cleared if it lists them again. */
   removedAt: Date | null;
+  /** MUT-2375: held while the seat is pending; dropped when the seat is linked (to any account) or removed. */
+  marketingEmail: HeldMarketingEmail | null;
   createdAt: Date;
   updatedAt: Date;
+}
+
+/** MUT-2375 (ADR-728): what Malafat's screen recorded about a pending person's marketing_email, until their account is made. */
+export interface HeldMarketingEmail {
+  on: boolean;
+  askedAt: Date;
+  /** The Malafat user who asked. */
+  bySubject: string;
 }
 
 export interface MemberSyncInput {
   organizationId: string;
   tenantId: string;
-  members: ReadonlyArray<{ subject: string; email: string; role: MalafatRole }>;
+  /** MUT-2375: `marketingEmail` is held on a pending seat only; absent leaves what is held. */
+  members: ReadonlyArray<{ subject: string; email: string; role: MalafatRole; marketingEmail?: HeldMarketingEmail | undefined }>;
   at: Date;
   /** One summary row, written with the sync. */
   audit: AuditEventInput[];
@@ -2519,6 +2530,8 @@ export interface CreateUserInput {
    * create never leaves an account with neither a password nor a link. UniqueViolation on a duplicate digest.
    */
   setupLink?: { tokenDigest: string; purpose: PersonSetupLinkPurpose; expiresAt: Date };
+  /** MUT-2375 (ADR-728): what whoever opens the account recorded about marketing_email, in the same transaction. Absent = none. */
+  consentChange?: Omit<ConsentEventRecord, 'userId'> | null;
   at: Date;
 }
 
@@ -5097,6 +5110,8 @@ export interface ProvisionCustomerInput {
    * transaction (no account without its trial, no trial without its account). `givenByUserId` is the accountant.
    */
   trialGrant?: { id: string; tier: BillingTierRecord; reason: string; expiresAt: Date; cohort: string | null; referredByUserId: string | null } | null;
+  /** MUT-2375 (ADR-728): the marketing_email yes the accountant recorded, in the same transaction. Absent = none. */
+  consentChange?: Omit<ConsentEventRecord, 'userId'> | null;
   /** Written in the same transaction, on the new BUSINESS profile. */
   auditFor(created: { userId: string; personalOrganizationId: string; organizationId: string; grant: AccountantGrantRecord }): AuditEventInput[];
 }
@@ -5154,6 +5169,12 @@ export interface ProvisionRepository {
    * code's digest (attempts 0, mail PENDING) and `auditFor(...)`.
    */
   reissue(input: ReissueProvisionedLinkInput): Promise<ReissueProvisionedLinkResult>;
+  /**
+   * MUT-2375 (ADR-728): the accountant records or changes the customer's marketing_email. One transaction under the
+   * customer's row lock, with `reissue`'s refusals (`not_found`, `claimed`). The person's own answer is never replaced:
+   * then nothing is written and `marketingEmail` is null.
+   */
+  recordConsent(input: { accountantUserId: string; customerUserId: string; change: Omit<ConsentEventRecord, 'userId'> }): Promise<{ kind: 'recorded'; marketingEmail: boolean | null; changed: boolean } | { kind: 'not_found' } | { kind: 'claimed' }>;
   /**
    * MUT-765: one wrong claim code on this link, counted atomically. Returns the wrong tries so far (the fifth locks
    * the code); null when the link carries no claim code or its code is already locked (nothing counted).
@@ -5226,6 +5247,8 @@ export interface ProvisionedCustomerRow {
   provisionedAt: Date;
   /** True once the customer has set a password. */
   claimed: boolean;
+  /** MUT-2375: the marketing choice on record (none = false); null once claimed or once the person answered themselves. */
+  marketingEmail: boolean | null;
   /** The business profile the accountant reads; null if it is gone. */
   profile: { id: string; name: string } | null;
   /** The newest setup link; null if there is none. */
@@ -5871,9 +5894,9 @@ export interface ConsentAnswerRecord {
 
 /**
  * MUT-2318 (ADR-724): where a consent with a history was changed: a client surface, a mail's link (`email`) or the
- * operator's pilot grant (`operator`). The engine's own asks only ever use the client surfaces.
+ * operator's pilot grant (`operator`); MUT-2375: Malafat's own screen (`malafat`). The engine's own asks only ever use the client surfaces.
  */
-export type ConsentEventSurface = ConsentSurface | 'email' | 'operator';
+export type ConsentEventSurface = ConsentSurface | 'email' | 'operator' | 'malafat';
 
 /** MUT-2318 (ADR-724): one change of a consent that keeps a history (`consent_events`); never updated. */
 export interface ConsentEventRecord {
@@ -5884,6 +5907,10 @@ export interface ConsentEventRecord {
   source: ConsentSource;
   surface: ConsentEventSurface;
   at: Date;
+  /** MUT-2375 (ADR-728): the person who recorded it for them; left out when they answered themselves. */
+  recordedByUserId?: string;
+  /** MUT-2375: who recorded it in another system (a Malafat subject); left out otherwise. */
+  recordedByRef?: string;
 }
 
 /** MUT-1112: one anonymous counter: how many prompt answers of one choice a consent version had on one surface. */
@@ -5913,6 +5940,8 @@ export interface ConsentRepository {
    * MUT-2318 (ADR-724): one change of a consent that keeps a history (marketing_email). One transaction: when the
    * person has no answer, or it differs in version or choice, the answer row becomes this one and one history row is
    * appended (`changed`); otherwise nothing is written (a second "off" from another link is not a change). Never counted.
+   * MUT-2375 (rules.ts `replacesAnswer`): a provisioner's record never replaces the person's own answer, and the
+   * person's own always replaces a provisioner's, the same choice included.
    */
   recordWithHistory(change: ConsentEventRecord): Promise<{ answer: ConsentAnswerRecord; changed: boolean }>;
   /** MUT-2318: the person's history of one consent, oldest first. */

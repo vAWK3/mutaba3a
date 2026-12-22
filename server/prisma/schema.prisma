@@ -702,7 +702,9 @@ model User {
   /// MUT-1112 (ADR-386): the person's latest answer to each person-scope consent.
   consentAnswers               ConsentAnswer[]
   /// MUT-2318 (ADR-724): every change of a consent that keeps a history (marketing_email), oldest first.
-  consentEvents                ConsentEvent[]
+  consentEvents                ConsentEvent[] @relation("ConsentOf")
+  /// MUT-2375: consents this person recorded for someone else.
+  recordedConsents ConsentEvent[] @relation("ConsentRecordedBy")
   /// MUT-1224 (ADR-441): the person's moments ledger (shown, answered, sent, opened, goal, suppressed).
   momentEvents                 MomentEvent[]
   notificationEvents           NotificationEvent[]
@@ -3528,6 +3530,10 @@ model ExternalIdentity {
   user           User?               @relation(fields: [userId], references: [id], onDelete: Cascade)
   linkedAt       DateTime?
   removedAt      DateTime?
+  /// MUT-2375 (ADR-728): the marketing_email choice Malafat's screen recorded, held while the seat is pending; cleared once it is linked or removed.
+  marketingEmailOn        Boolean?
+  marketingEmailAskedAt   DateTime?
+  marketingEmailBySubject String?   @db.VarChar(255)
   createdAt      DateTime
   updatedAt      DateTime
 
@@ -5263,15 +5269,20 @@ model ConsentAnswer {
 /// Israel's Communications Law §30A): one row per change, written in the same transaction as the `consent_answers` row
 /// it produced. Never updated. Deleted with the person (cascade, and the purge).
 model ConsentEvent {
-  id        String        @id @default(uuid()) @db.Uuid
-  userId    String        @db.Uuid
-  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  consentId String        @db.VarChar(48)
-  version   Int
-  choice    ConsentChoice
-  source    String        @db.VarChar(16)
-  surface   String        @db.VarChar(16)
-  at        DateTime
+  id               String        @id @default(uuid()) @db.Uuid
+  userId           String        @db.Uuid
+  user             User          @relation("ConsentOf", fields: [userId], references: [id], onDelete: Cascade)
+  consentId        String        @db.VarChar(48)
+  version          Int
+  choice           ConsentChoice
+  source           String        @db.VarChar(16)
+  surface          String        @db.VarChar(16)
+  at               DateTime
+  /// MUT-2375 (ADR-728): who recorded it for the person; null when they answered themselves (or the recorder's account is gone).
+  recordedByUserId String?       @db.Uuid
+  recordedBy       User?         @relation("ConsentRecordedBy", fields: [recordedByUserId], references: [id], onDelete: SetNull)
+  /// MUT-2375: who recorded it in another system (the Malafat subject).
+  recordedByRef    String?       @db.VarChar(255)
 
   @@index([userId, consentId, at])
   @@map("consent_events")

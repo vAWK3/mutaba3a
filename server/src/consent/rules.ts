@@ -17,8 +17,10 @@ export type ConsentChoice = 'yes' | 'no';
 /**
  * MUT-2318 (ADR-724): `marketing_email` adds its own sources, never seen by the engine's asks: `signup` (the sign-up
  * screen's box), `unsubscribe` (a mail's link), `existing_account` (the backfill), `pilot_offline` (a pilot grant).
+ * MUT-2375 (ADR-728): `by_accountant`, `by_operator`, `by_malafat`: whoever opened the account for the person recorded it.
  */
-export type ConsentSource = 'prompt' | 'settings' | 'legacy' | 'signup' | 'unsubscribe' | 'existing_account' | 'pilot_offline';
+export type ConsentSource = 'prompt' | 'settings' | 'legacy' | 'signup' | 'unsubscribe' | 'existing_account' | 'pilot_offline' | ProvisionerConsentSource;
+export type ProvisionerConsentSource = 'by_accountant' | 'by_operator' | 'by_malafat';
 
 export interface ConsentRuleEntry {
   readonly version: number;
@@ -32,6 +34,28 @@ export interface ConsentRuleAnswer {
   readonly source: ConsentSource;
   /** When it was given (a Date, or an ISO string in the shared case table); without it no time-based re-ask applies. */
   readonly answeredAt?: Date | string;
+}
+
+const PROVISIONER_SOURCES: ReadonlySet<string> = new Set<ProvisionerConsentSource>(['by_accountant', 'by_operator', 'by_malafat']);
+/** The person's own answers. `existing_account` is among them: the backfill carried over what they had already chosen. */
+const OWN_SOURCES: ReadonlySet<string> = new Set<ConsentSource>(['signup', 'settings', 'unsubscribe', 'existing_account']);
+
+/** MUT-2375: recorded by whoever opened the account, not by the person. */
+export const isProvisionerSource = (source: string): source is ProvisionerConsentSource => PROVISIONER_SOURCES.has(source);
+/** MUT-2375: the person's own answer to a consent with a history. */
+export const isOwnSource = (source: string): boolean => OWN_SOURCES.has(source);
+
+/**
+ * MUT-2375 (ADR-728): whether a change to a consent with a history is written, one rule for both stores.
+ * - A provisioner never replaces the person's own answer.
+ * - The person's own answer always replaces a provisioner's, even with the same choice: the record must say who answered.
+ * - Otherwise only a different version or choice is a change.
+ */
+export function replacesAnswer(existing: Pick<ConsentRuleAnswer, 'version' | 'choice' | 'source'> | null, change: Pick<ConsentRuleAnswer, 'version' | 'choice' | 'source'>): boolean {
+  if (existing === null) return true;
+  if (isProvisionerSource(change.source) && isOwnSource(existing.source)) return false;
+  if (isOwnSource(change.source) && isProvisionerSource(existing.source)) return true;
+  return existing.version !== change.version || existing.choice !== change.choice;
 }
 
 const DAY_MS = 86_400_000;
