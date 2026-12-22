@@ -53,6 +53,7 @@
     "mail:preview": "./scripts/mail-preview.sh",
     "move:notice": "tsx src/scripts/move-notice.ts",
     "mail:earlier-accounts": "tsx src/scripts/earlier-accounts-mail.ts",
+    "mail:effect": "tsx src/scripts/mail-effect.ts",
     "consent:marketing-check": "tsx src/scripts/marketing-consent-backfill-check.ts",
     "mail:office-write-notice": "tsx src/scripts/office-write-notice.ts",
     "signing:check": "tsx src/scripts/signing-check.ts",
