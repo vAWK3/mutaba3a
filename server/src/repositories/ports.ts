@@ -44,7 +44,7 @@ import type { ReminderPrefs, ReminderPrefsPatch } from '../reminders/prefs.js';
 import type { RecapCounts } from '../billing/recap.js';
 import type { LimitedPlan, LimitField, LimitsTable, NewPlanLimitChange, PlanLimitRow } from '../billing/plan-limits.js';
 import type { PlanName } from '../billing/plans.js';
-import type { DocumentsDueInput, DocumentsPreference } from '../issuing/documents-due.js';
+import type { DocumentsDueInput, DocumentsPreference, DuePaymentInput, DueReceivableInput } from '../issuing/documents-due.js';
 import type { CancellationFacts, PaymentRequestFacts } from '../issuing/payment-request.js';
 import type { IssuedDocumentCounts, IssuedMonthCount, StatusFilter } from '../issuing/document-states.js';
 import type { IssuedSort } from '../issuing/list-filter.js';
@@ -9350,6 +9350,15 @@ export type CancelPaymentRequestResult =
   /** D18: a live invoice-receipt or receipt refers to it. */
   | { kind: 'has_documents' };
 
+/**
+ * MUT-660's due inputs with what MUT-2386's income amounts also reads of each entry, from the same rows: the written-off
+ * rest, the due date, the title, what a payment no longer holds (allocations and refunds) and the client's name.
+ */
+export interface DueInputsRecord extends DocumentsDueInput {
+  receivables: ReadonlyArray<DueReceivableInput & { writtenOffMinor: bigint; dueDate: IsoDate; title: string | null; customerName: string | null }>;
+  payments: ReadonlyArray<DuePaymentInput & { allocatedMinor: bigint; customerName: string | null }>;
+}
+
 export interface IssuedDocumentFilter {
   docType?: IssuedDocType;
   customerId?: string;
@@ -9617,7 +9626,7 @@ export interface IssuingRepository {
    * POSTED Received with no linked document, their live allocations and the Owed those reach, every client's
    * preference, and the issuer's default and dealer type (ON_PAYMENT and null with no issuer details).
    */
-  dueInputs(organizationId: string): Promise<DocumentsDueInput>;
+  dueInputs(organizationId: string): Promise<DueInputsRecord>;
   /** MUT-660: what the books split needs for these payments (`splitIncome`): their links, allocations and preferences. */
   incomeContext(organizationId: string, paymentIds: readonly string[]): Promise<IncomeContextRecord>;
   /**

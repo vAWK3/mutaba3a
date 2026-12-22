@@ -887,6 +887,18 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       expect(await store.issuing.dueInputs(w.b.id)).toMatchObject({ receivables: [], payments: [] });
     });
 
+    it('MUT-2386: dueInputs carries what the income amounts read of each entry', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const owed = await recorded(store, w, 1_180);
+      const payment = await captured(store, w, 300);
+      const inputs = await store.issuing.dueInputs(w.a.id);
+      expect(inputs.receivables.find((r) => r.id === owed.id)).toMatchObject({ writtenOffMinor: 0n, dueDate: owed.dueDate, title: owed.title, customerName: w.customer.name });
+      expect(inputs.payments.find((p) => p.id === payment.id)).toMatchObject({ allocatedMinor: 0n, customerName: w.customer.name });
+      const loose = await captured(store, w, 100, null);
+      expect((await store.issuing.dueInputs(w.a.id)).payments.find((p) => p.id === loose.id)).toMatchObject({ customerName: null });
+    });
+
     it('MUT-660: setNotForInvoice marks and unmarks all or nothing, is idempotent, checks versions and refuses a tax document', async () => {
       const store = await makeStore();
       const w = await world(store);

@@ -1,3 +1,9 @@
+## 2026-12-22 - Server (MUT-2386, epic MUT-2025, ADR-730): the read behind "Show without document"
+- Why: Basel's decision: Income and Expenses stay document-first; a switch mixes undocumented records into the same list by date, each marked.
+- Server: `GET /v1/income/amounts` (documents + undocumented Owed and Received, each amount once, filters, paging, `count=only`); the income export follows `undocumented=with` and both exports add a mark column then. Expenses need no new read (pinned by test).
+- API 1.521.0-mut2386; analytics 2.233.0 (`undocumented_shown_changed`, emitted by MUT-2387/2388). No migration, no flag.
+- Files: `server/src/income/{undocumented-amounts,undocumented-load}.ts`, `server/src/routes/{income-amounts,issued-list-items,issuing,list-exports}.ts`, `server/src/list-exports/sources.ts`, `server/src/repositories/{ports,memory,prisma}.ts`, OpenAPI, `src/hosted/api/schema.d.ts`, `docs/analytics/events.json`
+
 ## 2026-12-22 - Portal (MUT-2378): one more marketing-email ask after sign-up
 - Why: Basel's picks (layout A, offers A, the open-letter drawing): a self-service sign-up with the box off is asked once more, as its own step.
 - `/setup` of a sign-up link: after the password and the passkey offer, before business details or the receipt tour, only while `marketingEmailAsk.due`. Two equal buttons; a tap goes on at once and saves behind with one retry; a yes that still fails shows the approved line. The portal sends `shown`/`accept`/`decline`; events are the server's.

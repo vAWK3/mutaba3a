@@ -1,3 +1,8 @@
+## MUT-2386 (2026-12-22): the read behind "Show without document" (epic MUT-2025)
+- Pure (`server/src/income/__tests__/undocumented-amounts.test.ts`): each case of the rule, filters, order, and a seeded property test (500 books): documents plus entries sum per currency to what is owed plus what was received, once.
+- Routes (`server/src/__tests__/routes-income-amounts.test.ts`): merge and paging across a tie day, filters and counts, partial / settle / write-off, outside invoice, 404s, read grants, export on and off, the expense rows' `backing.awaiting`.
+- Store contract (`store-contract-issuing.ts`): `dueInputs` fields, memory and Postgres. Recorded flows come with MUT-2387 / MUT-2388.
+
 ## MUT-2378 (one more marketing-email ask after sign-up, portal)
 - `auth/__tests__/SignupMarketingAsk.test.tsx`: due and not due, order with a passkey, business and private, one tap each way, a failed or hanging save, recovery, Arabic. QA `portal.signup.marketing-ask`: written, never run (sprint mode).
 

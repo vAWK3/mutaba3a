@@ -477,6 +477,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.231.0': 'd794a9d2f6a3194a411f329cabf34d30b2e0aac287eb4bcf08839046d8c2dc17',
   // MUT-2051 (epic MUT-2048): serverEvents mail_one_click_unsubscribed (mail).
   '2.232.0': 'cece83f05b4fe4c51f976f38f0d3d992aecbbc61d1d12a4e00044581e2c6e9b6',
+  // MUT-2386 (epic MUT-2025, ADR-730): undocumented_shown_changed (page, on). The phone's fixture must carry the same bytes.
+  '2.233.0': 'ddd785fb9268990486d35b0e940eca6991d7e675225c07b11d680485039d7b53',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -662,6 +664,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
   it('lists the events the MUT-152 funnels are built on, with their emitters', () => {
     const emitters = Object.fromEntries(Object.entries(contract.events ?? {}).map(([event, d]) => [event, d.emitters]));
     expect(emitters).toEqual({
+      // MUT-2386: the "Show without document" switch.
+      undocumented_shown_changed: ['portal', 'ios', 'android'],
       $pageview: ['landing'],
       landing_cta_clicked: ['landing'],
       landing_page_viewed: ['landing'],

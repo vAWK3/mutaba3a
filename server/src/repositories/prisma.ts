@@ -259,6 +259,7 @@ import type {
   VatRateRepository,
   CustomerFilter,
   CustomerRecord,
+  DueInputsRecord,
   CustomerRepository,
   ExternalEntityType,
   ExternalReferenceRepository,
@@ -2818,7 +2819,8 @@ export class PrismaLedgerStore implements LedgerStore {
         preferencesOf(this.prisma, organizationId),
         this.prisma.$queryRaw<DuePaymentRow[]>`
           SELECT p."id", p."number", p."customerId", p."origin"::text AS "origin", p."status"::text AS "status", p."currency", p."amountMinor", p."receivedOn",
-                 p."notForInvoice", p."receiptNumber", p."privateSale",
+                 p."notForInvoice", p."receiptNumber", p."privateSale", p."allocatedMinor",
+                 (SELECT c."name" FROM "customers" c WHERE c."id" = p."customerId") AS "customerName",
                  EXISTS (SELECT 1 FROM "external_invoices" x WHERE x."organizationId" = p."organizationId" AND x."entryKind" = 'RECEIVED' AND x."entryId" = p."id" AND x."removedAt" IS NULL) AS "externalInvoice"
           FROM "payments" p
           WHERE p."organizationId" = ${organizationId}::uuid AND p."status" = 'POSTED' AND p."origin" <> 'ISSUED_DOCUMENT'
@@ -2831,7 +2833,8 @@ export class PrismaLedgerStore implements LedgerStore {
       const [allocations, shares] = await Promise.all([liveAllocationsOf(this.prisma, organizationId, payments.map((p) => p.id)), documentedSharesOf(this.prisma, organizationId, payments.map((p) => p.id))]);
       const reached = [...new Set([...allocations.values()].flat().map((a) => a.receivableId))];
       const receivables = await this.prisma.$queryRaw<DueReceivableRow[]>`
-        SELECT r."id", r."number", r."customerId", r."origin"::text AS "origin", r."currency", r."grossMinor", r."paidMinor", r."creditedMinor", r."postingDate", r."notForInvoice",
+        SELECT r."id", r."number", r."customerId", r."origin"::text AS "origin", r."currency", r."grossMinor", r."paidMinor", r."creditedMinor", r."postingDate", r."notForInvoice", r."writtenOffMinor", r."dueDate", r."title",
+               (SELECT c."name" FROM "customers" c WHERE c."id" = r."customerId") AS "customerName",
                (r."deletedAt" IS NOT NULL) AS "deleted",
                EXISTS (SELECT 1 FROM "issued_documents" d WHERE d."organizationId" = r."organizationId" AND d."receivableId" = r."id" AND d."docType" IN ('TAX_INVOICE', 'TAX_INVOICE_RECEIPT')) AS "documented",
                (SELECT d."id"::text FROM "issued_documents" d WHERE d."organizationId" = r."organizationId" AND d."receivableId" = r."id" AND d."docType" = 'TAX_INVOICE' ORDER BY d."issuedAt", d."id" LIMIT 1) AS "taxInvoiceId",
@@ -11209,8 +11212,8 @@ async function preferencesOf(db: PrismaReader, organizationId: string): Promise<
   return new Map(rows.map((c) => [c.id, c.documentsPreference]));
 }
 
-type DuePaymentRow = Omit<DuePaymentInput, 'origin' | 'status' | 'documented' | 'allocations'> & { origin: string; status: string };
-type DueReceivableRow = Omit<DueReceivableInput, 'origin'> & { origin: string };
+type DuePaymentRow = Omit<DueInputsRecord['payments'][number], 'origin' | 'status' | 'documented' | 'allocations'> & { origin: string; status: string };
+type DueReceivableRow = Omit<DueInputsRecord['receivables'][number], 'origin'> & { origin: string };
 
 /**
  * MUT-643 (D8): a payment a refund drew on can't be reversed or corrected. Asked after the payment row is written (so
