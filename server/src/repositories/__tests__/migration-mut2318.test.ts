@@ -26,7 +26,7 @@ const sqlOf = (dir: string) => readFileSync(join(MIGRATIONS, dir, 'migration.sql
 const inTransactions = (dirs: string[]) => dirs.map((dir) => `BEGIN;\n${sqlOf(dir)}\n;\nCOMMIT;`).join('\n');
 const rollbackOf = (dir: string) => /^-- Rollback: (.+)$/m.exec(sqlOf(dir))?.[1] ?? '';
 /** The backfill alone: the migration's statements from its "-- Backfill" line on. */
-const backfillOf = (dir: string) => sqlOf(dir).slice(sqlOf(dir).indexOf('-- Backfill'));
+const backfillOf = (dir: string) => sqlOf(dir).slice(sqlOf(dir).indexOf('\n-- Backfill (idempotent)'));
 
 function execute(dbUrl: string, sql: string): void {
   execFileSync(PRISMA, ['db', 'execute', '--stdin', '--url', dbUrl], { input: sql, cwd: SERVER, stdio: ['pipe', 'pipe', 'pipe'] });
