@@ -1,5 +1,5 @@
 {
-  "version": "2.223.0",
+  "version": "2.224.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -871,10 +871,36 @@
     },
     "page_profile_switched": {
       "emitters": ["ios", "android"],
-      "description": "MUT-1537 (epic MUT-1530, contract 2.60.0): the person changed the profile of a browsing page with its profile chip. Never sent when the page starts on Capture's profile by itself. Never a profile name or id.",
+      "description": "MUT-1537 (epic MUT-1530, contract 2.60.0): the person changed the profile of a browsing page with its profile chip. Never sent when the page starts on Capture's profile by itself. Never a profile name or id. Retired with ONE_PROFILE on (MUT-2310, contract 2.224.0); still sent while the flag is off.",
       "properties": {
         "page": { "type": "enum", "values": ["income", "expenses", "customers", "entries", "messages", "home"], "description": "The page whose profile changed: Income, Expenses, Customers, the entries sheet, Messages (MUT-1819, contract 2.128.0) or the business Home (MUT-2044, contract 2.172.0)." },
         "profile_kind": { "type": "enum", "values": ["personal", "business", "firm", "signed_out"], "description": "The kind of the profile the page changed to." }
+      }
+    },
+    "current_profile_switched": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2314 (epic MUT-2310, contract 2.224.0): the phone's one current profile changed (ONE_PROFILE on). Once per change; never on a cold start that restores the stored profile. Never a profile name or id.",
+      "properties": {
+        "source": { "type": "enum", "values": ["account", "push", "link", "fallback"], "description": "What changed it: the Account page switcher, a tapped push naming another profile, a link with ?profile=, or fallback: the current profile stopped being visible (removed, left the team, Personal hidden) and the app moved to the default." },
+        "profile_kind": { "type": "enum", "values": ["personal", "business", "firm"], "description": "The kind of the profile it changed to." },
+        "visible_profiles": { "type": "integer", "description": "How many profiles the person can see (hidden Personal not counted)." }
+      }
+    },
+    "profile_tag_tapped": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2314 (epic MUT-2310, contract 2.224.0): the person tapped the current profile's tag in the top bar, which opens the Account page switcher. Once per tap. Never a profile name or id.",
+      "properties": {
+        "page": { "type": "enum", "values": ["home", "income", "expenses", "customers", "entries", "messages", "capture", "more", "reports", "other"], "description": "The page whose top bar carried the tag." },
+        "profile_kind": { "type": "enum", "values": ["personal", "business", "firm"], "description": "The kind of the current profile." }
+      }
+    },
+    "intake_profile_picked": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2314 (epic MUT-2310, contract 2.224.0): the person picked the profile an intake flow files to, in that flow's own chooser; the current profile does not change. Once per pick. Never a profile name or id.",
+      "properties": {
+        "flow": { "type": "enum", "values": ["capture", "record_sheet", "share", "invoice", "move"], "description": "The intake flow: Capture (keypad, widget, quick entries), the record sheet, share-in, an incoming invoice, or Move to another profile." },
+        "differs_from_current": { "type": "boolean", "description": "true when the picked profile is not the app's current profile." },
+        "profile_kind": { "type": "enum", "values": ["personal", "business", "firm"], "description": "The kind of the picked profile." }
       }
     },
     "entries_sheet_opened": {

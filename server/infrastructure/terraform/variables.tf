@@ -880,6 +880,12 @@ variable "collections" {
   default     = false
 }
 
+variable "one_profile" {
+  description = "MUT-2314 (epic MUT-2310, ADR-726): sets ONE_PROFILE=true: `one_profile` in /v1/me features; the phone keeps one app-wide current profile, switched on the Account page and shown as a top-bar tag. No route, no migration. false (default) = the phone keeps ADR-487's per-page profiles. Turn on only with the phone build that has MUT-2313 (docs/operations/before-release.md)."
+  type        = bool
+  default     = false
+}
+
 variable "how_to_pay" {
   description = "MUT-2274 (epic MUT-2005): sets HOW_TO_PAY=true: ways to pay for everyone (`how_to_pay` in /v1/me, /v1/pay-methods, a customer's choice, `pay` on the public statement page and its beacon). false (default) = only profiles whose owner holds the operator's `how_to_pay` grant."
   type        = bool

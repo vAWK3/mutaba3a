@@ -661,6 +661,12 @@ const envSchema = z.object({
    */
   COLLECTIONS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-2314 (epic MUT-2310, ADR-726): the phone keeps one app-wide current profile (switched on the Account page, shown
+   * as a top-bar tag). On, /v1/me names `one_profile`. Off (the default): the phone keeps ADR-487's per-page profiles.
+   * No route, no migration; turn on only with the phone build that has MUT-2313.
+   */
+  ONE_PROFILE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1662 (epic MUT-1401, ADR-537): Won't be paid (`/v1/receivables/{id}/write-off`, `undo-write-off`, `written-off`, the
    * Books check's R14, `write_off` in /v1/me features). On (the default); `false` makes the routes answer 404 before
    * authentication and removes the feature from /v1/me, so the portal and the phone hide every write-off surface.
