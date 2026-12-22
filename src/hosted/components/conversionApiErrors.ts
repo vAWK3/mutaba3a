@@ -1,5 +1,5 @@
 import type { UseFormSetError } from 'react-hook-form';
-import { ApiError, apiErrorBound, apiErrorReason } from '../api/client';
+import { ApiError, apiErrorBound, apiErrorField, apiErrorReason } from '../api/client';
 import type { ConversionFormValues } from './conversionFormSchema';
 
 /**
@@ -19,11 +19,6 @@ export interface ConversionErrorLabels {
   network: string;
   /** MUT-361: the lapse gate refused the write (the profile went read-only under the page). */
   lapsed: string;
-}
-
-function fieldOf(error: ApiError): string | undefined {
-  const details = error.details as { field?: unknown } | null;
-  return typeof details?.field === 'string' ? details.field : undefined;
 }
 
 export function applyConversionApiError(
@@ -47,7 +42,7 @@ export function applyConversionApiError(
   if (error.code === 'VALIDATION_FAILED') {
     switch (reason) {
       case 'AMOUNT_INVALID':
-        if (fieldOf(error) === 'toAmount') setError('toAmount', { type: 'manual', message: labels.toAmountInvalid });
+        if (apiErrorField(error) === 'toAmount') setError('toAmount', { type: 'manual', message: labels.toAmountInvalid });
         else setError('fromAmount', { type: 'manual', message: labels.amountInvalid });
         return;
       case 'DATE_INVALID':
