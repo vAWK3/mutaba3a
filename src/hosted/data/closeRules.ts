@@ -9,6 +9,11 @@ export function closedMonthOf(error: unknown): string | null {
   return typeof details?.month === 'string' ? details.month : null;
 }
 
+/** MUT-312, MUT-1452: whether an entry dated `date` sits in a closed month (it wears the Closed pill). */
+export function isInClosedMonth(closedThrough: string | null | undefined, date: string): boolean {
+  return Boolean(closedThrough) && date.slice(0, 7) <= (closedThrough as string);
+}
+
 /** The month after `month`. */
 export function nextMonth(month: string): string {
   const date = new Date(`${month}-01T00:00:00Z`);

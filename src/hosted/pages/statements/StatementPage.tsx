@@ -295,7 +295,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
       onError: (error) => !closedMonthOf(error) && showToast(t('hosted.statements.confirmFailed')),
     });
   const closedThrough = profile.closedThroughMonth ?? null;
-  const isClosedRow = (row: ReviewRow) => closedThrough !== null && effectiveChoice(row) === 'EXPENSE' && (row.choice?.occurredOn ?? row.date).slice(0, 7) <= closedThrough;
+  const isClosedRow = (row: ReviewRow) => closedThrough !== null && (effectiveChoice(row) === 'EXPENSE' || effectiveChoice(row) === 'INCOME') && (row.choice?.occurredOn ?? row.date).slice(0, 7) <= closedThrough;
   const refusedMonth = closedMonthOf(confirm.error);
 
   const toggle = (key: string) =>

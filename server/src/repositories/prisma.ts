@@ -5324,6 +5324,7 @@ export class PrismaLedgerStore implements LedgerStore {
                 if (count !== 1) throw new StaleWrite();
               }
               const credits: CreditRecord[] = [];
+              if (input.credits.length > 0) await lockOpenPeriod(tx, organizationId, [input.credit.effectiveDate]);
               for (const c of input.credits) {
                 const r = await tx.receivable.findUniqueOrThrow({ where: { id: c.receivableId } });
                 if (r.status !== 'OPEN' || c.amountMinor > r.grossMinor - r.paidMinor - r.creditedMinor) throw new StaleWrite();
@@ -5434,6 +5435,7 @@ export class PrismaLedgerStore implements LedgerStore {
           let credit: CreditRecord | null = null;
           if (locked) {
             const r = await tx.receivable.findUniqueOrThrow({ where: { id: locked.id } });
+            await lockOpenPeriod(tx, organizationId, [input.credit.effectiveDate]);
             credit = await tx.receivableCredit.create({ data: { organizationId, receivableId: r.id, amountMinor: r.grossMinor, netMinor: r.netMinor, vatMinor: r.vatMinor, ...input.credit, createdAt: at } });
             await settleReceivable(tx, r.id, { creditedMinor: { increment: r.grossMinor } });
           }
@@ -5562,6 +5564,7 @@ export class PrismaLedgerStore implements LedgerStore {
       const exists = await this.prisma.receivable.findFirst({ where: { id: receivableId, organizationId, deletedAt: null }, select: { id: true } });
       if (!exists) return { kind: 'not_found' as const };
       return this.prisma.$transaction(async (tx) => {
+        await lockOpenPeriod(tx, organizationId, [input.date]);
         const locked = await lockReceivable(tx, receivableId);
         const held = await tx.receivable.findUniqueOrThrow({ where: { id: receivableId }, select: { writtenOffMinor: true } });
         const rest = locked.grossMinor - locked.paidMinor - locked.creditedMinor - held.writtenOffMinor;
@@ -5575,6 +5578,8 @@ export class PrismaLedgerStore implements LedgerStore {
       const exists = await this.prisma.receivable.findFirst({ where: { id: receivableId, organizationId, deletedAt: null }, select: { id: true } });
       if (!exists) return { kind: 'not_found' as const };
       return this.prisma.$transaction(async (tx) => {
+        const writtenOff = await tx.receivable.findUniqueOrThrow({ where: { id: receivableId }, select: { writtenOffOn: true } });
+        await lockOpenPeriod(tx, organizationId, [writtenOff.writtenOffOn]);
         await lockReceivable(tx, receivableId);
         const held = (await tx.receivable.findUniqueOrThrow({ where: { id: receivableId }, select: { writtenOffMinor: true } })).writtenOffMinor;
         if (held <= 0n) return { kind: 'not_written_off' as const };
@@ -5646,7 +5651,12 @@ export class PrismaLedgerStore implements LedgerStore {
     // landing in between would otherwise hide a row a POSTED payment is allocated to. Same shape as
     // payments.reverse re-asserting `status: 'POSTED'`. A refusal shows up as a row that comes back undeleted.
     softDeleteAdjustment: async (organizationId, id, at) => {
-      await this.prisma.receivable.updateMany({ where: { id, organizationId, deletedAt: null, paidMinor: 0n, creditedMinor: 0n, origin: { not: 'ISSUED_DOCUMENT' } }, data: { deletedAt: at } });
+      await this.prisma.$transaction(async (tx) => {
+        const row = await tx.receivable.findFirst({ where: { id, organizationId, deletedAt: null }, select: { postingDate: true } });
+        if (!row) return;
+        await lockOpenPeriod(tx, organizationId, [row.postingDate]);
+        await tx.receivable.updateMany({ where: { id, organizationId, deletedAt: null, paidMinor: 0n, creditedMinor: 0n, origin: { not: 'ISSUED_DOCUMENT' } }, data: { deletedAt: at } });
+      });
       return this.prisma.receivable.findFirst({ where: { id, organizationId } });
     },
     // One transaction (MUT-223 pre-landing review, write-race fix): the updated row stays locked until commit, so the re-read is exactly this
@@ -5654,6 +5664,8 @@ export class PrismaLedgerStore implements LedgerStore {
     redateAdjustment: (organizationId, id, userId, expectedVersion, postingDate, dueDate, anyMaker = false) =>
       this.prisma.$transaction(async (tx): Promise<UpdateResult<ReceivableRecord>> => {
         const owned = { id, organizationId, origin: 'ADJUSTMENT' as const, ...(anyMaker ? {} : { createdByUserId: userId }), deletedAt: null };
+        const before = await tx.receivable.findFirst({ where: owned, select: { postingDate: true } });
+        if (before) await lockOpenPeriod(tx, organizationId, [before.postingDate, postingDate]);
         const { count } = await tx.receivable.updateMany({ where: { ...owned, version: expectedVersion }, data: { postingDate, ...(dueDate ? { dueDate } : {}), version: { increment: 1 } } });
         if (count === 1) return { kind: 'updated', record: await tx.receivable.findUniqueOrThrow({ where: { id } }) };
         const record = await tx.receivable.findFirst({ where: owned });
@@ -5742,6 +5754,7 @@ export class PrismaLedgerStore implements LedgerStore {
       const exists = await this.prisma.payment.findFirst({ where: { id: paymentId, organizationId } });
       if (!exists) return null;
       return this.prisma.$transaction(async (tx) => {
+        await lockPaymentPeriodTx(tx, organizationId, paymentId);
         if (!(await markReversedTx(tx, paymentId, null, reason, null, at))) return { payment: await tx.payment.findUniqueOrThrow({ where: { id: paymentId } }), changed: false, allocationsUndone: 0 };
         await assertNoRefundTx(tx, paymentId);
         // MUT-456: read after markReversedTx locked the payment's row, so a concurrent allocate can't change the count.
@@ -5763,6 +5776,7 @@ export class PrismaLedgerStore implements LedgerStore {
       const input: CreatePaymentInput = { ...replacement, replacesPaymentId: paymentId };
       return this.paymentWrite(() =>
         this.prisma.$transaction(async (tx) => {
+          await lockPaymentPeriodTx(tx, organizationId, paymentId);
           if (!(await markReversedTx(tx, paymentId, expectedVersion, reason, reasonCode, at))) {
             const current = await tx.payment.findUniqueOrThrow({ where: { id: paymentId }, select: { status: true } });
             throw new StateConflict('payment', current.status === 'POSTED' ? 'PREVIEW_STALE' : 'PAYMENT_NOT_POSTED');
@@ -5817,9 +5831,10 @@ export class PrismaLedgerStore implements LedgerStore {
     undoCapture: async (organizationId, paymentId, userId, at) => {
       // One conditional write. allocate() holds FOR UPDATE on this row; whichever commits first wins, and Postgres
       // re-checks this WHERE against the row allocate() left behind, so an allocation is never silently undone.
-      const { count } = await this.prisma.payment.updateMany({
-        where: { id: paymentId, organizationId, origin: 'CAPTURE', createdByUserId: userId, status: 'POSTED', allocatedMinor: 0n },
-        data: { status: 'REVERSED', reversedAt: at, reversalReason: CAPTURE_UNDO_REASON, version: { increment: 1 }, updatedAt: at },
+      const { count } = await this.prisma.$transaction(async (tx) => {
+        const where = { id: paymentId, organizationId, origin: 'CAPTURE' as const, createdByUserId: userId, status: 'POSTED' as const, allocatedMinor: 0n };
+        if (await tx.payment.findFirst({ where, select: { id: true } })) await lockPaymentPeriodTx(tx, organizationId, paymentId);
+        return tx.payment.updateMany({ where, data: { status: 'REVERSED', reversedAt: at, reversalReason: CAPTURE_UNDO_REASON, version: { increment: 1 }, updatedAt: at } });
       });
       const payment = await this.prisma.payment.findFirst({ where: { id: paymentId, organizationId } });
       if (count === 1) return { result: 'reversed', payment };
@@ -5831,6 +5846,7 @@ export class PrismaLedgerStore implements LedgerStore {
     redateCapture: (organizationId, paymentId, userId, expectedVersion, receivedOn, at, anyMaker = false) =>
       this.prisma.$transaction(async (tx): Promise<UpdateResult<PaymentRecord>> => {
         const owned = { id: paymentId, organizationId, ...(anyMaker ? {} : { origin: 'CAPTURE' as const, createdByUserId: userId }), status: 'POSTED' as const };
+        if (await tx.payment.findFirst({ where: owned, select: { id: true } })) await lockPaymentPeriodTx(tx, organizationId, paymentId, receivedOn);
         const { count } = await tx.payment.updateMany({ where: { ...owned, version: expectedVersion }, data: { receivedOn, version: { increment: 1 }, updatedAt: at } });
         if (count === 1) return { kind: 'updated', record: await tx.payment.findUniqueOrThrow({ where: { id: paymentId } }) };
         const record = await tx.payment.findFirst({ where: owned });
@@ -5840,6 +5856,7 @@ export class PrismaLedgerStore implements LedgerStore {
       translate(() =>
         this.prisma.$transaction(async (tx): Promise<UpdateResult<PaymentRecord>> => {
           const owned = { id: paymentId, organizationId, ...(anyMaker ? {} : { origin: 'CAPTURE' as const, createdByUserId: userId }), status: 'POSTED' as const };
+          if (await tx.payment.findFirst({ where: owned, select: { id: true } })) await lockPaymentPeriodTx(tx, organizationId, paymentId);
           const { count } = await tx.payment.updateMany({ where: { ...owned, version: expectedVersion }, data: { paymentAccountId, version: { increment: 1 }, updatedAt: at } });
           if (count === 1) return { kind: 'updated', record: await tx.payment.findUniqueOrThrow({ where: { id: paymentId } }) };
           const record = await tx.payment.findFirst({ where: owned });
@@ -5848,6 +5865,7 @@ export class PrismaLedgerStore implements LedgerStore {
       ),
     linkCustomer: (organizationId, paymentId, expectedVersion, customerId, at) =>
       this.prisma.$transaction(async (tx): Promise<UpdateResult<PaymentRecord>> => {
+        await lockPaymentPeriodTx(tx, organizationId, paymentId);
         // MUT-1956: a client chosen later ends a private sale.
         const { count } = await tx.payment.updateMany({ where: { id: paymentId, organizationId, status: 'POSTED', customerId: null, allocatedMinor: 0n, version: expectedVersion }, data: { customerId, privateSale: false, version: { increment: 1 }, updatedAt: at } });
         const record = await tx.payment.findFirst({ where: { id: paymentId, organizationId } });
@@ -5860,6 +5878,7 @@ export class PrismaLedgerStore implements LedgerStore {
     // One transaction, so the record returned (and audited) is the one this write produced (MUT-481 review 3).
     setReceiptNumber: (organizationId, paymentId, expectedVersion, receiptNumber, at) =>
       this.prisma.$transaction(async (tx): Promise<UpdateResult<PaymentRecord>> => {
+        await lockPaymentPeriodTx(tx, organizationId, paymentId);
         const { count } = await tx.payment.updateMany({ where: { id: paymentId, organizationId, status: 'POSTED', version: expectedVersion }, data: { receiptNumber, version: { increment: 1 }, updatedAt: at } });
         // A miss re-reads without the status filter, so a reversed payment is told apart from a stale version (review R3).
         const record = await tx.payment.findFirst({ where: { id: paymentId, organizationId } });
@@ -6876,6 +6895,7 @@ export class PrismaLedgerStore implements LedgerStore {
           const c = await lockChequeTx(tx, organizationId, id);
           if (!c || c.direction !== 'RECEIVED' || !c.paymentId) return { kind: 'not_found' };
           if (c.version !== expectedVersion || (c.state !== 'IN_HAND' && c.state !== 'DEPOSITED')) return { kind: 'stale', record: c };
+          await lockOpenPeriod(tx, organizationId, [stateOn]);
           const before = await tx.payment.findUniqueOrThrow({ where: { id: c.paymentId } });
           const unpaid = before.amountMinor - before.allocatedMinor;
           if (!(await markReversedTx(tx, before.id, null, CHEQUE_BOUNCED_REASON, CHEQUE_BOUNCED, at))) throw new StateConflict('payment', 'PAYMENT_NOT_POSTED');
@@ -6904,6 +6924,7 @@ export class PrismaLedgerStore implements LedgerStore {
           const c = await lockChequeTx(tx, organizationId, id);
           if (!c || c.direction !== 'RECEIVED' || !c.paymentId) return { kind: 'not_found' };
           if (c.version !== expectedVersion || c.state !== 'BOUNCED' || c.stateOn !== stateOn) return { kind: 'stale', record: c };
+          await lockOpenPeriod(tx, organizationId, [stateOn]);
           const [p] = await tx.$queryRaw<Array<{ status: string; reversalReasonCode: string | null }>>`SELECT "status", "reversalReasonCode" FROM "payments" WHERE "id" = ${c.paymentId}::uuid FOR UPDATE`;
           if (!p || p.status !== 'REVERSED' || p.reversalReasonCode !== CHEQUE_BOUNCED) throw new StateConflict('payment', 'PAYMENT_NOT_POSTED');
           const back = await tx.paymentAllocation.findMany({ where: { paymentId: c.paymentId, releasedAt: null } });
@@ -9326,8 +9347,9 @@ function liveClientGrantWhere(accountantUserId: string): Prisma.AccountantGrantW
  * its transaction (the org row before any expense or receipt row).
  */
 async function lockOpenPeriod(tx: Tx, organizationId: string, dates: ReadonlyArray<string | null | undefined>): Promise<void> {
-  const [plain] = await tx.$queryRaw<Array<{ ownerUserId: string | null; personalOwnerUserId: string | null; profileType: Organization['profileType']; memberSyncAt: Date | null; closedThroughMonth: string | null; ownerTeamAccess: boolean }>>`
+  const [plain] = await tx.$queryRaw<Array<{ ownerUserId: string | null; personalOwnerUserId: string | null; profileType: Organization['profileType']; memberSyncAt: Date | null; closedThroughMonth: string | null; ownerTeamAccess: boolean; accountantServed: boolean }>>`
     SELECT o."ownerUserId", o."personalOwnerUserId", o."profileType", o."memberSyncAt", o."closedThroughMonth",
+      EXISTS (SELECT 1 FROM accountant_grants a WHERE a."organizationId" = o.id AND a.status = 'ACTIVE') AS "accountantServed",
       EXISTS (SELECT 1 FROM user_feature_grants g WHERE g."userId" = o."ownerUserId" AND g.feature = 'team_access' AND g."revokedAt" IS NULL) AS "ownerTeamAccess"
     FROM organizations o WHERE o.id = ${organizationId}::uuid`;
   if (!plain || !periodLockApplies(plain)) return;
@@ -9361,6 +9383,12 @@ async function handOverTx(tx: Tx, input: { organizationId: string; fromUserId: s
     data: { status: 'CANCELLED', endedAt: input.at },
   });
   return organization;
+}
+
+/** MUT-1452: a change to a posted Received is refused when its month, or the month it moves to, is closed. */
+async function lockPaymentPeriodTx(tx: Tx, organizationId: string, paymentId: string, movingTo?: string): Promise<void> {
+  const payment = await tx.payment.findFirst({ where: { id: paymentId, organizationId, status: 'POSTED' }, select: { receivedOn: true } });
+  if (payment) await lockOpenPeriod(tx, organizationId, [payment.receivedOn, movingTo]);
 }
 
 /** MUT-800: the close check for a write that already holds the organization row (`lockOrganization`): a plain read is enough. */
@@ -10050,6 +10078,7 @@ async function createCustomerTx(tx: Tx, input: CreateCustomerInput, at: Date, re
  * the receivable is a live one of the profile and not an issued document's (MUT-568).
  */
 async function creditTx(tx: Tx, organizationId: string, receivableId: string, input: CreditInput, at: Date): Promise<{ receivable: ReceivableRecord; credit: CreditRecord }> {
+  await lockOpenPeriod(tx, organizationId, [input.effectiveDate]);
   const r = await lockReceivable(tx, receivableId);
   if (r.status !== 'OPEN' || input.amountMinor > r.grossMinor - r.paidMinor - r.creditedMinor) throw new InsufficientCapacity(receivableId);
   const credit = await tx.receivableCredit.create({ data: { organizationId, receivableId, ...input, createdAt: at } });
@@ -10113,6 +10142,8 @@ async function settleReceivable(tx: Tx, receivableId: string, data: Prisma.Recei
  * increment with it, so numbers stay gap-free (as payment numbers do below).
  */
 async function nextReceivableNumberTx(tx: Tx, organizationId: string, postingDate: string): Promise<string> {
+  // MUT-1452: every new Owed takes its number here, so this is where one dated in a closed month is refused.
+  await lockOpenPeriod(tx, organizationId, [postingDate]);
   const year = ledgerYear(postingDate);
   const counter = await tx.receivableCounter.upsert({
     where: { organizationId_year: { organizationId, year } },
@@ -10145,6 +10176,8 @@ async function assertPaymentRefsTx(tx: Tx, input: CreatePaymentInput): Promise<v
  * out so `correct` takes it before the receivable locks, in the order `create` does.
  */
 async function nextPaymentNumberTx(tx: Tx, organizationId: string, receivedOn: string): Promise<string> {
+  // MUT-1452: every new Received takes its number here (corrections and document lines included).
+  await lockOpenPeriod(tx, organizationId, [receivedOn]);
   const year = Number(receivedOn.slice(0, 4));
   const counter = await tx.paymentCounter.upsert({
     where: { organizationId_year: { organizationId, year } },
@@ -10342,6 +10375,7 @@ async function correctAgreementTx(tx: Tx, organizationId: string, agreementId: s
     await releaseAllocationsTx(tx, input.releases);
   }
   // 7. The credits: each the remainder, with nothing paid left on it (D3), dated its own posting date (D5 B).
+  await lockOpenPeriod(tx, organizationId, input.credits.map((c) => c.effectiveDate));
   const credits: CreditRecord[] = [];
   for (const c of input.credits) {
     const r = await tx.receivable.findUniqueOrThrow({ where: { id: c.receivableId } });
@@ -11306,6 +11340,7 @@ async function releasePaidPartTx(tx: Tx, input: IssueDocumentInput, target: Cred
   }
   const choice = input.paidPart;
   if (!choice) throw new Error('a paid part carries its choice (creditNoteRefusal checks this first)');
+  if (choice.mode === 'REFUND') await lockOpenPeriod(tx, input.organizationId, [choice.refundedOn]);
   for (const [paymentId, releasedMinor] of given) {
     const delta = choice.mode === 'REFUND' ? 0n : releasedMinor;
     await tx.payment.update({ where: { id: paymentId }, data: { allocatedMinor: { decrement: delta }, version: { increment: 1 }, updatedAt: at } });
@@ -11495,6 +11530,7 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
   if (plan.credit && credited) {
     // MUT-643 (D2, D3): what the credit reaches past what is still owed comes back off the newest allocations first.
     const { paidPartMinor } = splitCredit(credited.owed, plan.credit.amountMinor);
+    await lockOpenPeriod(tx, organizationId, [plan.credit.effectiveDate]);
     if (paidPartMinor > 0n) refundId = await releasePaidPartTx(tx, input, credited, paidPartMinor, documentId, at);
     const credit = await tx.receivableCredit.create({ data: { organizationId, receivableId: credited.owed.id, ...plan.credit, requestId: input.requestId, createdAt: at } });
     await settleReceivable(tx, credited.owed.id, { creditedMinor: { increment: plan.credit.amountMinor }, paidMinor: { decrement: paidPartMinor } });
@@ -11910,7 +11946,8 @@ async function confirmStatementTx(tx: Tx, input: ConfirmStatementInput): Promise
   }
   if ((row.status !== 'DONE' && row.status !== 'REVIEW') || !row.result) return { kind: 'not_ready', record: toStatementRead(row) };
   if (row.version !== input.expectedVersion) return { kind: 'stale', record: toStatementRead(row) };
-  // MUT-1200 (D2, D11): an expense row dated in a closed month refuses the whole Confirm (nothing is written); income, links and skips are never locked.
+  // MUT-1200, MUT-1452: an expense or income row dated in a closed month refuses the whole Confirm (nothing is written); links and skips are never locked.
+  // The expense rows are checked here, in profile order; an income row where it takes its number.
   // MUT-1358: checked in each row's own profile, in id order.
   const datesByProfile = new Map<string, string[]>();
   for (const e of input.entries) if (e.kind === 'expense') datesByProfile.set(e.targetProfileId ?? organizationId, [...(datesByProfile.get(e.targetProfileId ?? organizationId) ?? []), e.expense.occurredOn]);
