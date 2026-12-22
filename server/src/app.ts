@@ -997,7 +997,9 @@ function isLegacyPageVisit(method: string, path: string): boolean {
 // MUT-545: base-uri and object-src, which default-src doesn't cover: no injected <base> or plugin content.
 const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com';
 const STORAGE_ORIGIN = 'https://storage.googleapis.com';
-const PORTAL_CSP = `default-src 'self'; script-src 'self' ${TURNSTILE_ORIGIN}; frame-src 'self' ${TURNSTILE_ORIGIN} ${STORAGE_ORIGIN}; connect-src 'self' ${STORAGE_ORIGIN} https://eu.i.posthog.com ${SENTRY_INGEST_ORIGIN}; img-src 'self' data: ${STORAGE_ORIGIN}; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'`;
+// BAR-58 (ADR-720): the in-place passkey ceremony POSTs the custom token to the Identity Toolkit REST host from the browser.
+const IDENTITY_TOOLKIT_ORIGIN = 'https://identitytoolkit.googleapis.com';
+const PORTAL_CSP = `default-src 'self'; script-src 'self' ${TURNSTILE_ORIGIN}; frame-src 'self' ${TURNSTILE_ORIGIN} ${STORAGE_ORIGIN}; connect-src 'self' ${STORAGE_ORIGIN} https://eu.i.posthog.com ${SENTRY_INGEST_ORIGIN} ${IDENTITY_TOOLKIT_ORIGIN}; img-src 'self' data: ${STORAGE_ORIGIN}; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'`;
 
 /** A source map: uploaded to Sentry at build time, never served (MUT-149 AC4, D6 layer 3). */
 const isSourceMap = (path: string) => path.endsWith('.map');

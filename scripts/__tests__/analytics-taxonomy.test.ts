@@ -481,6 +481,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.233.0': 'ddd785fb9268990486d35b0e940eca6991d7e675225c07b11d680485039d7b53',
   // MUT-1918 (ADR-732): serverEvents signed_in and passkey_sign_in_success gain os (ios, android) with platform app.
   '2.234.0': '36f16895167c5e26236ff68fa0431b2cfb3136836c99bcc630fdff1505dd5b6b',
+  // BAR-69 release fix: team_access_lost's trigger wording names no API path (the bundle check refuses one). Wording only; the phone's fixture must carry the same bytes.
+  '2.235.0': '828ae24ae7983cb30a361bac5c7e54115fb0d74fcebaffa03385aaccfc48b329',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

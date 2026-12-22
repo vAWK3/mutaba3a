@@ -1,3 +1,10 @@
+## 2026-12-22 - Release fix: bundle check (contract 2.235.0, Identity origins, PORTAL_CSP)
+- Why: the 2026-12-22 web release stopped at `npm run test:bundles` (nothing shipped).
+- `team_access_lost`'s trigger description no longer names an API path (the check refuses an identity endpoint string in the website bundle); wording only, contract 2.235.0, pinned hash added, the phone's fixture copy follows byte for byte.
+- `scripts/bundle-origins.json` (hosted): `https://id.brmajiyat.com` (navigation to the Barmajiyat Identity page, never fetched) and `https://identitytoolkit.googleapis.com` (browser POST in the in-place passkey ceremony), both reviewed.
+- `PORTAL_CSP` connect-src names `https://identitytoolkit.googleapis.com` (the browser fetches it); `id.brmajiyat.com` needs nothing (`location.assign`). The passkey service's own origin (`MUTABA3A_PASSKEY_URL`, also fetched from the browser) is unset in release builds; it needs its own connect-src entry when the in-place ceremony is switched on.
+- Files: `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`, `scripts/bundle-origins.json`, `server/src/app.ts`, `server/src/__tests__/portal.test.ts`.
+
 ## 2026-12-22 - Email forwarding: two checks where To is unsigned (ADR-734)
 - Email forwarding: where the provider does not sign To/Cc, a forward files only when SPF passes for the From's domain and the signed Date (of the forward, not of the receipt in it) is under 30 days old (ADR-734).
 
