@@ -7107,3 +7107,6 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 
 ## Mail effect read (MUT-2049)
 - `server/src/scripts/__tests__/mail-effect.test.ts`: digest match per audience, baseline, bounce after the send, 7-day cut, first vs any entry, `<3`, no id or address in output, grouped reads, refusal without `--read-only-ack`. Production run is an operator step; QA feature `effect-read` is manual.
+
+## No advertisement label (MUT-2050)
+- `server/src/email/__tests__/no-advert-label.test.ts` renders every template id and variant in ar/en/he and asserts no label in subject or text. Recorded flows `operator` (product news) and `mail` specs assert the same; not re-run (sprint mode).

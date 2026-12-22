@@ -11421,6 +11421,8 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 5. Measurement: tagged links logged server-side; a conversion is the feature used for the first time within 7 days. No open pixel and no holdout group yet. This overrides ADR-446's "no click tracking" for these mails (MUT-2052).
 6. MUT-2049 (a one-off effect read of the MUT-1852 mail) must run before 2027-01-12, because `email_deliveries` is deleted after 30 days.
 
+**Amendment 2026-12-22 (MUT-2050, Basel 2026-12-15: "remove it from all mails"):** *What changes:* ADR-446 d2 (product news is an advertisement whose subject starts «פרסומת: ») and ADR-279's come-back offer subject label. *What replaces it:* no mail subject carries «פרסומת» (a test renders every template in ar/en/he); the named sender block, the "this is a promotional email" footer line and the one-click Unsubscribe stay on both mails. *Why:* Basel, after a lawyer check (the §30A risk was flagged and accepted, see Status). *Date:* 2026-12-22. The privacy policy (landing ar/en) drops the sentences that said the subject is labelled.
+
 ## ADR-603: Income always opens on Documents, then split or filtered (overrides ADR-457 d7 and ADR-486 d2), 2026-12-15
 
 **Status:** Accepted (Basel, 2026-12-15, ADR review D6). Portal built (MUT-2073, 2026-12-18, no QA); phone not built.
