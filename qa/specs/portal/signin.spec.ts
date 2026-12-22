@@ -6,6 +6,7 @@ import { test, expect } from '../../support/qa';
 import { expectOnlyKnownAxeViolations } from '../../support/axe';
 import { CANVAS_HEX, SCHEMES, bootMarkBox, computedFont, hexToRgb, loadedFaces, watchFontRequests } from '../../support/brand';
 import { MODE_KEY, OFFICE_A, meBody, office, openSignedInPortal } from '../../support/portal';
+import { FakeApi, apiError } from '../../support/portalApi';
 import { stubTurnstile } from '../../support/turnstile';
 
 /**
@@ -381,3 +382,72 @@ for (const language of ['en', 'ar'] as const) {
     });
   });
 }
+
+/** MUT-2319 (epic MUT-2316, option C): the email-first sign-in, behind the `emailFirstSignIn` door. */
+const EMAIL_FIRST_DOORS = { signup: true, recovery: true, malafatSignIn: true, signInCode: true, emailFirstSignIn: true };
+
+async function openEmailFirst(page: Page, api: FakeApi) {
+  await stubTurnstile(page, 'pass');
+  await api.open(page, '/sign-in', 'en', { chooseLanguage: true, mode: 'remote' });
+  await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+}
+
+test('Email-first sign-in: type the email, the three ways appear, Email code signs in on the sixth digit', { tag: '@portal.signin.email-first' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], signedIn: false, doors: EMAIL_FIRST_DOORS });
+
+  await step('Open /sign-in: one email field and no way in yet, and no Malafat button', async () => {
+    await openEmailFirst(page, api);
+    await expect(page.getByLabel('Email')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Email code' })).toHaveCount(0);
+    await expect(page.getByLabel('Password')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /Malafat/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Malafat/ })).toHaveCount(0);
+  });
+
+  await step('Type a valid email: Email code, Passkey and Password show as three buttons', async () => {
+    await page.getByLabel('Email').fill('nour@office.ps');
+    await expect(page.getByRole('button', { name: 'Email code' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Passkey' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Password' })).toBeVisible();
+  });
+
+  await step('Press Email code: the code step opens, with Another way and no button', async () => {
+    await page.getByRole('button', { name: 'Email code' }).click();
+    await expect(page.getByLabel('Sign-in code')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Another way' })).toBeVisible();
+  });
+
+  await step('Enter the six digits: signed in, on Home', async () => {
+    await page.getByLabel('Sign-in code').fill('482913');
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}$`));
+    expect(api.last('POST', /^\/v1\/sessions\/code$/)?.body).toMatchObject({ email: 'nour@office.ps', code: '482913' });
+  });
+});
+
+test('Email-first sign-in: Password opens its field in the card; a wrong password gets the generic message, the right one signs in', { tag: '@portal.signin.email-first-password' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], signedIn: false, doors: EMAIL_FIRST_DOORS });
+
+  await step('Type an email and press Password: the field opens with Forgot your password? and Another way', async () => {
+    await openEmailFirst(page, api);
+    await page.getByLabel('Email').fill('nour@office.ps');
+    await page.getByRole('button', { name: 'Password' }).click();
+    await expect(page.getByLabel('Password')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Forgot your password?' })).toHaveAttribute('href', '/recover');
+    await expect(page.getByRole('button', { name: 'Another way' })).toBeVisible();
+  });
+
+  await step('A wrong password answers the same message every refusal gives', async () => {
+    api.once('POST', /^\/v1\/sessions$/, apiError(401, 'INVALID_CREDENTIALS'));
+    await page.getByLabel('Password').fill('not the password');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('alert')).toContainText("That email and password don't match.");
+    await expect(page).toHaveURL(/\/sign-in/);
+  });
+
+  await step('The right password signs in and lands on Home', async () => {
+    await page.getByLabel('Password').fill('a long enough passphrase');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}$`));
+    expect(api.last('POST', /^\/v1\/sessions$/)?.body).toEqual({ email: 'nour@office.ps', password: 'a long enough passphrase' });
+  });
+});

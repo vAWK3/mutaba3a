@@ -61,6 +61,9 @@ export const COOKIELESS_PORTAL_EVENTS: ReadonlySet<string> = new Set([
   'pricing_viewed',
   'pricing_period_switched',
   'pricing_plan_chosen',
+  // MUT-2319: the email-first sign-in's method buttons and the sign-up's Next (signed out; enums and a flag only).
+  'sign_in_method_chosen',
+  'signup_submitted',
 ]);
 /** What PostHog's cookieless hash reads (README rule 9), and nothing that tells one browser or visit from another. */
 const COOKIELESS_FIELDS = ['$cookieless_mode', '$raw_user_agent', '$host', '$current_url'];

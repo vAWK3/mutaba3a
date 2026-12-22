@@ -1,0 +1,24 @@
+app: portal
+area: signup
+title: Sign up with the terms and marketing boxes
+tier: core
+paths:
+  - src/hosted/pages/auth/SignupPage.tsx
+  - src/hosted/pages/auth/EmailLinkForm.tsx
+  - src/hosted/components/ConsentBoxes.tsx
+  - src/hosted/session/termsVersion.ts
+  - src/hosted/terms.ts
+features:
+  # MUT-2319 (epic MUT-2316, ADR-724): behind the emailFirstSignIn door.
+  - id: consent
+    title: /signup asks for the Terms of service and Privacy policy (required) and for marketing email (optional, unticked); Next waits for the terms and sends both answers (MUT-2319)
+    tier: core
+    tickets: [MUT-2319]
+    steps:
+      - Open /signup with the email-first door open
+      - Type an email and tap Next before ticking the terms
+      - Tick the terms, leave marketing unticked, press Next
+    expect:
+      - Both boxes start unticked; the terms line links Terms of service and Privacy policy, each in a new tab
+      - The dimmed Next focuses the terms box and shows "Tick to agree to the Terms of service and Privacy policy."
+      - POST /v1/signups carries consent with the current terms version and marketingEmail false, and the page says Check your email

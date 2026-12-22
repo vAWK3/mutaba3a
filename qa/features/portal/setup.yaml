@@ -91,3 +91,14 @@ features:
       - '"Too many tries" with the code-locked scene and "Ask your accountant for a new code."'
       - The already-locked link opens on the same screen
       - '"This link is no longer valid" with the link-expired scene, "Ask your accountant for a new one.", no Send a new link and no password field'
+  # MUT-2319 (epic MUT-2316, ADR-724): the sign-up screen already recorded the terms, so the link's page does not ask again.
+  - id: terms-carried
+    title: A sign-up link that carries the accepted terms opens /setup with no terms box, and the password alone creates the account (MUT-2319)
+    tier: core
+    tickets: [MUT-2319]
+    steps:
+      - Open a sign-up link whose check says the terms were accepted, choose For my own expenses
+      - Type a password and press Create account
+    expect:
+      - There is no terms checkbox on the page
+      - The redeem sends the token and the password and no acceptedTermsVersion, then signs in and the private path opens

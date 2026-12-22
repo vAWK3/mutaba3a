@@ -410,7 +410,10 @@ export type PublicPageEvent =
   | { event: 'pricing_period_switched'; properties: { period: 'month' | 'year' } }
   // MUT-289 (contract 2.105.0): the signed-out bar and its Settings rows (ADR-511)
   | { event: 'local_marker_clicked'; properties: { action: 'signup' | 'app' | 'sign_in' | 'dismiss'; place: 'bar' | 'settings' } }
-  | { event: 'pricing_plan_chosen'; properties: { plan: 'starter' | 'solo' | 'business' | 'firm'; period: 'month' | 'year'; currency: 'ILS' | 'USD'; offer: boolean } };
+  | { event: 'pricing_plan_chosen'; properties: { plan: 'starter' | 'solo' | 'business' | 'firm'; period: 'month' | 'year'; currency: 'ILS' | 'USD'; offer: boolean } }
+  // MUT-2319 (contract 2.220.0, epic MUT-2316): the email-first sign-in's method buttons and the sign-up's Next. Never the address.
+  | { event: 'sign_in_method_chosen'; properties: { method: 'code' | 'passkey' | 'password'; again: boolean } }
+  | { event: 'signup_submitted'; properties: { marketing_opt_in: boolean } };
 
 export function countPublicPage({ event, properties }: PublicPageEvent): void {
   if (!POSTHOG_KEY) return;

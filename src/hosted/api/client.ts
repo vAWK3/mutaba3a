@@ -1220,6 +1220,20 @@ export const api = {
   /** MUT-580: whether a partner's /join code opens a link now (public; never names the partner). */
   joinCode: (code: string, signal?: AbortSignal) => request<Schemas['JoinCodeCheck']>('GET', `/v1/join/${encodeURIComponent(code)}`, { signal }),
   signup: (body: SignupRequest, signal?: AbortSignal) => request<Schemas['SelfServiceAccepted']>('POST', '/v1/signups', { body, signal }),
+  /**
+   * MUT-2319 (ADR-724): the terms version the sign-up boxes name. No signed-out route says it, so this asks POST /v1/signups
+   * with a version that cannot be current: the server checks `consent` before the bot check, mails nothing, and answers
+   * 409 TERMS_VERSION_STALE naming `details.current`. Null when it cannot be learnt (the caller then waits for a real 409).
+   */
+  currentTermsVersion: async (signal?: AbortSignal): Promise<string | null> => {
+    try {
+      await api.signup({ email: 'terms-probe@example.com', turnstileToken: 'terms-probe', consent: { termsVersion: '1970-01-01', marketingEmail: false } }, signal);
+    } catch (error) {
+      const current = error instanceof ApiError && error.code === 'TERMS_VERSION_STALE' ? (error.details as { current?: unknown } | null)?.current : null;
+      return typeof current === 'string' ? current : null;
+    }
+    return null;
+  },
   /** MUT-366/368: always 202 {status:"sent"}; mails a link only to an account that can use one. */
   recoverAccount: (body: AccountRecoveryRequest, signal?: AbortSignal) =>
     request<Schemas['SelfServiceAccepted']>('POST', '/v1/account-recovery', { body, signal }),

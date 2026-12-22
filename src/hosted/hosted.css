@@ -4317,3 +4317,6 @@ button.hp-conv-file-open { cursor: pointer; }
 .hp-account-page { display: flex; flex-direction: column; gap: var(--space-3); align-items: flex-start; }
 .hp-account-page > .hp-strip, .hp-account-page > ul, .hp-account-page > .hp-account-pane { align-self: stretch; }
 .hp-account-page-title { margin: 0; font-family: var(--font-heading); font-size: var(--text-headline); }
+
+/* MUT-2319: the email-first sign-in's three equal method buttons, stacked under the email */
+.hp-signin-methods { display: flex; flex-direction: column; gap: var(--space-2); margin: 0 0 var(--space-3); }

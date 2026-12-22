@@ -7064,3 +7064,9 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - `src/hosted/passkeys/__tests__/barmajiyatPasskey.test.ts`: capability detection, `inPlaceUsable`, the ceremony's outcomes (ok, cancelled, unsupported, refused, network), the token exchange, `CancelCounter`.
 - `src/hosted/pages/auth/identity/__tests__/BarmajiyatPasskeyDoor.test.tsx`: the Passkey link in place, silent cancel plus the older-passkey line, two cancels focus email, origin refused goes to the page, refusal and unreachable lines, the older meaning where it cannot run in place.
 - Real-device matrix: manual (BAR-62), `qa/features/portal/barmajiyat-sign-in.yaml` id `passkey-in-place`.
+
+## MUT-2319 (2026-12-22): email-first sign-in, sign-up consent, terms carried
+- `EmailFirstSignIn.test.tsx`: buttons only after a valid email, no Malafat button, Email code to the code step and "Another way" back, sixth digit signs in with no button, Password field with Forgot, generic refusal, footer, door closed = today's form.
+- `SignupConsent.test.tsx`: both boxes unticked, dimmed Next focuses the terms box with the message and sends nothing, `consent` with the current version and the marketing answer, stale version unticks, `/join/<code>`, door closed = no boxes and no probe.
+- `SetupPage.test.tsx`: no terms box and no `acceptedTermsVersion` when the link carries the terms; other links keep it.
+- QA (recorded, passing): `portal.signin.email-first`, `email-first-password`, `portal.signup.consent`, `portal.setup.terms-carried`, `portal.mailprefs.marketing-consent`.

@@ -120,7 +120,7 @@ function SetupLink({ token }: { token: string }) {
       />
     );
   }
-  const form = { token, email: link.email, purpose: link.purpose, termsVersion: link.termsVersion, twoFactor: Boolean(link.twoFactor), onOutcome: setOutcome, wantedPlan: link.wantedPlan ?? null };
+  const form = { token, email: link.email, purpose: link.purpose, termsVersion: link.termsVersion, twoFactor: Boolean(link.twoFactor), onOutcome: setOutcome, wantedPlan: link.wantedPlan ?? null, termsAccepted: link.purpose === 'SIGNUP' && !link.claim && link.termsAccepted === true };
   if (link.claim) return <ClaimSetup claim={link.claim} form={form} />;
   if (link.purpose === 'SIGNUP') return <SignupFlow form={form} />;
   return <SetupForm {...form} />;
@@ -260,6 +260,8 @@ interface SetupFormProps {
   choice?: SignupChoice;
   /** MUT-365: the plan chosen with the sign-up (the website, the /signup picker): the path ends in Billing › Subscribe on it. */
   wantedPlan?: WantedPlan | null;
+  /** MUT-2319 (ADR-724): the sign-up screen already recorded the current terms (the check answered `termsAccepted`): no box here. */
+  termsAccepted?: boolean;
 }
 
 type WantedPlan = NonNullable<Extract<SetupLinkCheck, { state: 'valid' }>['wantedPlan']>;
@@ -281,7 +283,7 @@ async function recheckTermsVersion(token: string): Promise<RecheckedTerms> {
   }
 }
 
-function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, twoFactor, onOutcome, claim, choice, wantedPlan = null }: SetupFormProps) {
+function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, twoFactor, onOutcome, claim, choice, wantedPlan = null, termsAccepted = false }: SetupFormProps) {
   const t = useT();
   const tp = useTp();
   const queryClient = useQueryClient();
@@ -301,6 +303,8 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
   const [phase, setPhase] = useState<Phase>('idle');
   const [termsVersion, setTermsVersion] = useState(checkedTermsVersion);
   const [agreed, setAgreed] = useState(false);
+  /** Carried on the link until the terms change while the page is open: then the box comes back (MUT-324). */
+  const [carried, setCarried] = useState(termsAccepted);
   const [termsProblem, setTermsProblem] = useState<'required' | 'changed' | null>(null);
   // A tick is for the text read in the page's language, the one recorded: a language switch clears it (review pass 2)
   const [tickedIn, setTickedIn] = useState(language);
@@ -438,7 +442,7 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
     const problem = passwordProblem(password);
     if (problem) return refuseInline(problem);
     setFieldError(null);
-    if (!agreed) {
+    if (!carried && !agreed) {
       setTermsProblem('required');
       termsRef.current?.focus();
       return;
@@ -452,7 +456,7 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
     try {
       const termsLocale = termsLanguageOf(language);
       const redeemed = await api.redeemSetupLink(
-        { token, password, acceptedTermsVersion: termsVersion, termsLocale, clientRelease: TERMS_CLIENT_RELEASE, ...newAccountFields(), ...second, ...(claim?.code ? { claimCode: claim.code } : {}) },
+        { token, password, ...(carried ? {} : { acceptedTermsVersion: termsVersion, termsLocale }), clientRelease: TERMS_CLIENT_RELEASE, ...newAccountFields(), ...second, ...(claim?.code ? { claimCode: claim.code } : {}) },
         requestTimeout(),
       );
       // MUT-367: an account waiting for review can't sign in yet; say so without trying
@@ -482,6 +486,7 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
         if (rechecked?.kind === 'version') setTermsVersion(rechecked.version);
         else setBanner({ kind: 'unreachable' });
         setAgreed(false);
+        setCarried(false);
         setTermsProblem('changed');
         termsRef.current?.focus();
       }
@@ -652,38 +657,40 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
 
         {zoneRefused && <p className="hp-field-error">{t('hosted.profiles.errors.timezoneInvalid')}</p>}
 
-        <div className="hp-field">
-          <label className="hp-check-row">
-            <input
-              ref={termsRef}
-              type="checkbox"
-              checked={agreed}
-              disabled={pending}
-              aria-invalid={termsProblem !== null}
-              aria-describedby={termsProblem ? termsErrorId : undefined}
-              onChange={(e) => {
-                setAgreed(e.target.checked);
-                if (e.target.checked) setTermsProblem(null);
-              }}
-            />
-            <span>
-              {t('hosted.setup.terms.agree')}{' '}
-              {termsLink ? (
-                <a href={termsLink} target="_blank" rel="noopener">
-                  {t('hosted.setup.terms.link')}
-                </a>
-              ) : (
-                t('hosted.setup.terms.link')
-              )}
-              <TermsEnglishNote />
-            </span>
-          </label>
-          {termsProblem && (
-            <p className="hp-field-error" id={termsErrorId}>
-              {t(`hosted.setup.terms.${termsProblem}`)}
-            </p>
-          )}
-        </div>
+        {!carried && (
+          <div className="hp-field">
+            <label className="hp-check-row">
+              <input
+                ref={termsRef}
+                type="checkbox"
+                checked={agreed}
+                disabled={pending}
+                aria-invalid={termsProblem !== null}
+                aria-describedby={termsProblem ? termsErrorId : undefined}
+                onChange={(e) => {
+                  setAgreed(e.target.checked);
+                  if (e.target.checked) setTermsProblem(null);
+                }}
+              />
+              <span>
+                {t('hosted.setup.terms.agree')}{' '}
+                {termsLink ? (
+                  <a href={termsLink} target="_blank" rel="noopener">
+                    {t('hosted.setup.terms.link')}
+                  </a>
+                ) : (
+                  t('hosted.setup.terms.link')
+                )}
+                <TermsEnglishNote />
+              </span>
+            </label>
+            {termsProblem && (
+              <p className="hp-field-error" id={termsErrorId}>
+                {t(`hosted.setup.terms.${termsProblem}`)}
+              </p>
+            )}
+          </div>
+        )}
 
         <button type="submit" className="btn btn-primary btn-md hp-block" disabled={pending} aria-busy={pending}>
           {pending && <span className="btn-spinner hp-inline-spinner" aria-hidden="true" />}

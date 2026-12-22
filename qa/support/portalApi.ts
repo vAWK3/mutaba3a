@@ -667,6 +667,8 @@ export interface FakeApiSeed {
   signedIn?: boolean;
   /** The setup link `/setup#<token>` carries (MUT-236); `valid` turns `used` once redeemed, as on the server. */
   setupLink?: StubSetupLink;
+  /** MUT-2319: the public doors GET /v1/self-service answers (a spec that opens /sign-in or /signup signed out). Absent: not asked. */
+  doors?: Record<string, boolean>;
   /** The account's password (MUT-237): POST /v1/me/password checks it against this. */
   currentPassword?: string;
   /** MUT-324: false makes the portal show the Updated-terms step until the spec agrees. Defaults to true. */
@@ -1179,7 +1181,9 @@ export interface StubSetupLink {
   state: SetupLinkState;
   email?: string;
   locale?: 'en' | 'ar' | 'he';
-  purpose?: 'SETUP' | 'RESET';
+  purpose?: 'SETUP' | 'RESET' | 'SIGNUP';
+  /** MUT-2319 (ADR-724): the sign-up screen already recorded the current terms; the redeem then needs no version. */
+  termsAccepted?: boolean;
   /**
    * MUT-769: an account an accountant created (MUT-764/765): the check names him and the business, the code is checked
    * on /v1/account-setup/claim-code (five tries) and again with the password. On a dead link it adds `provisioned`.
@@ -1386,6 +1390,7 @@ export class FakeApi {
   /** MUT-453: each Owed entry's credits, newest first. */
   private readonly credits = new Map<string, { id: string; receivableId: string; amount: string; net: string; vat: string; reason: string; effectiveDate: string; createdAt: string }[]>();
   private setupLink: StubSetupLink | null;
+  private readonly doors: Record<string, boolean> | null;
   private currentPassword: string;
   /** MUT-324: false = the person is behind on the terms and the portal asks them first. */
   private termsAccepted: boolean;
@@ -1610,6 +1615,7 @@ export class FakeApi {
     this.registry = new Map((seed.registry ?? []).map((r) => [r.taxId, r]));
     this.uncategorized = seed.uncategorizedOnTypeChange ?? 0;
     this.setupLink = seed.setupLink ?? null;
+    this.doors = seed.doors ?? null;
     this.currentPassword = seed.currentPassword ?? 'the-current-password';
     this.termsAccepted = seed.termsAccepted ?? true;
     this.closure = seed.closure ?? null;
@@ -2432,7 +2438,9 @@ export class FakeApi {
       await route.fulfill(this.setupAnswer(entry));
       return true;
     }
-    const isSession = entry.path === '/v1/sessions' || entry.path === '/v1/sessions/current';
+    const isSession = entry.path === '/v1/sessions' || entry.path === '/v1/sessions/current' || entry.path === '/v1/sessions/code';
+    // MUT-2319: the public sign-in and sign-up routes (the doors, the emailed code, the sign-up ask) answer signed out.
+    if (this.doors && (entry.path === '/v1/self-service' || /^\/v1\/(signups|sign-in-codes)$/.test(entry.path))) return this.publicAuth(entry, route);
     // MUT-1099: the owner invitation's check, decline and signup are public (the page opens signed out); the in-app handover answers need a session.
     const isPublicInvite = /^\/v1\/owner-invites\/(check|accept|decline|signup)$/.test(entry.path);
     if (!this.signedIn && !isSession && !isPublicInvite) {
@@ -2442,6 +2450,18 @@ export class FakeApi {
     const answer = this.answer(entry, language);
     if (answer === undefined) return false;
     await route.fulfill(answer);
+    return true;
+  }
+
+  /** MUT-2319: GET /v1/self-service, POST /v1/signups (consent checked as the server does) and POST /v1/sign-in-codes. */
+  private async publicAuth(e: Logged, route: Route): Promise<boolean> {
+    if (e.path === '/v1/self-service') await route.fulfill(json(this.doors));
+    else if (e.path === '/v1/sign-in-codes') await route.fulfill(json({ status: 'sent' }, 202));
+    else {
+      const consent = (e.body as { consent?: { termsVersion?: string } } | null)?.consent;
+      if (consent && consent.termsVersion !== this.termsVersion) await route.fulfill(json({ error: { code: 'TERMS_VERSION_STALE', message: 'changed', details: { current: this.termsVersion } } }, 409));
+      else await route.fulfill(json({ status: 'sent' }, 202));
+    }
     return true;
   }
 
@@ -4157,7 +4177,7 @@ export class FakeApi {
     if (e.path === '/v1/account-setup/check') {
       if (link.state !== 'valid') return json(claim && link.state !== 'invalid' ? { state: link.state, purpose: 'SETUP', provisioned: true } : { state: link.state });
       const named = claim ? { claim: { accountantName: claim.accountantName, businessName: claim.businessName, codeLocked: (claim.triesLeft ?? 5) <= 0 } } : {};
-      return json({ state: 'valid', email, locale: link.locale ?? 'en', purpose: link.purpose ?? 'SETUP', expiresAt: '2026-10-19T09:00:00.000Z', termsVersion: this.termsVersion, ...named });
+      return json({ state: 'valid', email, locale: link.locale ?? 'en', purpose: link.purpose ?? 'SETUP', expiresAt: '2026-10-19T09:00:00.000Z', termsVersion: this.termsVersion, ...(link.termsAccepted ? { termsAccepted: true } : {}), ...named });
     }
     if (link.state !== 'valid') return json({ error: { code: 'SETUP_LINK_UNUSABLE', message: 'Ask for a new link', details: { state: link.state } } }, 410);
     // MUT-765: the claim code on its own route, and again with the password; the fifth wrong one locks it
@@ -4168,7 +4188,7 @@ export class FakeApi {
       if (e.path === '/v1/account-setup/claim-code') return json({ ok: true });
     }
     // MUT-324: the real server checks the version after the link state
-    if ((e.body as { acceptedTermsVersion?: string } | null)?.acceptedTermsVersion !== this.termsVersion) {
+    if (!link.termsAccepted && (e.body as { acceptedTermsVersion?: string } | null)?.acceptedTermsVersion !== this.termsVersion) {
       return json({ error: { code: 'TERMS_VERSION_STALE', message: 'changed', details: { current: this.termsVersion } } }, 409);
     }
     this.markSetupLink('used');
