@@ -1,3 +1,8 @@
+## 2026-12-22 - API analytics (MUT-1918, ADR-732): `signed_in` and `passkey_sign_in_success` name the phone's os
+- Why: MUT-1918 AC6. Android passkey sign-ins must be told apart from iPhone ones; `platform` stays `web`/`app` so the R3 gate and the passkey alert keep their meaning.
+- With `platform: app`, both events carry `os: ios|android` from the X-App-Platform header (`clientSurfaceOf`); absent on the web. Contract 2.234.0 (serverEvents only; the phone's fixture is unchanged).
+- Files: `server/src/analytics/sign-in-events.ts`, `docs/analytics/events.json`, `scripts/__tests__/analytics-taxonomy.test.ts`, `server/src/__tests__/routes-passkey-offer.test.ts`.
+
 ## 2026-12-22 - Portal (MUT-2387, epic MUT-2025, ADR-730): "Show without document" on Income and Expenses
 - Why: Basel's decision and pick (layout A): documents stay first; a switch, off by default and remembered per page, person and profile on the device, mixes undocumented records into the same list by date, each marked.
 - Income reads `/v1/income/amounts` while on (export passes `undocumented=with`); Expenses drops `receipt=with`. The Without document / Without receipt row is hidden then. No switch signed out, for a submitter or on the client page.

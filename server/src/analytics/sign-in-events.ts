@@ -1,6 +1,7 @@
 import type { Context } from 'hono';
 import type { AppEnv } from '../auth/middleware.js';
 import type { SignInAudit } from '../auth/sign-in.js';
+import { clientSurfaceOf } from '../consent/marketing-email.js';
 
 /**
  * BAR-77 (ADR-720, ADR-721; docs/analytics/events.json `serverEvents`): what the API says about how people sign in, sent
@@ -40,8 +41,11 @@ export function emitSignedIn(c: Context<AppEnv>, audit: SignInAudit): void {
     const events = c.get('serverEventSink');
     const method = signedInMethodOf(audit);
     const client = audit.sessionKind === 'device' ? 'app' : 'web';
-    events.emit('signed_in', { method, platform: client });
-    if (method === 'passkey_legacy' || method === 'barmajiyat_passkey') events.emit('passkey_sign_in_success', { method, platform: client, browser_family: browserFamilyOf(c.req.header('user-agent')) });
+    // MUT-1918: which phone, from the X-App-Platform header every phone request carries (MUT-293); none on the web.
+    const surface = clientSurfaceOf(c.req.header('x-app-platform'));
+    const os = client === 'app' && surface !== 'portal' ? { os: surface } : {};
+    events.emit('signed_in', { method, platform: client, ...os });
+    if (method === 'passkey_legacy' || method === 'barmajiyat_passkey') events.emit('passkey_sign_in_success', { method, platform: client, ...os, browser_family: browserFamilyOf(c.req.header('user-agent')) });
   } catch {
     // Analytics never fails a sign-in.
   }
