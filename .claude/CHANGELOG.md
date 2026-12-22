@@ -1,3 +1,6 @@
+## 2026-12-23 - MUT-1972: customer account card on the invoice look (side rule)
+- With `DOCUMENT_LOOK_V2`: the statement PDF (client, accountant, case file) puts the business and the client in one block with an accent side rule; the client's contact person, country, email and phone print when set. Off: as before.
+
 ## 2026-12-23 - MUT-823: list rows stack on a phone instead of scrolling sideways
 - Below 760px every HostedTable list shows title and amount, then details (date always; a status only when late, due or actionable, never "paid"). Layout and rule are Basel's pick. `Column.phone` says where a cell goes; a column without one is left out on a phone.
 - Not covered: the portal's hand-written tables (Issued documents, group members, client ledger, client invoices).
