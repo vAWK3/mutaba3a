@@ -4963,6 +4963,14 @@ export class PrismaLedgerStore implements LedgerStore {
     findByTaxId: (organizationId, taxId) => this.prisma.customer.findFirst({ where: { organizationId, taxId, status: 'ACTIVE' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
     findByName: (organizationId, name) => this.prisma.customer.findFirst({ where: { organizationId, name, status: 'ACTIVE' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
     listRecent: (organizationId, limit) => this.prisma.customer.findMany({ where: { organizationId, status: 'ACTIVE' }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit }),
+    // One statement: the window count is the whole matching set, the row the first of it.
+    withoutTaxId: async (organizationId) => {
+      const [row] = await this.prisma.$queryRaw<{ id: string; count: bigint }[]>`
+        SELECT "id", count(*) OVER () AS "count" FROM "customers"
+        WHERE "organizationId" = ${organizationId}::uuid AND "status" = 'ACTIVE' AND ("taxId" IS NULL OR "taxId" = '')
+        ORDER BY "name", "id" LIMIT 1`;
+      return row ? { count: Number(row.count), first: { id: row.id } } : { count: 0, first: null };
+    },
     collectionLevelOf: async (organizationId, id) => (await this.prisma.customer.findFirst({ where: { id, organizationId }, select: { collectionLevel: true } }))?.collectionLevel ?? null,
     // Raw, so Prisma's @updatedAt handling leaves the customer's own `updatedAt` alone.
     setCollectionLevel: async (organizationId, id, level) => (await this.prisma.$executeRaw`UPDATE "customers" SET "collectionLevel" = ${level} WHERE "id" = ${id}::uuid AND "organizationId" = ${organizationId}::uuid`) === 1,

@@ -257,6 +257,20 @@ export function describeLedgerStoreIncomeInvoicesContract(name: string, makeStor
       expect(await store.customers.findByTaxId(w.org.id, '000000018')).toBeNull();
     });
 
+    it('customers.withoutTaxId: the active clients with no number, counted, the first by name (MUT-2414)', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      expect(await store.customers.withoutTaxId(w.org.id)).toEqual({ count: 0, first: null });
+      const add = (organizationId: string, name: string, taxId?: string) => store.customers.create({ organizationId, name, email: null, phone: null, notes: null, ...(taxId === undefined ? {} : { taxId }) }, T0);
+      await add(w.org.id, 'Zeina');
+      const amal = await add(w.org.id, 'Amal', '');
+      await add(w.org.id, 'Basma', '516123452');
+      const gone = await add(w.org.id, 'Aaron');
+      await store.customers.archive(w.org.id, gone.id, plus(1));
+      await add(w.other.id, 'Abir');
+      expect(await store.customers.withoutTaxId(w.org.id)).toEqual({ count: 2, first: { id: amal.id } });
+    });
+
     it('payments and receivables filter by exact amount and currency', async () => {
       const store = await makeStore();
       const w = await world(store);

@@ -20,7 +20,7 @@ import { useBillsDue } from '../../data/billQueries';
 import { billsVisible, homeBillsDue } from '../../data/billRules';
 import { todayInZone } from '../../format/dates';
 import { useBooksCheckCount, useBooksCheckEnabled } from '../../data/booksCheckQueries';
-import { monthNotClosed } from '../../data/closeRules';
+import { monthNotClosed } from '../../../lib/homeRules';
 import { usePendingExpenses } from '../../data/approvalQueries';
 import { mayApproveExpenses } from '../../data/roleAccess';
 

@@ -1336,6 +1336,11 @@ export interface CustomerRepository {
   /** MUT-2163: the newest `limit` ACTIVE customers by `(createdAt desc, id desc)` (the business Home's recent customers). */
   listRecent(organizationId: string, limit: number): Promise<CustomerRecord[]>;
   /**
+   * MUT-2414: the profile's ACTIVE customers with no tax ID (null or empty, as the serializer's `noTaxId`): how many,
+   * and the first by name then id (the business Home's card).
+   */
+  withoutTaxId(organizationId: string): Promise<{ count: number; first: { id: string } | null }>;
+  /**
    * MUT-2338: the customer's own collection level (collections/records.ts `CollectionLevel`), or null = the policy's
    * default. Not a field of CustomerRecord: it is not the customer's own form, and a device's records never carry it.
    */

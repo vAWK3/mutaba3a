@@ -15,8 +15,11 @@ import type { Currency } from '../money.js';
  * Card types in their tie order (plan amendment 2026-12-16: an accountant waiting on the owner ranks right after VAT).
  * `cheque_to_clear` is a cheque given to a supplier; `cheque_received_to_clear` one received from a customer, still in
  * hand or deposited (Basel, /epic-builder 2026-12-16).
+ *
+ * MUT-2414: `expenses_to_approve`, `month_not_closed` and `clients_no_tax_id` stay last, so the limit cuts them first and
+ * they never push out a card that showed before them.
  */
-export const HOME_CARD_TYPES = ['vat_period_due', 'accountant_request', 'business_details_missing', 'to_issue', 'overdue_owed', 'collection_step_due', 'collection_steps_due', 'collection_case_ready', 'needs_receipt', 'cheque_to_clear', 'cheque_received_to_clear', 'bill_due', 'books_check'] as const;
+export const HOME_CARD_TYPES = ['vat_period_due', 'accountant_request', 'business_details_missing', 'to_issue', 'overdue_owed', 'collection_step_due', 'collection_steps_due', 'collection_case_ready', 'needs_receipt', 'cheque_to_clear', 'cheque_received_to_clear', 'bill_due', 'books_check', 'expenses_to_approve', 'month_not_closed', 'clients_no_tax_id'] as const;
 export type HomeCardType = (typeof HOME_CARD_TYPES)[number];
 
 /** Get-started nudges, in their fixed order; shown only when no other card exists. */
@@ -32,8 +35,11 @@ export const HOME_SUBJECT_KINDS = ['customer', 'document', 'expense', 'cheque', 
 export type HomeSubjectKind = (typeof HOME_SUBJECT_KINDS)[number];
 
 /** Where a card's action goes, as the phone's deep links name it (MUT-2045 maps each to a screen). */
-/** MUT-2323: `customer` opens a customer's page (params `section`: `case` for the collection file). */
-export const HOME_TARGET_ROUTES = ['vat_period', 'profile_invoicing', 'issue', 'remind', 'needs_receipt', 'cheque', 'bill', 'books_check', 'period_request', 'scan', 'customer'] as const;
+/**
+ * MUT-2323: `customer` opens a customer's page (params `section`: `case` for the collection file, or `details`,
+ * MUT-2414). `approvals` is the expense approval queue; `month_close` the close of `month` (MUT-2414).
+ */
+export const HOME_TARGET_ROUTES = ['vat_period', 'profile_invoicing', 'issue', 'remind', 'needs_receipt', 'cheque', 'bill', 'books_check', 'period_request', 'scan', 'customer', 'approvals', 'month_close'] as const;
 export type HomeTargetRoute = (typeof HOME_TARGET_ROUTES)[number];
 
 export interface HomeSubject {
