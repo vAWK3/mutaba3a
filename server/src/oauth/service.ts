@@ -4,7 +4,8 @@ import { sessionDigest } from '../auth/sessions.js';
 import { ApiError } from '../errors.js';
 import type { AuditActorType, AuditEventInput, LedgerStore, OAuthClientRecord, OAuthGrantRecord, OAuthGrantRevokedReason, OAuthTokenInput, OAuthTokenRecord } from '../repositories/ports.js';
 import { assertionIssuer, CLIENT_ASSERTION_TYPE, remoteKeys, verifyClientAssertion } from './client-assertion.js';
-import { canonicalResource, isValidCodeChallenge, mcpResourceUrl, OAUTH_SCOPES, parseScopeParam, redirectMatches, v1ResourceUrl, validateDcrRequest, verifyS256 } from './protocol.js';
+import { allowedScopes } from '../platform/partner-apps.js';
+import { canonicalResource, isOAuthScope, isValidCodeChallenge, mcpResourceUrl, OAUTH_SCOPES, parseScopeParam, splitScopeParam, redirectMatches, v1ResourceUrl, validateDcrRequest, verifyS256 } from './protocol.js';
 import { isAccessToken, isOAuthToken, OAUTH_TOKEN_PREFIX } from './tokens.js';
 import { cimdCacheUntil, clientTrust, isCimdClientId, type CimdFetchResult } from './trust.js';
 
@@ -165,8 +166,12 @@ export class OAuthService {
     if (state !== null && state.length > MAX_STATE_LENGTH) return fail('invalid_request');
     if (params.response_type !== 'code') return fail('unsupported_response_type');
     if (params.code_challenge_method !== 'S256' || !params.code_challenge || !isValidCodeChallenge(params.code_challenge)) return fail('invalid_request');
-    const scopes = parseScopeParam(params.scope);
-    if (!scopes.ok) return fail('invalid_scope');
+    // MUT-1752: a registered app may also ask for scopes of its own delegated set; every other client only for read and write.
+    const { base, partner } = client.kind === 'CONFIDENTIAL' ? splitScopeParam(params.scope) : { base: params.scope, partner: [] };
+    const scopes = parseScopeParam(base);
+    const extra = allowedScopes({ provider: client.provider, kind: 'delegated', requested: partner });
+    // A partner scope is part of reading as the person, so it is never asked for without `read`.
+    if (!scopes.ok || !extra.ok || (extra.scopes.length > 0 && !scopes.scopes.includes('read'))) return fail('invalid_scope');
     const allowed = this.resourcesFor(client);
     const resource = params.resource === undefined ? (allowed[0] ?? null) : canonicalResource(params.resource);
     if (resource === null || !allowed.includes(resource)) return fail('invalid_target');
@@ -178,7 +183,7 @@ export class OAuthService {
       clientId: client.id,
       redirectUri,
       codeChallenge: params.code_challenge,
-      scopes: scopes.scopes,
+      scopes: [...scopes.scopes, ...extra.scopes],
       state,
       resource,
       tenantId,
@@ -231,7 +236,8 @@ export class OAuthService {
     const unique = [...new Set(chosen)];
     const invalid = unique.length === 0 || unique.some((s) => !asked.includes(s)) || (unique.includes('write') && !unique.includes('read'));
     if (invalid) throw new ApiError('VALIDATION_FAILED', 'scopes must be part of what the app asked for, and write needs read', { field: 'scopes' });
-    return OAUTH_SCOPES.filter((s) => unique.includes(s));
+    // MUT-1752: the app's own scopes go with reading: the page offers read and write, and refusing `read` refuses them too.
+    return [...OAUTH_SCOPES.filter((s) => unique.includes(s)), ...(unique.includes('read') ? asked.filter((s) => !isOAuthScope(s)) : [])];
   }
 
   // ---- the token endpoint ---------------------------------------------------------

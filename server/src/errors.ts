@@ -16,6 +16,8 @@ export const ERROR_CODES = {
   INVALID_SIGNATURE: 400,
   /** MUT-367: a signup address this service won't mail: `details.reason` is disposable or no-mail. Depends only on the input. */
   EMAIL_NOT_ACCEPTED: 400,
+  /** MUT-1752 (ADR-518): a scope this partner app can't hold in this kind of credential. `details`: { provider, kind, scopes }. Nothing is issued. */
+  SCOPE_NOT_ALLOWED_FOR_APP: 400,
   UNAUTHENTICATED: 401,
   INVALID_API_KEY: 401,
   API_KEY_REVOKED: 401,

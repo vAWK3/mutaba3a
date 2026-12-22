@@ -1,3 +1,10 @@
+## 2026-12-23 - MUT-1752: partner scopes, one table for keys, service tokens, OAuth and devices (ADR-518, epic MUT-1747)
+- What: `grants` in `server/src/platform/partner-apps.ts` says which app may hold which scope in which credential (API key, service token, delegated token, device); `allowedScopes()` is the only gate, and refuses a whole request rather than dropping a scope. New scopes: `entitlements:read`, `entitlements:grant`, `ledger:read`, `ledger:post`, and `issuing:device` for devices only. No route enforces them yet (MUT-1751, 1782, 1176, 1290, 2406). The contract publishes the table as `x-partner-scopes`. API 1.528.0-mut1752, no migration, no flag.
+- A key issued with a named `provider` holds only that app's scopes (400 `SCOPE_NOT_ALLOWED_FOR_APP`). A request that names no app works as before, the directory's scopes included, because Malafat's QA sends every scope of its contract that way.
+- OAuth: a registered app may add its delegated scopes to `read write`; anything else is `invalid_scope`. Refusing `read` on the consent page refuses them too. Agents (public clients) are unchanged. `POST /admin/v1/oauth/confidential-clients` and `oauth:client` take `provider`.
+- Not added: `hr:*` (they are Mthool's own API's scopes, Basel's change on the ticket, 2026-12-12). Mthool has no `devices` capability: it pairs its own kiosks (MTHOOL-10).
+- `npm run provision` issues the app's own scopes by default (`--provider`), not every scope.
+- Files: server/src/platform/partner-apps.ts, server/src/auth/scopes.ts, server/src/oauth/{protocol,service}.ts, server/src/routes/{admin,admin-oauth-clients}.ts, server/src/scripts/{provision,oauth-clients}.ts.
 ## 2026-12-23 - MUT-1972: customer account card on the invoice look (side rule)
 - With `DOCUMENT_LOOK_V2`: the statement PDF (client, accountant, case file) puts the business and the client in one block with an accent side rule; the client's contact person, country, email and phone print when set. Off: as before.
 

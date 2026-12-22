@@ -51866,6 +51866,15 @@ export interface paths {
                         "application/json": components["schemas"]["CreateApiKeyResponse"];
                     };
                 };
+                /** @description SCOPE_NOT_ALLOWED_FOR_APP: a scope this app’s keys can’t hold (details.scopes); no key is issued */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
                 /** @description Missing or invalid admin token */
                 401: {
                     headers: {
@@ -79978,7 +79987,7 @@ export interface components {
             revokedAt: string | null;
         };
         /** @enum {string} */
-        Scope: "integration:read" | "integration:write" | "customers:read" | "customers:write" | "projects:read" | "projects:write" | "agreements:read" | "agreements:write" | "payments:read" | "payments:write" | "attachments:read" | "attachments:write" | "summaries:read" | "audit:read" | "expenses:read" | "people:read" | "people:write" | "business:read" | "business:write";
+        Scope: "integration:read" | "integration:write" | "customers:read" | "customers:write" | "projects:read" | "projects:write" | "agreements:read" | "agreements:write" | "payments:read" | "payments:write" | "attachments:read" | "attachments:write" | "summaries:read" | "audit:read" | "expenses:read" | "people:read" | "people:write" | "business:read" | "business:write" | "entitlements:read" | "entitlements:grant" | "ledger:read" | "ledger:post";
         Integration: {
             /** Format: uuid */
             id: string;
@@ -91508,6 +91517,7 @@ export interface components {
         };
         ConfidentialClient: {
             clientId: string;
+            provider: components["schemas"]["IntegrationProvider"];
             name: string;
             redirectUris: string[];
             jwksUri: string | null;
@@ -91521,6 +91531,7 @@ export interface components {
             redirectUris: string[];
             /** Format: uri */
             jwksUri: string;
+            provider?: components["schemas"]["IntegrationProvider"] & unknown;
         };
         CreateUserResponse: {
             user: components["schemas"]["UserSummary"];

@@ -11912,7 +11912,7 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 ## ADR-518: One partner registry: every connected app is a provider value with capabilities and a scope set per credential kind; a credential's scopes are requested ∩ the app's set for that kind ∩ what the owner approved (MUT-1750, MUT-1752; implements ADR-514 items 1–3), 2026-12-12
 
-**Status:** Accepted; items 1–3 built by MUT-1750 (2026-12-23). As built: the registry is `server/src/platform/partner-apps.ts` (`partners/` is the referral program); `HR` below is `MTHOOL` (ADR-547 d1); Mthool was live before the switch, so only `SONDOK` waits for `PARTNER_APPS`; a key naming another app than its own is 403 `KEY_OF_ANOTHER_APP`; the admin route falls back to `MALAFAT` when a key's app is left out.
+**Status:** Accepted; items 1–3 built by MUT-1750, items 4–7 by MUT-1752 (2026-12-23; the final table is below). As built: the registry is `server/src/platform/partner-apps.ts` (`partners/` is the referral program); `HR` below is `MTHOOL` (ADR-547 d1); Mthool was live before the switch, so only `SONDOK` waits for `PARTNER_APPS`; a key naming another app than its own is 403 `KEY_OF_ANOTHER_APP`; the admin route falls back to `MALAFAT` when a key's app is left out.
 
 **Decision.**
 1. `server/src/partners/registry.ts` is the one table of connected apps: `PARTNER_APPS[provider] = { capabilities, scopes: { apiKey, delegated, device }, catalogNamespace, sells }`. `IntegrationProvider` gains `SONDOK` and `HR`. Adding an app is a registry entry, an enum value and catalog keys.
@@ -11922,6 +11922,20 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 5. **One rule for every credential:** `effectiveScopes = requested ∩ registry[provider].scopes[kind] ∩ ownerApproved` (keys: operator-issued, so ownerApproved = requested; delegated OAuth: the person's consent; devices: the pairing owner's choice from the app's device set). Issuance refuses (never narrows silently) a scope outside the set: `SCOPE_NOT_ALLOWED_FOR_APP`.
 6. Delegated OAuth grants keep ADR-254's person-bound mechanics and gain partner scopes only for CONFIDENTIAL clients with a `provider`; `OAuthClient.provider` is set by the operator when registering a confidential client.
 7. A scope exists in the contract before a route enforces it; `ledger:post` is enforced only by MUT-1290, `hr:*` by the `hr-v1` routes (MUT-1754+).
+
+**Final scope table (MUT-1752, 2026-12-23; the code is `grants` in `platform/partner-apps.ts`, published as `x-partner-scopes`).** It replaces items 4 and 5 where they differ: no `hr:*` (Mthool's own API has them), `ledger:read` added for MUT-2406, and the service token is a fourth kind of credential.
+
+| Scope | MALAFAT | MTHOOL | SONDOK |
+|---|---|---|---|
+| today's required and optional sets | key, service | key, service | key, service |
+| `business:read`, `business:write` | key, service, delegated | key, service, delegated | key, service, delegated |
+| `entitlements:read` | key, service, delegated | key, service, delegated | key, service, delegated, device |
+| `entitlements:grant` | key, service | – | – |
+| `ledger:read` | key, service | key, service | key, service |
+| `ledger:post` | key, service | key, service | key, service, device |
+| `issuing:device` | – | – | device |
+
+A delegated token never holds a ledger scope: the books are the accountant's, not the person's (ADR-564 G3). A partner scope on a delegated token needs `read` beside it; the consent page shows only read and write, and refusing `read` refuses the partner scopes.
 
 **Consequences.** Malafat's contract is unchanged except additive enum/scope values (contract minor bump). Scope table per provider and kind is published in openapi.yaml (`x-partner-scopes`) and in `.claude/designs/mut-1747/ux.md`.
 

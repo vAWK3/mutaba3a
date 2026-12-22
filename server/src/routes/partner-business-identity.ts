@@ -5,7 +5,7 @@ import type { Context } from 'hono';
 import { assertPartnerStepUp } from '../auth/malafat-step-up-gate.js';
 import { partnerBearer, type AppEnv, type PartnerBearerOptions } from '../auth/middleware.js';
 import type { KeyScope } from '../auth/scopes.js';
-import { partnerHoldsScope } from '../platform/partner-apps.js';
+import { partnerMayHold } from '../platform/partner-apps.js';
 import { partnerBusinessIdentityOf } from '../business-identity/read.js';
 import { BRAND_IMAGE_SLOTS, brandImageOf, partnerBrandOf } from '../business-brand/partner.js';
 import { BusinessIdentityInputSchema, PartnerBusinessIdentitySchema, PartnerBusinessIdentityWrittenSchema, PartnerEventListQuerySchema, PartnerEventPageSchema } from '../business-identity/schemas.js';
@@ -112,7 +112,7 @@ export function partnerBusinessIdentityRoutes(options: PartnerBusinessIdentityOp
     if (!(await connectedProfile(store, provider, profileId))) throw notFound();
     const organization = await store.organizations.getById(profileId);
     if (!organization || !isBusinessProfile(organization)) throw notFound();
-    const granted = caller.kind === 'apiKey' ? caller.scopes.includes(scope) : partnerHoldsScope(provider, scope);
+    const granted = caller.kind === 'apiKey' ? caller.scopes.includes(scope) : partnerMayHold(provider, caller.kind, scope);
     if (!granted) throw new ApiError('INSUFFICIENT_SCOPE', `This operation requires the "${scope}" scope`, { required: scope });
     return organization;
   }
@@ -340,7 +340,7 @@ export function partnerBusinessIdentityRoutes(options: PartnerBusinessIdentityOp
     async (c) => {
       assertOn(c);
       const { provider } = c.req.valid('param');
-      if (!partnerHoldsScope(provider, 'business:read')) throw new ApiError('INSUFFICIENT_SCOPE', 'This operation requires the "business:read" scope', { required: 'business:read' });
+      if (!partnerMayHold(provider, 'service', 'business:read')) throw new ApiError('INSUFFICIENT_SCOPE', 'This operation requires the "business:read" scope', { required: 'business:read' });
       const { after, limit } = c.req.valid('query');
       const rows = await store.partnerEvents.feed(provider, { afterSeq: after, limit, at: c.get('now')() });
       const items = rows.map((r) => ({ seq: r.seq, type: r.type, profileId: r.organizationId, entityId: r.entityId, version: r.version, occurredAt: r.createdAt.toISOString() }));

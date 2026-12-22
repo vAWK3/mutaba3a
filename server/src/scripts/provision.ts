@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
-import { SCOPES } from '../auth/scopes.js';
+import type { IntegrationProvider } from '../repositories/ports.js';
+import { INTEGRATION_PROVIDERS, PARTNER_APPS } from '../platform/partner-apps.js';
 
 /**
  * Operator CLI: create an organization and issue its first API key through
@@ -22,7 +23,9 @@ const { values } = parseArgs({
     currency: { type: 'string', default: 'ILS' },
     timezone: { type: 'string', default: 'Asia/Jerusalem' },
     'key-name': { type: 'string', default: 'Malafat' },
-    scopes: { type: 'string', default: SCOPES.join(',') },
+    /** The partner app the key is for; its own scopes are the default. */
+    provider: { type: 'string', default: 'MALAFAT' },
+    scopes: { type: 'string' },
     'organization-id': { type: 'string' },
     'no-key': { type: 'boolean', default: false },
   },
@@ -70,9 +73,17 @@ if (values['no-key']) {
   process.exit(0);
 }
 
+const provider = INTEGRATION_PROVIDERS.find((p): p is IntegrationProvider => p === values.provider);
+if (!provider) {
+  console.error(`--provider is one of ${INTEGRATION_PROVIDERS.join(', ')}`);
+  process.exit(1);
+}
+const { required, optional } = PARTNER_APPS[provider].scopes;
+const scopes = values.scopes?.split(',').map((s) => s.trim()) ?? [...required, ...optional];
+
 const key = await call<{ secret: string; apiKey: { id: string; masked: string; scopes: string[] } }>(
   `/admin/v1/organizations/${organizationId}/api-keys`,
-  { name: values['key-name'], scopes: values.scopes.split(',').map((s) => s.trim()) },
+  { name: values['key-name'], provider, scopes },
 );
 
 console.log(`api key ${key.apiKey.id} (${key.apiKey.masked})`);
