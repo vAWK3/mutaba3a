@@ -38,6 +38,8 @@ export const ERROR_CODES = {
   SESSION_EXPIRED: 401,
   INSUFFICIENT_SCOPE: 403,
   PRINCIPAL_NOT_ACCEPTED: 403,
+  /** MUT-1750 (ADR-518): the key's partner app has no such capability (member sync, step-up key, brand pack are Malafat's). `details`: { capability, provider }. */
+  CAPABILITY_NOT_ALLOWED: 403,
   READ_ONLY_PROFILE: 403,
   /** MUT-1711 (ADR-508): the client blocked this accountant's messages; no detail (the grant is unchanged). */
   THREAD_BLOCKED: 403,

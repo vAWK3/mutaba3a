@@ -4,7 +4,8 @@ import { bodyLimit } from 'hono/body-limit';
 import type { Context } from 'hono';
 import { assertPartnerStepUp } from '../auth/malafat-step-up-gate.js';
 import { partnerBearer, type AppEnv, type PartnerBearerOptions } from '../auth/middleware.js';
-import { partnerHoldsScope, type KeyScope } from '../auth/scopes.js';
+import type { KeyScope } from '../auth/scopes.js';
+import { partnerHoldsScope } from '../platform/partner-apps.js';
 import { partnerBusinessIdentityOf } from '../business-identity/read.js';
 import { BRAND_IMAGE_SLOTS, brandImageOf, partnerBrandOf } from '../business-brand/partner.js';
 import { BusinessIdentityInputSchema, PartnerBusinessIdentitySchema, PartnerBusinessIdentityWrittenSchema, PartnerEventListQuerySchema, PartnerEventPageSchema } from '../business-identity/schemas.js';
@@ -97,6 +98,8 @@ export function partnerBusinessIdentityRoutes(options: PartnerBusinessIdentityOp
       if (integration?.status !== 'CONNECTED' || integration.externalTenantId !== via.tenantId) throw notFound();
       return { kind: 'delegated', userId: bearer.identity.user.id, via };
     }
+    // MUT-1750: a key opens its own app's door only.
+    if (bearer?.kind === 'apiKey' && bearer.auth.apiKey.provider !== provider) throw notFound();
     if (bearer?.kind === 'apiKey') return { kind: 'apiKey', organizationId: bearer.auth.organization.id, scopes: bearer.auth.apiKey.scopes };
     if (service) return { kind: 'service' };
     throw new ApiError('UNAUTHENTICATED', 'Send the app’s X-Service-Token, an API key or the person’s delegated token');

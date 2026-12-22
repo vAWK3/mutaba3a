@@ -10475,6 +10475,7 @@ function toApiKey(row: PrismaApiKey): ApiKeyRecord {
   return {
     id: row.id,
     organizationId: row.organizationId,
+    provider: row.provider,
     name: row.name,
     environment: row.environment,
     prefix: row.prefix,

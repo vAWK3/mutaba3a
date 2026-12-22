@@ -37,7 +37,7 @@ export const read = (res: Response): Promise<Loose> => res.json() as Promise<Loo
 let seq = 0;
 
 export function harness(
-  options: { billingGate?: boolean; webauthn?: boolean; malafatDelegation?: boolean; receiptAi?: boolean; receiptAiRequester?: ReceiptAiRequester; partnerProgram?: PartnerProgramConfig; openSignup?: boolean; emailReceipts?: EmailReceiptsConfig; accountantAccess?: boolean; attachments?: AttachmentStorage; inboundEmail?: AppDependencies['inboundEmail']; moments?: AppDependencies['moments']; productNews?: AppDependencies['productNews']; receiptsLibrary?: boolean; supportDesk?: boolean; supportEvents?: AppDependencies['supportEvents']; supportPublicLimiter?: AppDependencies['supportPublicLimiter']; supportDraftModel?: AppDependencies['supportDraftModel']; supportDraftLimiter?: AppDependencies['supportDraftLimiter']; supportGuides?: AppDependencies['supportGuides']; supportLimits?: AppDependencies['supportLimits']; push?: AppDependencies['push']; partnerServiceTokens?: AppDependencies['partnerServiceTokens']; serverEvents?: AppDependencies['serverEvents'] } = {},
+  options: { billingGate?: boolean; webauthn?: boolean; malafatDelegation?: boolean; receiptAi?: boolean; receiptAiRequester?: ReceiptAiRequester; partnerProgram?: PartnerProgramConfig; openSignup?: boolean; emailReceipts?: EmailReceiptsConfig; accountantAccess?: boolean; attachments?: AttachmentStorage; inboundEmail?: AppDependencies['inboundEmail']; moments?: AppDependencies['moments']; productNews?: AppDependencies['productNews']; receiptsLibrary?: boolean; supportDesk?: boolean; supportEvents?: AppDependencies['supportEvents']; supportPublicLimiter?: AppDependencies['supportPublicLimiter']; supportDraftModel?: AppDependencies['supportDraftModel']; supportDraftLimiter?: AppDependencies['supportDraftLimiter']; supportGuides?: AppDependencies['supportGuides']; supportLimits?: AppDependencies['supportLimits']; push?: AppDependencies['push']; partnerServiceTokens?: AppDependencies['partnerServiceTokens']; partnerApps?: boolean; serverEvents?: AppDependencies['serverEvents'] } = {},
 ) {
   const store = new MemoryLedgerStore(options.openSignup ? { starterPlan: true } : undefined);
   const logger = pino({ level: 'silent' });
@@ -83,6 +83,7 @@ export function harness(
     ...(options.supportDesk ? { supportDesk: true, jobToken: NEWS_JOB_TOKEN } : {}),
     ...(options.push ? { push: options.push } : {}),
     ...(options.partnerServiceTokens ? { partnerServiceTokens: options.partnerServiceTokens } : {}),
+    ...(options.partnerApps ? { partnerApps: true } : {}),
     ...(options.supportEvents ? { supportEvents: options.supportEvents } : {}),
     ...(options.serverEvents ? { serverEvents: options.serverEvents } : {}),
     ...(options.supportPublicLimiter ? { supportPublicLimiter: options.supportPublicLimiter } : {}),

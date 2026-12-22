@@ -1,3 +1,10 @@
+## 2026-12-23 - MUT-1750: partner apps on the integration: Sondok joins, every API key names its app (ADR-518, epic MUT-1747), Sondok dark behind `PARTNER_APPS`
+- What: `server/src/platform/partner-apps.ts` is the one table of connected apps (label, capabilities, scopes, add-on namespace). `SONDOK` is a provider beside `MALAFAT` and `MTHOOL` (ADR-514's `HR` is `MTHOOL`, ADR-547). `api_keys.provider` (backfilled, NOT NULL). A key reads, binds and ends only its own app's connection, and opens only its own app's `/partner/v1/{provider}` door. Member sync, step-up key and brand pack are Malafat's capabilities: another app's key gets 403 `CAPABILITY_NOT_ALLOWED`. API 1.527.0-mut1750.
+- Changed for a caller: `?provider=` left out now means the key's own app (a Malafat key: as before); naming another app is 403 `KEY_OF_ANOTHER_APP`, where one key used to bind both. `GET /v1/integration` for a Malafat key is unchanged (golden test).
+- Deviation: the admin key-issue route takes `provider` and falls back to `MALAFAT` when it is left out (the ticket said required), because Malafat's own QA seeds call it without one.
+- Migrations: mut1750_sondok_provider (enum value, can't be rolled back), mut1750_api_key_provider.
+- Files: server/src/platform/partner-apps.ts, server/src/routes/{integration,admin,operator,partner-provisioning,partner-business-identity}.ts, server/src/auth/{middleware,scopes}.ts, server/prisma/, server/infrastructure/terraform/, server/openapi/openapi.yaml.
+
 ## 2026-12-23 - MUT-823: list rows stack on a phone instead of scrolling sideways
 - Below 760px every HostedTable list shows title and amount, then details (date always; a status only when late, due or actionable, never "paid"). Layout and rule are Basel's pick. `Column.phone` says where a cell goes; a column without one is left out on a phone.
 - Not covered: the portal's hand-written tables (Issued documents, group members, client ledger, client invoices).

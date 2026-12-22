@@ -12,6 +12,7 @@ import { assertFutureExpiry, billingGrantActions } from '../operator/actions/bil
 import { featureActions, type FeatureActionOptions } from '../operator/actions/features.js';
 import { malafatDelegationActions } from '../operator/actions/malafatDelegation.js';
 import { moneyOwnerActions } from '../operator/actions/moneyOwner.js';
+import { partnerAppOpen } from '../platform/partner-apps.js';
 import { partnerConnectionActions } from '../operator/actions/partnerConnection.js';
 import { signupReviewActions, type SignupReviewActionOptions } from '../operator/actions/signupReviews.js';
 import {
@@ -551,6 +552,8 @@ export function operatorRoutes(options: OperatorRouteOptions): OpenAPIHono<AppEn
     }),
     async (c) => {
       const { organizationId, provider } = c.req.valid('param');
+      // MUT-1750: an app behind PARTNER_APPS is unknown while it is off.
+      if (!partnerAppOpen(provider, c.get('partnerApps'))) throw new ApiError('NOT_FOUND', 'Not found');
       const result = await partners.connect(organizationId, provider, c.req.valid('json'), contextOf(c));
       return c.json({ integration: serializeIntegration(result.integration), created: result.created }, result.created ? 201 : 200);
     },

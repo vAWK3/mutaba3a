@@ -43,9 +43,9 @@ export class MemoryPartnerEvents implements PartnerEventRepository {
   };
 
   laggingConnections: PartnerEventRepository['laggingConnections'] = async (before) => {
-    const lagging: Record<IntegrationProvider, Set<string>> = { MALAFAT: new Set(), MTHOOL: new Set() };
+    const lagging: Record<IntegrationProvider, Set<string>> = { MALAFAT: new Set(), MTHOOL: new Set(), SONDOK: new Set() };
     for (const r of this.#rows) if (r.deliveredAt === null && r.createdAt < before && this.#connected(r.integrationId)) lagging[r.provider].add(r.integrationId);
-    return { MALAFAT: lagging.MALAFAT.size, MTHOOL: lagging.MTHOOL.size };
+    return { MALAFAT: lagging.MALAFAT.size, MTHOOL: lagging.MTHOOL.size, SONDOK: lagging.SONDOK.size };
   };
 
   /** The purge: the deleted profiles' version and events. */

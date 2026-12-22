@@ -24,6 +24,7 @@ import { CLOSING_OPEN_ENDPOINTS, closingRefusal, isAccountGone } from '../accoun
 import type { Entitlement } from '../billing/entitlement.js';
 import type { AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { hasScope, isScope, type Scope } from './scopes.js';
+import { hasCapability, type PartnerCapability } from '../platform/partner-apps.js';
 import { DEFAULT_DEVICE_IDLE_DAYS, isDeviceSessionToken, isSamePortalOrigin, sessionCookieName, sessionDigest } from './sessions.js';
 import { accountantStoreGuard, principalStoreGuard, unguarded, type OfficeWrite, type StoreGuard } from './store-guard.js';
 import { withOwnerTeamAccessOne } from '../firm.js';
@@ -250,6 +251,8 @@ export type AppEnv = {
     collections: boolean;
     /** MUT-2314 (app-shell.ts, from ONE_PROFILE, ADR-726): /v1/me names `one_profile`. */
     oneProfile: boolean;
+    /** MUT-1750 (app-shell.ts, from PARTNER_APPS): apps behind the switch (Sondok) may be connected. */
+    partnerApps: boolean;
     /** MUT-1662 (app-shell.ts, from WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. */
     writeOff: boolean;
     /** MUT-1662: the sink of the server's own analytics events (`serverEvents` in docs/analytics/events.json): a structured log line until the API has a PostHog client. */
@@ -911,6 +914,18 @@ export function keyAuth(c: AuthReader): ApiKeyAuth {
   const auth = c.get('auth');
   if (auth.kind !== 'apiKey') throw principalNotAccepted();
   return auth;
+}
+
+/**
+ * MUT-1750 (ADR-518): a key-held route only some apps have. The app is the key's own, never one the request names.
+ * Runs after `requireScope`.
+ */
+export function requireCapability(capability: PartnerCapability): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    const { apiKey } = keyAuth(c);
+    if (!hasCapability(apiKey.provider, capability)) throw new ApiError('CAPABILITY_NOT_ALLOWED', 'This operation is not part of this app’s integration', { capability, provider: apiKey.provider });
+    await next();
+  };
 }
 
 /**

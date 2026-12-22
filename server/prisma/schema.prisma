@@ -48,6 +48,8 @@ enum IntegrationProvider {
   MALAFAT
   /// MUT-1881 (ADR-543, Mthool ADR 0001): Mthool, the HR product with its own server, is a partner app of this core.
   MTHOOL
+  /// MUT-1750 (ADR-518): Sondok, the points-of-sale product; connected only while PARTNER_APPS is on.
+  SONDOK
 }
 
 enum IntegrationStatus {
@@ -389,6 +391,8 @@ model ApiKey {
   id             String            @id @default(uuid()) @db.Uuid
   organizationId String            @db.Uuid
   organization   Organization      @relation(fields: [organizationId], references: [id])
+  /// MUT-1750 (ADR-518): the partner app this key belongs to.
+  provider       IntegrationProvider
   name           String
   environment    ApiKeyEnvironment
   /// The public 8-character segment of the key, used for lookup and masking.
