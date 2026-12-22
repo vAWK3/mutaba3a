@@ -22,6 +22,7 @@ import { Empty, Unreachable } from './QueryView';
 import { useToast } from './Toast';
 import { OfficeWriterLine } from './OfficeWriterLine';
 import { DateInput } from '../../components/ui/DateInput';
+import { useRefusalText } from './pausedRefusal';
 
 /**
  * MUT-224: change the date of an Owed entry (`?income=`, PATCH /v1/income/{id}) or of a payment the person recorded
@@ -146,6 +147,7 @@ function dateOf(kind: RedateKind, record: Receivable | Payment): string {
 function RedateForm({ kind, profile, record, title, dateEditable, corrections, onReread, onClose, onOpenPayment, onSeePayments, officeView = false, meUserId, onRecordPayment, onWriteOff, documentAction }: RedateFormProps) {
   const { t, language } = useLanguage();
   const showToast = useToast();
+  const refusalText = useRefusalText();
   const queryClient = useQueryClient();
   const redateOwed = useRedateOwed(profile.id);
   const redatePayment = useRedatePayment(profile.id);
@@ -212,7 +214,7 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
       if (!mounted.current) return;
       const mapped = mapRedateError(error, kind);
       if (mapped.fields[0]) setDateError(t(mapped.fields[0].key));
-      if (mapped.toast) showToast(t(mapped.toast));
+      if (mapped.toast) showToast(refusalText(mapped.toast));
       if (mapped.reread) setRefillOnReread(true);
       if (mapped.reread) void queryClient.invalidateQueries({ queryKey: profileKey(profile.id, kind === 'owed' ? 'receivable' : 'payment', record.id) });
     }

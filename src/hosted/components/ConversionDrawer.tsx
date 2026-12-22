@@ -19,6 +19,7 @@ import { useAttemptKey } from '../data/attemptKey';
 import { ApiError, type Conversion, type CreateConversionRequest, type UpdateConversionRequest } from '../api/client';
 import { BrandLoader } from '../../components/brand/BrandLoader';
 import { DateInput } from '../../components/ui/DateInput';
+import { useRefusalText } from './pausedRefusal';
 
 /**
  * The hosted portal's conversion drawer (MUT-161): log a conversion, and since
@@ -53,6 +54,7 @@ export interface ConversionDrawerProps {
 export function ConversionDrawer({ profileId, mode = 'create', conversionId, onClose, timezone, onDeleted, readOnly = false }: ConversionDrawerProps) {
   const { t, language } = useLanguage();
   const showToast = useToast();
+  const refusalText = useRefusalText();
   const queryClient = useQueryClient();
   const createMutation = useCreateConversion(profileId);
   const updateMutation = useUpdateConversion(profileId);
@@ -92,7 +94,7 @@ export function ConversionDrawer({ profileId, mode = 'create', conversionId, onC
     sameCurrency: t('hosted.conversions.errors.sameCurrency'),
     conflict: t('hosted.conversions.errors.conflict'),
     network: t('hosted.conversions.errors.network'),
-    lapsed: t('hosted.billing.gate.refused'),
+    lapsed: refusalText('hosted.billing.gate.refused'),
   };
 
   /**

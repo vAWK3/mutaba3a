@@ -23,6 +23,7 @@ import { SettleFields, SettleFooter } from './SettleFields';
 import { useToast } from './Toast';
 import { mapSettleError } from './incomeApiErrors';
 import { amountError, minorToDecimal, parseIncomeAmount } from './incomeForm';
+import { useRefusalText } from './pausedRefusal';
 
 /**
  * MUT-1025 (MUT-85 portal, Basel's pick A): one transfer that pays several of a client's Owed entries, amount first.
@@ -113,6 +114,7 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
   const { t, language } = useLanguage();
   const tp = useTp();
   const showToast = useToast();
+  const refusalText = useRefusalText();
   const attempt = useAttemptKey();
   const owed = useOpenEntriesFor(profile.id, customerId, currency, 'ADJUSTMENT');
   const taxed = useOpenEntriesFor(profile.id, customerId, currency, 'ISSUED_DOCUMENT');
@@ -253,7 +255,7 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
         return;
       }
       const mapped = mapSettleError(error);
-      showToast(t(mapped.toast ?? 'hosted.income.errors.saveFailed'));
+      showToast(refusalText(mapped.toast ?? 'hosted.income.errors.saveFailed'));
     }
   };
 
@@ -309,7 +311,7 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
         return;
       }
       const mapped = mapSettleError(error);
-      showToast(t(mapped.toast ?? 'hosted.income.errors.saveFailed'));
+      showToast(refusalText(mapped.toast ?? 'hosted.income.errors.saveFailed'));
     }
   };
 

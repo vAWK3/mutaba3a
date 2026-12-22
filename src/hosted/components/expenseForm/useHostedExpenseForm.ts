@@ -17,6 +17,7 @@ import { todayInZone, todayLocalISO } from '../../format/dates';
 import { useMatterCascade } from '../useMatterCascade';
 import { usePendingPicks } from '../usePendingPicks';
 import type { ExpenseErrorLabels } from '../expenseApiErrors';
+import { useRefusalText } from '../pausedRefusal';
 
 /**
  * The hosted expense form's state, shared by the expense drawer and the receipt review page (MUT-260 D6): schema,
@@ -198,6 +199,7 @@ export interface HostedExpenseForm {
 
 export function useHostedExpenseForm({ profileId, timezone, initialValues, initialCheque }: UseHostedExpenseFormOptions): HostedExpenseForm {
   const { t } = useLanguage();
+  const refusalText = useRefusalText();
   const { data: categories, isLoading: categoriesLoading } = useExpenseCategories(profileId);
   const form = useForm<HostedExpenseFormValues>({
     resolver: zodResolver(hostedExpenseSchema),
@@ -224,7 +226,7 @@ export function useHostedExpenseForm({ profileId, timezone, initialValues, initi
     roleNotPermitted: t('hosted.roleNotPermitted'),
     conflict: t('hosted.expenses.errors.conflict'),
     network: t('hosted.expenses.errors.network'),
-    lapsed: t('hosted.billing.gate.refused'),
+    lapsed: refusalText('hosted.billing.gate.refused'),
   };
 
   const labels: ExpenseFormFieldsLabels = {

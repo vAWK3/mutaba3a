@@ -2846,7 +2846,7 @@
         "pending": "If your bank asked you to approve it, finish it in Manage billing.",
         "activeMonth": "Billed monthly.",
         "activeYear": "Billed yearly.",
-        "activeTrial": "Cancel any time before then from Manage billing.",
+        "activeTrial": "Cancel any time before then in Billing.",
         "renewsAt": "Renews at {list} on {date}.",
         "pauseScheduled": "Billing restarts on its own on {until}.",
         "paused": "Billing restarts on {date}."
@@ -2990,6 +2990,8 @@
         "lockedNotYours": "Its creator hasn't subscribed. You can still download its records.",
         "drawerNote": "This profile is read-only.",
         "refused": "This profile is read-only now. Subscribe to add or change records.",
+        "refusedPaused": "Paused until {date}.",
+        "newProfileBlockedPaused": "Paused until {date}. No new profiles before then.",
         "newProfileBlocked": "Subscribe to add a profile: your plan has ended.",
         "readOnlyPaused": "Your plan is paused until {date}.",
         "readOnlyEndedTitle": "Your plan has ended",
