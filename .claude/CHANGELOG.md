@@ -1,3 +1,8 @@
+## 2026-12-23 - MUT-2405: Home lists each late client once; every late client is in Needs you (API 1.524.0)
+- Needs you order: overdue VAT filing, other deadlines, late clients (most days late first), then open cards. `overdue_owed` is no longer capped; a customer on a collection card has no late card beside it.
+- Portal: the Waiting lane no longer repeats the weekly card's names under it; an overdue filing sits above the client reminders on both homes.
+- Files: server/src/home/rank.ts, server/src/routes/profile-home.ts, src/hosted/pages/home/{HomeTodo,LateToPayCard,useWaiting,business/NeedsYou}.tsx.
+
 ## 2026-12-22 - MUT-1280: general ledger, chart of accounts and mappings (ADR-564, epic MUT-1277), dark behind `GENERAL_LEDGER`
 - What: tables gl_books, gl_accounts, gl_mappings (migration mut1280_gl_chart, additive, purged with the profile); a chart template per business type (ar/en/he names, form 6111 lines, 19 system roles); open books; accounts add, rename, 6111 line, archive, delete; mappings per expense category, payment account, income rate, payment method and partner event. Routes under `/v1/clients/{profileId}/ledger/*` (accountant) and `/v1/ledger/*` (firm Bookkeeper); owners, co-owners, keys and delegated tokens get 403 `LEDGER_ACCOUNTANT_ONLY`. With books open the default currency is locked (409 `LEDGER_CURRENCY_LOCKED`). Operator CLI `npm run gl:open-books`. New write domain `ledger`, server event `gl_books_opened`, API 1.523.0-mut1280.
 - Why: MUT-1281 to 1283 post records into these accounts. Books open as `REPLAYING` until the replay (MUT-1283) exists.

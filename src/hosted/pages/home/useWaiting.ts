@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useLanguage } from '../../../lib/i18n/core';
 import type { HostedProfile } from '../../api/client';
 import { OVERDUE_SHOWN, overdueClientCount, overdueClients } from '../../data/homeTodo';
@@ -127,6 +128,20 @@ export function useWaiting(profile: HostedProfile, availability: ReceiptsAvailab
 }
 
 export type Waiting = ReturnType<typeof useWaiting>;
+
+/** MUT-2405: the VAT filing shown is past its day and still the person's to do: it goes above the client reminders. */
+function isFilingLate(w: Waiting): boolean {
+  if (w.vatShown && w.vat) return w.vat.state === 'OPEN' && w.vat.due !== null && w.vat.due < w.today;
+  const card = w.periodCard;
+  return !!card && (card.state === 'ended' || card.state === 'complete') && card.dueDate !== null && card.dueDate < w.today;
+}
+
+/** `isFilingLate`, held once seen: Done must not move the group (and drop what it says) under the person's finger. */
+export function useFilingLate(profileId: string, w: Waiting): boolean {
+  const [seen, setSeen] = useState<string | null>(null);
+  if (seen !== profileId && isFilingLate(w)) setSeen(profileId);
+  return seen === profileId;
+}
 
 /** How many entries the second box holds (the review groups are the first box). */
 export function otherLines(w: Waiting): number {

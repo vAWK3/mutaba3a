@@ -14,7 +14,7 @@ import { PeriodCard } from '../PeriodCard';
 import { ReviewGroup } from '../ReviewGroup';
 import { RhythmCard } from '../RhythmCard';
 import { VatPeriodGroup } from '../VatPeriodGroup';
-import { otherLines, type Waiting } from '../useWaiting';
+import { otherLines, useFilingLate, type Waiting } from '../useWaiting';
 
 /**
  * MUT-2145 (epic MUT-2131, `ux.md` 4.4): Home's Needs you, in two boxes. The first holds the review groups by what each
@@ -30,6 +30,7 @@ export function NeedsYou({ profile, w, home }: { profile: HostedProfile; w: Wait
   const { user } = useMe();
   const collections = collectionsFor(profile, user.features);
   const chasing = collections && (!!dueCardOf(home?.cards) || !!readyFilesOf(home?.cards, undefined));
+  const filingLate = useFilingLate(profile.id, w);
   return (
     <section className="hp-home-needs" aria-labelledby={id}>
       <h2 id={id} className="hp-home-section-title">
@@ -37,6 +38,12 @@ export function NeedsYou({ profile, w, home }: { profile: HostedProfile; w: Wait
       </h2>
       {w.state === 'error' && <Unreachable onRetry={() => void w.summary.refetch()} />}
       {w.state === 'pending' && <Skeleton rows={2} />}
+      {/* MUT-2405: an overdue tax filing ranks above the client reminders */}
+      {w.state === 'groups' && filingLate && (
+        <div className="hp-home-box">
+          <Filing profile={profile} w={w} />
+        </div>
+      )}
       {collections && <CollectionsNeeds profile={profile} cards={home?.cards} overflow={home?.overflow} />}
       {w.state === 'calm' && !chasing && <CalmLine />}
       {w.state === 'groups' && (
@@ -46,14 +53,23 @@ export function NeedsYou({ profile, w, home }: { profile: HostedProfile; w: Wait
               <ReviewGroup profileId={profile.id} counts={w.reviewCounts} headingLevel={3} bare />
             </div>
           )}
-          {lines > 0 && <OtherLines profile={profile} w={w} />}
+          {lines > (filingLate ? 1 : 0) && <OtherLines profile={profile} w={w} filing={!filingLate} />}
         </>
       )}
     </section>
   );
 }
 
-function OtherLines({ profile, w }: { profile: HostedProfile; w: Waiting }) {
+function Filing({ profile, w }: { profile: HostedProfile; w: Waiting }) {
+  return (
+    <>
+      {w.vatShown && w.vat && <VatPeriodGroup profileId={profile.id} period={w.vat} />}
+      {w.periodCard && w.status && <PeriodCard profileId={profile.id} view={w.periodCard} accountant={w.status.accountant.state} firm={profile.managedInMalafat === true} />}
+    </>
+  );
+}
+
+function OtherLines({ profile, w, filing }: { profile: HostedProfile; w: Waiting; filing: boolean }) {
   const { t, language } = useLanguage();
   const tp = useTp();
   const id = profile.id;
@@ -90,8 +106,7 @@ function OtherLines({ profile, w }: { profile: HostedProfile; w: Waiting }) {
       {w.noTaxIdCount > 0 && w.noTaxIdFirst && (
         <NeedsLine to={`/p/${id}/clients/${w.noTaxIdFirst}`} title={t('hosted.home.noTaxId.title')} count={w.noTaxIdCount} label={tp('hosted.home.noTaxId.count', w.noTaxIdCount)} />
       )}
-      {w.vatShown && w.vat && <VatPeriodGroup profileId={id} period={w.vat} />}
-      {w.periodCard && w.status && <PeriodCard profileId={id} view={w.periodCard} accountant={w.status.accountant.state} firm={profile.managedInMalafat === true} />}
+      {filing && <Filing profile={profile} w={w} />}
       {w.rhythmAsk && <RhythmCard profileId={id} />}
     </div>
   );
