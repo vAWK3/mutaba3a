@@ -272,7 +272,7 @@ function CollectionFileSection({ profile, customerId, customerName, entry, owner
   const evidence = file.evidence ?? [];
   const min = policy.data?.case?.minAttempts ?? 3;
   // The pre-legal notice counts once its pay-by days have passed: until then the row names that day.
-  const payBy = policy.data?.stages.find((s) => s.key === 'prelegal')?.deadlineDays;
+  const payBy = policy.data?.stages?.find((s) => s.key === 'prelegal')?.deadlineDays;
   const readyOn = prelegalSent && payBy ? new Date(Date.parse(`${prelegalSent.on}T00:00:00Z`) + payBy * 86_400_000).toISOString().slice(0, 10) : null;
   const waitsUntil = readyOn && readyOn > todayInZone(profile.timezone) ? readyOn : null;
   const { currency } = entry;

@@ -184,3 +184,31 @@ test('Show without document mixes undocumented income into the list, each marked
   });
 });
 
+
+/** MUT-2387 review fix (ac69e6f62): Attach invoice from an entry's drawer opens beside it and the entry form stays. QA-added. */
+test('Attach invoice on an entry with no document opens beside the entry and attaches', { tag: '@portal.income-documents.attach-from-entry' }, async ({ page, step }) => {
+  const owed = receivable(1, { customerId: C1, gross: '300.00', title: 'Logo design', postingDate: '2026-12-05' });
+  const api = world(DOCS, {
+    receivables: [owed],
+    incomeEntries: [{ source: 'owed', id: owed.id, number: 'CHG-2026-0043', title: 'Logo design', customerId: C1, client: 'Client 1', date: '2026-12-05', dueDate: '2099-12-31', overdue: false, amount: '300.00', left: '300.00', currency: 'ILS', state: 'TO_COLLECT', mark: 'TO_ATTACH' }],
+  });
+  const rows = page.getByTestId('income-document-row');
+  const attach = page.getByRole('dialog', { name: 'Attach an invoice issued elsewhere' });
+  await step('Open Income with Show without document on', async () => {
+    await api.open(page, `${INCOME}?view=documents`, 'en');
+    await page.getByRole('switch', { name: 'Show without document' }).click();
+    await expect(rows).toHaveCount(5);
+  });
+  await step('Tap the row with no document and press Attach invoice', async () => {
+    await rows.nth(1).click();
+    await page.getByTestId('entry-attach-invoice').click();
+    await expect(attach).toBeVisible();
+  });
+  await step('Choose the PDF and press Attach: the entry drawer is still open beneath', async () => {
+    await page.getByTestId('external-file').setInputFiles(new URL('../../fixtures/invoicing/external-invoice.pdf', import.meta.url).pathname);
+    await expect(attach.getByLabel('Invoice number')).toHaveValue('3381');
+    await page.getByTestId('external-attach').click();
+    expect(api.last('POST', /^\/v1\/issuing\/external-invoices$/)).toBeTruthy();
+    await expect(attach).toHaveCount(0);
+  });
+});
