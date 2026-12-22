@@ -3258,6 +3258,15 @@
       "apps": "Apps"
     },
     "signup": {
+      "ask": {
+        "title": "Don’t miss our news and offers",
+        "news": "New features, once a month",
+        "offers": "Offers on plans",
+        "to": "Marketing emails to {email}",
+        "yes": "Yes, email me",
+        "no": "No thanks",
+        "saveFailed": "Couldn’t save. Turn on Product news in Settings."
+      },
       "title": "Create your account",
       "lead": "Enter your email.",
       "termsLink": "Read the terms",

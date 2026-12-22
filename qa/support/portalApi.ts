@@ -580,6 +580,8 @@ export interface FakeApiSeed {
    * `joins` is the shared profile an accept or a signup adds to /v1/me; `refuse` makes the accept answer that error.
    */
   ownerInvite?: { check?: Record<string, unknown>; joins?: StubProfile; refuse?: { status: number; code: string; details?: Record<string, unknown> } };
+  /** MUT-2378: /v1/me `marketingEmailAsk` says the sign-up's marketing ask is due, until any step of it is posted. */
+  marketingEmailAsk?: boolean;
   /** MUT-834: /v1/me `handoverOffers` (the receiver's Take over card). */
   handoverOffers?: Array<{ inviteId: string; profileId: string; profileName: string; fromName: string | null; fromEmail: string | null; expiresAt: string }>;
   /** BAR-69: TEAM businesses the person is on without an MTB3A role (`/v1/me` `teamNoAccess`). */
@@ -1398,6 +1400,7 @@ export class FakeApi {
   private termsVersion = QA_TERMS_VERSION;
   /** MUT-1099: the `/owner-invite` page's seed, and the receiver's handover offers. */
   private ownerInviteSeed: FakeApiSeed['ownerInvite'] | null = null;
+  private marketingAskDue = false;
   private handoverOffers: NonNullable<FakeApiSeed['handoverOffers']> | null = null;
   private teamNoAccess: NonNullable<FakeApiSeed['teamNoAccess']> = [];
   /** MUT-373: profiles the person lost access to elsewhere; a request naming one answers 404, as the server does. */
@@ -1592,6 +1595,7 @@ export class FakeApi {
     this.profiles = seed.profiles.map((stub) => ({ stub, defaultCurrency: 'ILS', version: 1 }));
     this.defaultProfileId = seed.defaultProfileId !== undefined ? seed.defaultProfileId : seed.profiles.length >= 2 ? (seed.profiles.find((p) => !p.personalDefault) ?? seed.profiles[0]).id : null;
     this.ownerInviteSeed = seed.ownerInvite ?? null;
+    this.marketingAskDue = seed.marketingEmailAsk ?? false;
     this.handoverOffers = seed.handoverOffers ? [...seed.handoverOffers] : null;
     this.teamNoAccess = seed.teamNoAccess ? [...seed.teamNoAccess] : [];
     this.customers = Array.from({ length: seed.clients ?? 0 }, (_, i) => ({ ...customer(i), ...(seed.clientNames?.[i] ? { name: seed.clientNames[i] } : {}), ...(seed.clientPreference ? { documentsPreference: seed.clientPreference } : {}), ...(seed.clientTaxIds?.[i] ? { taxId: seed.clientTaxIds[i], noTaxId: false } : {}), country: seed.clientCountries?.[i] ?? null, ...(seed.clientKinds?.[i] ? { kind: seed.clientKinds[i] } : {}) }));
@@ -1909,6 +1913,7 @@ export class FakeApi {
       ...(this.handoverOffers && this.handoverOffers.length > 0 ? { handoverOffers: this.handoverOffers } : {}),
       ...(this.teamNoAccess.length > 0 ? { teamNoAccess: this.teamNoAccess } : {}),
       billingStanding: this.billingStanding,
+      ...(this.marketingAskDue ? { marketingEmailAsk: { due: true as const } } : {}),
       consents: [this.usageConsentState(), this.agreementState()],
       ...(this.receiptAi ? { receiptAi: this.receiptAiState() } : {}),
       ...(this.booksCheck ? { booksCheck: { access: this.booksCheck.access } } : {}),
@@ -2466,6 +2471,10 @@ export class FakeApi {
   }
 
   private answer(e: Logged, language: 'en' | 'ar' | 'he') {
+    if (e.path === '/v1/me/marketing-email-ask') {
+      this.marketingAskDue = false;
+      return json({ marketingEmail: (e.body as { step?: string } | null)?.step === 'accept' });
+    }
     const { method, path, query } = e;
     const seg = path.split('/').filter(Boolean); // ['v1', resource, id?, sub?, subId?, action?]
     const [, resource, id, sub, subId, action] = seg;

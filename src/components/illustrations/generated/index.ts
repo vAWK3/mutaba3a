@@ -251,6 +251,10 @@ import { LedgerEmptyScene } from './LedgerEmptyScene';
 import { LinkClosedScene } from './LinkClosedScene';
 import { LinkExpiredScene } from './LinkExpiredScene';
 import { LinkReadyScene } from './LinkReadyScene';
+import { MarketingAskRtlScene } from './MarketingAskRtlScene';
+import { MarketingAskTallRtlScene } from './MarketingAskTallRtlScene';
+import { MarketingAskTallScene } from './MarketingAskTallScene';
+import { MarketingAskScene } from './MarketingAskScene';
 import { MilestoneFirmScene } from './MilestoneFirmScene';
 import { MilestoneFirstInvoiceRtlScene } from './MilestoneFirstInvoiceRtlScene';
 import { MilestoneFirstInvoiceScene } from './MilestoneFirstInvoiceScene';
@@ -560,6 +564,10 @@ export const SCENE_ART = {
   'link-closed': LinkClosedScene,
   'link-expired': LinkExpiredScene,
   'link-ready': LinkReadyScene,
+  'marketing-ask-rtl': MarketingAskRtlScene,
+  'marketing-ask-tall-rtl': MarketingAskTallRtlScene,
+  'marketing-ask-tall': MarketingAskTallScene,
+  'marketing-ask': MarketingAskScene,
   'milestone-firm': MilestoneFirmScene,
   'milestone-first-invoice-rtl': MilestoneFirstInvoiceRtlScene,
   'milestone-first-invoice': MilestoneFirstInvoiceScene,

@@ -2235,6 +2235,9 @@ export const api = {
   /** MUT-2337 (ADR-728): what the customer told the accountant about marketing email; 403 CUSTOMER_CLAIMED after the claim. */
   setCustomerMarketingEmail: (userId: string, on: boolean) =>
     request<Schemas['ProvisionedMarketingEmail']>('PUT', `/v1/accountant/customers/${encodeURIComponent(userId)}/marketing-email`, { body: { on } }),
+  /** MUT-2378 (MUT-2381): a step of the one marketing-email ask after sign-up; the server records it and sends its events. */
+  marketingEmailAskStep: (step: Schemas['MarketingEmailAskRequest']['step'], signal?: AbortSignal) =>
+    request<Schemas['MarketingEmailAskResponse']>('POST', '/v1/me/marketing-email-ask', { body: { step }, signal }),
   /** MUT-1353 (ADR-469): Change length of the trial this accountant gave; `days` counts from the trial's first day. */
   changeCustomerTrial: (userId: string, days: number, idempotencyKey: string) =>
     request<Schemas['DeskTrial']>('PUT', `/v1/accountant/customers/${encodeURIComponent(userId)}/trial`, { body: { days }, idempotencyKey }),

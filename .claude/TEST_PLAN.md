@@ -1,3 +1,6 @@
+## MUT-2378 (one more marketing-email ask after sign-up, portal)
+- `auth/__tests__/SignupMarketingAsk.test.tsx`: due and not due, order with a passkey, business and private, one tap each way, a failed or hanging save, recovery, Arabic. QA `portal.signup.marketing-ask`: written, never run (sprint mode).
+
 ## MUT-2337 (the marketing-email choice on a client's account, portal)
 - `client-books/__tests__/DeskCustomers.test.tsx` ("marketing consent for a client": sent only when on; drawer change by keyboard; failed save; gone when claimed or answered). `auth/__tests__/SetupClaim.test.tsx` (the box starts as recorded, the client's change is sent, no box and no field without a record). QA `portal.accountant-desk.marketing-consent`, `portal.setup.claim-marketing`: written, never run (sprint mode).
 

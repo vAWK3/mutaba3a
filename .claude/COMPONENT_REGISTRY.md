@@ -3196,6 +3196,9 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 
 - **AgentExpenses** (`src/hosted/pages/review/AgentExpenses.tsx`, MUT-2236, ADR-708): To review's «Expenses from {app}» group: title · count with Confirm all, bare rows (name opens the expense drawer, date · category, amount) with Confirm and Delete (InPlaceConfirm row). Page-specific; reuse only for another before-the-books group with its own actions.
 
+## SignupMarketingStep (MUT-2378)
+`src/hosted/pages/auth/SignupMarketingStep.tsx` + `marketingAsk.ts`. The sign-up's one marketing ask: `{ email, onDone }`; CSS `.hp-signup-ask*`.
+
 ## ClientMarketingRow (MUT-2337)
 `src/hosted/pages/client-books/ClientMarketingRow.tsx`. The "Client agreed to marketing emails" label and `Switch` (`.hp-desk-marketing`), used by `AddCustomerDrawer` and the unclaimed client's `CustomerDrawer`.
 
