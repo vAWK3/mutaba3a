@@ -259,7 +259,7 @@ Every word a person reads comes from `docs/i18n/glossary.md` / `glossary.json` (
 
 ---
 
-**Show without document (MUT-2386, ADR-730).** `GET /v1/income/amounts` merges the billing documents with the Owed and Received money no document covers, each amount once and marked; the income and expense exports follow it with `undocumented=with`. The portal and phone switches are MUT-2387 / MUT-2388.
+**Show without document (MUT-2386, ADR-730).** `GET /v1/income/amounts` merges the billing documents with the Owed and Received money no document covers, each amount once and marked; the income and expense exports follow it with `undocumented=with`. The portal and phone switches are MUT-2387 / MUT-2388. **Portal (MUT-2387):** a switch beside Income's State control and Expenses' tabs on the document-first lists, off by default, kept on the device per page, person and profile; on, undocumented rows carry one mark and an income entry's drawer offers Issue document or Attach invoice. Not signed out, not for submitters.
 
 ## 5. Deployment Architecture
 

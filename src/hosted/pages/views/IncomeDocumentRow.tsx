@@ -15,10 +15,13 @@ const AMOUNT_MARK = '‹amount›';
 const GROSS_MARK = '‹gross›';
 const SPLIT = /(‹amount›|‹gross›)/;
 
+const MARK_KEY = { TO_ISSUE: 'hosted.invoices.tabs.toIssue', TO_ATTACH: 'hosted.invoices.tabs.toAttach', WITHOUT_DOCUMENT: 'hosted.documentFirst.withoutDocument' } as const;
+
 export interface IncomeDocumentRowProps {
   row: Row;
   showClient: boolean;
-  onOpen: (row: Row) => void;
+  /** Absent on an entry whose drawer this person cannot open: the row is not a button. */
+  onOpen?: ((row: Row) => void) | undefined;
   /** Under the row, outside its button: the customer's collection steps (MUT-2324). */
   children?: React.ReactNode;
 }
@@ -26,6 +29,12 @@ export interface IncomeDocumentRowProps {
 export function IncomeDocumentRow({ row, showClient, onOpen, children }: IncomeDocumentRowProps) {
   const { t, language } = useLanguage();
   const name = (docType: string, number: string) => `${t(`hosted.issue.types.${docType}`)} ${number}`;
+  const mark = row.entry ? (
+    <Badge variant={row.entry.mark === 'WITHOUT_DOCUMENT' ? 'neutral' : 'warning'} size="sm" data-testid="income-document-mark" data-mark={row.entry.mark}>
+      {t(MARK_KEY[row.entry.mark])}
+    </Badge>
+  ) : null;
+  // One state cell: a chip wins it, and the mark moves under the title; else the mark takes the word's place.
   const state =
     row.chip?.kind === 'overdue' ? (
       <Badge variant="overdue" size="sm" data-testid="income-document-overdue">
@@ -36,7 +45,7 @@ export function IncomeDocumentRow({ row, showClient, onOpen, children }: IncomeD
         {t('hosted.status.item.DUE')}
       </Badge>
     ) : (
-      <span className="hp-idoc-state" data-testid="income-document-state" data-state={row.word}>
+      mark ?? <span className="hp-idoc-state" data-testid="income-document-state" data-state={row.word}>
         {t(`hosted.issue.state.${row.word}`)}
       </span>
     );
@@ -50,26 +59,38 @@ export function IncomeDocumentRow({ row, showClient, onOpen, children }: IncomeD
     ) : (
       <DecimalAmount value={row.amount} currency={row.currency} />
     );
-  return (
-    <li className="hp-idoc-item">
-      <button type="button" className="hp-idoc-row press" onClick={() => onOpen(row)} data-testid="income-document-row" data-doc-id={row.id}>
-        <span className="hp-idoc-doc">
-          <span>{name(row.docType, row.number)}</span>
-          {row.paidBy.length > 0 && (
-            <span className="hp-idoc-paidby" data-testid="income-document-paidby">
-              {row.paidBy.map((p) => name(p.docType, p.number)).join(' · ')}
-            </span>
-          )}
-        </span>
-        {showClient && (
-          <span className="hp-idoc-client">
-            <bdi dir="auto">{row.client}</bdi>
+  const cells = (
+    <>
+      <span className="hp-idoc-doc">
+        <span>{row.entry ? <bdi dir="auto">{row.entry.title || row.number}</bdi> : name(row.docType!, row.number)}</span>
+        {row.paidBy.length > 0 && (
+          <span className="hp-idoc-paidby" data-testid="income-document-paidby">
+            {row.paidBy.map((p) => name(p.docType, p.number)).join(' · ')}
           </span>
         )}
-        <span className="hp-idoc-date">{formatDay(row.date, language)}</span>
-        <span className="hp-idoc-statecell">{state}</span>
-        <span className="hp-idoc-amount">{amount}</span>
-      </button>
+        {row.chip && mark}
+      </span>
+      {showClient && (
+        <span className="hp-idoc-client">
+          <bdi dir="auto">{row.client}</bdi>
+        </span>
+      )}
+      <span className="hp-idoc-date">{formatDay(row.date, language)}</span>
+      <span className="hp-idoc-statecell">{state}</span>
+      <span className="hp-idoc-amount">{amount}</span>
+    </>
+  );
+  return (
+    <li className="hp-idoc-item">
+      {onOpen ? (
+        <button type="button" className="hp-idoc-row press" onClick={() => onOpen(row)} data-testid="income-document-row" data-doc-id={row.id}>
+          {cells}
+        </button>
+      ) : (
+        <div className="hp-idoc-row hp-idoc-row--static" data-testid="income-document-row" data-doc-id={row.id}>
+          {cells}
+        </div>
+      )}
       {children}
     </li>
   );

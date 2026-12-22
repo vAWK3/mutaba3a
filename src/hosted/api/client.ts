@@ -243,6 +243,9 @@ export type IssuingSettingsPatch = Schemas['IssuingSettingsPatch'];
 export type DocumentTypeSetting = Schemas['DocumentTypeSetting'];
 export type IssuedDocument = Schemas['IssuedDocument'];
 export type IssuedDocumentPage = Schemas['IssuedDocumentPage'];
+export type IncomeAmountsPage = Schemas['IncomeAmounts'];
+export type IncomeAmountItem = Schemas['IncomeAmountItem'];
+export type UndocumentedAmount = Schemas['UndocumentedAmount'];
 /** MUT-1909 (epic MUT-1586): a document's log and its internal notes. */
 export type IssuedDocumentEvent = Schemas['IssuedDocumentEvent'];
 export type IssuedDocumentNote = Schemas['IssuedDocumentNote'];
@@ -1487,6 +1490,9 @@ export const api = {
     request<CustomerStatement>('GET', `/v1/customers/${encodeURIComponent(customerId)}/statement`, { profileId, query, signal }),
   issuedDocuments: (profileId: string, query: IssuedDocumentsQuery = {}, signal?: AbortSignal) =>
     request<IssuedDocumentPage>('GET', '/v1/issued-documents', { profileId, query: { limit: 50, ...query }, signal }),
+  /** MUT-2387: Income with the amounts no document stands for merged in by date (MUT-2386); newest first only. */
+  incomeAmounts: (profileId: string, query: Query<'/v1/income/amounts'> = {}, signal?: AbortSignal) =>
+    request<IncomeAmountsPage>('GET', '/v1/income/amounts', { profileId, query: { limit: 50, ...query }, signal }),
   /** MUT-1635: how many documents each status chip holds, for the same filters minus the state. */
   issuedDocumentCounts: (profileId: string, query: IssuedDocumentsQuery = {}, signal?: AbortSignal) =>
     request<Schemas['IssuedDocumentCounts']>('GET', '/v1/issued-documents/counts', { profileId, query: countsQuery(query), signal }),

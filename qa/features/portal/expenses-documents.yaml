@@ -14,6 +14,8 @@ paths:
   - src/hosted/pages/views/ExpenseDocumentRow.tsx
   - src/hosted/pages/views/expenseDocuments.css
   - src/hosted/analytics/moneyLists.ts
+  - src/hosted/data/showUndocumented.ts
+  - src/hosted/components/documentFirst/ShowUndocumentedSwitch.tsx
 features:
   - id: backing-to-pay
     title: Expenses opens on Documents with the supplier documents still to pay, soonest due first, each with its state word
@@ -68,3 +70,16 @@ features:
     expect:
       - The review opens on Not paid yet with Save bill
       - A paid answer brings back the expense form
+  - id: show-without-document
+    title: Show without document mixes expenses with no receipt into the Paid rows, each marked
+    tier: secondary
+    tickets: [MUT-2387]
+    steps:
+      - Open Expenses on a business profile with a bill, a documented expense and one with no receipt
+      - Turn on Show without document
+      - Open Expenses again, then turn it off
+    expect:
+      - The switch is off and only documented records are listed
+      - On, the expense with no receipt is marked Needs receipt, the bill keeps its place and the Without receipt row goes
+      - The choice is remembered, and off shows the list as before
+

@@ -11,12 +11,14 @@ import { Drawer } from '../../components/Drawer';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { useDocumentsDue } from '../../data/documentsDueQueries';
 import { INCOME_DOC_STATES, type DocumentsListSearch, type IncomeDocState } from '../../data/filters';
-import { useIssuedDocumentList } from '../../data/issuedQueries';
+import { redateAffordancesFor } from '../../data/incomeAffordances';
+import { useIncomeAmounts, useIssuedDocumentList } from '../../data/issuedQueries';
+import { useWriteGate } from '../../session/me';
 import { todayInZone } from '../../format/dates';
 import { needsBucketCurrencies } from '../expenses/expenseDocumentRows';
 import { IncomeDocumentRow, IncomeDocumentsHead } from './IncomeDocumentRow';
 import { IssuedDocumentPage } from './IssuedDocuments';
-import { incomeBucketsShown, incomeRow, serverStateOf, type IncomeDocumentRow as Row } from './incomeDocumentRows';
+import { entryRow, incomeBucketsShown, incomeRow, serverStateOf, type IncomeDocumentRow as Row } from './incomeDocumentRows';
 import { ShowMore } from './shared';
 import './incomeDocuments.css';
 
@@ -26,6 +28,9 @@ import './incomeDocuments.css';
  * All · To collect · Collected, a state word per row. Receipts sit inside the row of the tax invoice they paid; credit notes
  * stay in the documents library. After the list (All): the To issue and Without document bucket rows. A row opens the
  * document in a panel (`?doc=`), as the older table did.
+ * MUT-2387: with `showUndocumented` the list reads `/v1/income/amounts`: the same documents with the Owed and Received no
+ * document stands for, each marked; an entry opens its own drawer (`?income=` / `?payment=`), and the Without document row
+ * (whose records are then in the list) goes.
  */
 export type IncomeListSearch = DocumentsListSearch & { withoutDocument?: true };
 
@@ -34,7 +39,9 @@ export interface IncomeDocumentsListProps {
   state: IncomeDocState;
   search: IncomeListSearch;
   /** Merges into the page's search; the caller keeps its own keys (view, tab). */
-  onChange: (patch: Partial<IncomeListSearch>) => void;
+  onChange: (patch: Partial<IncomeListSearch> & { income?: string; payment?: string }) => void;
+  /** MUT-2387: the "Show without document" switch is on (the page holds it, beside its State control). */
+  showUndocumented?: boolean;
   /** A client's list: the client is fixed, its column and the buckets go. */
   customerId?: string | undefined;
   onOpenToIssue?: (() => void) | undefined;
@@ -42,13 +49,23 @@ export interface IncomeDocumentsListProps {
   stateMenu?: boolean;
 }
 
-export function IncomeDocumentsList({ profile, state, search, onChange, customerId, onOpenToIssue, stateMenu }: IncomeDocumentsListProps) {
+export function IncomeDocumentsList({ profile, state, search, onChange, customerId, onOpenToIssue, stateMenu, showUndocumented = false }: IncomeDocumentsListProps) {
   const { t } = useLanguage();
   const today = useMemo(() => todayInZone(profile.timezone), [profile.timezone]);
   const serverState = serverStateOf(state);
-  const list = useIssuedDocumentList(profile.id, { billing: 'true', ...(serverState ? { state: serverState } : {}), ...(customerId ? { customerId } : {}) });
+  const documents = useIssuedDocumentList(profile.id, { billing: 'true', ...(serverState ? { state: serverState } : {}), ...(customerId ? { customerId } : {}) }, !showUndocumented);
+  const amounts = useIncomeAmounts(profile.id, { state: serverState }, showUndocumented);
+  const list = showUndocumented ? amounts : documents;
   useIncomeListViewed(state, true);
-  const rows = useMemo<Row[] | undefined>(() => (list.data ? list.data.pages.flatMap((page) => page.items).map((doc) => incomeRow(doc, today)) : undefined), [list.data, today]);
+  const noClient = t('hosted.documentsDue.noClient');
+  const items = useMemo(
+    () =>
+      showUndocumented
+        ? amounts.data?.pages.flatMap((page) => page.items)
+        : documents.data?.pages.flatMap((page) => page.items).map((document) => ({ source: 'document' as const, document })),
+    [showUndocumented, amounts.data, documents.data],
+  );
+  const rows = useMemo<Row[] | undefined>(() => items?.map((item) => (item.source === 'document' ? incomeRow(item.document, today) : entryRow(item, today, noClient))), [items, today, noClient]);
   const buckets = !customerId && incomeBucketsShown(state);
   const due = useDocumentsDue(profile.id, 'to-issue', 0, buckets && !stateMenu);
   const dueItems = useMemo(() => (due.data?.groups ?? []).flatMap((g) => g.items), [due.data]);
@@ -62,7 +79,7 @@ export function IncomeDocumentsList({ profile, state, search, onChange, customer
   const chaseRows = useMemo(() => {
     const byDoc = new Map<string, string>();
     if (state !== 'to-collect') return byDoc;
-    const customerOf = new Map((list.data?.pages ?? []).flatMap((page) => page.items).map((doc) => [doc.id, doc.customerId]));
+    const customerOf = new Map((items ?? []).map((item) => (item.source === 'document' ? [item.document.id, item.document.customerId] : [item.id, item.customerId])));
     const seen = new Set<string>();
     for (const row of rows ?? []) {
       const id = customerOf.get(row.id);
@@ -71,15 +88,19 @@ export function IncomeDocumentsList({ profile, state, search, onChange, customer
       byDoc.set(row.id, id);
     }
     return byDoc;
-  }, [state, rows, list.data]);
+  }, [state, rows, items]);
+  const { writable } = useWriteGate();
+  const drawers = redateAffordancesFor(profile, writable);
   const open = (row: Row) => onChange({ doc: row.id });
+  const openOwed = drawers.owed ? (row: Row) => onChange({ income: row.id }) : undefined;
+  const openPayment = drawers.payments ? (row: Row) => onChange({ payment: row.id }) : undefined;
   const docId = search.doc;
   const showClient = !customerId;
 
   return (
     <>
       <div className="hp-issued-toolbar">
-        <ExportListButton profile={profile} list="documents" filters={{ billing: 'true', state: serverState, customerId }} />
+        <ExportListButton profile={profile} list="documents" filters={{ billing: 'true', state: serverState, customerId, undocumented: showUndocumented ? 'with' : undefined }} />
       </div>
       {!stateMenu && (
         <SegmentedTabs<IncomeDocState>
@@ -110,7 +131,7 @@ export function IncomeDocumentsList({ profile, state, search, onChange, customer
                   <IncomeDocumentsHead showClient={showClient} />
                 </li>
                 {r.map((row) => (
-                  <IncomeDocumentRow key={row.id} row={row} showClient={showClient} onOpen={open}>
+                  <IncomeDocumentRow key={row.id} row={row} showClient={showClient} onOpen={!row.entry ? open : row.entry.source === 'owed' ? openOwed : openPayment}>
                     {chaseRows.has(row.id) && <CollectionRowActions profile={profile} customerId={chaseRows.get(row.id)!} customerName={row.client} currency={row.currency} late />}
                   </IncomeDocumentRow>
                 ))}
@@ -134,16 +155,18 @@ export function IncomeDocumentsList({ profile, state, search, onChange, customer
               }}
             />
           )}
-          <WithoutDocument
-            profile={profile}
-            enabled
-            open={search.withoutDocument === true}
-            onOpen={() => {
-              trackIncomeBucketOpened('without_document');
-              onChange({ withoutDocument: true });
-            }}
-            onClose={() => onChange({ withoutDocument: undefined })}
-          />
+          {!showUndocumented && (
+            <WithoutDocument
+              profile={profile}
+              enabled
+              open={search.withoutDocument === true}
+              onOpen={() => {
+                trackIncomeBucketOpened('without_document');
+                onChange({ withoutDocument: true });
+              }}
+              onClose={() => onChange({ withoutDocument: undefined })}
+            />
+          )}
         </>
       )}
       {docId && (

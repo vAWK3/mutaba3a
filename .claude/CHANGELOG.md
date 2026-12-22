@@ -1,3 +1,10 @@
+## 2026-12-22 - Portal (MUT-2387, epic MUT-2025, ADR-730): "Show without document" on Income and Expenses
+- Why: Basel's decision and pick (layout A): documents stay first; a switch, off by default and remembered per page, person and profile on the device, mixes undocumented records into the same list by date, each marked.
+- Income reads `/v1/income/amounts` while on (export passes `undocumented=with`); Expenses drops `receipt=with`. The Without document / Without receipt row is hidden then. No switch signed out, for a submitter or on the client page.
+- An undocumented income row opens its Owed or Received drawer, which now offers Issue document or Attach invoice (from this list only). A person who cannot open that drawer gets a row that is not a button.
+- Wording: the bill's cheque-returned toast says "Bill to pay again". The bounced toast keeps "owed again" in the base strings (personal profiles keep Owed, MUT-2031); business profiles already read "to collect again".
+- Files: `src/hosted/data/{showUndocumented,issuedQueries,incomeQueries}.ts`, `components/documentFirst/{ShowUndocumentedSwitch,EntryDocumentAction}.tsx`, `components/{IncomeDrawerHost,RedateDrawer}.tsx`, `pages/{income,views,expenses}/*`, i18n ar/en/he. QA `portal.income-documents.show-without-document`, `portal.expenses-documents.show-without-document` (written, not run).
+
 ## 2026-12-22 - mac-main checks green before release (MUT-2334)
 - Account deletion: `contact_imports` goes with its profile (and loses its uploader on a surviving one); `barmajiyat_identities` goes with the person. Postgres and memory stores.
 - Arabic names the product متابعة in the signup marketing title and the older-passkey button.

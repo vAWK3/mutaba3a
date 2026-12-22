@@ -16,7 +16,9 @@
 .hp-idoc-row { width: 100%; background: none; border: 0; text-align: start; color: inherit; font: inherit; cursor: pointer; }
 .hp-idoc-row:hover { background: var(--surface-hover); }
 .hp-idoc-row:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus-ring); }
+.hp-idoc-row--static, .hp-idoc-row--static:hover { cursor: default; background: none; }
 .hp-idoc-doc { display: flex; flex-direction: column; min-inline-size: 0; }
+.hp-idoc-doc .badge { align-self: flex-start; }
 .hp-idoc-paidby { color: var(--muted); font-size: var(--text-label); }
 .hp-idoc-state { color: var(--muted); }
 .hp-idoc-amount { text-align: end; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }

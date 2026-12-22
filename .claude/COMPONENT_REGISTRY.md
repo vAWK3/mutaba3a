@@ -3206,6 +3206,11 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 - `src/hosted/components/collections/`: `ChaseCard` (one customer, one currency), `ChaseDrawer` (card and its panes in one drawer), `ChasePanes`, `PaneFooter` (a pane's buttons in the drawer footer), `CollectionTrack` (mini and full), `CollectionsNeeds` (Home item), `CollectionRowActions` (To collect rows), `CustomerCollectionsSection`, `useStartSteps`. Rules in `data/collectionRules.ts`, hooks in `data/collectionQueries.ts`.
 - `RemindPane` (in `reminders/RemindDrawer.tsx`): the Remind drawer's content, framed by the drawer or by a pane.
 
+## Show without document (MUT-2387, portal)
+- `useShowUndocumented(page, profileId, offered)` (`src/hosted/data/showUndocumented.ts`): the remembered switch and its event.
+- `ShowUndocumentedSwitch` (`components/documentFirst/`): the labelled switch beside a list's own control, inside `.hp-undoc-bar`.
+- `EntryDocumentAction` (`components/documentFirst/`): Issue document or Attach invoice for an undocumented Owed or Received, passed to `RedateDrawer` as `documentAction`.
+
 ## Undocumented amounts (MUT-2386, server)
 - `income/undocumented-amounts.ts` `undocumentedAmounts` (pure) and `income/undocumented-load.ts` `undocumentedAmountsOf`: the money no document covers, each amount once.
 - `routes/issued-list-items.ts` `issuedListItems` / `documentsWithState`: the one serialization of an issued-document list row; use it for any route that returns document rows.

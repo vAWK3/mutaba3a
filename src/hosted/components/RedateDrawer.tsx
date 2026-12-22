@@ -61,13 +61,15 @@ export interface RedateDrawerProps {
   onRecordPayment?: (receivableId: string) => void;
   /** Absent where the profile can't write off or WRITE_OFF is off. */
   onWriteOff?: (receivableId: string) => void;
+  /** MUT-2387: Issue or Attach for an entry no document stands for. */
+  documentAction?: React.ReactNode;
 }
 
 const FORM_ID = 'hosted-redate-form';
 /** Statuses with money applied: only then does the drawer look up the entry's payment lines (R4). */
 const PAID_STATUSES: ReadonlySet<string> = new Set(['PAID', 'PARTIALLY_PAID']);
 
-export function RedateDrawer({ kind, profile, id, userId, onClose, onOpenPayment, onSeePayments, officeView = false, onRecordPayment, onWriteOff }: RedateDrawerProps) {
+export function RedateDrawer({ kind, profile, id, userId, onClose, onOpenPayment, onSeePayments, officeView = false, onRecordPayment, onWriteOff, documentAction }: RedateDrawerProps) {
   const { t } = useLanguage();
   // Both are called every render (rules of hooks); `enabled` runs only the one this kind needs.
   const owed = useReceivable(profile.id, id, kind === 'owed');
@@ -119,6 +121,7 @@ export function RedateDrawer({ kind, profile, id, userId, onClose, onOpenPayment
       onSeePayments={onSeePayments}
       officeView={officeView}
       meUserId={userId}
+      documentAction={documentAction}
       onRecordPayment={onRecordPayment}
       onWriteOff={onWriteOff}
     />
@@ -140,7 +143,7 @@ function dateOf(kind: RedateKind, record: Receivable | Payment): string {
   return kind === 'owed' ? (record as Receivable).postingDate : (record as Payment).receivedOn;
 }
 
-function RedateForm({ kind, profile, record, title, dateEditable, corrections, onReread, onClose, onOpenPayment, onSeePayments, officeView = false, meUserId, onRecordPayment, onWriteOff }: RedateFormProps) {
+function RedateForm({ kind, profile, record, title, dateEditable, corrections, onReread, onClose, onOpenPayment, onSeePayments, officeView = false, meUserId, onRecordPayment, onWriteOff, documentAction }: RedateFormProps) {
   const { t, language } = useLanguage();
   const showToast = useToast();
   const queryClient = useQueryClient();
@@ -322,6 +325,7 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
           <EntryPayments profile={profile} receivable={receivable} onOpenPayment={onOpenPayment} onSeePayments={onSeePayments} />
         )}
         {receivable && hasCredits(receivable) && <EntryCredits profile={profile} receivable={receivable} />}
+        {documentAction}
         {corrections.length > 0 && (
           <section className="hp-correct-actions" aria-label={t('hosted.correct.actions')}>
             {corrections.map((mode) => (

@@ -1,7 +1,8 @@
 /* eslint-disable react-refresh/only-export-components */
 import { useOfferIssue } from './IssueOffer';
 import { useNavigate } from '@tanstack/react-router';
-import type { Currency, HostedProfile, SettleReceivableResponse } from '../api/client';
+import type { Currency, HostedProfile, SettleReceivableResponse, UndocumentedAmount } from '../api/client';
+import { EntryDocumentAction } from './documentFirst/EntryDocumentAction';
 import { incomeAffordancesFor, redateAffordancesFor } from '../data/incomeAffordances';
 import type { IncomeDrawerSearch } from '../data/filters';
 import { IncomeCaptureDrawer } from './IncomeCaptureDrawer';
@@ -74,13 +75,15 @@ export interface IncomeDrawerHostProps {
   officeView?: boolean;
   /** MUT-1777: a new income saved (its id), for the saved-row flash in a client's book. */
   onIncomeSaved?: (id: string) => void;
+  /** MUT-2387: the undocumented entry opened from Income's list; its drawer offers to issue or attach its document. */
+  documentFor?: UndocumentedAmount | undefined;
 }
 
 /**
  * One drawer at a time, first match wins when a link carries several: settle, then Add income, then the re-date
  * drawers (eng review: precedence). A drawer the gate doesn't offer here renders nothing.
  */
-export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, onOpen, onSeePayments, settleCurrencies = [], officeView = false, onIncomeSaved }: IncomeDrawerHostProps) {
+export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, onOpen, onSeePayments, settleCurrencies = [], officeView = false, onIncomeSaved, documentFor }: IncomeDrawerHostProps) {
   // MUT-361: a read-only profile opens none of these (a link included); the page offers none either.
   const writable = useWritableFor(profile);
   const { kinds, canSettle } = incomeAffordancesFor(profile, writable);
@@ -155,6 +158,7 @@ export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, 
         onClose={onClose}
         onOpenPayment={(paymentId) => onOpen({ payment: paymentId })}
         onSeePayments={seePayments}
+        documentAction={documentFor && documentFor.id === redateTarget.id ? <EntryDocumentAction profile={profile} entry={documentFor} onIssuing={onClose} /> : undefined}
       />
     );
   }
