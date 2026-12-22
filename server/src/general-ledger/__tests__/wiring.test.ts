@@ -28,6 +28,9 @@ const POSTS_NOTHING: Record<string, string> = {
   SavedItem: 'a price list',
 };
 
+type Delegates = Record<string, Record<string, (args: unknown) => Promise<unknown>>>;
+type Client = Delegates & { $transaction(run: (tx: Delegates) => Promise<unknown>): Promise<unknown> };
+
 const src = join(import.meta.dirname, '../..');
 const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === '__tests__' ? [] : files(join(dir, e.name))) : e.name.endsWith('.ts') ? [join(dir, e.name)] : []));
 const models = Prisma.dmmf.datamodel.models;
@@ -61,21 +64,21 @@ describe('every money write posts (MUT-1282)', () => {
     const behind = async () => { throw new Error('written without noting its rows'); };
     const delegate = { updateMany: behind, createMany: behind, create: async () => row, update: async () => row, upsert: async () => row, updateManyAndReturn: async () => [row], createManyAndReturn: async () => [row], findMany: async () => [], deleteMany: async () => ({ count: 1 }) };
     const tx = { ...Object.fromEntries(Object.keys(MONEY_TABLES).map((m) => [m, delegate])), glBooks: { findUnique: async ({ where }: { where: { organizationId: string } }) => (askedBooks.push(where.organizationId), null) }, vendor: delegate };
-    const client = withPosting({ ...tx, $transaction: async (run: (t: unknown) => unknown) => run(tx) } as unknown as PrismaClient) as unknown as Record<string, typeof delegate & Record<string, (args: unknown) => Promise<unknown>>> & { $transaction(run: (t: Record<string, typeof delegate>) => Promise<unknown>): Promise<unknown> };
+    const client = withPosting({ ...tx, $transaction: async (run: (t: unknown) => unknown) => run(tx) } as unknown as PrismaClient) as unknown as Client;
     for (const model of Object.keys(MONEY_TABLES)) {
       for (const operation of ['create', 'update', 'upsert', 'updateMany', 'createMany']) {
         askedBooks.length = 0;
         await client[model]![operation]!({ where: {}, data: {} });
         expect(askedBooks, `${model}.${operation}`).toEqual([organizationId]);
         askedBooks.length = 0;
-        await client.$transaction(async (t) => (t[model] as unknown as Record<string, (a: unknown) => Promise<unknown>>)[operation]!({ where: {}, data: {} }));
+        await client.$transaction(async (t) => t[model]![operation]!({ where: {}, data: {} }));
         expect(askedBooks, `${model}.${operation} in a transaction`).toEqual([organizationId]);
       }
-      await expect(client[model]!.deleteMany!({} as never), model).rejects.toThrow('has no posting');
-      await client[model]!.findMany!({} as never);
+      await expect(client[model]!.deleteMany!({}), model).rejects.toThrow('has no posting');
+      await client[model]!.findMany!({});
     }
     askedBooks.length = 0;
-    await client.vendor!.update!({} as never);
+    await client.vendor!.update!({});
     expect(askedBooks).toEqual([]);
   });
 });

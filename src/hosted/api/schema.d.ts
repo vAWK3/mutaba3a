@@ -72026,7 +72026,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN) */
+                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN | CONTROL) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -72098,7 +72098,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN) */
+                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN | CONTROL) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -72182,7 +72182,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN) */
+                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN | CONTROL) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -72258,7 +72258,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN) */
+                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN | CONTROL) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -72347,7 +72347,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN) */
+                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN | CONTROL) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -72428,7 +72428,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN) */
+                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN | CONTROL) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -72514,7 +72514,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN) */
+                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN | CONTROL) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -72600,7 +72600,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN) */
+                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN | CONTROL) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -72693,7 +72693,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN) */
+                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN | CONTROL) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -72730,7 +72730,7 @@ export interface paths {
                     /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                     to?: string;
                     accountId?: string;
-                    sourceType?: "receivable" | "receivable_write_off" | "receivable_credit" | "bill" | "supplier_credit" | "expense" | "conversion" | "payment" | "bill_payment" | "refund" | "cheque";
+                    sourceType?: "receivable" | "receivable_write_off" | "receivable_credit" | "bill" | "expense" | "supplier_credit" | "conversion" | "payment" | "receipt_invoice" | "bill_payment" | "refund" | "cheque";
                     kind?: "SOURCE" | "REVERSAL" | "MANUAL" | "OPENING" | "YEAR_CLOSE" | "PARTNER";
                     limit?: number;
                     /** @description Opaque `nextCursor` from the previous page, with the same filters. */
@@ -72960,7 +72960,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN) */
+                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN | CONTROL) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -73030,7 +73030,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN) */
+                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN | CONTROL) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -73112,7 +73112,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN) */
+                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN | CONTROL) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -73186,7 +73186,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN) */
+                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN | CONTROL) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -73274,7 +73274,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN) */
+                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN | CONTROL) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -73354,7 +73354,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN) */
+                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN | CONTROL) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -73439,7 +73439,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN) */
+                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN | CONTROL) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -73523,7 +73523,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN) */
+                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN | CONTROL) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -73615,7 +73615,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN) */
+                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN | CONTROL) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -73652,7 +73652,7 @@ export interface paths {
                     /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                     to?: string;
                     accountId?: string;
-                    sourceType?: "receivable" | "receivable_write_off" | "receivable_credit" | "bill" | "supplier_credit" | "expense" | "conversion" | "payment" | "bill_payment" | "refund" | "cheque";
+                    sourceType?: "receivable" | "receivable_write_off" | "receivable_credit" | "bill" | "expense" | "supplier_credit" | "conversion" | "payment" | "receipt_invoice" | "bill_payment" | "refund" | "cheque";
                     kind?: "SOURCE" | "REVERSAL" | "MANUAL" | "OPENING" | "YEAR_CLOSE" | "PARTNER";
                     limit?: number;
                     /** @description Opaque `nextCursor` from the previous page, with the same filters. */
@@ -95892,7 +95892,7 @@ export interface components {
             /** @enum {string} */
             kind: "SOURCE" | "REVERSAL" | "MANUAL" | "OPENING" | "YEAR_CLOSE" | "PARTNER";
             source: {
-                /** @description The record behind it: receivable, receivable_write_off, receivable_credit, bill, supplier_credit, expense, conversion, payment, bill_payment, refund, cheque. */
+                /** @description The record behind it: receivable, receivable_write_off, receivable_credit, bill, expense, supplier_credit, conversion, payment, receipt_invoice, bill_payment, refund, cheque. */
                 type: string;
                 /** Format: uuid */
                 id: string;

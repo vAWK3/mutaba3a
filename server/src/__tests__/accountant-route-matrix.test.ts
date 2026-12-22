@@ -315,7 +315,8 @@ beforeAll(async () => {
     )
     // Profile-scoped: everything that acts on one profile (a session names it in X-Mutaba3a-Profile, a key implies it).
     // MUT-1882: /v1/people/* is dark (404) without the payroll vault this harness leaves out; see routes-people-directory.test.ts.
-    .filter((op) => !SESSION_ORGANIZATION_INDEPENDENT_ROUTES.has(`${op.method} ${hono(op.path)}`) && !op.path.startsWith('/v1/operator/') && !op.path.startsWith('/v1/people/'));
+    // MUT-1280: /v1/ledger/* (the Bookkeeper's door) is dark without GENERAL_LEDGER; see routes-general-ledger.test.ts.
+    .filter((op) => !SESSION_ORGANIZATION_INDEPENDENT_ROUTES.has(`${op.method} ${hono(op.path)}`) && !op.path.startsWith('/v1/operator/') && !op.path.startsWith('/v1/people/') && !op.path.startsWith('/v1/ledger/'));
   operations = all.filter((op) => op.session);
   keyOnly = all.filter((op) => !op.session);
 });
