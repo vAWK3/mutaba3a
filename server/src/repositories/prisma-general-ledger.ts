@@ -1,18 +1,24 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { ChartChange, ChartSnapshot, GeneralLedgerRepository } from '../general-ledger/records.js';
+import { syncSources } from '../general-ledger/engine.js';
+import type { Posting } from '../general-ledger/journal.js';
+import { getGlEntry, listGlEntries, prismaJournalTx } from './prisma-gl-journal.js';
 import { lockOrganization } from './prisma.js';
 
+/** MUT-1281: the posting rules and their record reader on one transaction. Null: this server posts nothing (GENERAL_LEDGER off). */
+export type PrismaPosting = (tx: Prisma.TransactionClient) => Posting;
+
 /** MUT-1280: the chart on Postgres. `change` holds the organization's row, so it never interleaves with another one or with a profile edit. */
-export function prismaGeneralLedger(client: () => PrismaClient): GeneralLedgerRepository {
+export function prismaGeneralLedger(client: () => PrismaClient, postingOf: () => PrismaPosting | null = () => null): GeneralLedgerRepository {
   async function read(db: Prisma.TransactionClient | PrismaClient, organizationId: string): Promise<ChartSnapshot> {
-    const [organization, books, accounts, mappings] = await Promise.all([
+    const [organization, books, accounts, mappings, used] = await Promise.all([
       db.organization.findUnique({ where: { id: organizationId }, select: { defaultCurrency: true } }),
       db.glBooks.findUnique({ where: { organizationId } }),
       db.glAccount.findMany({ where: { organizationId }, orderBy: { code: 'asc' } }),
       db.glMapping.findMany({ where: { organizationId }, orderBy: [{ kind: 'asc' }, { key: 'asc' }] }),
+      db.glAccount.findMany({ where: { organizationId, lines: { some: {} } }, select: { id: true } }),
     ]);
-    // usedAccountIds: MUT-1281 adds gl_lines (with a RESTRICT foreign key to the account) and fills it.
-    return { defaultCurrency: organization?.defaultCurrency ?? null, books, accounts, mappings, usedAccountIds: new Set() };
+    return { defaultCurrency: organization?.defaultCurrency ?? null, books, accounts, mappings, usedAccountIds: new Set(used.map((a) => a.id)) };
   }
 
   async function apply(tx: Prisma.TransactionClient, organizationId: string, change: ChartChange): Promise<void> {
@@ -37,5 +43,12 @@ export function prismaGeneralLedger(client: () => PrismaClient): GeneralLedgerRe
         await apply(tx, organizationId, change);
         return result;
       }),
+    listEntries: (organizationId, filter, page) => listGlEntries(client(), organizationId, filter, page),
+    getEntry: (organizationId, id) => getGlEntry(client(), organizationId, id),
+    async sync(organizationId, refs, options) {
+      const posting = postingOf();
+      if (!posting) return { posted: [], withoutRate: [] };
+      return client().$transaction((tx) => syncSources(prismaJournalTx(tx), posting(tx), organizationId, refs, options));
+    },
   };
 }

@@ -1,5 +1,25 @@
 import type { ChartChange, ChartSnapshot, GeneralLedgerRepository, GlAccount, GlBooks, GlMapping } from '../general-ledger/records.js';
+import type { SyncOptions, SyncResult } from '../general-ledger/engine.js';
+import type { EntryCursor, EntryFilter, EntryPage, GlEntryView, SourceRef } from '../general-ledger/journal.js';
+import type { FxDailyRateRecord, RepresentativeRateRecord } from './ports.js';
 import { KeyedQueue } from './keyed-queue.js';
+
+/** What the books read from the rest of the memory store. */
+export interface MemoryLedgerFacts {
+  defaultCurrencyOf(organizationId: string): string | null;
+  closeOf(organizationId: string): { closedThroughMonth: string | null; timezone: string };
+  fxDaily(): Iterable<FxDailyRateRecord>;
+  representativeRates(): Iterable<RepresentativeRateRecord>;
+}
+
+/** MUT-1281: the journal (memory-gl-journal.ts), named by its shape only so local mode's chunk never pulls it in. */
+export interface MemoryJournalPort {
+  sync(organizationId: string, refs: readonly SourceRef[], options: SyncOptions): Promise<SyncResult>;
+  list(organizationId: string, filter: EntryFilter, page: { limit: number; cursor: EntryCursor | null }): EntryPage;
+  get(organizationId: string, id: string): GlEntryView | null;
+  usedAccountIds(organizationId: string): string[];
+  drop(organizationId: string): void;
+}
 
 /** MUT-1280: the chart in memory, one definition with the Postgres one (the contract tests). */
 export class MemoryGeneralLedger implements GeneralLedgerRepository {
@@ -9,17 +29,16 @@ export class MemoryGeneralLedger implements GeneralLedgerRepository {
   readonly #used = new Map<string, Set<string>>();
   readonly #queue = new KeyedQueue();
 
-  readonly #defaultCurrencyOf: (organizationId: string) => string | null;
+  /** Null: nothing posts (local mode, GENERAL_LEDGER off, and tests that did not enable it). */
+  journal: MemoryJournalPort | null = null;
 
-  constructor(defaultCurrencyOf: (organizationId: string) => string | null) {
-    this.#defaultCurrencyOf = defaultCurrencyOf;
-  }
+  constructor(readonly facts: MemoryLedgerFacts) {}
 
   hasBooks(organizationId: string): boolean {
     return this.#books.has(organizationId);
   }
 
-  /** Tests stand in for MUT-1281's journal lines. */
+  /** Tests stand in for journal lines. */
   markUsed(organizationId: string, accountId: string): void {
     this.#used.set(organizationId, (this.#used.get(organizationId) ?? new Set()).add(accountId));
   }
@@ -27,11 +46,11 @@ export class MemoryGeneralLedger implements GeneralLedgerRepository {
   #snapshot(organizationId: string): ChartSnapshot {
     const books = this.#books.get(organizationId);
     return {
-      defaultCurrency: this.#defaultCurrencyOf(organizationId),
+      defaultCurrency: this.facts.defaultCurrencyOf(organizationId),
       books: books ? { ...books } : null,
       accounts: [...(this.#accounts.get(organizationId)?.values() ?? [])].map((a) => ({ ...a })).sort((a, b) => a.code.localeCompare(b.code)),
       mappings: [...(this.#mappings.get(organizationId)?.values() ?? [])].map((m) => ({ ...m })),
-      usedAccountIds: new Set(this.#used.get(organizationId)),
+      usedAccountIds: new Set([...(this.#used.get(organizationId) ?? []), ...(this.journal?.usedAccountIds(organizationId) ?? [])]),
     };
   }
 
@@ -43,6 +62,15 @@ export class MemoryGeneralLedger implements GeneralLedgerRepository {
       this.#apply(organizationId, change);
       return result;
     });
+
+  listEntries: GeneralLedgerRepository['listEntries'] = async (organizationId, filter, page) => this.journal?.list(organizationId, filter, page) ?? { items: [], nextCursor: null };
+
+  getEntry: GeneralLedgerRepository['getEntry'] = async (organizationId, id) => this.journal?.get(organizationId, id) ?? null;
+
+  sync: GeneralLedgerRepository['sync'] = (organizationId, refs, options) => {
+    const { journal } = this;
+    return journal ? this.#queue.run(organizationId, () => journal.sync(organizationId, refs, options)) : Promise.resolve({ posted: [], withoutRate: [] });
+  };
 
   #apply(organizationId: string, change: ChartChange): void {
     if (change.openBooks) this.#books.set(organizationId, { ...change.openBooks });
@@ -63,6 +91,7 @@ export class MemoryGeneralLedger implements GeneralLedgerRepository {
       this.#accounts.delete(id);
       this.#mappings.delete(id);
       this.#used.delete(id);
+      this.journal?.drop(id);
     }
   }
 }

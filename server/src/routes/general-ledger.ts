@@ -7,16 +7,20 @@ import { accountantDoor, bookkeeperDoor, type LedgerActor } from '../general-led
 import { MAPPING_KINDS, type GlAccount, type GlBooks, type MappingKind } from '../general-ledger/records.js';
 import {
   LedgerAccountCreateSchema, LedgerAccountListSchema, LedgerAccountParamSchema, LedgerAccountPatchSchema, LedgerAccountSchema, LedgerBooksSchema, LedgerBooksStateSchema,
-  LedgerMappingListSchema, LedgerMappingParamSchema, LedgerMappingPutSchema, LedgerMappingSchema,
+  LedgerEntriesQuerySchema, LedgerEntryListSchema, LedgerEntryParamSchema, LedgerEntrySchema, LedgerMappingListSchema, LedgerMappingParamSchema, LedgerMappingPutSchema, LedgerMappingSchema,
 } from '../general-ledger/schemas.js';
+import { booksNotOpen } from '../general-ledger/chart.js';
 import { addAccount, archiveAccount, deleteAccount, openBooks, putMapping, readChart, updateAccount } from '../general-ledger/service.js';
+import type { GlEntryView } from '../general-ledger/journal.js';
+import { formatMoney, type Currency } from '../money.js';
+import { decodeEntryCursor, encodeEntryCursor, parseLimit } from '../pagination.js';
 import { ifMatch } from '../if-match.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, IfMatchHeaderSchema, ProfileIdParamSchema } from '../schemas.js';
 import { expectedVersionOf } from './tax-identity.js';
 
 /**
- * MUT-1280 (epic MUT-1277, ADR-564; `.claude/designs/general-ledger.md` §6): the books' chart and mappings, one set of
+ * MUT-1280 (epic MUT-1277, ADR-564; `.claude/designs/general-ledger.md` §6): the books' chart, mappings and journal, one set of
  * handlers mounted twice (general-ledger/access.ts says who passes each):
  *
  *     /v1/clients/{profileId}/ledger/…   the accountant (no X-Mutaba3a-Profile)
@@ -31,6 +35,7 @@ const PROFILE_BASE = '/v1/ledger';
 const PATHS = [
   ['get', '/books'], ['post', '/books'], ['get', '/accounts'], ['post', '/accounts'], ['patch', '/accounts/{accountId}'],
   ['delete', '/accounts/{accountId}'], ['post', '/accounts/{accountId}/archive'], ['get', '/mappings'], ['put', '/mappings/{kind}/{key}'],
+  ['get', '/entries'], ['get', '/entries/{entryId}'],
 ] as const;
 
 const keysOf = (base: string) => PATHS.map(([method, path]) => `${method.toUpperCase()} ${`${base}${path}`.replace(/\{([^}]+)\}/g, ':$1')}`);
@@ -68,6 +73,22 @@ export interface GeneralLedgerRouteOptions extends GeneralLedgerOptions {
 
 const booksView = (books: GlBooks) => ({ status: books.status, homeCurrency: books.homeCurrency, template: books.template, activatedAt: books.activatedAt?.toISOString() ?? null });
 const accountView = ({ id, code, nameAr, nameEn, nameHe, type, parentId, form6111Code, systemRole, allowManual, archivedAt, version }: GlAccount) => ({ id, code, nameAr, nameEn, nameHe, type, parentId, form6111Code, systemRole, allowManual, archivedAt: archivedAt?.toISOString() ?? null, version });
+
+const SINCE_JOURNAL = ' MUT-1281 (epic MUT-1277). Additive since 1.525.0-mut1281.';
+function entrySummaryView(entry: GlEntryView, homeCurrency: string) {
+  const { id, fiscalYear, number, entryDate, kind, reversalOfId, reversedById, memo, actorType } = entry;
+  const total = entry.lines.reduce((sum, l) => sum + l.debitMinor, 0n);
+  const source = entry.sourceType && entry.sourceId ? { type: entry.sourceType, id: entry.sourceId } : null;
+  return { id, fiscalYear, number, entryDate, kind, source, documentId: entry.documentRef, reversalOfId, reversedById, memo, total: money(total, homeCurrency), homeCurrency, actorType, postedAt: entry.postedAt.toISOString() };
+}
+const money = (minor: bigint, currency: string) => formatMoney({ minor, currency: currency as Currency });
+const entryView = (entry: GlEntryView, homeCurrency: string) => ({
+  ...entrySummaryView(entry, homeCurrency),
+  lines: entry.lines.map(({ lineNo, accountId, debitMinor, creditMinor, originalMinor, originalCurrency, rate, rateSource, rateDate, customerId, vendorId, projectId, employeeId, paymentAccountId, memo }) => ({
+    lineNo, accountId, debit: debitMinor > 0n ? money(debitMinor, homeCurrency) : null, credit: creditMinor > 0n ? money(creditMinor, homeCurrency) : null,
+    originalAmount: money(originalMinor, originalCurrency), originalCurrency, rate, rateSource, rateDate, customerId, vendorId, projectId, employeeId, paymentAccountId, memo,
+  })),
+});
 
 export function generalLedgerRoutes(options: GeneralLedgerRouteOptions): OpenAPIHono<AppEnv> {
   const { store, baseStore } = options;
@@ -248,5 +269,51 @@ export function generalLedgerRoutes(options: GeneralLedgerRouteOptions): OpenAPI
         return c.json({ kind, key, accountId: mapping?.accountId ?? null, version: mapping?.version ?? 0 }, 200);
       },
     );
+
+    router.openapi(
+      createRoute({
+        method: 'get',
+        path: `${base}/entries`,
+        tags,
+        summary: `${whose} journal`,
+        description: `The journal entries, newest first. Entries are never edited: a correction is a reversal and a new entry.${SINCE_JOURNAL}`,
+        security: SECURITY,
+        request: { ...request({}), query: LedgerEntriesQuerySchema },
+        responses: { 200: jsonResponse('A page of entries', LedgerEntryListSchema), ...DOOR_ERRORS, 409: errorResponse('LEDGER_BUSINESS_ONLY, or CONFLICT with details.reason BOOKS_NOT_OPEN'), 422: errorResponse('VALIDATION_FAILED') },
+      }),
+      async (c) => {
+        const who = await actor(c, 'read');
+        const { limit, cursor, ...filter } = c.req.valid('query' as never) as z.infer<typeof LedgerEntriesQuerySchema>;
+        const homeCurrency = await homeCurrencyOf(who);
+        const page = await store.generalLedger.listEntries(who.organization.id, filter, { limit: parseLimit(limit), cursor: cursor ? decodeEntryCursor(cursor) : null });
+        return c.json({ items: page.items.map((e) => entrySummaryView(e, homeCurrency)), nextCursor: page.nextCursor ? encodeEntryCursor(page.nextCursor) : null }, 200);
+      },
+    );
+
+    router.openapi(
+      createRoute({
+        method: 'get',
+        path: `${base}/entries/{entryId}`,
+        tags,
+        summary: 'A journal entry with its lines',
+        description: `The entry, its lines and the record behind it.${SINCE_JOURNAL}`,
+        security: SECURITY,
+        request: request(LedgerEntryParamSchema.shape),
+        responses: { 200: jsonResponse('The entry', LedgerEntrySchema), ...DOOR_ERRORS, 409: errorResponse('LEDGER_BUSINESS_ONLY, or CONFLICT with details.reason BOOKS_NOT_OPEN'), 422: errorResponse('VALIDATION_FAILED') },
+      }),
+      async (c) => {
+        const who = await actor(c, 'read');
+        const homeCurrency = await homeCurrencyOf(who);
+        const entry = await store.generalLedger.getEntry(who.organization.id, LedgerEntryParamSchema.parse({ entryId: c.req.param('entryId') }).entryId);
+        if (!entry) throw new ApiError('NOT_FOUND', 'Entry not found');
+        return c.json(entryView(entry, homeCurrency), 200);
+      },
+    );
+  }
+
+  async function homeCurrencyOf(who: LedgerActor): Promise<string> {
+    const { books } = await readChart(store, who.organization.id);
+    if (!books) throw booksNotOpen();
+    return books.homeCurrency;
   }
 }

@@ -149,6 +149,10 @@ export const PURGE_PROFILE_TABLES = [
   // MUT-1164: the profile's accounting-export cards and card map (also ON DELETE CASCADE).
   'accounting_cards',
   'accounting_card_maps',
+  // MUT-1281: the journal, lines before entries (the purge sets app.gl_purge, or the triggers refuse), before the accounts they name.
+  'gl_lines',
+  'gl_entries',
+  'gl_entry_counters',
   // MUT-1280: the books' mappings, then the accounts they name, then the books row (also ON DELETE CASCADE).
   'gl_mappings',
   'gl_accounts',
@@ -441,6 +445,8 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'payslips.uploadedByUserId',
   // MUT-1406: who first gave a business profile's type; a plain id.
   'profile_tax_identities.answeredByUserId',
+  // MUT-1281: who posted a manual journal entry; a plain id.
+  'gl_entries.actorId',
   // MUT-1164: who last set a card; a plain id.
   'accounting_cards.updatedBy',
   // MUT-1599: who wrote an internal note on an issued document; a plain id (the note stays, without its author).

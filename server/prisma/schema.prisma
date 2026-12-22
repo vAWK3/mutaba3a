@@ -332,6 +332,9 @@ model Organization {
   glBooks GlBooks?
   glAccounts GlAccount[]
   glMappings GlMapping[]
+  glEntries GlEntry[]
+  glLines GlLine[]
+  glEntryCounters GlEntryCounter[]
   accountingCards            AccountingCard[]
   /// MUT-1407: each accountant's number, notes and identity-seen stamp for this profile.
   accountantClientRecords    AccountantClientRecord[]    @relation("ClientRecordProfile")
@@ -3711,6 +3714,7 @@ model GlAccount {
   archivedAt     DateTime?
   version        Int           @default(1)
   mappings       GlMapping[]
+  lines          GlLine[]
 
   @@unique([organizationId, code])
   @@map("gl_accounts")
@@ -3728,6 +3732,108 @@ model GlMapping {
 
   @@id([organizationId, kind, key])
   @@map("gl_mappings")
+}
+
+/// MUT-1281 (epic MUT-1277, ADR-564): one journal entry. INSERT-only: triggers refuse UPDATE and DELETE unless the profile
+/// purge sets `app.gl_purge`; a deferred trigger refuses an entry whose debits and credits differ (migration SQL).
+model GlEntry {
+  id             String       @id @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// The calendar year of entryDate; `number` is gap-free within it (gl_entry_counters).
+  fiscalYear     Int
+  number         Int
+  entryDate      String       @db.VarChar(10)
+  kind           GlEntryKind
+  /// The record behind it (general-ledger/journal.ts SOURCE_TYPES); no foreign key: the entry outlives the record.
+  sourceType     String?      @db.VarChar(32)
+  sourceId       String?      @db.Uuid
+  sourceVersion  Int?
+  /// `<type>:<id>:<n>`, the record's nth posting.
+  sourceKey      String?      @db.VarChar(96)
+  /// Digest of what the posting rule proposed: the same proposal posts nothing.
+  fingerprint    String?      @db.VarChar(64)
+  reversalOfId   String?      @unique @db.Uuid
+  reversalOf     GlEntry?     @relation("GlEntryReversal", fields: [reversalOfId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reversedBy     GlEntry?     @relation("GlEntryReversal")
+  /// The issued document behind it, when there is one (no FK).
+  documentRef    String?      @db.Uuid
+  memo           String?      @db.VarChar(500)
+  actorType      GlActorType
+  /// The person who posted a manual entry; a plain id (PURGE_UNKEYED_USER_COLUMNS).
+  actorId        String?      @db.Uuid
+  partnerEventId String?      @db.Uuid
+  postedAt       DateTime
+  lines          GlLine[]
+
+  @@unique([organizationId, fiscalYear, number])
+  @@unique([organizationId, sourceKey])
+  @@index([organizationId, entryDate, number])
+  /// A record's entries (its live one: SOURCE with no reversal).
+  @@index([organizationId, sourceType, sourceId])
+  @@map("gl_entries")
+}
+
+/// MUT-1281: one line. Exactly one of debit and credit is above zero (CHECK), in the books' home currency; the original
+/// amount, currency and rate stay beside it. `entryDate` repeats the entry's for the reports' index.
+model GlLine {
+  id               String       @id @db.Uuid
+  entryId          String       @db.Uuid
+  entry            GlEntry      @relation(fields: [entryId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  organizationId   String       @db.Uuid
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  entryDate        String       @db.VarChar(10)
+  lineNo           Int
+  accountId        String       @db.Uuid
+  account          GlAccount    @relation(fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  debitMinor       BigInt
+  creditMinor      BigInt
+  originalMinor    BigInt
+  originalCurrency String       @db.VarChar(3)
+  rate             Decimal      @db.Decimal(18, 8)
+  /// ECB | BOI | document | record | stale; null in the home currency.
+  rateSource       String?      @db.VarChar(16)
+  rateDate         String?      @db.VarChar(10)
+  customerId       String?      @db.Uuid
+  vendorId         String?      @db.Uuid
+  projectId        String?      @db.Uuid
+  employeeId       String?      @db.Uuid
+  paymentAccountId String?      @db.Uuid
+  branchKey        String?      @db.VarChar(64)
+  deviceKey        String?      @db.VarChar(64)
+  memo             String?      @db.VarChar(500)
+
+  @@unique([entryId, lineNo])
+  @@index([organizationId, accountId, entryDate])
+  @@index([accountId])
+  @@map("gl_lines")
+}
+
+/// MUT-1281: the last entry number per profile and fiscal year; its row's lock keeps the numbers gap-free.
+model GlEntryCounter {
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  fiscalYear     Int
+  next           Int
+
+  @@id([organizationId, fiscalYear])
+  @@map("gl_entry_counters")
+}
+
+enum GlEntryKind {
+  SOURCE
+  REVERSAL
+  MANUAL
+  OPENING
+  YEAR_CLOSE
+  PARTNER
+}
+
+enum GlActorType {
+  USER
+  ACCOUNTANT
+  SYSTEM
+  PARTNER
 }
 
 enum GlBooksStatus {

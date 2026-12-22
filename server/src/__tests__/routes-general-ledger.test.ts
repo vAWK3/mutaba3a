@@ -1,4 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { TestSources } from '../general-ledger/__tests__/test-posting.js';
+import { MemoryJournal } from '../repositories/memory-gl-journal.js';
 import { profileIdVault } from '../pii/sealed-id.js';
 import { memoryServerEvents } from '../analytics/server-events.js';
 import { runOpenBooks } from '../scripts/gl-open-books.js';
@@ -201,5 +204,35 @@ describe('accounts and mappings', () => {
     expect(await runOpenBooks(deps, { orgId: profileId, apply: true })).toBe(0);
     expect(lines.at(-1)).toContain('already open');
     expect(await runOpenBooks(deps, { orgId: owner.personalId, apply: true })).toBe(2);
+  });
+});
+
+/** MUT-1281: the journal's read routes, over entries a test rule posted. */
+describe('the journal', () => {
+  async function posted() {
+    const s = await setup();
+    const sources = new TestSources();
+    s.h.store.generalLedger.journal = new MemoryJournal(s.h.store.generalLedger, sources.posting);
+    const get = (path: string, who: Who = s.accountant) => call(s.h, who.auth, 'GET', `${client(s.profileId)}${path}`);
+    return { ...s, sources, get };
+  }
+
+  it('lists entries and reads one with its lines, for the accountant alone', async () => {
+    const { h, owner, profileId, accountant, sources, get } = await posted();
+    expect(await reasonOf(await get('/entries'))).toBe('BOOKS_NOT_OPEN');
+    await open(h, accountant, profileId);
+    const refs = ['2026-10-01', '2026-10-02'].map((date) => sources.set(sources.income(randomUUID()), { date, minor: 300n }));
+    await h.store.generalLedger.sync(profileId, refs, { at: h.now() });
+    const first = await read(await get('/entries?limit=1'));
+    expect(first.items).toMatchObject([{ number: 2, fiscalYear: 2026, entryDate: '2026-10-02', kind: 'SOURCE', source: { type: 'receivable', id: refs[1]!.id }, total: '3.00', homeCurrency: 'ILS', reversedById: null }]);
+    expect(first.items[0].lines).toBeUndefined();
+    const second = await read(await get(`/entries?limit=1&cursor=${first.nextCursor}`));
+    expect([second.items[0].number, second.nextCursor]).toEqual([1, null]);
+    expect((await read(await get('/entries?to=2026-10-01&sourceType=receivable&kind=SOURCE'))).items).toHaveLength(1);
+    const entry = await read(await get(`/entries/${first.items[0].id}`));
+    expect(entry.lines).toMatchObject([{ lineNo: 1, debit: '3.00', credit: null, originalAmount: '3.00', originalCurrency: 'ILS', rate: '1.00000000' }, { debit: null, credit: '2.00' }, { debit: null, credit: '1.00' }]);
+    expect((await get(`/entries/${randomUUID()}`)).status).toBe(404);
+    for (const bad of ['cursor=nope', 'kind=ODD', 'from=yesterday', 'limit=0']) expect((await get(`/entries?${bad}`)).status, bad).toBe(422);
+    expect(await codeOf(await get('/entries', owner))).toBe('LEDGER_ACCOUNTANT_ONLY');
   });
 });

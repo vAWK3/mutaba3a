@@ -9131,7 +9131,12 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly stepUp: MemoryStepUp = new MemoryStepUp((rows, at) => this.pushEvents(rows, at));
   /** MUT-1164: a business profile's accounting-export card map. */
   readonly accountingExport: MemoryAccountingExport = new MemoryAccountingExport();
-  readonly generalLedger: MemoryGeneralLedger = new MemoryGeneralLedger((id) => this.orgs.get(id)?.defaultCurrency ?? null);
+  readonly generalLedger: MemoryGeneralLedger = new MemoryGeneralLedger({
+    defaultCurrencyOf: (id) => this.orgs.get(id)?.defaultCurrency ?? null,
+    closeOf: (id) => ({ closedThroughMonth: this.orgs.get(id)?.closedThroughMonth ?? null, timezone: this.orgs.get(id)?.timezone ?? 'Asia/Jerusalem' }),
+    fxDaily: () => this.fxDailyRows.values(),
+    representativeRates: () => this.representativeRateRows.values(),
+  });
   readonly taxIdentities: MemoryTaxIdentities = new MemoryTaxIdentities({
     vatIdOf: (organizationId) => this.issuerMap.get(organizationId)?.vatId ?? null,
     mirror: (organizationId, legalName, dealerType, at) => {

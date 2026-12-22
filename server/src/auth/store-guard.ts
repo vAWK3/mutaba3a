@@ -1271,6 +1271,10 @@ export const STORE_ACCESS: StoreAccess = {
   generalLedger: {
     read: 'sessionOnly',
     change: 'sessionOnly',
+    listEntries: 'sessionOnly',
+    getEntry: 'sessionOnly',
+    // MUT-1281: the replay and books check only, on the store beneath the guard.
+    sync: 'operator',
   },
   // MUT-1407 (epic MUT-1400, ADR-474): an accountant's client numbers, notes and ranges. Session only; the routes check the
   // ACTIVE grant (clientReadable) before any call. markIdentitySeen is MUT-1410's.

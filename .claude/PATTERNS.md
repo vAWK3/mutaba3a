@@ -3254,3 +3254,6 @@ Every entity has at least one home (a page or drawer) where all of it is seen an
 
 ## Every mail template has a kind (MUT-2051, ADR-729)
 A new mail template is added to `TEMPLATE_IDS` and to `MAIL_KINDS` in `server/src/email/mail-kinds.ts` in the same change (the compiler refuses otherwise). Optional: its sender checks `mailWanted`, passes `unsubscribeHeaders(origin, optOut, pepper, userId)` and an `offLink` for `categoryOptOut`; the registry test checks the footer. Essential and internal mail carry neither.
+
+## Derived records follow by desired state, not by event (MUT-1281, ADR-564)
+When one record must follow another (a journal entry follows an income), write one pure rule from the record's current state to what should exist, keep a digest of the last result, and post the difference. Create, edit, delete and replay share that path, and running it twice changes nothing.

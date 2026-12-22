@@ -72711,6 +72711,190 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/clients/{profileId}/ledger/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A client’s journal
+         * @description The journal entries, newest first. Entries are never edited: a correction is a reversal and a new entry. MUT-1281 (epic MUT-1277). Additive since 1.525.0-mut1281.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    from?: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    to?: string;
+                    accountId?: string;
+                    sourceType?: "receivable" | "receivable_write_off" | "receivable_credit" | "bill" | "supplier_credit" | "expense" | "conversion" | "payment" | "bill_payment" | "refund" | "cheque";
+                    kind?: "SOURCE" | "REVERSAL" | "MANUAL" | "OPENING" | "YEAR_CLOSE" | "PARTNER";
+                    limit?: number;
+                    /** @description Opaque `nextCursor` from the previous page, with the same filters. */
+                    cursor?: string;
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page of entries */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerEntryList"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, or this is off on this server (GENERAL_LEDGER) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_BUSINESS_ONLY, or CONFLICT with details.reason BOOKS_NOT_OPEN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/ledger/entries/{entryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A journal entry with its lines
+         * @description The entry, its lines and the record behind it. MUT-1281 (epic MUT-1277). Additive since 1.525.0-mut1281.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    entryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The entry */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerEntry"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, or this is off on this server (GENERAL_LEDGER) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_BUSINESS_ONLY, or CONFLICT with details.reason BOOKS_NOT_OPEN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ledger/books": {
         parameters: {
             query?: never;
@@ -73442,6 +73626,187 @@ export interface paths {
                 };
             };
         };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ledger/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The selected profile’s journal
+         * @description The journal entries, newest first. Entries are never edited: a correction is a reversal and a new entry. MUT-1281 (epic MUT-1277). Additive since 1.525.0-mut1281.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    from?: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    to?: string;
+                    accountId?: string;
+                    sourceType?: "receivable" | "receivable_write_off" | "receivable_credit" | "bill" | "supplier_credit" | "expense" | "conversion" | "payment" | "bill_payment" | "refund" | "cheque";
+                    kind?: "SOURCE" | "REVERSAL" | "MANUAL" | "OPENING" | "YEAR_CLOSE" | "PARTNER";
+                    limit?: number;
+                    /** @description Opaque `nextCursor` from the previous page, with the same filters. */
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page of entries */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerEntryList"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, or this is off on this server (GENERAL_LEDGER) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_BUSINESS_ONLY, or CONFLICT with details.reason BOOKS_NOT_OPEN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ledger/entries/{entryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A journal entry with its lines
+         * @description The entry, its lines and the record behind it. MUT-1281 (epic MUT-1277). Additive since 1.525.0-mut1281.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    entryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The entry */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerEntry"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, or this is off on this server (GENERAL_LEDGER) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_BUSINESS_ONLY, or CONFLICT with details.reason BOOKS_NOT_OPEN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -95512,6 +95877,73 @@ export interface components {
              * @description Null removes the mapping.
              */
             accountId: string | null;
+        };
+        LedgerEntryList: {
+            items: components["schemas"]["LedgerEntrySummary"][];
+            nextCursor: string | null;
+        };
+        LedgerEntrySummary: {
+            /** Format: uuid */
+            id: string;
+            fiscalYear: number;
+            /** @description Gap-free within the fiscal year. */
+            number: number;
+            entryDate: string;
+            /** @enum {string} */
+            kind: "SOURCE" | "REVERSAL" | "MANUAL" | "OPENING" | "YEAR_CLOSE" | "PARTNER";
+            source: {
+                /** @description The record behind it: receivable, receivable_write_off, receivable_credit, bill, supplier_credit, expense, conversion, payment, bill_payment, refund, cheque. */
+                type: string;
+                /** Format: uuid */
+                id: string;
+            } | null;
+            /**
+             * Format: uuid
+             * @description The issued document behind it.
+             */
+            documentId: string | null;
+            /** Format: uuid */
+            reversalOfId: string | null;
+            /** Format: uuid */
+            reversedById: string | null;
+            memo: string | null;
+            /** @description Its debits (equal to its credits) in the home currency. */
+            total: string;
+            homeCurrency: string;
+            /** @enum {string} */
+            actorType: "USER" | "ACCOUNTANT" | "SYSTEM" | "PARTNER";
+            /** Format: date-time */
+            postedAt: string;
+        };
+        LedgerEntry: components["schemas"]["LedgerEntrySummary"] & {
+            lines: components["schemas"]["LedgerEntryLine"][];
+        };
+        LedgerEntryLine: {
+            lineNo: number;
+            /** Format: uuid */
+            accountId: string;
+            /** @description In the home currency; null on a credit line. */
+            debit: string | null;
+            /** @description In the home currency; null on a debit line. */
+            credit: string | null;
+            originalAmount: string;
+            originalCurrency: string;
+            /** @description Home currency per 1 of the original currency, 8 decimals. */
+            rate: string;
+            /** @description ECB, BOI, document (the issued document’s own rate), record (the value of the record it settles) or stale (no rate near the date). Null in the home currency. */
+            rateSource: string | null;
+            rateDate: string | null;
+            /** Format: uuid */
+            customerId: string | null;
+            /** Format: uuid */
+            vendorId: string | null;
+            /** Format: uuid */
+            projectId: string | null;
+            /** Format: uuid */
+            employeeId: string | null;
+            /** Format: uuid */
+            paymentAccountId: string | null;
+            memo: string | null;
         };
         ClientTaxIdentity: components["schemas"]["TaxIdentity"] & {
             /** @description Registration fields the client changed since you last opened this client (POST …/seen clears them), else since you took the client on. The trade name never marks; your own edits never do. */

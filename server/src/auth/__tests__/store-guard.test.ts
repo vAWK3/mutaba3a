@@ -265,6 +265,8 @@ describe('STORE_ACCESS', () => {
       'fxDaily.get',
       'fxDaily.put',
       // MUT-1232: the goals job's lookups of when people did things.
+      // MUT-1281: the ledger's replay and books check, beneath the guard.
+      'generalLedger.sync',
       'goalFacts.times',
       // MUT-593: the operator's per-firm Malafat switch.
       'inboundEmails.deleteExpiredGmailConfirmations',

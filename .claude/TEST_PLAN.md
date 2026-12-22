@@ -7149,3 +7149,6 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 
 ## General ledger: chart and mappings (MUT-1280)
 - `general-ledger/__tests__/templates.test.ts` (golden chart per business type), `chart.test.ts` (account and mapping rules, default accounts), `__tests__/routes-general-ledger.test.ts` (who may, open books, accounts, mappings, audit, currency lock, flag off, CLI), `repositories/__tests__/store-contract-general-ledger.ts` (memory and Postgres). API only; no release-qa flow until the portal screen (MUT-1285).
+
+## General ledger: journal and posting engine (MUT-1281)
+- `general-ledger/__tests__/fx.test.ts` (cross rates, BOI, stale), `repositories/__tests__/store-contract-gl-journal.ts` (memory and Postgres: post, reverse, re-post, closed month, currency and dependents, listing), `store-prisma-gl-journal.test.ts` (triggers, 20 parallel numbers with a rollback, one entry under a race, rollback on a closed month, purge), `routes-general-ledger.test.ts` (the journal routes).

@@ -1,4 +1,6 @@
 import { z } from '@hono/zod-openapi';
+import { IsoDateSchema } from '../schemas.js';
+import { ACTOR_TYPES, ENTRY_KINDS, SOURCE_TYPES } from './journal.js';
 import { ACCOUNT_TYPES, BOOKS_STATUSES, MAPPING_KINDS, SYSTEM_ROLES } from './records.js';
 
 /** MUT-1280 (epic MUT-1277): the chart's shapes. */
@@ -55,3 +57,57 @@ export const LedgerMappingParamSchema = z.object({
   kind: z.enum(MAPPING_KINDS).openapi({ param: { name: 'kind', in: 'path' } }),
   key: z.string().min(1).max(128).openapi({ param: { name: 'key', in: 'path' } }),
 });
+
+/** MUT-1281: the journal. */
+const dimension = z.string().uuid().nullable();
+export const LedgerEntryLineSchema = z
+  .object({
+    lineNo: z.number().int(),
+    accountId: z.string().uuid(),
+    debit: z.string().nullable().openapi({ description: 'In the home currency; null on a credit line.' }),
+    credit: z.string().nullable().openapi({ description: 'In the home currency; null on a debit line.' }),
+    originalAmount: z.string(),
+    originalCurrency: z.string(),
+    rate: z.string().openapi({ description: 'Home currency per 1 of the original currency, 8 decimals.' }),
+    rateSource: z.string().nullable().openapi({ description: 'ECB, BOI, document (the issued document’s own rate), record (the value of the record it settles) or stale (no rate near the date). Null in the home currency.' }),
+    rateDate: z.string().nullable(),
+    customerId: dimension,
+    vendorId: dimension,
+    projectId: dimension,
+    employeeId: dimension,
+    paymentAccountId: dimension,
+    memo: z.string().nullable(),
+  })
+  .openapi('LedgerEntryLine');
+
+export const LedgerEntrySummarySchema = z
+  .object({
+    id: z.string().uuid(),
+    fiscalYear: z.number().int(),
+    number: z.number().int().openapi({ description: 'Gap-free within the fiscal year.' }),
+    entryDate: z.string(),
+    kind: z.enum(ENTRY_KINDS),
+    source: z.object({ type: z.string().openapi({ description: `The record behind it: ${SOURCE_TYPES.join(', ')}.` }), id: z.string().uuid() }).nullable(),
+    documentId: z.string().uuid().nullable().openapi({ description: 'The issued document behind it.' }),
+    reversalOfId: z.string().uuid().nullable(),
+    reversedById: z.string().uuid().nullable(),
+    memo: z.string().nullable(),
+    total: z.string().openapi({ description: 'Its debits (equal to its credits) in the home currency.' }),
+    homeCurrency: z.string(),
+    actorType: z.enum(ACTOR_TYPES),
+    postedAt: z.string().datetime(),
+  })
+  .openapi('LedgerEntrySummary');
+export const LedgerEntrySchema = LedgerEntrySummarySchema.extend({ lines: z.array(LedgerEntryLineSchema) }).openapi('LedgerEntry');
+export const LedgerEntryListSchema = z.object({ items: z.array(LedgerEntrySummarySchema), nextCursor: z.string().nullable() }).openapi('LedgerEntryList');
+
+export const LedgerEntriesQuerySchema = z.object({
+  from: IsoDateSchema.optional(),
+  to: IsoDateSchema.optional(),
+  accountId: z.string().uuid().optional(),
+  sourceType: z.enum(SOURCE_TYPES).optional(),
+  kind: z.enum(ENTRY_KINDS).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+  cursor: z.string().max(80).optional().openapi({ description: 'Opaque `nextCursor` from the previous page, with the same filters.' }),
+});
+export const LedgerEntryParamSchema = z.object({ entryId: z.string().uuid().openapi({ param: { name: 'entryId', in: 'path' } }) });
