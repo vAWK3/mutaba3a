@@ -42,8 +42,8 @@ describe('Operator › Product news: draft, approve (MUT-1233)', () => {
     const op = await operator(h);
     const saved = await read(await put(h, op.token, MONTH, DRAFT));
     expect(saved).toMatchObject({ month: MONTH, status: 'DRAFT', problems: [], features: ['scan'] });
-    expect(saved.preview.ar.subject).toBe('פרסומת: قراءة الإيصالات تلقائيًا · كانون الأول 2026');
-    expect(saved.preview.en.subject).toBe('פרסומת: Receipts now read themselves · December 2026');
+    expect(saved.preview.ar.subject).toBe('قراءة الإيصالات تلقائيًا · كانون الأول 2026');
+    expect(saved.preview.en.subject).toBe('Receipts now read themselves · December 2026');
     expect(saved.preview.he).toBeNull();
     const list = await read(await get(h, '/v1/operator/product-news', op.token));
     expect(list).toMatchObject({ enabled: true, hebrew: false });
@@ -177,7 +177,7 @@ describe('the send (MUT-1233)', () => {
     await approved(h);
     await sendJob(h, { month: MONTH });
     const mail = newsMail(h).find((m) => m.to === p.email)!;
-    expect(mail.subject.startsWith('פרסומת')).toBe(true);
+    expect(mail.subject).not.toContain('פרסומת');
     expect(mail.html).toContain('Narabnd Studio Ltd');
     expect(mail.html).toMatch(/mail-off\?mail=product-news#/);
     expect(mail.headers?.['List-Unsubscribe']).toContain('mail=product-news');

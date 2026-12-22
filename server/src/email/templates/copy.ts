@@ -1684,8 +1684,6 @@ const cardFailedReminder: Copy<'card-failed-reminder'> = {
  * after a paid plan ended. The records are still there; the first month back costs the list price less the come-back
  * coupon's amount. Only the subject differs between the two stages.
  */
-/** Communications Law s.30A: an advertisement's subject opens with this word (Hebrew, whatever the mail's language). */
-export const ADVERTISEMENT_LABEL = 'פרסומת';
 /** Communications Law s.30A: an advertisement names its sender (name, address, contact) in the message; the come-back offer and the product news share it. */
 export const ADVERTISER_SENDER: Record<UserLocale, string> = {
   en: 'Sent by Narabnd Studio Ltd, Az-Zahra St. 18, Jerusalem, Israel. Contact: info@mtb3a.com.',
@@ -1700,7 +1698,7 @@ const comebackOffer: Copy<'comeback-offer'> = {
     const named = plan && plan !== 'freelancer' ? PLAN_NAMES_EN[plan] : null;
     const yearLine = firstYear !== null && listYear !== null ? ` Prefer a year? Your first year is ${money(firstYear)}, then ${money(listYear)}.` : '';
     return {
-      subject: `${ADVERTISEMENT_LABEL}: ${stage === 'day-30' ? 'Your MTB3A records are still here' : `Come back to MTB3A for ${first} your first month`}`,
+      subject: `${stage === 'day-30' ? 'Your MTB3A records are still here' : `Come back to MTB3A for ${first} your first month`}`,
       preheader: `Your first month back is ${first}, then ${month} a month.`,
       headline: 'Your records are still here',
       intro: [
@@ -1726,7 +1724,7 @@ const comebackOffer: Copy<'comeback-offer'> = {
     const named = plan && plan !== 'freelancer' ? PLAN_NAMES_AR[plan] : null;
     const yearLine = firstYear !== null && listYear !== null ? ` تفضّل الاشتراك السنوي؟ سنتك الأولى بـ ${money(firstYear)}، ثم ${money(listYear)}.` : '';
     return {
-      subject: `${ADVERTISEMENT_LABEL}: ${stage === 'day-30' ? 'سجلاتك في متابعة ما زالت هنا' : `عُد إلى متابعة بـ ${first} لشهرك الأول`}`,
+      subject: `${stage === 'day-30' ? 'سجلاتك في متابعة ما زالت هنا' : `عُد إلى متابعة بـ ${first} لشهرك الأول`}`,
       preheader: `شهرك الأول عند العودة بـ ${first}، ثم ${month} شهريًا.`,
       headline: 'سجلاتك ما زالت هنا',
       intro: [
@@ -1750,7 +1748,7 @@ const comebackOffer: Copy<'comeback-offer'> = {
     const named = plan && plan !== 'freelancer' ? PLAN_NAMES_HE[plan] : null;
     const yearLine = firstYear !== null && listYear !== null ? ` לתשלום שנתי: השנה הראשונה ב-${money(firstYear)}, לאחר מכן ${money(listYear)}.` : '';
     return {
-      subject: `${ADVERTISEMENT_LABEL}: ${stage === 'day-30' ? 'הרשומות שלכם ב-MTB3A עדיין כאן' : `חזרו ל-MTB3A ב-${first} לחודש הראשון`}`,
+      subject: `${stage === 'day-30' ? 'הרשומות שלכם ב-MTB3A עדיין כאן' : `חזרו ל-MTB3A ב-${first} לחודש הראשון`}`,
       preheader: `החודש הראשון בחזרה ב-${first}, לאחר מכן ${month} לחודש.`,
       headline: 'הרשומות שלכם עדיין כאן',
       intro: [
@@ -2528,8 +2526,7 @@ const moveNotice: Copy<'move-notice'> = {
 
 /**
  * MUT-1233 (epic MUT-1222): the monthly product news. The words are the operator's (approved per month in Operator › Product news);
- * the frame's own are here: the default headline, the opt-out and the advertiser's details. An advertisement (s.30A): the subject
- * opens with «פרסומת», the sender is named and the Unsubscribe link is the same as the come-back offer's. No tracking, no button.
+ * the frame's own are here: the default headline, the opt-out and the advertiser's details. No advertisement label in the subject (ADR-602, MUT-2050): the sender is named and the Unsubscribe link is the same as the come-back offer's. No tracking, no button.
  */
 const PRODUCT_NEWS_WORDS: Record<UserLocale, { title: string; optOut: { text: string; label: string; after: string } }> = {
   en: { title: 'What’s new in MTB3A', optOut: { text: "Don't want product news from MTB3A?", label: 'Unsubscribe.', after: 'Emails about your account still reach you.' } },
@@ -2541,7 +2538,7 @@ function productNewsBody(vars: TemplateVars['product-news'], locale: UserLocale)
   const words = PRODUCT_NEWS_WORDS[locale];
   const first = vars.paragraphs[0]?.map((part) => (typeof part === 'string' ? part : part.ltr)).join('') ?? '';
   return {
-    subject: `${ADVERTISEMENT_LABEL}: ${vars.subject} · ${monthName(vars.month, locale, true)}`,
+    subject: `${vars.subject} · ${monthName(vars.month, locale, true)}`,
     preheader: first.length > NEWS_PREHEADER_MAX ? `${first.slice(0, NEWS_PREHEADER_MAX - 1).trimEnd()}…` : first || vars.subject,
     headline: vars.headline ?? words.title,
     intro: vars.paragraphs.length > 0 ? vars.paragraphs : [[vars.subject]],

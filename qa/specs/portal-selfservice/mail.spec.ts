@@ -75,7 +75,7 @@ test('The Arabic signup mail is on brand, its pictures load from the portal, and
     await expect(page.getByRole('heading', { level: 1, name: 'أكمل إنشاء حسابك' })).toBeVisible();
   });
 
-  await step('Open a product-news mail sample: the advertisement label, the sender line, an unsubscribe link, no action button', async () => {
+  await step('Open a product-news mail sample: the sender line, an unsubscribe link, no action button', async () => {
     // MUT-1233: the same frame carries the monthly product news. Signing up only issued a setup link; the person (a recipient: ACTIVE) exists once /setup is finished, so finish it on the password screen the step above ends on, then the job reaches the address.
     await page.getByLabel('كلمة المرور الجديدة').fill(PASSWORD);
     await page.getByRole('checkbox', { name: /شروط الخدمة/ }).check();
@@ -86,7 +86,7 @@ test('The Arabic signup mail is on brand, its pictures load from the portal, and
     const run = await runNewsJob(month);
     expect(run.status).toBe('sent');
     const news = await mailTo(email, 'product-news');
-    expect(news.subject.startsWith('פרסומת')).toBe(true);
+    expect(news.subject).not.toContain('פרסומת');
     await page.setContent(news.html, { waitUntil: 'load' });
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.getByText('Narabnd Studio Ltd')).toBeVisible();

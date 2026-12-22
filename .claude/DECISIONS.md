@@ -11421,6 +11421,8 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 5. Measurement: tagged links logged server-side; a conversion is the feature used for the first time within 7 days. No open pixel and no holdout group yet. This overrides ADR-446's "no click tracking" for these mails (MUT-2052).
 6. MUT-2049 (a one-off effect read of the MUT-1852 mail) must run before 2027-01-12, because `email_deliveries` is deleted after 30 days.
 
+**Amendment 2026-12-22 (MUT-2050, Basel 2026-12-15: "remove it from all mails"):** *What changes:* ADR-446 d2 (product news is an advertisement whose subject starts «פרסומת: ») and ADR-279's come-back offer subject label. *What replaces it:* no mail subject carries «פרסומת» (a test renders every template in ar/en/he); the named sender block, the "this is a promotional email" footer line and the one-click Unsubscribe stay on both mails. *Why:* Basel, after a lawyer check (the §30A risk was flagged and accepted, see Status). *Date:* 2026-12-22. The privacy policy (landing ar/en) drops the sentences that said the subject is labelled.
+
 ## ADR-603: Income always opens on Documents, then split or filtered (overrides ADR-457 d7 and ADR-486 d2), 2026-12-15
 
 **Status:** Accepted (Basel, 2026-12-15, ADR review D6). Portal built (MUT-2073, 2026-12-18, no QA); phone not built.
@@ -12575,6 +12577,10 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 1. **Two layers, one rule.** The front-door Worker answers 404 for `/admin`, `/jobs` and `/openapi.json`; the API repeats it (`http/edge-closed.ts`) for any request that proves it came through the front door (valid front-door token), so it holds when the Worker is stale. Operators, Cloud Scheduler and Cloud Tasks call the run.app host without that token and are untouched. The run.app host itself stays open until MUT-2097 (WAF / run.app bypass).
 2. **Failed token tries are limited per client address**: 10 a minute across `X-Admin-Token` and `X-Job-Token` (shared limiter `adminBadToken`), 429 + Retry-After, on the direct host too. A good token is never counted.
 3. Operator step, never run by the builder: front-door `terraform apply`, then `server/scripts/check-edge-closed.sh` (before-release.md).
+
+### ADR-725 override (MUT-2326, 2026-12-22): the Collections review gate is met by the owner's approval
+- **Basel, 2026-12-22:** "Approved legal wording of collections, feature should be turned on in next release". Recorded as the owner's approval in `jurisdictions/il/collections.ts` (`reviewed`); no lawyer is named and no written confirmation is attached.
+- Replaces "stays off until a lawyer reviews". The gate stays: production refuses COLLECTIONS=true for any country whose pack has `reviewed.on` null. Rule values and wording are unchanged. Default level stays Reminders only (Basel, same day).
 
 ## ADR-728 (2026-12-22): A person who opens an account for someone else may record that person's yes to marketing email (MUT-2337, MUT-2375, epic MUT-2316; amends ADR-724)
 **Status.** Accepted (Basel, 2026-12-22: layouts A + C; technical decisions by the epic-ops planner and builder). Number re-checked at merge.

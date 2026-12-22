@@ -201,9 +201,9 @@ describe('Hebrew monthly summary and finish-signup (MUT-685 AC6)', () => {
     expect(mail.html).toContain('dir="rtl"');
   });
 
-  it('puts the advertisement label first in a Hebrew promotional subject and names the sender in Hebrew', () => {
+  it('names the sender in a Hebrew promotional mail and leaves the advertisement label out of its subject (MUT-2050)', () => {
     const mail = renderMail('comeback-offer', 'he', SAMPLE['comeback-offer'], FRAME);
-    expect(mail.subject.startsWith('פרסומת:')).toBe(true);
+    expect(mail.subject).not.toContain('פרסומת');
     expect(mail.text).toContain('Narabnd Studio Ltd');
   });
 });
