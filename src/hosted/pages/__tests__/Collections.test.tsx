@@ -49,7 +49,7 @@ const draft = {
   sequenceId: SEQUENCE,
 };
 
-function portal(options: { features?: string[]; level?: () => Response } = {}) {
+function portal(options: { features?: string[]; level?: () => Response; card?: unknown } = {}) {
   const person = me([profile({ writerOfRecord: null, owned: true, type: 'BUSINESS', access: { payments: 'read-write', expenses: 'read-write', capture: 'read-write' }, income: { received: true, owed: true, customer: 'required', owedNeedsMatter: false } })]);
   person.user.features = options.features ?? ['customer_reminders', 'collections'];
   const api = stubApi({
@@ -60,7 +60,7 @@ function portal(options: { features?: string[]; level?: () => Response } = {}) {
     [`GET /v1/customers/${C1}`]: () => ok(customer(C1, 'Al-Quds Bakery')),
     [`GET /v1/summaries/customers/${C1}`]: () => ok({ asOf: '2026-12-18', lastPaymentOn: null, currencies: [{ currency: 'ILS', outstanding: '1170.00', overdue: '1170.00', dueToday: '0.00', notYetDue: '0.00', unallocated: '0.00', status: 'OVERDUE', projects: [] }] }),
     'GET /v1/collections': (request) => ok({ items: request.url.searchParams.get('state') === 'active' ? [listItem] : [], nextCursor: null }),
-    [`GET /v1/customers/${C1}/collections`]: () => ok(collections()),
+    [`GET /v1/customers/${C1}/collections`]: () => ok(options.card ?? collections()),
     [`PUT /v1/customers/${C1}/collections/level`]: options.level ?? (() => ok({ customerId: C1, level: 'ESCALATE', levelSource: 'customer' })),
     [`POST /v1/customers/${C1}/reminders/draft`]: () => ok(draft),
     [`POST /v1/customers/${C1}/reminders`]: () => ok({ id: '11111111-1111-4111-8111-111111111111', remindedAt: '2026-12-22T09:00:00.000Z' }),
@@ -94,6 +94,41 @@ describe('To collect with collections', () => {
     expect(await screen.findByRole('button', { name: 'Remind Al-Quds Bakery' })).toBeInTheDocument();
     expect(screen.queryByTestId('collect-send')).not.toBeInTheDocument();
     expect(api.calls.some((c) => c.url.pathname.includes('collections'))).toBe(false);
+  });
+});
+
+describe('the chase card', () => {
+  const stage = (s: string) => ({ stage: s, on: '2026-12-10' });
+  const card = (sequence: Record<string, unknown> | null, over: Record<string, unknown> = {}, entryOver: Record<string, unknown> = {}) => {
+    const base = collections();
+    const entry = base.currencies[0]!;
+    return { ...base, ...over, currencies: [{ ...entry, sequence: sequence && { ...entry.sequence, ...sequence }, ...entryOver }] };
+  };
+  const open = async (response: unknown) => {
+    const { router } = portal({ card: response });
+    await router.navigate({ to: '.', search: { chase: `${C1}:ILS` } as never });
+    return screen.findByTestId('chase-card');
+  };
+
+  it.each([
+    ['not started', card(null), 'chase-start', 'Remind in steps'],
+    ['due', card({}), 'chase-send', 'Friendly reminder'],
+    ['upcoming', card({ nextStep: { stage: 'firm', dueOn: '2099-01-01', deadlineOn: null, due: false } }), null, 'From'],
+    ['paused', card({ state: 'PAUSED', pauseReason: 'DISPUTED', nextStep: null }), 'chase-resume', 'Paused · Disputes the amount'],
+    ['all sent', card({ nextStep: null, stepsSent: [stage('friendly'), stage('firm')] }), null, 'All steps sent'],
+    ['closed', card(null, {}, { case: { available: true, actedAt: '2026-12-20T09:00:00.000Z', checklist: [], evidence: [] } }), 'chase-reopen', 'File closed'],
+  ])('%s', async (_name, response, button, words) => {
+    const element = await open(response);
+    expect(element).toHaveTextContent(words);
+    if (button) expect(within(element).getByTestId(button)).toBeInTheDocument();
+    else expect(within(element).queryByTestId('chase-send')).not.toBeInTheDocument();
+  });
+
+  it('draws four nodes on Escalate and the level as plain words for someone who may not change it', async () => {
+    const element = await open({ ...collections('ESCALATE'), levelEditable: false });
+    expect(within(element).getByRole('img', { name: /Step 1 of 4/ })).toBeInTheDocument();
+    expect(within(element).queryByRole('radio')).not.toBeInTheDocument();
+    expect(element).toHaveTextContent('Escalate');
   });
 });
 

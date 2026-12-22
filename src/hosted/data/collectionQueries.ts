@@ -3,7 +3,7 @@ import { api, type CollectionLevel, type ContactAttemptRequest, type Currency, t
 import { profileKey } from '../session/me';
 import { homeReadKey } from './profileHomeQueries';
 import { putToSignedUrl } from './receiptUpload';
-import { runKey, type RunView } from './collectionRules';
+import { runKey, stagesOfLevel, type RunView } from './collectionRules';
 
 /**
  * MUT-2324 (epic MUT-2321): the portal's Collections hooks. A write refreshes what shows it: the customer's collections,
@@ -73,7 +73,19 @@ export function useSetLevel(profileId: string, customerId: string) {
     onMutate: async (level) => {
       await queryClient.cancelQueries({ queryKey: key });
       const before = queryClient.getQueryData<CustomerCollections>(key);
-      if (before) queryClient.setQueryData<CustomerCollections>(key, { ...before, level });
+      if (before) {
+        const stages = stagesOfLevel(level);
+        queryClient.setQueryData<CustomerCollections>(key, {
+          ...before,
+          level,
+          // The running track morphs with it; lowering hides the file (its evidence is kept by the server).
+          currencies: before.currencies.map((c) => ({
+            ...c,
+            sequence: c.sequence && { ...c.sequence, stages },
+            case: level === 'REMINDERS' ? { available: false } : c.case,
+          })),
+        });
+      }
       return { before };
     },
     onError: (_error, _level, context) => {

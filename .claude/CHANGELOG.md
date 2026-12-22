@@ -1,3 +1,6 @@
+## 2026-12-22 - Collections portal follow-up (MUT-2324)
+- Level change also morphs the track and hides the file at once; chase card state tests; the 13 glossary rows are in `docs/i18n/glossary.json` too.
+
 ## 2026-12-22 - Collections review gate met (MUT-2326, ADR-725 override)
 - Why: Basel approved the wording and asked for the feature in the next release.
 - `reviewed` set in `server/src/jurisdictions/il/collections.ts`; comments, config error and terraform descriptions updated; before-release.md has the switch-on order. `production.tfvars` and the `COLLECTIONS` default are unchanged.
