@@ -9641,6 +9641,8 @@ export class MemoryLedgerStore implements LedgerStore {
       // MUT-1059: the printed time stays on the server (and in the device's own snapshot); the records file never carried it,
       // exactly as Prisma's export column list leaves it out.
       if (field === 'exps') for (const [, row] of page.entries) delete (row as { occurredTime?: unknown }).occurredTime;
+      // MUT-1956: `privateSale` is in the file only when true (absent reads false), the same on both stores.
+      if (field === 'pays') for (const [, row] of page.entries) if (!(row as { privateSale?: boolean }).privateSale) delete (row as { privateSale?: boolean }).privateSale;
       return page as never;
     },
     inboxPage: async (userId, afterKey, limit) => pageOfMap(this.inbox, (_key, row) => row.userId === userId, afterKey, limit),

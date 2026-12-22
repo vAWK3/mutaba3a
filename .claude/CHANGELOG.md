@@ -4,6 +4,13 @@
 - Page and font editor: the margin boxes are placed by CSS areas in right-to-left, with no computed `dir`; `DIR_SITES` re-baselined.
 - Fixed: three server lint errors; three hardcoded `app.mtb3a.com` mentions.
 
+## 2026-12-22 - Server and portal (MUT-2334, MUT-1802): the rest of the green-main list
+
+- Billing gate: `PUT /v1/accountant/customers/:userId/marketing-email` is `open`, so a lapsed accountant can record a customer's answer (a consent is never a paid feature).
+- Records export: `privateSale` is in the file only when true, the same on the memory and Postgres stores (absent reads false).
+- Brand guard: Collections, Ways to pay, page layout and consent styles use tokens, the loaded weights and contrast-safe colour pairs; no guard changed.
+- Tests: TRUNCATE of `issued_documents` is asserted with CASCADE, so the immutability guard is what refuses it. Server README says `test:db` needs a UTC Postgres.
+
 ## 2026-12-22 - Server (MUT-2386, epic MUT-2025, ADR-730): the read behind "Show without document"
 - Why: Basel's decision: Income and Expenses stay document-first; a switch mixes undocumented records into the same list by date, each marked.
 - Server: `GET /v1/income/amounts` (documents + undocumented Owed and Received, each amount once, filters, paging, `count=only`); the income export follows `undocumented=with` and both exports add a mark column then. Expenses need no new read (pinned by test).

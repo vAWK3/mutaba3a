@@ -137,6 +137,9 @@ npm run smoke -- --url http://localhost:8787        # post-deploy checks, also r
 npm run db:migrate:status                         # pending migrations: local with DATABASE_URL, production through the Cloud SQL proxy with TF_STATE_BUCKET
 ```
 
+`test:db` needs a Postgres whose session time zone is UTC (CI's is). A local server that takes this Mac's zone
+moves timestamps by the offset (3 hours in Israel summer): start it with `-c timezone=UTC`.
+
 End-to-end, against a dev or staging database (both scripts create throwaway
 organizations, which are never deleted):
 

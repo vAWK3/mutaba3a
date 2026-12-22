@@ -111,6 +111,16 @@ describe('MUT-2375 the accountant adds a client', () => {
 });
 
 describe('MUT-2375 the accountant changes it while the account is unclaimed', () => {
+  it('MUT-2334: a lapsed accountant can still turn it off: a consent is never a paid feature', async () => {
+    const { h } = setup({ billingGate: true });
+    const accountant = await approved(h);
+    const c = await customer(h, accountant, { marketingEmail: true });
+    // A trial long over: every paid write of theirs is refused.
+    await h.store.billing.setTrialStart(accountant.userId, new Date(h.now().getTime() - 47 * 24 * 60 * 60 * 1000));
+    expect((await setChoice(h, accountant, c.userId, false)).status).toBe(200);
+    expect(await answerOf(h.store, c.userId)).toMatchObject({ choice: 'no', source: 'by_accountant' });
+  });
+
   it('AC3, AC5: on, off and on again; the row shows it (false when none); a repeat is not a change', async () => {
     const { h, events } = setup();
     const accountant = await approved(h);

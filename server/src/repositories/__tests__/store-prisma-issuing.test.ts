@@ -51,7 +51,9 @@ if (!url) {
     });
 
     it.each(['issued_documents', 'issued_document_lines', 'issued_document_copies', 'issued_document_counters', 'issued_document_originals'])('refuses TRUNCATE %s', async (table) => {
-      await expect(raw.$executeRawUnsafe(`TRUNCATE "${table}"`)).rejects.toThrow(/immutable|append-only/);
+      // `attachments` references issued_documents: without CASCADE Postgres refuses on the foreign key before the guard is asked.
+      const cascade = table === 'issued_documents' ? ' CASCADE' : '';
+      await expect(raw.$executeRawUnsafe(`TRUNCATE "${table}"${cascade}`)).rejects.toThrow(/immutable|append-only/);
     });
 
     it('MUT-711: a number issued before allocationSource reads as API; a source never stands without a number', async () => {
