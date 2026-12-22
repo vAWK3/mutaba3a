@@ -55,3 +55,16 @@ Its Income is still the Owed and Received lists, which show every entry already.
 - **To pay**: bills keep their rows and place. Undocumented expenses mix into the Paid rows by date.
 - Only for people who see these lists today: not submitters, not the accountant desk, not the client page.
 - **QA**: `portal.income-documents.show-without-document`, `portal.expenses-documents.show-without-document`, and scenarios added to the matching `ios.income` / `ios.expenses` features. Written with the build, run in the one QA pass before the release (Basel, 2026-12-19).
+- **Store text (MUT-2039 leftover, goes with MUT-2388's branch, not uploaded):** in the phone repo, line 6 of the ios and android descriptions says payment requests / طلبات دفع / דרישות תשלום; the glossary word is transaction invoices / فواتير صفقة / חשבוניות עסקה. Recheck the store length limits. The Hebrew release notes' "להנפקה" is "להפקה"; leave notes of a release that already shipped.
+
+## 3. Pick
+Basel picked **layout A** on 2026-12-22: the switch stands in the open beside the existing control (the State control on Income, the All / To pay / Paid tabs on Expenses), on its own line on a phone. B and C are not built.
+
+## 4. Wording leftovers in the apps (from the MUT-2039 check, 2026-12-22)
+The glossary replaced Owed / Open with To collect / To pay; these strings still have the old words. The help guides already use the new ones.
+- Cheque returned toasts. Portal (MUT-2387, `src/hosted/i18n/{en,ar,he}.json`, the cheque `bounce` / `return` toasts) and phone (MUT-2388, `chequeToastBounced`, `chequeToastReturned`): "owed again" / «مستحق من جديد» / «שוב בחוב» → to collect again / «للتحصيل من جديد» / «לגבייה שוב»; "Bill open again" / «الفاتورة مفتوحة من جديد» → "Bill to pay again" / «الفاتورة للدفع من جديد» / «החשבונית שוב לתשלום». Portal he `return` says «שוב לגבייה» for a bill you pay: wrong side, same fix.
+- Phone `issueSetupBody` (ar): «بيانات المنشأة» → «بيانات المصلحة».
+Check each against `docs/i18n/glossary.md` and run `npm run i18n:glossary`.
+
+## 5. Merging
+Basel, 2026-12-22: merge the MUT-2386, MUT-2387 and MUT-2388 branches into local `main` once their checks pass, before recorded QA. QA is owed before the next release (`qa-owed`). No deploy, no release.
