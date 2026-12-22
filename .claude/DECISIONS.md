@@ -12564,3 +12564,19 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 - **ADR-638 d3** (MUT-2120: "the default beats last-used on phone cold launch"). *Why:* the person returns to the profile they were working in. *What replaces it:* d3 above, last used first, then the default. *Date:* 2026-12-19. *By:* Basel. The portal and the server's `resolveLandingProfile` keep ADR-638's order.
 
 **Consequences.** Phone and iPad only; the portal keeps its chip (out of scope). The server change is the flag alone. Rolling back is turning the flag off: the per-page providers are still there.
+
+## ADR-727 (2026-12-22): Android passkeys are Barmajiyat passkeys, verified by the passkey service; MTB3A's legacy WebAuthn gets no Android origins (MUT-1917, MUT-1918; follows Basel's answer of 2026-12-13 and ADR-711 d8)
+
+**Context.** MUT-1917's first plan (2026-12-13) added `android:apk-key-hash` origins to MTB3A's own WebAuthn under RP ID `mtb3a.com`. Basel chose to wait for Barmajiyat Identity's passkey service (inbox `mut-1917-1213110648`, A). That service (`barmajiyat-platform/services/passkey`, RP ID `brmajiyat.com`) and the phone's native Barmajiyat door (BAR-55) now exist; Android ceremonies still fail because the service accepts only https origins and the apex `assetlinks.json` is a placeholder.
+
+**Decision.**
+1. Android passkeys run only on the passkey service (RP ID `brmajiyat.com`). `server/src/auth/webauthn.ts` (legacy `mtb3a.com`) gets no Android origins and the phone's legacy passkey stays iOS only, ending with the legacy path at R3.
+2. The service takes `PASSKEY_ANDROID_CERT_SHA256` (comma list of colon hex SHA-256 fingerprints, at most 4, validated at boot; unset = none) and accepts `android:apk-key-hash:<base64url>` for each, in addition to its web origins. Web origin rules and CORS are unchanged.
+3. `GET /v1/config` adds `androidPasskeys` (true when an Android origin is configured). No new route.
+4. The `passkey_ceremony` log line adds `client` (`web`, `android`, `ios`); still no uid, IP or user agent.
+5. `brmajiyat.com/.well-known/assetlinks.json` lists `com.barmajiyat.mutaba3a` with the Play app signing and upload key fingerprints, the same list as Terraform `android_cert_sha256`; a test keeps them equal. The debug key is never listed in production.
+6. The phone shows Barmajiyat passkey entry points on Android only when `passkeyDoor`, `androidPasskeys` and Credential Manager's `hasPasskeySupport` are all true; unknown `androidPasskeys` = hidden on Android. Cancel is silent, no credential falls back to email (MUT-1146), an RP-association fault is reported to Sentry and hides Android passkeys for the session. No new screens or copy.
+
+**Override log.** The 2026-12-13 plan comments on MUT-1917/MUT-1918 (mtb3a.com Android origins, `asset_statements` including `mtb3a.com`) are replaced by this ADR. *Why:* Basel's answer A and ADR-711 d8. *Date:* 2026-12-22. *By:* epic-ops planner (technical choice within Basel's answer).
+
+**Consequences.** Android passkeys go live only after Basel puts the fingerprints in (before-release.md "Android passkeys"); until then the builds ship dark. Design: `.claude/designs/mut-1917/plan.md`.
