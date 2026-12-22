@@ -25,4 +25,17 @@ export const IL_COLLECTIONS: CollectionsRules = {
     ],
   },
   reviewed: { by: null, on: null },
+  // MUT-2323: the collection file. Thresholds are placeholders for the lawyer (MUT-2326); the small-claims ceiling is
+  // 39,900 ILS from 2026-01-01 (research.md §4.1, gov.il). The pre-legal notice wants registered mail until the lawyer
+  // says WhatsApp or mail is enough (research.md §4.3).
+  case: {
+    minDaysOverdue: 60,
+    minAmount: { ILS: 50_000n },
+    minAttempts: 3,
+    prelegalNeedsPostalReceipt: true,
+    smallClaimsCeiling: [{ from: '2026-01-01', currency: 'ILS', minor: 3_990_000n }],
+    evidenceKinds: ['AGREEMENT', 'SERVICE_PROOF', 'CORRESPONDENCE', 'POSTAL_RECEIPT', 'OTHER'],
+    agreementSources: { feeAgreement: true, acceptedQuote: true },
+    serviceProofDocTypes: ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'DELIVERY_NOTE'],
+  },
 };

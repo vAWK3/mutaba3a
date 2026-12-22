@@ -10,7 +10,7 @@ import type { SupportRepository } from '../support/records.js';
 import type { BooksCheckWindow } from '../books-check/window.js';
 import type { AccountingExportRepository } from '../accounting-export/records.js';
 import type { TaxIdentityRepository } from '../tax-identity/records.js';
-import type { CollectionPolicyRepository, CollectionSequenceRepository, CollectionStage } from '../collections/records.js';
+import type { CaseEvidenceRepository, CollectionCaseRepository, CollectionPolicyRepository, CollectionSequenceRepository, CollectionStage } from '../collections/records.js';
 import type { ClientRecordRepository } from '../client-records/records.js';
 import type { ReceiptAiState } from '../receipts/ai/consent.js';
 import type { ConsentChoice, ConsentSource } from '../consent/rules.js';
@@ -4278,6 +4278,10 @@ export interface LedgerStore {
   collectionPolicies: CollectionPolicyRepository;
   /** MUT-2322: collection sequences, the owner's decisions per customer and currency (steps are computed from the reminder log). */
   collectionSequences: CollectionSequenceRepository;
+  /** MUT-2323: a collection file's decisions (act, dismiss, exported, noted ready); readiness is computed. */
+  collectionCases: CollectionCaseRepository;
+  /** MUT-2323: a customer's evidence files for a collection file, on the attachments pipeline (kind CASE_EVIDENCE). */
+  caseEvidence: CaseEvidenceRepository;
   /** MUT-2083 (ADR-631): the bell's reminder events and request read receipts. */
   notifications: NotificationRepository;
   /** MUT-1740 (ADR-513 d5): Malafat's brand pack for a firm it syncs. */

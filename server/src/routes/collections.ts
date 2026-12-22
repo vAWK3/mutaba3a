@@ -7,9 +7,18 @@ import { effectivePolicyOf, SPACING_MAX, STAGE_DEADLINE_MAX, STAGE_OFFSET_MAX, s
 import { COLLECTION_PAUSE_REASONS, COLLECTION_STAGES, type CollectionPolicyInput, type CollectionSequenceRecord } from '../collections/records.js';
 import { applyPatch, auditSequence, endSequence, oldestDueOf, sentStepsOf, viewOf, type ChangeContext, type SequenceView } from '../collections/sequences.js';
 import { stepOfSend } from '../collections/steps.js';
+import { CASE_ITEMS, caseOpenFor, type CaseView } from '../collections/case.js';
+import { caseViewOf, thresholdsOf } from '../collections/case-load.js';
+import { CASE_EVIDENCE_KINDS, type CaseEvidenceRecord } from '../collections/records.js';
+import { randomUUID } from 'node:crypto';
+import type { AttachmentStorage } from '../attachments/storage.js';
+import { verifyUploadedObject } from '../attachments/verify.js';
+import { checkPaperFile } from '../business-papers/papers.js';
+import { serializeFile, signedFile } from './business-papers.js';
+import type { AttachmentRecord } from '../repositories/ports.js';
 import { addDays, todayIn, type IsoDate } from '../dates.js';
 import { ApiError } from '../errors.js';
-import { formatMoney, type Currency } from '../money.js';
+import { formatMoney, isSupportedCurrency, parseMoney, type Currency } from '../money.js';
 import { decodeCursor, encodeCursor, parseLimit } from '../pagination.js';
 import { isOwner } from '../payment-accounts/transfer.js';
 import { canIssueOn, isBusinessProfile, notOwner } from '../personal-profile.js';
@@ -54,6 +63,10 @@ const PolicySchema = z
     stages: z.array(StageRuleSchema),
     minDaysBetweenSteps: z.number().int(),
     defaults: z.object({ stages: z.array(StageRuleSchema), minDaysBetweenSteps: z.number().int() }).openapi({ description: 'The country’s defaults, for Reset.' }),
+    case: z
+      .object({ minDaysOverdue: z.number().int(), minAmount: z.record(z.string(), z.string()), minAttempts: z.number().int(), defaults: z.object({ minDaysOverdue: z.number().int(), minAmount: z.record(z.string(), z.string()), minAttempts: z.number().int() }) })
+      .nullable()
+      .openapi({ description: 'MUT-2323: when a collection file is ready; null where the country has none.' }),
   })
   .openapi('CollectionPolicy');
 
@@ -62,6 +75,7 @@ const PutPolicySchema = z
     autoStart: z.boolean(),
     stages: z.array(StageRuleSchema).max(COLLECTION_STAGES.length).nullable().openapi({ description: 'In the order friendly, firm, final, prelegal (any may be left out), offsets rising. Null: the defaults.' }),
     minDaysBetweenSteps: z.number().int().min(1).max(SPACING_MAX).nullable().openapi({ description: 'Null: the default.' }),
+    case: z.lazy(() => CaseThresholdsSchema).optional().openapi({ description: 'MUT-2323: the collection file’s thresholds; absent: unchanged.' }),
   })
   .openapi('PutCollectionPolicyRequest');
 
@@ -104,6 +118,39 @@ const ContactSchema = z
   })
   .openapi('CollectionContact');
 
+const ChecklistItemSchema = z
+  .object({
+    item: z.enum(CASE_ITEMS).openapi({ description: 'agreement (signed, with the fees), service_proof (the work or goods were delivered), attempts (contacts at the minimum), prelegal (the pre-legal notice went out and its days passed).' }),
+    state: z.enum(['met', 'missing']),
+    source: z.enum(['agreement', 'quote', 'document', 'evidence', 'log']).nullable().openapi({ description: 'What met it: a fee agreement, an accepted quote, an issued document, attached evidence, the contact log.' }),
+  })
+  .openapi('CollectionFileChecklistItem');
+
+const EvidenceSchema = z
+  .object({
+    id: z.string().uuid(),
+    kind: z.enum(CASE_EVIDENCE_KINDS),
+    currency: CurrencySchema.nullable().openapi({ description: 'Null: for every currency.' }),
+    addedAt: z.string().datetime(),
+    file: z.object({ name: z.string(), mimeType: z.string(), sizeBytes: z.number().int(), ready: z.boolean().openapi({ description: 'Uploaded, scanned and clean: it counts and can be opened.' }) }),
+  })
+  .openapi('CollectionFileEvidence');
+
+const CaseSchema = z
+  .object({
+    available: z.boolean().openapi({ description: 'False where the profile’s country has no collection file; the other fields are then absent.' }),
+    ready: z.boolean().optional().openapi({ description: 'Days overdue, the amount and the contacts are at their minimums, and it is not dismissed. The checklist is shown, not required.' }),
+    daysOverdue: z.number().int().optional(),
+    attempts: z.number().int().optional(),
+    checklist: z.array(ChecklistItemSchema).optional(),
+    dismissedUntil: IsoDateSchema.nullable().optional(),
+    actedAt: z.string().datetime().nullable().optional().openapi({ description: 'The owner took it further (the sequence ended CASE). Reopen = start a new sequence.' }),
+    lastExportedAt: z.string().datetime().nullable().optional(),
+    smallClaimsCeiling: z.string().nullable().optional().openapi({ description: 'The small-claims ceiling in force today in this currency (data, shown only), or null.' }),
+    evidence: z.array(EvidenceSchema).optional().openapi({ description: 'Owners, co-owners, bookkeepers and accountants; absent for others.' }),
+  })
+  .openapi('CollectionFile');
+
 const CustomerCollectionsSchema = z
   .object({
     customerId: z.string().uuid(),
@@ -116,6 +163,7 @@ const CustomerCollectionsSchema = z
         sequence: SequenceSchema.nullable().openapi({ description: 'The open sequence (or one that ends on this read); null when there is none.' }),
         attempts: z.number().int().openapi({ description: 'Live contacts in this currency: every send and every logged contact.' }),
         contacts: z.array(ContactSchema).openapi({ description: 'The newest 20, newest first. Never the message.' }),
+        case: CaseSchema.openapi({ description: 'MUT-2323: the collection file for this customer in this currency.' }),
       }),
     ),
   })
@@ -134,6 +182,15 @@ const ListItemSchema = z
     promisedOn: IsoDateSchema.nullable(),
   })
   .openapi('CollectionListItem');
+
+/** MUT-2323: the policy's collection-file thresholds (null: the country's). */
+const CaseThresholdsSchema = z
+  .object({
+    minDaysOverdue: z.number().int().min(1).max(3650).nullable(),
+    minAmount: z.record(z.string(), z.string()).nullable().openapi({ description: 'Per currency, a decimal string; null: the country’s.' }),
+    minAttempts: z.number().int().min(0).max(50).nullable(),
+  })
+  .openapi('CollectionFileThresholdsInput');
 
 const ListSchema = z.object({ items: z.array(ListItemSchema), nextCursor: z.string().nullable() }).openapi('CollectionList');
 
@@ -158,7 +215,7 @@ const ContactAttemptSchema = z
 const ContactRecordedSchema = z.object({ id: z.string().uuid(), at: z.string().datetime(), stage: StageSchema.nullable(), sequence: SequenceSchema.nullable() }).openapi('ContactAttemptRecorded');
 
 const ListQuerySchema = z.object({
-  state: z.enum(['due', 'active', 'paused']).optional().openapi({ description: 'due: active with a step due today or earlier (the default); active; paused.' }),
+  state: z.enum(['due', 'active', 'paused', 'case_ready']).optional().openapi({ description: 'due: active with a step due today or earlier (the default); active; paused; case_ready (MUT-2323): an open collection whose file is ready and not taken further.' }),
   limit: z.coerce.number().int().optional(),
   cursor: z.string().optional(),
 });
@@ -166,7 +223,14 @@ const ListQuerySchema = z.object({
 export interface CollectionRouteOptions {
   store: LedgerStore;
   events: ServerEvents;
+  /** MUT-2323: where evidence files live; null: the evidence routes answer 503 ATTACHMENTS_NOT_CONFIGURED. */
+  storage?: AttachmentStorage | null;
+  uploadTtlSeconds?: number;
 }
+
+/** MUT-2323: how long a dismissed collection file stays off Home and the ready list, at most. */
+export const DISMISS_MAX_DAYS = 365;
+export const caseEvidenceStorageKey = (organizationId: string, fileId: string) => `org/${organizationId}/case-evidence/${fileId}`;
 
 type Auth = ReturnType<typeof sessionAuth>;
 
@@ -208,7 +272,16 @@ export function collectionRoutes(options: CollectionRouteOptions): OpenAPIHono<A
       stages: policy.stages.map((s) => ({ ...s })),
       minDaysBetweenSteps: policy.minDaysBetweenSteps,
       defaults: { stages: policy.rules.stages.map((s) => ({ ...s })), minDaysBetweenSteps: policy.rules.minDaysBetweenSteps },
+      case: policy.rules.case ? casePolicyOf(policy) : null,
     };
+  }
+
+  /** MUT-2323: the thresholds in force and the country's, amounts as decimal strings. */
+  function casePolicyOf(policy: EffectivePolicy) {
+    const rules = policy.rules.case!;
+    const decimals = (m: Readonly<Record<string, bigint>>) => Object.fromEntries(Object.entries(m).map(([cur, minor]) => [cur, formatMoney({ minor, currency: cur as Currency })]));
+    const t = thresholdsOf(rules, policy);
+    return { minDaysOverdue: t.minDaysOverdue, minAmount: decimals(t.minAmount), minAttempts: t.minAttempts, defaults: { minDaysOverdue: rules.minDaysOverdue, minAmount: decimals(rules.minAmount), minAttempts: rules.minAttempts } };
   }
 
   /** A view as the API reads it. An open sequence with nothing overdue reads as ended (PAID); the daily run records it. */
@@ -296,7 +369,15 @@ export function collectionRoutes(options: CollectionRouteOptions): OpenAPIHono<A
       const problem = body.stages ? stagesProblem(body.stages) : null;
       if (problem) throw new ApiError('VALIDATION_FAILED', problem, { reason: 'STAGES_INVALID', field: 'stages' });
       const keep = policy.record;
-      const input: CollectionPolicyInput = { autoStart: body.autoStart, stages: body.stages, minDaysBetweenSteps: body.minDaysBetweenSteps, caseMinDaysOverdue: keep?.caseMinDaysOverdue ?? null, caseMinAmount: keep?.caseMinAmount ?? null, caseMinAttempts: keep?.caseMinAttempts ?? null };
+      const caseIn = body.case;
+      const input: CollectionPolicyInput = {
+        autoStart: body.autoStart,
+        stages: body.stages,
+        minDaysBetweenSteps: body.minDaysBetweenSteps,
+        caseMinDaysOverdue: caseIn ? caseIn.minDaysOverdue : (keep?.caseMinDaysOverdue ?? null),
+        caseMinAmount: caseIn ? minorAmounts(caseIn.minAmount) : (keep?.caseMinAmount ?? null),
+        caseMinAttempts: caseIn ? caseIn.minAttempts : (keep?.caseMinAttempts ?? null),
+      };
       const result = await store.collectionPolicies.put({ organizationId: auth.organization.id, expectedVersion: expected, policy: input, userId: auth.user.id, at: c.get('now')() });
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'Not found');
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
@@ -324,11 +405,12 @@ export function collectionRoutes(options: CollectionRouteOptions): OpenAPIHono<A
       const { auth, policy } = await gate(c);
       const query = c.req.valid('query');
       const state = query.state ?? 'due';
-      const page = await store.collectionSequences.list(auth.organization.id, { states: state === 'paused' ? ['PAUSED'] : ['ACTIVE'] }, { limit: parseLimit(query.limit), cursor: query.cursor ? decodeCursor(query.cursor) : null });
+      const page = await store.collectionSequences.list(auth.organization.id, { states: state === 'paused' ? ['PAUSED'] : state === 'case_ready' ? ['ACTIVE', 'PAUSED'] : ['ACTIVE'] }, { limit: parseLimit(query.limit), cursor: query.cursor ? decodeCursor(query.cursor) : null });
       const now = c.get('now')();
       const steps = await store.customerReminders.stepsOf(auth.organization.id, page.items.map((q) => q.id));
       const views = await Promise.all(page.items.map((q) => viewOf(store, auth.organization, policy, q, now, steps.get(q.id) ?? [])));
-      const shown = views.filter((v) => v.overdue.length > 0 && (state !== 'due' || v.nextStep?.due === true));
+      const cases = state === 'case_ready' ? await Promise.all(views.map((v) => caseViewOf(store, auth.organization, policy, { customerId: v.sequence.customerId, currency: v.sequence.currency, now, overdue: v.overdue }))) : [];
+      const shown = views.filter((v, i) => v.overdue.length > 0 && (state === 'case_ready' ? caseOpenFor(cases[i] ?? null, v.sequence) : state !== 'due' || v.nextStep?.due === true));
       const customers = await Promise.all([...new Set(shown.map((v) => v.sequence.customerId))].map((id) => store.customers.getById(auth.organization.id, id)));
       const names = new Map(customers.flatMap((cu) => (cu ? [[cu.id, cu.name] as const] : [])));
       return c.json(
@@ -376,6 +458,8 @@ export function collectionRoutes(options: CollectionRouteOptions): OpenAPIHono<A
           const [items, log] = await Promise.all([overdueItemsOf(store, organization, customer.id, currency, now), store.customerReminders.logOf(organization.id, customer.id, currency)]);
           const sequence = open.find((q) => q.currency === currency) ?? null;
           const view = sequence ? await viewOf(store, organization, policy, sequence, now, log.filter((r) => r.sequenceId === sequence.id)) : null;
+          const fileView = await caseViewOf(store, organization, policy, { customerId: customer.id, currency, now, overdue: items, log });
+          const evidence = fileView && readsEvidence(auth) ? await store.caseEvidence.listOf(organization.id, customer.id, currency) : null;
           return {
             currency: currency as Currency,
             outstanding: formatMoney({ minor: items.reduce((sum, i) => sum + i.outstandingMinor, 0n), currency: currency as Currency }),
@@ -384,6 +468,7 @@ export function collectionRoutes(options: CollectionRouteOptions): OpenAPIHono<A
             sequence: view ? serializeView(view) : null,
             attempts: log.length,
             contacts: [...log].reverse().slice(0, 20).map(serializeContact),
+            case: serializeCase(fileView, currency, evidence),
           };
         }),
       );
@@ -507,7 +592,7 @@ export function collectionRoutes(options: CollectionRouteOptions): OpenAPIHono<A
       path: '/v1/customers/{customerId}/contact-attempts',
       tags: ['Collections'],
       summary: 'Log a call, a meeting or a letter with a late customer (MUT-2322)',
-      description: `One contact-log row (who, when, channel, currency; never what was said). While a step is due it counts as that step (or the one named in \`stage\`, which must be the next: 409 STAGE_NOT_NEXT). \`promisedOn\` pauses the active sequence until that day. Undo today’s through POST /v1/customer-reminders/{reminderId}/undo within 10 seconds. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers.`,
+      description: `One contact-log row (who, when, channel, currency; never what was said). Today’s contact, while a step is due, counts as that step (or the one named in \`stage\`, which must be the next: 409 STAGE_NOT_NEXT). \`promisedOn\` pauses the active sequence until that day. Undo today’s through POST /v1/customer-reminders/{reminderId}/undo within 10 seconds. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers.`,
       security: SESSION_ONLY,
       request: { params: CustomerIdParamSchema, body: jsonBody(ContactAttemptSchema) },
       responses: { 201: { description: 'Logged', content: { 'application/json': { schema: ContactRecordedSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
@@ -525,7 +610,8 @@ export function collectionRoutes(options: CollectionRouteOptions): OpenAPIHono<A
       const promisedOn = body.promisedOn === undefined ? null : checkedPromise('PROMISED', body.promisedOn, today);
       const items = await overdueItemsOf(store, organization, customer.id, body.currency, ctx.at);
       if (items.length === 0) throw new ApiError('CONFLICT', 'Nothing is overdue in this currency', { reason: 'NOTHING_OVERDUE' });
-      const step = await stepOfSend(store, organization, { customerId: customer.id, currency: body.currency, stage: body.stage ?? null, now: ctx.at });
+      // A back-dated contact is a record of the past: it is a step only when named (the spacing counts from today).
+      const step = body.stage || on === today ? await stepOfSend(store, organization, { customerId: customer.id, currency: body.currency, stage: body.stage ?? null, now: ctx.at }) : null;
       // A back-dated contact sits at noon of its day in the profile's zone (it can no longer be undone).
       const at = on === today ? ctx.at : new Date(startOfLocalDay(organization.timezone, on).getTime() + 12 * 3_600_000);
       const row = await store.customerReminders.record({
@@ -548,6 +634,237 @@ export function collectionRoutes(options: CollectionRouteOptions): OpenAPIHono<A
       const after = promisedOn !== null && open?.state === 'ACTIVE' ? await pause(ctx, open, 'PROMISED', promisedOn) : open;
       const view = after ? await viewOf(store, organization, policy, after, ctx.at) : null;
       return c.json({ id: row.id, at: row.remindedAt.toISOString(), stage: row.stage, sequence: view ? serializeView(view) : null }, 201);
+    },
+  );
+
+  // ---- MUT-2323: the collection file (code: "case") ---------------------------------------------------------------
+
+  /** Decimal strings per currency to minor units (422 AMOUNT_INVALID); null stays null. */
+  function minorAmounts(amounts: Record<string, string> | null): Record<string, string> | null {
+    if (amounts === null) return null;
+    return Object.fromEntries(
+      Object.entries(amounts).map(([currency, text]) => {
+        if (!isSupportedCurrency(currency)) throw new ApiError('VALIDATION_FAILED', 'Unknown currency', { reason: 'CURRENCY_UNSUPPORTED', field: `case.minAmount.${currency}` });
+        try {
+          const money = parseMoney(text, currency);
+          if (money.minor < 0n) throw new Error('negative');
+          return [currency, money.minor.toString()];
+        } catch {
+          throw new ApiError('VALIDATION_FAILED', 'Not an amount', { reason: 'AMOUNT_INVALID', field: `case.minAmount.${currency}` });
+        }
+      }),
+    );
+  }
+
+  /** Evidence (files with the customer's personal data): owners, co-owners, bookkeepers and accountants. */
+  function readsEvidence(auth: Auth): boolean {
+    return auth.access === 'accountant' || canIssueOn(auth.organization, auth.user.id, auth.membershipRole);
+  }
+
+  /** Owners and co-owners act, dismiss, and add or remove evidence. */
+  async function caseWriter(c: Context<AppEnv>) {
+    const g = await gate(c);
+    if (!isOwner(g.auth)) throw new ApiError('ROLE_NOT_PERMITTED', 'Only the profile’s owners act on a collection file', { action: 'collections.case', role: g.auth.firmRole ?? g.auth.membershipRole ?? 'ACCOUNTANT' });
+    if (!g.policy.rules.case) throw caseNotAvailable();
+    return g;
+  }
+
+  const caseNotAvailable = () => new ApiError('NOT_FOUND', 'There is no collection file in this profile’s country', { reason: 'CASE_NOT_AVAILABLE' });
+
+  function storage(): AttachmentStorage {
+    if (!options.storage) throw new ApiError('ATTACHMENTS_NOT_CONFIGURED', 'Attachments are not configured on this deployment (ATTACHMENTS_BUCKET)');
+    return options.storage;
+  }
+
+  function serializeEvidence(e: { evidence: CaseEvidenceRecord; file: AttachmentRecord }) {
+    return { id: e.evidence.id, kind: e.evidence.kind, currency: e.evidence.currency as Currency | null, addedAt: e.evidence.createdAt.toISOString(), file: serializeFile(e.file)! };
+  }
+
+  function serializeCase(view: CaseView | null, currency: string, evidence: Array<{ evidence: CaseEvidenceRecord; file: AttachmentRecord }> | null) {
+    if (!view) return { available: false };
+    return {
+      available: true,
+      ready: view.ready,
+      daysOverdue: view.daysOverdue,
+      attempts: view.attempts,
+      checklist: view.checklist,
+      dismissedUntil: view.dismissedUntil,
+      actedAt: view.actedAt?.toISOString() ?? null,
+      lastExportedAt: view.lastExportedAt?.toISOString() ?? null,
+      smallClaimsCeiling: view.smallClaimsCeilingMinor === null ? null : formatMoney({ minor: view.smallClaimsCeilingMinor, currency: currency as Currency }),
+      ...(evidence ? { evidence: evidence.map(serializeEvidence) } : {}),
+    };
+  }
+
+  async function caseBody(c: Context<AppEnv>, auth: Auth, policy: EffectivePolicy, customerId: string, currency: string) {
+    const view = await caseViewOf(store, auth.organization, policy, { customerId, currency, now: c.get('now')() });
+    return serializeCase(view, currency, readsEvidence(auth) ? await store.caseEvidence.listOf(auth.organization.id, customerId, currency) : null);
+  }
+
+  const caseAudit = (c: Context<AppEnv>, auth: Auth, action: string, entityId: string, metadata: Record<string, string | number>) =>
+    store.audit.append({ organizationId: auth.organization.id, actorType: 'USER', actorId: auth.user.id, action, entityType: 'collection_case', entityId, metadata, requestId: c.get('requestId') });
+
+  const caseResponses = { 200: { description: 'The collection file now', content: { 'application/json': { schema: CaseSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses };
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/customers/{customerId}/collections/{currency}/case/act',
+      tags: ['Collections'],
+      summary: 'Take a collection file further: chasing ends (MUT-2323)',
+      description: 'Records that the owner took it to a lawyer or the court; the open sequence ends (CASE). Reopen = start a new sequence. 409 NOTHING_OVERDUE. 404 CASE_NOT_AVAILABLE where the country has no collection file. Owners and co-owners (403 ROLE_NOT_PERMITTED).',
+      security: SESSION_ONLY,
+      request: { params: CurrencyParamSchema },
+      responses: caseResponses,
+    }),
+    async (c) => {
+      const { auth, policy } = await caseWriter(c);
+      const { customerId, currency } = c.req.valid('param');
+      const customer = await customerOf(auth.organization.id, customerId);
+      const ctx = changeCtx(c, auth);
+      if ((await overdueItemsOf(store, auth.organization, customer.id, currency, ctx.at)).length === 0) throw new ApiError('CONFLICT', 'Nothing is overdue in this currency', { reason: 'NOTHING_OVERDUE' });
+      const row = await store.collectionCases.set({ organizationId: auth.organization.id, customerId: customer.id, currency, patch: { actedAt: ctx.at, actedByUserId: auth.user.id, dismissedAt: null, dismissedUntil: null, dismissedByUserId: null }, at: ctx.at });
+      const open = (await store.collectionSequences.openOf(auth.organization.id, customer.id)).find((q) => q.currency === currency);
+      if (open) {
+        const steps = (await store.customerReminders.stepsOf(auth.organization.id, [open.id])).get(open.id) ?? [];
+        await endSequence(ctx, open, 'CASE', sentStepsOf(steps, auth.organization.timezone));
+      }
+      await caseAudit(c, auth, 'collections.case_acted', row.id, { currency });
+      events.emit('collection_case_acted', {});
+      return c.json(await caseBody(c, auth, policy, customer.id, currency), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/customers/{customerId}/collections/{currency}/case/dismiss',
+      tags: ['Collections'],
+      summary: 'Dismiss a collection file for some days (MUT-2323)',
+      description: `Off Home and the ready list until \`days\` from today (1–${DISMISS_MAX_DAYS}); it comes back on that day if still ready. Owners and co-owners.`,
+      security: SESSION_ONLY,
+      request: { params: CurrencyParamSchema, body: jsonBody(z.object({ days: z.number().int().min(1).max(DISMISS_MAX_DAYS) }).openapi('DismissCollectionFileRequest')) },
+      responses: caseResponses,
+    }),
+    async (c) => {
+      const { auth, policy } = await caseWriter(c);
+      const { customerId, currency } = c.req.valid('param');
+      const { days } = c.req.valid('json');
+      const customer = await customerOf(auth.organization.id, customerId);
+      const at = c.get('now')();
+      const row = await store.collectionCases.set({ organizationId: auth.organization.id, customerId: customer.id, currency, patch: { dismissedAt: at, dismissedUntil: addDays(todayIn(auth.organization.timezone, at), days), dismissedByUserId: auth.user.id }, at });
+      await caseAudit(c, auth, 'collections.case_dismissed', row.id, { currency, days });
+      events.emit('collection_case_dismissed', { days });
+      return c.json(await caseBody(c, auth, policy, customer.id, currency), 200);
+    },
+  );
+
+  const EvidenceParamSchema = CurrencyParamSchema.extend({ evidenceId: z.string().uuid() });
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/customers/{customerId}/collections/{currency}/case/evidence/upload',
+      tags: ['Collections'],
+      summary: 'Start an evidence file upload for a collection file (MUT-2323)',
+      description: 'PDF, JPEG, PNG or HEIC up to 15 MB. PUT the bytes to upload.url, then POST …/case/evidence/{evidenceId}/complete. `forAllCurrencies`: it counts in every currency (an agreement usually does). Private: never shared by a link. Owners and co-owners.',
+      security: SESSION_ONLY,
+      request: {
+        params: CurrencyParamSchema,
+        body: jsonBody(z.object({ kind: z.enum(CASE_EVIDENCE_KINDS), filename: z.string().min(1).max(200), mimeType: z.string().max(100), sizeBytes: z.number().int(), forAllCurrencies: z.boolean().optional() }).openapi('CollectionEvidenceUploadRequest')),
+      },
+      responses: {
+        201: { description: 'Started', content: { 'application/json': { schema: z.object({ evidenceId: z.string().uuid(), upload: z.object({ url: z.string(), method: z.literal('PUT'), headers: z.record(z.string(), z.string()), expiresAt: z.string().datetime() }) }).openapi('CollectionEvidenceUpload') } } },
+        ...notFoundResponse,
+        ...validationResponse,
+        ...errorResponses,
+      },
+    }),
+    async (c) => {
+      const { auth, policy } = await caseWriter(c);
+      const s = storage();
+      const { customerId, currency } = c.req.valid('param');
+      const body = c.req.valid('json');
+      const customer = await customerOf(auth.organization.id, customerId);
+      if (!policy.rules.case!.evidenceKinds.includes(body.kind)) throw new ApiError('VALIDATION_FAILED', 'This kind is not offered', { reason: 'EVIDENCE_KIND_UNSUPPORTED', field: 'kind' });
+      const check = checkPaperFile(body);
+      if (!check.ok) throw new ApiError('VALIDATION_FAILED', `Upload refused: ${check.reason}`, { reason: check.reason });
+      const now = c.get('now')();
+      const attachmentId = randomUUID();
+      const { evidence, file } = await store.caseEvidence.start({ id: randomUUID(), attachmentId, organizationId: auth.organization.id, customerId: customer.id, currency: body.forAllCurrencies ? null : currency, kind: body.kind, filename: body.filename, mimeType: body.mimeType, sizeBytes: body.sizeBytes, storageKey: caseEvidenceStorageKey(auth.organization.id, attachmentId), userId: auth.user.id, requestId: c.get('requestId') ?? null, at: now });
+      const upload = await s.signUpload(file.storageKey, { mimeType: file.mimeType, sizeBytes: file.sizeBytes, ttlSeconds: options.uploadTtlSeconds ?? 900, now });
+      return c.json({ evidenceId: evidence.id, upload: { url: upload.url, method: 'PUT' as const, headers: upload.headers, expiresAt: upload.expiresAt.toISOString() } }, 201);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}/complete',
+      tags: ['Collections'],
+      summary: 'Finish an evidence file upload (MUT-2323)',
+      description: 'Verifies the object (422 UPLOAD_INCOMPLETE or UPLOAD_MISMATCH, its first bytes against the declared type) and queues its scan; it counts once clean. Idempotent. Owners and co-owners.',
+      security: SESSION_ONLY,
+      request: { params: EvidenceParamSchema },
+      responses: { 200: { description: 'Uploaded', content: { 'application/json': { schema: EvidenceSchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { auth } = await caseWriter(c);
+      const { customerId, evidenceId } = c.req.valid('param');
+      const found = await store.caseEvidence.get(auth.organization.id, evidenceId);
+      if (!found || found.evidence.customerId !== customerId) throw new ApiError('NOT_FOUND', 'No such evidence');
+      if (found.file.status === 'READY') return c.json(serializeEvidence(found), 200);
+      const { generation } = await verifyUploadedObject(storage(), found.file);
+      const file = await store.caseEvidence.completeFile(auth.organization.id, evidenceId, c.get('now')(), generation);
+      if (!file) throw new ApiError('NOT_FOUND', 'No such evidence');
+      await caseAudit(c, auth, 'collections.evidence_added', found.evidence.id, { currency: found.evidence.currency ?? 'ALL', kind: found.evidence.kind });
+      events.emit('collection_evidence_added', { kind: found.evidence.kind.toLowerCase() });
+      return c.json(serializeEvidence({ evidence: found.evidence, file }), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'delete',
+      path: '/v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}',
+      tags: ['Collections'],
+      summary: 'Remove an evidence file (MUT-2323)',
+      description: 'It stops counting at once; the file is deleted after 30 days by the daily run. Owners and co-owners.',
+      security: SESSION_ONLY,
+      request: { params: EvidenceParamSchema },
+      responses: { 204: { description: 'Removed' }, ...notFoundResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { auth } = await caseWriter(c);
+      const { customerId, evidenceId } = c.req.valid('param');
+      const found = await store.caseEvidence.get(auth.organization.id, evidenceId);
+      if (!found || found.evidence.customerId !== customerId) throw new ApiError('NOT_FOUND', 'No such evidence');
+      await store.caseEvidence.remove({ organizationId: auth.organization.id, id: evidenceId, at: c.get('now')() });
+      await caseAudit(c, auth, 'collections.evidence_removed', evidenceId, { currency: found.evidence.currency ?? 'ALL', kind: found.evidence.kind });
+      return c.body(null, 204);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}/file',
+      tags: ['Collections'],
+      summary: 'Open an evidence file (MUT-2323)',
+      description: 'A signed link for 120 seconds, once scanned and clean (409 FILE_NOT_READY before). Owners, co-owners, bookkeepers and accountants.',
+      security: SESSION_ONLY,
+      middleware: [requireScope('customers:read')] as const,
+      request: { params: EvidenceParamSchema },
+      responses: { 200: { description: 'The link', content: { 'application/json': { schema: z.object({ url: z.string(), expiresAt: z.string().datetime() }).openapi('CollectionEvidenceDownload') } } }, ...notFoundResponse, ...conflictResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { auth, policy } = await gate(c);
+      if (!policy.rules.case) throw caseNotAvailable();
+      if (!readsEvidence(auth)) throw notOwner();
+      const { customerId, evidenceId } = c.req.valid('param');
+      const found = await store.caseEvidence.get(auth.organization.id, evidenceId);
+      if (!found || found.evidence.customerId !== customerId) throw new ApiError('NOT_FOUND', 'No such evidence');
+      return c.json(await signedFile(storage(), found.file, c.get('now')()), 200);
     },
   );
 

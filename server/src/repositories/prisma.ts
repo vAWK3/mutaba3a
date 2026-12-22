@@ -1,4 +1,5 @@
 import { PAYING_SUBSCRIPTION_STATUSES, sanitizeSiteAcquisition } from '../analytics/site-acquisition.js';
+import { prismaCaseEvidence, prismaCollectionCases } from './prisma-collection-cases.js';
 import { storageKey } from '../attachments/rules.js';
 import { assertExpenseRowWritable, assertExpensePatchWritable } from '../expenses/row-guard.js';
 import type { IsoDate } from '../dates.js';
@@ -7631,6 +7632,9 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly payroll = prismaPayroll(() => this.prisma);
   /** MUT-2012: business papers and their links. */
   readonly businessPapers = prismaBusinessPapers(() => this.prisma);
+  /** MUT-2323: collection files' decisions and their evidence. */
+  readonly collectionCases = prismaCollectionCases(() => this.prisma);
+  readonly caseEvidence = prismaCaseEvidence(() => this.prisma);
   /** MUT-2008: repeat schedules. */
   readonly repeatSchedules = prismaRepeatSchedules(() => this.prisma);
   /** MUT-1882 (ADR-543): the people directory, the same rows payroll's employees are. */
@@ -10689,7 +10693,7 @@ function toPilotEndNotice(row: Prisma.PilotEndNoticeGetPayload<object>): PilotEn
 
 /** MUT-992 (ADR-396): the attachment kinds the API serves; payroll's kinds share the table and are never these. */
 // MUT-2012: business papers' files share the table too.
-const API_FILE = { kind: { notIn: [...PAYROLL_FILE_KINDS, 'BUSINESS_PAPER'] } } satisfies Prisma.AttachmentWhereInput;
+const API_FILE = { kind: { notIn: [...PAYROLL_FILE_KINDS, 'BUSINESS_PAPER', 'CASE_EVIDENCE'] } } satisfies Prisma.AttachmentWhereInput;
 
 type AttachmentRow = Omit<AttachmentRecord, 'kind'> & { kind: string; employeeId?: string | null };
 

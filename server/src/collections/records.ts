@@ -1,5 +1,5 @@
 import type { IsoDate } from '../dates.js';
-import type { Page, PageRequest, UpdateResult } from '../repositories/ports.js';
+import type { AttachmentRecord, Page, PageRequest, UpdateResult } from '../repositories/ports.js';
 
 /**
  * MUT-2322 (epic MUT-2321): the stored side of Collections. A sequence holds only the owner's decisions (started,
@@ -101,4 +101,69 @@ export interface CollectionSequenceRepository {
   list(organizationId: string, filter: { states: readonly CollectionSequenceState[] }, page: PageRequest): Promise<Page<CollectionSequenceRecord>>;
   /** Every profile's open sequences, oldest first: the daily sweep. */
   listOpen(page: PageRequest): Promise<Page<CollectionSequenceRecord>>;
+}
+
+// ---- MUT-2323: the collection file (code: "case"): decisions and evidence ----------------------------------------
+
+/** The kinds of evidence a person attaches to a collection file (the jurisdiction pack lists which it offers). */
+export const CASE_EVIDENCE_KINDS = ['AGREEMENT', 'SERVICE_PROOF', 'CORRESPONDENCE', 'POSTAL_RECEIPT', 'OTHER'] as const;
+export type CaseEvidenceKind = (typeof CASE_EVIDENCE_KINDS)[number];
+
+/** A collection file's decisions only; whether it is ready is computed (case.ts), never stored. */
+export interface CollectionCaseRecord {
+  id: string;
+  organizationId: string;
+  customerId: string;
+  currency: string;
+  dismissedAt: Date | null;
+  /** The file's item stays off Home and the ready list until this day (exclusive of it: back on it). */
+  dismissedUntil: string | null;
+  dismissedByUserId: string | null;
+  /** The owner took it further (a lawyer, the court): the sequence ended CASE. */
+  actedAt: Date | null;
+  actedByUserId: string | null;
+  lastExportedAt: Date | null;
+  /** The daily run noted it ready once (`collection_case_ready`). */
+  readyNotedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type CollectionCasePatch = Partial<Pick<CollectionCaseRecord, 'dismissedAt' | 'dismissedUntil' | 'dismissedByUserId' | 'actedAt' | 'actedByUserId' | 'lastExportedAt' | 'readyNotedAt'>>;
+
+export interface CollectionCaseRepository {
+  get(organizationId: string, customerId: string, currency: string): Promise<CollectionCaseRecord | null>;
+  /** The profile's files (decisions), any customer. */
+  listOf(organizationId: string): Promise<CollectionCaseRecord[]>;
+  /** Creates the row on first use; `undefined` fields are left as they are. */
+  set(input: { organizationId: string; customerId: string; currency: string; patch: CollectionCasePatch; at: Date }): Promise<CollectionCaseRecord>;
+}
+
+export interface CaseEvidenceRecord {
+  id: string;
+  organizationId: string;
+  customerId: string;
+  /** Null: for the customer in every currency (an agreement usually is). */
+  currency: string | null;
+  kind: CaseEvidenceKind;
+  /** Its file: an attachment row of kind CASE_EVIDENCE (one evidence row per file). */
+  attachmentId: string;
+  createdAt: Date;
+  createdByUserId: string | null;
+  deletedAt: Date | null;
+}
+
+export interface CaseEvidenceRepository {
+  /** A CASE_EVIDENCE attachment in PENDING_UPLOAD and its evidence row, together. Never listed by /v1/attachments. */
+  start(input: { id: string; attachmentId: string; organizationId: string; customerId: string; currency: string | null; kind: CaseEvidenceKind; filename: string; mimeType: string; sizeBytes: number; storageKey: string; userId: string; requestId: string | null; at: Date }): Promise<{ evidence: CaseEvidenceRecord; file: AttachmentRecord }>;
+  /** A live evidence row of the profile, with its file. */
+  get(organizationId: string, id: string): Promise<{ evidence: CaseEvidenceRecord; file: AttachmentRecord } | null>;
+  /** PENDING_UPLOAD → READY, pinned to the verified generation (the scan reads it). Idempotent. */
+  completeFile(organizationId: string, id: string, at: Date, generation: string | null): Promise<AttachmentRecord | null>;
+  /** A customer's live evidence (with files), for one currency and for every currency (`currency` null rows), oldest first. */
+  listOf(organizationId: string, customerId: string, currency: string): Promise<Array<{ evidence: CaseEvidenceRecord; file: AttachmentRecord }>>;
+  /** Removes it (and soft-deletes its file); kept until `purgeOld`. Null when there is none. */
+  remove(input: { organizationId: string; id: string; at: Date }): Promise<CaseEvidenceRecord | null>;
+  /** Deletes rows removed before `before` and their files; answers the files' storage keys (the caller deletes the objects). */
+  purgeOld(before: Date): Promise<string[]>;
 }

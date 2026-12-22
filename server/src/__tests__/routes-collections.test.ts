@@ -152,17 +152,17 @@ describe('Collections: sequences (MUT-2322)', () => {
     await w.post(`${w.seq}/start`, {});
     await w.post(`${w.seq}/pause`, { reason: 'PROMISED', promisedOn: '2026-11-10' });
     const sweep = () => h.app.request('/jobs/v1/collections/sweep', { method: 'POST', headers: JOB });
-    expect(await read(await sweep())).toEqual({ ended: 0, resumed: 0, started: 0, failed: 0 });
+    expect(await read(await sweep())).toEqual({ ended: 0, resumed: 0, started: 0, casesReady: 0, evidencePurged: 0, failed: 0 });
     h.setNow(new Date('2026-11-11T09:00:00Z'));
-    expect(await read(await sweep())).toEqual({ ended: 0, resumed: 1, started: 0, failed: 0 });
-    expect(await read(await sweep())).toEqual({ ended: 0, resumed: 0, started: 0, failed: 0 });
+    expect(await read(await sweep())).toEqual({ ended: 0, resumed: 1, started: 0, casesReady: 0, evidencePurged: 0, failed: 0 });
+    expect(await read(await sweep())).toEqual({ ended: 0, resumed: 0, started: 0, casesReady: 0, evidencePurged: 0, failed: 0 });
     const resumed = (await read(await w.get(`/v1/customers/${w.customerId}/collections`))).currencies[0].sequence;
     expect(resumed).toMatchObject({ state: 'ACTIVE', anchorOn: '2026-11-10', promisedOn: null, nextStep: { stage: 'friendly', dueOn: '2026-11-13' } });
     // Nothing left owed (here written off; a payment or a credit reads the same): reads as ended at once, recorded by the run.
     const receivableId = (await read(await w.get('/v1/receivables?status=OPEN'))).items[0].id as string;
     expect((await w.post(`/v1/receivables/${receivableId}/write-off`, { reason: 'Settled outside' })).status).toBe(200);
     expect((await read(await w.get(`/v1/customers/${w.customerId}/collections`))).currencies).toEqual([expect.objectContaining({ overdueCount: 0, sequence: expect.objectContaining({ state: 'ENDED', endReason: 'PAID', endedAt: null }) })]);
-    expect(await read(await sweep())).toEqual({ ended: 1, resumed: 0, started: 0, failed: 0 });
+    expect(await read(await sweep())).toEqual({ ended: 1, resumed: 0, started: 0, casesReady: 0, evidencePurged: 0, failed: 0 });
     expect((await read(await w.get(`/v1/customers/${w.customerId}/collections`))).currencies).toEqual([]);
     expect(h.events.events.filter((e) => e.name === 'collection_sequence_ended').map((e) => e.properties)).toEqual([{ reason: 'paid', stage_reached: 'none' }]);
     expect(h.events.events.filter((e) => e.name === 'collection_sequence_resumed').map((e) => e.properties)).toEqual([{ by: 'promise_lapsed' }]);
@@ -175,7 +175,7 @@ describe('Collections: sequences (MUT-2322)', () => {
     await w.post(`${w.seq}/start`, {});
     await w.post(`/v1/customers/${w.customerId}/reminders`, { currency: 'ILS', channel: 'copy' });
     await h.store.customers.archive(w.profileId, w.customerId, h.now());
-    expect(await read(await h.app.request('/jobs/v1/collections/sweep', { method: 'POST', headers: JOB }))).toEqual({ ended: 1, resumed: 0, started: 0, failed: 0 });
+    expect(await read(await h.app.request('/jobs/v1/collections/sweep', { method: 'POST', headers: JOB }))).toEqual({ ended: 1, resumed: 0, started: 0, casesReady: 0, evidencePurged: 0, failed: 0 });
     expect(h.events.events.filter((e) => e.name === 'collection_sequence_ended').map((e) => e.properties)).toEqual([{ reason: 'customer_archived', stage_reached: 'friendly' }]);
   });
 

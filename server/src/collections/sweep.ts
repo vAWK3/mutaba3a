@@ -4,6 +4,9 @@ import { overdueItemsOf } from '../reminders/customer-reminder.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
 import { isBusinessProfile } from '../personal-profile.js';
 import { effectivePolicyOf } from './policy.js';
+import { caseOpenFor } from './case.js';
+import { caseViewOf } from './case-load.js';
+import type { AttachmentStorage } from '../attachments/storage.js';
 import type { CollectionSequenceRecord } from './records.js';
 import { applyPatch, auditSequence, endSequence, oldestDueOf, sentStepsOf, type ChangeContext } from './sequences.js';
 
@@ -18,14 +21,21 @@ export interface CollectionsSweepSummary {
   ended: number;
   resumed: number;
   started: number;
+  /** MUT-2323: collection files noted ready for the first time. */
+  casesReady: number;
+  /** MUT-2323: removed evidence files deleted after their 30 days. */
+  evidencePurged: number;
   failed: number;
 }
 
+/** MUT-2323: removed evidence is kept this long (the person may ask for it back), then deleted with its file. */
+export const EVIDENCE_KEEP_DAYS = 30;
+
 const PAGE = 200;
 
-export async function runCollectionsSweep(deps: { store: LedgerStore; events: ServerEvents; now: Date; onError?: (err: unknown) => void }): Promise<CollectionsSweepSummary> {
+export async function runCollectionsSweep(deps: { store: LedgerStore; events: ServerEvents; now: Date; storage?: Pick<AttachmentStorage, 'remove'> | null; onError?: (err: unknown) => void }): Promise<CollectionsSweepSummary> {
   const { store, events, now } = deps;
-  const summary: CollectionsSweepSummary = { ended: 0, resumed: 0, started: 0, failed: 0 };
+  const summary: CollectionsSweepSummary = { ended: 0, resumed: 0, started: 0, casesReady: 0, evidencePurged: 0, failed: 0 };
   const orgs = new Map<string, Organization | null>();
   const orgOf = async (id: string) => {
     if (!orgs.has(id)) orgs.set(id, await store.organizations.getById(id));
@@ -42,6 +52,7 @@ export async function runCollectionsSweep(deps: { store: LedgerStore; events: Se
         if (!organization) continue;
         const outcome = await sweepOne(store, events, ctxOf(organization), sequence);
         if (outcome) summary[outcome] += 1;
+        else if (await noteReady(store, events, ctxOf(organization), sequence)) summary.casesReady += 1;
       } catch (err) {
         summary.failed += 1;
         deps.onError?.(err);
@@ -60,7 +71,32 @@ export async function runCollectionsSweep(deps: { store: LedgerStore; events: Se
       deps.onError?.(err);
     }
   }
+  // MUT-2323: removed evidence past its days goes, with its file (the rows first: a lost object is only storage).
+  if (deps.storage) {
+    try {
+      for (const key of await store.caseEvidence.purgeOld(new Date(now.getTime() - EVIDENCE_KEEP_DAYS * 86_400_000))) {
+        await deps.storage.remove(key);
+        summary.evidencePurged += 1;
+      }
+    } catch (err) {
+      summary.failed += 1;
+      deps.onError?.(err);
+    }
+  }
   return summary;
+}
+
+/** MUT-2323: a still-open sequence whose file just became ready is noted once (`readyNotedAt`, `collection_case_ready`). */
+async function noteReady(store: LedgerStore, events: ServerEvents, ctx: ChangeContext, sequence: CollectionSequenceRecord): Promise<boolean> {
+  const policy = await effectivePolicyOf(store, ctx.organization.id);
+  if (!policy?.rules.case) return false;
+  const decision = await store.collectionCases.get(ctx.organization.id, sequence.customerId, sequence.currency);
+  if (decision?.readyNotedAt) return false;
+  const view = await caseViewOf(store, ctx.organization, policy, { customerId: sequence.customerId, currency: sequence.currency, now: ctx.at });
+  if (!caseOpenFor(view, sequence)) return false;
+  await store.collectionCases.set({ organizationId: ctx.organization.id, customerId: sequence.customerId, currency: sequence.currency, patch: { readyNotedAt: ctx.at }, at: ctx.at });
+  events.emit('collection_case_ready', {});
+  return true;
 }
 
 async function sweepOne(store: LedgerStore, events: ServerEvents, ctx: ChangeContext, sequence: CollectionSequenceRecord): Promise<'ended' | 'resumed' | null> {
