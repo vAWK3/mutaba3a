@@ -102,13 +102,15 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
     async (c) => {
       const { organization, apiKey } = keyAuth(c);
       const { members } = c.req.valid('json');
+      const now = c.get('now')();
       const integration = await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT');
       if (!integration || integration.status !== 'CONNECTED') throw new ApiError('CONFLICT', 'Bind this organization to its Malafat tenant first', { reason: 'NOT_CONNECTED' });
       const result = await store.externalIdentities.syncMembers({
         organizationId: organization.id,
         tenantId: integration.externalTenantId,
-        members,
-        at: c.get('now')(),
+        // MUT-2375: the time Malafat asked, never later than now.
+        members: members.map(({ marketingEmail: said, ...m }) => (said ? { ...m, marketingEmail: { on: said.on, askedAt: new Date(Math.min(new Date(said.askedAt).getTime(), now.getTime())), bySubject: said.bySubject } } : m)),
+        at: now,
         roleAudit: { actorType: 'API_KEY', actorId: apiKey.id, requestId: c.get('requestId') },
         audit: [
           {

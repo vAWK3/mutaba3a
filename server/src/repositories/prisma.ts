@@ -44,8 +44,8 @@ import type { ApproveIncomeInvoicesInput, ApproveIncomeInvoicesResult, ExternalE
 import { prismaBillingInvoices } from './prisma-billing-invoices.js';
 import { prismaBooksCheck } from './prisma-books-check.js';
 import { booksCheckWindowOf as parseBooksCheckWindow, type BooksCheckWindow } from '../books-check/window.js';
-import { prismaConsents, recordConsentChangeTx } from './prisma-consents.js';
-import { signupConsentOf } from '../consent/marketing-email.js';
+import { prismaConsents, recordConsentChangeTx, toConsentAnswer } from './prisma-consents.js';
+import { deskMarketingEmail, MARKETING_EMAIL_ID, signupConsentOf } from '../consent/marketing-email.js';
 import { prismaClientRecords } from './prisma-client-records.js';
 import { prismaStepUp } from './prisma-step-up.js';
 import { prismaBrandPacks } from './prisma-brand-packs.js';
@@ -306,6 +306,7 @@ import type {
   UserFeatureRecord,
   OAuthAuthorizationRequestRecord,
   ExternalIdentityRecord,
+  HeldMarketingEmail,
   MalafatSignInFacts,
   MalafatSignInOutcome,
   MalafatSignInRecord,
@@ -769,6 +770,8 @@ export class PrismaLedgerStore implements LedgerStore {
           if (input.setupLink) {
             await tx.accountSetupToken.create({ data: { userId: created.user.id, ...input.setupLink, createdAt: input.at } });
           }
+          // MUT-2375: what whoever opens the account recorded about marketing_email, with the account.
+          if (input.consentChange) await recordConsentChangeTx(tx, { userId: created.user.id, ...input.consentChange });
           return created;
         }),
       ),
@@ -2162,6 +2165,8 @@ export class PrismaLedgerStore implements LedgerStore {
                 data: { id: t.id, userId: user.id, organizationId: null, tier: t.tier, reason: t.reason, expiresAt: t.expiresAt, grantedBy: 'accountant', createdAt: input.at, cohort: t.cohort, referredByUserId: t.referredByUserId, givenByUserId: input.accountantUserId },
               });
             }
+            // MUT-2375 (ADR-728): the marketing_email yes the accountant recorded, with the account.
+            if (input.consentChange) await recordConsentChangeTx(tx, { userId: user.id, ...input.consentChange });
             await tx.auditEvent.createMany({ data: auditRows(audit, input.at) });
             return { kind: 'created', user, personalOrganization, organization, grant };
           }),
@@ -2252,6 +2257,16 @@ export class PrismaLedgerStore implements LedgerStore {
         throw err;
       }
     },
+    recordConsent: ({ accountantUserId, customerUserId, change }) =>
+      this.prisma.$transaction(async (tx) => {
+        // The customer's row lock: their claim (the redeem updates this row) and this change are applied one after the other.
+        const [person] = await tx.$queryRaw<Array<{ passwordHash: string | null; provisionedByUserId: string | null }>>`SELECT "passwordHash", "provisionedByUserId" FROM "users" WHERE "id" = ${customerUserId}::uuid FOR UPDATE`;
+        if (!person || person.provisionedByUserId !== accountantUserId) return { kind: 'not_found' as const };
+        if (!(await tx.accountantGrant.findFirst({ where: { accountantUserId, status: 'ACTIVE', organization: { ownerUserId: customerUserId } }, select: { id: true } }))) return { kind: 'not_found' as const };
+        if (person.passwordHash !== null) return { kind: 'claimed' as const };
+        const { answer, changed } = await recordConsentChangeTx(tx, { userId: customerUserId, ...change });
+        return { kind: 'recorded' as const, marketingEmail: deskMarketingEmail(answer, false), changed };
+      }),
     failClaimCode: async (tokenDigest) => {
       const rows = await this.prisma.$queryRaw<Array<{ claimCodeAttempts: number }>>`
         UPDATE "account_setup_tokens" SET "claimCodeAttempts" = "claimCodeAttempts" + 1
@@ -2320,7 +2335,8 @@ export class PrismaLedgerStore implements LedgerStore {
       });
       if (rows.length === 0) return [];
       const ids = rows.map((r) => r.id);
-      const [grants, links] = await Promise.all([
+      const [consents, grants, links] = await Promise.all([
+        this.prisma.consentAnswer.findMany({ where: { userId: { in: ids }, consentId: MARKETING_EMAIL_ID } }),
         this.prisma.accountantGrant.findMany({ where: { accountantUserId, status: 'ACTIVE', organization: { ownerUserId: { in: ids } } }, select: { createdAt: true, organization: { select: { id: true, name: true, ownerUserId: true } } }, orderBy: { createdAt: 'asc' } }),
         this.prisma.accountSetupToken.findMany({ where: { userId: { in: ids } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }),
       ]);
@@ -2337,6 +2353,7 @@ export class PrismaLedgerStore implements LedgerStore {
             locale: r.locale as UserLocale,
             provisionedAt: r.provisionedAt,
             claimed: r.passwordHash !== null,
+            marketingEmail: deskMarketingEmail(mapNullable(consents.find((a) => a.userId === r.id) ?? null, toConsentAnswer), r.passwordHash !== null),
             profile: org ? { id: org.id, name: org.name } : null,
             link: newest
               ? {
@@ -4345,8 +4362,9 @@ export class PrismaLedgerStore implements LedgerStore {
             else if (seat.malafatRole !== m.role) result.changed++;
             const row = await tx.externalIdentity.upsert({
               where: { provider_tenantId_subject: { provider: 'MALAFAT', tenantId, subject: m.subject } },
-              create: { provider: 'MALAFAT', tenantId, subject: m.subject, organizationId, email: m.email, malafatRole: m.role, createdAt: at, updatedAt: at },
-              update: { email: m.email, malafatRole: m.role, organizationId, removedAt: null, updatedAt: at },
+              create: { provider: 'MALAFAT', tenantId, subject: m.subject, organizationId, email: m.email, malafatRole: m.role, createdAt: at, updatedAt: at, ...heldMarketingColumns(m.marketingEmail) },
+              // MUT-2375: held for a pending seat only; absent leaves what is held.
+              update: { email: m.email, malafatRole: m.role, organizationId, removedAt: null, updatedAt: at, ...(seat?.userId ? {} : heldMarketingColumns(m.marketingEmail)) },
             });
             if (row.userId) {
               const role = membershipRoleOf(m.role);
@@ -4357,7 +4375,7 @@ export class PrismaLedgerStore implements LedgerStore {
           }
           for (const seat of existing.values()) {
             if (seat.removedAt || listed.has(seat.subject)) continue;
-            await tx.externalIdentity.update({ where: { id: seat.id }, data: { removedAt: at, updatedAt: at } });
+            await tx.externalIdentity.update({ where: { id: seat.id }, data: { removedAt: at, updatedAt: at, ...NO_HELD_MARKETING } });
             result.removed++;
             if (seat.userId) {
               await tx.membership.deleteMany({ where: { userId: seat.userId, organizationId } });
@@ -4378,7 +4396,7 @@ export class PrismaLedgerStore implements LedgerStore {
       translate(() =>
         this.prisma.$transaction(async (tx) => {
           // D7: the conditional update is the claim; a second first sign-in finds userId set and changes nothing.
-          const { count } = await tx.externalIdentity.updateMany({ where: { provider, tenantId, subject, userId: null, removedAt: null }, data: { userId, linkedAt: at, updatedAt: at } });
+          const { count } = await tx.externalIdentity.updateMany({ where: { provider, tenantId, subject, userId: null, removedAt: null }, data: { userId, linkedAt: at, updatedAt: at, ...NO_HELD_MARKETING } });
           const row = await tx.externalIdentity.findUnique({ where: { provider_tenantId_subject: { provider, tenantId, subject } } });
           if (count === 0 || !row) return { claimed: false, identity: mapNullable(row, toExternalIdentity) };
           // A link with no firm (the tenant isn't bound to MTB3A) makes no membership.
@@ -4396,7 +4414,7 @@ export class PrismaLedgerStore implements LedgerStore {
         let row;
         if (seat) {
           // The claim is conditional, so a second consent racing this one finds it linked and reads 'elsewhere' or 'linked'.
-          const { count } = await tx.externalIdentity.updateMany({ where: { id: seat.id, userId: null }, data: { userId: input.userId, linkedAt: input.at, updatedAt: input.at } });
+          const { count } = await tx.externalIdentity.updateMany({ where: { id: seat.id, userId: null }, data: { userId: input.userId, linkedAt: input.at, updatedAt: input.at, ...NO_HELD_MARKETING } });
           row = await tx.externalIdentity.findUniqueOrThrow({ where });
           if (count === 0) return row.userId === input.userId ? { kind: 'linked' as const, identity: toExternalIdentity(row) } : { kind: 'elsewhere' as const };
           if (row.organizationId && !row.removedAt) await upsertSeatMembershipInTx(tx, input.userId, row.organizationId, membershipRoleOf(row.malafatRole as MalafatRole), input.at);
@@ -9402,8 +9420,15 @@ function toMalafatSignIn(row: Prisma.MalafatSignInGetPayload<object>): MalafatSi
 }
 
 function toExternalIdentity(row: Prisma.ExternalIdentityGetPayload<object>): ExternalIdentityRecord {
-  return { ...row, malafatRole: row.malafatRole as MalafatRole };
+  const { marketingEmailOn: on, marketingEmailAskedAt: askedAt, marketingEmailBySubject: bySubject, ...seat } = row;
+  return { ...seat, malafatRole: seat.malafatRole as MalafatRole, marketingEmail: on !== null && askedAt && bySubject ? { on, askedAt, bySubject } : null };
 }
+
+/** MUT-2375: the held marketing choice of a pending Malafat seat; absent = the columns are left alone. */
+function heldMarketingColumns(held: HeldMarketingEmail | undefined) {
+  return held ? { marketingEmailOn: held.on, marketingEmailAskedAt: held.askedAt, marketingEmailBySubject: held.bySubject } : {};
+}
+const NO_HELD_MARKETING = { marketingEmailOn: null, marketingEmailAskedAt: null, marketingEmailBySubject: null } as const;
 
 function oauthTokenRows(grantId: string, tokens: readonly OAuthTokenInput[], at: Date): Prisma.OAuthTokenCreateManyInput[] {
   return tokens.map((t) => ({ id: t.id, tokenDigest: t.digest, grantId, kind: t.kind, createdAt: at, expiresAt: t.expiresAt }));
