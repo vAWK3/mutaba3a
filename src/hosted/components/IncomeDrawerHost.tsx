@@ -1,4 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
+import { useState } from 'react';
+import { useLanguage } from '../../lib/i18n/core';
+import { AttachExternalInvoiceDrawer } from './AttachExternalInvoiceDrawer';
 import { useOfferIssue } from './IssueOffer';
 import { useNavigate } from '@tanstack/react-router';
 import type { Currency, HostedProfile, SettleReceivableResponse, UndocumentedAmount } from '../api/client';
@@ -84,6 +87,8 @@ export interface IncomeDrawerHostProps {
  * drawers (eng review: precedence). A drawer the gate doesn't offer here renders nothing.
  */
 export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, onOpen, onSeePayments, settleCurrencies = [], officeView = false, onIncomeSaved, documentFor }: IncomeDrawerHostProps) {
+  const { t } = useLanguage();
+  const [attaching, setAttaching] = useState<UndocumentedAmount | null>(null);
   // MUT-361: a read-only profile opens none of these (a link included); the page offers none either.
   const writable = useWritableFor(profile);
   const { kinds, canSettle } = incomeAffordancesFor(profile, writable);
@@ -145,6 +150,7 @@ export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, 
   const redateTarget = drawer.income && redate.owed ? { kind: 'owed' as const, id: drawer.income } : drawer.payment && redate.payments ? { kind: 'payment' as const, id: drawer.payment } : null;
   if (redateTarget) {
     return (
+      <>
       <RedateDrawer
         // One drawer state per record: a date typed for one row never carries to another.
         key={`${redateTarget.kind}:${redateTarget.id}`}
@@ -158,8 +164,18 @@ export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, 
         onClose={onClose}
         onOpenPayment={(paymentId) => onOpen({ payment: paymentId })}
         onSeePayments={seePayments}
-        documentAction={documentFor && documentFor.id === redateTarget.id ? <EntryDocumentAction profile={profile} entry={documentFor} onIssuing={onClose} /> : undefined}
+        documentAction={documentFor && documentFor.id === redateTarget.id ? <EntryDocumentAction profile={profile} entry={documentFor} onIssuing={onClose} onAttach={() => setAttaching(documentFor)} /> : undefined}
       />
+      {/* Beside the record's drawer, never inside it: its form's submit would reach the record's form. */}
+      {attaching?.id === redateTarget.id && (
+        <AttachExternalInvoiceDrawer
+          profile={profile}
+          entry={{ kind: attaching.source === 'owed' ? 'OWED' : 'RECEIVED', id: attaching.id, client: attaching.client ?? t('hosted.documentsDue.noClient'), amount: attaching.amount, currency: attaching.currency }}
+          existing={[]}
+          onClose={() => setAttaching(null)}
+        />
+      )}
+      </>
     );
   }
   return null;

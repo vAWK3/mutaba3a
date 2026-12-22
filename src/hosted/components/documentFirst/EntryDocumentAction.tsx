@@ -1,11 +1,9 @@
-import { useState } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
 import type { HostedProfile, UndocumentedAmount } from '../../api/client';
 import { useDocumentsDue } from '../../data/documentsDueQueries';
 import { useCanIssue } from '../../data/issuingAccess';
 import { issueStartForDue } from '../../pages/views/issueStartForDue';
-import { AttachExternalInvoiceDrawer } from '../AttachExternalInvoiceDrawer';
 import { useOfferIssue } from '../IssueOffer';
 
 /**
@@ -17,13 +15,14 @@ export interface EntryDocumentActionProps {
   entry: UndocumentedAmount;
   /** The record drawer closes before the issue drawer opens. */
   onIssuing: () => void;
+  /** The host opens the attach drawer beside this one: it has a form of its own, and this stands inside the record's form. */
+  onAttach: () => void;
 }
 
-export function EntryDocumentAction({ profile, entry, onIssuing }: EntryDocumentActionProps) {
+export function EntryDocumentAction({ profile, entry, onIssuing, onAttach }: EntryDocumentActionProps) {
   const { t } = useLanguage();
   const canAct = useCanIssue(profile);
   const offerIssue = useOfferIssue();
-  const [attaching, setAttaching] = useState(false);
   const due = useDocumentsDue(profile.id, 'to-issue', 0, canAct && entry.mark === 'TO_ISSUE');
   if (!canAct || (entry.mark === 'TO_ISSUE' && due.isLoading)) return null;
   const item = entry.mark === 'TO_ISSUE' ? due.data?.groups.flatMap((g) => g.items).find((i) => i.entry.id === entry.id && i.entry.kind === entry.source) : undefined;
@@ -43,17 +42,9 @@ export function EntryDocumentAction({ profile, entry, onIssuing }: EntryDocument
           {t('hosted.issueFirst.issueDocument')}
         </Button>
       ) : (
-        <Button type="button" variant="secondary" size="sm" data-testid="entry-attach-invoice" onClick={() => setAttaching(true)}>
+        <Button type="button" variant="secondary" size="sm" data-testid="entry-attach-invoice" onClick={onAttach}>
           {t('hosted.documentFirst.attachInvoice')}
         </Button>
-      )}
-      {attaching && (
-        <AttachExternalInvoiceDrawer
-          profile={profile}
-          entry={{ kind: entry.source === 'owed' ? 'OWED' : 'RECEIVED', id: entry.id, client: entry.client ?? t('hosted.documentsDue.noClient'), amount: entry.amount, currency: entry.currency }}
-          existing={[]}
-          onClose={() => setAttaching(false)}
-        />
       )}
     </section>
   );

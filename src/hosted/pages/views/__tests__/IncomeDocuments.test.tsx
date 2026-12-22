@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
-import { ORG_A, emptyProfileRoutes, locationOf, me, ok, profile, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
+import { ORG_A, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
 import { todayInZone } from '../../../format/dates';
 
@@ -266,6 +266,28 @@ describe('Show without document on Income (MUT-2387)', () => {
     await user.click((await screen.findAllByTestId('income-document-row'))[1]!);
     await waitFor(() => expect(locationOf(router)).toContain('income=7a000000'));
     expect(await screen.findByTestId('entry-issue-document')).toHaveTextContent('Issue document');
+  });
+
+  it('attaches an invoice from an entry\'s drawer without submitting the entry\'s own form: a refusal is said and both stay open', async () => {
+    const attach = vi.fn(() => fail(409, 'CONFLICT', { reason: 'EXTERNAL_INVOICE_EXISTS' }));
+    const { user, router, stub } = setup(['business_terms'], () => ok({ items: [], nextCursor: null }), `/p/${ORG_A}/owed`, BUSINESS, {
+      'GET /v1/income/amounts': amounts(entry({ mark: 'WITHOUT_DOCUMENT' })),
+      'GET /v1/receivables/7a000000-0000-4000-8000-000000000001': () => ok(receivable),
+      'POST /v1/issuing/external-invoices/read': () => ok({ read: true, number: '3381', documentDate: '2026-11-04', amount: '1200.00' }),
+      'POST /v1/issuing/external-invoices': attach,
+    });
+    await user.click(await screen.findByRole('switch'));
+    await user.click((await screen.findAllByTestId('income-document-row'))[1]!);
+    await user.click(await screen.findByTestId('entry-attach-invoice'));
+    await user.upload(screen.getByTestId('external-file'), new File(['%PDF-1.4 x'], 'invoice.pdf', { type: 'application/pdf' }));
+    const form = await screen.findByTestId('external-confirm');
+    expect(form.parentElement!.closest('form')).toBeNull();
+    await user.click(screen.getByTestId('external-attach'));
+    await waitFor(() => expect(attach).toHaveBeenCalledTimes(1));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByTestId('external-confirm')).toBeInTheDocument();
+    expect(locationOf(router)).toContain('income=7a000000');
+    expect(stub.calls.some((c) => c.method === 'PATCH')).toBe(false);
   });
 
   it('sends undocumented=with to the export while on', async () => {
