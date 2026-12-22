@@ -1586,6 +1586,26 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # BAR-38: the email-code service (the code door, the second factor); unset = the code door answers 404.
+        dynamic "env" {
+          for_each = local.email_code_service_enabled ? { EMAIL_CODE_URL = var.email_code_service_url } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        dynamic "env" {
+          for_each = local.email_code_service_enabled ? [var.email_code_service_secret] : []
+          content {
+            name = "EMAIL_CODE_SECRET"
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
+          }
+        }
         # BAR-78 (BAR-46): the MIRROR reconciler job; off (default) = POST /jobs/v1/team-reconcile answers 404. The Team service URL
         # and this server's key in its list (a hand-made Secret Manager secret, team_service_secret) come with it (team_reconciler.tf).
         dynamic "env" {
@@ -1968,6 +1988,7 @@ resource "google_cloud_run_v2_service" "api" {
     google_secret_manager_secret_iam_member.api_reads_mthool_service_token,
     google_secret_manager_secret_iam_member.api_reads_malafat_service_token,
     google_secret_manager_secret_iam_member.api_reads_passkey_service_secret,
+    google_secret_manager_secret_iam_member.api_reads_email_code_service_secret,
     google_secret_manager_secret_iam_member.api_reads_team_service_secret,
     google_secret_manager_secret_iam_member.api_reads_job_token,
     google_secret_manager_secret_iam_member.api_reads_stripe_secret_key,
