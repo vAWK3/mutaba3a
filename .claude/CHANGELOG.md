@@ -1,3 +1,7 @@
+## 2026-12-22 - Website build: no parameter property in BarmajiyatPasskeyError (MUT-2374)
+- Why: `tsc -b` (erasableSyntaxOnly) refused `constructor(readonly code)`, so `build:web` and the portal typecheck failed on main.
+- `src/hosted/passkeys/barmajiyatPasskey.ts`: `code` is a declared field. No behaviour change.
+
 ## 2026-12-22 - Server (MUT-2051, epic MUT-2048, ADR-729): every mail template has a kind; every optional mail has a one-click unsubscribe
 - Why: Basel, ADR-602 d4 (2026-12-15 ruling): one-click unsubscribe on every mail except essential, functional and confirmation mail; a new mail must not be able to skip it.
 - Server: `email/mail-kinds.ts` `MAIL_KINDS` (`essential` + why | `optional` + mail-off category | `internal`), `satisfies Record<MailTemplateId, MailKind>`, so a new template fails to compile without a kind. Audit result: the VAT period reminder to owners (`periodNotices`) and the VAT period digest and unclaimed-accounts digest to accountants (`accountantNotices`) were optional without a way out: they now check the person's switch, carry `List-Unsubscribe` + `List-Unsubscribe-Post` and the footer link (`offLink`, existing strings). `runVatPeriodSweep` gains `pepper`; `VatSweepPerson` gains `mailPrefs`. The Tax Authority reconnect reminder stays essential (functional; the plan had it under period notices).
