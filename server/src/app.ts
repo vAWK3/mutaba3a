@@ -257,7 +257,7 @@ import { logoPrints, renderIssuedDocumentPdf } from './issuing/pdf/render.js';
 import { DOCUMENT_SEND_POLICY } from './issuing/send.js';
 import type { SmsTransport } from './sms/ports.js';
 import { smsDlrRoutes } from './routes/sms-dlr.js';
-import { renderStatementPdf } from './statements/pdf/render.js';
+import { statementRenderer } from './statements/pdf/render.js';
 import { STATEMENT_LINK_CREATE_POLICY, STATEMENT_LINK_VIEW_IP_POLICY } from './statements/links.js';
 import { statementRoutes } from './routes/statements.js';
 import { customerReminderRoutes } from './routes/customer-reminders.js';
@@ -1622,7 +1622,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       store,
       baseStore: deps.store,
       settings: sessions,
-      render: renderStatementPdf,
+      render: statementRenderer(deps.documentLookV2 === true),
       createLimiter: deps.statementLinkCreateLimiter ?? limiterFor('statementLinkCreate', STATEMENT_LINK_CREATE_POLICY.perUserPerHour, 3_600_000),
       viewIpLimiter: deps.statementLinkViewIpLimiter ?? limiterFor('statementLinkViewIp', STATEMENT_LINK_VIEW_IP_POLICY.perIpPerMinute),
       // MUT-2274: the page's beacon (pay_page_opened, pay_method_used).
@@ -1656,6 +1656,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       caseFileLimiter: deps.caseFileLimiter ?? limiterFor('caseFile', CASE_FILE_POLICY.perUserPerHour, 3_600_000),
       logger: deps.logger,
       ...(deps.caseFileLimits ? { caseFileLimits: deps.caseFileLimits } : {}),
+      statementLookV2: deps.documentLookV2 === true,
     }),
   );
   // MUT-2010 (QUOTE_ACCEPT): a quote's public link and its acceptance. Hosted only (no quotes signed out), so outside

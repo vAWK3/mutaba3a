@@ -5,6 +5,8 @@
 - Not added: `hr:*` (they are Mthool's own API's scopes, Basel's change on the ticket, 2026-12-12). Mthool has no `devices` capability: it pairs its own kiosks (MTHOOL-10).
 - `npm run provision` issues the app's own scopes by default (`--provider`), not every scope.
 - Files: server/src/platform/partner-apps.ts, server/src/auth/scopes.ts, server/src/oauth/{protocol,service}.ts, server/src/routes/{admin,admin-oauth-clients}.ts, server/src/scripts/{provision,oauth-clients}.ts.
+## 2026-12-23 - MUT-1972: customer account card on the invoice look (side rule)
+- With `DOCUMENT_LOOK_V2`: the statement PDF (client, accountant, case file) puts the business and the client in one block with an accent side rule; the client's contact person, country, email and phone print when set. Off: as before.
 
 ## 2026-12-23 - MUT-1750: partner apps on the integration: Sondok joins, every API key names its app (ADR-518, epic MUT-1747), Sondok dark behind `PARTNER_APPS`
 - What: `server/src/platform/partner-apps.ts` is the one table of connected apps (label, capabilities, scopes, add-on namespace). `SONDOK` is a provider beside `MALAFAT` and `MTHOOL` (ADR-514's `HR` is `MTHOOL`, ADR-547). `api_keys.provider` (backfilled, NOT NULL). A key reads, binds and ends only its own app's connection, and opens only its own app's `/partner/v1/{provider}` door. Member sync, step-up key and brand pack are Malafat's capabilities: another app's key gets 403 `CAPABILITY_NOT_ALLOWED`. API 1.527.0-mut1750.
@@ -12,6 +14,7 @@
 - Deviation: the admin key-issue route takes `provider` and falls back to `MALAFAT` when it is left out (the ticket said required), because Malafat's own QA seeds call it without one.
 - Migrations: mut1750_sondok_provider (enum value, can't be rolled back), mut1750_api_key_provider.
 - Files: server/src/platform/partner-apps.ts, server/src/routes/{integration,admin,operator,partner-provisioning,partner-business-identity}.ts, server/src/auth/{middleware,scopes}.ts, server/prisma/, server/infrastructure/terraform/, server/openapi/openapi.yaml.
+
 
 ## 2026-12-23 - MUT-823: list rows stack on a phone instead of scrolling sideways
 - Below 760px every HostedTable list shows title and amount, then details (date always; a status only when late, due or actionable, never "paid"). Layout and rule are Basel's pick. `Column.phone` says where a cell goes; a column without one is left out on a phone.
