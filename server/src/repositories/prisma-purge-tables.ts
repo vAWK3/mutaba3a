@@ -74,6 +74,10 @@ export const PURGE_PROFILE_TABLES = [
   // profile's collection policy goes with it.
   'collection_sequences',
   'collection_policies',
+  // MUT-2323: a collection file's decisions and its evidence rows name the customer (also ON DELETE CASCADE); the
+  // evidence files are attachments (kind CASE_EVIDENCE), which the profile's attachments purge takes with their objects.
+  'case_evidence',
+  'collection_cases',
   'customers',
   'vat_rates',
   'receivables',
@@ -430,6 +434,10 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   // MUT-2322: who started a collection sequence, who last changed the collection policy; plain ids.
   'collection_sequences.startedByUserId',
   'collection_policies.updatedByUserId',
+  // MUT-2323: who dismissed or acted on a collection file, who added evidence; plain ids.
+  'collection_cases.dismissedByUserId',
+  'collection_cases.actedByUserId',
+  'case_evidence.createdByUserId',
   // MUT-1472: who added a card or bank account; a plain id.
   'payment_accounts.createdByUserId',
   // MUT-2007: who saved an item; a plain id.

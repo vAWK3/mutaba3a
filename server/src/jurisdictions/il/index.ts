@@ -67,6 +67,8 @@ export const IL_PACK: JurisdictionPack = {
   datedTables: [
     { name: 'vat.standardRate', starts: ISRAEL_STANDARD_VAT_RATES.map((step) => step.from) },
     { name: 'expense.allocationThreshold', starts: ALLOCATION_THRESHOLDS.map((step) => step.from) },
+    // MUT-2323: the small-claims ceiling a collection file shows.
+    { name: 'collections.smallClaimsCeiling', starts: IL_COLLECTIONS.case!.smallClaimsCeiling.map((step) => step.from) },
   ],
   expense: { allocationNumberRequired, aboveAllocationThreshold, normalizeAllocationNumber },
   cashLimits: IL_CASH_LIMITS,

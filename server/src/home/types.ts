@@ -5,13 +5,13 @@
 
 /**
  * MUT-2322: `collection_step_due` (a collection step due for a customer in a currency, COLLECTIONS only) ranks right
- * after `overdue_owed`, whose card leaves for a customer while that currency has an open collection (no double to-do).
+ * after `overdue_owed`, then MUT-2323's `collection_case_ready` (a collection file ready, owners only); whose card leaves for a customer while that currency has an open collection (no double to-do).
  *
  * Card types in their tie order (plan amendment 2026-12-16: an accountant waiting on the owner ranks right after VAT).
  * `cheque_to_clear` is a cheque given to a supplier; `cheque_received_to_clear` one received from a customer, still in
  * hand or deposited (Basel, /epic-builder 2026-12-16).
  */
-export const HOME_CARD_TYPES = ['vat_period_due', 'accountant_request', 'business_details_missing', 'to_issue', 'overdue_owed', 'collection_step_due', 'needs_receipt', 'cheque_to_clear', 'cheque_received_to_clear', 'bill_due', 'books_check'] as const;
+export const HOME_CARD_TYPES = ['vat_period_due', 'accountant_request', 'business_details_missing', 'to_issue', 'overdue_owed', 'collection_step_due', 'collection_case_ready', 'needs_receipt', 'cheque_to_clear', 'cheque_received_to_clear', 'bill_due', 'books_check'] as const;
 export type HomeCardType = (typeof HOME_CARD_TYPES)[number];
 
 /** Get-started nudges, in their fixed order; shown only when no other card exists. */
@@ -27,7 +27,8 @@ export const HOME_SUBJECT_KINDS = ['customer', 'document', 'expense', 'cheque', 
 export type HomeSubjectKind = (typeof HOME_SUBJECT_KINDS)[number];
 
 /** Where a card's action goes, as the phone's deep links name it (MUT-2045 maps each to a screen). */
-export const HOME_TARGET_ROUTES = ['vat_period', 'profile_invoicing', 'issue', 'remind', 'needs_receipt', 'cheque', 'bill', 'books_check', 'period_request', 'scan'] as const;
+/** MUT-2323: `customer` opens a customer's page (params `section`: `case` for the collection file). */
+export const HOME_TARGET_ROUTES = ['vat_period', 'profile_invoicing', 'issue', 'remind', 'needs_receipt', 'cheque', 'bill', 'books_check', 'period_request', 'scan', 'customer'] as const;
 export type HomeTargetRoute = (typeof HOME_TARGET_ROUTES)[number];
 
 export interface HomeSubject {

@@ -1,4 +1,5 @@
 import { PAYING_SUBSCRIPTION_STATUSES, type SiteAcquisition } from '../analytics/site-acquisition.js';
+import { MemoryCaseEvidence, MemoryCollectionCases } from './memory-collection-cases.js';
 import { storageKey } from '../attachments/rules.js';
 import { assertExpenseRowWritable, assertExpensePatchWritable } from '../expenses/row-guard.js';
 import { copyChanges, type IssuerIdentityCopy } from '../business-identity/compose.js';
@@ -31,7 +32,7 @@ import { isPayrollKind, MemoryPayroll } from './memory-payroll.js';
 import { MemoryBusinessPapers } from './memory-business-papers.js';
 
 /** MUT-992, MUT-2012: payroll's files and business papers share the files map and are never an attachment's. */
-const notApiFile = (kind: string) => isPayrollKind(kind) || kind === 'BUSINESS_PAPER';
+const notApiFile = (kind: string) => isPayrollKind(kind) || kind === 'BUSINESS_PAPER' || kind === 'CASE_EVIDENCE';
 import { MemoryRepeatSchedules } from './memory-repeat.js';
 import { MemoryPeople } from './memory-people.js';
 import { MemoryForm101 } from './memory-form101.js';
@@ -8764,6 +8765,9 @@ export class MemoryLedgerStore implements LedgerStore {
   });
   /** MUT-2012: business papers over the same files map. */
   readonly businessPapers: MemoryBusinessPapers = new MemoryBusinessPapers(this.files, this.orgs);
+  /** MUT-2323: collection files' decisions and their evidence (files in the shared files map). */
+  readonly collectionCases: MemoryCollectionCases = new MemoryCollectionCases(this.custs);
+  readonly caseEvidence: MemoryCaseEvidence = new MemoryCaseEvidence(this.files, this.custs);
   /** MUT-2008: repeat schedules and their occurrence facts. */
   readonly repeatSchedules: MemoryRepeatSchedules = new MemoryRepeatSchedules();
 

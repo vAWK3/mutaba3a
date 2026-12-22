@@ -1,3 +1,5 @@
+import { caseOpenFor } from '../../collections/case.js';
+import { caseViewOf } from '../../collections/case-load.js';
 import { effectivePolicyOf } from '../../collections/policy.js';
 import { viewOf } from '../../collections/sequences.js';
 import type { HomeContext } from '../context.js';
@@ -33,6 +35,34 @@ export async function collectionStepCards(ctx: HomeContext): Promise<HomeCandida
       dueOn: step.dueOn,
       subject: { kind: 'customer' as const, id: sequence.customerId, ...(name ? { name } : {}) },
       target: { route: 'remind' as const, params: { customerId: sequence.customerId, currency: sequence.currency, stage: step.stage } },
+    };
+  });
+}
+
+/**
+ * MUT-2323: one card per customer and currency whose collection file is ready (and not taken further since its
+ * sequence started, not dismissed), for owners and co-owners (they act on it). Its action opens the customer's page at
+ * the file. Never an amount.
+ */
+export async function collectionCaseCards(ctx: HomeContext): Promise<HomeCandidate[]> {
+  if (!ctx.flags.collections || !ctx.owner) return [];
+  const { store, organization, now } = ctx;
+  const open = await ctx.shared.openCollections();
+  if (open.length === 0) return [];
+  const policy = await effectivePolicyOf(store, organization.id);
+  if (!policy?.rules.case) return [];
+  const views = await Promise.all(open.map(async (q) => ({ sequence: q, view: await caseViewOf(store, organization, policy, { customerId: q.customerId, currency: q.currency, now }) })));
+  const ready = views.filter((v) => caseOpenFor(v.view, v.sequence));
+  if (ready.length === 0) return [];
+  const names = await customerNames(ctx, [...new Set(ready.map((r) => r.sequence.customerId))]);
+  return ready.map(({ sequence }) => {
+    const name = names.get(sequence.customerId);
+    return {
+      id: `collection_case_ready:${sequence.customerId}:${sequence.currency}`,
+      type: 'collection_case_ready' as const,
+      urgency: 'open' as const,
+      subject: { kind: 'customer' as const, id: sequence.customerId, ...(name ? { name } : {}) },
+      target: { route: 'customer' as const, params: { customerId: sequence.customerId, currency: sequence.currency, section: 'case' } },
     };
   });
 }

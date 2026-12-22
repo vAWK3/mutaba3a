@@ -1,5 +1,5 @@
 {
-  "version": "2.221.0",
+  "version": "2.222.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -3056,7 +3056,7 @@
       "emitters": ["ios", "android"],
       "description": "MUT-2043 (contract 2.172.0): a Needs you card was on screen, once per card id per day (not per render).",
       "properties": {
-        "type": { "type": "enum", "values": ["vat_period_due", "accountant_request", "business_details_missing", "to_issue", "overdue_owed", "collection_step_due", "needs_receipt", "cheque_to_clear", "cheque_received_to_clear", "bill_due", "books_check"], "description": "The card's type. MUT-2322 (contract 2.221.0): collection_step_due, behind COLLECTIONS." },
+        "type": { "type": "enum", "values": ["vat_period_due", "accountant_request", "business_details_missing", "to_issue", "overdue_owed", "collection_step_due", "collection_case_ready", "needs_receipt", "cheque_to_clear", "cheque_received_to_clear", "bill_due", "books_check"], "description": "The card's type. MUT-2322 (contract 2.221.0): collection_step_due; MUT-2323 (2.222.0): collection_case_ready; both behind COLLECTIONS." },
         "rank": { "type": "integer", "description": "Its position in Needs you, from 1." }
       }
     },
@@ -3064,7 +3064,7 @@
       "emitters": ["ios", "android"],
       "description": "MUT-2043 (contract 2.172.0): the person acted on a Needs you card (its button or the card). Never a name, number or amount.",
       "properties": {
-        "type": { "type": "enum", "values": ["vat_period_due", "accountant_request", "business_details_missing", "to_issue", "overdue_owed", "collection_step_due", "needs_receipt", "cheque_to_clear", "cheque_received_to_clear", "bill_due", "books_check"], "description": "The card's type. MUT-2322 (contract 2.221.0): collection_step_due, behind COLLECTIONS." },
+        "type": { "type": "enum", "values": ["vat_period_due", "accountant_request", "business_details_missing", "to_issue", "overdue_owed", "collection_step_due", "collection_case_ready", "needs_receipt", "cheque_to_clear", "cheque_received_to_clear", "bill_due", "books_check"], "description": "The card's type. MUT-2322 (contract 2.221.0): collection_step_due; MUT-2323 (2.222.0): collection_case_ready; both behind COLLECTIONS." },
         "rank": { "type": "integer", "description": "Its position in Needs you, from 1." }
       }
     },
@@ -3361,6 +3361,32 @@
       "description": "MUT-2322 (contract 2.221.0): a person logged a contact with a late customer by hand. Never what was said.",
       "properties": {
         "channel": { "type": "enum", "values": ["phone_call", "in_person", "letter"], "description": "How." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "collection_case_ready": {
+      "description": "MUT-2323 (contract 2.222.0, epic MUT-2321): the daily run found a collection file ready for the first time (once per customer and currency). Never the customer, an amount or a date.",
+      "properties": {
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "collection_case_acted": {
+      "description": "MUT-2323 (contract 2.222.0): an owner took a collection file further (a lawyer or the court); its sequence ended.",
+      "properties": {
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "collection_case_dismissed": {
+      "description": "MUT-2323 (contract 2.222.0): an owner dismissed a ready collection file for some days.",
+      "properties": {
+        "days": { "type": "integer", "description": "For how many days (1-365)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "collection_evidence_added": {
+      "description": "MUT-2323 (contract 2.222.0): an evidence file was uploaded to a collection file. Never its name or contents.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["agreement", "service_proof", "correspondence", "postal_receipt", "other"], "description": "What it proves." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },

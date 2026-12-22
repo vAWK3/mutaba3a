@@ -1356,6 +1356,9 @@ model Customer {
   reminderLog    CustomerReminderLog[]
   /// MUT-2322: collection sequences for this customer.
   collectionSequences CollectionSequence[]
+  /// MUT-2323: collection files and their evidence.
+  collectionCases     CollectionCase[]
+  caseEvidence        CaseEvidence[]
   /// MUT-2274: the ways to pay chosen for this customer (no row = the business's).
   payMethods     CustomerPayMethods?
 
@@ -1871,6 +1874,8 @@ enum AttachmentKind {
   PAYSLIP
   /// MUT-2012 (ADR-656): a business paper's file; never listed or served by /v1/attachments.
   BUSINESS_PAPER
+  /// MUT-2323 (ADR-725): a collection file's evidence; never listed or served by /v1/attachments.
+  CASE_EVIDENCE
 }
 
 enum AttachmentStatus {
@@ -4384,6 +4389,54 @@ model CollectionSequence {
   @@index([organizationId, customerId, currency, createdAt], map: "collection_sequences_org_customer_currency_at_idx")
   @@index([state, createdAt, id])
   @@map("collection_sequences")
+}
+
+/// MUT-2323 (epic MUT-2321): a collection file's decisions for one customer in one currency (act, dismiss, exported,
+/// noted ready). Whether it is ready is computed, never stored.
+model CollectionCase {
+  id                String    @id @default(uuid()) @db.Uuid
+  organizationId    String    @db.Uuid
+  customerId        String    @db.Uuid
+  customer          Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  currency          String    @db.VarChar(3)
+  dismissedAt       DateTime?
+  /// YYYY-MM-DD: back on this day.
+  dismissedUntil    String?   @db.VarChar(10)
+  /// A plain id.
+  dismissedByUserId String?   @db.Uuid
+  actedAt           DateTime?
+  /// A plain id.
+  actedByUserId     String?   @db.Uuid
+  lastExportedAt    DateTime?
+  readyNotedAt      DateTime?
+  createdAt         DateTime
+  updatedAt         DateTime
+
+  @@unique([organizationId, customerId, currency])
+  @@map("collection_cases")
+}
+
+/// MUT-2323: a customer's evidence for a collection file: its file is an attachment of kind CASE_EVIDENCE (scanned,
+/// private, never shared by link). Removed rows are kept 30 days, then purged with their files.
+model CaseEvidence {
+  id              String    @id @default(uuid()) @db.Uuid
+  organizationId  String    @db.Uuid
+  customerId      String    @db.Uuid
+  customer        Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  /// Null: for every currency.
+  currency        String?   @db.VarChar(3)
+  /// AGREEMENT | SERVICE_PROOF | CORRESPONDENCE | POSTAL_RECEIPT | OTHER (CHECK).
+  kind            String    @db.VarChar(16)
+  /// A plain id (the attachment row).
+  attachmentId    String    @unique @db.Uuid
+  createdAt       DateTime
+  /// A plain id.
+  createdByUserId String?   @db.Uuid
+  deletedAt       DateTime?
+
+  @@index([organizationId, customerId])
+  @@index([deletedAt])
+  @@map("case_evidence")
 }
 
 /// MUT-2274 (epic MUT-2005): one way a business's customers may pay it, shown on the customer's statement link page. One

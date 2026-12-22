@@ -1003,7 +1003,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.511.0-mut2322';
+export const API_VERSION = '1.512.0-mut2323';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1609,7 +1609,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     }),
   );
   // MUT-2322 (COLLECTIONS): the policy, sequences, the next step and the contact log.
-  app.route('/', collectionRoutes({ store, events: deps.serverEvents ?? loggedServerEvents(deps.logger) }));
+  app.route('/', collectionRoutes({ store, events: deps.serverEvents ?? loggedServerEvents(deps.logger), storage: deps.attachments ?? null, uploadTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900 }));
   // MUT-2010 (QUOTE_ACCEPT): a quote's public link and its acceptance. Hosted only (no quotes signed out), so outside
   // PORTAL_ROUTES; the public page reads on the base store, like the statement links' visitor routes.
   app.route(
@@ -1939,7 +1939,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     }),
   );
   // MUT-2322: the daily collections run (COLLECTIONS).
-  app.route('/', collectionsSweepRoutes({ store: deps.store, events: deps.serverEvents ?? loggedServerEvents(deps.logger), logger: deps.logger, enabled: deps.collections ?? false }));
+  app.route('/', collectionsSweepRoutes({ store: deps.store, events: deps.serverEvents ?? loggedServerEvents(deps.logger), logger: deps.logger, enabled: deps.collections ?? false, storage: deps.attachments ?? null }));
   app.route('/', vatPeriodSweepRoutes({ store: deps.store, mailer, logger: deps.logger, settings: sessions, enabled: deps.vatPeriodReminders ?? false }));
   // MUT-950: the plan limits through the admin token (the portal's operator console, MUT-951, calls the same action).
   app.route('/', adminPlanLimitsRoutes(store, { logger: deps.logger }));

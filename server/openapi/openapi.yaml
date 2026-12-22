@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.511.0-mut2322
+  version: 1.512.0-mut2323
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -5792,6 +5792,7 @@ components:
             - to_issue
             - overdue_owed
             - collection_step_due
+            - collection_case_ready
             - needs_receipt
             - cheque_to_clear
             - cheque_received_to_clear
@@ -5864,6 +5865,7 @@ components:
                 - books_check
                 - period_request
                 - scan
+                - customer
             params:
               type: object
               additionalProperties:
@@ -26943,6 +26945,39 @@ components:
             - stages
             - minDaysBetweenSteps
           description: The country’s defaults, for Reset.
+        case:
+          type: object
+          nullable: true
+          properties:
+            minDaysOverdue:
+              type: integer
+            minAmount:
+              type: object
+              additionalProperties:
+                type: string
+            minAttempts:
+              type: integer
+            defaults:
+              type: object
+              properties:
+                minDaysOverdue:
+                  type: integer
+                minAmount:
+                  type: object
+                  additionalProperties:
+                    type: string
+                minAttempts:
+                  type: integer
+              required:
+                - minDaysOverdue
+                - minAmount
+                - minAttempts
+          required:
+            - minDaysOverdue
+            - minAmount
+            - minAttempts
+            - defaults
+          description: "MUT-2323: when a collection file is ready; null where the country has none."
       required:
         - version
         - custom
@@ -26950,6 +26985,7 @@ components:
         - stages
         - minDaysBetweenSteps
         - defaults
+        - case
     CollectionStageRule:
       type: object
       properties:
@@ -26995,10 +27031,36 @@ components:
           minimum: 1
           maximum: 60
           description: "Null: the default."
+        case:
+          $ref: "#/components/schemas/CollectionFileThresholdsInput"
+          description: "MUT-2323: the collection file’s thresholds; absent: unchanged."
       required:
         - autoStart
         - stages
         - minDaysBetweenSteps
+    CollectionFileThresholdsInput:
+      type: object
+      properties:
+        minDaysOverdue:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 3650
+        minAmount:
+          type: object
+          nullable: true
+          additionalProperties:
+            type: string
+          description: "Per currency, a decimal string; null: the country’s."
+        minAttempts:
+          type: integer
+          nullable: true
+          minimum: 0
+          maximum: 50
+      required:
+        - minDaysOverdue
+        - minAmount
+        - minAttempts
     CollectionList:
       type: object
       properties:
@@ -27097,6 +27159,8 @@ components:
                 items:
                   $ref: "#/components/schemas/CollectionContact"
                 description: The newest 20, newest first. Never the message.
+              case:
+                $ref: "#/components/schemas/CollectionFile"
             required:
               - currency
               - outstanding
@@ -27105,6 +27169,7 @@ components:
               - sequence
               - attempts
               - contacts
+              - case
       required:
         - customerId
         - currencies
@@ -27261,6 +27326,125 @@ components:
         - channel
         - stage
         - registered
+    CollectionFile:
+      type: object
+      properties:
+        available:
+          type: boolean
+          description: False where the profile’s country has no collection file; the other fields are then absent.
+        ready:
+          type: boolean
+          description: Days overdue, the amount and the contacts are at their minimums, and it is not dismissed. The checklist is shown, not required.
+        daysOverdue:
+          type: integer
+        attempts:
+          type: integer
+        checklist:
+          type: array
+          items:
+            $ref: "#/components/schemas/CollectionFileChecklistItem"
+        dismissedUntil:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        actedAt:
+          type: string
+          nullable: true
+          format: date-time
+          description: The owner took it further (the sequence ended CASE). Reopen = start a new sequence.
+        lastExportedAt:
+          type: string
+          nullable: true
+          format: date-time
+        smallClaimsCeiling:
+          type: string
+          nullable: true
+          description: The small-claims ceiling in force today in this currency (data, shown only), or null.
+        evidence:
+          type: array
+          items:
+            $ref: "#/components/schemas/CollectionFileEvidence"
+          description: Owners, co-owners, bookkeepers and accountants; absent for others.
+      required:
+        - available
+      description: "MUT-2323: the collection file for this customer in this currency."
+    CollectionFileChecklistItem:
+      type: object
+      properties:
+        item:
+          type: string
+          enum:
+            - agreement
+            - service_proof
+            - attempts
+            - prelegal
+          description: agreement (signed, with the fees), service_proof (the work or goods were delivered), attempts (contacts at the minimum), prelegal (the pre-legal notice went out and its days passed).
+        state:
+          type: string
+          enum:
+            - met
+            - missing
+        source:
+          type: string
+          nullable: true
+          enum:
+            - agreement
+            - quote
+            - document
+            - evidence
+            - log
+            - null
+          description: "What met it: a fee agreement, an accepted quote, an issued document, attached evidence, the contact log."
+      required:
+        - item
+        - state
+        - source
+    CollectionFileEvidence:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - AGREEMENT
+            - SERVICE_PROOF
+            - CORRESPONDENCE
+            - POSTAL_RECEIPT
+            - OTHER
+        currency:
+          allOf:
+            - $ref: "#/components/schemas/Currency"
+            - nullable: true
+              description: "Null: for every currency."
+        addedAt:
+          type: string
+          format: date-time
+        file:
+          type: object
+          properties:
+            name:
+              type: string
+            mimeType:
+              type: string
+            sizeBytes:
+              type: integer
+            ready:
+              type: boolean
+              description: "Uploaded, scanned and clean: it counts and can be opened."
+          required:
+            - name
+            - mimeType
+            - sizeBytes
+            - ready
+      required:
+        - id
+        - kind
+        - currency
+        - addedAt
+        - file
     PauseCollectionRequest:
       type: object
       properties:
@@ -27326,6 +27510,83 @@ components:
       required:
         - currency
         - channel
+    DismissCollectionFileRequest:
+      type: object
+      properties:
+        days:
+          type: integer
+          minimum: 1
+          maximum: 365
+      required:
+        - days
+    CollectionEvidenceUpload:
+      type: object
+      properties:
+        evidenceId:
+          type: string
+          format: uuid
+        upload:
+          type: object
+          properties:
+            url:
+              type: string
+            method:
+              type: string
+              enum:
+                - PUT
+            headers:
+              type: object
+              additionalProperties:
+                type: string
+            expiresAt:
+              type: string
+              format: date-time
+          required:
+            - url
+            - method
+            - headers
+            - expiresAt
+      required:
+        - evidenceId
+        - upload
+    CollectionEvidenceUploadRequest:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - AGREEMENT
+            - SERVICE_PROOF
+            - CORRESPONDENCE
+            - POSTAL_RECEIPT
+            - OTHER
+        filename:
+          type: string
+          minLength: 1
+          maxLength: 200
+        mimeType:
+          type: string
+          maxLength: 100
+        sizeBytes:
+          type: integer
+        forAllCurrencies:
+          type: boolean
+      required:
+        - kind
+        - filename
+        - mimeType
+        - sizeBytes
+    CollectionEvidenceDownload:
+      type: object
+      properties:
+        url:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+        - url
+        - expiresAt
     QuoteLink:
       type: object
       properties:
@@ -38757,12 +39018,18 @@ components:
           type: integer
         started:
           type: integer
+        casesReady:
+          type: integer
+        evidencePurged:
+          type: integer
         failed:
           type: integer
       required:
         - ended
         - resumed
         - started
+        - casesReady
+        - evidencePurged
         - failed
     VatPeriodSweepSummary:
       type: object
@@ -53829,7 +54096,7 @@ paths:
       tags:
         - Home
       summary: "The business Home: what needs the person, the newest documents and the accountant (MUT-2043)"
-      description: "BUSINESS_HOME only (404 off). Needs you: up to 8 cards, ranked overdue → due (within 7 days) → open → nudge, then by days late or soonest, then a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, collection_step_due, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type, the rest counted in `overflow`; nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. `statements` is null where statements are off. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`."
+      description: "BUSINESS_HOME only (404 off). Needs you: up to 8 cards, ranked overdue → due (within 7 days) → open → nudge, then by days late or soonest, then a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, collection_step_due, collection_case_ready, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type, the rest counted in `overflow`; nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. `statements` is null where statements are off. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`."
       security:
         - session: []
         - deviceSession: []
@@ -73943,9 +74210,10 @@ paths:
               - due
               - active
               - paused
-            description: "due: active with a step due today or earlier (the default); active; paused."
+              - case_ready
+            description: "due: active with a step due today or earlier (the default); active; paused; case_ready (MUT-2323): an open collection whose file is ready and not taken further."
           required: false
-          description: "due: active with a step due today or earlier (the default); active; paused."
+          description: "due: active with a step due today or earlier (the default); active; paused; case_ready (MUT-2323): an open collection whose file is ready and not taken further."
           name: state
           in: query
         - schema:
@@ -74325,7 +74593,7 @@ paths:
       tags:
         - Collections
       summary: Log a call, a meeting or a letter with a late customer (MUT-2322)
-      description: "One contact-log row (who, when, channel, currency; never what was said). While a step is due it counts as that step (or the one named in `stage`, which must be the next: 409 STAGE_NOT_NEXT). `promisedOn` pauses the active sequence until that day. Undo today’s through POST /v1/customer-reminders/{reminderId}/undo within 10 seconds. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers."
+      description: "One contact-log row (who, when, channel, currency; never what was said). Today’s contact, while a step is due, counts as that step (or the one named in `stage`, which must be the next: 409 STAGE_NOT_NEXT). `promisedOn` pauses the active sequence until that day. Undo today’s through POST /v1/customer-reminders/{reminderId}/undo within 10 seconds. 409 NOTHING_OVERDUE. Owners, co-owners and bookkeepers."
       security:
         - session: []
         - deviceSession: []
@@ -74375,6 +74643,386 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/customers/{customerId}/collections/{currency}/case/act:
+    post:
+      tags:
+        - Collections
+      summary: "Take a collection file further: chasing ends (MUT-2323)"
+      description: Records that the owner took it to a lawyer or the court; the open sequence ends (CASE). Reopen = start a new sequence. 409 NOTHING_OVERDUE. 404 CASE_NOT_AVAILABLE where the country has no collection file. Owners and co-owners (403 ROLE_NOT_PERMITTED).
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+        - schema:
+            $ref: "#/components/schemas/Currency"
+          required: true
+          name: currency
+          in: path
+      responses:
+        "200":
+          description: The collection file now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionFile"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/customers/{customerId}/collections/{currency}/case/dismiss:
+    post:
+      tags:
+        - Collections
+      summary: Dismiss a collection file for some days (MUT-2323)
+      description: Off Home and the ready list until `days` from today (1–365); it comes back on that day if still ready. Owners and co-owners.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+        - schema:
+            $ref: "#/components/schemas/Currency"
+          required: true
+          name: currency
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DismissCollectionFileRequest"
+      responses:
+        "200":
+          description: The collection file now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionFile"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/customers/{customerId}/collections/{currency}/case/evidence/upload:
+    post:
+      tags:
+        - Collections
+      summary: Start an evidence file upload for a collection file (MUT-2323)
+      description: "PDF, JPEG, PNG or HEIC up to 15 MB. PUT the bytes to upload.url, then POST …/case/evidence/{evidenceId}/complete. `forAllCurrencies`: it counts in every currency (an agreement usually does). Private: never shared by a link. Owners and co-owners."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+        - schema:
+            $ref: "#/components/schemas/Currency"
+          required: true
+          name: currency
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CollectionEvidenceUploadRequest"
+      responses:
+        "201":
+          description: Started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionEvidenceUpload"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}/complete:
+    post:
+      tags:
+        - Collections
+      summary: Finish an evidence file upload (MUT-2323)
+      description: Verifies the object (422 UPLOAD_INCOMPLETE or UPLOAD_MISMATCH, its first bytes against the declared type) and queues its scan; it counts once clean. Idempotent. Owners and co-owners.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+        - schema:
+            $ref: "#/components/schemas/Currency"
+          required: true
+          name: currency
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: evidenceId
+          in: path
+      responses:
+        "200":
+          description: Uploaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionFileEvidence"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}:
+    delete:
+      tags:
+        - Collections
+      summary: Remove an evidence file (MUT-2323)
+      description: It stops counting at once; the file is deleted after 30 days by the daily run. Owners and co-owners.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+        - schema:
+            $ref: "#/components/schemas/Currency"
+          required: true
+          name: currency
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: evidenceId
+          in: path
+      responses:
+        "204":
+          description: Removed
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}/file:
+    get:
+      tags:
+        - Collections
+      summary: Open an evidence file (MUT-2323)
+      description: A signed link for 120 seconds, once scanned and clean (409 FILE_NOT_READY before). Owners, co-owners, bookkeepers and accountants.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: customerId
+          in: path
+        - schema:
+            $ref: "#/components/schemas/Currency"
+          required: true
+          name: currency
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: evidenceId
+          in: path
+      responses:
+        "200":
+          description: The link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionEvidenceDownload"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
           content:
             application/json:
               schema:
@@ -86864,7 +87512,7 @@ paths:
       tags:
         - Collections
       summary: "Daily: end paid collections, resume lapsed promises, auto start where a profile asked (Cloud Scheduler)"
-      description: "A sequence with nothing overdue ends PAID; one whose customer was archived ends CUSTOMER_ARCHIVED; a promise whose day passed resumes counting from it; where a profile turned auto start on, each late customer and currency without a sequence (or whose last one ended PAID) gets one. Every write is at the version read: a second run the same day does nothing more. No push, no mail."
+      description: "A sequence with nothing overdue ends PAID; one whose customer was archived ends CUSTOMER_ARCHIVED; a promise whose day passed resumes counting from it; a collection file that became ready is noted once (MUT-2323); where a profile turned auto start on, each late customer and currency without a sequence (or whose last one ended PAID) gets one; removed evidence older than 30 days is deleted with its file. Every write is at the version read: a second run the same day does nothing more. No push, no mail."
       security:
         - jobToken: []
       responses:

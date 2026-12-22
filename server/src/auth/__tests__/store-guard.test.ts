@@ -185,6 +185,8 @@ describe('STORE_ACCESS', () => {
       'businessPapers.markReminded',
       'businessPapers.purgeOld',
       'businessPapers.recordLinkOpen',
+      // MUT-2323: the daily collections run deletes removed evidence after its 30 days, unguarded.
+      'caseEvidence.purgeOld',
       'chequeIntakes.create',
       // MUT-2322: the daily collections run reads every profile's open sequences and the auto-start profiles, unguarded.
       'collectionPolicies.autoStartProfiles',

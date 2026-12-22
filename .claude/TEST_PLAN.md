@@ -7077,3 +7077,8 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 - Store contract (`store-contract-collections.ts`, memory and Postgres): policy versions, one open sequence, optimistic updates, lists, log step columns and hand-logged channels.
 - Config (`config.test.ts`): production refuses COLLECTIONS while the pack is unreviewed; dev, test and staging allow it.
 - Release-QA: no recorded flow (no UI). `portal.collections.*` and `ios.collections.*` come with MUT-2324/2325; `server/src/collections/**` maps to the portal owed/remind feature until then.
+
+## MUT-2323 (2026-12-22): the collection file, server (epic MUT-2321)
+- Pure (`server/src/collections/__tests__/case.test.ts`): ready at each threshold and not one short, a currency with no minimum, the profile's own thresholds, dismissed until a day, each checklist item by each source (fee agreement, accepted quote and its switch, evidence; issued document or SERVICE_PROOF; contacts; pre-legal with a registered letter, a postal receipt, before its days, without the posting rule, without a pre-legal step), the dated small-claims ceiling, closed after acting until a new sequence.
+- Routes (`server/src/__tests__/routes-collection-file.test.ts`): readiness and checklist from real records; evidence upload (type refused, first bytes refused, not counted before the scan, counted after, signed read, accountant reads but cannot write, never on /v1/attachments, removed stops counting, purged after 30 days; audit and events without the file name); act ends the sequence CASE, dismiss, the ready list, Home's card, the sweep notes it once, reopen by a new sequence; policy thresholds; owners only act and dismiss.
+- Store contract (`store-contract-collection-cases.ts`, memory and Postgres).
