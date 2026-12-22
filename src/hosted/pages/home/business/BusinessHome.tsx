@@ -45,7 +45,7 @@ export function BusinessHome({ profile, onAddIncome, heading }: { profile: Hoste
           <div className="hp-home-figures-slot" data-slot="figures">
             {!phone && figures}
           </div>
-          <NeedsYou profile={profile} w={w} />
+          <NeedsYou profile={profile} w={w} home={home.data?.needsYou} />
           <div className="hp-home-figures-slot hp-home-figures-slot-phone" data-slot="figures-phone">
             {phone && figures}
           </div>
