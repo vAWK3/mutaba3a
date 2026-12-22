@@ -38,6 +38,7 @@ import { useMeOrNull } from '../session/me';
 import { WithholdingField } from './WithholdingField';
 import { withholdingPercent, type WithholdingOption } from './withholding';
 import { isBusinessProfile } from '../data/profileKind';
+import { useRefusalText } from './pausedRefusal';
 
 /**
  * Record payment against an open Owed entry (MUT-133; POST
@@ -164,6 +165,7 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
   const { t, language } = useLanguage();
   const tp = useTp();
   const showToast = useToast();
+  const refusalText = useRefusalText();
   const attempt = useAttemptKey();
   const settleOnly = useSettleReceivable(profile.id);
   const settleAndIssue = useSettleAndIssue(profile.id);
@@ -329,7 +331,7 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
       setServerErrors(
         Object.fromEntries(mapped.fields.map(({ field, key, params }) => [field, t(key, params?.outstanding ? { amount: money(params.outstanding) } : params)])),
       );
-      if (mapped.toast) showToast(t(mapped.toast));
+      if (mapped.toast) showToast(refusalText(mapped.toast));
       if (mapped.reread) reread();
     }
   };

@@ -11,6 +11,7 @@ import { Drawer } from './Drawer';
 import { mapCorrectionError } from './incomeApiErrors';
 import { amountError, parseIncomeAmount } from './incomeForm';
 import { useToast } from './Toast';
+import { useRefusalText } from './pausedRefusal';
 
 /**
  * MUT-453: Reverse payment, Reduce amount owed and Cancel amount owed, opened from the entry drawer (RedateDrawer).
@@ -45,6 +46,7 @@ const CONFIRM_KEYS: Record<CorrectionMode, string> = { reverse: 'hosted.correct.
 export function CorrectionPane({ mode, profile, record, onBack, onDone, onReread }: CorrectionPaneProps) {
   const { t, language } = useLanguage();
   const showToast = useToast();
+  const refusalText = useRefusalText();
   const attempt = useAttemptKey();
   const reverse = useReversePayment(profile.id);
   const credit = useCreditReceivable(profile.id);
@@ -116,7 +118,7 @@ export function CorrectionPane({ mode, profile, record, onBack, onDone, onReread
         if (mode === 'reduce') setServerAmountError(message);
         else showToast(message);
       }
-      if (mapped.toast) showToast(t(mapped.toast));
+      if (mapped.toast) showToast(refusalText(mapped.toast));
       if (mapped.reread) onReread();
     }
   };

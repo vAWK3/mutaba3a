@@ -1,3 +1,7 @@
+## 2026-12-23 - MUT-896: paused-plan lines for a refused write, New profile and the active trial
+- A paused plan's write refusal and the capped New profile row say until when (never "Subscribe"); the active trial points to Billing. Wording approved by Basel. ar/en/he.
+- Files: src/hosted/components/pausedRefusal.ts and its callers, src/hosted/shell/NewProfileRow.tsx, src/hosted/i18n/*.json.
+
 ## 2026-12-23 - MUT-1281: general ledger, journal and posting engine (ADR-564, epic MUT-1277), dark behind `GENERAL_LEDGER`
 - What: tables gl_entries, gl_lines, gl_entry_counters (migration mut1281_gl_journal, additive). The database refuses an unbalanced or one-line entry at commit and any UPDATE or DELETE outside the profile purge (`app.gl_purge`); numbers are gap-free per profile and year. `syncSources` brings the journal in step with a record: nothing, a reversal, or a reversal and a new entry, in the home currency with the original amount, rate and rate source kept. Read routes `GET …/ledger/entries` and `/entries/{entryId}`. API 1.525.0-mut1281.
 - Why: MUT-1282 plugs the posting rules in. No rule ships here, so nothing posts yet. Local mode's port posts nothing.
