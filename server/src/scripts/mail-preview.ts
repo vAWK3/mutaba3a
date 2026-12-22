@@ -39,7 +39,7 @@ const PILOT_END_SAMPLE = (overrides: Partial<PilotEndMailVars> = {}): PilotEndMa
   offLink: 'https://app.example.com/mail-off?mail=pilot-end#sample',
   ...overrides,
 });
-const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
+export const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'finish-signup': { link: SAMPLE_LINK, validHours: 24 },
   'account-exists': { signInLink: SAMPLE_SIGN_IN, recoverLink: 'https://app.example.com/recover' },
   'reset-password': { link: SAMPLE_LINK, validHours: 1 },
@@ -136,7 +136,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'card-failed-reminder': { daysLeft: 6, readOnlyAfter: true, updateLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/?billing=true` },
 };
 /** MUT-469: templates with a second variant get a second preview, named `<id>-<variant>`. */
-const VARIANTS: ReadonlyArray<{ name: string; id: MailTemplateId; vars: TemplateVars[MailTemplateId] }> = [
+export const VARIANTS: ReadonlyArray<{ name: string; id: MailTemplateId; vars: TemplateVars[MailTemplateId] }> = [
   { name: 'welcome-approved', id: 'welcome', vars: { ...SAMPLE.welcome, variant: 'approved', signInLink: SAMPLE_SIGN_IN } },
   { name: 'welcome-card-trial', id: 'welcome', vars: { ...SAMPLE.welcome, trial: { plan: 'solo', endDate: { year: 2026, month: 12, day: 22 } } } },
 ];

@@ -4,6 +4,7 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import type { HostedProfile, Receivable } from '../../api/client';
 import { HostedTable, type Column } from '../../components/HostedTable';
+import { CollectionRowActions } from '../../components/collections/CollectionRowActions';
 import { RemindButton } from '../../components/reminders/RemindButton';
 import { RemindedMark } from '../../components/reminders/RemindedMark';
 import { groupOwed, type OwedGroup } from '../../data/owedGroups';
@@ -29,7 +30,9 @@ export function ReceivablesByCustomer({ profile, items, names, canRemind }: { pr
         cell: (g) => (
           <>
             <RemindedMark at={g.lastRemindedAt} />
-            {canRemind && g.late > 0 && <RemindButton profile={profile} customerId={g.customerId} customerName={g.client} currency={g.currency} place="owed_row" />}
+            <CollectionRowActions profile={profile} customerId={g.customerId} customerName={g.client} currency={g.currency} late={g.late > 0}>
+              {canRemind && g.late > 0 && <RemindButton profile={profile} customerId={g.customerId} customerName={g.client} currency={g.currency} place="owed_row" />}
+            </CollectionRowActions>
           </>
         ),
       },

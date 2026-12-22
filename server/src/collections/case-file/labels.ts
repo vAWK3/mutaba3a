@@ -3,10 +3,10 @@ import type { CaseItem } from '../case.js';
 import type { CollectionStage } from '../records.js';
 
 /**
- * MUT-2333 (epic MUT-2321): the words the case-file summary and the printed letter carry. DRAFT: added to the MUT-2326
- * copy deck (.claude/designs/mut-2321/copy-deck.md §8) for Basel or a native reviewer and the lawyer; COLLECTIONS stays
- * off until then. Stage names and checklist items reuse the deck's approved-for-review wording (st0-st3, fAgreement…).
- * The disclaimer is the key `collections.caseFile.disclaimer`; its wording comes from the lawyer.
+ * MUT-2333 (epic MUT-2321): the words the case-file summary and the printed letter carry (copy deck,
+ * .claude/designs/mut-2321/copy-deck.md §8), approved by the owner with the letters and the disclaimer
+ * (MUT-2326, 2026-12-22). Stage names and checklist items reuse the deck's wording (st0-st3, fAgreement…).
+ * The disclaimer is the key `collections.caseFile.disclaimer`.
  */
 export interface CaseFileLabels {
   title: string;
@@ -36,7 +36,7 @@ export interface CaseFileLabels {
   stage: Record<CollectionStage, string>;
   channel: Record<'WHATSAPP' | 'EMAIL' | 'COPY' | 'DOCUMENT_EMAIL' | 'PHONE_CALL' | 'IN_PERSON' | 'LETTER', string>;
   item: Record<CaseItem, string>;
-  /** `collections.caseFile.disclaimer` (DRAFT until MUT-2326). */
+  /** `collections.caseFile.disclaimer` (approved, MUT-2326). */
   disclaimer: string;
 }
 
@@ -135,8 +135,7 @@ export const CASE_FILE_LABELS: Readonly<Record<DocumentLanguage, CaseFileLabels>
 
 /**
  * The printed letter's body for the final and pre-legal steps: the deck's stage templates (§1) without the statement
- * link (paper). Placeholders {first} {business} {amount} {due} {deadline}. DRAFT until MUT-2326 (the lawyer confirms
- * the pre-legal wording and mandatory content).
+ * link (paper). Placeholders {first} {business} {amount} {due} {deadline}. Approved as drafted by the owner (MUT-2326).
  */
 export const LETTER_TEMPLATES: Readonly<Record<DocumentLanguage, Record<'final' | 'prelegal', { subject: string | null; body: string }>>> = {
   ar: {

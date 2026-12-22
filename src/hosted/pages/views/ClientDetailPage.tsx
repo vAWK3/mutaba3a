@@ -29,6 +29,8 @@ import { IssueFirstActions, IssueFirstActionsSkeleton } from '../../components/I
 import { useIssueFirstLead } from '../../data/useIssueFirstLead';
 import { CustomerPayMethodsRow } from '../../components/payMethods/CustomerPayMethods';
 import { CustomerReminders } from '../../components/reminders/CustomerReminders';
+import { CustomerCollectionsSection } from '../../components/collections/CustomerCollectionsSection';
+import { collectionsFor } from '../../data/collectionRules';
 import { canRemind, remindersOn } from '../../data/reminderRules';
 
 /**
@@ -142,9 +144,14 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
             value={tab}
             onChange={(next) => setSearch({ tab: next === 'ledger' ? undefined : next })}
           />
-          {tab === 'ledger' && remindersOn(features) && summary.data && (
-            <CustomerReminders profile={profile} customerId={customerId} customerName={client.name} blocks={summary.data.currencies} lastRemindedAt={client.lastRemindedAt} canRemind={canRemind(profile, writable, features)} />
-          )}
+          {tab === 'ledger' &&
+            remindersOn(features) &&
+            summary.data &&
+            (() => {
+              const history = <CustomerReminders profile={profile} customerId={customerId} customerName={client.name} blocks={summary.data!.currencies} lastRemindedAt={client.lastRemindedAt} canRemind={canRemind(profile, writable, features)} />;
+              // MUT-2324: with Collections on, the chase card is this area; the plain history stays where nothing is late.
+              return collectionsFor(profile, features) ? <CustomerCollectionsSection profile={profile} customerId={customerId} customerName={client.name} fallback={history} /> : history;
+            })()}
           {tab === 'ledger' && <CustomerPayMethodsRow profile={profile} customerId={customerId} customerName={client.name} />}
           {tab === 'ledger' && (
             <QueryView queries={[summary]} data={summary.data} loading={<Skeleton strip />}>

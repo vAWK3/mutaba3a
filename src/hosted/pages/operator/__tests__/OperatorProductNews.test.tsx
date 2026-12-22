@@ -29,7 +29,7 @@ const issue = (over: Partial<ProductNewsIssue> = {}): ProductNewsIssue => ({
   sentAt: null,
   recipients: null,
   updatedAt: NOW.toISOString(),
-  preview: { ar: preview('פרסומת: عنوان · كانون الأول 2026'), en: preview('פרסומת: Receipts read themselves · December 2026'), he: null },
+  preview: { ar: preview('عنوان · كانون الأول 2026'), en: preview('Receipts read themselves · December 2026'), he: null },
   problems: [],
   ...over,
 });
@@ -62,9 +62,9 @@ describe('Operator › Product news (MUT-1233)', () => {
     expect(await screen.findByRole('link', { name: 'Product news' })).toHaveAttribute('aria-current', 'page');
     const month = await block('2026-12');
     expect(month.getByText('Draft')).toBeInTheDocument();
-    expect(month.getByText('פרסומת: Receipts read themselves · December 2026')).toBeInTheDocument();
+    expect(month.getByText('Receipts read themselves · December 2026')).toBeInTheDocument();
     await user.click(month.getByRole('radio', { name: 'Arabic' }));
-    expect((await block('2026-12')).getByText('פרסומת: عنوان · كانون الأول 2026')).toBeInTheDocument();
+    expect((await block('2026-12')).getByText('عنوان · كانون الأول 2026')).toBeInTheDocument();
     await user.click((await block('2026-12')).getByRole('radio', { name: 'Hebrew' }));
     expect((await block('2026-12')).getByText('No text')).toBeInTheDocument();
   });

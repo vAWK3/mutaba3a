@@ -335,7 +335,7 @@ export interface TemplateVars {
   'support-call-reminder': SupportCallMailVars;
   /**
    * MUT-1233 (ADR-159 §5 exception, like `accountant-message`): the issue's words, written by an operator and approved for the
-   * month: `subject` is the operator's line (the template adds «פרסומת:» and the month), `headline` the Markdown's first heading
+   * month: `subject` is the operator's line (the template adds the month), `headline` the Markdown's first heading
    * (null = the default), `paragraphs` its safe subset (paragraphs, bullets, bold, links as their address). `month` is the
    * issue's month (named in the subject, Levantine in Arabic). `offLink` is the mail-off page, `{portal}/mail-off?mail=product-news#token`.
    */

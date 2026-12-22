@@ -468,8 +468,11 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.227.0': '0046d18dcc77aa6ab2ae40f1ab5f8ebef99cec7016e135a7416b1b17b374b2ac',
   // MUT-2375 (epic MUT-2316, ADR-728): marketing_email_consent_changed gains source by_accountant|by_operator|by_malafat and surface malafat. The phone's fixture must carry the same bytes.
   '2.228.0': 'a1bfa284bd1c2d2d38d4deba3052085ddf02b84a389a17e5e2290f50ca90a286',
+
+  // MUT-2324: the portal's and phone's Collections events (todo row, chase card, start, level, push opened).
+  '2.229.0': 'a75112560512e978ff0ccbb69137fcc1fad4133a12ae0145e127c89b863a300e',
   // MUT-2377 (epic MUT-2316, ADR-728): marketing_email_consent_changed gains source setup_page. The phone's fixture must carry the same bytes.
-  '2.229.0': '0d064c392865ca841e7602da7ea13d13d6924dea386bb5b78e5e736dba391b58',
+  '2.230.0': '588940422689b6e3885157fdbd11eb6d5ad6b9e7ec17227e4c690714c2faaa0b',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -1101,6 +1104,12 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       saved_item_picked: ['portal', 'ios', 'android'],
       cheque_bounce_sheet_opened: ['ios', 'android'],
       customer_reminder_sent: ['portal', 'ios', 'android'],
+      // MUT-2324: Collections.
+      collection_todo_row_opened: ['portal', 'ios', 'android'],
+      collection_chase_card_opened: ['portal', 'ios', 'android'],
+      collection_start_tapped: ['portal', 'ios', 'android'],
+      collection_level_tapped: ['portal', 'ios', 'android'],
+      collection_push_opened: ['ios', 'android'],
       saved_item_created: ['portal', 'ios', 'android'],
       saved_item_archived: ['portal', 'ios', 'android'],
       quote_link_created: ['portal', 'ios', 'android'],

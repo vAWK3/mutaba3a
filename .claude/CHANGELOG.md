@@ -2,8 +2,30 @@
 - Why: Basel's pick on MUT-2337 (A + C): the accountant sets the box, the client answers for themselves when they claim, and theirs is what counts.
 - Server: `POST /v1/account-setup/claim-code` answers `marketingEmail` (on record, or null) once the code is right; the check never says it. `POST /v1/account-setup` takes `marketingEmail` on an accountant's link and records it in the redeem's transaction, source `setup_page`; absent keeps what is on record; other links ignore it.
 - `replacesAnswer`: the person's own answer also replaces a pilot grant's when the choice is the same.
-- API 1.519.0-mut2377; analytics 2.229.0. No migration.
+- API 1.519.0-mut2377; analytics 2.230.0. No migration.
 - Files: `server/src/consent/{rules,marketing-email}.ts`, `server/src/routes/account-setup.ts`, `server/src/repositories/{ports,prisma,memory}.ts`, `server/src/schemas.ts`; tests `provisioned-marketing-mut2375.test.ts`, `signup-consent-mut2318.test.ts`, `store-contract-account-setup.ts`.
+
+## 2026-12-22 - Collections portal follow-up (MUT-2324)
+- Level change also morphs the track and hides the file at once; chase card state tests; the 13 glossary rows are in `docs/i18n/glossary.json` too.
+
+## 2026-12-22 - Collections review gate met (MUT-2326, ADR-725 override)
+- Why: Basel approved the wording and asked for the feature in the next release.
+- `reviewed` set in `server/src/jurisdictions/il/collections.ts`; comments, config error and terraform descriptions updated; before-release.md has the switch-on order. `production.tfvars` and the `COLLECTIONS` default are unchanged.
+
+## 2026-12-22 - Portal (MUT-2324, epic MUT-2321, ADR-725): Collections on the portal (dark behind COLLECTIONS)
+- Why: the reminder steps built on the server (MUT-2322/2323/2338/2341) need their portal surfaces.
+- Home (business): one "Reminders to send" item from the grouped card, hidden until tomorrow with Undo; a "Collection file ready" line. Chase card drawer (`?chase=`) with level, track, pause, contact log, collection file, download and the steps for every customer; the customer page shows it per currency. To collect rows carry the step (Send / Open / Remind in steps); Late to pay lists only customers with no steps running.
+- Stop steps and Close file are held writes (sent when the Undo toast goes): the server has no un-stop or un-close.
+- Analytics 2.229.0; nine delivered icons; glossary section "Collections". Strings are drafts until Basel approves (Review Desk, mut-2324).
+- Tests: `data/__tests__/collectionRules.test.ts`, `pages/__tests__/Collections.test.tsx`; QA specs written, not run (sprint mode).
+- Files: `src/hosted/components/collections/**`, `src/hosted/data/collection{Rules,Queries}.ts`, `src/hosted/components/reminders/RemindDrawer.tsx`, the pages that carry the rows, `docs/analytics/events.json`, `qa/features/portal/collections.yaml`, `qa/specs/portal/collections.spec.ts`.
+
+## 2026-12-22 - Server and portal (MUT-2050, epic MUT-2048): no «פרסומת» in any mail subject
+- Why: Basel, 2026-12-15: remove the advertisement label from all mails (ADR-602 amendment; overrides ADR-446 d2 and the come-back offer's label of ADR-279).
+- Server: `ADVERTISEMENT_LABEL` removed from `email/templates/copy.ts`; the product-news and come-back-offer subjects (ar/en/he) start with their own words. Sender block, the promotional footer line and the one-click Unsubscribe unchanged. Operator hint text and the OpenAPI description no longer say the mail adds «פרסומת:».
+- Landing (ar/en privacy policy): two sentences that said the subject is labelled lose that clause (deletions only, no new wording; for Basel's review).
+- Tests: new `server/src/email/__tests__/no-advert-label.test.ts` (every template id and variant, ar/en/he); existing assertions flipped (templates, templates-he, comeback-mail, product-news, OperatorProductNews, PrivacyPolicyPage, qa specs `operator.spec.ts`, `mail.spec.ts`). `mail-preview.ts` now exports `SAMPLE` and `VARIANTS`.
+- No migration, flag or API contract change (OpenAPI description only).
 
 ## 2026-12-22 - Server (MUT-2049, epic MUT-2048): `mail:effect`, a read-only script that counts what the MUT-1852 earlier-accounts mail did
 - Why: PostHog cannot answer it (no tagged links, no click log); the send log is pruned at 30 days, so it must run before 2027-01-11.

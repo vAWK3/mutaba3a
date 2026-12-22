@@ -1128,18 +1128,18 @@ describe('loadConfig — PORTAL_ORIGIN is required where deployed (MUT-2243)', (
   });
 });
 
-describe('loadConfig — Collections waits for the lawyer in production (MUT-2322, MUT-2326)', () => {
+describe('loadConfig — Collections needs an approved country in production (MUT-2322, MUT-2326)', () => {
   it('is off by default, and on freely outside production', () => {
     expect(loadConfig(base).COLLECTIONS).toBe(false);
     for (const NODE_ENV of ['development', 'test', 'staging']) expect(loadConfig({ ...base, NODE_ENV, COLLECTIONS: 'true' }).COLLECTIONS).toBe(true);
   });
 
-  it('production refuses it while Israel’s collection rules are unreviewed (the pack’s reviewed.on is empty)', () => {
-    expect(() => loadConfig({ ...base, NODE_ENV: 'production', COLLECTIONS: 'true' })).toThrow(/COLLECTIONS: .*IL.*MUT-2326/);
+  it('production accepts it with Israel’s pack as shipped (approved, MUT-2326)', () => {
+    expect(loadConfig({ ...base, NODE_ENV: 'production', COLLECTIONS: 'true' }).COLLECTIONS).toBe(true);
     expect(loadConfig({ ...base, NODE_ENV: 'production' }).COLLECTIONS).toBe(false);
   });
 
-  it('production runs it once every country is reviewed', () => {
+  it('production runs it once every country is approved, and refuses one that is not', () => {
     expect(() => collectionsConfig({ COLLECTIONS: true, NODE_ENV: 'production' }, () => [])).not.toThrow();
     expect(() => collectionsConfig({ COLLECTIONS: true, NODE_ENV: 'production' }, () => ['IL'])).toThrow(ConfigError);
   });

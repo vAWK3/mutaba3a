@@ -2,7 +2,10 @@ import { useId, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useLanguage } from '../../../../lib/i18n/core';
 import { useTp } from '../../../../lib/i18n/plural';
-import type { HostedProfile } from '../../../api/client';
+import type { HomeCard, HostedProfile } from '../../../api/client';
+import { CollectionsNeeds } from '../../../components/collections/CollectionsNeeds';
+import { collectionsFor, dueCardOf, readyFilesOf } from '../../../data/collectionRules';
+import { useMe } from '../../../session/me';
 import { Skeleton, Unreachable } from '../../../components/QueryView';
 import { useNeedsCountLabels } from '../../../data/needsReceiptCounts';
 import { formatMonth } from '../../../format/ledger';
@@ -19,11 +22,14 @@ import { otherLines, type Waiting } from '../useWaiting';
  * Show all did. Nothing here changes which groups show or when (`useWaiting`, shared with today's Waiting lane), and no
  * amount is drawn. Empty groups are not drawn; with nothing at all, one calm line.
  */
-export function NeedsYou({ profile, w }: { profile: HostedProfile; w: Waiting }) {
+export function NeedsYou({ profile, w, home }: { profile: HostedProfile; w: Waiting; home?: { cards: readonly HomeCard[]; overflow: Readonly<Record<string, number>> } | undefined }) {
   const { t } = useLanguage();
   const id = useId();
   const reviewShown = !!w.reviewCounts && w.reviewCount > 0;
   const lines = otherLines(w);
+  const { user } = useMe();
+  const collections = collectionsFor(profile, user.features);
+  const chasing = collections && (!!dueCardOf(home?.cards) || !!readyFilesOf(home?.cards, undefined));
   return (
     <section className="hp-home-needs" aria-labelledby={id}>
       <h2 id={id} className="hp-home-section-title">
@@ -31,7 +37,8 @@ export function NeedsYou({ profile, w }: { profile: HostedProfile; w: Waiting })
       </h2>
       {w.state === 'error' && <Unreachable onRetry={() => void w.summary.refetch()} />}
       {w.state === 'pending' && <Skeleton rows={2} />}
-      {w.state === 'calm' && <CalmLine />}
+      {collections && <CollectionsNeeds profile={profile} cards={home?.cards} overflow={home?.overflow} />}
+      {w.state === 'calm' && !chasing && <CalmLine />}
       {w.state === 'groups' && (
         <>
           {reviewShown && w.reviewCounts && (
