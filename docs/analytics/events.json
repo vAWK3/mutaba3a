@@ -38,9 +38,9 @@
     },
     "signup_submitted": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2318 (epic MUT-2316, ADR-724, contract 2.220.0): the sign-up screen's Next was pressed with the terms box ticked (behind emailFirstSignIn). Signed out, cookieless, no person id. Never the address. The funnel: signup_submitted -> site_signup_attributed or the account created; the opt-in rate: marketing_email here and serverEvents marketing_email_consent_changed.",
+      "description": "MUT-2318 (epic MUT-2316, ADR-724, contract 2.220.0): the sign-up screen's Next was pressed with the terms box ticked (behind emailFirstSignIn). Signed out, cookieless, no person id. Never the address. The funnel: signup_submitted -> site_signup_attributed or the account created; the opt-in rate: marketing_opt_in here and serverEvents marketing_email_consent_changed.",
       "properties": {
-        "marketing_email": { "type": "boolean", "description": "Whether the marketing email box was ticked (never pre-ticked)." }
+        "marketing_opt_in": { "type": "boolean", "description": "Whether the marketing email box was ticked (never pre-ticked)." }
       }
     },
     "saved_item_picked": {
